@@ -1,6 +1,6 @@
-# Viperball Official Rulebook (v2.1)
+# Viperball Official Rulebook (v2.2)
 
-**Current documentation:** November 28, 2026. Version 2.1 changes formations and motion and adds the Seagull; see the version history. [College competition rules](COLLEGE_RULES.md) cover league format; [analytics](ANALYTICS.md) covers stat attribution and models. A statistical correction is not a playing-rule change.
+**Current documentation:** November 28, 2026. Version 2.2 defines the defense's formation and the matching window after a Seagull report; version 2.1 changed formations and motion and added the Seagull. See the version history. [College competition rules](COLLEGE_RULES.md) cover league format; [analytics](ANALYTICS.md) covers stat attribution and models. A statistical correction is not a playing-rule change.
 
 This is the full rulebook. The README carries the same rules in shorter form, and the two
 must agree. When the engine and this book disagree, the disagreement is a bug in one of
@@ -334,7 +334,10 @@ player may play on any down.
 
 ### Defense
 
-| Position | Count | Role |
+The table is the base defense. A defense may field any 11 active players in any mix of
+position groups. The rules set no count of linemen, backs or Keepers.
+
+| Position | Base count | Role |
 |---|---|---|
 | Defensive Line | 5 | Rushes the kicker and stops the run |
 | Keeper | 2 | Deepest defenders; field missed kicks and return them |
@@ -429,6 +432,42 @@ snap.
 Missing Viper Jersey (5 yards): no offensive player wears the Viper jersey at the snap, or
 more than one does.
 
+### The defense
+
+- The defense may line up anywhere on its side of the neutral zone. It has no minimum on the
+  line, no required depth and no required Keeper.
+- Defenders may move freely before the snap, including onto and off the line and across the
+  field.
+- The defense declares nothing. It does not report players, groups or roles. A defensive
+  Seagull wears the Seagull jersey, and that is the only label the defense shows.
+- A defender within one yard of the line may not make a sudden movement that is not part of
+  normal defensive play, and no defender may call signals that sound like the offense's snap
+  count. Either is Disconcerting Signals (5 yards).
+- A defender in the neutral zone at the snap is Offsides (5 yards). A defender who crosses
+  the neutral zone and contacts an offensive player before the snap is Encroachment (5
+  yards).
+
+### Kick formation
+
+The offense is in kick formation when no player is in position to take a hand snap and
+either a holder kneels at least 7 yards behind the snapper or a punter stands at least 10
+yards behind her.
+
+When the offense is in kick formation at the snap:
+
+- A defender within one yard of the line must be lined up completely outside the snapper's
+  body.
+- No more than six defenders may be on the line on either side of the snapper.
+- The snapper may not be contacted until one second after the snap.
+
+A snap kick from open play gets none of this protection. The offense has not shown a kick, so
+the defense may line up over the snapper and rush as it likes.
+
+Illegal Defensive Formation (5 yards): against a kick formation, a defender within one yard
+of the line is lined up over the snapper, or more than six defenders are on the line on one
+side of her. Contact on the snapper within one second of the snap from a kick formation is
+Illegal Contact Against Snapper (15 yards, automatic first down).
+
 ### The snap
 
 - Any legally positioned player may take the snap; it is usually the Zeroback.
@@ -443,8 +482,9 @@ Substitution is unlimited and allowed at any time, including during live play, t
 team's substitution zone at midfield. A player leaving must be fully off the field before
 her replacement enters, or it is Illegal Substitution (5 yards).
 
-- **Midfield lines.** Each team carries three lines of a Viper and four flankers and changes
-  them as a unit. The top line takes the longest shifts.
+- **Midfield lines.** Teams organize their Vipers and flankers into three lines and usually
+  change them as a unit. The top line takes the longest shifts. The lines are how teams
+  substitute; the rules do not require them.
 - **Defensive specialist.** The best tackler on the other lines may come on for one of the
   defensive backs while she is fresh.
 - **Anchors.** The Zeroback and the two Keepers stay on almost all game.
@@ -467,6 +507,12 @@ her replacement enters, or it is Illegal Substitution (5 yards).
 - The jersey changes players only at a dead ball. A Seagull who enters during live play
   takes the role of the player she replaced.
 - A Seagull playing any group other than Viper does not report, on offense or defense.
+- **Matching window.** When the Side Judge signals a report, the Umpire stands over the ball.
+  The defense may substitute. The Umpire steps away when the defense's substitutes are set or
+  five seconds have passed, whichever comes first. The play clock keeps running. A snap while
+  the Umpire stands over the ball is an Illegal Snap (5 yards).
+- No other substitution gets a matching window. An offense that changes a line, a lineman or
+  any other player may snap as soon as it is legally set.
 
 Illegal Viper Substitution (5 yards): a Seagull wears the Viper jersey without reporting, a
 player who is not a listed Seagull takes the jersey from the line's Viper, or the jersey
@@ -533,7 +579,6 @@ each foul can be called. Some fouls appear in more than one phase.
 | Illegal Substitution | 5 | Either |  |
 | Illegal Motion | 5 | Offense |  |
 | Illegal Snap | 5 | Offense |  |
-| Illegal Defensive Formation | 5 | Defense |  |
 | Missing Viper Jersey | 5 | Offense |  |
 | Illegal Shift | 5 | Offense |  |
 | Disconcerting Signals | 5 | Defense |  |
@@ -563,7 +608,6 @@ each foul can be called. Some fouls appear in more than one phase.
 | Hurdling | 15 | Either |  |
 | Hands to the Face | 15 | Either |  |
 | Interlocked Interference | 5 | Offense |  |
-| Illegal Contact Against Snapper | 15 | Defense | Automatic first down |
 | Fouling Out of Play | 15 | Either |  |
 | Too Many Men on Field | 5 | Either |  |
 | Striking | 15 | Either |  |
@@ -668,6 +712,8 @@ each foul can be called. Some fouls appear in more than one phase.
 | Unnecessary Roughness | 15 | Either |  |
 | Blocking Below the Waist | 15 | Offense |  |
 | Free Kick Out of Bounds | 5 | Offense |  |
+| Illegal Defensive Formation | 5 | Defense | Punts and field goals only |
+| Illegal Contact Against Snapper | 15 | Defense | Automatic first down, Punts and field goals only |
 
 ### After the play
 
@@ -703,7 +749,7 @@ each foul can be called. Some fouls appear in more than one phase.
 | Official | Watches |
 |---|---|
 | Referee | Final authority on all calls |
-| Umpire | The line of scrimmage, including the Seagull moving along it |
+| Umpire | The line of scrimmage, the Seagull moving along it, the snapper's protection in kick formation and the matching window after a report |
 | Head Linesman | The down markers and one sideline |
 | Line Judge | The opposite sideline |
 | Back Judge | Deep plays and kicks through the uprights |
@@ -712,7 +758,9 @@ each foul can be called. Some fouls appear in more than one phase.
 The Side Judge is unique to Viperball because the Viper's pre snap freedom and the Seagull
 need their own official. She confirms that one Viper jersey is on the field, takes Seagull
 reports and signals them to the defense, and watches the backfield for illegal motion. The
-Umpire judges whether a Seagull on the line moved parallel to it or toward it. Crews differ in accuracy and consistency, and some lean slightly toward the home
+Umpire judges whether a Seagull on the line moved parallel to it or toward it, holds the
+ball for the matching window, and judges whether the defense is over the snapper or overloaded
+on one side against a kick formation. Crews differ in accuracy and consistency, and some lean slightly toward the home
 side on close calls.
 
 ### Calls, no calls and missed calls
@@ -756,6 +804,9 @@ Games are played outdoors in six weather categories:
 
 ## 19. Glossary
 
+**Base defense:** five linemen, four defensive backs and two Keepers. Teams may field any
+other mix.
+
 **Bell:** half point score for recovering a loose ball. Play continues.
 
 **Bonus possession:** an extra drive from the team's own 20 after it intercepts a kick
@@ -770,13 +821,22 @@ minus its lead or plus its deficit in yards.
 
 **Kick pass (KP):** a ball kicked to a teammate downfield.
 
+**Kick formation:** an offensive formation with no player in position for a hand snap and
+either a holder at least 7 yards behind the snapper or a punter at least 10 yards behind her.
+
 **Keeper:** one of the two deepest defenders. Fields missed kicks and returns them.
 
 **Lateral:** a backward or sideways pass, legal at any time in live play.
 
 **Lateral chain:** two or more laterals in a row on one play.
 
+**Matching window:** the time after a Seagull report when the Umpire stands over the ball and
+the defense may substitute, until its substitutes are set or five seconds pass.
+
 **Midfield line:** the Viper and four flankers, who play offense and defense together.
+
+**Neutral zone:** the space between the two ends of the ball, from sideline to sideline,
+before the snap.
 
 **Pindown:** one point for a kick into the end zone that is not returned out.
 
@@ -799,6 +859,21 @@ starter.
 ---
 
 ## 20. Version History
+
+### v2.2, November 28, 2026
+
+- The defense may field any 11 players in any mix of groups. The position table describes
+  the base defense.
+- The defense may line up anywhere on its side and move freely before the snap. It declares
+  and reports nothing.
+- Kick formation defined. Against it, no defender over the snapper within one yard of the
+  line, no more than six on the line on either side of her, and no contact on her for one
+  second. Snap kicks from open play get no kick formation protection.
+- Illegal Defensive Formation and Illegal Contact Against Snapper apply only against punts and
+  field goals. Disconcerting Signals, Offsides and Encroachment defined.
+- A five second matching window after each Seagull report. No matching window for any other
+  substitution.
+- Midfield lines described as team practice. The rules allow any substitution at any time.
 
 ### v2.1, November 28, 2026
 
