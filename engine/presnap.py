@@ -191,6 +191,10 @@ def presnap_foul_scale(name, ctx):
         return 1.3 if slide else 1.0
     if name == "Missing Viper Jersey":
         return 3.0 if jersey else 0.35
+    if name in ("Illegal Substitution", "Too Many Men on Field") and ctx.get("defense_personnel_change"):
+        # A defensive personnel change at the dead ball gives the officials
+        # a substitution to watch (engine/defensive_personnel.py).
+        return 2.5
     if name == "Illegal Viper Substitution":
         if jersey:
             return 5.0

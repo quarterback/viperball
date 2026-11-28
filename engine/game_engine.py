@@ -18,6 +18,7 @@ from engine.offensive_concepts import CORNER_CHASE
 from engine import field_width as FW
 from engine import punting as PUNT
 from engine import cross_code as _XC
+from engine import defensive_personnel as _DP
 from engine.rating_scale import current_to_legacy as _old
 from engine.weather import GameWeather
 # _old(rating): a current scale rating as its 60 to 100 equivalent, for
@@ -5020,6 +5021,8 @@ class ViperballEngine:
             "pressed": {s: FW.pressed(channels, s) for s in ("left", "right")},
             "z_runs": bool(z and getattr(z, "game_zb_style", "") in ("run_dominant", "dual_threat")),
             "has_viper": role("Viper") is not None,
+            "personnel": (getattr(self, "_def_personnel", None) or {}).get(
+                "away" if off_side == "home" else "home", _DP.BASE),
             # A lateral chain needs room before the sideline: the weak side
             # when it has it, otherwise the wide side.
             "lateral_lane": weak if FW.room(x0, weak) >= 18 else wide,
@@ -5175,9 +5178,16 @@ class ViperballEngine:
             self._cross_count(losing, "defense", _XC.D_TRANSITION_NET, "live_return_covered")
         if own_net:
             self._cross_count(returning, "defense", _XC.D_TRANSITION_NET, "own_return_held_back")
-        if not (lose_net or own_net):
+        call = self._active_dc_call()
+        blanket = 0.0
+        if call.get("package_id") == _DP.BLANKET and call.get("defending_side") == returning:
+            # Blanket: set deep, the takeaway team counterattacks.
+            blanket = call.get("package_strength", 0.0)
+            self._scheme_count(returning, _DP.BLANKET, "counterattack_return")
+        if not (lose_net or own_net or blanket):
             return yards
-        return max(0, int(round(yards * (1 - 0.30 * lose_net) * (1 - 0.10 * own_net))))
+        return max(0, int(round(yards * (1 - 0.30 * lose_net) * (1 - 0.10 * own_net)
+                                * (1 + _DP.BLANKET_RETURN * blanket))))
 
     def _cross_code_names(self):
         from .playbook_catalog import get_package
@@ -5453,6 +5463,15 @@ class ViperballEngine:
         from .team_installation import offensive_plan_bias
         package = getattr(self, "_active_offensive_plan", None)
         bias = offensive_plan_bias(self._current_oc_tactics(), key, package)
+        if key == "family_bias" and V2_ENGINE_CONFIG.get("defensive_personnel_enabled", True):
+            # The play caller sees the defense's personnel at the dead ball
+            # (engine/defensive_personnel.py); a sharper one leans harder.
+            def_sk = "away" if self.state.possession == "home" else "home"
+            pers = (getattr(self, "_def_personnel", None) or {}).get(def_sk, _DP.BASE)
+            if pers != _DP.BASE:
+                oc_q = self._coaching_mods().get("instincts_factor", 0.5)
+                for family, delta in _DP.offense_response(pers).items():
+                    bias[family] = bias.get(family, 0.0) + delta * (0.5 + oc_q)
         if key == "family_bias" and package:
             from .clinic_playbook import clinic_read
             read, changes = clinic_read(package, self._active_dc_call().get("alignment"))
@@ -5526,6 +5545,9 @@ class ViperballEngine:
                 "recent_second_runner_rate": sum(x[6] for x in recent if len(x) > 6)/n,
                 "recent_cutback_rate": sum(x[7] for x in recent if len(x) > 7)/n,
                 "set_breaker_predicted": predicted, "set_breaker_confidence": confidence,
+                "recent_star_rate": sum(x[9] for x in recent if len(x) > 9)/n,
+                "field_position": st.field_position, "quarter": st.quarter,
+                "at_hash": FW.hash_label(getattr(self, "_width_x0", FW.MIDDLE)) != "middle",
                 "recent_deep_rate": sum(x[1] for x in recent)/n,
                 "recent_explosive_rate": sum(x[2] for x in recent)/n,
                 "recent_perimeter_rate": sum(x[3] for x in recent)/n,
@@ -5638,6 +5660,8 @@ class ViperballEngine:
                 call["delta_cost"] = context.get("delta_cost")
             call["package_strength"] = package["strength"]
             call["package_eligibility"] = package["eligibility"]
+            if package["package_id"] == _DP.TRIANGLE_TWO:
+                self._assign_marks(call)
             call["package_familiarity"] = package["familiarity"]
             call["package_focus"] = package["focus"]
             if package["package_id"] == _XC.D_SET_BREAKER:
@@ -5694,7 +5718,7 @@ class ViperballEngine:
         # Existing alignments have real run-direction costs. The focus is a
         # finite read allocation, not a universal defense multiplier.
         from .delta_playbook import POSTURES, PK, weight as delta_weight
-        effects = {**self._DEFENSIVE_PACKAGE_POSTURES, **POSTURES, **_XC.POSTURES}
+        effects = {**self._DEFENSIVE_PACKAGE_POSTURES, **POSTURES, **_XC.POSTURES, **_DP.POSTURES}
         # Drive-specific packages have primary and lower-frequency secondary triggers.
         choices = []
         counts = self._defensive_package_usage[side]
@@ -5788,7 +5812,7 @@ class ViperballEngine:
         baseline = ALIGNMENT_VS_PLAY.get((call["alignment"], family.value), 0.0)
         if call.get("package_id"):
             from .delta_playbook import RUN
-            table = call.get("dynamic_run_deltas") or {**self._PACKAGE_RUN_DELTAS, **RUN, **_XC.RUN}.get(call["package_id"], {})
+            table = call.get("dynamic_run_deltas") or {**self._PACKAGE_RUN_DELTAS, **RUN, **_XC.RUN, **_DP.RUN}.get(call["package_id"], {})
             target = table.get(family.value, baseline)
             strength = call.get("package_strength", call["package_familiarity"])
             delta = baseline + strength * (target - baseline)
@@ -5802,7 +5826,7 @@ class ViperballEngine:
         if not call or not call.get("package_id"):
             return 0.0
         from .delta_playbook import KICK
-        table = call.get("dynamic_kick_deltas") or {**self._PACKAGE_KICK_DELTAS, **KICK, **_XC.KICK}.get(call["package_id"], {})
+        table = call.get("dynamic_kick_deltas") or {**self._PACKAGE_KICK_DELTAS, **KICK, **_XC.KICK, **_DP.KICK}.get(call["package_id"], {})
         delta = table.get(subfamily.value, 0.0)
         delta *= call.get("package_strength", call["package_familiarity"])
         call["kick_tactical_delta"] = delta
@@ -6356,7 +6380,10 @@ class ViperballEngine:
         sk_ = self._side_key(team)
         sg_role = (getattr(self, "_seagull_roles", None) or {}).get(sk_, {}).get(side)
         short_names = (getattr(self, "_short_line", None) or {}).get(sk_, ()) if side == "offense" else ()
-        key = (id(team), side, frozenset(unavail), sg_role, short_names)
+        # Defensive personnel for this snap (engine/defensive_personnel.py).
+        pers = ((getattr(self, "_def_personnel", None) or {}).get(sk_, _DP.BASE)
+                if side == "defense" else _DP.BASE)
+        key = (id(team), side, frozenset(unavail), sg_role, short_names, pers)
         if key in cache:
             return cache[key]
         profiles = V2_ENGINE_CONFIG.get("rotation_profiles", {})
@@ -6404,7 +6431,67 @@ class ViperballEngine:
             on = self._apply_seagull(team, on, side, sg_role, unavail)
         if short_names:
             on = self._apply_short_line(team, on, short_names, unavail)
+        if pers != _DP.BASE:
+            on = self._apply_personnel(team, on, pers, unavail)
         cache[key] = on
+        return on
+
+    def _apply_personnel(self, team, on, name, unavail):
+        """Swap players on and off for a defensive personnel group: linemen,
+        backs and Keepers to the group's counts, still eleven on the field.
+        An extra back is the rest of the midfield line first, then a listed
+        Seagull, then the best fit on the bench (engine/position_fit.py)."""
+        from .position_fit import fit
+        want_l, want_b, want_k = _DP.counts(name)
+        on = list(on)
+        taken = {p.name for p, _ in on}
+        out = set(unavail) | self._ejected_names(team)
+        bench = [p for p in team.players if p.name not in taken and p.name not in out]
+
+        def trim(role, n, key):
+            group = [(i, p) for i, (p, g) in enumerate(on) if g == role]
+            if len(group) <= n:
+                return
+            drop = sorted(group, key=lambda ip: key(ip[1]))[:len(group) - n]
+            for i, p in sorted(drop, reverse=True):
+                on.pop(i)
+                taken.discard(p.name)
+                bench.append(p)
+
+        def add(role, n, candidates):
+            have = sum(1 for _, g in on if g == role)
+            for p in candidates:
+                if have >= n:
+                    break
+                if p.name in taken or p.name in out:
+                    continue
+                on.append((p, role))
+                taken.add(p.name)
+                have += 1
+
+        trim("Defensive Line", want_l, lambda p: self._depth_score(p, "Defensive Line"))
+        trim("Keeper", want_k, lambda p: self._depth_score(p, "Keeper"))
+        trim("Midfield", want_b, _tackle_score)
+        bench = [p for p in bench if p.name not in taken]
+        line_pool = sorted((p for p in bench if p.position == "Defensive Line"),
+                           key=lambda p: self._depth_score(p, "Defensive Line"), reverse=True)
+        add("Defensive Line", want_l, line_pool + self._cover_pool(team, unavail, "Defensive Line", taken))
+        keeper_pool = sorted((p for p in bench if p.position == "Keeper"),
+                             key=lambda p: self._depth_score(p, "Keeper"), reverse=True)
+        add("Keeper", want_k, keeper_pool + sorted((p for p in bench if p.position != "Zeroback"),
+                                                   key=lambda p: fit(p, "Keeper"), reverse=True))
+        # Backs: the rest of the line on the field, then a Seagull, then the
+        # best fit from the other lines and the bench.
+        lines = self._midfield_lines(team, unavail)
+        idx = min(self._mid_state()["line"][self._side_key(team)], len(lines) - 1) if lines else 0
+        line_rest = sorted((p for p in (lines[idx] if lines else []) if p.name not in taken),
+                           key=_tackle_score, reverse=True)
+        seagulls = [self._seagull_player(team, n) for n in self._seagull_listing(team)]
+        seagulls = [p for p in seagulls if p is not None]
+        fits = sorted((p for p in team.players if p.name not in taken and p.name not in out
+                       and p.position not in ("Zeroback", "Offensive Line")),
+                      key=lambda p: fit(p, "defensive back"), reverse=True)
+        add("Midfield", want_b, line_rest + seagulls + fits)
         return on
 
     def _cover_pool(self, team, unavail, group, taken=()):
@@ -6738,6 +6825,61 @@ class ViperballEngine:
         self._lineup_cache = {}
         return names
 
+    def _set_defensive_personnel(self):
+        """The defensive coordinator's personnel call at the dead ball
+        (engine/defensive_personnel.py). A team still changing on the fly
+        after a live turnover plays its base group."""
+        def_team = self.get_defensive_team()
+        sk = self._side_key(def_team)
+        current = self.__dict__.setdefault("_def_personnel", {"home": _DP.BASE, "away": _DP.BASE})
+        usage = self.__dict__.setdefault("_personnel_usage", {"home": {}, "away": {}})
+        prev = current[sk]
+        tactics = self._current_dc_tactics()
+        self._edge_rush = False
+        shadow = V2_ENGINE_CONFIG.get("defensive_personnel_shadow", False)
+        if not ((V2_ENGINE_CONFIG.get("defensive_personnel_enabled", True) or shadow)
+                and V2_ENGINE_CONFIG.get("defensive_coach_tactics_enabled", True) and tactics):
+            name, reason = _DP.BASE, "no_call"
+        elif getattr(self, "_transition_side", None) == sk:
+            name, reason = _DP.BASE, "changing_on_fly"
+        else:
+            st = self.state
+            rng = self.__dict__.get("_personnel_rng")
+            if rng is None:
+                rng = self._personnel_rng = random.Random(f"personnel:{self.seed}")
+            recent = self._recent_defensive_plays.get(sk, [])
+            n = max(8, len(recent))
+            diff = st.home_score - st.away_score
+            ctx = {"down": st.down, "ytg": st.yards_to_go, "fp": st.field_position,
+                   "quarter": st.quarter, "time_remaining": st.time_remaining,
+                   "lead": diff if sk == "home" else -diff,
+                   "offense_style": self.get_offensive_team().offense_style,
+                   "kick_distance": (100 - st.field_position) + 10,
+                   "pressure": float(tactics.get("aggression", 0.5)),
+                   "recent_kick_rate": sum(x[0] for x in recent) / n,
+                   "recent_deep_rate": sum(x[1] for x in recent) / n,
+                   "recent_lateral_rate": sum(x[4] for x in recent) / n,
+                   "recent_inside_rate": sum(x[8] for x in recent if len(x) > 8) / n}
+            name, reason = _DP.situation(ctx)
+            if name != _DP.BASE and rng.random() >= _DP.use_chance(tactics):
+                name, reason = _DP.BASE, "kept_base"
+            if name == "three_four":
+                # The two edge backs rush or drop; the offense sees only
+                # three linemen either way.
+                self._edge_rush = rng.random() < 0.40 + 0.40 * float(tactics.get("aggression", 0.5))
+        # Shadow mode (studies only): decide the call and record it, but keep
+        # the base group on the field, so the same situations can be compared.
+        self._personnel_planned = name
+        if shadow and not V2_ENGINE_CONFIG.get("defensive_personnel_enabled", True):
+            name, self._edge_rush = _DP.BASE, False
+        current[sk] = name
+        self._personnel_changed = name != prev
+        self._personnel_reason = reason
+        row = usage[sk].setdefault(name, {"snaps": 0, "changes": 0})
+        row["snaps"] += 1
+        row["changes"] += int(self._personnel_changed)
+        self._lineup_cache = {}
+
     def _set_pre_snap(self):
         """Seagull roles, the high school short line and backfield motion
         for this snap (rulebook v2.1, section 12). Sets self._presnap_ctx for
@@ -6755,7 +6897,8 @@ class ViperballEngine:
                "seagull_slide": False, "jersey_report": jersey_report,
                "seagull_viper": None, "seagull_on_offense": False, "offenders": {},
                "short_line": list(short), "on_line": on_line,
-               "defense_seagull": None}
+               "defense_seagull": None,
+               "defense_personnel_change": bool(getattr(self, "_personnel_changed", False))}
         d_role = self._seagull_roles[self._side_key(def_team)]["defense"] or ()
         if d_role:
             ctx["defense_seagull"] = {"name": d_role[0][0], "role": d_role[0][1]}
@@ -8969,7 +9112,13 @@ class ViperballEngine:
             if call.get("package_id") in ("pk_kicker_diamond", "pk_late_down_surge"):
                 pressure += 0.04 * call.get("package_strength", 0.0)
             pressure += 0.01 * max(0, call.get("intended_rushers", 2) - 2)
-        return {"weather": min(0.35, weather), "pressure": min(0.30, pressure)}
+            def_sk = "away" if side == "home" else "home"
+            pers = (getattr(self, "_def_personnel", None) or {}).get(def_sk, _DP.BASE)
+            pressure += _DP.snap_kick_pressure(pers)
+            if call.get("package_id") == _DP.PACK_LINE:
+                # The pack stays home and lets the kicker kick.
+                pressure = V2_ENGINE_CONFIG.get("snap_kick_base_pressure", 0.03) * 0.5
+        return {"weather": min(0.35, weather), "pressure": max(0.0, min(0.30, pressure))}
 
     def _drop_kick_success_base(self, distance: int, kicker_skill: int) -> float:
         """Snap kick accuracy off the boot, before weather and the rush.
@@ -9430,6 +9579,14 @@ class ViperballEngine:
             if fp_now > start:
                 frac = min(1.0, (fp_now - start) / max(1, 100 - start))
                 yards = max(1, int(round(yards * (1.0 - comp * frac))))
+
+        call = self._active_dc_call()
+        if call.get("package_id") == _DP.PACK_LINE and yards > 0:
+            # Pack Line: a gain that runs into the pack is cut short.
+            cut = _DP.pack_line_cut(self.state.field_position, int(yards), call.get("package_strength", 0.0))
+            if cut != yards:
+                self._scheme_count(call["defending_side"], _DP.PACK_LINE, "gain_cut_at_line")
+                yards = max(1, cut)
 
         down = self.state.down
         if down < 4:
@@ -10700,6 +10857,9 @@ class ViperballEngine:
         self._snap_mark = None
         self._snap_cross = None
         self._snap_anchor = None
+        self._snap_star = False
+        self._snap_marks = None
+        self._snap_monster = None
         self._possession_snap_count += 1
 
         # Save pre-play state.  Every Play in the log should show the
@@ -10736,6 +10896,11 @@ class ViperballEngine:
 
         play = self._simulate_play_core()
         play.snap_possession = self._snap_possession
+        _pdef = "away" if self._snap_possession == "home" else "home"
+        play.defense_personnel = (getattr(self, "_def_personnel", None) or {}).get(_pdef, _DP.BASE)
+        play.defense_personnel_planned = getattr(self, "_personnel_planned", None)
+        if play.defense_personnel == "three_four":
+            play.defense_personnel += " edge rush" if getattr(self, "_edge_rush", False) else " edge drop"
         play.defenders_involved = list(self._play_defenders)
         play.snap_lineup = self._snap_lineup
         play.motion = self._motion_summary()
@@ -10806,7 +10971,11 @@ class ViperballEngine:
                             getattr(play, "kick_pass_subfamily", "") == "kick_lateral"
                             or (play.play_family == "lateral_spread" and (getattr(play, "laterals", 0) or 0) >= 2),
                             play.play_family == "counter" or design.get("phase") in (
-                                "hook", "release", "switch", "counter", "weak_isolation", "reverse")))
+                                "hook", "release", "switch", "counter", "weak_isolation", "reverse"),
+                            # An inside run, and a play that went to the Viper or
+                            # the Zeroback (personnel and Triangle and two read these).
+                            play.play_family in ("dive_option", "power", "draw"),
+                            bool(getattr(self, "_snap_star", False))))
             del history[:-16]
         if play.play_type in ("run", "kick_pass", "lateral_chain", "trick_play") and play.play_family:
             # Set Breaker's evidence: the family this offense ran after each
@@ -10886,8 +11055,10 @@ class ViperballEngine:
                 name="Delay of Game", yards=5, on_team=delay["team"],
                 player="", declined=False, phase="pre_snap"))
 
-        # Seagull roles and backfield motion are set before the before the
-        # snap fouls, which depend on them (rulebook v2.1, section 12).
+        # Defensive personnel is a dead ball call; then Seagull roles and
+        # backfield motion, all before the before the snap fouls, which
+        # depend on them (rulebook v2.1, section 12).
+        self._set_defensive_personnel()
         self._set_pre_snap()
         pre_snap_pen = self._check_penalties("pre_snap")
         if pre_snap_pen:
@@ -12879,6 +13050,12 @@ class ViperballEngine:
         intended = call.get("intended_rushers", 4 if blitz and scheme == "blitz_pack" else 3 if blitz else 2)
         actual = min(intended, max(0, len(all_on) - 1))
         rushers = (line + others)[:min(base_count, actual)]
+        if getattr(self, "_edge_rush", False) and (getattr(self, "_def_personnel", None) or {}).get(
+                self._side_key(def_team)) == "three_four":
+            # The 3 4's edge backs rush on top of the called rushers.
+            edge = [p for p in self._edge_backs(defenders) if p in all_on]
+            actual = min(max(0, len(all_on) - 1), 6, actual + len(edge))  # six rushers at most
+            rushers = edge + [p for p in rushers if p not in edge]
         if actual > len(rushers):
             # The extra assignment can be a midfielder or keeper, but
             # cannot also appear in the coverage contest.
@@ -13529,6 +13706,13 @@ class ViperballEngine:
             marked = next((p for p in self._get_defenders_by_group(def_team)["all"] if p.name == mark), None)
             if marked is not None:
                 defender = marked
+        monster = getattr(self, "_snap_monster", None)
+        wctx = getattr(self, "_width_ctx", None) or {}
+        if monster and not mark and wctx.get("side") == monster[1] and random.random() < 0.5:
+            # Monster takes the kick to his side of the field.
+            m = next((p for p in self._get_defenders_by_group(def_team)["all"] if p.name == monster[2]), None)
+            if m is not None:
+                defender = m
 
         # ── Offensive skill (sub-family-specific attribute weights) ──
         if use_halo:
@@ -13646,6 +13830,11 @@ class ViperballEngine:
         # ── Hot streak ──
         streak_bonus, streak_var = self._hot_streak_modifier(kicker)
         base_prob = min(0.92, base_prob + streak_bonus * 0.05)
+        # Cover players on the field for this personnel group, and the
+        # Keepers for the deep ball (engine/defensive_personnel.py).
+        pers = (getattr(self, "_def_personnel", None) or {}).get(self._side_key(def_team), _DP.BASE)
+        if pers != _DP.BASE:
+            base_prob *= _DP.coverage_factor(pers, subfamily.value, getattr(self, "_edge_rush", False))
         noise_spread = 0.10 * streak_var
 
         prob = random.gauss(base_prob, noise_spread)
@@ -13714,11 +13903,126 @@ class ViperballEngine:
             dc_q = self._def_coaching_mods().get("instincts_factor", 0.5)
             # A sharper coordinator acts on what this offense has shown.
             lean = self._side_lean() * (0.3 + 0.7 * dc_q)
+            # Personnel: the fair share stays the base group's, and the 3 4's
+            # edge backs play in the box when they rush.
+            pers = (getattr(self, "_def_personnel", None) or {}).get(self._side_key(def_team), _DP.BASE)
+            _l, backs, keepers = _DP.counts(pers)
+            edge = self._edge_backs(lineup) if pers == "three_four" and getattr(self, "_edge_rush", False) else []
+            shift = (backs + keepers - _DP.BASE_COVER) - len(edge) if pers != _DP.BASE else 0
             self._width_channels = FW.assign_channels(
                 lineup, getattr(self, "_width_x0", FW.MIDDLE),
-                self._determine_defense_alignment(), dc_q, lean=lean)
+                self._determine_defense_alignment(), dc_q, lean=lean,
+                fair_shift=shift, force_box=[id(p) for p in edge])
+            self._scheme_channels(self._width_channels, lineup)
             self._package_channels(self._width_channels, [p for p, _r in lineup])
         return self._width_channels
+
+    def _edge_backs(self, lineup):
+        """The 3 4's two edge backs: the two backs on the field built most
+        like rushers."""
+        backs = [p for p, r in lineup if r == "Midfield"]
+        return sorted(backs, key=lambda p: (_old(p.tackling) + _old(getattr(p, "power", 35)), p.name),
+                      reverse=True)[:2]
+
+    def _offense_viper(self):
+        off = self.get_offensive_team()
+        line = self._lineup(off, self._unavailable_in_game(off), "offense")
+        return (next((p for p, _r in line if _plays_as(p) == "Viper"), None)
+                or next((p for p, _r in line if p.position == "Viper"), None))
+
+    def _assign_marks(self, call):
+        """Triangle and two: the best two cover players mark the Viper and
+        the Zeroback; everyone else plays zone. After a jersey report the
+        coordinator has to make the new match at the dead ball, and a slow
+        one leaves the new Viper unmarked for the snap."""
+        off = self.get_offensive_team()
+        d = self.get_defensive_team()
+        line = self._lineup(off, self._unavailable_in_game(off), "offense")
+        viper = self._offense_viper()
+        zb = next((p for p, _r in line if p.position == "Zeroback"), None)
+        cover = [p for p, r in self._lineup(d, self._unavailable_in_game(d), "defense")
+                 if r in ("Midfield", "Keeper")]
+        ranked = sorted(cover, key=lambda p: (_old(p.speed) + _old(getattr(p, "awareness", 35)), p.name),
+                        reverse=True)
+        marks = {}
+        if viper is not None and ranked:
+            marks[viper.name] = ranked[0]
+        if zb is not None and len(ranked) > 1:
+            marks[zb.name] = ranked[1]
+        side = call["defending_side"]
+        report = (getattr(self, "_presnap_ctx", None) or {}).get("jersey_report")
+        last = self.__dict__.setdefault("_marked_viper", {})
+        if viper is not None and report and last.get(side) not in (None, viper.name):
+            rng = self.__dict__.get("_personnel_rng") or random
+            instincts = self._def_coaching_mods().get("instincts_factor", 0.5)
+            if _DP.slow_to_rematch(instincts, rng):
+                marks.pop(viper.name, None)
+                self._scheme_count(side, _DP.TRIANGLE_TWO, "caught_on_report")
+            else:
+                self._scheme_count(side, _DP.TRIANGLE_TWO, "rematched_on_report")
+        if viper is not None:
+            last[side] = viper.name
+        self._snap_marks = marks
+        call["marks"] = {k: v.name for k, v in marks.items()}
+
+    def _touch_star(self, player):
+        """The ball went to the Viper or the Zeroback; a Triangle and two
+        marker on him is the defender most likely to make the play."""
+        if player is None:
+            return
+        if player.position in ("Viper", "Zeroback") or _plays_as(player) == "Viper":
+            self._snap_star = True
+        marks = getattr(self, "_snap_marks", None)
+        if marks and player.name in marks:
+            marker = marks[player.name]
+            self._snap_weight_mod[id(marker)] = self._snap_weight_mod.get(id(marker), 1.0) * 3.0
+            self._snap_mark = marker.name
+            call = self._active_dc_call()
+            if call:
+                self._scheme_count(call["defending_side"], _DP.TRIANGLE_TWO, "marked_touch")
+
+    def _scheme_count(self, side, pid, event):
+        usage = self.__dict__.setdefault("_scheme_usage", {"home": {}, "away": {}})
+        row = usage[side].setdefault(pid, {})
+        row[event] = row.get(event, 0) + 1
+
+    def _scheme_channels(self, channels, lineup):
+        """Monster puts one defender on the wide side every snap; Blanket
+        packs six or more in the box and leaves the depth to the Keepers and
+        one back (engine/defensive_personnel.py)."""
+        call = self._active_dc_call()
+        pid = call.get("package_id")
+        if pid not in (_DP.MONSTER, _DP.BLANKET):
+            return
+        x0 = getattr(self, "_width_x0", FW.MIDDLE)
+        rooms = {side: FW.room_mod(x0, side) for side in ("left", "right")}
+        roles = {id(p): r for p, r in lineup}
+        defenders = [p for p, _r in lineup]
+        backs = [p for p in defenders if roles.get(id(p)) == "Midfield"
+                 and channels["by_id"].get(id(p)) in ("left", "right")]
+        if pid == _DP.MONSTER:
+            wide = "right" if FW.room(x0, "right") >= FW.room(x0, "left") else "left"
+            listed = self._seagull_listing(self.get_defensive_team())
+            pool = [p for p in defenders if roles.get(id(p)) == "Midfield"] or backs
+            seagull = [p for p in pool if p.name in listed]
+            monster = (seagull or sorted(pool, key=lambda p: (_old(p.speed) + _old(p.tackling), p.name),
+                                         reverse=True))[:1]
+            if not monster:
+                return
+            m = monster[0]
+            if channels["by_id"].get(id(m)) != wide:
+                _XC.move_defender(channels, id(m), wide, rooms)
+            self._snap_monster = (id(m), wide, m.name)
+            self._scheme_count(call["defending_side"], pid, "seagull_monster" if seagull else "monster_set")
+            return
+        # Blanket: a heavy box. The Keepers and one back keep the depth.
+        keep_out = sorted(backs, key=lambda p: (_old(p.speed), p.name), reverse=True)[:1]
+        movers = [p for p in backs if p not in keep_out]
+        for p in movers:
+            if channels["counts"]["box"] >= _DP.BLANKET_BOX:
+                break
+            _XC.move_defender(channels, id(p), "box", rooms)
+        self._scheme_count(call["defending_side"], pid, "heavy_box")
 
     def _package_channels(self, channels, defenders):
         """Edge Anchor and Channel Press each move one real defender out of
@@ -13763,6 +14067,8 @@ class ViperballEngine:
             "label": FW.side_label(x0, side), "room": round(FW.room(x0, side), 1),
             "value": FW.side_value(channels, side),
             "defenders": dict(channels["counts"]),
+            # Inside runs: the box against the base front's box.
+            "box_value": FW.box_value(channels) if side == "middle" else 0.0,
         }
         return self._width_ctx
 
@@ -13787,6 +14093,10 @@ class ViperballEngine:
                     # Edge Anchor: the defender held on the weak edge is
                     # the one waiting for a run back to his side.
                     w *= 2.5
+                monster = getattr(self, "_snap_monster", None)
+                if monster and monster[0] == id(p) and monster[1] == side:
+                    # Monster: the field side is his.
+                    w *= 2.0
             elif ch == "box" or ch is None:
                 w = w * FW.SIDE_WEIGHT_BOX
             else:
@@ -13873,6 +14183,7 @@ class ViperballEngine:
             "defense_lean": (ctx or {}).get("lean"),
             "return_side": st.get("return_side"), "sideline_room": st.get("sideline_room"),
             "side": (ctx or {}).get("side"), "side_label": (ctx or {}).get("label"),
+            "box_value": (ctx or {}).get("box_value"),
             "room": (ctx or {}).get("room"), "defenders": (ctx or {}).get("defenders"),
             "value": (ctx or {}).get("value"),
             "end_x": round(x_end, 2), "out_of_bounds": out or None,
@@ -14055,6 +14366,7 @@ class ViperballEngine:
             player = forced
         if option_read:
             player = option_read["carrier"]
+        self._touch_star(player)
         if tactics and player.position == tactics["featured_position"]:
             self._coach_tactics_usage[self.state.possession]["featured_rushes"] += 1
         plabel = player_label(player)
@@ -14169,10 +14481,13 @@ class ViperballEngine:
                 1 for n in ctx.get("seagull_line_all", ()) if "Offensive Line" not in sg_listed.get(n, ()))
             if missing:
                 yards_gained = round(yards_gained * V2_ENGINE_CONFIG.get("seagull_line_inside_run", 0.95) ** missing)
-        # Room and numbers on the attacked side. Inside runs are unaffected.
+        # Room and numbers on the attacked side; for an inside run, the box
+        # against the base front's box (zero for a base front).
         if yards_gained > 0 and width["side"] in ("left", "right"):
             scale = 1.0 if family.value == "counter" else 1.5
             yards_gained = max(0, round(yards_gained * (1 + scale * width["value"])))
+        elif yards_gained > 0 and width.get("box_value"):
+            yards_gained = max(0, round(yards_gained * (1 + width["box_value"])))
         yards_gained = max(-5, yards_gained)
 
         # ── V2: Defensive keying penalty ──
@@ -15147,6 +15462,7 @@ class ViperballEngine:
                 eligible_receivers, _recv_weights,
                 tactics["featured_position"], tactics["authority"])
         receiver = random.choices(eligible_receivers, weights=_recv_weights, k=1)[0]
+        self._touch_star(receiver)
         if tactics and receiver.position == tactics["featured_position"]:
             self._coach_tactics_usage[self.state.possession]["featured_targets"] += 1
 
@@ -19116,6 +19432,11 @@ class ViperballEngine:
                                   for unit, rows in units.items()}
                            for side, units in getattr(self, "_cross_usage", {}).items()},
             "cross_code_names": self._cross_code_names(),
+            # Defensive personnel groups used (engine/defensive_personnel.py).
+            "defensive_personnel": {side: {k: dict(v) for k, v in rows.items()}
+                                    for side, rows in getattr(self, "_personnel_usage", {}).items()},
+            "defensive_schemes": {side: {k: dict(v) for k, v in rows.items()}
+                                  for side, rows in getattr(self, "_scheme_usage", {}).items()},
             "player_discipline": {side: list(rows.values()) for side, rows in self._discipline.items()},
             # ── V2: Engine metadata ──
             "v2_engine": {
@@ -19456,6 +19777,8 @@ class ViperballEngine:
             "script": getattr(play, "script", None),
             "kick_miss": getattr(play, "kick_miss", None),
             "motion": getattr(play, "motion", None),
+            "defense_personnel": getattr(play, "defense_personnel", None),
+            "defense_personnel_planned": getattr(play, "defense_personnel_planned", None),
             "possession_snap_index": getattr(play, "possession_snap_index", None),
             "snap_possession": getattr(play, "snap_possession", None),
             "analytics_before": getattr(play,"analytics_before",None),
