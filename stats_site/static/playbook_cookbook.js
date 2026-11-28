@@ -117,7 +117,7 @@
     const crossCode = new Set(["gaelic_kick_and_follow", "afl_boundary_switch",
       "rugby_carry_release", "ball_protect_bonus", "cfl_corner_chase"]);
     // The clinic's cross code books each get their own group (engine/cross_code.py).
-    const books = { fm: "free", ph: "phase", rl: "relay", cf: "crossfire", dx: "crossdefense" };
+    const books = { fm: "free", ph: "phase", rl: "relay", cf: "crossfire", dx: "crossdefense", ds: "schemes" };
     const groupOf = (id) => id.startsWith("cape_cod_") ? "cape"
       : crossCode.has(id) ? "cross"
       : books[id.split("_")[0]] || (id.startsWith("clinic_") ? "clinic"
@@ -131,11 +131,12 @@
       relay: "Relay",
       crossfire: "Crossfire",
       crossdefense: "Cross code answers",
+      schemes: "Pack Line, Monster, Triangle and Two, Blanket",
       clinic: "Clinic concepts",
       delta: side.value === "defense" ? "Delta penalty kill" : "Delta power play and penalty kill exits",
     };
     const grouped = [];
-    for (const group of ["cape", "cross", "free", "phase", "relay", "crossfire", "crossdefense",
+    for (const group of ["cape", "cross", "free", "phase", "relay", "crossfire", "crossdefense", "schemes",
                          "base", "clinic", "delta"]) {
       const members = rows.filter((row, i) => groupOf(ids[i]) === group);
       if (!members.length) continue;
@@ -319,6 +320,12 @@
                                           [bx, back[0], 545, back[0]], [bx, back[5], 545, back[5]]],
     dx_cross_rush: ({ x }) => [[x, 139, 330, 176], [x, 181, 330, 144]],
     dx_set_breaker: ({ back, bx }) => [[bx, back[2], 405, 150], [bx, back[3], 405, 170]],
+    // Defensive schemes (engine/defensive_personnel.py).
+    ds_pack_line: ({ back, bx }) => [[bx, back[0], 432, 118], [bx, back[5], 432, 202],
+                                     [bx, back[1], 425, 140], [bx, back[4], 425, 180]],
+    ds_monster: ({ back, bx }) => [[bx, back[4], 475, 288]],
+    ds_triangle_two: ({ back, bx }) => [[bx, back[1], 390, 68], [bx, back[2], 388, 160]],
+    ds_blanket: ({ back, bx }) => [[bx, back[0], 400, 128], [bx, back[4], 400, 190], [bx, back[5], 405, 170]],
   };
 
   function diagram() {

@@ -99,7 +99,8 @@ def _box_size(alignment: str, linemen: int) -> int:
 
 
 def assign_channels(lineup: Iterable[Tuple[object, str]], x: float, alignment: str,
-                    dc_quality: float, rng=random, lean: float = 0.0) -> Dict:
+                    dc_quality: float, rng=random, lean: float = 0.0,
+                    fair_shift: int = 0, force_box: Iterable[int] = ()) -> Dict:
     """Place each defender in a channel for this snap.
 
     lineup: (player, role) pairs for the defense on the field.
@@ -107,8 +108,14 @@ def assign_channels(lineup: Iterable[Tuple[object, str]], x: float, alignment: s
     lean: -1 to 1, what the coordinator expects from this offense in this
         game; positive moves a player toward the wide side, negative toward
         the short side, with a chance equal to its size.
+    fair_shift: perimeter players this personnel group has above (or below)
+        the base group's. The fair share stays the base group's, so extra
+        backs make each side harder to attack and fewer make it easier.
+        Zero for the base group, which keeps its results unchanged.
+    force_box: ids of players who line up on the edges but play in the box
+        this snap (the 3 4's edge backs when they rush).
     Returns {"by_id": {id(player): channel}, "counts": {...}, "perimeter": n,
-             "fair": {"left": f, "right": f}}.
+             "fair": {"left": f, "right": f}, "box_base": n}.
     """
     lineup = list(lineup)
     linemen = [p for p, role in lineup if role == "Defensive Line"]
@@ -126,11 +133,15 @@ def assign_channels(lineup: Iterable[Tuple[object, str]], x: float, alignment: s
     while len(box) < box_n and perimeter:
         # A stacked or pressing front brings a midfielder down into the box.
         box.append(perimeter.pop())
+    forced = set(force_box)
+    for p in [q for q in perimeter if id(q) in forced]:
+        perimeter.remove(p)
+        box.append(p)
     for p in box:
         by_id[id(p)] = "box"
 
     # Fair share of the perimeter is the share of room on each side.
-    n = len(perimeter) + len(ends)
+    n = max(0, len(perimeter) + len(ends) - fair_shift)
     share_left = room(x, "left") / FIELD_WIDTH
     fair = {"left": n * share_left, "right": n * (1 - share_left)}
     ends_left = 1 if len(ends) >= 1 else 0
@@ -180,7 +191,22 @@ def assign_channels(lineup: Iterable[Tuple[object, str]], x: float, alignment: s
         counts[ch] += 1
     vl, vr = values(best)
     return {"by_id": by_id, "counts": counts, "fair": fair, "lean": applied or None,
-            "value": {"left": round(vl, 4), "right": round(vr, 4)}}
+            "value": {"left": round(vl, 4), "right": round(vr, 4)},
+            "box_base": _box_size(alignment, BASE_LINEMEN)}
+
+
+BASE_LINEMEN = 5
+BOX_EFFECT = 0.10   # inside run yards per box defender above or below the base front's
+
+
+def box_value(channels: Dict) -> float:
+    """What the box is worth to an inside run: positive when it holds fewer
+    defenders than the base front's box at this alignment, negative when it
+    holds more. Zero for the base front."""
+    base = channels.get("box_base")
+    if base is None:
+        return 0.0
+    return round(BOX_EFFECT * (base - channels["counts"].get("box", base)), 4)
 
 
 def side_value(channels: Dict, side: str) -> float:

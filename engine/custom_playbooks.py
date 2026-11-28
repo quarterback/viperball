@@ -80,9 +80,10 @@ HOUSE_PREFIX = "house:"
 CROSS_CODE = ("gaelic_kick_and_follow", "afl_boundary_switch", "rugby_carry_release",
               "ball_protect_bonus", "cfl_corner_chase")
 # The cross code books (engine/cross_code.py) by the prefix of their ids.
-BOOK_GROUPS = {"fm": "free", "ph": "phase", "rl": "relay", "cf": "crossfire", "dx": "crossdefense"}
+BOOK_GROUPS = {"fm": "free", "ph": "phase", "rl": "relay", "cf": "crossfire", "dx": "crossdefense",
+               "ds": "schemes"}
 GROUP_ORDER = ("base", "cape", "cross", "free", "phase", "relay", "crossfire", "crossdefense",
-               "clinic", "delta")
+               "schemes", "clinic", "delta")
 
 
 def package_group(package_id):
@@ -104,6 +105,7 @@ def _group_label(group, side):
     return {"base": "Base", "cape": "Cape Cod", "cross": "Cross code concepts",
             "free": "Free Motion", "phase": "Phase Attack", "relay": "Relay",
             "crossfire": "Crossfire", "crossdefense": "Cross code answers",
+            "schemes": "New defensive schemes",
             "clinic": "Clinic concepts",
             "delta": "Delta penalty kill" if side == "defense" else "Delta power play"}[group]
 

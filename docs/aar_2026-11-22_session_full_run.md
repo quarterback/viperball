@@ -256,6 +256,10 @@ linked AARs. All work is on branch `claude/fix-league-hub-null-status`, PR #323.
     drawing on the Playbooks page, with a choice for each branch of the read.
     → `aar_2026-11-28_cross_code_previews.md`
 
+62. **Defensive personnel and four new schemes** (November 28). Nickel, dime, goal line, 3 4,
+    single high and prevent as dead ball calls, plus Pack Line, Monster, Triangle and Two and
+    Blanket. Scoring fell 8 points a game with personnel on. → `aar_2026-11-28_defensive_personnel.md`
+
 37. **Whole numbers without decimals** (November 27). Stat tables printed whole point totals
     as `261.000` or `293.0`. A `stat` filter drops the trailing zeros on Analytics, standings,
     season, team stats and game pages. → `aar_2026-11-27_whole_numbers.md`

@@ -7,6 +7,10 @@ def eligibility(package_id, tags, context, primary_tags):
     from .delta_playbook import PK, weight
     if package_id in PK:
         return min(1.0, weight(package_id, context))
+    from . import defensive_personnel as DP
+    scheme = DP.scheme_eligibility(package_id, tags, context)
+    if scheme is not None:
+        return scheme
     from . import cross_code as XC
     if package_id in XC.DEFENSE:
         if package_id == XC.D_TRANSITION_NET:
@@ -67,6 +71,7 @@ PRESS_PACKAGES.update(("pk_kicker_diamond", "pk_late_down_surge"))
 COVER_PACKAGES.update(("pk_side_lock", "pk_rotating_shell", "pk_takeaway_trap"))
 PRESS_PACKAGES.update(("dx_channel_press", "dx_cross_rush"))
 COVER_PACKAGES.update(("dx_exchange", "dx_stagger", "dx_edge_anchor"))
+COVER_PACKAGES.update(("ds_pack_line", "ds_blanket"))
 
 def execution_strength(familiarity, energy, authority):
     # Scheme and individual execution already matter in the contest. A tired

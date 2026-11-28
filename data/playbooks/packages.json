@@ -3521,6 +3521,158 @@
       "benefits": "When the guess is right the predicted family meets a defense built for it.",
       "cost": "It only sees the pattern, never the call. When the offense breaks pattern, everything else gains a little more.",
       "counter": "Break your own pattern."
+    },
+    {
+      "version": 1,
+      "package_id": "ds_pack_line",
+      "side": "defense",
+      "name": "Pack Line",
+      "summary": "Pack inside a depth line at your own 30 and dare the offense to snap kick from 35 to 45 yards.",
+      "origin_family": "drift",
+      "compatible_families": [
+        "drift",
+        "fortress",
+        "lockdown"
+      ],
+      "formation_tags": [],
+      "play_family_tags": [
+        "dive_option",
+        "power",
+        "lateral_spread"
+      ],
+      "kick_pass_tags": [],
+      "personnel_tags": [
+        "strong_defense"
+      ],
+      "situation_tags": [
+        "drive_building",
+        "late_downs"
+      ],
+      "countered_by": [
+        "br_launch_pad_kick_set",
+        "rl_up_back_across"
+      ],
+      "tradeoffs": [
+        "concedes_long_kicks"
+      ],
+      "inspiration": "Tony Bennett's Pack Line defense at Virginia, which gives up long threes to take away the paint.",
+      "scenario": "The offense is between midfield and your 30, in long snap kick range.",
+      "benefits": "A gain that runs into the pack loses part of what it gains past the line, and short runs and laterals meet a packed middle.",
+      "cost": "Nobody rushes the kicker, so the long snap kick is open, and a miss past about 50 yards is the only one the defense can return.",
+      "counter": "Kick it, or get past the line with the ball in the air."
+    },
+    {
+      "version": 1,
+      "package_id": "ds_monster",
+      "side": "defense",
+      "name": "Monster",
+      "summary": "One defender, a Seagull if one is listed, plays the wide side of the field every snap.",
+      "origin_family": "rotation",
+      "compatible_families": [
+        "rotation",
+        "swarm",
+        "lockdown"
+      ],
+      "formation_tags": [],
+      "play_family_tags": [
+        "sweep_option",
+        "speed_option",
+        "viper_jet"
+      ],
+      "kick_pass_tags": [],
+      "personnel_tags": [
+        "team_speed"
+      ],
+      "situation_tags": [
+        "drive_building",
+        "early_down"
+      ],
+      "countered_by": [
+        "cape_cod_hook",
+        "cf_same_look_reverse"
+      ],
+      "tradeoffs": [
+        "thin_backside"
+      ],
+      "inspiration": "The old college rover who lined up to the field side every snap.",
+      "scenario": "Early downs with the ball on a hash.",
+      "benefits": "The Monster is the likely tackler on any run to the wide side and takes half the kicks there.",
+      "cost": "The short side and the backside are a man shorter, so counters gain more.",
+      "counter": "Attack the boundary or run back the other way."
+    },
+    {
+      "version": 1,
+      "package_id": "ds_triangle_two",
+      "side": "defense",
+      "name": "Triangle and Two",
+      "summary": "Mark the Viper and the Zeroback with the two best cover players and play zone everywhere else.",
+      "origin_family": "shadow",
+      "compatible_families": [
+        "shadow",
+        "lockdown",
+        "chaos"
+      ],
+      "formation_tags": [],
+      "play_family_tags": [
+        "kick_pass",
+        "viper_jet"
+      ],
+      "kick_pass_tags": [],
+      "personnel_tags": [],
+      "situation_tags": [
+        "drive_building"
+      ],
+      "countered_by": [
+        "ec_quick_kick_chain",
+        "fm_twin_trigger"
+      ],
+      "tradeoffs": [
+        "rematch_risk"
+      ],
+      "inspiration": "The basketball triangle and two, built for Viperball's Viper jersey.",
+      "scenario": "Against an offense that runs through its Viper and Zeroback.",
+      "benefits": "Whenever the ball goes to the Viper or the Zeroback, his marker is the likely defender, on the kick and on the tackle.",
+      "cost": "Everyone else is in zone with two fewer players, so inside runs by others gain more. A Seagull jersey report forces a new match at the dead ball, and a slow coordinator leaves the new Viper unmarked.",
+      "counter": "Report a new Viper, or give the ball to someone else."
+    },
+    {
+      "version": 1,
+      "package_id": "ds_blanket",
+      "side": "defense",
+      "name": "Blanket",
+      "summary": "Six or more in the box, the Keepers and one back deep, and a counterattack off every takeaway.",
+      "origin_family": "fortress",
+      "compatible_families": [
+        "fortress",
+        "drift",
+        "swarm"
+      ],
+      "formation_tags": [],
+      "play_family_tags": [
+        "dive_option",
+        "power",
+        "draw"
+      ],
+      "kick_pass_tags": [],
+      "personnel_tags": [
+        "strong_defense"
+      ],
+      "situation_tags": [
+        "late_downs",
+        "drive_building"
+      ],
+      "countered_by": [
+        "mismatch",
+        "lateral_spread"
+      ],
+      "tradeoffs": [
+        "concedes_edges"
+      ],
+      "inspiration": "The Tyrone and Donegal Gaelic football blanket, with a heavy box so six downs to gain 20 yards are not a gift.",
+      "scenario": "Protecting a lead in the second half, or against an offense that kicks deep.",
+      "benefits": "The heavy box holds inside runs, deep kicks meet the Keepers, and interception returns run longer.",
+      "cost": "The sides are thin, so edge runs and short laterals gain.",
+      "counter": "Go wide and stay patient."
     }
   ]
 }

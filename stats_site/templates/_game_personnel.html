@@ -1,0 +1,27 @@
+{# Defensive personnel and the new schemes (engine/defensive_personnel.py). #}
+{% set dp = fr.get('defensive_personnel') or {} %}
+{% set ds = fr.get('defensive_schemes') or {} %}
+{% set dp_labels = {'base': 'Base', 'nickel': 'Nickel', 'dime': 'Dime', 'goal_line': 'Goal line', 'three_four': '3 4', 'single_high': 'Single high', 'prevent': 'Prevent'} %}
+{% set ds_labels = {'ds_pack_line': 'Pack Line', 'ds_monster': 'Monster', 'ds_triangle_two': 'Triangle and Two', 'ds_blanket': 'Blanket'} %}
+{% set any_change = [] %}
+{% for side in ['away', 'home'] %}{% for name, row in (dp.get(side) or {}).items() %}{% if name != 'base' %}{% set _ = any_change.append(1) %}{% endif %}{% endfor %}{% endfor %}
+{% if any_change or ds.get('home') or ds.get('away') %}
+<section aria-labelledby="personnel-heading">
+<h2 id="personnel-heading">Defensive personnel</h2>
+<p class="hint">Snaps each defense played in each personnel group, and how many times it changed into that group at a dead ball. Schemes: what each one did.</p>
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>Team</th><th>Group</th><th>Snaps</th><th>Changes</th></tr></thead>
+<tbody>
+{% for side, team_name in [('away', game.away_team), ('home', game.home_team)] %}
+{% for name, row in (dp.get(side) or {})|dictsort %}
+<tr><td>{{ team_name }}</td><td>{{ dp_labels.get(name, name) }}</td><td>{{ row.snaps }}</td><td>{{ row.changes }}</td></tr>
+{% endfor %}
+{% for pid, events in (ds.get(side) or {})|dictsort %}
+<tr><td>{{ team_name }}</td><td>{{ ds_labels.get(pid, pid) }}</td><td colspan="2">{% for e, n in events|dictsort %}{{ e|replace('_', ' ') }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+{% endfor %}
+{% endfor %}
+</tbody></table>
+</div>
+</section>
+{% endif %}

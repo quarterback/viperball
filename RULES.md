@@ -343,6 +343,26 @@ position groups. The rules set no count of linemen, backs or Keepers.
 | Keeper | 2 | Deepest defenders; field missed kicks and return them |
 | Defensive backs | 4 | The four best tacklers of the midfield line on the field |
 
+### Defensive personnel
+
+The table above is the base group. A defense may field any eleven, so between plays the
+defensive coordinator can change how many linemen, defensive backs and Keepers are on the
+field. Substitution rules apply as usual (section 13); a team still changing on the fly after a
+live turnover plays its base group until the next dead ball.
+
+| Group | Line | Backs | Keepers | Used for |
+|---|---|---|---|---|
+| Base | 5 | 4 | 2 | Every down |
+| Nickel | 4 | 5 | 2 | Early downs against lateral and kick pass offenses |
+| Dime | 3 | 6 | 2 | 5th and long, Lateral Spread and Chain Gang |
+| Goal line | 6 | 3 | 2 | Short 5th and 6th downs, the defense's own goal line, a kick rush on 5th down |
+| 3 4 | 3 | 6 | 2 | The dime's numbers, with two backs on the edges who rush or drop at the snap |
+| Single high | 5 | 5 | 1 | Offenses that do not kick deep |
+| Prevent | 4 | 4 | 3 | A late lead |
+
+The sixth back in the dime and the 3 4 is a listed Seagull when the team has one, otherwise
+the best fit from the bench.
+
 ### Two way play
 
 The Viper and the four flankers play as one two way midfield line. On defense, the line's

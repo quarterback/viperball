@@ -110,13 +110,14 @@ RUN = {
     # Three depths cover the second runner and leave the box light.
     D_STAGGER: {"dive_option": .20, "power": .20, "draw": .18, "lateral_spread": -.10},
     # A box defender stays home on the weak edge; the inside wall is thinner.
+    # (field_width's box value counts the man who left; this is the rest.)
     D_EDGE_ANCHOR: {"counter": -.25, "sweep_option": -.12, "speed_option": -.12,
-                    "dive_option": .24, "power": .22},
+                    "dive_option": .14, "power": .12},
     # Help defenders slide to the ball; their own lanes open behind them.
     D_SLIDE_REPLACE: {"counter": .10},
     # Pressure from outside in leaves the interior open (on top of the box
     # defender it moves out, which field width already counts).
-    D_CHANNEL_PRESS: {"dive_option": .10, "draw": .14},
+    D_CHANNEL_PRESS: {"dive_option": .02, "draw": .06},
     # Two rushers trading lanes arrive late on a draw.
     D_CROSS_RUSH: {"draw": .30, "dive_option": .12},
 }
