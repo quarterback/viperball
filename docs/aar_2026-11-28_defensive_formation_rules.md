@@ -24,6 +24,8 @@ reporting. He then asked for the pull request to be opened and merged.
    goals (no more than six on the line on either side of the snapper, nobody within a yard of
    the line over the snapper) and college football's scrimmage kick formation rule.
 4. Built it (this record).
+5. Follow up rulings on the window's clock, Disconcerting Signals, Delay of Game (Defense)
+   and the Keeper tradeoff: `aar_2026-11-28_window_clock_and_defensive_fouls.md` (v2.2.1).
 
 ## What changed
 

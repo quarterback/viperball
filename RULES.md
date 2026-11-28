@@ -1,4 +1,4 @@
-# Viperball Official Rulebook (v2.2)
+# Viperball Official Rulebook (v2.2.1)
 
 **Current documentation:** November 28, 2026. Version 2.2 defines the defense's formation and the matching window after a Seagull report; version 2.1 changed formations and motion and added the Seagull. See the version history. [College competition rules](COLLEGE_RULES.md) cover league format; [analytics](ANALYTICS.md) covers stat attribution and models. A statistical correction is not a playing-rule change.
 
@@ -440,9 +440,17 @@ more than one does.
   field.
 - The defense declares nothing. It does not report players, groups or roles. A defensive
   Seagull wears the Seagull jersey, and that is the only label the defense shows.
-- A defender within one yard of the line may not make a sudden movement that is not part of
-  normal defensive play, and no defender may call signals that sound like the offense's snap
-  count. Either is Disconcerting Signals (5 yards).
+- No defender may call signals that imitate the offense's snap count or cadence. That is
+  Disconcerting Signals (5 yards). Movement is never Disconcerting Signals.
+- The defense may not keep the ball from being made ready for play: touching, moving or
+  kicking the ball after the whistle, or staying on the pile to hold up the spot. That is
+  Delay of Game (Defense) (5 yards). A defense that is not set when the offense snaps commits
+  no foul; it plays the snap as it stands, and a twelfth defender still on the field is Too
+  Many Men on Field.
+- Keepers are not required, and the choice has a cost. A missed snap kick that carries deep,
+  or one hurried by the rush, can be fielded and returned by the defense, usually by a
+  Keeper. A front with no Keeper puts more players on the kick and gives up that return; a
+  front with three Keepers is the prevent.
 - A defender in the neutral zone at the snap is Offsides (5 yards). A defender who crosses
   the neutral zone and contacts an offensive player before the snap is Encroachment (5
   yards).
@@ -509,8 +517,9 @@ her replacement enters, or it is Illegal Substitution (5 yards).
 - A Seagull playing any group other than Viper does not report, on offense or defense.
 - **Matching window.** When the Side Judge signals a report, the Umpire stands over the ball.
   The defense may substitute. The Umpire steps away when the defense's substitutes are set or
-  five seconds have passed, whichever comes first. The play clock keeps running. A snap while
-  the Umpire stands over the ball is an Illegal Snap (5 yards).
+  five seconds have passed, whichever comes first. The window is ordinary dead ball time: the
+  play clock keeps running, and the game clock runs or stays stopped as it would have without
+  the report. A snap while the Umpire stands over the ball is an Illegal Snap (5 yards).
 - No other substitution gets a matching window. An offense that changes a line, a lineman or
   any other player may snap as soon as it is legally set.
 
@@ -859,6 +868,16 @@ starter.
 ---
 
 ## 20. Version History
+
+### v2.2.1, November 28, 2026
+
+- The matching window is ordinary dead ball time. The game clock runs or stays stopped as it
+  would have without the report.
+- Disconcerting Signals narrowed to imitating the offense's snap count or cadence. Defensive
+  movement is never a foul.
+- Delay of Game (Defense) defined: keeping the ball from being made ready for play. A defense
+  not set at the snap commits no foul.
+- Keepers are optional; the cost of playing without one is the return of a missed kick.
 
 ### v2.2, November 28, 2026
 
