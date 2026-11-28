@@ -32,6 +32,8 @@ def notes(p):
         out.append("Loss of down")
     if p.get("punt_only"):
         out.append("Punts only")
+    if p.get("kick_formation_only"):
+        out.append("Punts and field goals only")
     return ", ".join(out)
 
 

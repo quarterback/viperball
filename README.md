@@ -349,6 +349,8 @@ Viper archetypes:
 
 ### Defensive Positions
 
+The base defense is five linemen, four defensive backs and two Keepers. A defense may field any 11 active players in any mix of groups; the rules set no count of linemen, backs or Keepers. The engine fields the base defense on every snap for now.
+
 **Defensive Line (DL)** — The front line of the defense. DL players rush the Zeroback, stuff the run, and generate tackles for loss, sacks, and hurries.
 
 **Keeper (KP)** — The last line of defense, analogous to a safety in American football. Keepers patrol the deep field, field missed kicks, make open-field tackles, and serve as kick returners.
@@ -367,6 +369,8 @@ The Viper and the flankers play both ways as midfield lines: the line on the fie
 A Seagull (SG) is a player listed on the game sheet as able to play more than one position group. Seagulls are a college rule, the way the ATH label is a college recruiting idea: high school and professional teams do not list them. A college team may list up to two per game, or none: the Seagull is optional, and whether a team uses one depends on its players and its coaches. Any rostered player may be listed. Each is listed with two or three groups and plays at her full rating in them, and at the cover rate, 90% of her rating, anywhere else. A Seagull belongs to no midfield line: she enters and leaves as an individual substitute, and her coach decides how much she plays. She wears the Seagull jersey.
 
 A Seagull listed at Viper may take the Viper jersey from the line's Viper. Before the snap she reports to the Side Judge, who signals the defense, and the line's Viper comes off. She keeps the jersey until she leaves the field, either team calls a timeout or possession changes; then it returns to the line's Viper unless she reports again. The jersey changes players only at a dead ball. A Seagull playing any other group does not report. A Seagull in the Viper jersey without reporting, an unlisted player taking the jersey, or the jersey changing during live play is **Illegal Viper Substitution** (5 yards).
+
+After a report the defense gets a matching window: the Umpire stands over the ball until the defense's substitutes are set or five seconds pass, and the play clock keeps running. A snap while the Umpire stands over the ball is an **Illegal Snap** (5 yards). No other substitution gets a matching window, so an offense that changes a line or any other player may snap as soon as it is legally set.
 
 In the engine, coaches list Seagulls by position fit. Every group asks for its own mix of skills, and a player's fit in a group is the weighted average of the ratings that group uses. Each group also has bare minimums on the two skills it cannot do without, and the line groups need size (188 pounds or more) while the open field groups cannot carry too much of it (190 or 192 pounds at most). A player who meets them is a natural fit for the group. Adaptability, worked out from agility, awareness and how even a player's skills are, softens the cost of playing outside her own group. A coach can still play anyone anywhere; fit only decides who he trusts there.
 
@@ -535,6 +539,18 @@ When a Seagull takes a lineman's place, the offense has one fewer real blocker: 
 
 High school offenses may line up with three or four on the line. When they do, one or two linemen come off and bench midfielders take their places in the backfield. That gives a lateral chain more handlers and more speed, at the cost of protection and a little on every inside run for each lineman missing. Lateral offenses use the short line most, on about a third of their early down snaps, and power offenses rarely.
 
+### The Defense
+
+The defense may line up anywhere on its side of the neutral zone, with no minimum on the line, no required depth and no required Keeper. Defenders may move freely before the snap. The defense declares and reports nothing; a defensive Seagull's jersey is the only label it shows.
+
+A defender near the line who makes a sudden movement outside normal play, or any defender who calls signals that sound like the offense's snap count, commits **Disconcerting Signals** (5 yards). A defender in the neutral zone at the snap is **Offsides** (5 yards), and one who crosses it and contacts an offensive player before the snap commits **Encroachment** (5 yards).
+
+### Kick Formation
+
+The offense is in kick formation when no player is in position to take a hand snap and either a holder kneels at least 7 yards behind the snapper or a punter stands at least 10 yards behind her. Against a kick formation, a defender within one yard of the line must line up completely outside the snapper's body, no more than six defenders may be on the line on either side of her, and nobody may contact her for one second after the snap. Breaking the first two is **Illegal Defensive Formation** (5 yards); the third is **Illegal Contact Against Snapper** (15 yards, automatic first down).
+
+A snap kick from open play gets none of this protection. The offense has not shown a kick, so the defense may line up over the snapper and rush as it likes.
+
 ### Positional Freedom After the Snap
 
 Once the ball is snapped, all positional restrictions are lifted. Any player may carry, kick, lateral, or receive the ball. Offensive linemen may receive laterals and advance the ball. The Zeroback may move to any position on the field. This complete positional freedom after the snap is a fundamental principle of Viperball.
@@ -598,6 +614,7 @@ The full penalty table, with every foul the game can call, is in [RULES.md](RULE
 | Unnecessary Roughness | 15 | Either | |
 | Too Many Men on Field | 5 | Either | |
 | Running Into Kicker | 5 | Defense | |
+| Illegal Defensive Formation | 5 | Defense | Punts and field goals only |
 | Contact on Kickpass Receiver | 15 | Defense | Automatic first down |
 | Illegal Forward Lateral | 5 | Offense | Loss of down |
 
@@ -618,7 +635,7 @@ Targeting, fighting and throwing a punch require ejection. A second qualifying u
 A standard CVL officiating crew consists of:
 
 - **Referee** — Final authority on all calls
-- **Umpire** — Watches the line of scrimmage, including a Seagull moving along it
+- **Umpire** — Watches the line of scrimmage, including a Seagull moving along it, the snapper's protection in kick formation, and the matching window after a Seagull report
 - **Head Linesman** — Manages the down markers and sideline
 - **Line Judge** — Opposite sideline, watches for out-of-bounds
 - **Back Judge** — Deep field, rules on kicks through the uprights and deep plays

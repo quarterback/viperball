@@ -2114,7 +2114,6 @@ PENALTY_CATALOG = {
         {"name": "Illegal Substitution", "yards": 5, "on": "either", "prob": 0.002},
         {"name": "Illegal Motion", "yards": 5, "on": "offense", "prob": 0.003},
         {"name": "Illegal Snap", "yards": 5, "on": "offense", "prob": 0.001},
-        {"name": "Illegal Defensive Formation", "yards": 5, "on": "defense", "prob": 0.002},
         {"name": "Missing Viper Jersey", "yards": 5, "on": "offense", "prob": 0.001},
         {"name": "Illegal Shift", "yards": 5, "on": "offense", "prob": 0.003},
         {"name": "Disconcerting Signals", "yards": 5, "on": "defense", "prob": 0.002},
@@ -2142,7 +2141,6 @@ PENALTY_CATALOG = {
         {"name": "Hurdling", "yards": 15, "on": "either", "prob": 0.002},
         {"name": "Hands to the Face", "yards": 15, "on": "either", "prob": 0.003},
         {"name": "Interlocked Interference", "yards": 5, "on": "offense", "prob": 0.002},
-        {"name": "Illegal Contact Against Snapper", "yards": 15, "on": "defense", "prob": 0.001, "auto_first": True},
         {"name": "Fouling Out of Play", "yards": 15, "on": "either", "prob": 0.001},
         {"name": "Too Many Men on Field", "yards": 5, "on": "either", "prob": 0.002},
         {"name": "Striking", "yards": 15, "on": "either", "prob": 0.001},
@@ -2247,6 +2245,13 @@ PENALTY_CATALOG = {
         {"name": "Unnecessary Roughness", "yards": 15, "on": "either", "prob": 0.002},
         {"name": "Blocking Below the Waist", "yards": 15, "on": "offense", "prob": 0.001},
         {"name": "Free Kick Out of Bounds", "yards": 5, "on": "offense", "prob": 0.003},
+        # Rulebook v2.2: the defense has no illegal alignment in open play.
+        # Against a kick formation (a punt or field goal) it may not line up
+        # over the snapper or put more than six on the line on one side of
+        # her, and may not contact her for one second. A snap kick from open
+        # play has no kick formation, so neither foul applies to it.
+        {"name": "Illegal Defensive Formation", "yards": 5, "on": "defense", "prob": 0.006, "kick_formation_only": True},
+        {"name": "Illegal Contact Against Snapper", "yards": 15, "on": "defense", "prob": 0.004, "auto_first": True, "kick_formation_only": True},
     ],
     # ── POST-PLAY ────────────────────────────────────────────────────
     "post_play": [
@@ -9736,6 +9741,8 @@ class ViperballEngine:
         penalties = PENALTY_CATALOG.get(catalog_key, [])
         if catalog_key == "during_play_kick" and play_type != "punt":
             penalties = [d for d in penalties if not d.get("punt_only")]
+        if catalog_key == "during_play_kick" and play_type == "drop_kick":
+            penalties = [d for d in penalties if not d.get("kick_formation_only")]
         # Fouls during or after a play belong to the sides as they lined
         # up for the snap.  The live possession may already have changed
         # (turnover, punt, score), so it cannot say who was on offense.

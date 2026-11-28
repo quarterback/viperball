@@ -189,6 +189,10 @@ def presnap_foul_scale(name, ctx):
         return 0.45 + 0.55 * movers
     if name == "False Start":
         return 1.3 if slide else 1.0
+    if name == "Illegal Snap":
+        # Rulebook v2.2: after a report the Umpire holds the ball for the
+        # matching window, and an offense in a hurry can snap into it.
+        return 2.0 if jersey else 1.0
     if name == "Missing Viper Jersey":
         return 3.0 if jersey else 0.35
     if name == "Illegal Viper Substitution":
