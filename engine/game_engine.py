@@ -8248,6 +8248,12 @@ class ViperballEngine:
                 base_time = max(8, base_time - 4)
             play_clock_limit = V2_ENGINE_CONFIG.get("play_clock_limit", 40)
             final_time = max(8, int(base_time * tempo_mult))
+            # Rulebook v2.2: after a Seagull report the Umpire holds the ball
+            # for up to five seconds while the defense matches. The window is
+            # ordinary dead ball time, so a running game clock keeps running
+            # and an offense in a hurry pays for it.
+            if (getattr(play, "motion", None) or {}).get("jersey_report"):
+                final_time = max(final_time, random.randint(10, 13))
             if final_time > play_clock_limit and play.result != "penalty":
                 off_mods = self.home_coaching_mods if drive_team == "home" else self.away_coaching_mods
                 clock_mgmt = off_mods.get("clock_management", 0.5)
