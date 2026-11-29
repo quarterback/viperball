@@ -35,8 +35,6 @@
 <meta name="twitter:description" content="{{ social_description }}">
 <meta name="twitter:image" content="{{ social_origin }}/stats/pwa/social.png">
 <meta name="twitter:image:alt" content="Viperball — Leagues, Dynasties, Stats, Game Simulation">
-<link rel="preconnect" href="https://api.fontshare.com">
-<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap">
 <style>
 /* Viperball (default, light). The dark Bloomberg look is kept as a theme. */
 :root, [data-theme="viperball"] {
@@ -1232,13 +1230,6 @@ select, input[type="text"], input[type="search"], input[type="number"], textarea
 .control-panel details > summary { cursor: pointer; font-weight: 600; font-size: 15px; color: var(--fg-bright); }
 .control-panel details[open] > summary { margin-bottom: 10px; }
 
-/* Between tablet and wide desktop the nav shows icons only, keeping the
-   active section's name; labels stay in the link title and for screen readers. */
-@media (min-width: 769px) and (max-width: 1240px) {
-  #main-nav a:not(.active) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  #main-nav a { padding: 6px 9px; }
-  #main-nav { flex-wrap: nowrap; }
-}
 /* Unslop pass: shared controls and spacing, preserving existing themes and pixel art. */
 :root { --control-radius:4px; --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-6:24px; --space-8:32px; }
 body { font-variant-numeric:tabular-nums; }
@@ -1390,6 +1381,170 @@ button, .action-link, summary.btn-run, summary.btn-small { transition:color 150m
   .mobile-section-nav > a,.mobile-section-nav summary { font-size:12px; }
 }
 @media print { .mobile-section-nav { display:none!important; } .matchups thead { position:static; width:auto; height:auto; clip-path:none; } }
+
+/* ── 2026 redesign layer (design canvas "Viperball", Type and text) ──────
+   One scale for every screen. Departure Mono carries titles and game state
+   (clock, score, down). Everything read in sentences is Geist. Numbers in
+   columns are Geist Mono so the digits line up. Theme colors still come from
+   the theme variables, so every theme keeps working. */
+:root {
+  --font-ui: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fg-mid: #3d434c;
+  --control-border: #cfd3da;
+  --chip: #eceef1;
+  --card-radius: 14px;
+  --btn-radius: 8px;
+  --meter: #2a62c9;
+  --bar-link: #b9bec7;
+  --bar-brand: #ff7a2e;
+  --bar-mine: #7fd48a;
+  --page-max: 1360px;
+}
+[data-theme="bloomberg"], [data-theme="ocean"], [data-theme="amber"], [data-theme="solarized"],
+[data-theme="jmbi"], [data-theme="navy-ivory"], [data-theme="arizona"] {
+  --fg-mid: var(--fg); --control-border: var(--border); --chip: var(--row-hover); --meter: var(--blue);
+}
+body { font-family: var(--font-ui); font-size: 16px; line-height: 1.5; }
+.container, .wide { max-width: var(--page-max); padding-inline: 32px; }
+
+/* Top bar */
+.topbar { background: var(--bar-bg, #16181d); padding: 0; }
+.topbar .container { min-height: 64px; gap: 28px; padding-block: 10px; }
+.topbar .brand { font-size: 26px; letter-spacing: 1px; color: var(--bar-brand); }
+#main-nav { flex: 1 1 auto; gap: 22px; align-items: center; }
+#main-nav a { font-size: 16px; padding: 4px 0; min-height: 0; color: var(--bar-link); gap: 0; }
+#main-nav a .px-icon { display: none; }
+#main-nav a:hover { color: #fff; }
+#main-nav a.active { color: #fff; font-weight: 600; box-shadow: inset 0 -2px 0 var(--bar-brand); }
+#main-nav a.nav-util-first { margin-left: auto; }
+#main-nav a.nav-mine { color: var(--bar-mine); font-weight: 600; }
+.theme-btn { min-height: 36px; font-size: 14px; color: var(--bar-link); border-color: #3a3f48; border-radius: var(--btn-radius); }
+
+/* Breadcrumb, page title, standfirst */
+.breadcrumb { font-size: 15px; padding: 32px 0 0; color: var(--fg-dim); }
+.breadcrumb a { color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; }
+.page-header { padding: 12px 0 0; margin-bottom: 36px; }
+.page-header h1, h1.vb-h1 { font-family: var(--font-pixel); font-weight: 400; font-size: 56px; line-height: 1.05; color: var(--fg-bright); letter-spacing: 0; }
+.page-header .subtitle { font-size: 20px; line-height: 1.45; color: var(--fg-mid); margin-top: 12px; max-width: 60ch; }
+
+/* Headings H2 to H6 */
+h2, .vb-h2 { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: var(--fg-bright); margin: 48px 0 16px; }
+h3, .vb-h3 { font-size: 24px; font-weight: 700; line-height: 1.25; color: var(--fg-bright); }
+h4, .vb-h4 { font-size: 19px; font-weight: 600; line-height: 1.35; color: var(--fg-bright); }
+h5, .vb-h5 { font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--fg-mid); }
+h6, .vb-h6, .vb-label { font-size: 14px; font-weight: 600; line-height: 1.4; letter-spacing: 0.02em; color: var(--fg-dim); }
+
+/* Text styles */
+.vb-standfirst { font-size: 22px; line-height: 1.45; color: var(--fg-mid); max-width: 60ch; margin: 0; }
+.vb-body { font-size: 17px; line-height: 1.6; color: var(--fg); max-width: 66ch; margin: 0; }
+ul.vb-body { padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+.vb-call { font-size: 19px; line-height: 1.5; font-weight: 500; color: var(--fg); margin: 0; }
+.vb-meta { font-size: 14px; line-height: 1.45; color: var(--fg-dim); margin: 0; }
+.vb-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.vb-state { font-family: var(--font-pixel); line-height: 1; color: var(--fg-bright); }
+.vb-code { background: var(--chip); border-radius: 10px; padding: 18px 20px; font-family: var(--font-num); font-size: 15px; line-height: 1.6; color: var(--fg-mid); overflow-x: auto; }
+
+/* Layout */
+.vb-stack { display: flex; flex-direction: column; gap: 14px; }
+.vb-page { display: flex; flex-direction: column; gap: 48px; padding-bottom: 72px; }
+.vb-page > section > h2:first-child, .vb-page > div > h2:first-child { margin-top: 0; }
+.vb-row { display: flex; flex-wrap: wrap; gap: 40px; align-items: stretch; }
+.vb-row > .vb-grow { flex: 999 1 560px; min-width: 0; }
+.vb-row > .vb-side { flex: 1 1 320px; min-width: 0; }
+.vb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; }
+
+/* Surfaces */
+.vb-card { background: var(--bg-alt); border-radius: var(--card-radius); padding: 28px; min-width: 0; }
+.vb-card-tight { padding: 22px 24px; }
+.vb-dark { background: var(--bar-bg, #16181d); color: var(--bar-fg, #e9ebef); border-radius: var(--card-radius); padding: 28px; min-width: 0; }
+.vb-dark .vb-label { color: #9aa1ab; }
+.vb-dark .vb-meta { color: var(--bar-link); }
+.vb-dark .vb-state { color: #fff; }
+.vb-chip { display: inline-block; font-size: 14px; line-height: 1.45; color: var(--fg-dim); background: var(--chip); padding: 4px 9px; border-radius: 6px; }
+.vb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vb-pick { background: #fff4ec; color: #7a2900; font-weight: 700; border-radius: 8px; }
+
+/* Buttons and links that act as buttons */
+.vb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 600 16px/1.2 var(--font-ui); text-decoration: none; cursor: pointer; }
+.vb-btn:hover { text-decoration: none; color: var(--fg-bright); border-color: var(--fg-dim); }
+.vb-btn-sm { min-height: 44px; padding: 0 18px; }
+.vb-btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.vb-btn-primary:hover { color: #fff; border-color: var(--accent); opacity: .92; }
+.vb-btn-ink { background: var(--fg-bright); border-color: var(--fg-bright); color: var(--bg-alt); }
+.vb-btn-ink:hover { color: var(--bg-alt); border-color: var(--fg-bright); opacity: .9; }
+.vb-btn-brand { background: var(--bar-brand); border-color: var(--bar-brand); color: #16181d; font-weight: 700; }
+.vb-btn-brand:hover { color: #16181d; border-color: var(--bar-brand); opacity: .92; }
+.vb-btn-dashed { background: transparent; border: 1.5px dashed #9aa1ab; }
+
+/* Form fields */
+.vb-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: var(--fg-mid); }
+.vb-field input[type=text], .vb-field input[type=number], .vb-field input[type=search], .vb-field select, .vb-input {
+  width: 100%; min-height: 46px; padding: 0 12px; border-radius: var(--btn-radius); border: 1px solid var(--control-border);
+  background: var(--bg-alt); color: var(--fg-bright); font: 400 16px var(--font-ui); }
+.vb-field .vb-meta { font-weight: 400; }
+.vb-check { display: flex; align-items: flex-start; gap: 14px; cursor: pointer; }
+.vb-check input[type=checkbox] { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--accent); flex-shrink: 0; }
+.vb-check strong { display: block; font-size: 17px; font-weight: 600; color: var(--fg-bright); }
+.vb-check span span { display: block; font-size: 15px; line-height: 1.5; color: var(--fg-dim); }
+.vb-segment { display: flex; flex-wrap: wrap; gap: 6px; }
+.vb-segment label { position: relative; }
+.vb-segment input { position: absolute; opacity: 0; inset: 0; }
+.vb-segment span { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; min-width: 64px; padding: 0 12px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg); font-size: 17px; font-weight: 600; cursor: pointer; }
+.vb-segment input:checked + span { background: var(--fg-bright); color: var(--bg-alt); border-color: var(--fg-bright); }
+.vb-segment input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+details > summary.vb-summary { cursor: pointer; font-size: 16px; font-weight: 600; color: var(--fg-mid); min-height: 36px; display: flex; align-items: center; }
+
+/* Tables */
+table { font-size: 15px; }
+thead th { font-size: 14px; font-weight: 600; letter-spacing: 0.02em; color: var(--fg-dim); padding: 8px 12px; }
+tbody td { padding: 8px 12px; }
+tbody tr:nth-child(even) { background: transparent; }
+td.num { font-size: 15px; }
+.vb-table { width: 100%; border-collapse: collapse; }
+.vb-table th, .vb-table td { padding: 8px 12px; text-align: left; vertical-align: middle; }
+.vb-table td.num, .vb-table th.num { text-align: right; }
+.vb-table td.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 16px; }
+.vb-table tbody th[scope=row] { font-weight: 400; font-size: 17px; }
+.vb-table tbody th.vb-group { font-size: 19px; font-weight: 600; color: var(--fg-bright); padding: 28px 0 8px; }
+.vb-table tbody tr:hover { background: transparent; }
+.vb-table tbody tr.vb-hover:hover { background: var(--row-hover); }
+.vb-name { font-weight: 600; color: var(--fg-bright); }
+a.vb-name { text-decoration: none; }
+a.vb-name:hover { text-decoration: underline; color: var(--fg-bright); }
+.vb-meter { display: flex; align-items: center; gap: 10px; }
+.vb-meter > b { font: 400 17px var(--font-num); font-variant-numeric: tabular-nums; width: 26px; text-align: right; color: var(--fg-bright); }
+.vb-meter > i { flex: 1; height: 10px; background: var(--chip); border-radius: 3px; min-width: 60px; }
+.vb-meter > i > i { display: block; height: 10px; background: var(--meter); border-radius: 3px; max-width: 100%; }
+.vb-meter.low > i > i { background: #9aa1ab; }
+
+/* Link lists, as on the season home */
+.vb-links { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.vb-links a { display: block; padding: 8px 0; font-size: 18px; font-weight: 500; color: var(--fg-bright); text-decoration: none; }
+.vb-links a:hover { color: var(--accent); text-decoration: underline; }
+
+/* Between tablet and wide desktop the nav tightens up and wraps. */
+@media (min-width: 769px) and (max-width: 1240px) {
+  .topbar .container { gap: 18px; }
+  #main-nav { gap: 6px 14px; flex-wrap: wrap; }
+  #main-nav a { font-size: 15px; }
+}
+/* Phones */
+@media (max-width: 768px) {
+  .container, .wide { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+  #main-nav { gap: 0; }
+  #main-nav a { font-size: 16px; padding: 12px 8px; min-height: 44px; }
+  #main-nav a.nav-util-first { margin-left: 0; }
+  .topbar .brand { font-size: 22px; }
+  .breadcrumb { padding-top: 20px; }
+  .page-header h1, h1.vb-h1 { font-size: clamp(30px, 9vw, 40px); }
+  .page-header .subtitle { font-size: 17px; }
+  h2, .vb-h2 { font-size: 26px; margin-top: 36px; }
+  h3, .vb-h3 { font-size: 21px; }
+  .vb-standfirst { font-size: 19px; }
+  .vb-card, .vb-dark { padding: 20px; }
+  .vb-page { gap: 36px; }
+  .vb-row { gap: 24px; }
+}
 </style>
 <script>
 (function(){
@@ -1403,25 +1558,25 @@ button, .action-link, summary.btn-run, summary.btn-small { transition:color 150m
   }
 })();
 </script>
+{% block head %}{% endblock %}
 </head>
 <body>
 <div class="topbar">
   <div class="container wide">
-    <a class="brand" href="/stats/">VIPERBALL</a>
+    <a class="brand" href="/stats/" aria-label="Viperball home">VIPERBALL</a>
     <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false">&#9776;</button>
-    <nav id="main-nav">
-      <a title="Home" href="/stats/" {% if section == 'home' %}class="active"{% endif %}>{{ icon("home") }}<span>Home</span></a>
+    <nav id="main-nav" aria-label="Main">
       <a title="College" href="/stats/college/" {% if section == 'college' %}class="active"{% endif %}>{{ icon("ball") }}<span>College</span></a>
       <a title="Dynasty" href="/stats/dynasty/" {% if section == 'dynasty' %}class="active"{% endif %}>{{ icon("crown") }}<span>Dynasty</span></a>
       <a title="Pro" href="/stats/pro/" {% if section == 'pro' %}class="active"{% endif %}>{{ icon("trophy") }}<span>Pro</span></a>
       <a title="WVL" href="/stats/wvl/" {% if section == 'wvl' %}class="active"{% endif %}>{{ icon("planet") }}<span>WVL</span></a>
       <a title="High School" href="/stats/high-school/" {% if section == 'high-school' %}class="active"{% endif %}>{{ icon("school") }}<span>High School</span></a>
       <a title="International" href="/stats/international/" {% if section == 'international' %}class="active"{% endif %}>{{ icon("globe") }}<span>International</span></a>
-      <a title="Archives" href="/stats/archives/" {% if section == 'archives' %}class="active"{% endif %}>{{ icon("box") }}<span>Archives</span></a>
+      <a title="Archives" href="/stats/archives/" class="nav-util-first{% if section == 'archives' %} active{% endif %}">{{ icon("box") }}<span>Archives</span></a>
       <a title="Search" href="/stats/search" {% if section == 'search' %}class="active"{% endif %}>{{ icon("search") }}<span>Search</span></a>
       <a title="Saves" href="/stats/saves" {% if section == 'saves' %}class="active"{% endif %}>{{ icon("floppy") }}<span>Saves</span></a>
       <a title="Tools" href="/stats/game-sim" {% if section == 'tools' %}class="active"{% endif %}>{{ icon("wrench") }}<span>Tools</span></a>
-      <a title="My Team" href="/stats/my-team/" {% if section == 'my-team' %}class="active"{% endif %} style="color:var(--green);font-weight:bold;">{{ icon("shield") }}<span>My Team</span></a>
+      <a title="My Team" href="/stats/my-team/" class="nav-mine{% if section == 'my-team' %} active{% endif %}">{{ icon("shield") }}<span>My Team</span></a>
     </nav>
     <div class="theme-switcher">
       <button class="theme-btn" onclick="document.querySelector('.theme-menu').classList.toggle('open')" aria-label="Change theme">Theme</button>
