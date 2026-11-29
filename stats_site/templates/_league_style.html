@@ -16,7 +16,8 @@
 .lg-pop form { display: flex; flex-direction: column; gap: 12px; }
 .lg-form { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
 .lg-form .vb-field { flex: 1 1 220px; max-width: 360px; }
-.lg-champ { color: var(--accent); font-weight: 700; }
+.lg-champ, .lg-champ a { color: var(--accent); font-weight: 700; }
+:not(.vb-page) > .lg-sec + .lg-sec, :not(.vb-page) > .lg-tiles + .lg-sec { margin-top: 48px; }
 .page-header.lg-ph { margin-bottom: 0; }
 .lg-ph + .tabs, .lg-ph + .tabs-wrapper { margin-top: 28px; }
 
@@ -27,7 +28,7 @@
 .lg-tiles dd { order: -1; margin: 0; font-family: var(--font-pixel); font-size: 30px; line-height: 1.05; color: var(--fg-bright); overflow-wrap: anywhere; }
 .lg-tiles dd.lg-word { font-family: var(--font-ui); font-size: 21px; font-weight: 700; line-height: 1.25; }
 .lg-tiles dd a { color: inherit; }
-.lg-tiles dd .vb-meta { display: block; font-family: var(--font-ui); font-size: 14px; margin-top: 4px; }
+.lg-tiles dd .vb-meta { display: block; font-family: var(--font-ui); font-size: 14px; margin: 4px 0 0; }
 .lg-tiles dd.stat-good { color: var(--green); } .lg-tiles dd.stat-bad { color: var(--red); } .lg-tiles dd.stat-elite, .lg-tiles dd.accent { color: var(--accent); }
 
 /* Sections and two column layouts */

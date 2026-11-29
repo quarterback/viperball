@@ -41,7 +41,7 @@
   <h2 id="ko-h">Knockout stage</h2>
   {% for rd in knockout %}
   <div class="lg-sb">
-    <h3 class="lg-sb-h">{{ rd.get('round_name', rd.get('name', 'Round')) }}</h3>
+    <h3 class="lg-sb-h">{{ rd.get('round_name', rd.get('name', 'Round'))|capitalize }}</h3>
     {% set matches = rd.get('matches', rd.get('matchups', rd.get('games', []))) %}{% set show_stage = false %}
     {% include "international/_matches.html" %}
   </div>
