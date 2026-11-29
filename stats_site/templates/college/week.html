@@ -32,33 +32,34 @@
 .sb-group { display: flex; flex-direction: column; gap: 12px; }
 .sb-group[hidden], .sb-card[hidden] { display: none; }
 .sb-group-h { margin: 12px 0 0; font-size: 19px; font-weight: 600; padding-bottom: 8px; border-bottom: 2px solid var(--fg-bright); }
-.sb-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
-.sb-card { background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.sb-card.mine { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-.sb-status { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; color: var(--fg-dim); letter-spacing: .02em; }
-.sb-note { color: var(--accent); text-align: right; }
-.sb-team { display: grid; grid-template-columns: 22px 18px minmax(0, 1fr) auto 56px 14px; gap: 8px; align-items: center; min-height: 34px; }
-.sb-rank { font-family: var(--font-num); font-size: 13px; color: var(--fg-dim); text-align: right; }
-.sb-name { font-size: 17px; color: var(--fg-mid); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); column-gap: 40px; }
+.sb-card { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 16px; padding: 14px 0; border-bottom: 1px dotted var(--control-border); min-width: 0; }
+.sb-card.mine { background: linear-gradient(90deg, rgba(199,68,0,.07), transparent 70%); box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
+.sb-teams { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sb-team { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto 64px 14px; gap: 8px; align-items: center; min-height: 36px; }
+.sb-rank { font-family: var(--font-num); font-size: 13px; color: var(--fg-dim); min-width: 0; }
+.sb-name { font-size: 19px; font-weight: 700; color: var(--fg-bright); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-name:hover { text-decoration: underline; color: var(--fg-bright); }
 .sb-rec { font-size: 13px; color: var(--fg-dim); }
-.sb-score { font-size: 22px; text-align: right; color: var(--fg-dim); }
-.sb-mark { font-size: 11px; color: var(--fg-bright); }
-.sb-team.won .sb-name { font-weight: 700; color: var(--fg-bright); }
-.sb-team.won .sb-score { color: var(--fg-bright); }
-.sb-team.lost .sb-name { color: var(--fg-dim); }
-.sb-leaders { margin: 4px 0 0; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.sb-score { font-size: 24px; text-align: right; color: var(--fg-bright); }
+.sb-mark { font-size: 12px; color: var(--fg-bright); }
+.sb-team.lost .sb-name, .sb-team.lost .sb-score { color: #8a9099; }
+.sb-side { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding-left: 16px; border-left: 1px solid var(--border); }
+.sb-final { font-size: 15px; font-weight: 700; color: var(--fg-bright); }
+.sb-note { font-size: 13px; font-weight: 600; color: var(--accent); }
+.sb-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 18px; border: 2px solid var(--blue); border-radius: 999px; font-size: 15px; font-weight: 700; color: var(--blue); text-decoration: none; }
+.sb-pill:hover { background: var(--blue); color: #fff; text-decoration: none; }
+.sb-box { font-size: 14px; font-weight: 600; min-height: 28px; display: inline-flex; align-items: center; }
+.sb-leaders { margin: 6px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .sb-leaders div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
 .sb-leaders dt { color: var(--fg-dim); }
 .sb-leaders dd { margin: 0; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-leaders dd span { color: var(--fg-dim); }
-.sb-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-top: 6px; }
-.sb-links a { font-size: 14px; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center; }
-.sb-where { margin-left: auto; font-size: 13px; color: var(--fg-dim); }
 .week-notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px; }
 .week-other { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 @media (max-width: 900px) { .sb-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 480px) { .sb-tools { gap: 10px; } .sb-tools .sb-search { grid-column: 1 / -1; order: -1; } .sb-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .sb-grid { grid-template-columns: minmax(0, 1fr); } .sb-card { grid-template-columns: minmax(0, 1fr) 118px; gap: 10px; } .sb-leaders, .sb-rec { display: none; } .sb-name { font-size: 18px; } .sb-team { grid-template-columns: 16px auto minmax(0, 1fr) 58px 12px; } .sb-side { padding-left: 10px; } }
+@media (max-width: 480px) { .sb-tools { gap: 10px; } .sb-tools .sb-search { grid-column: 1 / -1; order: -1; } }
 .week-games { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); column-gap: 48px; }
 .week-game { display: grid; grid-template-columns: 1fr 200px; gap: 28px; align-items: center; padding: 16px 0; border-top: 1px solid var(--border); }
 .week-line { display: flex; align-items: center; gap: 12px; min-height: 36px; }
@@ -151,11 +152,9 @@
       <label class="vb-field"><span>Show</span>
         <select id="sb-show" data-default="{{ 'top25' if report.rows|selectattr('best_rank', 'lt', 99)|list else 'all' }}">
           <option value="top25">Top 25</option>
-          <option value="all">All games, by conference</option>
+          <option value="all">All conferences</option>
+                    {% for c in report.conferences %}<option value="c:{{ c }}">{{ c }}</option>{% endfor %}
           {% if report.yours %}<option value="yours">Your teams</option>{% endif %}
-          <optgroup label="One conference">
-          {% for c in report.conferences %}<option value="c:{{ c }}">{{ c }}</option>{% endfor %}
-          </optgroup>
         </select>
       </label>
       <label class="vb-field sb-search"><span>Find a team</span>
@@ -186,15 +185,12 @@
       <li class="sb-card{% if g.human %} mine{% endif %}" data-teams="{{ (g.away ~ '|' ~ g.home)|lower }}" data-confs="{{ g.away_conf }}|{{ g.home_conf }}"
           data-group="{{ key }}" data-margin="{{ g.margin or 0 }}" data-total="{{ g.total }}" data-rank="{{ g.best_rank }}"
           data-ranked="{{ 1 if g.best_rank < 99 else 0 }}" data-mine="{{ 1 if g.human else 0 }}" data-done="{{ 1 if g.completed else 0 }}">
-        <div class="sb-status">
-          <span>{% if g.completed %}Final{% else %}Not played yet{% endif %}</span>
-          {% if g.bowl_name %}<span class="sb-note">{{ g.bowl_name }}</span>{% elif g.note %}<span class="sb-note">{{ g.note }}</span>{% elif g.rivalry %}<span class="sb-note">Rivalry</span>{% endif %}
-        </div>
+        <div class="sb-teams">
         {% for side in ['away', 'home'] %}
         {% set team = g[side] %}
         <div class="sb-team{% if g.winner == team %} won{% elif g.winner %} lost{% endif %}">
-          <span class="sb-rank">{{ g[side ~ '_rank'] or '' }}</span>
           {{ chip(g[side ~ '_colors']) }}
+          <span class="sb-rank">{{ g[side ~ '_rank'] or '' }}</span>
           <a class="sb-name" href="/stats/college/{{ session_id }}/team/{{ team|urlencode }}">{{ team }}</a>
           <span class="sb-rec vb-num">{{ g[side ~ '_rec'] }}</span>
           <span class="sb-score vb-state">{% if g.completed %}{{ g[side ~ '_score']|stat }}{% endif %}</span>
@@ -206,12 +202,14 @@
           {% for l in g.leaders %}<div><dt>{{ l.title }}</dt><dd><b>{{ l.name }}</b> <span>{{ l.team }}, {{ l.line }}</span></dd></div>{% endfor %}
         </dl>
         {% endif %}
-        <div class="sb-links">
+        </div>
+        <div class="sb-side">
+          <span class="sb-final">{% if g.completed %}Final{% else %}Not played yet{% endif %}</span>
+          {% if g.bowl_name %}<span class="sb-note">{{ g.bowl_name }}</span>{% elif g.note %}<span class="sb-note">{{ g.note }}</span>{% elif g.rivalry %}<span class="sb-note">Rivalry</span>{% endif %}
           {% if g.completed %}
-          {% if g.watch %}<a href="/stats/college/{{ session_id }}/live/{{ report.week }}/{{ g.idx }}" aria-label="Watch {{ g.away }} at {{ g.home }} on the field">Watch</a>{% endif %}
-          <a href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ g.idx }}" aria-label="Box score, {{ g.away }} at {{ g.home }}">Box score</a>
-          {% elif g.human %}<a href="/stats/college/{{ session_id }}/preview/{{ report.week }}/{{ g.idx }}">Go to the game</a>{% endif %}
-          <span class="sb-where">{% if g.neutral %}{{ g.neutral }}{% else %}at {{ g.home }}{% endif %}</span>
+          {% if g.watch %}<a class="sb-pill" href="/stats/college/{{ session_id }}/live/{{ report.week }}/{{ g.idx }}" aria-label="Watch {{ g.away }} at {{ g.home }} on the field">Watch</a>{% endif %}
+          <a class="sb-box" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ g.idx }}" aria-label="Box score, {{ g.away }} at {{ g.home }}">Box score</a>
+          {% elif g.human %}<a class="sb-pill" href="/stats/college/{{ session_id }}/preview/{{ report.week }}/{{ g.idx }}">Go to the game</a>{% endif %}
         </div>
       </li>
       {% endfor %}

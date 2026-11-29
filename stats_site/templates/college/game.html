@@ -148,13 +148,43 @@ button.tp-cell:hover { filter: brightness(.95); }
 {% endblock %}
 
 {% block breadcrumb %}
+{% if week_strip and week_strip|length > 1 %}
+<nav class="gs-strip" aria-label="Other games this week">
+  <ul>
+    {% for c in week_strip %}
+    <li><a href="/stats/college/{{ session_id }}/game/{{ week }}/{{ c.idx }}"{% if c.current %} aria-current="page"{% endif %}>
+      {% for t, sc, colors in c.teams %}
+      <span class="gs-row{% if c.winner == t %} won{% elif c.winner %} lost{% endif %}"><i style="background:{{ colors[0] if colors else 'var(--chip)' }}"></i><b>{{ t }}</b><em>{% if c.done %}{{ sc|stat }}{% endif %}</em></span>
+      {% endfor %}
+    </a></li>
+    {% endfor %}
+    <li><a class="gs-all" href="/stats/college/{{ session_id }}/week/{{ week }}">All scores</a></li>
+  </ul>
+</nav>
+<style>
+.gs-strip { background: var(--bg-alt); border-bottom: 1px solid var(--border); }
+.gs-strip ul { list-style: none; margin: 0 auto; padding: 10px 32px; max-width: var(--page-max); display: flex; gap: 10px; overflow-x: auto; scrollbar-width: thin; }
+.gs-strip li { flex: 0 0 auto; }
+.gs-strip a { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 168px; min-height: 60px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; color: var(--fg); }
+.gs-strip a:hover { border-color: var(--fg-dim); text-decoration: none; }
+.gs-strip a[aria-current="page"] { border: 2px solid var(--fg-bright); }
+.gs-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 14px; }
+.gs-row i { width: 10px; height: 10px; border-radius: 2px; }
+.gs-row b { font-weight: 600; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-row em { font-style: normal; font-family: var(--font-pixel); font-size: 15px; color: var(--fg-bright); }
+.gs-row.lost b, .gs-row.lost em { color: #8a9099; font-weight: 400; }
+.gs-all { align-items: center; font-weight: 600; color: var(--accent) !important; }
+@media (max-width: 768px) { .gs-strip ul { padding: 8px 16px; } .gs-strip a { min-width: 150px; } }
+</style>
+<script>document.addEventListener('DOMContentLoaded',function(){var c=document.querySelector('.gs-strip [aria-current]');if(c)c.scrollIntoView({block:'nearest',inline:'center'});});</script>
+{% endif %}
 {% if oneoff %}
 <div class="breadcrumb"><div class="container wide">
   <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/game-sim">Game sim</a><span class="sep">/</span>Final
 </div></div>
 {% else %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">Season</a><span class="sep">/</span>{% if bowl_name %}{{ bowl_name }}{% elif is_playoff %}<a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>{% else %}<a href="/stats/college/{{ session_id }}/schedule?week={{ week }}">Week {{ week }}</a>{% endif %}<span class="sep">/</span>{% if done %}Final{% else %}Game{% endif %}
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">Season</a><span class="sep">/</span>{% if bowl_name %}{{ bowl_name }}{% elif is_playoff %}<a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>{% else %}<a href="/stats/college/{{ session_id }}/week/{{ week }}">Week {{ week }}</a>{% endif %}<span class="sep">/</span>{% if done %}Final{% else %}Game{% endif %}
 </div></div>
 {% endif %}
 {% endblock %}

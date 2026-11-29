@@ -1866,6 +1866,27 @@ def _week_report(season, week):
     }
 
 
+def _week_strip(season, week, current_idx):
+    """The week's scores as a strip across the top of a game page, numbered
+    the same way as the box score route so every chip links to its game."""
+    try:
+        games, _, _ = _week_games(season, week)
+    except Exception:
+        return []
+    out = []
+    for idx, g in enumerate(games):
+        done = g.completed and g.home_score is not None and g.away_score is not None
+        winner = (g.home_team if g.home_score > g.away_score else g.away_team
+                  if g.away_score > g.home_score else None) if done else None
+        out.append({"idx": idx, "current": idx == current_idx, "done": done, "winner": winner,
+                    "teams": [(g.away_team, g.away_score, _team_colors(g.away_team)),
+                              (g.home_team, g.home_score, _team_colors(g.home_team))]})
+    # Your games first, then the rest in schedule order.
+    humans = set(season.human_teams or [])
+    out.sort(key=lambda r: (not any(t in humans for t, _, _ in r["teams"]), r["idx"]))
+    return out
+
+
 def _scoreboard_details(season, week, rows):
     """Conference, poll rank going into the week, record after it and the top
     performers, for each game on the week scoreboard."""
@@ -3212,6 +3233,7 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
         benchmarks=benchmarks, custom_book_report=_custom_book_report(fr),
         drive_plan_report=_drive_plan_report(fr), fw=width_report.game_report(fr),
         tape=_game_tape_parts(season, fr, game_data),
+        week_strip=_week_strip(season, week, game_idx),
     ))
 
 
