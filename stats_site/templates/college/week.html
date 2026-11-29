@@ -149,11 +149,13 @@
         </select>
       </label>
       <label class="vb-field"><span>Show</span>
-        <select id="sb-show">
-          <option value="">Every conference</option>
+        <select id="sb-show" data-default="{{ 'top25' if report.rows|selectattr('best_rank', 'lt', 99)|list else 'all' }}">
           <option value="top25">Top 25</option>
+          <option value="all">All games, by conference</option>
           {% if report.yours %}<option value="yours">Your teams</option>{% endif %}
+          <optgroup label="One conference">
           {% for c in report.conferences %}<option value="c:{{ c }}">{{ c }}</option>{% endfor %}
+          </optgroup>
         </select>
       </label>
       <label class="vb-field sb-search"><span>Find a team</span>
@@ -161,7 +163,7 @@
       </label>
       <label class="vb-field"><span>Sort</span>
         <select id="sb-sort">
-          <option value="conf">By conference</option>
+          <option value="conf">Default</option>
           <option value="close">Closest first</option>
           <option value="margin">Biggest margin</option>
           <option value="points">Most points</option>
@@ -250,7 +252,7 @@
   var count = document.getElementById('sb-count'), none = document.getElementById('sb-none');
   var flat = document.createElement('ul'); flat.className = 'sb-grid sb-flat';
   var params = new URLSearchParams(location.search);
-  if (params.get('show')) show.value = params.get('show');
+  show.value = params.get('show') || show.dataset.default;
   if (params.get('q')) q.value = params.get('q');
   if (params.get('sort')) sort.value = params.get('sort');
   function keep(c) {
@@ -270,19 +272,20 @@
   function apply() {
     var shown = 0;
     cards.forEach(function (c) { var k = keep(c); c.hidden = !k; if (k) shown++; });
-    if (sort.value === 'conf') {
+    var mode = sort.value === 'conf' && show.value === 'top25' ? 'rank' : sort.value;
+    if (mode === 'conf') {
       if (flat.parentNode) flat.remove();
       cards.forEach(function (c) { list.querySelector('.sb-group[data-group="' + CSS.escape(c.dataset.group) + '"] .sb-grid').appendChild(c); });
       groups.forEach(function (g) { g.hidden = !g.querySelector('.sb-card:not([hidden])'); });
     } else {
       groups.forEach(function (g) { g.hidden = true; });
-      cards.slice().sort(by[sort.value]).forEach(function (c) { flat.appendChild(c); });
+      cards.slice().sort(by[mode]).forEach(function (c) { flat.appendChild(c); });
       list.appendChild(flat);
     }
     count.textContent = shown === cards.length ? '' : shown + ' of ' + cards.length + ' games';
     none.hidden = shown > 0;
     var p = new URLSearchParams();
-    if (show.value) p.set('show', show.value);
+    if (show.value !== show.dataset.default) p.set('show', show.value);
     if (q.value.trim()) p.set('q', q.value.trim());
     if (sort.value !== 'conf') p.set('sort', sort.value);
     history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));

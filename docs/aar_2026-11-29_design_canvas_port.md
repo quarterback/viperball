@@ -83,7 +83,7 @@ The owner flagged copy the agents wrote that breaks the house style guide and th
 
 ## Week scoreboard (same day)
 - The owner called "Away team on top." slop and said the week results were impossible to sort or search. The line is gone, and the results are now a scoreboard modeled on the college scores pages at Fox Sports and ESPN.
-- Controls: week picker, Show (every conference, Top 25, your teams, or one conference), a team search, and a sort (by conference, closest first, biggest margin, most points, ranked teams first). The choices stay in the address, so a filtered view can be shared or bookmarked.
+- Controls: week picker, Show (Top 25 by default, in rank order; All games split into conference sections; your teams; or one conference), a team search, and a sort (by conference, closest first, biggest margin, most points, ranked teams first). The choices stay in the address, so a filtered view can be shared or bookmarked.
 - Each game is a card: status and note, rank going into the week, school color, name, record after the week, score, a marker on the winner, the top kick passer, rusher and receiver, and links to watch it and the box score. Your games carry an accent edge.
 - Games are grouped under their conference; games between conferences sit under Non-conference, and bowls and playoffs have their own group.
 - ESPN and Fox Sports Australia refused automated page reads, so only the Fox Sports US page was read directly.
