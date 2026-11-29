@@ -96,7 +96,8 @@
     {% if y.weather or y.neutral %}<span class="vb-meta">{% if y.neutral %}Played in {{ y.neutral }}.{% elif y.side == 'home' %}At home.{% else %}On the road.{% endif %}{% if y.weather %} {{ y.weather }}.{% endif %}</span>{% endif %}
   </p>
   <div class="week-go">
-    <a class="vb-btn vb-btn-brand" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ y.idx }}">{% if y.trimmed %}Read the box score{% else %}Box score and play by play{% endif %}</a>
+    {% if not y.trimmed %}<a class="vb-btn vb-btn-brand" href="/stats/college/{{ session_id }}/live/{{ report.week }}/{{ y.idx }}">Watch it on the field</a>{% endif %}
+    <a class="vb-btn{% if y.trimmed %} vb-btn-brand{% endif %}" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ y.idx }}">{% if y.trimmed %}Read the box score{% else %}Box score and play by play{% endif %}</a>
     <a class="vb-btn vb-btn-ghost" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ y.idx }}/calls">Play calls</a>
   </div>
 </section>

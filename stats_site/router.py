@@ -1291,8 +1291,27 @@ def game_sim_result(request: Request, game_id: str):
         game=game, week=0, game_idx=0, bowl_name=None, is_playoff=False,
         analysis_text=analysis_text, tactics=_game_tactics(None, fr, game["home_team"], game["away_team"]),
         stadium_url=_stadium_url_for(game["home_team"]),
-        benchmarks=None,
+        benchmarks=None, tape=_game_tape_parts(None, fr, game),
     ))
+
+
+def _game_tape_parts(season, fr, game_data):
+    """Recap, line score and the field tape for college/game.html (stats_site/game_tape.py)."""
+    if not fr or not isinstance(game_data, dict):
+        return {}
+    from stats_site import game_tape
+    teams = getattr(season, "teams", None) or {}
+    abbr, mascots = {}, {}
+    for side in ("home", "away"):
+        t = teams.get(game_data.get(f"{side}_team"))
+        if t is not None:
+            abbr[side] = getattr(t, "abbreviation", "") or ""
+            mascots[side] = getattr(t, "mascot", "") or ""
+    try:
+        return game_tape.build(fr, game_data, abbr=abbr, mascots=mascots)
+    except Exception:
+        logging.getLogger(__name__).exception("game tape failed")
+        return {}
 
 
 @router.get("/compare", response_class=HTMLResponse)
@@ -1884,9 +1903,9 @@ def _season_home_teams(season, standings, latest_poll, portal):
                 mine_s, opp_s = (g.home_score, g.away_score) if home else (g.away_score, g.home_score)
                 info.update(score=_stat(mine_s), opp_score=_stat(opp_s),
                             result="beat" if mine_s > opp_s else "lost to" if mine_s < opp_s else "tied")
-                idx = next((i for i, x in enumerate(_week_games(season, g.week)[0]) if x is g), None)
-                if idx is not None:
-                    info["idx"] = idx
+            idx = next((i for i, x in enumerate(_week_games(season, g.week)[0]) if x is g), None)
+            if idx is not None:
+                info["idx"] = idx
             return info
 
         out.append({
@@ -3134,6 +3153,7 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
         stadium_url=_stadium_url_for(game_data.get("home_team", "") if isinstance(game_data, dict) else getattr(game_data, "home_team", "")),
         benchmarks=benchmarks, custom_book_report=_custom_book_report(fr),
         drive_plan_report=_drive_plan_report(fr), fw=width_report.game_report(fr),
+        tape=_game_tape_parts(season, fr, game_data),
     ))
 
 
@@ -3252,7 +3272,6 @@ def college_game_preview(request: Request, session_id: str, week: int, game_idx:
         weeks_first=(next_week is not None and next_week < week), next_week=next_week,
         job=job, then=then, has_pbp=game_day.has_play_by_play(fr),
         human=set(getattr(season, "human_teams", None) or ()),
-        stadium_url=_stadium_url_for(game.home_team),
     ))
 
 

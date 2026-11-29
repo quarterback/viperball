@@ -187,7 +187,12 @@
     <p class="vb-label">{{ h.next.label }}</p>
     <p class="vb-state season-matchup">{{ h.team }} {{ 'at' if not h.next.home and not h.next.neutral else 'vs' }} {{ h.next.opp }}</p>
     <p class="vb-meta" style="font-size:16px">{% if h.next.neutral %}At a neutral site, {{ h.next.neutral }}.{% elif h.next.home %}At home.{% else %}On the road.{% endif %}{% if h.next.rivalry %} A rivalry game.{% elif h.next.conference %} A conference game.{% endif %}</p>
-    <a class="vb-btn vb-btn-brand vb-btn-sm" href="/stats/college/{{ session_id }}/team/{{ h.next.opp|urlencode }}">Scout {{ h.next.opp }}</a>
+    {% if h.next.idx is defined and h.next.idx is not none %}<p class="vb-meta" style="font-size:16px">Watch it live, sim to the half or go straight to the final.</p>
+    <div class="season-buttons">
+    <a class="vb-btn vb-btn-brand vb-btn-sm" href="/stats/college/{{ session_id }}/preview/{{ h.next.week }}/{{ h.next.idx }}">Go to the game</a>
+    <a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/team/{{ h.next.opp|urlencode }}">Scout {{ h.next.opp }}</a>
+    </div>{% else %}
+    <a class="vb-btn vb-btn-brand vb-btn-sm" href="/stats/college/{{ session_id }}/team/{{ h.next.opp|urlencode }}">Scout {{ h.next.opp }}</a>{% endif %}
   </div>
   {% elif h.last %}
   <div class="vb-dark vb-side season-next">
