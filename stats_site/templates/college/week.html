@@ -40,8 +40,7 @@
 .sb-rank { font-family: var(--font-num); font-size: 13px; color: var(--fg-dim); min-width: 0; }
 .sb-name { font-size: 19px; font-weight: 700; color: var(--fg-bright); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-name:hover { text-decoration: underline; color: var(--fg-bright); }
-.sb-rec { font-size: 13px; color: var(--fg-dim); display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
-.sb-rec em { font-style: normal; font-size: 12px; color: var(--fg-dim); opacity: .85; }
+.sb-rec { font-size: 13px; color: var(--fg-dim); }
 .sb-weekrow { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 6px; align-items: center; }
 .sb-arrow { display: inline-flex; align-items: center; justify-content: center; height: 46px; font-size: 26px; text-decoration: none; color: var(--fg-bright); border: 1px solid var(--control-border); border-radius: var(--btn-radius); background: var(--bg-alt); }
 .sb-arrow.off { color: var(--border); }
@@ -179,7 +178,6 @@
         </select>
       </label>
     </form>
-    <p class="vb-meta">Under each record: touchdowns, snap kicks and field goals, so 3.0.5 is three touchdowns and five field goals.</p>
     <p class="vb-meta" id="sb-count" aria-live="polite"></p>
   </div>
 
@@ -202,7 +200,7 @@
           {{ chip(g[side ~ '_colors']) }}
           <span class="sb-rank">{{ g[side ~ '_rank'] or '' }}</span>
           <a class="sb-name" href="/stats/college/{{ session_id }}/team/{{ team|urlencode }}">{{ team }}</a>
-          <span class="sb-rec vb-num">{{ g[side ~ '_rec'] }}{% set st = g[side ~ '_stats'] %}{% if g.completed and st.touchdowns is defined %}<em title="Touchdowns, snap kicks and field goals">{{ st.touchdowns|stat }}.{{ (st.drop_kicks_made or 0)|stat }}.{{ (st.place_kicks_made or 0)|stat }}</em>{% endif %}</span>
+          <span class="sb-rec vb-num">{{ g[side ~ '_rec'] }}</span>
           <span class="sb-score vb-state">{% if g.completed %}{{ g[side ~ '_score']|stat }}{% endif %}</span>
           <span class="sb-mark" aria-hidden="true">{% if g.winner == team %}&#9664;{% endif %}</span>
         </div>
