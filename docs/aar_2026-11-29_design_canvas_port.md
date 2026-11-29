@@ -49,3 +49,13 @@ Teams and players, Type and text) in the stats site, using the site's own parts.
   console errors and no sideways scroll.
 - The full test suite was run, and `tests/test_game_day_pages.py` was added.
 - The NiceGUI app was not touched.
+
+## Copy pass (same day)
+The owner flagged copy the agents wrote that breaks the house style guide and the CLAUDE.md rules. Cut or rewritten:
+- Sentences that explain the interface or the engine ("The whole week is simulated at once", "Counted from the plays", "The three highest rated healthy players on each side", the weather note on the preview, the "Watch next time" nag on the week page, the long notes under the play by play checkboxes).
+- Filler pitches ("Watch it live, sim to the half or go straight to the final" on the season card).
+- Records and results in AP form: "1-1, 10th in the Big Ten. No. 4 in the poll. Beat Wisconsin 59-38 in week 4."
+- Recap numbers: one through nine spelled out, 10 and up as numerals.
+- Faces page: shorter, no talk of hashing or API requests.
+- Finished game page team stats: sentence case and no shorthand ("Kick pass interceptions", "Snap kicks, made of tried", "Yards a play").
+- The player page's list of her plays now uses the same play writer as the game page, so engine codes and dashes stay out of the sentence. It also now reads saved games, so it shows up after a restart instead of coming back empty.

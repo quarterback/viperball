@@ -273,12 +273,12 @@ button.tp-cell:hover { filter: brightness(.95); }
 {% endif %}
 
 {% if not tp.full and fr.get('trimmed') %}
-<p class="vb-meta">Full play by play is kept for your teams' games, so there is no field view for this one. To keep it for every game, turn on Keep play by play for every game on the season page.</p>
+<p class="vb-meta">No play by play was kept for this game.</p>
 {% endif %}
 
 <nav aria-label="Up next" class="vb-card vb-card-tight gm-next">
   {% if oneoff %}
-  <p>Up next: another one off game</p>
+  <p>Up next</p>
   <a class="vb-btn" href="/stats/game-sim">Sim another game</a>
   {% elif is_playoff %}
   <p>Up next: the rest of the playoffs</p>
@@ -308,7 +308,7 @@ button.tp-cell:hover { filter: brightness(.95); }
     <div class="tp-badge tp-flag" id="tp-flag" hidden>Flag on the play</div>
     <div class="tp-badge tp-scored" id="tp-scored" hidden></div>
   </div>
-  <noscript><p class="vb-meta">The field view needs JavaScript. Every play is also in the Play by play tab.</p></noscript>
+  <noscript><p class="vb-meta">Every play is in the Play by play tab.</p></noscript>
   <div class="vb-row" style="gap:28px">
     <section aria-label="This play" class="vb-grow tp-play">
       <div aria-live="polite" class="vb-stack" style="gap:8px">
@@ -344,7 +344,7 @@ button.tp-cell:hover { filter: brightness(.95); }
   <section aria-labelledby="flow-h" class="vb-card vb-stack">
     <div class="tp-flow-head"><h3 id="flow-h">Every possession</h3><div class="tp-legend"><span><i class="td"></i>Touchdown</span><span><i class="kick"></i>Kick score</span><span><i></i>No score</span><span><i class="def"></i>Defense scored</span></div></div>
     {{ possessions(tp, game, true) }}
-    <p class="vb-meta">Final: {{ game.away_team }} {{ sc(game.away_score) }}, {{ game.home_team }} {{ sc(game.home_score) }}. The outlined block is the drive on the field. Pick any block to watch that drive.</p>
+    <p class="vb-meta">Final: {{ game.away_team }} {{ sc(game.away_score) }}, {{ game.home_team }} {{ sc(game.home_score) }}. The outlined block is the drive on the field.</p>
   </section>
 </div>
 <script id="tape-data" type="application/json">{{ {'names': tp.names, 'abbr': tp.abbr, 'plays': tp.plays, 'drives': tp.drives}|tojson }}</script>
@@ -387,25 +387,25 @@ button.tp-cell:hover { filter: brightness(.95); }
 
   {# ── Offense Overview ── #}
   {{ section_header('OFFENSE') }}
-  {{ stat_row('Total Yards', 'total_yards') }}
-  {{ stat_row('Total Plays', 'total_plays') }}
-  {{ stat_row('Yards / Play', 'yards_per_play', 'f2') }}
+  {{ stat_row('Total yards', 'total_yards') }}
+  {{ stat_row('Plays', 'total_plays') }}
+  {{ stat_row('Yards a play', 'yards_per_play', 'f2') }}
   {{ stat_row('Touchdowns', 'touchdowns') }}
-  {{ stat_row('Viper Efficiency', 'viper_efficiency', 'f2') }}
+  {{ stat_row('Viper efficiency', 'viper_efficiency', 'f2') }}
   {% if as_.get('avg_fatigue') is not none or hs.get('avg_fatigue') is not none %}
-  {{ stat_row('Avg Fatigue', 'avg_fatigue', 'f1') }}
+  {{ stat_row('Average fatigue', 'avg_fatigue', 'f1') }}
   {% endif %}
 
   {# ── Rushing ── #}
   {% if as_.get('rushing_carries') is not none or hs.get('rushing_carries') is not none %}
   {{ section_header('RUSHING') }}
   {{ stat_row('Carries', 'rushing_carries') }}
-  {{ stat_row('Rushing Yards', 'rushing_yards') }}
-  {{ stat_row('Rushing TDs', 'rushing_touchdowns') }}
+  {{ stat_row('Rushing yards', 'rushing_yards') }}
+  {{ stat_row('Rushing touchdowns', 'rushing_touchdowns') }}
   {% if as_.get('rushing_carries', 0) > 0 or hs.get('rushing_carries', 0) > 0 %}
   <tr>
     <td class="num">{{ '%.1f'|format(as_.get('rushing_yards', 0) / (as_.get('rushing_carries', 1) or 1)) }}</td>
-    <td>Yards / Carry</td>
+    <td>Yards a carry</td>
     <td class="num">{{ '%.1f'|format(hs.get('rushing_yards', 0) / (hs.get('rushing_carries', 1) or 1)) }}</td>
   </tr>
   {% endif %}
@@ -416,27 +416,27 @@ button.tp-cell:hover { filter: brightness(.95); }
   {{ section_header('KICK-PASS') }}
   <tr>
     <td class="num">{{ as_.get('kick_passes_completed', 0) }}/{{ as_.get('kick_passes_attempted', 0) }}</td>
-    <td>Completions / Attempts</td>
+    <td>Completions, attempts</td>
     <td class="num">{{ hs.get('kick_passes_completed', 0) }}/{{ hs.get('kick_passes_attempted', 0) }}</td>
   </tr>
   <tr>
     <td class="num {% if as_.get('kick_passes_attempted', 0) > 0 and (as_.get('kick_passes_completed', 0) / as_.get('kick_passes_attempted', 1) * 100) >= 70 %}stat-good{% endif %}">{% if as_.get('kick_passes_attempted', 0) > 0 %}{{ '%.1f'|format(as_.get('kick_passes_completed', 0) / as_.get('kick_passes_attempted', 1) * 100) }}%{% else %}&mdash;{% endif %}</td>
-    <td>Completion %</td>
+    <td>Completion rate</td>
     <td class="num {% if hs.get('kick_passes_attempted', 0) > 0 and (hs.get('kick_passes_completed', 0) / hs.get('kick_passes_attempted', 1) * 100) >= 70 %}stat-good{% endif %}">{% if hs.get('kick_passes_attempted', 0) > 0 %}{{ '%.1f'|format(hs.get('kick_passes_completed', 0) / hs.get('kick_passes_attempted', 1) * 100) }}%{% else %}&mdash;{% endif %}</td>
   </tr>
-  {{ stat_row('Kick-Pass Yards', 'kick_pass_yards') }}
-  {{ stat_row('Kick-Pass TDs', 'kick_pass_tds') }}
-  {{ stat_row('Interceptions Thrown', 'kick_pass_interceptions') }}
+  {{ stat_row('Kick pass yards', 'kick_pass_yards') }}
+  {{ stat_row('Kick pass touchdowns', 'kick_pass_tds') }}
+  {{ stat_row('Interceptions thrown', 'kick_pass_interceptions') }}
   {% endif %}
 
   {# ── Lateral Game ── #}
   {% if as_.get('lateral_chains') or hs.get('lateral_chains') %}
   {{ section_header('LATERAL GAME') }}
-  {{ stat_row('Lateral Chains', 'lateral_chains') }}
-  {{ stat_row('Successful Chains', 'successful_laterals') }}
-  {{ stat_row('Lateral Efficiency', 'lateral_efficiency', 'f1', '%') }}
-  {{ stat_row('Lateral Yards (in rushing)', 'lateral_yards') }}
-  {{ stat_row('Lateral INTs', 'lateral_interceptions') }}
+  {{ stat_row('Lateral chains', 'lateral_chains') }}
+  {{ stat_row('Chains completed', 'successful_laterals') }}
+  {{ stat_row('Lateral efficiency', 'lateral_efficiency', 'f1', '%') }}
+  {{ stat_row('Lateral yards, in rushing', 'lateral_yards') }}
+  {{ stat_row('Lateral interceptions', 'lateral_interceptions') }}
   {% endif %}
 
   {# ── Kicking ── #}
@@ -445,7 +445,7 @@ button.tp-cell:hover { filter: brightness(.95); }
   {% if as_.get('drop_kicks_attempted') or hs.get('drop_kicks_attempted') %}
   <tr>
     <td class="num {% if as_.get('drop_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ as_.get('drop_kicks_made', 0) }}/{{ as_.get('drop_kicks_attempted', 0) }}</td>
-    <td>Drop Kicks (Made/Att)</td>
+    <td>Snap kicks, made of tried</td>
     <td class="num {% if hs.get('drop_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ hs.get('drop_kicks_made', 0) }}/{{ hs.get('drop_kicks_attempted', 0) }}</td>
   </tr>
   {% for key, label in (('snap_kick_misses_execution', 'Misses off the boot'), ('snap_kick_misses_weather', 'Misses from the weather'), ('snap_kick_misses_pressure', 'Misses from the rush')) %}
@@ -457,7 +457,7 @@ button.tp-cell:hover { filter: brightness(.95); }
   {% if as_.get('place_kicks_attempted') or hs.get('place_kicks_attempted') %}
   <tr>
     <td class="num {% if as_.get('place_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ as_.get('place_kicks_made', 0) }}/{{ as_.get('place_kicks_attempted', 0) }}</td>
-    <td>Place Kicks (Made/Att)</td>
+    <td>Field goals, made of tried</td>
     <td class="num {% if hs.get('place_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ hs.get('place_kicks_made', 0) }}/{{ hs.get('place_kicks_attempted', 0) }}</td>
   </tr>
   {% endif %}
@@ -471,21 +471,21 @@ button.tp-cell:hover { filter: brightness(.95); }
   {% if as_.get('kick_returns') or hs.get('kick_returns') %}
   <tr>
     <td class="num">{{ as_.get('kick_returns', 0) }} for {{ as_.get('kick_return_yards', 0)|round(0)|int }} yds</td>
-    <td>Kick Returns</td>
+    <td>Kick returns</td>
     <td class="num">{{ hs.get('kick_returns', 0) }} for {{ hs.get('kick_return_yards', 0)|round(0)|int }} yds</td>
   </tr>
   {% if as_.get('kick_return_tds') or hs.get('kick_return_tds') %}
-  {{ stat_row('Kick Return TDs', 'kick_return_tds') }}
+  {{ stat_row('Kick return touchdowns', 'kick_return_tds') }}
   {% endif %}
   {% endif %}
   {% if as_.get('punt_returns') or hs.get('punt_returns') %}
   <tr>
     <td class="num">{{ as_.get('punt_returns', 0) }} for {{ as_.get('punt_return_yards', 0)|round(0)|int }} yds</td>
-    <td>Punt Returns</td>
+    <td>Punt returns</td>
     <td class="num">{{ hs.get('punt_returns', 0) }} for {{ hs.get('punt_return_yards', 0)|round(0)|int }} yds</td>
   </tr>
   {% if as_.get('punt_return_tds') or hs.get('punt_return_tds') %}
-  {{ stat_row('Punt Return TDs', 'punt_return_tds') }}
+  {{ stat_row('Punt return touchdowns', 'punt_return_tds') }}
   {% endif %}
   {% endif %}
   {% if as_.get('muffs') or hs.get('muffs') %}
@@ -495,18 +495,18 @@ button.tp-cell:hover { filter: brightness(.95); }
 
   {# ── Turnovers & Discipline ── #}
   {{ section_header('TURNOVERS') }}
-  {{ stat_row('Fumbles Lost', 'fumbles_lost') }}
-  {{ stat_row('Turnovers on Downs', 'turnovers_on_downs') }}
+  {{ stat_row('Fumbles lost', 'fumbles_lost') }}
+  {{ stat_row('Turnovers on downs', 'turnovers_on_downs') }}
   {% if as_.get('kick_pass_interceptions') or hs.get('kick_pass_interceptions') %}
-  {{ stat_row('KP INTs Thrown', 'kick_pass_interceptions') }}
+  {{ stat_row('Kick pass interceptions', 'kick_pass_interceptions') }}
   {% endif %}
   {% if as_.get('lateral_interceptions') or hs.get('lateral_interceptions') %}
-  {{ stat_row('Lateral INTs Thrown', 'lateral_interceptions') }}
+  {{ stat_row('Lateral interceptions thrown', 'lateral_interceptions') }}
   {% endif %}
   {% if am.get('to_margin') is not none or hm.get('to_margin') is not none %}
   <tr>
     <td class="num {% if am.get('to_margin', 0) > 0 %}stat-good{% elif am.get('to_margin', 0) < 0 %}stat-bad{% endif %}">{{ '%+d'|format(am.get('to_margin', 0)) }}</td>
-    <td>Turnover Margin</td>
+    <td>Turnover margin</td>
     <td class="num {% if hm.get('to_margin', 0) > 0 %}stat-good{% elif hm.get('to_margin', 0) < 0 %}stat-bad{% endif %}">{{ '%+d'|format(hm.get('to_margin', 0)) }}</td>
   </tr>
   {% endif %}
@@ -515,12 +515,12 @@ button.tp-cell:hover { filter: brightness(.95); }
   {{ section_header('TIMEOUTS') }}
   <tr>
     <td class="num">{{ as_.get('timeouts_used', 0) }} used / {{ as_.get('timeouts_remaining', 0) }} left in {{ as_.get('timeouts_remaining_period', '2H') }}</td>
-    <td>Timeout Usage</td>
+    <td>Timeouts used</td>
     <td class="num">{{ hs.get('timeouts_used', 0) }} used / {{ hs.get('timeouts_remaining', 0) }} left in {{ hs.get('timeouts_remaining_period', '2H') }}</td>
   </tr>
   <tr>
     <td class="num" style="font-size:12px;">1H: {{ as_.get('timeouts_1h', 0) }} · 2H: {{ as_.get('timeouts_2h', 0) }}</td>
-    <td style="font-size:12px;">By Half</td>
+    <td style="font-size:12px;">By half</td>
     <td class="num" style="font-size:12px;">1H: {{ hs.get('timeouts_1h', 0) }} · 2H: {{ hs.get('timeouts_2h', 0) }}</td>
   </tr>
   {% set a_cats = as_.get('timeouts_by_category', {}) %}
@@ -553,14 +553,14 @@ button.tp-cell:hover { filter: brightness(.95); }
   {% endif %}
   {% endfor %}
   {% endif %}
-  {{ stat_row('Chaos Recoveries', 'chaos_recoveries') }}
+  {{ stat_row('Chaos recoveries', 'chaos_recoveries') }}
 
   {# ── Keeper / Defense ── #}
   {% if as_.get('keeper_deflections', 0) > 0 or hs.get('keeper_deflections', 0) > 0 or as_.get('keeper_bells_generated', 0) > 0 or hs.get('keeper_bells_generated', 0) > 0 or as_.get('keeper_tackles', 0) > 0 or hs.get('keeper_tackles', 0) > 0 %}
   {{ section_header('KEEPER / DEFENSE') }}
-  {{ stat_row('Keeper Deflections', 'keeper_deflections') }}
-  {{ stat_row('Bells Generated', 'keeper_bells_generated') }}
-  {{ stat_row('Keeper Tackles', 'keeper_tackles') }}
+  {{ stat_row('Keeper deflections', 'keeper_deflections') }}
+  {{ stat_row('Bells forced', 'keeper_bells_generated') }}
+  {{ stat_row('Keeper tackles', 'keeper_tackles') }}
   {% endif %}
 
   {# ── Delta System ── #}
@@ -568,14 +568,14 @@ button.tp-cell:hover { filter: brightness(.95); }
   {{ section_header('DELTA SYSTEM') }}
   <tr>
     <td class="num {% if as_.get('delta_yards', 0) > 0 %}stat-good{% elif as_.get('delta_yards', 0) < 0 %}stat-bad{% endif %}">{{ as_.get('delta_yards', 0)|round(0)|int }}</td>
-    <td>Delta Yards</td>
+    <td>Delta yards</td>
     <td class="num {% if hs.get('delta_yards', 0) > 0 %}stat-good{% elif hs.get('delta_yards', 0) < 0 %}stat-bad{% endif %}">{{ hs.get('delta_yards', 0)|round(0)|int }}</td>
   </tr>
-  {{ stat_row('Adjusted Yards', 'adjusted_yards') }}
+  {{ stat_row('Adjusted yards', 'adjusted_yards') }}
   {% if as_.get('delta_drives', 0) > 0 or hs.get('delta_drives', 0) > 0 %}
   <tr>
     <td class="num">{{ as_.get('delta_scores', 0) }}/{{ as_.get('delta_drives', 0) }}{% if as_.get('kill_rate') is not none %} <span style="color:var(--fg-dim);font-size:12px;">({{ as_.kill_rate }}%)</span>{% endif %}</td>
-    <td>Delta Scores / Drives (Kill Rate)</td>
+    <td>Kill rate, delta scores of drives</td>
     <td class="num">{{ hs.get('delta_scores', 0) }}/{{ hs.get('delta_drives', 0) }}{% if hs.get('kill_rate') is not none %} <span style="color:var(--fg-dim);font-size:12px;">({{ hs.kill_rate }}%)</span>{% endif %}</td>
   </tr>
   {% endif %}
@@ -607,7 +607,7 @@ button.tp-cell:hover { filter: brightness(.95); }
     <td class="num"><strong>{{ ('%.1f'|format(hr[key])) if key in hr else '—' }}</strong></td>
   </tr>
   {% if key == 'drive_points' and (ar.get('drive_by_method') or hr.get('drive_by_method')) %}
-  {% for dlabel, dkey in [('Rushing TDs', 'rush_td'), ('Lateral TDs', 'lateral_td'), ('Kick-pass TDs', 'kp_td'), ('Snap kicks', 'dk'), ('Place kicks', 'pk'), ('Pindowns on own drives', 'pindown')] %}
+  {% for dlabel, dkey in [('Rushing touchdowns', 'rush_td'), ('Lateral TDs', 'lateral_td'), ('Kick-pass TDs', 'kp_td'), ('Snap kicks', 'dk'), ('Place kicks', 'pk'), ('Pindowns on own drives', 'pindown')] %}
   {% set av = ar.get('drive_by_method', {}).get(dkey, 0) %}{% set hv = hr.get('drive_by_method', {}).get(dkey, 0) %}
   {% if av or hv %}
   <tr><td class="num">{{ '%.1f'|format(av) }}</td><td style="padding-left:1em;">{{ dlabel }}</td><td class="num">{{ '%.1f'|format(hv) }}</td></tr>
@@ -1398,7 +1398,7 @@ button.tp-cell:hover { filter: brightness(.95); }
     {% for label, count_key, pts_key in [
       ('Rush TDs', 'rush_tds', 'rush_td_pts'),
       ('Lateral TDs', 'lateral_tds', 'lateral_td_pts'),
-      ('Kick-Pass TDs', 'kp_tds', 'kp_td_pts'),
+      ('Kick pass touchdowns', 'kp_tds', 'kp_td_pts'),
       ('Drop Kicks', 'dk_made', 'dk_pts'),
       ('Place Kicks', 'pk_made', 'pk_pts'),
       ('Return TDs', 'return_tds', 'return_td_pts'),

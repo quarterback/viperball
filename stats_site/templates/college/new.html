@@ -83,7 +83,7 @@
   <section aria-labelledby="teams-h">
     <div class="ns-intro">
       <h2 id="teams-h">Teams you coach</h2>
-      <p class="vb-meta" style="font-size:15px">Pick up to four. Leave this empty and the computer runs every team.</p>
+      <p class="vb-meta" style="font-size:15px">Up to four. Leave it empty and the computer runs every team.</p>
     </div>
     {% for i in range(4) %}
     {% set p = 'h' ~ i ~ '_' %}
@@ -132,7 +132,7 @@
       </label>
       <label class="vb-field" for="history_years">Years of history
         <input type="number" id="history_years" name="history_years" value="0" min="0" max="100">
-        <span class="vb-meta">Plays this many past seasons first, so the league has records and champions.</span>
+        <span class="vb-meta">Past seasons to play first, for records and champions.</span>
       </label>
     </div>
   </section>
@@ -141,11 +141,11 @@
     <h2 id="cpu-h">Computer teams and saving</h2>
     <label class="vb-check">
       <input type="checkbox" name="computer_playbooks" value="1" checked>
-      <span><strong>Let computer teams use playbooks</strong><span>About half the computer teams in each school take a ready made or saved playbook that fits their roster, so every package gets used somewhere.</span></span>
+      <span><strong>Let computer teams use playbooks</strong><span>About half the computer teams in each school take a ready made or saved playbook that fits their roster.</span></span>
     </label>
     <label class="vb-check">
       <input type="checkbox" name="keep_play_by_play" value="1">
-      <span><strong>Keep play by play for every game</strong><span>Lets you watch any game on the field. Your own games always keep it. Every other game keeps its score, box score and stats either way. The save gets much larger.</span></span>
+      <span><strong>Keep play by play for every game</strong><span>Watch any game on the field. Saves get much larger. Your games always keep it.</span></span>
     </label>
     <details>
       <summary class="vb-summary">More settings</summary>

@@ -112,7 +112,7 @@
 <div class="lv" id="lv">
   <div class="page-header">
     <h1>{{ home }} vs {{ away }}</h1>
-    <p class="vb-meta" style="margin-top:8px">A replay of the game as it was played. {{ home }} attacks to the right.</p>
+    <p class="vb-meta" style="margin-top:8px">{{ home }} attacks to the right.</p>
   </div>
 
   <section aria-label="Score" class="vb-card lv-score">
@@ -166,7 +166,7 @@
           <span class="vb-num"><span class="gd-sr">{{ away }} </span>{{ r.away }}</span>
         </div>
         {% endfor %}
-        <p class="vb-meta">Counted from the plays. Kick passes: {{ home }} {{ halftime.kp.home }}, {{ away }} {{ halftime.kp.away }}.</p>
+        <p class="vb-meta">Kick passes: {{ home }} {{ halftime.kp.home }}, {{ away }} {{ halftime.kp.away }}.</p>
       </section>
       <section aria-labelledby="hsc-h" class="vb-side vb-stack">
         <h3 id="hsc-h">Scoring</h3>
@@ -202,9 +202,9 @@
   <div class="vb-row lv-main">
     <section aria-labelledby="feed-h" class="vb-grow">
       <div class="lv-feed-head"><h2 id="feed-h" style="margin:0">Play by play</h2><p class="vb-meta">Newest first</p></div>
-      <p class="vb-body lv-empty" id="lv-empty">The teams are lined up for the opening snap. Press Next play to start.</p>
+      <p class="vb-body lv-empty" id="lv-empty">Press Next play to start.</p>
       <ol class="lv-feed" id="lv-feed" aria-live="polite" aria-relevant="additions"></ol>
-      <noscript><p class="vb-body">The replay needs JavaScript. <a href="{{ payload.game_url }}">Open the box score</a> for every play.</p></noscript>
+      <noscript><p class="vb-body"><a href="{{ payload.game_url }}">Open the box score</a> for every play.</p></noscript>
     </section>
 
     <aside aria-label="Replay controls" class="vb-side vb-stack" style="gap:22px">

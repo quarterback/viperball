@@ -63,14 +63,14 @@
     <h2 id="play-h">This game is final</h2>
     <p class="vb-body">{{ home }} {{ '%g' % game.home_score }}, {{ away }} {{ '%g' % game.away_score }}.</p>
     <div class="gd-choices">
-      {% if has_pbp %}<a class="vb-btn vb-btn-primary gd-choice" href="/stats/college/{{ session_id }}/live/{{ week }}/{{ game_idx }}"><b>Watch the replay</b><span>Every play with the field, newest first.</span></a>{% endif %}
+      {% if has_pbp %}<a class="vb-btn vb-btn-primary gd-choice" href="/stats/college/{{ session_id }}/live/{{ week }}/{{ game_idx }}"><b>Watch the replay</b><span>Every play on the field.</span></a>{% endif %}
       <a class="vb-btn gd-choice" href="/stats/college/{{ session_id }}/game/{{ week }}/{{ game_idx }}"><b>Read the box score</b><span>Final numbers and the recap.</span></a>
     </div>
     {% elif job and job.running %}
     <h2 id="play-h">Playing the week</h2>
     <div class="flash gd-wait" role="status" id="gd-job" data-session="{{ session_id }}" data-then="{{ then }}">
       <strong>{{ job.label }}<span id="gd-job-progress">{% if job.progress %} &middot; {{ job.progress }}{% endif %}</span></strong>
-      <span>The whole week is simulated at once. {% if then %}When it ends you go straight to {% if then == 'live' %}the start of the game{% elif then == 'half' %}halftime{% else %}the final{% endif %}.{% else %}This page updates when it ends.{% endif %}</span>
+      <span>{% if then == 'live' %}Kickoff{% elif then == 'half' %}Halftime{% elif then %}The final{% else %}Results{% endif %} when it finishes.</span>
       <noscript><meta http-equiv="refresh" content="10"></noscript>
     </div>
     <script>
@@ -101,7 +101,7 @@
     <h2 id="play-h">Earlier games first</h2>
     <form method="post" action="/stats/college/{{ session_id }}/preview/{{ week }}/{{ game_idx }}" id="gd-continue" class="vb-stack">
       <input type="hidden" name="then" value="{{ then }}">
-      <p class="vb-body">Week {{ next_week }} is done. This game is in week {{ week }}, so the next week plays now.</p>
+      <p class="vb-body">Week {{ next_week }} plays first.</p>
       <div><button class="vb-btn vb-btn-primary" type="submit">Play the next week</button></div>
     </form>
     <script>document.getElementById('gd-continue').submit();</script>
@@ -109,15 +109,14 @@
     <h2 id="play-h">How do you want to play it?</h2>
     <form method="post" action="/stats/college/{{ session_id }}/preview/{{ week }}/{{ game_idx }}">
       <div class="gd-choices">
-        <button class="vb-btn vb-btn-primary gd-choice" name="then" value="live"><b>Watch it live</b><span>Play by play with the field. Pause, speed up or skip to the next score.</span></button>
-        <button class="vb-btn gd-choice" name="then" value="half"><b>Sim to halftime</b><span>Start the replay at the break with the halftime report.</span></button>
-        <button class="vb-btn gd-choice" name="then" value="final"><b>Sim to the final</b><span>Go straight to the box score.</span></button>
+        <button class="vb-btn vb-btn-primary gd-choice" name="then" value="live"><b>Watch it live</b><span>Every play on the field. Skip to the next score any time.</span></button>
+        <button class="vb-btn gd-choice" name="then" value="half"><b>Sim to halftime</b><span>Pick it up at the break.</span></button>
+        <button class="vb-btn gd-choice" name="then" value="final"><b>Sim to the final</b><span>Go straight to the recap.</span></button>
       </div>
     </form>
-    <p class="vb-meta">Each choice plays the whole {% if phase == 'regular' %}week{% else %}round{% endif %} at once, the same as the season page{% if weeks_first %}, starting with week {{ next_week }}, which comes before this game{% endif %}. Your coaching staff calls the plays.</p>
     {% else %}
     <h2 id="play-h">How do you want to play it?</h2>
-    <p class="vb-body">This game can be played once the season reaches it. <a href="/stats/college/{{ session_id }}/">Go to the season page</a>.</p>
+    <p class="vb-body">Not ready to play yet. <a href="/stats/college/{{ session_id }}/">Go to the season page</a>.</p>
     {% endif %}
   </section>
 
@@ -147,7 +146,6 @@
         {% if field %}<dt class="vb-label">Field</dt><dd>{{ field }}</dd>{% endif %}
         {% if game.is_rivalry_game or game.is_conference_game %}<dt class="vb-label">Stakes</dt><dd>{% if game.is_rivalry_game %}Rivalry game{% if game.is_conference_game %}, in the conference{% endif %}{% else %}Conference game{% endif %}</dd>{% endif %}
       </dl>
-      <p class="vb-meta">The weather and the officials are set at kickoff, so they show up on the game page once it is played.</p>
     </section>
   </div>
   {% endif %}
@@ -174,7 +172,6 @@
   {% if watch %}
   <section aria-labelledby="watch-h" class="vb-stack">
     <h2 id="watch-h" style="margin:0">Players to watch</h2>
-    <p class="vb-meta">The three highest rated healthy players on each side.</p>
     <div class="gd-watch">
       {% for t in watch %}
       <div>

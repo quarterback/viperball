@@ -4002,7 +4002,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
         intl_data=intl_data,
         player_obj=player, all_teams=sorted(season.teams.keys()),
         game_index=_college_game_index(season),
-        tape=_player_tape(season, team_name, player_name),
+        tape=_player_tape(season, team_name, player_name, session_id),
     ))
 
 
@@ -4020,7 +4020,7 @@ def _college_game_index(season):
 _TAPE_SCORES = ("touchdown", "successful_kick", "punt_return_td", "int_return_td", "missed_dk_return_td")
 
 
-def _player_tape(season, team_name, player_name, limit=40):
+def _player_tape(season, team_name, player_name, session_id=None, limit=40):
     """Plays that name this player, from games that kept their full play by play.
 
     Only games a human controlled team played in keep every play (engine/play_log.py),
@@ -4028,10 +4028,10 @@ def _player_tape(season, team_name, player_name, limit=40):
     idx = _college_game_index(season)
     plays = []
     for game in _all_college_games(season):
-        fr = getattr(game, "full_result", None)
-        if not game.completed or not fr or fr.get("trimmed"):
+        if not game.completed or team_name not in (game.home_team, game.away_team):
             continue
-        if team_name not in (game.home_team, game.away_team):
+        fr = _game_day_result(session_id, game.week, game) if session_id else getattr(game, "full_result", None)
+        if not fr or fr.get("trimmed"):
             continue
         side = "home" if game.home_team == team_name else "away"
         opp = game.away_team if side == "home" else game.home_team
@@ -4058,13 +4058,23 @@ def _player_tape(season, team_name, player_name, limit=40):
                 kind = "other"
             t = p.get("time_remaining")
             yards = p.get("yards")
+            title, text = (result or ptype).replace("_", " ").capitalize(), desc
+            try:
+                from stats_site import game_tape
+                names = {"home": game.home_team, "away": game.away_team}
+                built = game_tape._describe(p, game_tape._side(p), names, game_tape.Namer())
+                if built:
+                    title, text = built
+                    yards = None  # the headline already says it
+            except Exception:
+                pass
             plays.append({
                 "kind": kind, "week": game.week, "opponent": opp, "game_idx": gi, "n": n,
                 "quarter": p.get("quarter"),
                 "clock": f"{int(t) // 60}:{int(t) % 60:02d}" if isinstance(t, (int, float)) else "",
-                "title": (result or ptype).replace("_", " ").capitalize(),
+                "title": title,
                 "yards": round(yards) if isinstance(yards, (int, float)) else None,
-                "description": desc,
+                "description": text,
             })
     return plays[-limit:] if len(plays) > limit else plays
 

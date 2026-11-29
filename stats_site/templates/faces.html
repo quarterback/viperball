@@ -22,7 +22,7 @@
 <div class="vb-page" style="padding-top:36px">
 <div class="vb-stack">
   <h1 class="vb-h1" style="margin:0">Generated faces</h1>
-  <p class="vb-standfirst">Every face here is pixel art from a pool drawn once ahead of time. A player's ID picks her face from the pool, so the same player always gets the same face.</p>
+  <p class="vb-standfirst">Pixel art faces for every player, coach and official.</p>
 </div>
 
 <section class="fc-sec vb-stack" aria-labelledby="p-h">
@@ -59,11 +59,9 @@
 <section class="fc-sec vb-stack" aria-labelledby="how-h" style="max-width:760px">
   <h2 id="how-h" class="vb-h3">How a face is made</h2>
   <ul class="vb-body">
-    <li>Each face in the pool was drawn by the PixelLab image service from a short description: skin tone, hair color, hairstyle and helmet color, picked from the slot number.</li>
-    <li>The game never calls the service while you play. It only reads the saved pictures.</li>
-    <li>A player's ID is hashed to pick a slot in the pool. The same ID always gives the same face, so a player keeps her face when she transfers.</li>
+    <li>Each slot number sets a skin tone, hair color, hairstyle and helmet color.</li>
+    <li>A player's ID picks her slot in the pool, so she keeps her face when she transfers.</li>
     <li>Coaches draw from a women's or a men's pool to match the coach. Referees have their own pool.</li>
-    <li>Faces are not unique. With {{ pool_size }} player faces, two players on the same roster can share one, and a bigger pool makes that rarer.</li>
   </ul>
 </section>
 
@@ -71,7 +69,7 @@
   <details>
     <summary class="vb-summary" id="gen-h">Grow the player pool</summary>
     <div class="vb-stack" style="max-width:600px;margin-top:12px">
-      <p class="vb-meta">Adds faces through the PixelLab service. Each face is a separate request, so a large pool takes a few minutes.{% if not has_key %} The service key is missing: set PIXELLAB_API_KEY in the Fly.io secrets first.{% endif %}</p>
+      <p class="vb-meta">A large pool takes a few minutes.{% if not has_key %} The service key is missing: set PIXELLAB_API_KEY in the Fly.io secrets first.{% endif %}</p>
       <p class="vb-body">Faces in the pool now: <strong id="pool-count" class="vb-num">{{ pool_size }}</strong></p>
       <label class="vb-field" for="face-count" style="max-width:240px">Pool size
         <input type="number" id="face-count" value="{{ [pool_size, 200]|max }}" min="10" max="500">

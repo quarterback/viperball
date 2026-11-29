@@ -167,13 +167,13 @@
       <p class="vb-label" style="margin:0">Your team</p>
       <h2 id="team-h-{{ loop.index }}">{{ h.team }}{% if h.mascot %} {{ h.mascot }}{% endif %}</h2>
       {% if h.portal %}
-      <p class="vb-body">You can add {{ h.portal.transfers_remaining }} of {{ h.portal.transfer_cap }} transfers. {{ h.portal.available_count }} players are in the portal.</p>
+      <p class="vb-body">{{ h.portal.transfers_remaining }} of {{ h.portal.transfer_cap }} transfer spots open. {{ h.portal.available_count }} players in the portal.</p>
       {% if h.portal.committed %}<p class="vb-meta">Signed: {% for e in h.portal.committed %}{{ e.player_name }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
       {% elif h.record and h.record.games_played %}
-      <p class="vb-body">Record {{ h.record.wins }}-{{ h.record.losses }}{% if h.place %}, {{ h.place }} in {{ h.conference }}{% endif %}.{% if h.rank %} Ranked {{ h.rank }} in the latest poll.{% endif %}
-      {% if h.last %} Last time out, {{ h.team }} {{ h.last.result }} {{ h.last.opp }} {{ h.last.score }} to {{ h.last.opp_score }}.{% endif %}</p>
+      <p class="vb-body">{{ h.record.wins }}-{{ h.record.losses }}{% if h.place %}, {{ h.place }} in the {{ h.conference }}{% endif %}.{% if h.rank %} No. {{ h.rank }} in the poll.{% endif %}
+      {% if h.last %} {{ h.last.result|capitalize }} {{ h.last.opp }} {{ h.last.score }}-{{ h.last.opp_score }} in week {{ h.last.week }}.{% endif %}</p>
       {% else %}
-      <p class="vb-body">No games played yet{% if h.conference %}. {{ h.team }} plays in {{ h.conference }}{% endif %}.</p>
+      <p class="vb-body">No games yet.</p>
       {% endif %}
       <div class="season-buttons">
         {% if h.portal %}<a class="vb-btn vb-btn-ink vb-btn-sm" href="#portal">Browse the portal</a>{% endif %}
@@ -187,7 +187,7 @@
     <p class="vb-label">{{ h.next.label }}</p>
     <p class="vb-state season-matchup">{{ h.team }} {{ 'at' if not h.next.home and not h.next.neutral else 'vs' }} {{ h.next.opp }}</p>
     <p class="vb-meta" style="font-size:16px">{% if h.next.neutral %}At a neutral site, {{ h.next.neutral }}.{% elif h.next.home %}At home.{% else %}On the road.{% endif %}{% if h.next.rivalry %} A rivalry game.{% elif h.next.conference %} A conference game.{% endif %}</p>
-    {% if h.next.idx is defined and h.next.idx is not none %}<p class="vb-meta" style="font-size:16px">Watch it live, sim to the half or go straight to the final.</p>
+    {% if h.next.idx is defined and h.next.idx is not none %}
     <div class="season-buttons">
     <a class="vb-btn vb-btn-brand vb-btn-sm" href="/stats/college/{{ session_id }}/preview/{{ h.next.week }}/{{ h.next.idx }}">Go to the game</a>
     <a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/team/{{ h.next.opp|urlencode }}">Scout {{ h.next.opp }}</a>
@@ -274,7 +274,6 @@
       <h2>{{ conference.name }}</h2>
       <a href="/stats/college/{{ session_id }}/standings" style="font-size:16px">All conferences</a>
     </div>
-    {% if not conference.played %}<p class="vb-meta" style="font-size:16px">Records and points fill in after the first week.</p>{% endif %}
     {% set mine = homes|map(attribute='team')|list %}
     <ul class="season-conf">
       {% for t in conference.teams %}
@@ -295,13 +294,13 @@
     </ol>
     <a href="/stats/college/{{ session_id }}/polls" style="font-size:16px">Full poll</a>
     {% else %}
-    <p class="vb-body">The first poll comes out after the first week.</p>
+    <p class="vb-body">No poll yet.</p>
     {% endif %}
     {% if not (job and job.running) %}
     <form class="season-pbp" method="post" action="/stats/college/{{ session_id }}/play-by-play" id="pbp-form">
       <label class="vb-check">
         <input type="checkbox" name="keep" value="1" {% if season.keep_play_by_play %}checked{% endif %} onchange="this.form.submit()">
-        <span><strong>Keep play by play for every game</strong><span>Turn this on to watch every game on the field. Your own games always keep it. It makes the save much larger, and it applies to games played from now on.</span></span>
+        <span><strong>Keep play by play for every game</strong><span>From now on. Saves get much larger. Your games always keep it.</span></span>
       </label>
       <noscript><button class="vb-btn vb-btn-sm" type="submit" style="margin-top:10px">Save</button></noscript>
     </form>

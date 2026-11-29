@@ -68,7 +68,7 @@
     <div class="week-title">
       <h1>{{ report.label }}</h1>
       {% if report.headline %}<p class="vb-standfirst">{{ report.headline }}</p>
-      {% elif not report.played %}<p class="vb-standfirst">These games have not been played yet.</p>{% endif %}
+      {% elif not report.played %}<p class="vb-standfirst">Not played yet.</p>{% endif %}
     </div>
     <div class="week-actions">
       <a class="vb-btn" href="/stats/college/{{ session_id }}/standings">Standings</a>
@@ -106,7 +106,7 @@
 <div class="vb-row" style="gap:56px;align-items:flex-start">
   <section class="vb-grow" aria-labelledby="res-h" style="display:flex;flex-direction:column;gap:6px">
     <h2 id="res-h" style="margin:0">{% if report.yours %}Around the league{% else %}Results{% endif %}</h2>
-    <p class="vb-meta">Away team on top.{% if not season.keep_play_by_play %} Only your games keep play by play, so these open as box scores.{% endif %}</p>
+    <p class="vb-meta">Away team on top.</p>
     <ul class="week-games">
       {% for g in report.others %}
       <li class="week-game">
@@ -135,9 +135,6 @@
     {% for title, text in report.notes %}
     <div class="vb-stack" style="gap:6px"><h3 class="vb-h5">{{ title }}</h3><p class="vb-body">{{ text }}</p></div>
     {% endfor %}
-    {% if not season.keep_play_by_play %}
-    <div class="vb-stack" style="gap:6px"><h3 class="vb-h5">Watch next time</h3><p class="vb-body">Turn on play by play for every game on the <a href="/stats/college/{{ session_id }}/">season page</a> to keep the full play by play of every game from then on.</p></div>
-    {% endif %}
     {% if weeks|length > 1 %}
     <div class="vb-stack" style="gap:10px">
       <h3 class="vb-h5">Other weeks</h3>

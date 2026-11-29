@@ -18,7 +18,7 @@ import re
 
 SCORE_RESULTS = {"touchdown", "successful_kick", "punt_return_td", "int_return_td", "missed_dk_return_td"}
 DEFENSE_TD = {"int_return_td", "punt_return_td", "missed_dk_return_td"}
-WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
 
 
 def pts(v) -> str:
@@ -588,7 +588,7 @@ def _recap(game, fr, names, plays, leaders):
     wy, ly = int(ws.get("total_yards") or 0), int(ls.get("total_yards") or 0)
     wt, lt = turnovers(ws), turnovers(ls)
     if ly > wy and lt > wt:
-        sents.append(f"{L} outgained {W} by {_yards(ly - wy)} and turned it over {word(lt) if lt <= 10 else lt} times." if lt != 1 else f"{L} outgained {W} by {_yards(ly - wy)} and turned it over once.")
+        sents.append(f"{L} outgained {W} by {_yards(ly - wy)} and turned it over {word(lt) if lt <= 9 else lt} times." if lt != 1 else f"{L} outgained {W} by {_yards(ly - wy)} and turned it over once.")
     elif ly > wy:
         sents.append(f"{L} outgained {W} by {_yards(ly - wy)} and still lost.")
     elif wy > ly:
