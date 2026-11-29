@@ -406,4 +406,48 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
         "officials": _officials(fr, names), "recap": _recap(game, fr, names, raw or (fr.get("play_by_play") or []), leaders),
         "key_plays": _key_plays(plays_out, game, names),
         "weather": fr.get("weather_label") or "",
+        "worm": _worm(plays_out),
+        "stat_bars": _stat_bars(_team_stats(fr)),
     }
+
+
+def _worm(plays):
+    """The score worm: home margin after every play, as SVG points on a
+    600 by 160 box, with quarter dividers. Home leads above the middle."""
+    if len(plays) < 2:
+        return None
+    margins = [float(p["hs"]) - float(p["as"]) for p in plays]
+    top = max(9.0, max(abs(m) for m in margins))
+    w, h, mid = 600.0, 160.0, 80.0
+    step = w / (len(plays) - 1)
+    pts, last_y = [], mid
+    for i, m in enumerate(margins):
+        y = round(mid - m / top * (mid - 8), 1)
+        x = round(i * step, 1)
+        pts.append(f"{x},{last_y}")  # stepped like a scoreboard
+        pts.append(f"{x},{y}")
+        last_y = y
+    qx, prev = [], plays[0]["q"]
+    for i, p in enumerate(plays):
+        if p["q"] != prev:
+            qx.append({"x": round(i * step, 1), "q": "Q" + str(p["q"]) if p["q"] <= 4 else "OT"})
+            prev = p["q"]
+    peak_home = max(margins)
+    peak_away = min(margins)
+    return {"points": " ".join(pts), "quarters": qx, "top": top,
+            "lead_home": peak_home if peak_home > 0 else 0,
+            "lead_away": -peak_away if peak_away < 0 else 0}
+
+
+def _stat_bars(rows):
+    """Team stats as mirrored bars: the first number in each cell sets the bar."""
+    def num(v):
+        m = re.search(r"-?\d+(?:\.\d+)?", str(v))
+        return float(m.group()) if m else 0.0
+    out = []
+    for label, a, h in rows:
+        av, hv = abs(num(a)), abs(num(h))
+        tot = (av + hv) or 1.0
+        out.append({"label": label, "away": a, "home": h,
+                    "aw": round(av / tot * 100), "hw": round(hv / tot * 100)})
+    return out

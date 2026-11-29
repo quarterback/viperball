@@ -10,6 +10,37 @@
 {% block head %}
 <style>
 .gm-page { gap: 40px; padding-top: 8px; }
+.gm-band { border-radius: var(--card-radius); color: #fff; padding: 18px 28px 22px; background: linear-gradient(100deg, var(--away) 0%, #16181d 42%, #16181d 58%, var(--home) 100%); }
+.gm-band-meta { margin: 0 0 8px; text-align: center; font-size: 14px; color: #d4d8de; }
+.gm-band-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 20px; align-items: center; }
+.gm-band-team { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
+.gm-band-name { font-size: 24px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.gm-band-score { font-size: 64px; color: #fff; text-shadow: 3px 3px 0 rgba(0,0,0,.35); }
+.gm-band-team.lost .gm-band-score, .gm-band-team.lost .gm-band-name { opacity: .6; }
+.gm-band-ft { font-family: var(--font-pixel); font-size: 16px; background: #fff; color: #16181d; border-radius: 999px; padding: 6px 12px; }
+.gm-title { font-size: 44px !important; }
+.gm-worm { display: flex; flex-direction: column; gap: 8px; margin-bottom: 36px; }
+.gm-worm h2 { margin: 0; }
+.gm-worm-box { position: relative; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; padding: 26px 14px 30px; }
+.gm-worm svg { display: block; width: 100%; height: 180px; }
+.gm-worm .hz { fill: var(--home); opacity: .08; } .gm-worm .az { fill: var(--away); opacity: .08; }
+.gm-worm .qline { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.gm-worm .zero { stroke: var(--fg-dim); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.gm-worm .worm { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.gm-worm-team { position: absolute; left: 14px; font-size: 13px; font-weight: 600; color: var(--fg-dim); }
+.gm-worm-team.top { top: 6px; } .gm-worm-team.bottom { bottom: 6px; }
+.gm-worm-q { position: absolute; left: 14px; right: 14px; bottom: 8px; height: 16px; font-size: 12px; color: var(--fg-dim); }
+.gm-worm-q span { position: absolute; left: 0; }
+.gm-bars { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.gm-bars-head { display: flex; justify-content: space-between; margin: 0; font-weight: 700; color: var(--fg-bright); }
+.gm-bar p { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; margin: 0 0 6px; font-size: 15px; }
+.gm-bar p b { font-weight: 600; text-align: center; color: var(--fg-mid); }
+.gm-bar p span:last-child { text-align: right; }
+.gm-bar-track { display: flex; gap: 4px; height: 8px; }
+.gm-bar-track i { display: block; height: 8px; border-radius: 4px; }
+.gm-bar-track .a { background: var(--away); margin-left: auto; } .gm-bar-track .h { background: var(--home); }
+.gm-bar-track { justify-content: center; }
+@media (max-width: 768px) { .gm-band { padding: 14px 16px 18px; } .gm-band-score { font-size: 40px; } .gm-band-name { font-size: 17px; } .gm-band-team { flex-direction: column; align-items: flex-start; gap: 4px; } .gm-band-team.home { flex-direction: column-reverse; align-items: flex-end; } .gm-title { font-size: 30px !important; } }
 .gm-hero { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-end; justify-content: space-between; }
 .gm-hero-main { flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .gm-hero-main h1 { margin: 0; }
@@ -194,19 +225,19 @@ button.tp-cell:hover { filter: brightness(.95); }
 
 
 <div class="vb-page gm-page">
+{% set ac = (team_colors.away[0] if team_colors and team_colors.away else '#3a3f48') %}{% set hc = (team_colors.home[0] if team_colors and team_colors.home else '#c74400') %}
+<section class="gm-band" style="--away:{{ ac }};--home:{{ hc }}" aria-label="Final score">
+  <p class="gm-band-meta">{% if oneoff %}One off game{% elif bowl_name %}{{ bowl_name }}{% elif is_playoff %}Playoff{% else %}Week {{ week }}{% endif %}{% if game.is_conference_game %} · Conference game{% endif %}{% if tp.weather %} · {{ tp.weather }}{% endif %}</p>
+  <div class="gm-band-row">
+    <div class="gm-band-team{% if done and home_won %} lost{% endif %}"><span class="gm-band-name">{{ game.away_team }}</span><span class="gm-band-score vb-state">{% if done %}{{ sc(game.away_score) }}{% endif %}</span></div>
+    <span class="gm-band-ft">{% if done %}FT{% else %}vs{% endif %}</span>
+    <div class="gm-band-team home{% if done and not home_won and game.home_score != game.away_score %} lost{% endif %}"><span class="gm-band-score vb-state">{% if done %}{{ sc(game.home_score) }}{% endif %}</span><span class="gm-band-name">{{ game.home_team }}</span></div>
+  </div>
+</section>
 <div class="gm-hero">
   <div class="gm-hero-main">
-    <h1 class="vb-h1">{% if done %}{% if home_won %}{{ game.home_team }} {{ sc(game.home_score) }}, {{ game.away_team }} {{ sc(game.away_score) }}{% else %}{{ game.away_team }} {{ sc(game.away_score) }}, {{ game.home_team }} {{ sc(game.home_score) }}{% endif %}{% else %}{{ game.away_team }} at {{ game.home_team }}{% endif %}</h1>
-    {% if tp.recap and tp.recap.head %}<h2>{{ tp.recap.head }}</h2>{% endif %}
+    <h1 class="vb-h1 gm-title">{% if tp.recap and tp.recap.head %}{{ tp.recap.head }}{% elif done %}{% if home_won %}{{ game.home_team }} {{ sc(game.home_score) }}, {{ game.away_team }} {{ sc(game.away_score) }}{% else %}{{ game.away_team }} {{ sc(game.away_score) }}, {{ game.home_team }} {{ sc(game.home_score) }}{% endif %}{% else %}{{ game.away_team }} at {{ game.home_team }}{% endif %}</h1>
     {% if tp.recap and tp.recap.stand %}<p class="vb-standfirst">{{ tp.recap.stand }}</p>{% endif %}
-    <div class="vb-chips">
-      <span class="vb-chip">{% if done %}Final{% else %}Not played yet{% endif %}</span>
-      <span class="vb-chip">{% if oneoff %}One off game{% elif bowl_name %}{{ bowl_name }}{% elif is_playoff %}Playoff{% else %}Week {{ week }}{% endif %}</span>
-      <span class="vb-chip">{{ game.away_team }} at {{ game.home_team }}</span>
-      {% if game.is_conference_game %}<span class="vb-chip">Conference game</span>{% endif %}
-      {% if game.is_rivalry_game %}<span class="vb-chip">Rivalry</span>{% endif %}
-      {% if tp.weather %}<span class="vb-chip">{{ tp.weather }}</span>{% endif %}
-    </div>
   </div>
   {% if done %}
   <div class="gm-hero-side">
@@ -251,6 +282,23 @@ button.tp-cell:hover { filter: brightness(.95); }
 
 {# ══════════ RECAP ══════════ #}
 <div class="gm-panel" id="panel-recap" role="tabpanel" aria-labelledby="tab-recap" tabindex="0">
+{% if tp.worm %}
+<section class="gm-worm" aria-labelledby="worm-h" style="--away:{{ ac }};--home:{{ hc }}">
+  <h2 id="worm-h" class="vb-h3">Score worm</h2>
+  <p class="vb-meta">The margin after every play. Above the line, {{ game.home_team }} leads; below it, {{ game.away_team }}.{% if tp.worm.lead_home %} {{ game.home_team }} led by as much as {{ sc(tp.worm.lead_home) }}.{% endif %}{% if tp.worm.lead_away %} {{ game.away_team }} led by as much as {{ sc(tp.worm.lead_away) }}.{% endif %}</p>
+  <div class="gm-worm-box">
+    <span class="gm-worm-team top">{{ game.home_team }}</span>
+    <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Score margin through the game">
+      <rect x="0" y="0" width="600" height="80" class="hz"/><rect x="0" y="80" width="600" height="80" class="az"/>
+      {% for q in tp.worm.quarters %}<line x1="{{ q.x }}" x2="{{ q.x }}" y1="0" y2="160" class="qline"/>{% endfor %}
+      <line x1="0" x2="600" y1="80" y2="80" class="zero"/>
+      <polyline points="{{ tp.worm.points }}" class="worm" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <span class="gm-worm-team bottom">{{ game.away_team }}</span>
+    <div class="gm-worm-q" aria-hidden="true">{% for q in tp.worm.quarters %}<span style="left:{{ (q.x / 6)|round(1) }}%">{{ q.q }}</span>{% endfor %}</div>
+  </div>
+</section>
+{% endif %}
 {% if tp.key_plays %}
 <section aria-labelledby="key-h">
   <h2 id="key-h">Plays that decided it</h2>
@@ -291,10 +339,15 @@ button.tp-cell:hover { filter: brightness(.95); }
   {% if tp.team_stats %}
   <section class="vb-side" aria-labelledby="team-h" style="flex-basis:min(420px, 100%)">
     <h2 id="team-h">Team stats</h2>
-    <div class="gm-scroll" style="margin-top:12px"><table class="vb-table gm-stats">
-      <thead><tr><th scope="col"><span class="sr-only">Stat</span></th><th scope="col" class="num">{{ game.away_team }}</th><th scope="col" class="num">{{ game.home_team }}</th></tr></thead>
-      <tbody>{% for label, a, h in tp.team_stats %}<tr><th scope="row">{{ label }}</th><td class="num">{{ a }}</td><td class="num">{{ h }}</td></tr>{% endfor %}</tbody>
-    </table></div>
+    <div class="gm-bars" style="--away:{{ ac }};--home:{{ hc }}">
+      <p class="gm-bars-head"><span>{{ game.away_team }}</span><span>{{ game.home_team }}</span></p>
+      {% for b in tp.stat_bars %}
+      <div class="gm-bar">
+        <p><span class="vb-num">{{ b.away }}</span><b>{{ b.label }}</b><span class="vb-num">{{ b.home }}</span></p>
+        <div class="gm-bar-track" aria-hidden="true"><i class="a" style="width:{{ b.aw }}%"></i><i class="h" style="width:{{ b.hw }}%"></i></div>
+      </div>
+      {% endfor %}
+    </div>
   </section>
   {% endif %}
 </div>

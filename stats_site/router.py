@@ -3269,6 +3269,8 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
         drive_plan_report=_drive_plan_report(fr), fw=width_report.game_report(fr),
         tape=_game_tape_parts(season, fr, game_data),
         week_strip=_week_strip(season, week, game_idx),
+        team_colors={s_: (_team_colors(game_data.get(s_ + "_team", "")) or [])
+                     for s_ in ("home", "away")} if isinstance(game_data, dict) else {},
     ))
 
 
