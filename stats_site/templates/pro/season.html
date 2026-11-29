@@ -1,5 +1,14 @@
 {% extends "base.html" %}
-{% block title %}{{ league_name }} — Viperball Stats{% endblock %}
+{% block title %}{{ league_name }} standings · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}
+<style>
+.pro-st-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; max-width: 760px; }
+.pro-div[hidden], .pro-div tr[hidden] { display: none; }
+.pro-div h2 { margin: 0 0 6px; font-size: 26px; }
+.lg-st-streak.w { color: var(--green); } .lg-st-streak.l { color: var(--red); }
+@media (max-width: 640px) { .pro-st-tools { grid-template-columns: minmax(0, 1fr); } .pro-div h2 { font-size: 22px; } }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -8,70 +17,93 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>{{ league_name }}</h1>
-  <div class="subtitle">
-    {{ status.get('phase', '?') | replace('_', ' ') | title }}
-    &middot; Week {{ status.get('current_week', '?') }}
-    {% if status.get('champion') %} &middot; <span class="stat-elite">Champion: {{ status.champion_name or status.champion }}</span>{% endif %}
+{% set ph = status.get('phase') %}
+<div class="vb-page">
+<div class="page-header lg-ph">
+  <div class="lg-head">
+    <div>
+      <h1>{{ league_name }}</h1>
+      <p class="subtitle">
+        {{ (ph or '?') | replace('_', ' ') | capitalize }}, week {{ status.get('current_week', '?') }}{% if status.get('total_weeks') %} of {{ status.total_weeks }}{% endif %}.
+        {% if status.get('champion') %}<span class="lg-champ">Champion: {{ status.champion_name or status.champion }}</span>{% endif %}
+      </p>
+    </div>
+    {% if not status.get('champion') %}
+    <div class="lg-actions">
+      {% if ph == 'regular_season' and status.current_week < status.total_weeks %}
+      {% for what, label in [('sim-week', 'Simulate week ' ~ (status.current_week + 1)), ('sim-all', 'Simulate the rest of the season')] %}
+      <form method="post" action="/stats/do">
+        <input type="hidden" name="_path" value="/api/pro/{{ league }}/{{ session_id }}/{{ what }}">
+        <input type="hidden" name="_back" value="/stats/pro/{{ league }}/{{ session_id }}/">
+        <button class="vb-btn{{ ' vb-btn-primary' if loop.first }}" type="submit">{{ label }}</button>
+      </form>
+      {% endfor %}
+      {% else %}
+      <form method="post" action="/stats/do">
+        <input type="hidden" name="_path" value="/api/pro/{{ league }}/{{ session_id }}/playoffs">
+        <input type="hidden" name="_back" value="/stats/pro/{{ league }}/{{ session_id }}/">
+        <input type="hidden" name="_next" value="/stats/pro/{{ league }}/{{ session_id }}/playoffs">
+        <button class="vb-btn vb-btn-primary" type="submit">{{ 'Start the playoffs' if ph == 'regular_season' else 'Play the next round' }}</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
   </div>
 </div>
 
-{% set ph = status.get('phase') %}
-{% if not status.get('champion') %}
-<div class="run-bar">
-  {% if ph == 'regular_season' and status.current_week < status.total_weeks %}
-  <span class="run-phase">Week {{ status.current_week }} of {{ status.total_weeks }}</span>
-  {% for what, label in [('sim-week', 'Sim week'), ('sim-all', 'Sim rest of season')] %}
-  <form class="inline-form" method="post" action="/stats/do">
-    <input type="hidden" name="_path" value="/api/pro/{{ league }}/{{ session_id }}/{{ what }}">
-    <input type="hidden" name="_back" value="/stats/pro/{{ league }}/{{ session_id }}/">
-    <button class="{{ 'btn-run' if loop.first else 'btn-small' }}" type="submit">{{ icon("play" if loop.first else "forward") }}{{ label }}</button>
-  </form>
-  {% endfor %}
-  {% else %}
-  <span class="run-phase">{{ 'Regular season over' if ph == 'regular_season' else 'Playoffs' }}</span>
-  <form class="inline-form" method="post" action="/stats/do">
-    <input type="hidden" name="_path" value="/api/pro/{{ league }}/{{ session_id }}/playoffs">
-    <input type="hidden" name="_back" value="/stats/pro/{{ league }}/{{ session_id }}/">
-    <input type="hidden" name="_next" value="/stats/pro/{{ league }}/{{ session_id }}/playoffs">
-    <button class="btn-run" type="submit">{{ icon("bracket") }}{{ 'Start playoffs' if ph == 'regular_season' else 'Play next round' }}</button>
-  </form>
-  {% endif %}
-</div>
-{% endif %}
-
-<div class="tabs">
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/" class="active">Standings</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/stats">Players</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/playoffs">Playoffs</a>
-</div>
+<div>
+{% set active = 'standings' %}{% include "pro/_tabs.html" %}
 
 {% if standings %}
-{# Group by division if available #}
 {% set divisions = standings.get('divisions', {}) %}
 {% if divisions %}
-  {% for div_name, div_teams in divisions.items() %}
-  <h2>{{ div_name }}</h2>
-  <table>
+<form class="pro-st-tools" role="search" onsubmit="return false">
+  <label class="vb-field"><span>Division</span>
+    <select id="st-div">
+      <option value="">All divisions</option>
+      {% for div_name in divisions.keys() %}<option value="{{ div_name }}">{{ div_name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="vb-field"><span>Find a team</span>
+    <input type="search" id="st-q" placeholder="Team name" autocomplete="off">
+  </label>
+</form>
+<p class="vb-meta" id="st-none" hidden>No teams match.</p>
+
+<div class="vb-stack" style="gap:36px;margin-top:28px">
+{% for div_name, div_teams in divisions.items() %}
+<section class="pro-div" data-div="{{ div_name }}" aria-labelledby="div-{{ loop.index }}">
+  <h2 id="div-{{ loop.index }}">{{ div_name }}</h2>
+  <div class="table-scroll">
+  <table class="lg-table">
     <thead>
-      <tr><th class="num">#</th><th>Team</th><th>W-L</th><th class="num">PF</th><th class="num">PA</th><th class="num">Diff</th><th class="num">Rating</th><th class="num">PPD</th><th class="num">5D%</th><th class="num">KILL%</th></tr>
+      <tr class="lg-band"><th></th><th colspan="6">OVERALL</th><th colspan="4" class="gap">FORM</th><th colspan="4" class="gap">ANALYTICS</th></tr>
+      <tr>
+        <th>Team</th>
+        <th class="num">W-L</th><th class="num">Pct</th><th class="num">PF</th><th class="num">PA</th><th class="num">Diff</th><th class="num">Pts</th>
+        <th class="num gap">Division</th><th class="num">Streak</th><th>Last 5</th><th class="num">GB</th>
+        <th class="num gap">Rating</th><th class="num">PPD</th><th class="num">5D%</th><th class="num">Kill%</th>
+      </tr>
     </thead>
     <tbody>
+    {% set lw = div_teams[0].get('wins', 0) if div_teams else 0 %}{% set ll = div_teams[0].get('losses', 0) if div_teams else 0 %}
     {% for t in div_teams %}
     {% set tkey = t.get('team_key', t.get('team_name', '')) %}
-    <tr>
-      <td class="num rank">{{ loop.index }}</td>
-      <td><a href="/stats/pro/{{ league }}/{{ session_id }}/team/{{ tkey }}">{{ t.get('team_name', tkey) }}</a></td>
-      <td class="record"><span class="w">{{ t.get('wins', 0) }}</span>-<span class="l">{{ t.get('losses', 0) }}</span></td>
-      <td class="num">{{ t.get('pf', t.get('points_for', 0)) }}</td>
-      <td class="num">{{ t.get('pa', t.get('points_against', 0)) }}</td>
-      <td class="num {% if t.get('diff', t.get('pf', 0) - t.get('pa', 0)) > 0 %}stat-good{% elif t.get('diff', t.get('pf', 0) - t.get('pa', 0)) < 0 %}stat-bad{% endif %}">
-        {{ "%+.1f"|format(t.get('diff', t.get('pf', 0) - t.get('pa', 0))) }}
-      </td>
-      <td class="num">{{ "%.1f"|format(t.get('avg_team_rating', 0)) }}</td>
+    {% set diff = t.get('diff', t.get('pf', 0) - t.get('pa', 0)) %}
+    {% set gb = ((lw - ll) - (t.get('wins', 0) - t.get('losses', 0))) / 2 %}
+    <tr data-team="{{ t.get('team_name', tkey)|lower }}">
+      <td><span class="lg-team"><small>{{ loop.index }}</small><a href="/stats/pro/{{ league }}/{{ session_id }}/team/{{ tkey }}">{{ t.get('team_name', tkey) }}</a></span></td>
+      <td class="num" data-sort="{{ t.get('pct', 0) }}">{{ t.get('wins', 0) }}-{{ t.get('losses', 0) }}{% if t.get('ties') %}-{{ t.ties }}{% endif %}</td>
+      <td class="num">{% set v = t.get('pct', 0) or 0 %}{{ '1.000' if v >= 1 else ('%.3f'|format(v))[1:] }}</td>
+      <td class="num">{{ t.get('pf', t.get('points_for', 0))|stat }}</td>
+      <td class="num">{{ t.get('pa', t.get('points_against', 0))|stat }}</td>
+      <td class="num {% if diff > 0 %}stat-good{% elif diff < 0 %}stat-bad{% endif %}">{{ "%+.1f"|format(diff) }}</td>
+      <td class="num">{{ t.get('points', '')|stat }}</td>
+      <td class="num gap">{{ t.get('div_record', '') }}</td>
+      <td class="num"><span class="lg-st-streak {{ (t.get('streak') or ' ')[0]|lower }}">{{ t.get('streak', '') if t.get('streak') != '-' else '' }}</span></td>
+      <td class="vb-num">{{ t.get('last_5', '') }}</td>
+      <td class="num">{% if loop.first or gb <= 0 %}0{% else %}{{ gb|round(1)|stat }}{% endif %}</td>
+      <td class="num gap">{{ "%.1f"|format(t.get('avg_team_rating', 0)) }}</td>
       <td class="num">{{ "%.1f"|format(t.get('avg_ppd', 0)) }}</td>
       <td class="num">{{ "%.0f"|format(t.get('season_5d_pct', 0)) }}%</td>
       <td class="num">{{ "%.0f"|format(t.get('season_kill_pct', 0)) }}%</td>
@@ -79,33 +111,65 @@
     {% endfor %}
     </tbody>
   </table>
-  {% endfor %}
+  </div>
+</section>
+{% endfor %}
+</div>
+<script>
+(function () {
+  var sel = document.getElementById('st-div'), q = document.getElementById('st-q'), none = document.getElementById('st-none');
+  var p = new URLSearchParams(location.search);
+  if (p.get('division')) sel.value = p.get('division');
+  if (p.get('q')) q.value = p.get('q');
+  function apply() {
+    var d = sel.value, t = q.value.trim().toLowerCase(), any = false;
+    document.querySelectorAll('.pro-div').forEach(function (sec) {
+      var shown = 0;
+      sec.querySelectorAll('tbody tr').forEach(function (r) { var k = !t || r.dataset.team.indexOf(t) >= 0; r.hidden = !k; if (k) shown++; });
+      sec.hidden = (d && sec.dataset.div !== d) || !shown;
+      if (!sec.hidden) any = true;
+    });
+    none.hidden = any;
+    var u = new URLSearchParams();
+    if (d) u.set('division', d);
+    if (t) u.set('q', q.value.trim());
+    history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
+  }
+  sel.addEventListener('change', apply);
+  q.addEventListener('input', apply);
+  apply();
+})();
+</script>
 {% elif standings.get('standings') %}
+<section class="lg-sec">
   <h2>Overall</h2>
-  <table>
+  <div class="table-scroll">
+  <table class="lg-table">
     <thead>
-      <tr><th class="num">#</th><th>Team</th><th>Division</th><th>W-L</th><th class="num">PF</th><th class="num">PA</th></tr>
+      <tr><th>Team</th><th>Division</th><th class="num">W-L</th><th class="num">PF</th><th class="num">PA</th></tr>
     </thead>
     <tbody>
     {% for t in standings.standings %}
     {% set tkey = t.get('team_key', t.get('team_name', '')) %}
     <tr>
-      <td class="num rank">{{ loop.index }}</td>
-      <td><a href="/stats/pro/{{ league }}/{{ session_id }}/team/{{ tkey }}">{{ t.get('team_name', tkey) }}</a></td>
+      <td><span class="lg-team"><small>{{ loop.index }}</small><a href="/stats/pro/{{ league }}/{{ session_id }}/team/{{ tkey }}">{{ t.get('team_name', tkey) }}</a></span></td>
       <td>{{ t.get('division', '') }}</td>
-      <td class="record"><span class="w">{{ t.get('wins', 0) }}</span>-<span class="l">{{ t.get('losses', 0) }}</span></td>
-      <td class="num">{{ t.get('pf', t.get('points_for', 0)) }}</td>
-      <td class="num">{{ t.get('pa', t.get('points_against', 0)) }}</td>
+      <td class="num">{{ t.get('wins', 0) }}-{{ t.get('losses', 0) }}</td>
+      <td class="num">{{ t.get('pf', t.get('points_for', 0))|stat }}</td>
+      <td class="num">{{ t.get('pa', t.get('points_against', 0))|stat }}</td>
     </tr>
     {% endfor %}
     </tbody>
   </table>
+  </div>
+</section>
 {% else %}
-  {# Raw dict fallback — just dump it as a table #}
-  <h2>Standings</h2>
-  <pre style="color:var(--fg-dim);font-size:11px;">{{ standings | tojson(indent=2) }}</pre>
+<h2>Standings</h2>
+<pre class="vb-code">{{ standings | tojson(indent=2) }}</pre>
 {% endif %}
 {% else %}
-<div class="empty">No standings data available.</div>
+<div class="empty">No standings yet.</div>
 {% endif %}
+</div>
+</div>
 {% endblock %}

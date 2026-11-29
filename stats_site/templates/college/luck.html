@@ -1,5 +1,10 @@
 {% extends "base.html" %}
-{% block title %}DTW Luck Rankings — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Luck rankings · {{ season_name }} · Viperball Stats{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -9,66 +14,33 @@
 
 {% block content %}
 <div class="page-header">
-  <h1>Deserve to Win — Luck rankings</h1>
-  <div class="subtitle">{{ season_name }} &middot; Actual wins minus expected wins</div>
+  <h1>Luck rankings</h1>
+  <div class="subtitle">{{ season_name }} · Deserve to Win (DTW) measures how well each team played. Luck is actual wins minus expected wins.</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck" class="active">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'luck') }}
 
-{# ── Conference Filter ── #}
-{% if conferences %}
-<div style="margin-bottom:12px; font-size:12px;">
-  <strong>Conference:</strong>
-  <a href="/stats/college/{{ session_id }}/luck?sort={{ sort }}" {% if not conference %}style="color:var(--accent);font-weight:bold"{% endif %}>All</a>
-  {% for c in conferences %}
-  &middot; <a href="/stats/college/{{ session_id }}/luck?sort={{ sort }}&conference={{ c }}" {% if conference == c %}style="color:var(--accent);font-weight:bold"{% endif %} title="{{ c }}">{{ conf_abbrev(c) }}</a>
+<div class="sk">
+
+<div class="sk-tools">
+  {% if conferences %}{{ kit.conf_form('/stats/college/' ~ session_id ~ '/luck', conferences, conference, {'sort': sort}) }}{% endif %}
+  {{ kit.finder() }}
+</div>
+<p class="vb-meta sk-none" id="sk-none" hidden>No teams match.</p>
+
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for key, label in [('dtw_luck', 'DTW luck'), ('dtw_xwins', 'xWins'), ('lucky_wins', 'Lucky wins'), ('unlucky_losses', 'Unlucky losses'), ('pk_eff', 'PK Eff'), ('mess_rate', 'Mess rate'), ('pythag_luck', 'Pyth luck')] %}<a href="/stats/college/{{ session_id }}/luck?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-{% endif %}
+</nav>
 
-{# ── Sort Controls ── #}
-<div style="margin-bottom:8px;font-size:12px;">
-  <strong>Sort:</strong>
-  {% for key, label in [('dtw_luck', 'DTW Luck'), ('dtw_xwins', 'xWins'), ('lucky_wins', 'Lucky W'), ('unlucky_losses', 'Unlucky L'), ('pk_eff', 'PK Eff'), ('mess_rate', 'Mess Rate'), ('pythag_luck', 'Pyth Luck')] %}
-  {% if not loop.first %} &middot; {% endif %}<a href="/stats/college/{{ session_id }}/luck?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
-  {% endfor %}
-</div>
-
-{# ── Luckiest / Unluckiest callout ── #}
 {% if standings|length > 0 %}
-<div class="grid-2" style="margin-bottom:16px;">
-  <div class="quiet-panel">
-    <div style="font-size:12px;color:var(--fg-dim);text-transform:none;letter-spacing:0;">Luckiest Team</div>
-    {% set luckiest = standings|sort(attribute='dtw.luck_differential', reverse=true)|first %}
-    <div style="font-size:20px;font-weight:600;color:var(--fg-bright);">{{ luckiest.team_name }}</div>
-    <div style="font-size:13px;">{{ luckiest.wins }}-{{ luckiest.losses }} actual &middot; {{ luckiest.dtw.expected_wins }} xW &middot; <span style="color:var(--green)">{{ "%+.1f"|format(luckiest.dtw.luck_differential) }} luck</span></div>
-  </div>
-  <div class="quiet-panel">
-    <div style="font-size:12px;color:var(--fg-dim);text-transform:none;letter-spacing:0;">Unluckiest Team</div>
-    {% set unluckiest = standings|sort(attribute='dtw.luck_differential')|first %}
-    <div style="font-size:20px;font-weight:600;color:var(--fg-bright);">{{ unluckiest.team_name }}</div>
-    <div style="font-size:13px;">{{ unluckiest.wins }}-{{ unluckiest.losses }} actual &middot; {{ unluckiest.dtw.expected_wins }} xW &middot; <span style="color:var(--red)">{{ "%+.1f"|format(unluckiest.dtw.luck_differential) }} luck</span></div>
-  </div>
-</div>
+{% set luckiest = standings|sort(attribute='dtw.luck_differential', reverse=true)|first %}
+{% set unluckiest = standings|sort(attribute='dtw.luck_differential')|first %}
+<dl class="sk-figs">
+  <div><dt>Luckiest team</dt><dd class="sk-text"><a href="/stats/college/{{ session_id }}/team/{{ luckiest.team_name }}">{{ luckiest.team_name }}</a><small>{{ luckiest.wins }}-{{ luckiest.losses }} actual · {{ luckiest.dtw.expected_wins }} expected wins · <span class="stat-good">{{ "%+.1f"|format(luckiest.dtw.luck_differential) }} luck</span></small></dd></div>
+  <div><dt>Unluckiest team</dt><dd class="sk-text"><a href="/stats/college/{{ session_id }}/team/{{ unluckiest.team_name }}">{{ unluckiest.team_name }}</a><small>{{ unluckiest.wins }}-{{ unluckiest.losses }} actual · {{ unluckiest.dtw.expected_wins }} expected wins · <span class="stat-bad">{{ "%+.1f"|format(unluckiest.dtw.luck_differential) }} luck</span></small></dd></div>
+</dl>
 {% endif %}
 
 <div class="table-scroll">
@@ -85,7 +57,7 @@
       <th class="num stat-tip" data-tip="Wins where opponent had higher DTW%">Lucky W</th>
       <th class="num stat-tip" data-tip="Losses where team had higher DTW%">Unlucky L</th>
       <th class="num stat-tip" data-tip="DTW expected win%">xWin%</th>
-      <th class="num stat-tip" data-tip="Avg penalty-kill scoring efficiency">PK Eff</th>
+      <th class="num stat-tip" data-tip="Average penalty kill scoring efficiency">PK Eff</th>
       <th class="num stat-tip" data-tip="Gap between PP and PK scoring rates">Mess%</th>
       <th class="num stat-tip" data-tip="Pythagorean expected win%">Pyth%</th>
       <th class="num stat-tip" data-tip="Actual wins minus Pythagorean expected">Pyth Lk</th>
@@ -93,14 +65,14 @@
   </thead>
   <tbody>
   {% for s in standings %}
-  <tr>
+  <tr data-sk-row="{{ s.team_name }}">
     <td class="num rank">{{ loop.index }}</td>
-    <td><a href="/stats/college/{{ session_id }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
+    <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
     <td>{{ s.conference }}</td>
-    <td class="record"><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span></td>
-    <td class="num" style="font-weight:bold">{{ s.dtw.expected_wins }}</td>
+    <td class="num record"><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span></td>
+    <td class="num sk-strong">{{ s.dtw.expected_wins }}</td>
     <td class="num">{{ s.dtw.dtw_record }}</td>
-    <td class="num {% if s.dtw.luck_differential > 1 %}stat-good{% elif s.dtw.luck_differential < -1 %}stat-bad{% endif %}" style="font-weight:bold">{{ "%+.1f"|format(s.dtw.luck_differential) }}</td>
+    <td class="num sk-strong {% if s.dtw.luck_differential > 1 %}stat-good{% elif s.dtw.luck_differential < -1 %}stat-bad{% endif %}">{{ "%+.1f"|format(s.dtw.luck_differential) }}</td>
     <td class="num {% if s.dtw.lucky_wins > 0 %}stat-good{% endif %}">{{ s.dtw.lucky_wins }}</td>
     <td class="num {% if s.dtw.unlucky_losses > 0 %}stat-bad{% endif %}">{{ s.dtw.unlucky_losses }}</td>
     <td class="num">{{ "%.1f"|format(s.dtw.expected_win_pct * 100) }}%</td>
@@ -114,18 +86,20 @@
 </table>
 </div>
 
-<div style="margin-top:16px;font-size:12px;color:var(--fg-dim);">
-  <strong>Glossary:</strong>
-  xW = DTW expected wins from game quality model &middot;
-  DTW Rec = Expected record based on per-game DTW% &middot;
-  Luck = Actual wins minus expected wins (positive = lucky) &middot;
-  Lucky W = Wins where opponent deserved to win &middot;
-  Unlucky L = Losses where team deserved to win &middot;
-  xWin% = DTW expected win percentage &middot;
-  PK Eff = Penalty-kill scoring efficiency (scoring while leading under DYE) &middot;
-  Mess% = Gap between power-play and penalty-kill scoring rates (higher values indicate a larger gap) &middot;
-  Pyth% = Pythagorean expected win% from scoring margin &middot;
-  Pyth Lk = Actual wins minus Pythagorean expected wins
+<h2>Glossary</h2>
+<dl class="sk-gloss">
+  <div><dt>xW</dt><dd>DTW expected wins from game quality model</dd></div>
+  <div><dt>DTW Rec</dt><dd>Expected record based on per-game DTW%</dd></div>
+  <div><dt>Luck</dt><dd>Actual wins minus expected wins (positive = lucky)</dd></div>
+  <div><dt>Lucky W</dt><dd>Wins where opponent deserved to win</dd></div>
+  <div><dt>Unlucky L</dt><dd>Losses where team deserved to win</dd></div>
+  <div><dt>xWin%</dt><dd>DTW expected win percentage</dd></div>
+  <div><dt>PK Eff</dt><dd>Penalty kill scoring efficiency (scoring while leading under DYE)</dd></div>
+  <div><dt>Mess%</dt><dd>Gap between power play and penalty kill scoring rates (higher values indicate a larger gap)</dd></div>
+  <div><dt>Pyth%</dt><dd>Pythagorean expected win% from scoring margin</dd></div>
+  <div><dt>Pyth Lk</dt><dd>Actual wins minus Pythagorean expected wins</dd></div>
+</dl>
 </div>
+{{ kit.filter_js() }}
 
 {% endblock %}

@@ -1,0 +1,183 @@
+{# Shared pieces for the college season pages in the 2026 style.
+   css(): the page kit (toolbars, pill links, tables, figures, glossaries).
+   tabs(): the strip of season pages. pills(): a row of link choices.
+   finder(): the conference and team search toolbar, filter_js(): its script.
+   Pages import what they need:
+   {% import "college/_season_kit.html" as kit %} #}
+
+{% macro css() %}
+<style>
+/* College season kit (design canvas "Standings" and "Week") */
+.sk-tools { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin: 0 0 24px; }
+.sk-tools .vb-field { flex: 0 1 260px; min-width: 170px; }
+.sk-tools .vb-field.sk-q { flex: 1 1 280px; max-width: 380px; }
+.sk-tools .vb-btn { min-height: 46px; }
+.sk-tools form { display: contents; }
+.sk-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 16px; }
+.sk-pills > .vb-label { margin-right: 6px; min-width: 88px; }
+.sk-pills a { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-mid); font-size: 15px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.sk-pills a:hover { color: var(--fg-bright); border-color: var(--fg-dim); text-decoration: none; }
+.sk-pills a[aria-current] { background: var(--fg-bright); border-color: var(--fg-bright); color: var(--bg-alt); font-weight: 600; }
+.sk-none[hidden], .sk tr[hidden], .sk [data-sk-section][hidden] { display: none; }
+
+/* Tables: ESPN style rules, numbers in Geist Mono, team column stays put on phones */
+.sk table { width: 100%; border-collapse: collapse; }
+.sk thead th { font-size: 13px; padding: 6px 10px; border-bottom: 2px solid var(--fg-bright); white-space: nowrap; vertical-align: bottom; }
+.sk thead tr.sk-band th { border-bottom: 1px solid var(--border); text-align: center; font-size: 12px; letter-spacing: .08em; }
+.sk tbody td, .sk tbody th[scope=row] { padding: 9px 10px; border-bottom: 1px solid var(--border); }
+.sk tbody th[scope=row] { text-align: left; font-weight: 500; color: var(--fg-mid); }
+.sk tfoot td { padding: 9px 10px; font-weight: 700; border-top: 2px solid var(--fg-bright); }
+.sk td.num, .sk th.num { text-align: right; }
+.sk td.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.sk td.num { font-size: 15px; }
+.sk td.rank { color: var(--fg-dim); }
+.sk td.sk-strong { font-weight: 700; }
+.sk tbody td a { color: var(--fg-bright); font-weight: 600; text-decoration: none; }
+.sk tbody td a:hover { text-decoration: underline; }
+.sk td.sk-wrap { white-space: normal; min-width: 180px; }
+.sk .sk-dim { color: var(--fg-dim); }
+.sk .sk-gap { border-left: 1px solid var(--border); }
+.sk .sk-on { color: var(--accent); }
+.sk tr.mine td { background: rgba(199,68,0,.07); }
+.sk tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.sk .tag { font-size: 12px; padding: 1px 7px; border-radius: 6px; }
+.sk .table-scroll { margin-bottom: 8px; }
+.sk .sk-face { width: 28px; height: 28px; image-rendering: pixelated; border-radius: 4px; vertical-align: middle; margin-right: 8px; background: var(--chip); }
+.sk .sk-name { display: inline-flex; align-items: center; }
+
+/* Key and value tables (bio, career, info) */
+.sk table.sk-kv tbody th[scope=row] { width: 44%; font-size: 15px; color: var(--fg-dim); font-weight: 500; white-space: normal; }
+.sk table.sk-kv td { font-size: 16px; color: var(--fg-bright); }
+.sk table.sk-kv td.num { text-align: left; }
+
+/* Figures: big numbers over a short label */
+.sk-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 22px 28px; margin: 0 0 28px; }
+.sk-figs > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sk-figs dt { font-size: 15px; color: var(--fg-dim); }
+.sk-figs dd { order: -1; margin: 0; font-family: var(--font-pixel); font-size: 32px; line-height: 1; color: var(--fg-bright); overflow-wrap: anywhere; }
+.sk-figs dd a { color: var(--fg-bright); text-decoration: none; }
+.sk-figs dd a:hover { text-decoration: underline; }
+.sk-figs dd.sk-text { font-family: var(--font-ui); font-size: 20px; font-weight: 600; line-height: 1.25; }
+.sk-figs dd small { display: block; margin-top: 6px; font-family: var(--font-ui); font-size: 14px; color: var(--fg-dim); line-height: 1.4; }
+.sk-figs dd.stat-good, .sk-figs dd .stat-good { color: var(--green); }
+.sk-figs dd.stat-bad, .sk-figs dd .stat-bad { color: var(--red); }
+.sk-figs dd.stat-elite { color: var(--accent); }
+
+/* Glossaries */
+.sk-gloss { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px 32px; margin: 0; }
+.sk-gloss > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--border); }
+.sk-gloss dt { font-family: var(--font-num); font-size: 15px; font-weight: 600; color: var(--fg-bright); }
+.sk-gloss dd { margin: 0; font-size: 15px; line-height: 1.5; color: var(--fg-mid); }
+.sk-note { font-size: 15px; line-height: 1.5; color: var(--fg-dim); max-width: 70ch; margin: 8px 0 16px; }
+.sk h2 { margin: 48px 0 14px; }
+.sk h3 { margin: 28px 0 10px; }
+.sk-first { margin-top: 0 !important; }
+
+/* Two columns on wide screens, one on phones */
+.sk-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }
+.sk-cols > div > h2:first-child { margin-top: 0; }
+
+/* A person header with a face */
+.sk-person { display: flex; gap: 24px; align-items: flex-end; }
+.sk-person .player-card-frame { flex-shrink: 0; }
+.sk-person h1 { margin: 0; }
+.sk-person .subtitle { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+
+@media (max-width: 768px) {
+  .sk-tools { gap: 10px; }
+  .sk-tools .vb-field, .sk-tools .vb-field.sk-q { flex: 1 1 100%; max-width: none; }
+  .sk-pills > .vb-label { flex-basis: 100%; }
+  .sk-pills a { min-height: 40px; }
+  .sk-cols { grid-template-columns: minmax(0, 1fr); }
+  .sk-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+  .sk-figs dd { font-size: 26px; }
+  .sk .table-scroll .sk-team { position: sticky; left: 0; z-index: 1; background: var(--bg); box-shadow: 4px 0 6px -4px rgba(0,0,0,.25); }
+  .sk tr.mine td.sk-team { background: #f6ebe4; }
+  .sk-person { align-items: center; gap: 16px; }
+  .sk h2 { margin: 36px 0 12px; }
+}
+</style>
+{% endmacro %}
+
+{% macro tabs(sid, active) %}
+{% set pages = [('', 'Overview'), ('standings', 'Standings'), ('schedule', 'Schedule'), ('polls', 'Polls'), ('newspaper', 'Newspaper'), ('players', 'Players'), ('team-stats', 'Team stats'), ('kenpom', 'KenPom'), ('luck', 'Luck'), ('referees', 'Referees'), ('analytics', 'Analytics'), ('ratings', 'Ratings'), ('injuries', 'Injuries'), ('bracketology', 'Bracketology'), ('playoffs', 'Playoffs'), ('awards', 'Awards'), ('alumni', 'Alumni'), ('draftyqueenz', 'DraftyQueenz'), ('compare', 'Compare'), ('data', 'Data')] %}
+<div class="tabs">
+  {% for slug, label in pages %}<a href="/stats/college/{{ sid }}/{{ slug }}"{% if slug == active %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# items: list of (href, label, is_current) #}
+{% macro pills(label, items, name='') %}
+<nav class="sk-pills" aria-label="{{ name or label }}">
+  <span class="vb-label">{{ label }}</span>
+  {% for href, text, on in items %}<a href="{{ href }}"{% if on %} aria-current="true"{% endif %}>{{ text }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{# A client side search box (and optional conference select) that hides
+   table rows that do not match. Rows opt in with data-sk-row; a row's
+   conference comes from data-conf. Sections with data-sk-section hide when
+   none of their rows match. #}
+{% macro finder(conferences=None, label='Find a team', placeholder='School name') %}
+{% if conferences %}
+<label class="vb-field"><span>Conference</span>
+  <select id="sk-conf">
+    <option value="">All conferences</option>
+    {% for c in conferences %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+  </select>
+</label>
+{% endif %}
+<label class="vb-field sk-q"><span>{{ label }}</span>
+  <input type="search" id="sk-q" placeholder="{{ placeholder }}" autocomplete="off">
+</label>
+{% endmacro %}
+
+{% macro filter_js() %}
+<script>
+(function () {
+  var q = document.getElementById('sk-q'), sel = document.getElementById('sk-conf'), none = document.getElementById('sk-none');
+  if (!q) return;
+  var p = new URLSearchParams(location.search);
+  if (p.get('q')) q.value = p.get('q');
+  if (sel && p.get('conf')) sel.value = p.get('conf');
+  function apply() {
+    var t = q.value.trim().toLowerCase(), c = sel ? sel.value : '', any = false;
+    document.querySelectorAll('[data-sk-row]').forEach(function (r) {
+      var key = (r.getAttribute('data-sk-row') || r.textContent).toLowerCase();
+      r.hidden = (t && key.indexOf(t) < 0) || (c && r.dataset.conf !== c);
+      if (!r.hidden) any = true;
+    });
+    document.querySelectorAll('[data-sk-section]').forEach(function (s) {
+      var rows = s.querySelectorAll('[data-sk-row]');
+      var shown = Array.prototype.some.call(rows, function (r) { return !r.hidden; });
+      var conf = s.getAttribute('data-sk-section');
+      s.hidden = (c && conf && conf !== c) || (rows.length && !shown);
+    });
+    if (none) none.hidden = any || !document.querySelector('[data-sk-row]');
+    var u = new URLSearchParams(location.search);
+    if (t) u.set('q', q.value.trim()); else u.delete('q');
+    if (sel) { if (c) u.set('conf', c); else u.delete('conf'); }
+    history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
+  }
+  q.addEventListener('input', apply);
+  if (sel) sel.addEventListener('change', apply);
+  apply();
+})();
+</script>
+{% endmacro %}
+
+{# Conference select that reloads the page with ?conference=, keeping the sort. #}
+{% macro conf_form(action, conferences, current, keep={}) %}
+<form method="get" action="{{ action }}" class="sk-conf-form">
+  {% for k, v in keep.items() %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  <label class="vb-field"><span>Conference</span>
+    <select name="conference" onchange="this.form.submit()">
+      <option value="">All conferences</option>
+      {% for c in conferences %}<option value="{{ c }}"{% if current == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button class="vb-btn vb-btn-sm" type="submit">Show</button></noscript>
+</form>
+{% endmacro %}

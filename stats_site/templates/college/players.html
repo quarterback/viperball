@@ -1,5 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Player Stats — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Player stats · {{ season_name }} · Viperball Stats{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -13,26 +18,9 @@
   <div class="subtitle">{{ season_name }}{% if conference %} &middot; {{ conference }}{% endif %}</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players" class="active">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'players') }}
+
+<div class="sk">
 
 {# ── Controls Row: Conference + Category + Sort ── #}
 {% set cat_map = {
@@ -60,36 +48,41 @@
   'impact': [('wpa', 'WPA'), ('war', 'WAR'), ('zbr', 'ZBR'), ('vpr', 'VPR')],
 } %}
 
-<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
-  <select id="conf-select" style="background:var(--bg-card,#1a1a2e);color:var(--fg,#e0e0e0);border:1px solid var(--border,#333);padding:6px 12px;border-radius:4px;font-size:13px;font-family:inherit;cursor:pointer">
-    <option value="">All Conferences</option>
+<div class="sk-tools">
+  <label class="vb-field"><span>Conference</span>
+  <select id="conf-select">
+    <option value="">All conferences</option>
     {% for c in conferences %}
     <option value="{{ c }}" {% if conference == c %}selected{% endif %}>{{ c }}</option>
     {% endfor %}
-  </select>
+  </select></label>
 
-  <select id="cat-select" style="background:var(--bg-card,#1a1a2e);color:var(--fg,#e0e0e0);border:1px solid var(--border,#333);padding:6px 12px;border-radius:4px;font-size:13px;font-family:inherit;cursor:pointer">
+  <label class="vb-field"><span>Category</span>
+  <select id="cat-select">
     {% for label, cat, default_sort in [
       ('Offense', 'offense', 'yards'),
       ('Lateral', 'lateral', 'laterals'),
-      ('Kick-Pass', 'kickpass', 'kick_pass_yards'),
+      ('Kick pass', 'kickpass', 'kick_pass_yards'),
       ('Kicking', 'kicking', 'kick_pct'),
       ('Defense', 'defense', 'tackles'),
-      ('Special Teams', 'special', 'kr_yds'),
+      ('Special teams', 'special', 'kr_yds'),
       ('Keeper', 'keeper', 'bells'),
-      ('Line Play', 'line', 'blocks'),
+      ('Line play', 'line', 'blocks'),
       ('Impact', 'impact', 'wpa'),
     ] %}
     <option value="{{ default_sort }}" {% if active_cat == cat %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
-  </select>
+  </select></label>
 
-  <select id="sort-select" style="background:var(--bg-card,#1a1a2e);color:var(--fg,#e0e0e0);border:1px solid var(--border,#333);padding:6px 12px;border-radius:4px;font-size:13px;font-family:inherit;cursor:pointer">
+  <label class="vb-field"><span>Sort by</span>
+  <select id="sort-select">
     {% for key, label in sort_options.get(active_cat, []) %}
-    <option value="{{ key }}" {% if sort == key %}selected{% endif %}>Sort: {{ label }}</option>
+    <option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
-  </select>
+  </select></label>
+  {{ kit.finder(label='Find a player', placeholder='Name or team') }}
 </div>
+<p class="vb-meta sk-none" id="sk-none" hidden>No players match.</p>
 
 <script>
 (function() {
@@ -109,27 +102,28 @@
 </script>
 
 
-{# ══════ Helper macro for player link ══════ #}
+{# Helper macro for the player columns #}
 {% macro player_row_start(p, rank) %}
     <td class="num rank">{{ rank }}</td>
-    <td>{% if p.face_src %}<img class="face" src="{{ p.face_src }}" alt="">{% endif %}<a href="/stats/college/{{ session_id }}/player/{{ p.team }}/{{ p.name }}">{{ p.name }}</a></td>
-    <td><a href="/stats/college/{{ session_id }}/team/{{ p.team }}">{{ p.team[:20] }}</a></td>
+    <td class="sk-team"><span class="sk-name">{% if p.face_src %}<img class="sk-face" src="{{ p.face_src }}" alt="">{% endif %}<a href="/stats/college/{{ session_id }}/player/{{ p.team }}/{{ p.name }}">{{ p.name }}</a></span></td>
+    <td><a href="/stats/college/{{ session_id }}/team/{{ p.team }}">{{ p.team }}</a></td>
     <td><span class="tag tag-pos">{{ p.tag }}</span></td>
     <td class="num">{{ p.games_played }}</td>
 {% endmacro %}
 
-{# ═══════════════ OFFENSE ═══════════════ #}
+{# Offense #}
 {% if active_cat == 'offense' %}
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
     <th class="num">TCH</th><th class="num">YDS</th><th class="num">Y/T</th>
     <th class="num">CAR</th><th class="num">RUSH</th><th class="num">YPC</th>
     <th class="num">TD</th><th class="num">RTD</th><th class="num">FUM</th>
   </tr></thead>
   <tbody>
   {% for p in players %}
-  <tr>
+  <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, loop.index) }}
     <td class="num">{{ p.touches }}</td>
     <td class="num {% if p.yards >= 500 %}stat-elite{% elif p.yards >= 200 %}stat-good{% endif %}">{{ p.yards }}</td>
@@ -144,19 +138,21 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
-{# ═══════════════ LATERAL ═══════════════ #}
+{# Lateral #}
 {% if active_cat == 'lateral' %}
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
     <th class="num">LAT THR</th><th class="num">LAT REC</th><th class="num">LAT AST</th>
     <th class="num">LAT YDS</th><th class="num">LAT TD</th>
   </tr></thead>
   <tbody>
   {% for p in players %}
-  <tr>
+  <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, loop.index) }}
     <td class="num">{{ p.laterals_thrown }}</td>
     <td class="num">{{ p.lateral_receptions }}</td>
@@ -167,20 +163,22 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
-{# ═══════════════ KICK-PASS ═══════════════ #}
+{# Kick-pass #}
 {% if active_cat == 'kickpass' %}
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
     <th class="num">COMP</th><th class="num">ATT</th><th class="num">KP%</th>
     <th class="num">KP YDS</th><th class="num">KP TD</th><th class="num">KP INT</th>
     <th class="num">REC</th><th class="num">REC YDS</th><th class="num">REC TD</th>
   </tr></thead>
   <tbody>
   {% for p in players %}
-  <tr>
+  <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, loop.index) }}
     <td class="num">{{ p.kick_passes_completed }}</td>
     <td class="num">{{ p.kick_passes_thrown }}</td>
@@ -195,20 +193,22 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
-{# ═══════════════ KICKING ═══════════════ #}
+{# Kicking #}
 {% if active_cat == 'kicking' %}
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
-    <th class="num">MADE</th><th class="num">ATT</th><th class="num">K%</th>
+    <th class="num">#</th><th class="sk-team">Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
+    <th class="num">Made</th><th class="num">ATT</th><th class="num">K%</th>
     <th class="num">PK M</th><th class="num">PK A</th>
     <th class="num">DK M</th><th class="num">DK A</th>
   </tr></thead>
   <tbody>
   {% for p in players %}
-  <tr>
+  <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, loop.index) }}
     <td class="num">{{ p.kick_made }}</td>
     <td class="num">{{ p.kick_att }}</td>
@@ -223,19 +223,21 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
-{# ═══════════════ DEFENSE ═══════════════ #}
+{# Defense #}
 {% if active_cat == 'defense' %}
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
     <th class="num">TKL</th><th class="num">TFL</th><th class="num">SCK</th>
     <th class="num">HUR</th><th class="num">INT</th>
   </tr></thead>
   <tbody>
   {% for p in players %}
-  <tr>
+  <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, loop.index) }}
     <td class="num">{{ p.tackles }}</td>
     <td class="num">{{ p.tfl }}</td>
@@ -246,20 +248,22 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
-{# ═══════════════ SPECIAL TEAMS ═══════════════ #}
+{# Special teams #}
 {% if active_cat == 'special' %}
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
     <th class="num">KR</th><th class="num">KR YDS</th><th class="num">KR AVG</th><th class="num">KR TD</th>
     <th class="num">PR</th><th class="num">PR YDS</th><th class="num">PR AVG</th><th class="num">PR TD</th>
-    <th class="num">MUFFS</th><th class="num">ST TKL</th>
+    <th class="num">Muffs</th><th class="num">ST TKL</th>
   </tr></thead>
   <tbody>
   {% for p in players %}
-  <tr>
+  <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, loop.index) }}
     <td class="num">{{ p.kick_returns }}</td>
     <td class="num">{{ p.kick_return_yards }}</td>
@@ -275,19 +279,21 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
-{# ═══════════════ KEEPER ═══════════════ #}
+{# Keeper #}
 {% if active_cat == 'keeper' %}
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
-    <th class="num">BELLS</th><th class="num">K TKL</th><th class="num">DEFL</th>
-    <th class="num">COV SNAPS</th><th class="num">K RET YDS</th>
+    <th class="num">#</th><th class="sk-team">Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
+    <th class="num">Bells</th><th class="num">Keeper TKL</th><th class="num">DEFL</th>
+    <th class="num">Cover snaps</th><th class="num">Keeper ret YDS</th>
   </tr></thead>
   <tbody>
   {% for p in players %}
-  <tr>
+  <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, loop.index) }}
     <td class="num">{{ p.keeper_bells }}</td>
     <td class="num">{{ p.keeper_tackles }}</td>
@@ -298,18 +304,20 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
-{# ═══════════════ LINE PLAY ═══════════════ #}
+{# Line play #}
 {% if active_cat == 'line' %}
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
-    <th class="num">BLOCKS</th><th class="num">PANCAKES</th>
+    <th class="num">#</th><th class="sk-team">Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
+    <th class="num">Blocks</th><th class="num">Pancakes</th>
   </tr></thead>
   <tbody>
   {% for p in players %}
-  <tr>
+  <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, loop.index) }}
     <td class="num">{{ p.blocks }}</td>
     <td class="num {% if p.pancakes >= 10 %}stat-elite{% endif %}">{{ p.pancakes }}</td>
@@ -317,20 +325,22 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
-{# ═══════════════ IMPACT ═══════════════ #}
+{# Impact #}
 {% if active_cat == 'impact' %}
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
     <th class="num">WPA</th><th class="num">WPA/P</th><th class="num">WAR</th>
     <th class="num">ZBR</th><th class="num">VPR</th>
-    <th class="num">PLAYS</th><th class="num">YDS</th><th class="num">TD</th>
+    <th class="num">Plays</th><th class="num">YDS</th><th class="num">TD</th>
   </tr></thead>
   <tbody>
   {% for p in players %}
-  <tr>
+  <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, loop.index) }}
     <td class="num {% if p.wpa >= 2 %}stat-elite{% elif p.wpa >= 0.5 %}stat-good{% elif p.wpa < -1 %}stat-bad{% endif %}">{{ p.wpa }}</td>
     <td class="num">{{ p.wpa_per_play }}</td>
@@ -344,10 +354,13 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
 {% if not players %}
-<div class="empty">No player stats available yet. Play some games first.</div>
+<div class="empty">No player stats yet. Play some games first.</div>
 {% endif %}
+</div>
+{{ kit.filter_js() }}
 
 {% endblock %}

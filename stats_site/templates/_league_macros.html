@@ -1,0 +1,34 @@
+{# Shared pieces for the pro, WVL, high school and international pages. #}
+
+{# One game as a two line scoreboard row, like the college week page.
+   Scores may be None for a game not played yet. #}
+{% macro game_card(away, away_href, away_score, home, home_href, home_score, done=true, box_href=none, note=none, search='') %}
+{% set a_won = done and away_score is not none and home_score is not none and away_score > home_score %}
+{% set h_won = done and away_score is not none and home_score is not none and home_score > away_score %}
+<li class="lg-card" data-teams="{{ (search or (away ~ '|' ~ home))|lower }}">
+  <div class="lg-teams">
+    {% for name, href, score, won, lost in [(away, away_href, away_score, a_won, h_won), (home, home_href, home_score, h_won, a_won)] %}
+    <div class="lg-line{% if lost %} lost{% endif %}">
+      {% if href %}<a class="lg-name" href="{{ href }}">{{ name }}</a>{% else %}<span class="lg-name">{{ name }}</span>{% endif %}
+      <span class="lg-score vb-state">{% if done and score is not none %}{{ score|stat }}{% endif %}</span>
+      <span class="lg-mark" aria-hidden="true">{% if won %}&#9664;{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="lg-side">
+    <span class="lg-final">{% if done %}Final{% else %}Not played yet{% endif %}</span>
+    {% if note %}<span class="lg-note">{{ note }}</span>{% endif %}
+    {% if box_href %}<a class="lg-box" href="{{ box_href }}" aria-label="Box score, {{ away }} and {{ home }}">Box score</a>{% endif %}
+  </div>
+</li>
+{% endmacro %}
+
+{# Win, loss or tie word for a result column #}
+{% macro result(us, them, href=none) %}
+{% set cls = 'w' if us > them else ('l' if us < them else 't') %}
+{% set word = 'Won' if us > them else ('Lost' if us < them else 'Tied') %}
+{% if href %}<a href="{{ href }}">{% endif %}<span class="lg-res {{ cls }}">{{ word }}</span> {{ us|stat }} to {{ them|stat }}{% if href %}</a>{% endif %}
+{% endmacro %}
+
+{# Rating meter, the same bar the college roster uses #}
+{% macro meter(v) %}{% set n = (v or 0)|int %}<span class="vb-meter {{ 'hi' if n >= 65 else ('' if n >= 45 else 'low') }}"><b>{{ n }}</b><i><i style="width:{{ [n, 100]|min }}%"></i></i></span>{% endmacro %}

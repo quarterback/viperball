@@ -1,5 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Schedule — {{ league_name }} — Viperball Stats{% endblock %}
+{% from "_league_macros.html" import game_card %}
+{% block title %}Schedule · {{ league_name }} · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -8,69 +10,105 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>{{ league_name }} — SCHEDULE</h1>
+<div class="vb-page">
+<div class="page-header lg-ph">
+  <h1>Schedule</h1>
+  <p class="subtitle">{{ league_name }}</p>
 </div>
 
-<div class="tabs">
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/">Standings</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/schedule" class="active">Schedule</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/stats">Players</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/playoffs">Playoffs</a>
-</div>
+<div>
+{% set active = 'schedule' %}{% include "pro/_tabs.html" %}
 
 {% if schedule %}
 {% set weeks = schedule.get('weeks', schedule.get('schedule', [])) %}
+{# Normalise to a list of (week number, games) whatever shape the league gives #}
+{% set wk_list = [] %}
 {% if weeks is mapping %}
-  {# weeks is a dict keyed by week number #}
-  {% for wk, games in weeks.items()|sort %}
-  <h2>Week {{ wk }}</h2>
-  <table>
-    <thead><tr><th>Away</th><th class="num">Score</th><th></th><th class="num">Score</th><th>Home</th><th>Box</th></tr></thead>
-    <tbody>
-    {% for g in games %}
-    <tr>
-      <td>{{ g.get('away_team', g.get('away', '?')) }}</td>
-      <td class="num {% if g.get('away_score', 0) > g.get('home_score', 0) %}score-win{% else %}score-loss{% endif %}">
-        {% if g.get('completed', g.get('away_score') is not none) %}{{ g.get('away_score', 0) }}{% else %}&mdash;{% endif %}
-      </td>
-      <td style="color:var(--fg-dim)">@</td>
-      <td class="num {% if g.get('home_score', 0) > g.get('away_score', 0) %}score-win{% else %}score-loss{% endif %}">
-        {% if g.get('completed', g.get('home_score') is not none) %}{{ g.get('home_score', 0) }}{% else %}&mdash;{% endif %}
-      </td>
-      <td>{{ g.get('home_team', g.get('home', '?')) }}</td>
-      <td>
-        {% if g.get('matchup_key') or g.get('matchup') %}
-        <a href="/stats/pro/{{ league }}/{{ session_id }}/game/{{ wk }}/{{ g.get('matchup_key', g.get('matchup', '')) }}">Box</a>
-        {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% endfor %}
+  {% for wk, games in weeks.items()|sort %}{% set _ = wk_list.append((wk, games)) %}{% endfor %}
 {% elif weeks is iterable and weeks is not string %}
-  {# weeks is a list #}
-  <table>
-    <thead><tr><th class="num">Wk</th><th>Away</th><th class="num">Score</th><th></th><th class="num">Score</th><th>Home</th></tr></thead>
-    <tbody>
-    {% for g in weeks %}
-    <tr>
-      <td class="num">{{ g.get('week', '?') }}</td>
-      <td>{{ g.get('away_team', g.get('away', '?')) }}</td>
-      <td class="num">{% if g.get('away_score') is not none %}{{ g.away_score }}{% else %}&mdash;{% endif %}</td>
-      <td style="color:var(--fg-dim)">@</td>
-      <td class="num">{% if g.get('home_score') is not none %}{{ g.home_score }}{% else %}&mdash;{% endif %}</td>
-      <td>{{ g.get('home_team', g.get('home', '?')) }}</td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
+  {% if weeks and weeks[0] is mapping and weeks[0].get('games') is not none %}
+    {% for w in weeks %}{% set _ = wk_list.append((w.get('week', loop.index), w.get('games', []))) %}{% endfor %}
+  {% else %}
+    {% set by = {} %}
+    {% for g in weeks %}{% set _ = by.setdefault(g.get('week', 0), []).append(g) %}{% endfor %}
+    {% for wk, games in by.items()|sort %}{% set _ = wk_list.append((wk, games)) %}{% endfor %}
+  {% endif %}
+{% endif %}
+
+{% if wk_list %}
+{% set cur = schedule.get('current_week', 0) if schedule is mapping else 0 %}
+{% set start = selected_week if selected_week else ([cur, 1]|max if cur else 1) %}
+<form class="lg-tools" role="search" onsubmit="return false">
+  <div class="vb-field"><label for="sc-week">Week</label>
+    <div class="lg-weekrow">
+      <button type="button" class="lg-arrow" id="sc-prev" aria-label="Previous week">&#8249;</button>
+      <select id="sc-week">
+        <option value="all">Every week</option>
+        {% for wk, games in wk_list %}<option value="{{ wk }}"{% if wk == start %} selected{% endif %}>Week {{ wk }}</option>{% endfor %}
+      </select>
+      <button type="button" class="lg-arrow" id="sc-next" aria-label="Next week">&#8250;</button>
+    </div>
+  </div>
+  <label class="vb-field"><span>Find a team</span>
+    <input type="search" id="sc-q" placeholder="Team name" autocomplete="off">
+  </label>
+</form>
+
+<div class="vb-stack" style="gap:28px;margin-top:20px" id="sc-list">
+{% for wk, games in wk_list %}
+{% set played = games|selectattr('home_score', 'defined')|list %}
+<section class="lg-sb" data-week="{{ wk }}" aria-labelledby="wk-{{ wk }}">
+  <h2 class="lg-sb-h" id="wk-{{ wk }}">Week {{ wk }} <span class="vb-meta">{% if played|length == games|length and games %}Final{% elif played %}{{ played|length }} of {{ games|length }} played{% else %}Not played yet{% endif %}</span></h2>
+  <ul class="lg-sb-grid">
+  {% for g in games %}
+  {% set away = g.get('away_name', g.get('away_team', g.get('away', '?'))) %}
+  {% set home = g.get('home_name', g.get('home_team', g.get('home', '?'))) %}
+  {% set mk = g.get('matchup_key', g.get('matchup', '')) %}
+  {% set done = g.get('home_score') is not none and g.get('completed', true) %}
+  {{ game_card(away, ('/stats/pro/' ~ league ~ '/' ~ session_id ~ '/team/' ~ g.away_key) if g.get('away_key') else none, g.get('away_score'),
+               home, ('/stats/pro/' ~ league ~ '/' ~ session_id ~ '/team/' ~ g.home_key) if g.get('home_key') else none, g.get('home_score'),
+               done, ('/stats/pro/' ~ league ~ '/' ~ session_id ~ '/game/' ~ wk ~ '/' ~ mk) if (mk and done) else none) }}
+  {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+</div>
+<p class="vb-body" id="sc-none" hidden>No games match.</p>
+<script>
+(function () {
+  var sel = document.getElementById('sc-week'), q = document.getElementById('sc-q'), none = document.getElementById('sc-none');
+  var secs = Array.prototype.slice.call(document.querySelectorAll('#sc-list .lg-sb'));
+  var p = new URLSearchParams(location.search);
+  if (p.get('week')) sel.value = p.get('week');
+  if (p.get('q')) q.value = p.get('q');
+  function apply() {
+    var w = sel.value, t = q.value.trim().toLowerCase(), any = false;
+    secs.forEach(function (s) {
+      var shown = 0;
+      s.querySelectorAll('.lg-card').forEach(function (c) { var k = !t || c.dataset.teams.indexOf(t) >= 0; c.hidden = !k; if (k) shown++; });
+      s.hidden = (w !== 'all' && s.dataset.week !== w) || !shown;
+      if (!s.hidden) any = true;
+    });
+    none.hidden = any;
+    var u = new URLSearchParams();
+    if (w !== 'all') u.set('week', w);
+    if (t) u.set('q', q.value.trim());
+    history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
+  }
+  function step(d) { var i = sel.selectedIndex + d; if (i >= 1 && i < sel.options.length) { sel.selectedIndex = i; apply(); } }
+  document.getElementById('sc-prev').addEventListener('click', function () { step(-1); });
+  document.getElementById('sc-next').addEventListener('click', function () { step(1); });
+  sel.addEventListener('change', apply);
+  q.addEventListener('input', apply);
+  apply();
+})();
+</script>
 {% else %}
-  <pre style="color:var(--fg-dim);font-size:11px;">{{ schedule | tojson(indent=2) }}</pre>
+<pre class="vb-code">{{ schedule | tojson(indent=2) }}</pre>
 {% endif %}
 {% else %}
-<div class="empty">No schedule data available.</div>
+<div class="empty">No schedule yet.</div>
 {% endif %}
+</div>
+</div>
 {% endblock %}

@@ -1,0 +1,131 @@
+{# Shared styles for the pro, WVL, high school and international pages.
+   They reuse the college page patterns (week scoreboard, standings table,
+   team roster, stat tiles) so every league reads as the same game. #}
+<style>
+/* Page head: title and standfirst on the left, actions on the right */
+.lg-head { display: flex; flex-wrap: wrap; gap: 20px 24px; align-items: flex-end; justify-content: space-between; }
+.lg-head > div:first-child { flex: 999 1 520px; min-width: 0; }
+.lg-head h1 { margin: 0; overflow-wrap: anywhere; }
+.lg-head .subtitle a { color: inherit; }
+.lg-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.lg-actions form { display: contents; }
+.lg-actions details { position: relative; }
+.lg-actions details > summary { list-style: none; }
+.lg-actions details > summary::-webkit-details-marker { display: none; }
+.lg-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 18px; background: var(--bg-alt); border: 1px solid var(--border); border-radius: var(--card-radius); box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+.lg-pop form { display: flex; flex-direction: column; gap: 12px; }
+.lg-form { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.lg-form .vb-field { flex: 1 1 220px; max-width: 360px; }
+.lg-champ { color: var(--accent); font-weight: 700; }
+.page-header.lg-ph { margin-bottom: 0; }
+
+/* Stat tiles: big pixel numbers over a plain label, as on the college team page */
+.lg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px 28px; margin: 0; }
+.lg-tiles > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.lg-tiles dt { font-size: 15px; color: var(--fg-dim); }
+.lg-tiles dd { order: -1; margin: 0; font-family: var(--font-pixel); font-size: 30px; line-height: 1.05; color: var(--fg-bright); overflow-wrap: anywhere; }
+.lg-tiles dd.lg-word { font-family: var(--font-ui); font-size: 21px; font-weight: 700; line-height: 1.25; }
+.lg-tiles dd a { color: inherit; }
+.lg-tiles dd .vb-meta { display: block; font-family: var(--font-ui); font-size: 14px; margin-top: 4px; }
+.lg-tiles dd.stat-good { color: var(--green); } .lg-tiles dd.stat-bad { color: var(--red); } .lg-tiles dd.stat-elite, .lg-tiles dd.accent { color: var(--accent); }
+
+/* Sections and two column layouts */
+.lg-sec > h2:first-child { margin-top: 0; }
+.lg-sec > h3 { margin: 28px 0 10px; }
+.lg-sec .vb-meta { margin-bottom: 12px; }
+.lg-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 32px 40px; align-items: start; }
+.lg-two > * { min-width: 0; }
+.lg-two h2, .lg-two h3 { margin-top: 0; }
+
+/* Tables: the college standings look (heavy rule under the head, quiet rows) */
+.lg-table { width: 100%; border-collapse: collapse; }
+.lg-table thead th { font-size: 13px; padding: 6px 10px; border-bottom: 2px solid var(--fg-bright); white-space: nowrap; text-align: left; }
+.lg-table thead tr.lg-band th { border-bottom: 1px solid var(--border); text-align: center; letter-spacing: .08em; font-size: 12px; }
+.lg-table td { padding: 10px; border-bottom: 1px solid var(--border); white-space: nowrap; vertical-align: middle; }
+.lg-table td.num, .lg-table th.num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.lg-table td.lg-wrap { white-space: normal; }
+.lg-table tbody tr:hover { background: var(--row-hover); }
+.lg-table a { color: var(--fg-bright); }
+.lg-table a.vb-name, .lg-table .lg-team a { font-weight: 600; text-decoration: none; }
+.lg-table a.vb-name:hover, .lg-table .lg-team a:hover { text-decoration: underline; }
+.lg-table .lg-team { display: flex; align-items: center; gap: 10px; min-width: 170px; }
+.lg-table .lg-team small { font-family: var(--font-num); font-size: 12px; color: var(--fg-dim); min-width: 18px; }
+.lg-table .lg-team .vb-meta { font-size: 13px; }
+.lg-table .gap { border-left: 1px solid var(--border); }
+.lg-table .lg-dim { color: var(--fg-dim); }
+.lg-table th:first-child, .lg-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+.lg-table tbody tr:hover td:first-child { background: var(--row-hover); }
+.lg-table.lg-norank th:first-child, .lg-table.lg-norank td:first-child { position: static; }
+.lg-table .w, .lg-res.w { color: var(--green); font-weight: 700; }
+.lg-table .l, .lg-res.l { color: var(--red); font-weight: 700; }
+.lg-table .t, .lg-res.t { color: var(--fg-dim); font-weight: 700; }
+.lg-table td.lg-pts { font-weight: 700; color: var(--fg-bright); }
+.lg-table td.lg-first { color: var(--fg-dim); width: 36px; }
+@media (max-width: 640px) { .lg-table td:first-child { box-shadow: 4px 0 6px -4px rgba(0,0,0,.25); } .lg-table .lg-team { min-width: 140px; } }
+
+/* Position chip and rating meter */
+.lg-pos { display: inline-block; font-size: 13px; font-weight: 600; color: var(--fg-mid); background: var(--chip); padding: 2px 8px; border-radius: 6px; }
+.lg-meter { min-width: 170px; }
+.vb-meter.hi > i > i { background: var(--accent); }
+
+/* Scoreboard rows, as on the college week page */
+.lg-sb { display: flex; flex-direction: column; gap: 12px; }
+.lg-sb[hidden] { display: none; }
+.lg-sb-h { margin: 12px 0 0; font-size: 19px; font-weight: 600; padding-bottom: 8px; border-bottom: 2px solid var(--fg-bright); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.lg-sb-h .vb-meta { font-weight: 400; }
+.lg-sb-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); column-gap: 40px; }
+.lg-card { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 16px; padding: 12px 0; border-bottom: 1px dotted var(--control-border); min-width: 0; }
+.lg-card[hidden] { display: none; }
+.lg-teams { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lg-line { display: grid; grid-template-columns: minmax(0, 1fr) auto 14px; gap: 10px; align-items: center; min-height: 36px; }
+.lg-line .lg-name { font-size: 18px; font-weight: 700; color: var(--fg-bright); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-line a.lg-name:hover { text-decoration: underline; }
+.lg-line .lg-score { font-size: 24px; text-align: right; color: var(--fg-bright); min-width: 40px; }
+.lg-line .lg-mark { font-size: 12px; color: var(--fg-bright); }
+.lg-line.lost .lg-name, .lg-line.lost .lg-score { color: #8a9099; }
+.lg-side { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding-left: 16px; border-left: 1px solid var(--border); }
+.lg-final { font-size: 15px; font-weight: 700; color: var(--fg-bright); }
+.lg-note { font-size: 13px; font-weight: 600; color: var(--accent); }
+.lg-box { font-size: 14px; font-weight: 600; min-height: 28px; display: inline-flex; align-items: center; }
+.lg-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: end; max-width: 900px; }
+.lg-weekrow { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 6px; align-items: center; }
+.lg-arrow { display: inline-flex; align-items: center; justify-content: center; height: 46px; font-size: 26px; text-decoration: none; color: var(--fg-bright); border: 1px solid var(--control-border); border-radius: var(--btn-radius); background: var(--bg-alt); cursor: pointer; }
+.lg-arrow:disabled { color: var(--border); cursor: default; }
+@media (max-width: 640px) { .lg-card { grid-template-columns: minmax(0, 1fr) 104px; gap: 10px; } .lg-side { padding-left: 10px; } .lg-line .lg-name { font-size: 17px; } .lg-tools { grid-template-columns: minmax(0, 1fr); } }
+
+/* Player head: face card beside the name */
+.lg-player { display: flex; gap: 24px; align-items: flex-end; flex-wrap: wrap; }
+.lg-player > div:last-child { flex: 1 1 300px; min-width: 0; }
+.lg-face { width: 112px; height: 112px; border-radius: 12px; background: var(--chip); image-rendering: pixelated; display: block; flex-shrink: 0; }
+.lg-face-sm { width: 44px; height: 44px; border-radius: 6px; background: var(--chip); image-rendering: pixelated; display: block; }
+.lg-bio { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 24px; margin: 0; font-size: 17px; }
+.lg-bio dt { color: var(--fg-dim); }
+.lg-bio dd { margin: 0; color: var(--fg-bright); }
+.lg-attrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px 32px; }
+.lg-attr { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; align-items: center; font-size: 16px; }
+.lg-attr span { color: var(--fg-mid); }
+
+/* Hero image under the top bar (team banners, stadiums) */
+.lg-hero { height: 160px; overflow: hidden; border-radius: 0 0 var(--card-radius) var(--card-radius); background: #1d2a33; }
+.lg-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 55%; image-rendering: pixelated; display: block; }
+
+/* Sort links above a table */
+.lg-sorts { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; font-size: 15px; margin: 0 0 12px; }
+.lg-sorts strong { color: var(--fg-dim); font-weight: 600; }
+.lg-sorts a { display: inline-flex; align-items: center; min-height: 36px; }
+.lg-sorts a.on { color: var(--accent); font-weight: 700; }
+
+/* Empty state card */
+.lg-empty { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+.lg-empty h2 { margin: 0; }
+.lg-empty .vb-body { margin: 0; }
+
+@media (max-width: 768px) {
+  .lg-hero { height: 110px; }
+  .lg-tiles dd { font-size: 24px; }
+  .lg-tiles dd.lg-word { font-size: 18px; }
+  .lg-face { width: 84px; height: 84px; }
+  .lg-actions .vb-btn { flex: 1 1 auto; }
+  .lg-attr { grid-template-columns: 110px minmax(0, 1fr); }
+}
+</style>

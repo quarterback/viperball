@@ -1441,6 +1441,7 @@ async def dynasty_index(request: Request):
 def dynasty_new_form(request: Request):
     return templates.TemplateResponse("dynasty/new.html", _ctx(
         request, section="dynasty", playoff_sizes=[4, 8, 12, 16, 24, 32], **_setup_data(),
+        team_cards=_team_cards(),
     ))
 
 
