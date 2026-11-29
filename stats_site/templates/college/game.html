@@ -30,6 +30,7 @@
 .gm-tabs [role=tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .gm-panel { display: flex; flex-direction: column; gap: 40px; min-width: 0; }
 .gm-panel[hidden] { display: none; }
+.gm-hero-side .copy-table-btn { display: none; }
 .gm-panel > section > h2:first-child, .gm-panel > h2:first-child { margin-top: 0; }
 .gm-panel h2 { margin: 8px 0 0; }
 .gm-panel section { min-width: 0; }
@@ -151,9 +152,6 @@ button.tp-cell:hover { filter: brightness(.95); }
 {% block content %}
 {% if oneoff %}<style>.oneoff-game a[href^="/stats/college/"] { pointer-events: none; color: inherit; text-decoration: none; }</style><div class="oneoff-game">{% endif %}
 
-{% if stadium_url %}
-<div class="stadium-bg"><img src="{{ stadium_url }}" alt=""></div>
-{% endif %}
 
 <div class="vb-page gm-page">
 <div class="gm-hero">
