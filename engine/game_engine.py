@@ -194,6 +194,8 @@ V2_ENGINE_CONFIG = {
     # how much worse the coach accepts to save her for later. "load" scales
     # how hard the group works per snap.
     "shift_rotation_enabled": True,
+    # Kick passes and snap kicks come from players on the field (see _live_kicker_candidates).
+    "live_kickers_on_field": True,
     "rotation_profiles": {
         "Zeroback":        {"side": "offense", "slots": 1, "out": 46, "back": 72, "rest": 0.02,  "max_swaps": 1, "load": 0.8},
         "Viper":           {"side": "offense", "slots": 1, "out": 58, "back": 80, "rest": 0.05,  "max_swaps": 1, "load": 1.0},
@@ -7325,6 +7327,24 @@ class ViperballEngine:
             return sbs
         return self._offense_skill(team)
 
+    def _live_kicker_candidates(self, team):
+        """Kickers for kicks in live play (kick passes and snap kicks).
+
+        Only players on the field can kick in live play. With shift rotation on,
+        the on-field group decides: zerobacks first, then vipers, then
+        slotbacks, then any skill player on the field. Place kicks and punts
+        are set pieces, so a specialist can still come on for those."""
+        if not (V2_ENGINE_CONFIG.get("live_kickers_on_field", True)
+                and V2_ENGINE_CONFIG.get("shift_rotation_enabled", False)):
+            return self._kicker_candidates(team)
+        on = self._on_field(team, self._unavailable_in_game(team), "offense")
+        for pos in ("Zeroback", "Viper", "Slotback"):
+            group = [p for p in on if p.position == pos]
+            if group:
+                return group
+        skill = [p for p in on if p.position != "Offensive Line"]
+        return skill or self._kicker_candidates(team)
+
     def _credit_ol_blocks(self, team, yards_gained: int):
         """Credit OL players with blocks on positive-yard run plays.
 
@@ -8883,7 +8903,7 @@ class ViperballEngine:
 
             final_fg_dist = (100 - fp) + 10
             team_final = self.get_offensive_team()
-            kc_final = self._kicker_candidates(team_final)
+            kc_final = self._live_kicker_candidates(team_final)
             k_final = max(kc_final, key=lambda p: p.kicking) if kc_final else None
             k_skill = self._kick_skill(k_final.kicking) if k_final else 60
             dk_range = 30 + (k_skill - 60) * 0.75 + 5 + self._kick_range_shift()
@@ -11535,7 +11555,7 @@ class ViperballEngine:
         # Compute kicker range to determine if kicks are viable
         fg_distance = (100 - fp) + 10
         team = self.get_offensive_team()
-        kicker_candidates = self._kicker_candidates(team)
+        kicker_candidates = self._live_kicker_candidates(team)
         kicker = max(kicker_candidates, key=lambda p: p.kicking) if kicker_candidates else None
         kicker_skill = self._kick_skill(kicker.kicking) if kicker else 60
 
@@ -15615,7 +15635,7 @@ class ViperballEngine:
         team = self.get_offensive_team()
         style = self._current_style()
 
-        kicker_pool = self._kicker_candidates(team)
+        kicker_pool = self._live_kicker_candidates(team)
         kicker = max(kicker_pool, key=lambda p: p.kick_accuracy)
         skill = self._offense_skill(team)
         # A cross code call can move the kick to another distributor (the
@@ -17145,7 +17165,7 @@ class ViperballEngine:
 
     def simulate_drop_kick(self, family: PlayFamily = PlayFamily.SNAP_KICK) -> Play:
         team = self.get_offensive_team()
-        kicker = max(self._kicker_candidates(team), key=lambda p: p.kicking)
+        kicker = max(self._live_kicker_candidates(team), key=lambda p: p.kicking)
         ptag = player_tag(kicker)
         kicking_team = self.state.possession
         self._begin_st_event("drop_kick", kicker)
