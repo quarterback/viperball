@@ -15,7 +15,13 @@
   {# Run controls: these replace the /app workbench's Sim Week / Sim Rest /
      postseason buttons. One form, the action rides on the button pressed. #}
   {% if not (job and job.running) %}
-  <div class="run-bar"><a class="action-link" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save</a></div>
+  <div class="run-bar">
+    <a class="action-link" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save</a>
+    <form class="inline-form" method="post" action="/stats/college/{{ session_id }}/play-by-play">
+      <input type="hidden" name="keep" value="{{ '0' if season.keep_play_by_play else '1' }}">
+      <button class="btn-small" type="submit">{{ 'Keep play by play only for your teams' if season.keep_play_by_play else 'Keep play by play for every game' }}</button>
+    </form>
+  </div>
   {% endif %}
   {% if dynasty and phase == 'complete' %}
   <div class="run-bar"><a class="action-link primary" href="/stats/dynasty/{{ session_id }}/">{{ icon("crown") }}Back to the dynasty</a></div>

@@ -13,6 +13,10 @@ otherwise a key file kept next to the database (not inside it, because the
 database is exported to the hub). A file or row whose signature does not
 match is refused before anything is unpickled.
 
+A save file (for another device or a backup) holds the whole session with
+its game results inside, so it stands alone. It stays small because finished
+games only keep full play by play for human teams (engine/play_log.py).
+
 A save written before an engine change that renames or removes a class can
 fail to open. That is reported as a plain error; nothing is half loaded.
 """
@@ -42,7 +46,7 @@ _log = logging.getLogger("viperball.live_saves")
 LIVE_TYPE = "college_live"
 META_TYPE = "college_live_meta"
 FILE_FORMAT = "viperball-save"
-FILE_VERSION = 1
+FILE_VERSION = 2
 
 # Session keys that are bookkeeping for this process, not game state.
 _SKIP_KEYS = {"last_accessed"}
@@ -106,24 +110,25 @@ def _suffix(game) -> str:
     return f"__w{game.week}__{game.away_team}_at_{game.home_team}"
 
 
-def _pack(session_id: str, session: dict) -> bytes:
-    """Pickle a session, leaving out game results that are in box_score rows.
-
-    Writes any completed game result that is missing from those rows first,
-    so every marker can be resolved when the save is opened."""
-    stored = {k[len(session_id):] for k in vdb.box_score_keys(session_id)}
-    markers: dict[int, str] = {}
-    missing = []
-    for g in _games(session):
-        fr = getattr(g, "full_result", None)
-        if not fr or not getattr(g, "completed", False):
-            continue
-        sfx = _suffix(g)
-        if sfx not in stored:
-            missing.append(g)
-        markers[id(fr)] = sfx
-    if missing:
-        vdb.save_box_scores_bulk(session_id, missing)
+def _pack(session_id: str, session: dict, inline: bool = False) -> bytes:
+    """Pickle a session. For the server save, game results that are in
+    box_score rows are left out and replaced by markers (any missing row is
+    written first). With inline, results go into the pickle itself, for a
+    save file that stands alone."""
+    markers: dict[int, object] = {}
+    if not inline:
+        stored = {k[len(session_id):] for k in vdb.box_score_keys(session_id)}
+        missing = []
+        for g in _games(session):
+            fr = getattr(g, "full_result", None)
+            if not fr or not getattr(g, "completed", False):
+                continue
+            sfx = _suffix(g)
+            if sfx not in stored:
+                missing.append(g)
+            markers[id(fr)] = ("box", sfx)
+        if missing:
+            vdb.save_box_scores_bulk(session_id, missing)
 
     state = {k: v for k, v in session.items() if k not in _SKIP_KEYS}
     buf = io.BytesIO()
@@ -131,9 +136,7 @@ def _pack(session_id: str, session: dict) -> bytes:
     class _Pickler(pickle.Pickler):
         def persistent_id(self, obj):
             if type(obj) is dict:
-                sfx = markers.get(id(obj))
-                if sfx is not None:
-                    return ("box", sfx)
+                return markers.get(id(obj))
             return None
 
     _Pickler(buf, protocol=pickle.HIGHEST_PROTOCOL).dump(state)
@@ -287,15 +290,14 @@ def fork(session_id: str, new_session_id: str) -> bool:
 # ── Save files ───────────────────────────────────────────────────────────
 # A save file is gzip compressed JSON lines:
 #   1. header {"format", "version", "label", "summary", "sig"}
-#   2. {"session": base64 pickle}
-#   3+. {"k": key suffix, "d": box score JSON text}, one per game
+#   2. {"session": base64 pickle, game results inside}
 
 def write_file(session_id: str, session: dict) -> tuple[str, str]:
     """Write a save file to a temp path. Returns (path, download filename)."""
     if session.get("season") is None:
         raise SaveError("There is no season to save.")
     with _lock_for(session_id):
-        packed = _pack(session_id, session)
+        packed = _pack(session_id, session, inline=True)
     meta = summary(session)
     label = _label(meta)
     fd, path = tempfile.mkstemp(prefix="viperball_save_", suffix=".gz")
@@ -305,15 +307,12 @@ def write_file(session_id: str, session: dict) -> tuple[str, str]:
                              "label": label, "summary": meta,
                              "sig": _sign(packed)}) + "\n")
         fh.write(json.dumps({"session": base64.b64encode(packed).decode("ascii")}) + "\n")
-        for key, data in vdb.iter_box_scores(session_id):
-            fh.write(json.dumps({"k": key[len(session_id):], "d": data}) + "\n")
     safe = "".join(c if c.isalnum() else "_" for c in label).strip("_") or "season"
     return path, f"{safe}.viperball"
 
 
 def read_file(path: str, new_session_id: str) -> dict:
-    """Open a save file into a new session id. Writes its box scores and a
-    live save under that id and returns the session dict."""
+    """Open a save file into a new session id and write its live save."""
     try:
         fh = gzip.open(path, "rt", encoding="utf-8")
         header = json.loads(fh.readline())
@@ -328,25 +327,11 @@ def read_file(path: str, new_session_id: str) -> dict:
             packed = base64.b64decode(json.loads(fh.readline())["session"])
         except Exception as exc:
             raise SaveError("This save file is damaged.") from exc
-        if not _verify(packed, header.get("sig")):
-            raise SaveError(
-                "This save file was made on a different server. Set the same "
-                "VIPERBALL_SAVE_SECRET on both servers to move saves between them."
-            )
-        def _rows():
-            for line in fh:
-                if line.strip():
-                    row = json.loads(line)
-                    yield row["k"], row["d"]
-        try:
-            vdb.put_box_score_rows(new_session_id, _rows())
-        except Exception as exc:
-            vdb.delete_box_scores_for_session(new_session_id)
-            raise SaveError("This save file is damaged.") from exc
-    try:
-        session = _unpack(packed, new_session_id)
-    except SaveError:
-        vdb.delete_box_scores_for_session(new_session_id)
-        raise
+    if not _verify(packed, header.get("sig")):
+        raise SaveError(
+            "This save file was made on a different server. Set the same "
+            "VIPERBALL_SAVE_SECRET on both servers to move saves between them."
+        )
+    session = _unpack(packed, new_session_id)
     save(new_session_id, session)
     return session

@@ -345,6 +345,7 @@ class DebugPlayRequest(BaseModel):
 
 
 class CreateSeasonRequest(BaseModel):
+    keep_play_by_play: bool = False
     name: str = "2026 CVL Season"
     games_per_team: int = 12
     playoff_size: int = 8
@@ -391,6 +392,7 @@ class SimulateThroughRequest(BaseModel):
 
 
 class DynastyStartSeasonRequest(BaseModel):
+    keep_play_by_play: bool = False
     games_per_team: int = 12
     playoff_size: int = 8
     bowl_count: int = 4
@@ -1423,6 +1425,7 @@ def create_season_endpoint(session_id: str, req: CreateSeasonRequest):
     )
 
     season.playbook_assignments = assignments
+    season.keep_play_by_play = req.keep_play_by_play
 
     history_results = []
     history_years = max(0, min(100, req.history_years))
@@ -3056,6 +3059,7 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
     dynasty.pending_computer_books = []
     session["season"] = season
     season.human_teams = list(session.get("human_teams", []))
+    season.keep_play_by_play = req.keep_play_by_play
     # Attach live prestige tracking so it updates after every game
     dynasty.attach_prestige_to_season(season)
     dynasty.attach_installations_to_season(season)

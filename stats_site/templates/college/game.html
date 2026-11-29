@@ -1189,7 +1189,11 @@
 {% endif %}
 
 {% set pbp = fr.get('play_by_play', []) %}
-{% if pbp %}
+{% if fr.get('trimmed') %}
+<h2>Play-by-Play</h2>
+<p class="hint">Full play by play is kept for your teams' games. To keep it for every game, turn on Keep play by play for every game on the season page.</p>
+{% endif %}
+{% if pbp and not fr.get('trimmed') %}
 <h2>Play-by-Play ({{ pbp|length }} plays)</h2>
 
 {# Quarter filter tabs #}

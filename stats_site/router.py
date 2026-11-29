@@ -1210,6 +1210,7 @@ async def college_new_submit(request: Request):
         human_configs=configs,
         playbooks=playbooks,
         computer_playbooks=form.get("computer_playbooks") == "1",
+        keep_play_by_play=form.get("keep_play_by_play") == "1",
         conferences=confs,
         num_conferences=len(confs) if confs else 10,
     )
@@ -1492,6 +1493,20 @@ def college_advance_get(session_id: str):
     # A dropped form post can leave this address in the browser. Opening it
     # goes back to the season instead of an error.
     from starlette.responses import RedirectResponse
+    return RedirectResponse(f"/stats/college/{session_id}/", status_code=303)
+
+
+@router.post("/college/{session_id}/play-by-play")
+async def college_play_by_play(request: Request, session_id: str):
+    """Turn full play by play for every game on or off. Applies to games
+    simulated from now on; games already played keep what they have."""
+    from starlette.responses import RedirectResponse
+    import api.main as A
+    form = await request.form()
+    sess = await run_in_threadpool(A._get_session, session_id)
+    season = A._require_season(sess)
+    season.keep_play_by_play = form.get("keep") == "1"
+    await run_in_threadpool(_save_session, session_id)
     return RedirectResponse(f"/stats/college/{session_id}/", status_code=303)
 
 

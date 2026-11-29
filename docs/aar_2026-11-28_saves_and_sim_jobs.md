@@ -1,4 +1,4 @@
-# AAR: playable saves, background sims and live coach records
+# AAR: playable saves, background sims, trimmed play by play and live coach records
 
 ## What was reported
 
@@ -23,7 +23,11 @@
 
 **Playable saves** (`engine/live_saves.py`). The whole session (season, dynasty, portal, injuries, DraftyQueenz) is written to the database when a season or dynasty season is created, after every sim job, and after every other change made through the site. The game results are left out of that save because they already sit in the box score rows; the save stores a marker for each one and reads it back when the season reopens. Any address for a season reopens it from its save when it isn't in memory. That covers a restart, an eviction, and another device. The home page, the College page and the Saves page list saved seasons. On the Saves page, Open goes to the playable season or dynasty, and the duplicate stats autosave is hidden. Rename, Fork and Delete work on playable saves, and Fork copies the box scores too. Evicting a session from memory no longer deletes its box scores, and the orphan sweep keeps box scores for any season with a save.
 
-**Save files.** "Download save" sits on the season page header, the dynasty page header and the Data tab. The file holds the session and every box score, gzip compressed. "Open a save file" on the Saves page opens it as a new playable copy. The old dynasty JSON download, the college import card and the stats only upload were removed.
+**Save files.** "Download save" sits on the season page header, the dynasty page header and the Data tab. "Open a save file" on the Saves page opens it as a new playable copy. The old dynasty JSON download, the college import card and the stats only upload were removed.
+
+**Play by play only where it matters** (`engine/play_log.py`). The engine still plays out every snap to simulate a game, but a finished game now keeps its full play by play only when a human controlled team played in it. Every other game keeps its score, team stats, player box lines, drive summary and coaching records, plus a short play log with only the fields the game reads later: coach learning, team identity, and quarter by quarter scoring for ratings. A trimmed game is about 216 KB instead of about 850 KB. One week now adds about 98 MB to memory instead of about 155 MB, and box scores on disk shrink by the same share. Coach learning and team identity give results on trimmed games, and every season page, analytics view and data export loads. A trimmed game's box score page says its play by play wasn't kept. "Keep play by play for every game" is a checkbox on the new season form and the dynasty season start form, and a button on the season page that changes it for games simulated from then on. It is off by default.
+
+**Save files hold only what the game needs.** A save file is the session with its game results inside and nothing else, like a sports management game's core league file. Because simmed games are trimmed, a file after one week is about 2.5 MB. Box score rows are not copied into the file.
 
 **Signing.** Saves are pickled, and a pickle can run code when it is opened, so every save and save file is signed with a key that stays on the server. A file or row with a bad signature is refused before anything is opened. The key is `VIPERBALL_SAVE_SECRET` if set, otherwise a `.save_secret` file next to the database. It is kept out of the database because the database is exported to the hub. A file only opens on the server that made it unless both servers share the same `VIPERBALL_SAVE_SECRET`.
 
@@ -40,15 +44,17 @@ Focused scripts against the real engine, not the full test suite:
 - A week sim returned the page in 0.03 s, showed the running notice with the buttons hidden, ignored a second tap, and finished in 42 s with 90 games.
 - After clearing all sessions from memory, the season reopened in 1.8 s with all 90 results and full play by play, and its game page loaded.
 - The home page, College page and Saves page listed it; the duplicate archive was hidden.
-- An 8 MB save file downloaded, opened as a new season with the same 90 games, simmed another week on its own (177 games), and left the original at 90.
+- A save file downloaded, opened as a new season with the same 90 games, simmed another week on its own (177 games), and left the original at 90. With trimmed play by play the file after one week is 2.5 MB.
+- With one human team, its game kept full play by play and the other 89 were trimmed. With the toggle on, all 89 games in week two kept it.
 - A save file with a forged signature was refused with a plain message.
 - A dynasty coach went from 0-0 to 1-0 after one week. The dynasty reopened after clearing memory.
 - `tests/test_stats_pwa.py`, `tests/test_root_opens_stats.py` and `tests/test_nicegui_frozen.py` pass.
 
 ## Open risks
 
-- **Disk.** One game's box score is about 0.8 MB, so a full 1,230 game season writes about 1 GB of box scores. `fly.toml` creates the volume at 1 GB. Check the volume size (`fly volumes list --app viperball`) and grow it (`fly volumes extend <id> --size 10 --app viperball`) before simulating whole seasons.
-- **Memory.** Each simulated week adds about 155 MB to the server's memory, so a full season holds about 2.5 GB on the 4 GB machine. Two full seasons open at once can run it out of memory. Keeping play by play on disk only would cut that by about 70 percent. That is a separate change.
+- **Disk.** Trimmed games still store about 216 KB each, mostly player box lines, so a full season is about 270 MB of box scores (more with the toggle on). `fly.toml` creates the volume at 1 GB. Check it with `fly volumes list --app viperball` and grow it with `fly volumes extend <id> --size 10 --app viperball` if several seasons will be kept.
+- **Memory.** A full season now holds about 1.5 GB on the 4 GB machine. Two finished seasons open at once is still close to the limit.
+- **Lost detail for simmed games.** The analytics portal play views and the plays export only have the short play log fields for trimmed games. Turn the toggle on for a season where that detail matters.
 - **Engine changes.** A save made before a deploy that renames or removes an engine class can fail to open. It fails with a plain message and nothing is half loaded.
-- **Reopen time.** A finished season reads about 1 GB of box scores when it reopens, roughly ten seconds by the measured parse rate.
+- **Reopen time.** A finished season reads its box scores back when it reopens, a few seconds for a trimmed season.
 - The first save after this deploy happens on the next sim. Seasons that were only in memory before the deploy are gone.
