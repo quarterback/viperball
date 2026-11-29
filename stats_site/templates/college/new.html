@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_controls.html" import conference_editor %}
+{% from "_team_picker.html" import team_picker, team_picker_assets %}
 {% block title %}New season · Viperball Stats{% endblock %}
 
 {% macro book_select(playbooks, prefix, side, label) %}
@@ -31,6 +32,24 @@
 
 {% block head %}
 <style>
+/* New season as a game setup screen: dark, pixel headings, the team picker. */
+.ns-form.ns-game { max-width: none; background: #0b0d12; color: #e9ebef; border-radius: var(--card-radius); padding: 28px 32px 0; margin-top: 24px; position: relative; overflow: hidden; }
+.ns-game .page-header h1 { color: #fff; font-size: 44px; letter-spacing: .06em; text-shadow: 3px 3px 0 #7a2900; }
+.ns-game h2 { font-family: var(--font-pixel); font-weight: 400; font-size: 20px !important; letter-spacing: .14em; color: var(--bar-brand); text-transform: uppercase; }
+.ns-game .vb-meta, .ns-game .vb-check span span { color: #9aa1ab; }
+.ns-game .vb-check strong, .ns-game .vb-field, .ns-game legend, .ns-game .vb-summary { color: #e9ebef; }
+.ns-game .vb-card { background: #16181d; border: 2px solid #2a2f38; }
+.ns-game .ns-team-head .vb-state { color: #fff; }
+.ns-game select, .ns-game input[type=text], .ns-game input[type=number] { background: #121419 !important; color: #fff !important; border: 2px solid #3a3f48 !important; }
+.ns-game .vb-segment span { background: #121419; color: #e9ebef; border: 2px solid #3a3f48; min-height: 56px; min-width: 72px; font-family: var(--font-pixel); font-size: 20px; font-weight: 400; }
+.ns-game .vb-segment input:checked + span { background: var(--bar-brand); color: #16181d; border-color: var(--bar-brand); }
+.ns-game .vb-btn-dashed { color: #e9ebef; border-color: #4a4f58; }
+.ns-game .vb-btn-sm { background: #121419; color: #e9ebef; border-color: #3a3f48; }
+.ns-game a { color: var(--bar-brand); }
+.ns-game .ns-bar { margin: 0 -32px; border-radius: 0; background: #16181d; border-top: 2px solid #2a2f38; }
+.ns-game .ns-bar .vb-btn { font: 400 24px var(--font-pixel); letter-spacing: .1em; min-height: 60px; box-shadow: 0 5px 0 #7a2900; }
+.ns-game .tp { max-width: 560px; }
+@media (max-width: 768px) { .ns-form.ns-game { padding: 18px 14px 0; } .ns-game .ns-bar { margin: 0 -14px; } .ns-game .page-header h1 { font-size: 32px; } }
 /* New season form (design canvas "New season"). */
 .ns-form { max-width: 1040px; display: flex; flex-direction: column; gap: 56px; padding-bottom: 32px; }
 .ns-form section { display: flex; flex-direction: column; gap: 22px; }
@@ -63,6 +82,7 @@
   .ns-bar .vb-btn { flex: 1 1 auto; }
 }
 </style>
+{{ team_picker_assets(team_cards|selectattr("name", "in", teams)|list) }}
 {% endblock %}
 
 {% block breadcrumb %}
@@ -72,9 +92,9 @@
 {% endblock %}
 
 {% block content %}
-<form class="ns-form" method="post" action="/stats/college/new" id="ns-form">
+<form class="ns-form ns-game" method="post" action="/stats/college/new" id="ns-form">
   <div class="page-header" style="margin:0">
-    <h1>New season</h1>
+    <h1>NEW SEASON</h1>
     <label class="vb-field ns-name" for="name">Season name
       <input type="text" id="name" name="name" value="2026 CVL Season">
     </label>
@@ -82,7 +102,7 @@
 
   <section aria-labelledby="teams-h">
     <div class="ns-intro">
-      <h2 id="teams-h">Teams you coach</h2>
+      <h2 id="teams-h">1 · Your schools</h2>
       <p class="vb-meta" style="font-size:15px">Up to four. Leave it empty and the computer runs every team.</p>
     </div>
     {% for i in range(4) %}
@@ -92,13 +112,8 @@
         <span class="vb-state">Team {{ i + 1 }}</span>
         {% if i > 0 %}<button type="button" class="vb-btn vb-btn-sm ns-remove" hidden>Remove</button>{% endif %}
       </div>
+      {{ team_picker('human_' ~ i, 'SCHOOL', team_cards|selectattr('name', 'in', teams)|list, value_key='name', allow_none=True, none_label='No school yet') }}
       <div class="ns-fields">
-        <label class="vb-field">School
-          <select name="human_{{ i }}" class="ns-school">
-            <option value="">None</option>
-            {% for t in teams %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
-          </select>
-        </label>
         {{ style_field(styles.offense_styles, p ~ 'offense_style', 'Offense', 'balanced') }}
         {{ style_field(styles.defense_styles, p ~ 'defense_style', 'Defense', 'swarm') }}
         {{ style_field(styles.st_schemes, p ~ 'st_scheme', 'Special teams', 'aces') }}
@@ -117,7 +132,7 @@
   </section>
 
   <section aria-labelledby="format-h">
-    <h2 id="format-h">Format</h2>
+    <h2 id="format-h">2 · Format</h2>
     <fieldset>
       <legend class="vb-label">Playoff teams</legend>
       <div class="vb-segment">
@@ -138,7 +153,7 @@
   </section>
 
   <section aria-labelledby="cpu-h">
-    <h2 id="cpu-h">Computer teams and saving</h2>
+    <h2 id="cpu-h">3 · Options</h2>
     <label class="vb-check">
       <input type="checkbox" name="computer_playbooks" value="1" checked>
       <span><strong>Let computer teams use playbooks</strong><span>About half the computer teams in each school take a ready made or saved playbook that fits their roster.</span></span>
@@ -162,7 +177,7 @@
   <div class="ns-bar">
     <div>
       <span id="ns-summary" aria-live="polite">The computer runs every team · 8 team playoff</span>
-      <button class="vb-btn vb-btn-brand" type="submit">Create season</button>
+      <button class="vb-btn vb-btn-brand" type="submit">START SEASON</button>
     </div>
   </div>
 </form>
@@ -175,7 +190,7 @@
   var cards = Array.prototype.slice.call(form.querySelectorAll('.ns-team'));
   var add = document.getElementById('ns-add');
   var summary = document.getElementById('ns-summary');
-  function school(card) { return card.querySelector('.ns-school').value; }
+  function school(card) { return card.querySelector('.tp-native').value; }
   function refresh() {
     var shown = cards.filter(function (c) { return !c.hidden; });
     add.hidden = shown.length >= cards.length;
@@ -191,7 +206,9 @@
     if (rm) {
       rm.hidden = false;
       rm.addEventListener('click', function () {
-        card.querySelector('.ns-school').value = '';
+        var sel = card.querySelector('.tp-native');
+        sel.value = '';
+        sel.dispatchEvent(new Event('tp-refresh'));
         card.hidden = true;
         refresh();
         add.focus();
@@ -200,7 +217,7 @@
   });
   add.addEventListener('click', function () {
     var next = cards.filter(function (c) { return c.hidden; })[0];
-    if (next) { next.hidden = false; next.querySelector('.ns-school').focus(); }
+    if (next) { next.hidden = false; (next.querySelector('.tp-q') || next.querySelector('.tp-native')).focus(); }
     refresh();
   });
   form.addEventListener('change', refresh);

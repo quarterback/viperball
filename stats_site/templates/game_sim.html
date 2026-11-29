@@ -1,43 +1,85 @@
 {% extends "base.html" %}
-{% block title %}Game Sim — Viperball Stats{% endblock %}
+{% from "_team_picker.html" import team_picker, team_picker_assets %}
+{% block title %}Quick game · Viperball{% endblock %}
 
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>Game Sim
-</div></div>
+{% block head %}
+<style>
+.qg { position: relative; overflow: hidden; border-radius: var(--card-radius); background: #0b0d12; color: #e9ebef; margin: 24px 0 40px; }
+.qg-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; opacity: .22; }
+.qg-in { position: relative; padding: 28px 32px 32px; display: flex; flex-direction: column; gap: 26px; }
+.qg-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.qg-top h1 { margin: 0; font-family: var(--font-pixel); font-weight: 400; font-size: 40px; color: #fff; letter-spacing: .06em; text-shadow: 3px 3px 0 #7a2900; }
+.qg-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.qg-tools a { color: #b9bec7; font-size: 14px; padding: 6px 10px; border: 1px solid #3a3f48; border-radius: 999px; text-decoration: none; }
+.qg-tools a:hover, .qg-tools a[aria-current] { color: #fff; border-color: var(--bar-brand); }
+.qg-match { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 18px; align-items: center; }
+.qg-vs { font-family: var(--font-pixel); font-size: 44px; color: var(--bar-brand); text-shadow: 3px 3px 0 #000; }
+.qg-weather { border: 0; margin: 0; padding: 0; }
+.qg-weather legend { padding: 0; margin-bottom: 10px; font-family: var(--font-pixel); font-size: 16px; letter-spacing: .14em; color: var(--bar-brand); }
+.qg-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.qg-tiles label { position: relative; }
+.qg-tiles input { position: absolute; opacity: 0; inset: 0; }
+.qg-tiles span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; border: 2px solid #3a3f48; border-radius: 10px; background: rgba(18,20,25,.85); font-weight: 600; cursor: pointer; }
+.qg-tiles span i { font-style: normal; font-size: 24px; line-height: 1; }
+.qg-tiles input:checked + span { border-color: var(--bar-brand); background: rgba(255,122,46,.15); color: #fff; }
+.qg-tiles input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+.qg-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.qg-more { color: #b9bec7; }
+.qg-more summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; }
+.qg-more input { min-height: 40px; width: 180px; margin-left: 8px; padding: 0 10px; border-radius: 8px; border: 2px solid #3a3f48; background: #121419; color: #fff; }
+.qg-go { min-height: 64px; padding: 0 40px; border: 0; border-radius: 10px; background: var(--bar-brand); color: #16181d; font: 400 28px var(--font-pixel); letter-spacing: .1em; cursor: pointer; box-shadow: 0 5px 0 #7a2900; }
+.qg-go:hover { filter: brightness(1.08); }
+.qg-go:active { transform: translateY(3px); box-shadow: 0 2px 0 #7a2900; }
+.qg-recent h2 { margin-top: 0; }
+@media (max-width: 860px) {
+  .qg-in { padding: 18px 14px 22px; gap: 18px; }
+  .qg-top h1 { font-size: 30px; }
+  .qg-match { grid-template-columns: minmax(0, 1fr); }
+  .qg-vs { text-align: center; font-size: 30px; }
+  .qg-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .qg-go { width: 100%; }
+}
+</style>
+{{ team_picker_assets(team_cards) }}
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>Game Sim</h1>
-  <div class="subtitle">One game between any two teams, each on its default styles</div>
-{% set tool = "sim" %}
-<div class="tabs">
-  <a href="/stats/game-sim" {% if tool == 'sim' %}class="active"{% endif %}>Game Sim</a>
-  <a href="/stats/compare" {% if tool == 'compare' %}class="active"{% endif %}>Compare Runs</a>
-  <a href="/stats/export" {% if tool == 'export' %}class="active"{% endif %}>Export</a>
-  <a href="/stats/playbooks" {% if tool == 'playbooks' %}class="active"{% endif %}>Playbooks</a>
-</div>
-</div>
-
-<form class="setup-form" method="post" action="/stats/game-sim" style="max-width:760px">
-  <div class="row">
-    <div><label for="away">Away</label>
-      <select id="away" name="away" required><option value="">Pick a team</option>{% for t in teams %}<option value="{{ t.key }}">{{ t.name }}</option>{% endfor %}</select></div>
-    <div><label for="home">Home</label>
-      <select id="home" name="home" required><option value="">Pick a team</option>{% for t in teams %}<option value="{{ t.key }}">{{ t.name }}</option>{% endfor %}</select></div>
+<form class="qg" method="post" action="/stats/game-sim">
+  <img class="qg-bg" src="{{ stadium }}" alt="">
+  <div class="qg-in">
+    <div class="qg-top">
+      <h1>QUICK GAME</h1>
+      <nav class="qg-tools" aria-label="Tools">
+        <a href="/stats/game-sim" aria-current="page">Quick game</a>
+        <a href="/stats/compare">Compare runs</a>
+        <a href="/stats/export">Export</a>
+        <a href="/stats/playbooks">Playbooks</a>
+      </nav>
+    </div>
+    <div class="qg-match">
+      {{ team_picker('away', 'AWAY', team_cards, value_key='key', selected=picks[0]) }}
+      <span class="qg-vs" aria-hidden="true">VS</span>
+      {{ team_picker('home', 'HOME', team_cards, value_key='key', selected=picks[1]) }}
+    </div>
+    <fieldset class="qg-weather">
+      <legend>CONDITIONS</legend>
+      {% set glyphs = {'clear': '&#9728;', 'rain': '&#9730;', 'snow': '&#10052;', 'sleet': '&#10053;', 'heat': '&#9832;', 'wind': '&#8776;'} %}
+      <div class="qg-tiles">
+        {% for k, label in weather %}
+        <label><input type="radio" name="weather" value="{{ k }}"{% if k == 'clear' %} checked{% endif %}><span><i aria-hidden="true">{{ glyphs.get(k, '&#9675;')|safe }}</i>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="qg-bottom">
+      <details class="qg-more"><summary>Seed</summary><label>Replay a game with the same seed <input type="number" name="seed" min="0" placeholder="Random"></label></details>
+      <button class="qg-go" type="submit">KICK OFF</button>
+    </div>
   </div>
-  <div class="row">
-    <div><label for="weather">Weather</label>
-      <select id="weather" name="weather">{% for k, label in weather %}<option value="{{ k }}" {% if k == 'clear' %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-    <div><label for="seed">Seed</label>
-      <input type="number" id="seed" name="seed" min="0" placeholder="Random"></div>
-  </div>
-  <div><button class="btn-run" type="submit">{{ icon("dice") }}Play the game</button></div>
 </form>
 
 {% if recent %}
-<h2>Recent games</h2>
+<section class="qg-recent" aria-labelledby="recent-h">
+<h2 id="recent-h">Recent games</h2>
 <table>
   <thead><tr><th>Away</th><th class="num">Score</th><th>Home</th><th class="num">Score</th><th></th></tr></thead>
   <tbody>
@@ -47,5 +89,6 @@
   {% endfor %}
   </tbody>
 </table>
+</section>
 {% endif %}
 {% endblock %}
