@@ -1052,8 +1052,9 @@ def _playbook_editor(request, book=None, key="", error=None, status=200,
                 package = get_package(pid)
                 from engine.cross_code import POSTURES as _XC_POSTURES
                 from engine.defensive_personnel import POSTURES as _DP_POSTURES
+                from engine.twist_hitop import POSTURES as _TW_POSTURES
                 posture = {**ViperballEngine._DEFENSIVE_PACKAGE_POSTURES, **_XC_POSTURES,
-                           **_DP_POSTURES}.get(pid)
+                           **_DP_POSTURES, **_TW_POSTURES}.get(pid)
                 if posture:
                     package["alignment"], _, package["focus"] = posture
                 packages[pid] = package

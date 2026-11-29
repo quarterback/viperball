@@ -18,6 +18,7 @@ from engine.offensive_concepts import CORNER_CHASE
 from engine import field_width as FW
 from engine import punting as PUNT
 from engine import cross_code as _XC
+from engine import twist_hitop as _TW
 from engine import defensive_personnel as _DP
 from engine.rating_scale import current_to_legacy as _old
 from engine.weather import GameWeather
@@ -4731,7 +4732,8 @@ class ViperballEngine:
             context["action"] = action
         from .clinic_playbook import CONCEPTS
         from .delta_playbook import OFFENSE
-        if any(p["package_id"] in CONCEPTS or p["package_id"] in OFFENSE for p in tactics["packages"]):
+        if any(p["package_id"] in CONCEPTS or p["package_id"] in OFFENSE or p["package_id"] in _TW.OFFENSE
+               for p in tactics["packages"]):
             offense = self.get_offensive_team()
             skill = self._offense_skill(offense)
             context["clinic_skill_count"] = len(skill)
@@ -4912,7 +4914,7 @@ class ViperballEngine:
                                    default_lane=wide if pid == CAPE_COD else short)
         elif pid == KICK_AND_FOLLOW:
             design = {"family": "kick_pass", "kick_pass": "kick_lateral"}
-        elif pid in _XC.OFFENSE:
+        elif pid in _XC.OFFENSE or pid in _TW.OFFENSE:
             # The call itself is made after the defense sets (_read_cross_concept).
             design = {"phase": "look", "cross_read": True}
         elif pid == PROTECT_BONUS:
@@ -5091,7 +5093,40 @@ class ViperballEngine:
             h = role("Halfback")
             look["z_accuracy"] = _old(getattr(z, "kick_accuracy", 35)) if z else 50
             look["outlet_hands"] = _old(getattr(h, "hands", 35)) if h else 40
-        out = _XC.design(pid, look)
+        bitten = None
+        if pid in _TW.OFFENSE:
+            # The Twist (engine/twist_hitop.py): the Zeroback shows the play
+            # to one side. The defender there moves with the show or holds;
+            # a Hi-Top Fade call holds more often.
+            show = look["show"] = _TW.show_side(look)
+            discipline = (call.get("package_strength", 0.0)
+                          if call.get("package_id") in _TW.DEFENSE else 0.0)
+            reader = (self._channel_defenders(show) or [None])[0]
+            look["bite"] = _TW.feint_bites(alignment, reader, z, discipline)
+            if look["bite"]:
+                bitten = reader
+            if discipline:
+                self._cross_count(call["defending_side"], "defense", call["package_id"],
+                                  "bit_on_show" if look["bite"] else "held_on_show")
+            on = self._on_field(team, self._unavailable_in_game(team), "offense")
+            look["offense_energy"] = (sum(p.game_energy for p in on) / len(on)) if on else None
+            near = []
+            if pid == _TW.TW_OFFLOAD:
+                # The tackler in the box commits to the Zeroback or waits.
+                near = self._channel_defenders("box")
+                look["commit"] = _XC.commits(alignment, near[0] if near else None)
+                h, v = role("Halfback"), role("Viper")
+                look["support"] = ("Viper" if v is not None and (h is None or v.game_energy > h.game_energy)
+                                   else "Halfback")
+            out = _TW.design(pid, look)
+            if out.get("branch") == "offload" and near:
+                # He committed to the Zeroback; the offload goes past him.
+                trail.append(near[0])
+            if bitten is not None and out.get("lane") == _XC.other(show):
+                # He moved with the show; the play went the other way.
+                trail.append(bitten)
+        else:
+            out = _XC.design(pid, look)
         for d in trail:
             self._take_out_of_play(d)
         lane = out.get("lane")
@@ -5122,9 +5157,9 @@ class ViperballEngine:
             "out_of_play": [d.name for d in trail],
             # What a call that remembers keeps: the side it attacked (the
             # flood side for Mirror Flood) and whether the defense loaded it.
-            "memory_lane": out.get("flood", lane),
-            "pressed_lane": bool(out.get("flood", lane) in ("left", "right")
-                                 and look["pressed"].get(out.get("flood", lane))),
+            "memory_lane": out.get("show", out.get("flood", lane)),
+            "pressed_lane": bool(out.get("show", out.get("flood", lane)) in ("left", "right")
+                                 and look["pressed"].get(out.get("show", out.get("flood", lane)))),
         }
         self._cross_count(off_side, "offense", pid, out["branch"])
 
@@ -5211,7 +5246,7 @@ class ViperballEngine:
         event = getattr(self, "_offensive_plan_event", None) or {}
         pid = event.get("package_id")
         info = event.get("cross")
-        if pid not in _XC.REMEMBERS or not info:
+        if (pid not in _XC.REMEMBERS and pid not in _TW.REMEMBERS) or not info:
             return
         if (play.penalty and play.penalty.nullified) or play.snap_possession != self.state.possession:
             return
@@ -5676,6 +5711,12 @@ class ViperballEngine:
                 call["set_breaker_predicted"] = package.get("predicted")
                 call["dynamic_run_deltas"] = run
                 call["dynamic_kick_deltas"] = kick
+            elif package["package_id"] in _TW.DEFENSE:
+                # Standing off the line costs most on short yardage.
+                run, kick = _TW.hitop_deltas(package["package_id"], context or {
+                    "yards_to_go": self.state.yards_to_go})
+                call["dynamic_run_deltas"] = run
+                call["dynamic_kick_deltas"] = kick
         self._active_defensive_call = call
         counters = self._dc_tactics_usage[def_side]
         counters["calls"] += 1
@@ -5723,7 +5764,8 @@ class ViperballEngine:
         # Existing alignments have real run-direction costs. The focus is a
         # finite read allocation, not a universal defense multiplier.
         from .delta_playbook import POSTURES, PK, weight as delta_weight
-        effects = {**self._DEFENSIVE_PACKAGE_POSTURES, **POSTURES, **_XC.POSTURES, **_DP.POSTURES}
+        effects = {**self._DEFENSIVE_PACKAGE_POSTURES, **POSTURES, **_XC.POSTURES, **_DP.POSTURES,
+                   **_TW.POSTURES}
         # Drive-specific packages have primary and lower-frequency secondary triggers.
         choices = []
         counts = self._defensive_package_usage[side]
@@ -5817,7 +5859,7 @@ class ViperballEngine:
         baseline = ALIGNMENT_VS_PLAY.get((call["alignment"], family.value), 0.0)
         if call.get("package_id"):
             from .delta_playbook import RUN
-            table = call.get("dynamic_run_deltas") or {**self._PACKAGE_RUN_DELTAS, **RUN, **_XC.RUN, **_DP.RUN}.get(call["package_id"], {})
+            table = call.get("dynamic_run_deltas") or {**self._PACKAGE_RUN_DELTAS, **RUN, **_XC.RUN, **_DP.RUN, **_TW.RUN}.get(call["package_id"], {})
             target = table.get(family.value, baseline)
             strength = call.get("package_strength", call["package_familiarity"])
             delta = baseline + strength * (target - baseline)
@@ -5831,7 +5873,7 @@ class ViperballEngine:
         if not call or not call.get("package_id"):
             return 0.0
         from .delta_playbook import KICK
-        table = call.get("dynamic_kick_deltas") or {**self._PACKAGE_KICK_DELTAS, **KICK, **_XC.KICK, **_DP.KICK}.get(call["package_id"], {})
+        table = call.get("dynamic_kick_deltas") or {**self._PACKAGE_KICK_DELTAS, **KICK, **_XC.KICK, **_DP.KICK, **_TW.KICK}.get(call["package_id"], {})
         delta = table.get(subfamily.value, 0.0)
         delta *= call.get("package_strength", call["package_familiarity"])
         call["kick_tactical_delta"] = delta
@@ -9203,7 +9245,59 @@ class ViperballEngine:
             if call.get("package_id") == _DP.PACK_LINE:
                 # The pack stays home and lets the kicker kick.
                 pressure = V2_ENGINE_CONFIG.get("snap_kick_base_pressure", 0.03) * 0.5
+            pressure = self._twist_hitop_kick(pressure, def_sk)
         return {"weather": min(0.35, weather), "pressure": max(0.0, min(0.30, pressure))}
+
+    def _hitop_standing(self, side):
+        """A defense's Hi-Top Fade on a snap kick: a standing assignment to
+        contain the kick lane, from its practiced call (the Lid first).
+        Returns (package id, strength) or (None, 0)."""
+        if not (V2_ENGINE_CONFIG.get("team_installation_enabled", True)
+                and V2_ENGINE_CONFIG.get("defensive_packages_enabled", True)):
+            return None, 0.0
+        team = self.home_team if side == "home" else self.away_team
+        unit = (getattr(team, "installation", None) or {}).get("defense", {})
+        best = (None, 0.0)
+        from .playbook_catalog import get_package
+        for p in unit.get("packages", ()):
+            pid = p.get("package_id")
+            if pid not in _TW.DEFENSE or team.defense_style not in get_package(pid)["compatible_families"]:
+                continue
+            tactics = getattr(self, "home_dc_tactics" if side == "home" else "away_dc_tactics", {}) or {}
+            fam = max(0.0, min(1.0, float(p.get("familiarity", 0.0))))
+            strength = fam * tactics.get("installation_execution_factor", 1.0)
+            if (pid == _TW.HT_LID and strength > 0) or strength > best[1]:
+                best = (pid, strength)
+                if pid == _TW.HT_LID:
+                    break
+        return best
+
+    def _twist_hitop_kick(self, pressure, def_side):
+        """Snap kick pressure after the Hi-Top lid and the Twist Shot's show.
+
+        The lid contains the kick lane without a blitz. A practiced Twist
+        Shot shows a carry before the kick; rushers who stop to play it
+        arrive late, unless the lid holds them in their lanes."""
+        lid, strength = self._hitop_standing(def_side)
+        if lid:
+            pressure += _TW.LID_CONTAIN[lid] * strength
+            self._cross_count(def_side, "defense", lid, "kick_lane_contained")
+        tactics = self._current_oc_tactics()
+        shot = next((p for p in tactics.get("packages", ())
+                     if p.get("package_id") == _TW.TW_SNAP_KICK and p.get("familiarity", 0.0) > 0), None)
+        if (not shot or not V2_ENGINE_CONFIG.get("offensive_packages_enabled", True)
+                or _TW.zone(self.state.field_position) not in ("kick_range", "red_zone")):
+            return pressure
+        team = self.get_offensive_team()
+        z = self._cross_role("Zeroback", self._offense_skill(team))
+        def_team = self.get_defensive_team()
+        rushers = sorted(self._defense_players(def_team), key=lambda p: p.speed, reverse=True)[:2]
+        frozen = _TW.freeze_rushers(z, rushers, strength)
+        self._cross_count(self.state.possession, "offense", _TW.TW_SNAP_KICK,
+                          "rushers_frozen" if frozen["frozen"] else "rush_read_the_show")
+        if frozen["frozen"]:
+            return _TW.frozen_pressure(pressure, shot.get("familiarity", 0.0))
+        return pressure
 
     def _drop_kick_success_base(self, distance: int, kicker_skill: int) -> float:
         """Snap kick accuracy off the boot, before weather and the rush.
@@ -9294,9 +9388,11 @@ class ViperballEngine:
         tactics = self._current_oc_tactics()
         launch_installed = any(p.get("package_id") == "clinic_launch_option"
                                for p in tactics.get("packages", ()))
+        shot_installed = any(p.get("package_id") == _TW.TW_SNAP_KICK
+                             for p in tactics.get("packages", ()))
         selected = getattr(self, "_active_offensive_plan", None) or {}
         delta_selected = selected.get("package_id") in OFFENSE
-        if not launch_installed and not delta_selected:
+        if not launch_installed and not delta_selected and not shot_installed:
             return 0.0
         context = self._package_context(score_diff)
         shift = 0.0
@@ -9306,6 +9402,8 @@ class ViperballEngine:
         if delta_selected:
             shift += finish_shift(selected["package_id"], selected.get("familiarity", 0),
                                   tactics.get("authority", 1), context, kicker.archetype)
+        if shot_installed:
+            shift += _TW.snap_kick_shift(tactics, context, kicker.archetype)
         return max(-2.0, min(2.0, shift))
 
     def select_kick_decision(self) -> PlayType:
@@ -12721,7 +12819,7 @@ class ViperballEngine:
                 breakaway_chance *= self._scheme_explosive_suppression()
             call = self._active_dc_call()
             if call.get("package_id"):
-                target = self._PACKAGE_EXPLOSIVE_DELTA.get(call["package_id"], 0.0)
+                target = {**self._PACKAGE_EXPLOSIVE_DELTA, **_TW.EXPLOSIVE}.get(call["package_id"], 0.0)
                 if call["package_id"] == "swarm_containment" and family and family.value in ("sweep_option","speed_option","viper_jet"):
                     target = -.35
                 delta = target * call.get("package_strength", 0.0)
@@ -16338,6 +16436,11 @@ class ViperballEngine:
             int_chance += 0.02
 
         int_chance *= self._def_sig("kp_int")
+        _ht_call = self._active_dc_call()
+        if _ht_call.get("package_id") in _TW.DEFENSE:
+            # The hi-top layer contests the high ball (engine/twist_hitop.py).
+            int_chance *= _TW.intercept_factor(_ht_call["package_id"], subfamily.value,
+                                               _ht_call.get("package_strength", 0.0))
         int_chance = max(0.04, min(0.30, int_chance))
 
         if random.random() < int_chance:
@@ -17885,6 +17988,11 @@ class ViperballEngine:
         quarter = self.state.quarter
         quarter_mult = {1: 0.6, 2: 0.8, 3: 1.1, 4: 1.4}.get(quarter, 1.0)
         base_drain = drain_map.get(play_type, 1.2)
+        if play_type == "tackler":
+            call = self._active_dc_call() if hasattr(self, "state") else {}
+            if call.get("package_id") in _TW.DEFENSE:
+                # The fade layer holds its gaps instead of chasing the show.
+                base_drain = _TW.fade_drain(base_drain, call.get("package_strength", 0.0))
         weather_mult = 1.0 + self.weather_info.get("stamina_drain_modifier", 0.0)
 
         # V2: Fatigue tier multiplier

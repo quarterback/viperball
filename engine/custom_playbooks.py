@@ -81,9 +81,9 @@ CROSS_CODE = ("gaelic_kick_and_follow", "afl_boundary_switch", "rugby_carry_rele
               "ball_protect_bonus", "cfl_corner_chase")
 # The cross code books (engine/cross_code.py) by the prefix of their ids.
 BOOK_GROUPS = {"fm": "free", "ph": "phase", "rl": "relay", "cf": "crossfire", "dx": "crossdefense",
-               "ds": "schemes"}
+               "ds": "schemes", "tw": "twist", "ht": "hitop"}
 GROUP_ORDER = ("base", "cape", "cross", "free", "phase", "relay", "crossfire", "crossdefense",
-               "schemes", "clinic", "delta")
+               "schemes", "twist", "hitop", "clinic", "delta")
 
 
 def package_group(package_id):
@@ -106,6 +106,7 @@ def _group_label(group, side):
             "free": "Free Motion", "phase": "Phase Attack", "relay": "Relay",
             "crossfire": "Crossfire", "crossdefense": "Cross code answers",
             "schemes": "New defensive schemes",
+            "twist": "The Twist", "hitop": "Hi-Top Fade",
             "clinic": "Clinic concepts",
             "delta": "Delta penalty kill" if side == "defense" else "Delta power play"}[group]
 
@@ -144,9 +145,9 @@ _HOUSE = None
 
 def house_books():
     """Ready made books: for every base school, its base book and one book for
-    each concept set it carries (Cape Cod, cross code, clinic, Delta). Each
-    concept book leads with that set and fills the rest with the school's
-    own base packages."""
+    each concept set it carries (Cape Cod, cross code, The Twist, Hi-Top Fade,
+    clinic, Delta). Each concept book leads with that set and fills the rest
+    with the school's own base packages."""
     global _HOUSE
     if _HOUSE is None:
         from .game_engine import DEFENSE_STYLES, OFFENSE_STYLES
