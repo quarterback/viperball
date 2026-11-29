@@ -3673,6 +3673,270 @@
       "benefits": "The heavy box holds inside runs, deep kicks meet the Keepers, and interception returns run longer.",
       "cost": "The sides are thin, so edge runs and short laterals gain.",
       "counter": "Go wide and stay patient."
+    },
+    {
+      "version": 1,
+      "package_id": "tw_dive_cut",
+      "side": "offense",
+      "name": "Twist Dive",
+      "summary": "Show the run to one side, keep the core planted, and cut back the other way when the defense moves with the show.",
+      "origin_family": "ground_control",
+      "compatible_families": [
+        "ground_control",
+        "ball_control",
+        "mousetrap",
+        "ironclad",
+        "six_shooter",
+        "balanced"
+      ],
+      "formation_tags": [
+        "tight",
+        "split"
+      ],
+      "play_family_tags": [
+        "dive_option",
+        "counter",
+        "power",
+        "sweep_option"
+      ],
+      "kick_pass_tags": [],
+      "personnel_tags": [],
+      "situation_tags": [
+        "drive_building",
+        "short_yardage",
+        "goal_line",
+        "early_down"
+      ],
+      "countered_by": [
+        "ht_hitop_fade",
+        "dx_edge_anchor",
+        "fortress"
+      ],
+      "tradeoffs": [
+        "slow_play"
+      ],
+      "inspiration": "Chubby Checker's Twist: the feet stay planted while the hips and shoulders turn, from gridiron counter running and the rugby sidestep.",
+      "scenario": "Any down when the chain needs four yards a down or less. The Zeroback shows the play to the wide side; a defender who moves with the show gets the Halfback cutting back behind him.",
+      "benefits": "Wins the 20 yards in pieces and punishes a front that over shifts toward the show.",
+      "cost": "A defense that holds its gaps sees a plain inside run, and a stacked box turns it into a short power push or a bounce outside.",
+      "counter": "Hold the cutback lane and do not chase the show."
+    },
+    {
+      "version": 1,
+      "package_id": "tw_kick_pass",
+      "side": "offense",
+      "name": "Twist Kick",
+      "summary": "Turn the coverage with motion toward one side, then kick into the open grass on the other.",
+      "origin_family": "slick_n_slide",
+      "compatible_families": [
+        "slick_n_slide",
+        "east_coast",
+        "boot_raid",
+        "mousetrap",
+        "ghost",
+        "balanced"
+      ],
+      "formation_tags": [
+        "split",
+        "spread"
+      ],
+      "play_family_tags": [
+        "kick_pass",
+        "dive_option"
+      ],
+      "kick_pass_tags": [
+        "territory",
+        "quick_kick"
+      ],
+      "personnel_tags": [
+        "strong_kicker"
+      ],
+      "situation_tags": [
+        "drive_building",
+        "long_yardage",
+        "early_down"
+      ],
+      "countered_by": [
+        "ht_hitop_fade",
+        "ht_hitop_lid",
+        "lockdown"
+      ],
+      "tradeoffs": [
+        "uses_downs"
+      ],
+      "inspiration": "The soccer switch of play and the AFL kick into space, set up by a twist of the hips that turns the defense the wrong way.",
+      "scenario": "Long yardage on any down. When the coverage turns with the show, kick to the far side: a territory kick into open grass when the chain is far away, a quick kick into the corridor when it is close.",
+      "benefits": "Moves the chain in big pieces against a defense that rotates with motion. An uncaught kick is spotted where it lands, so a long kick into open grass still gains ground.",
+      "cost": "A coverage that does not turn takes the kick away, and the call stays on the ground with an inside run.",
+      "counter": "Keep a high layer on the far side and let the motion go."
+    },
+    {
+      "version": 1,
+      "package_id": "tw_snap_kick",
+      "side": "offense",
+      "name": "Twist Shot",
+      "summary": "In snap kick range, show a run to freeze the kick rushers, then take the snap kick.",
+      "origin_family": "six_shooter",
+      "compatible_families": [
+        "six_shooter",
+        "boot_raid",
+        "ball_control",
+        "ground_control",
+        "balanced"
+      ],
+      "formation_tags": [
+        "tight",
+        "split"
+      ],
+      "play_family_tags": [
+        "dive_option",
+        "counter",
+        "lateral_spread"
+      ],
+      "kick_pass_tags": [],
+      "personnel_tags": [
+        "strong_kicker"
+      ],
+      "situation_tags": [
+        "launch_pad",
+        "kick_range"
+      ],
+      "countered_by": [
+        "ht_hitop_lid",
+        "keeper_hunt"
+      ],
+      "tradeoffs": [
+        "uses_downs"
+      ],
+      "inspiration": "The Gaelic football dummy solo before a point, and the AFL step around the man on the mark.",
+      "scenario": "Inside snap kick range. The setup downs keep the ball between the hashes with a planted run, or cut back when the rush chases. On 4th and 5th down a practiced Twist Shot takes the kick a little sooner, and the show before the kick can leave the rushers standing.",
+      "benefits": "Fewer hurried snap kicks against a defense that rushes the kicker.",
+      "cost": "A rush that reads the show comes on anyway, and a defense with a lid on the kick lane takes the advantage away.",
+      "counter": "Contain the kick lane instead of chasing the run."
+    },
+    {
+      "version": 1,
+      "package_id": "tw_offload",
+      "side": "offense",
+      "name": "Twist Offload",
+      "summary": "The Zeroback twists into the tackle and offloads once to a support runner, or keeps it.",
+      "origin_family": "ball_control",
+      "compatible_families": [
+        "ball_control",
+        "ground_control",
+        "stampede",
+        "slick_n_slide",
+        "ironclad",
+        "balanced"
+      ],
+      "formation_tags": [
+        "tight",
+        "split"
+      ],
+      "play_family_tags": [
+        "lateral_spread",
+        "dive_option"
+      ],
+      "kick_pass_tags": [],
+      "personnel_tags": [],
+      "situation_tags": [
+        "drive_building",
+        "tired_defense"
+      ],
+      "countered_by": [
+        "ht_hitop_fade",
+        "cape_cod_trap",
+        "swarm"
+      ],
+      "tradeoffs": [
+        "fumble_risk"
+      ],
+      "inspiration": "The rugby offload in contact: one pass out of the tackle, never a chain.",
+      "scenario": "Drive building downs. When the tackler commits to the Zeroback, one lateral goes to the Halfback or the Viper running in support; otherwise the Zeroback keeps it. A tired offense keeps it.",
+      "benefits": "The ball keeps moving after contact with one pitch of risk instead of a chain of them.",
+      "cost": "Every offload is still a live lateral that can come loose, and a tackler who waits leaves the Zeroback a short inside carry.",
+      "counter": "Wait for the Zeroback and close on the support runner."
+    },
+    {
+      "version": 1,
+      "package_id": "ht_hitop_fade",
+      "side": "defense",
+      "name": "Hi-Top Fade",
+      "summary": "A high layer stands up to contest the kicks while a disciplined front holds its gaps and edges instead of chasing.",
+      "origin_family": "drift",
+      "compatible_families": [
+        "drift",
+        "lockdown",
+        "rotation",
+        "shadow",
+        "keeper_hunt"
+      ],
+      "formation_tags": [],
+      "play_family_tags": [
+        "kick_pass",
+        "sweep_option",
+        "speed_option",
+        "lateral_spread"
+      ],
+      "kick_pass_tags": [],
+      "personnel_tags": [],
+      "situation_tags": [
+        "drive_building",
+        "early_down",
+        "long_yardage",
+        "tired_defense"
+      ],
+      "countered_by": [
+        "tw_dive_cut",
+        "gp_heavy_push",
+        "ground_control"
+      ],
+      "tradeoffs": [
+        "light_box"
+      ],
+      "inspiration": "A tall fade haircut: high on top, tight on the sides. The AFL high marking backline over a soccer low block that does not chase.",
+      "scenario": "Early downs against an offense that kicks a lot or kicks deep, or when the defense is tired.",
+      "benefits": "Long kick passes are completed less often and intercepted more, breakaways are rarer, the edges and cutbacks are held, defenders bite less on shows, tacklers tire more slowly and snap kick lanes are contained.",
+      "cost": "Standing off the line gives patient downhill runs more room, most of all on short yardage.",
+      "counter": "Run straight at it and stay patient."
+    },
+    {
+      "version": 1,
+      "package_id": "ht_hitop_lid",
+      "side": "defense",
+      "name": "Hi-Top Lid",
+      "summary": "In snap kick range on later downs, the high layer stands higher and puts a lid on the kick lanes.",
+      "origin_family": "lockdown",
+      "compatible_families": [
+        "lockdown",
+        "drift",
+        "keeper_hunt",
+        "rotation"
+      ],
+      "formation_tags": [],
+      "play_family_tags": [
+        "kick_pass"
+      ],
+      "kick_pass_tags": [],
+      "personnel_tags": [],
+      "situation_tags": [
+        "kick_range",
+        "launch_pad",
+        "late_downs"
+      ],
+      "countered_by": [
+        "tw_dive_cut",
+        "gp_heavy_push",
+        "ironclad"
+      ],
+      "tradeoffs": [
+        "light_box"
+      ],
+      "inspiration": "The AFL goal square defense that stands in the kicker's line instead of running at him.",
+      "scenario": "Third down and later inside snap kick range.",
+      "benefits": "Long kick passes and snap kicks meet a higher wall: more interceptions of the high ball and more pressure on the kick lane without a blitz.",
+      "cost": "The box is lighter still, so inside runs and short yardage pushes gain more.",
+      "counter": "Run inside to a shorter kick, or push for the first down."
     }
   ]
 }

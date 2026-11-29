@@ -7,6 +7,10 @@ def eligibility(package_id, tags, context, primary_tags):
     from .delta_playbook import PK, weight
     if package_id in PK:
         return min(1.0, weight(package_id, context))
+    from . import twist_hitop as TW
+    hitop = TW.eligibility(package_id, tags, context)
+    if hitop is not None:
+        return hitop
     from . import defensive_personnel as DP
     scheme = DP.scheme_eligibility(package_id, tags, context)
     if scheme is not None:
@@ -72,6 +76,8 @@ COVER_PACKAGES.update(("pk_side_lock", "pk_rotating_shell", "pk_takeaway_trap"))
 PRESS_PACKAGES.update(("dx_channel_press", "dx_cross_rush"))
 COVER_PACKAGES.update(("dx_exchange", "dx_stagger", "dx_edge_anchor"))
 COVER_PACKAGES.update(("ds_pack_line", "ds_blanket"))
+# The Hi-Top Fade stands up and sends fewer rushers (engine/twist_hitop.py).
+COVER_PACKAGES.update(("ht_hitop_fade", "ht_hitop_lid"))
 
 def execution_strength(familiarity, energy, authority):
     # Scheme and individual execution already matter in the contest. A tired

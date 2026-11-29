@@ -821,7 +821,9 @@ def choose_offensive_package(tactics: dict, context: dict, rng, *, followup=None
         if familiarity > 0 and offensive_package_eligible(pkg, live):
             from .clinic_playbook import concept_weight
             from .delta_playbook import weight as delta_weight
-            preference = concept_weight(pkg["package_id"], context) * delta_weight(pkg["package_id"], context)
+            from .twist_hitop import weight as twist_weight
+            preference = (concept_weight(pkg["package_id"], context) * delta_weight(pkg["package_id"], context)
+                          * twist_weight(pkg["package_id"], context))
             if preference > 0:
                 candidates.append((pkg, familiarity, preference))
     eligible = [pkg["package_id"] for pkg, _, _ in candidates]
