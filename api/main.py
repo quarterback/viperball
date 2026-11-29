@@ -212,6 +212,24 @@ from stats_site.pwa import router as pwa_router
 _stats_app.include_router(pwa_router)
 _stats_app.include_router(stats_router)
 
+
+# Errors on stats pages render as a site page instead of raw JSON. Anything
+# that asked for JSON (job polls, exports, the API) still gets JSON.
+from starlette.exceptions import HTTPException as _StarletteHTTPException
+from fastapi.exception_handlers import http_exception_handler as _default_http_handler
+
+
+@_stats_app.exception_handler(_StarletteHTTPException)
+async def _stats_error_page(request, exc):
+    wants_html = "text/html" in (request.headers.get("accept") or "") and not request.url.path.endswith(".json")
+    if not wants_html:
+        return await _default_http_handler(request, exc)
+    from stats_site.router import templates as _tpl
+    return _tpl.TemplateResponse(request, "error.html", {
+        "request": request, "status": exc.status_code, "detail": str(exc.detail or ""),
+        "section": "",
+    }, status_code=exc.status_code)
+
 # Serve generated pixel-art face images at /stats/static/faces/<player_id>.png
 from starlette.staticfiles import StaticFiles as _StaticFiles
 _STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "stats_site", "static")

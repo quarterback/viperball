@@ -1525,6 +1525,15 @@ a.vb-name:hover { text-decoration: underline; color: var(--fg-bright); }
 .vb-links a { display: block; padding: 8px 0; font-size: 18px; font-weight: 500; color: var(--fg-bright); text-decoration: none; }
 .vb-links a:hover { color: var(--accent); text-decoration: underline; }
 
+/* Section tabs (the strip of season pages and similar): pills, not a thin rule */
+.tabs { gap: 6px; flex-wrap: wrap; margin: 8px 0 28px; border-bottom: 0; }
+.tabs a { font-size: 15px; font-weight: 500; padding: 8px 14px; min-height: 40px; display: inline-flex; align-items: center; border: 1px solid var(--border); border-bottom: 1px solid var(--border); border-radius: 999px; color: var(--fg-mid); background: var(--bg-alt); }
+.tabs a:hover { color: var(--fg-bright); border-color: var(--fg-dim); }
+.tabs a.active { color: var(--bg-alt); background: var(--fg-bright); border-color: var(--fg-bright); }
+/* Empty states read as a sentence, not a whisper */
+.empty { font-size: 17px; color: var(--fg-mid); padding: 40px 16px; }
+/* Copy buttons sit quietly above their tables */
+.copy-table-btn, .copy-boxscore-btn { font-size: 13px !important; min-height: 30px; padding: 4px 10px; border-radius: 999px; }
 /* Between tablet and wide desktop the nav tightens up and wraps. */
 @media (min-width: 769px) and (max-width: 1240px) {
   .topbar .container { gap: 18px; }

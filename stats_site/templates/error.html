@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Not found' if status == 404 else 'Something went wrong' }} · Viperball{% endblock %}
+{% block content %}
+<section class="err" aria-labelledby="err-h">
+  <p class="err-code vb-state">{{ status }}</p>
+  <h1 id="err-h" class="vb-h1">{% if status == 404 %}Nothing here{% else %}That didn't work{% endif %}</h1>
+  {% if detail %}<p class="vb-standfirst">{{ detail[:1].upper() ~ detail[1:] }}{% if detail[-1:] not in '.!?' %}.{% endif %}</p>{% endif %}
+  <div class="err-go">
+    <a class="vb-btn vb-btn-primary" href="/stats/">Main menu</a>
+    <a class="vb-btn" href="javascript:history.back()">Go back</a>
+    <a class="vb-btn" href="/stats/saves">Saves</a>
+  </div>
+</section>
+<style>
+.err { display: flex; flex-direction: column; gap: 16px; padding: 64px 0 96px; max-width: 760px; }
+.err h1 { margin: 0; }
+.err-code { margin: 0; font-size: 96px; color: var(--accent); text-shadow: 4px 4px 0 var(--chip); }
+.err-go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+</style>
+{% endblock %}
