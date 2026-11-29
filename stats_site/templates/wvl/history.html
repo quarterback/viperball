@@ -1,25 +1,34 @@
 {% extends "base.html" %}
-{% block title %}WVL {{ status.year }} — History — Viperball Stats{% endblock %}
+{% block title %}WVL {{ status.year }} history · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}{% endblock %}
 {% block breadcrumb %}{% endblock %}
 
 {% block content %}
-{% set active = 'history' %}
+<div class="vb-page">
+<div>
+{% set active = 'history' %}{% set page_title = 'History' %}
 {% include "wvl/_header.html" with context %}
+</div>
 
-<h2>Champions</h2>
-{% if history %}
-<table>
-  <thead><tr><th class="num">Year</th><th>Champion</th></tr></thead>
-  <tbody>
-  {% for h in history %}
-  <tr>
-    <td class="num">{{ h.year }}</td>
-    <td class="stat-elite">&#127942; {{ h.champion if h.champion else '—' }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<div class="empty">{{ icon("planet", 64, cls="empty-art") }}No completed seasons yet. Finish a season, then start the next one.</div>
-{% endif %}
+<section class="lg-sec" aria-labelledby="ch-h">
+  <h2 id="ch-h">Champions</h2>
+  {% if history %}
+  <div class="table-scroll">
+  <table class="lg-table lg-norank" style="max-width:560px">
+    <thead><tr><th class="num">Year</th><th>Champion</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+    <tr>
+      <td class="num">{{ h.year }}</td>
+      <td>{% if h.champion %}<span class="lg-champ">{{ h.champion }}</span>{% else %}<span class="lg-dim">None</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty">{{ icon("planet", 64, cls="empty-art") }}No finished seasons yet. Finish a season, then start the next one.</div>
+  {% endif %}
+</section>
+</div>
 {% endblock %}

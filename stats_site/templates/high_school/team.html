@@ -1,56 +1,79 @@
 {% extends "base.html" %}
-{% block title %}{{ team.name }} — High School — Viperball Stats{% endblock %}
+{% from "_league_macros.html" import meter %}
+{% block title %}{{ team.name }} · High school · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}
+<style>
+.hs-roster td.hs-no { width: 40px; color: var(--fg-dim); font-family: var(--font-num); }
+.hs-roster td.hs-ovr { width: 220px; }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/high-school/">High School</a><span class="sep">/</span><a href="/stats/high-school/state/{{ team.state }}">{{ state_name }}</a><span class="sep">/</span>{{ team.name }}
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/high-school/">High school</a><span class="sep">/</span><a href="/stats/high-school/state/{{ team.state }}">{{ state_name }}</a><span class="sep">/</span>{{ team.name }}
 </div></div>
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>{{ team.name|upper }}</h1>
-  <div class="subtitle">{{ team.mascot }} &middot; {{ team.conference }}, {{ state_name }} &middot; {{ team.wins }}-{{ team.losses }} &middot; {{ team.pf }} PF, {{ team.pa }} PA{% if team.national_champ %} &middot; National champion{% elif team.region_champ %} &middot; Regional champion{% elif team.state_champ %} &middot; State champion{% elif team.conf_champ %} &middot; Conference champion{% endif %}</div>
+<div class="vb-page">
+<div>
+<div class="page-header lg-ph">
+  <h1>{{ team.name }}</h1>
+  <p class="subtitle">{{ team.mascot }} · {{ team.conference }}, {{ state_name }}{% if team.national_champ %} · National champion{% elif team.region_champ %} · Regional champion{% elif team.state_champ %} · State champion{% elif team.conf_champ %} · Conference champion{% endif %}</p>
 </div>
-
 {% set tab = 'team' %}{% set state_tab = {'code': team.state, 'name': state_name} %}
 {% include "high_school/_tabs.html" %}
+</div>
 
-<h2>Schedule</h2>
-<table>
-  <thead><tr><th>Opponent</th><th></th><th>Result</th><th class="num">Score</th><th>Round</th></tr></thead>
-  <tbody>
-  {% for g in games %}
-  <tr>
-    <td><a href="/stats/high-school/team/{{ g.opponent_key|urlencode }}">{{ g.opponent }}</a></td>
-    <td style="color:var(--fg-dim)">{{ 'home' if g.home else 'away' }}</td>
-    <td class="{{ 'stat-good' if g.won else 'stat-bad' }}">{{ 'W' if g.won else 'L' }}</td>
-    <td class="num">{{ g.us }}-{{ g.them }}</td>
-    <td>{{ g.round }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+<dl class="lg-tiles">
+  <div><dt>Record</dt><dd class="accent">{{ team.wins }}-{{ team.losses }}</dd></div>
+  <div><dt>Points for</dt><dd>{{ team.pf|stat }}</dd></div>
+  <div><dt>Points against</dt><dd>{{ team.pa|stat }}</dd></div>
+  <div><dt>Players</dt><dd>{{ players|length }}</dd></div>
+</dl>
 
-<h2>Roster</h2>
-<table>
-  <thead><tr><th class="num">#</th><th>Player</th><th>Pos</th><th>Year</th><th class="num">OVR</th><th class="num">Stars</th><th>Development</th><th class="num">Yds</th><th class="num">TD</th><th class="num">Tkl</th><th class="num">Kicks</th></tr></thead>
-  <tbody>
-  {% for p in players %}
-  <tr>
-    <td class="num">{{ p.number }}</td>
-    <td>{% if p.tracked %}<a href="/stats/recruiting/recruit/{{ p.player_id|urlencode }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td>
-    <td>{{ p.position }}</td>
-    <td>{{ p.year }}</td>
-    <td class="num {% if p.overall >= 65 %}stat-elite{% elif p.overall >= 45 %}stat-good{% endif %}">{{ p.overall }}</td>
-    <td class="num">{{ p.stars }}&#9733;</td>
-    <td>{{ p.development|replace('_', ' ') }}</td>
-    <td class="num">{{ p.yards }}</td>
-    <td class="num">{{ p.tds }}</td>
-    <td class="num">{{ p.tackles }}</td>
-    <td class="num">{{ p.kicks }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+<section aria-labelledby="sc-h">
+  <h2 id="sc-h">Schedule</h2>
+  <div class="table-scroll">
+  <table class="vb-table">
+    <thead><tr><th>Opponent</th><th>Result</th><th>Round</th></tr></thead>
+    <tbody>
+    {% for g in games %}
+    <tr>
+      <td>{{ 'vs' if g.home else 'at' }} <a href="/stats/high-school/team/{{ g.opponent_key|urlencode }}">{{ g.opponent }}</a></td>
+      <td><span class="lg-res {{ 'w' if g.won else 'l' }}">{{ 'Won' if g.won else 'Lost' }}</span> {{ g.us|stat }} to {{ g.them|stat }}</td>
+      <td class="lg-dim">{{ g.round }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section aria-labelledby="ro-h">
+  <h2 id="ro-h">Roster <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ players|length }} players</span></h2>
+  <div class="table-scroll">
+  <table class="lg-table hs-roster">
+    <thead><tr><th>No.</th><th>Player</th><th>Position</th><th>Year</th><th>Overall</th><th class="num">Stars</th><th>Development</th><th class="num">Yards</th><th class="num">TD</th><th class="num">Tackles</th><th class="num">Kicks</th></tr></thead>
+    <tbody>
+    {% for p in players %}
+    <tr>
+      <td class="hs-no">{{ p.number }}</td>
+      <td>{% if p.tracked %}<a class="vb-name" href="/stats/recruiting/recruit/{{ p.player_id|urlencode }}">{{ p.name }}</a>{% else %}<span class="vb-name">{{ p.name }}</span>{% endif %}</td>
+      <td><span class="lg-pos">{{ p.position }}</span></td>
+      <td>{{ p.year }}</td>
+      <td class="hs-ovr" data-sort="{{ p.overall }}">{{ meter(p.overall) }}</td>
+      <td class="num" data-sort="{{ p.stars }}">{{ p.stars }}&#9733;</td>
+      <td>{{ p.development|replace('_', ' ')|capitalize }}</td>
+      <td class="num">{{ p.yards|stat }}</td>
+      <td class="num">{{ p.tds }}</td>
+      <td class="num">{{ p.tackles }}</td>
+      <td class="num">{{ p.kicks }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+</div>
 {% endblock %}

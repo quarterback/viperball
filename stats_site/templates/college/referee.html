@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}{{ ref.full_name }} — Official — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}{{ ref.full_name }} · Official · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -7,97 +8,112 @@
 </div></div>
 {% endblock %}
 
+{% block head %}
+{{ kit.css() }}
+{% endblock %}
+
 {% block content %}
-<div class="page-header" style="display:flex; align-items:flex-start; gap:16px;">
+<div class="page-header sk-person">
   {% if face_src %}
   <div class="player-card-frame">
     <img src="{{ face_src }}" alt="{{ ref.full_name }}" class="player-card-face">
   </div>
   {% endif %}
-  <div style="flex:1; min-width:0;">
-    <h1 style="margin:0">{{ ref.full_name }}</h1>
+  <div>
+    <h1>{{ ref.full_name }}</h1>
     <div class="subtitle">
-      CVL Official &middot; {{ ref.years_experience }} year{{ 's' if ref.years_experience != 1 }} experience
-      &middot; {{ ref.career_games }} career game{{ 's' if ref.career_games != 1 }}
-      {% if ref.career_playoff_games %}&middot; {{ ref.career_playoff_games }} playoff game{{ 's' if ref.career_playoff_games != 1 }}{% endif %}
+      <span>CVL official</span>
+      <span>{{ ref.years_experience }} year{{ 's' if ref.years_experience != 1 }} experience</span>
+      <span>{{ ref.career_games }} career game{{ 's' if ref.career_games != 1 }}</span>
+      {% if ref.career_playoff_games %}<span>{{ ref.career_playoff_games }} playoff game{{ 's' if ref.career_playoff_games != 1 }}</span>{% endif %}
     </div>
   </div>
 </div>
 
-<div class="grid-2">
+<div class="sk">
+<dl class="sk-figs">
+  <div><dt>Games officiated</dt><dd>{{ ref.career_games }}</dd></div>
+  <div><dt>Penalties per game</dt><dd>{{ ref.career_penalties_per_game }}</dd></div>
+  <div><dt>Blown calls</dt><dd>{{ ref.career_blown_calls }}</dd></div>
+  <div><dt>Blown calls per game</dt><dd>{{ ref.career_blown_calls_per_game }}</dd></div>
+  <div><dt>Playoff games</dt><dd>{{ ref.career_playoff_games }}</dd></div>
+  <div><dt>Years of experience</dt><dd>{{ ref.years_experience }}</dd></div>
+</dl>
 
-{# ── Left column: Career Summary ── #}
+<div class="sk-cols">
 <div>
-<h2>Career Summary</h2>
-<table>
-  <tbody>
-  <tr><td style="color:var(--fg-dim);width:160px">Games Officiated</td><td style="font-weight:bold">{{ ref.career_games }}</td></tr>
-  <tr><td style="color:var(--fg-dim)">Penalties / Game</td><td>{{ ref.career_penalties_per_game }}</td></tr>
-  <tr><td style="color:var(--fg-dim)">Blown Calls</td><td>{{ ref.career_blown_calls }}</td></tr>
-  <tr><td style="color:var(--fg-dim)">Blown Calls / Game</td><td>{{ ref.career_blown_calls_per_game }}</td></tr>
-  <tr><td style="color:var(--fg-dim)">Playoff Games</td><td>{{ ref.career_playoff_games }}</td></tr>
-  <tr><td style="color:var(--fg-dim)">Experience</td><td>{{ ref.years_experience }} year{{ 's' if ref.years_experience != 1 }}</td></tr>
-  </tbody>
-</table>
-
-{# ── Season-by-Season Stats ── #}
 {% if ref.career_seasons %}
-<h2>Season Stats</h2>
+<h2>Season stats</h2>
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
       <th>Year</th>
-      <th>Games</th>
-      <th>Penalties</th>
-      <th>Pen Yds</th>
-      <th>Pen/G</th>
-      <th>BC</th>
-      <th>BC/G</th>
-      <th>Challenges</th>
-      <th>Overturned</th>
-      <th>Home Pen%</th>
-      <th>PO</th>
-      <th>OT</th>
+      <th class="num">Games</th>
+      <th class="num">Penalties</th>
+      <th class="num">Pen yds</th>
+      <th class="num">Pen/G</th>
+      <th class="num">BC</th>
+      <th class="num">BC/G</th>
+      <th class="num">Challenges</th>
+      <th class="num">Overturned</th>
+      <th class="num">Home pen%</th>
+      <th class="num">PO</th>
+      <th class="num">OT</th>
     </tr>
   </thead>
   <tbody>
     {% for s in ref.career_seasons %}
     <tr>
       <td>{{ s.year if s.year else '—' }}</td>
-      <td>{{ s.games_officiated }}</td>
-      <td>{{ s.total_penalties }}</td>
-      <td>{{ s.total_penalty_yards }}</td>
-      <td>{{ s.penalties_per_game }}</td>
-      <td>{{ s.total_blown_calls }}</td>
-      <td>{{ s.blown_calls_per_game }}</td>
-      <td>{{ s.total_challenges }}</td>
-      <td>{{ s.total_overturned }}</td>
-      <td>{{ s.home_penalty_pct }}%</td>
-      <td>{{ s.playoff_games if s.playoff_games else '' }}</td>
-      <td>{{ s.overtime_games if s.overtime_games else '' }}</td>
+      <td class="num">{{ s.games_officiated }}</td>
+      <td class="num">{{ s.total_penalties }}</td>
+      <td class="num">{{ s.total_penalty_yards }}</td>
+      <td class="num">{{ s.penalties_per_game }}</td>
+      <td class="num">{{ s.total_blown_calls }}</td>
+      <td class="num">{{ s.blown_calls_per_game }}</td>
+      <td class="num">{{ s.total_challenges }}</td>
+      <td class="num">{{ s.total_overturned }}</td>
+      <td class="num">{{ s.home_penalty_pct }}%</td>
+      <td class="num">{{ s.playoff_games if s.playoff_games else '' }}</td>
+      <td class="num">{{ s.overtime_games if s.overtime_games else '' }}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
+{% set total_phantom = ref.career_seasons|sum(attribute='total_phantom_flags') if ref.career_seasons else 0 %}
+{% set total_swallowed = ref.career_seasons|sum(attribute='total_swallowed_whistles') if ref.career_seasons else 0 %}
+{% set total_spot = ref.career_seasons|sum(attribute='total_spot_errors') if ref.career_seasons else 0 %}
+{% if total_phantom or total_swallowed or total_spot %}
+<h2>Blown call breakdown</h2>
+<table class="sk-kv">
+  <tbody>
+  <tr><th scope="row">Phantom flags</th><td class="num">{{ total_phantom }}</td></tr>
+  <tr><th scope="row">Swallowed whistles</th><td class="num">{{ total_swallowed }}</td></tr>
+  <tr><th scope="row">Spot errors</th><td class="num">{{ total_spot }}</td></tr>
+  </tbody>
+</table>
+{% endif %}
 </div>
 
-{# ── Right column: Game Log ── #}
 <div>
-<h2>Game Log</h2>
+<h2>Game log</h2>
 {% if ref.game_log %}
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
       <th>Wk</th>
       <th>Matchup</th>
-      <th>Score</th>
-      <th>Pen</th>
-      <th>Pen Yds</th>
-      <th>H/A</th>
-      <th>BC</th>
-      <th>Chal</th>
+      <th class="num">Score</th>
+      <th class="num">Pen</th>
+      <th class="num">Pen yds</th>
+      <th class="num">Home/away</th>
+      <th class="num">BC</th>
+      <th class="num">Chal</th>
       <th>OT</th>
     </tr>
   </thead>
@@ -105,38 +121,23 @@
     {% for g in ref.game_log|reverse %}
     <tr>
       <td>{% if g.is_playoff %}<span class="tag">PO</span>{% else %}{{ g.week }}{% endif %}</td>
-      <td style="font-size:11px">{{ g.away_team[:20] }} @ {{ g.home_team[:20] }}</td>
-      <td>{{ g.away_score|int }}-{{ g.home_score|int }}</td>
-      <td>{{ g.penalties_called }}</td>
-      <td>{{ g.penalty_yards }}</td>
-      <td style="font-size:10px">{{ g.penalties_on_home }}H/{{ g.penalties_on_away }}A</td>
-      <td class="{% if g.blown_calls %}stat-bad{% endif %}">{{ g.blown_calls if g.blown_calls else '' }}</td>
-      <td>{{ g.challenges_attempted if g.challenges_attempted else '' }}</td>
+      <td class="sk-wrap">{{ g.away_team }} at {{ g.home_team }}</td>
+      <td class="num">{{ g.away_score|int }}-{{ g.home_score|int }}</td>
+      <td class="num">{{ g.penalties_called }}</td>
+      <td class="num">{{ g.penalty_yards }}</td>
+      <td class="num">{{ g.penalties_on_home }}H/{{ g.penalties_on_away }}A</td>
+      <td class="num {% if g.blown_calls %}stat-bad{% endif %}">{{ g.blown_calls if g.blown_calls else '' }}</td>
+      <td class="num">{{ g.challenges_attempted if g.challenges_attempted else '' }}</td>
       <td>{% if g.is_overtime %}<span class="tag">OT</span>{% endif %}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
-<p style="color:var(--fg-dim)">No games officiated yet.</p>
+<p class="empty">No games officiated yet.</p>
 {% endif %}
-
-{# ── Blown Call Breakdown ── #}
-{% set total_phantom = ref.career_seasons|sum(attribute='total_phantom_flags') if ref.career_seasons else 0 %}
-{% set total_swallowed = ref.career_seasons|sum(attribute='total_swallowed_whistles') if ref.career_seasons else 0 %}
-{% set total_spot = ref.career_seasons|sum(attribute='total_spot_errors') if ref.career_seasons else 0 %}
-{% if total_phantom or total_swallowed or total_spot %}
-<h2>Blown Call Breakdown</h2>
-<table>
-  <tbody>
-  <tr><td style="color:var(--fg-dim);width:160px">Phantom Flags</td><td>{{ total_phantom }}</td></tr>
-  <tr><td style="color:var(--fg-dim)">Swallowed Whistles</td><td>{{ total_swallowed }}</td></tr>
-  <tr><td style="color:var(--fg-dim)">Spot Errors</td><td>{{ total_spot }}</td></tr>
-  </tbody>
-</table>
-{% endif %}
-
 </div>
 </div>
-
+</div>
 {% endblock %}

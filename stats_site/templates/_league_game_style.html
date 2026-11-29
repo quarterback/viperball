@@ -1,0 +1,59 @@
+{# Box score pages for the pro and international leagues: the college game
+   page's dark score band, plain section heads and quiet comparison tables.
+   The class names the base "Copy box score" script reads are kept. #}
+<style>
+.gm-crumbline { margin: 8px 0 18px; }
+.box-score-header { --away: #3a4250; --home: #3a4250; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 20px; align-items: center; padding: 22px 28px 26px; margin: 8px 0 12px; border: 0; border-radius: var(--card-radius); color: #fff; background: linear-gradient(100deg, var(--away) 0%, #16181d 42%, #16181d 58%, var(--home) 100%); }
+.box-score-header .box-team { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; text-align: left; }
+.box-score-header .box-team.home { flex-direction: row-reverse; }
+.box-score-header .box-team > div:first-child { min-width: 0; }
+.box-score-header .name { font-size: 24px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box-score-header .name a { color: #fff; text-decoration: none; }
+.box-score-header .name a:hover { text-decoration: underline; }
+.box-score-header .record { font-size: 14px; color: #c3c8d0; }
+.box-score-header .box-team.home > div:first-child { text-align: right; }
+.box-score-header .box-score-final { font-family: var(--font-pixel); font-weight: 400; font-size: 64px; line-height: 1; color: #fff; text-shadow: 3px 3px 0 rgba(0,0,0,.35); }
+.box-score-header .box-score-final.score-loss { opacity: .6; }
+.box-score-header .box-score-vs { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; color: #d4d8de; font-size: 14px; text-align: center; }
+.box-score-header .box-score-vs > div:first-child { font-family: var(--font-pixel); font-size: 16px; background: #fff; color: #16181d; border-radius: 999px; padding: 6px 12px; }
+.gm-copy { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+.gm-copy .copy-boxscore-btn { font-size: 14px !important; min-height: 36px; }
+.container.wide > h2 { margin: 48px 0 14px; }
+.container.wide > h3, .gm-skip h3 { margin: 28px 0 10px; }
+.gm-skip h2 { margin: 48px 0 14px; }
+.gm-ratings { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 28px; margin: 0 0 20px; }
+.gm-ratings .metric { border: 0; background: transparent; padding: 0; display: flex; flex-direction: column-reverse; gap: 4px; }
+.gm-ratings .metric .label { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--fg-dim); }
+.gm-ratings .metric .value { font-family: var(--font-pixel); font-weight: 400; font-size: 26px; line-height: 1.1; color: var(--fg-bright); }
+.gm-ratings .metric .value .stat-elite { color: var(--accent); }
+.lg-table.gm-cmp { max-width: 820px; }
+.lg-table.gm-cmp td:nth-child(2) { text-align: center; color: var(--fg-mid); }
+.lg-table.gm-cmp th:nth-child(2) { text-align: center; }
+.lg-table.gm-cmp td.gm-indent { text-align: center; }
+.gm-sep { color: var(--fg-dim); }
+.gm-sub { color: var(--fg-dim); font-size: 13px; }
+.gm-indent { padding-left: 28px !important; color: var(--fg-dim); }
+.gm-small { font-size: 14px; }
+.lg-table tr.gm-group td { padding-top: 22px; font-size: 17px; font-weight: 600; color: var(--fg-bright); border-bottom: 2px solid var(--fg-bright); position: static; }
+.lg-table td.gm-desc { white-space: normal; min-width: 280px; max-width: 520px; }
+.lg-table tr.gm-score td { background: rgba(199,68,0,.07); }
+.lg-table tr.gm-score td.gm-desc { font-weight: 700; color: var(--fg-bright); }
+.lg-table tr.gm-to td.gm-desc { color: var(--red); }
+.lg-table tr.gm-pen td.gm-desc { color: var(--fg-dim); }
+.gm-chip-score { background: #fff4ec; color: #7a2900; font-weight: 700; }
+.gm-chip-to { color: var(--red); font-weight: 700; }
+.gm-mod { margin: 12px 0; }
+.gm-analysis { white-space: pre-wrap; }
+.gm-weather { margin: 0 0 12px; }
+.lg-sorts a[href="#"] { cursor: pointer; }
+@media (max-width: 768px) {
+  .box-score-header { padding: 14px 16px 18px; gap: 10px; }
+  .box-score-header .box-score-final { font-size: 40px; }
+  .box-score-header .name { font-size: 17px; white-space: normal; }
+  .box-score-header .box-team, .box-score-header .box-team.home { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .box-score-header .box-team.home { flex-direction: column-reverse; align-items: flex-end; }
+  .box-score-header .box-score-vs { font-size: 12px; max-width: 96px; line-height: 1.3; }
+  .gm-ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gm-ratings .metric .value { font-size: 17px; }
+}
+</style>

@@ -1,5 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Compare — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Compare · {{ season_name }} · Viperball Stats{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+<style>
+.cp-form { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin: 0 0 32px; }
+.cp-form .vb-field { flex: 1 1 280px; max-width: 420px; }
+.cp-head { text-align: center; margin: 0 0 6px; }
+.cp-sub { text-align: center; margin: 0 0 20px; font-size: 16px; color: var(--fg-dim); }
+.cp-sub a { color: var(--fg-mid); }
+.compare-table { width: 100%; max-width: 760px; margin: 0 auto 28px; border-collapse: collapse; }
+.sk .compare-table th, .sk .compare-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); }
+.sk .compare-table thead th { border-bottom: 2px solid var(--fg-bright); font-size: 15px; }
+.compare-table .stat-label { text-align: center; color: var(--fg-dim); font-size: 15px; min-width: 130px; }
+.compare-table .val-a { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 17px; min-width: 90px; }
+.compare-table .val-b { text-align: left; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 17px; min-width: 90px; }
+.compare-table .winner { color: var(--green); font-weight: 700; }
+.compare-table .loser { color: #8a9099; }
+.sk .compare-table th.compare-header { font-size: 17px; color: var(--fg-bright); }
+.compare-table th.compare-header:first-child { text-align: right; }
+.compare-table th.compare-header:last-child { text-align: left; }
+.compare-header a { color: var(--fg-bright); text-decoration: none; }
+.compare-header a:hover { text-decoration: underline; }
+.cp-h3 { text-align: center; }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -13,90 +39,41 @@
   <div class="subtitle">{{ season_name }}</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-  <a href="/stats/college/{{ session_id }}/compare" class="active">Compare</a>
-</div>
+{{ kit.tabs(session_id, 'compare') }}
 
-{# ── Mode selector ── #}
-<div style="margin-bottom:12px;display:flex;gap:8px;">
-  <a href="/stats/college/{{ session_id }}/compare?type=player"
-     style="padding:4px 12px;font-size:11px;font-family:var(--font-mono);text-decoration:none;
-            border:1px solid var(--border);
-            {% if compare_type == 'player' %}background:var(--accent);color:#000;font-weight:bold;{% else %}background:var(--bg-card);color:var(--fg-dim);{% endif %}">
-    Player vs Player
-  </a>
-  <a href="/stats/college/{{ session_id }}/compare?type=team"
-     style="padding:4px 12px;font-size:11px;font-family:var(--font-mono);text-decoration:none;
-            border:1px solid var(--border);
-            {% if compare_type == 'team' %}background:var(--accent);color:#000;font-weight:bold;{% else %}background:var(--bg-card);color:var(--fg-dim);{% endif %}">
-    Team vs Team
-  </a>
-</div>
+<div class="sk">
 
-{# ── Selection form ── #}
-<form id="compare-form" method="get" action="/stats/college/{{ session_id }}/compare" style="margin-bottom:16px;">
+{{ kit.pills('Compare', [
+  ('/stats/college/' ~ session_id ~ '/compare?type=player', 'Player against player', compare_type == 'player'),
+  ('/stats/college/' ~ session_id ~ '/compare?type=team', 'Team against team', compare_type == 'team'),
+], 'What to compare') }}
+
+<form id="compare-form" class="cp-form" method="get" action="/stats/college/{{ session_id }}/compare">
   <input type="hidden" name="type" value="{{ compare_type }}">
-
   {% if compare_type == 'player' %}
-  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-    <label style="font-size:11px;color:var(--fg-dim);">Player A:</label>
-    <select name="a" id="sel-a" style="background:var(--bg-card);color:var(--fg);border:1px solid var(--border);padding:4px 8px;font-size:12px;font-family:var(--font-mono);max-width:280px;">
-      <option value="">-- Select --</option>
+  {% for key, label, cur in [('a', 'Player A', a), ('b', 'Player B', b)] %}
+  <label class="vb-field"><span>{{ label }}</span>
+    <select name="{{ key }}" id="sel-{{ key }}">
+      <option value="">Pick a player</option>
       {% for p in all_players|sort(attribute='overall', reverse=true) %}
-      <option value="{{ p.name }}" {% if p.name == a %}selected{% endif %}>{{ p.name }} ({{ p.team }}, {{ p.position }}, {{ p.overall }} OVR)</option>
+      <option value="{{ p.name }}" {% if p.name == cur %}selected{% endif %}>{{ p.name }} ({{ p.team }}, {{ p.position }}, {{ p.overall }} OVR)</option>
       {% endfor %}
     </select>
-
-    <label style="font-size:11px;color:var(--fg-dim);">Player B:</label>
-    <select name="b" id="sel-b" style="background:var(--bg-card);color:var(--fg);border:1px solid var(--border);padding:4px 8px;font-size:12px;font-family:var(--font-mono);max-width:280px;">
-      <option value="">-- Select --</option>
-      {% for p in all_players|sort(attribute='overall', reverse=true) %}
-      <option value="{{ p.name }}" {% if p.name == b %}selected{% endif %}>{{ p.name }} ({{ p.team }}, {{ p.position }}, {{ p.overall }} OVR)</option>
-      {% endfor %}
-    </select>
-
-    <button type="submit" style="background:var(--accent);color:#000;border:none;padding:4px 12px;font-size:11px;cursor:pointer;font-family:var(--font-mono);">Compare</button>
-  </div>
-
+  </label>
+  {% endfor %}
   {% else %}
-  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-    <label style="font-size:11px;color:var(--fg-dim);">Team A:</label>
-    <select name="a" id="sel-a" style="background:var(--bg-card);color:var(--fg);border:1px solid var(--border);padding:4px 8px;font-size:12px;font-family:var(--font-mono);">
-      <option value="">-- Select --</option>
+  {% for key, label, cur in [('a', 'Team A', a), ('b', 'Team B', b)] %}
+  <label class="vb-field"><span>{{ label }}</span>
+    <select name="{{ key }}" id="sel-{{ key }}">
+      <option value="">Pick a team</option>
       {% for t in all_teams %}
-      <option value="{{ t }}" {% if t == a %}selected{% endif %}>{{ t }}</option>
+      <option value="{{ t }}" {% if t == cur %}selected{% endif %}>{{ t }}</option>
       {% endfor %}
     </select>
-
-    <label style="font-size:11px;color:var(--fg-dim);">Team B:</label>
-    <select name="b" id="sel-b" style="background:var(--bg-card);color:var(--fg);border:1px solid var(--border);padding:4px 8px;font-size:12px;font-family:var(--font-mono);">
-      <option value="">-- Select --</option>
-      {% for t in all_teams %}
-      <option value="{{ t }}" {% if t == b %}selected{% endif %}>{{ t }}</option>
-      {% endfor %}
-    </select>
-
-    <button type="submit" style="background:var(--accent);color:#000;border:none;padding:4px 12px;font-size:11px;cursor:pointer;font-family:var(--font-mono);">Compare</button>
-  </div>
+  </label>
+  {% endfor %}
   {% endif %}
+  <button class="vb-btn vb-btn-ink" type="submit">Compare</button>
 </form>
 
 <script>
@@ -112,33 +89,21 @@
 {# ── Comparison results ── #}
 {% if comparison %}
 
-<style>
-.compare-table { width:100%; border-collapse:collapse; font-size:12px; }
-.compare-table th, .compare-table td { padding:5px 10px; border-bottom:1px solid var(--border); }
-.compare-table th { background:var(--bg-alt); font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:var(--fg-dim); }
-.compare-table .stat-label { text-align:center; color:var(--fg-dim); font-size:11px; min-width:120px; }
-.compare-table .val-a { text-align:right; font-variant-numeric:tabular-nums; min-width:80px; }
-.compare-table .val-b { text-align:left; font-variant-numeric:tabular-nums; min-width:80px; }
-.compare-table .winner { color:var(--green); font-weight:bold; }
-.compare-table .loser { color:var(--red); }
-.compare-header { text-align:center; font-weight:bold; font-size:13px; }
-.compare-header a { color:var(--fg-bright); }
-</style>
 
 {% if comparison.type == 'player' %}
 {# ── Player comparison ── #}
 {% set pa = comparison.a %}
 {% set pb = comparison.b %}
 
-<h2 style="text-align:center;margin-bottom:4px;">{{ pa.name }} vs {{ pb.name }}</h2>
-<div style="text-align:center;font-size:11px;color:var(--fg-dim);margin-bottom:12px;">
+<h2 class="cp-head">{{ pa.name }} and {{ pb.name }}</h2>
+<div class="cp-sub">
   <a href="/stats/college/{{ session_id }}/player/{{ pa.team }}/{{ pa.name }}">{{ pa.team }}</a>
-  &nbsp;vs&nbsp;
+  &nbsp;against&nbsp;
   <a href="/stats/college/{{ session_id }}/player/{{ pb.team }}/{{ pb.name }}">{{ pb.team }}</a>
 </div>
 
 {# Bio comparison #}
-<table class="compare-table" style="margin-bottom:16px;">
+<table class="compare-table no-sort">
   <thead>
     <tr>
       <th class="compare-header"><a href="/stats/college/{{ session_id }}/player/{{ pa.team }}/{{ pa.name }}">{{ pa.name }}</a></th>
@@ -159,7 +124,7 @@
       ('Power', pa.player.power, pb.player.power, true),
       ('Awareness', pa.player.awareness, pb.player.awareness, true),
       ('Hands', pa.player.hands, pb.player.hands, true),
-      ('Lateral Skill', pa.player.lateral_skill, pb.player.lateral_skill, true),
+      ('Lateral skill', pa.player.lateral_skill, pb.player.lateral_skill, true),
     ] %}
     {% for label, va, vb, is_numeric in bio_rows %}
     <tr>
@@ -172,8 +137,8 @@
 </table>
 
 {# Season stats comparison #}
-<h3 style="margin-top:16px;">Season Stats</h3>
-<table class="compare-table">
+<h3 class="cp-h3">Season stats</h3>
+<table class="compare-table no-sort">
   <thead>
     <tr>
       <th class="compare-header">{{ pa.name }}</th>
@@ -184,44 +149,44 @@
   <tbody>
     {% set sa = pa.stats %}
     {% set sb = pb.stats %}
-    {# higher-is-better stats #}
+    {# Stats where higher is better #}
     {% set stat_rows = [
       ('Games', 'games', true),
       ('Touches', 'touches', true),
-      ('Total Yards', 'yards', true),
+      ('Total yards', 'yards', true),
       ('Yards/Touch', 'yards_per_touch', true),
-      ('Rushing Yards', 'rushing_yards', true),
-      ('Rush Carries', 'rush_carries', true),
+      ('Rushing yards', 'rushing_yards', true),
+      ('Rush carries', 'rush_carries', true),
       ('Rushing TDs', 'rushing_tds', true),
-      ('Lateral Yards', 'lateral_yards', true),
-      ('Lateral Receptions', 'lateral_receptions', true),
-      ('Lateral Assists', 'lateral_assists', true),
+      ('Lateral yards', 'lateral_yards', true),
+      ('Lateral receptions', 'lateral_receptions', true),
+      ('Lateral assists', 'lateral_assists', true),
       ('Lateral TDs', 'lateral_tds', true),
       ('TDs', 'tds', true),
-      ('Kick Att', 'kick_att', true),
-      ('Kick Made', 'kick_made', true),
+      ('Kick att', 'kick_att', true),
+      ('Kick made', 'kick_made', true),
       ('Kick %', 'kick_pct', true),
-      ('KP Thrown', 'kick_passes_thrown', true),
-      ('KP Completed', 'kick_passes_completed', true),
+      ('KP thrown', 'kick_passes_thrown', true),
+      ('KP completed', 'kick_passes_completed', true),
       ('KP %', 'kp_pct', true),
-      ('KP Yards', 'kick_pass_yards', true),
+      ('KP yards', 'kick_pass_yards', true),
       ('KP TDs', 'kick_pass_tds', true),
       ('Tackles', 'tackles', true),
       ('TFL', 'tfl', true),
       ('Sacks', 'sacks', true),
       ('Hurries', 'hurries', true),
-      ('Kick Return Yards', 'kick_return_yards', true),
-      ('Punt Return Yards', 'punt_return_yards', true),
-      ('Total Return Yards', 'total_return_yards', true),
+      ('Kick return yards', 'kick_return_yards', true),
+      ('Punt return yards', 'punt_return_yards', true),
+      ('Total return yards', 'total_return_yards', true),
       ('Blocks', 'blocks', true),
       ('Pancakes', 'pancakes', true),
       ('WPA', 'wpa', true),
     ] %}
-    {# lower-is-better stats #}
+    {# Stats where lower is better #}
     {% set bad_stats = [
       ('Fumbles', 'fumbles', false),
       ('Muffs', 'muffs', false),
-      ('KP INTs Thrown', 'kick_pass_interceptions_thrown', false),
+      ('KP INTs thrown', 'kick_pass_interceptions_thrown', false),
     ] %}
     {% for label, key, higher_better in stat_rows + bad_stats %}
     {% set va = sa.get(key, 0) %}
@@ -240,15 +205,15 @@
 {% set ta = comparison.a %}
 {% set tb = comparison.b %}
 
-<h2 style="text-align:center;margin-bottom:4px;">{{ ta.name }} vs {{ tb.name }}</h2>
-<div style="text-align:center;font-size:11px;color:var(--fg-dim);margin-bottom:12px;">
+<h2 class="cp-head">{{ ta.name }} and {{ tb.name }}</h2>
+<div class="cp-sub">
   <a href="/stats/college/{{ session_id }}/team/{{ ta.name }}">{{ ta.name }}</a>
-  &nbsp;vs&nbsp;
+  &nbsp;against&nbsp;
   <a href="/stats/college/{{ session_id }}/team/{{ tb.name }}">{{ tb.name }}</a>
 </div>
 
 {% if ta.record and tb.record %}
-<table class="compare-table">
+<table class="compare-table no-sort">
   <thead>
     <tr>
       <th class="compare-header"><a href="/stats/college/{{ session_id }}/team/{{ ta.name }}">{{ ta.name }}</a></th>
@@ -263,9 +228,9 @@
       ('Wins', 'wins', true),
       ('Losses', 'losses', false),
       ('Conference', 'conference', false),
-      ('Points For', 'points_for', true),
-      ('Points Against', 'points_against', false),
-      ('Point Diff', 'point_differential', true),
+      ('Points for', 'points_for', true),
+      ('Points against', 'points_against', false),
+      ('Point diff', 'point_differential', true),
       ('Streak', 'streak', false),
     ] %}
     {% for label, key, higher_better in team_rows %}
@@ -302,11 +267,12 @@
 {% elif a and b %}
 <div class="empty">
   {% if compare_type == 'player' %}
-    One or both players not found. Make sure both names are exact matches.
+    One or both players were not found. Pick both from the lists.
   {% else %}
-    One or both teams not found. Make sure both names are exact matches.
+    One or both teams were not found. Pick both from the lists.
   {% endif %}
 </div>
 {% endif %}
 
+</div>
 {% endblock %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}International (FIV) — Viperball Stats{% endblock %}
+{% block title %}International viperball · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -8,122 +9,110 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>FIV — INTERNATIONAL VIPERBALL</h1>
-  {% set ph = fiv_data.get('phase') if fiv_data else None %}
-  {% set steps = {
-    'roster_generation': ('/api/fiv/continental/sim-all', 'Sim the continental championships'),
-    'continental': ('/api/fiv/playoff/sim-all', 'Sim the qualifying playoff'),
-    'playoff': ('/api/fiv/worldcup/draw', 'Draw the World Cup groups'),
-    'wc_draw': ('/api/fiv/worldcup/sim-stage', 'Sim the World Cup group stage'),
-    'wc_groups': ('/api/fiv/worldcup/sim-stage', 'Sim the World Cup knockouts'),
-  } %}
-  <div class="run-bar">
-    {% if ph in steps %}
-    <form class="inline-form" method="post" action="/stats/do">
-      <input type="hidden" name="_path" value="{{ steps[ph][0] }}">
-      <input type="hidden" name="_back" value="/stats/international/">
-      <button class="btn-run" type="submit">{{ icon("globe") }}{{ steps[ph][1] }}</button>
-    </form>
-    {% endif %}
-    {% if ph == 'completed' %}
-    <form class="inline-form" method="post" action="/stats/do">
-      <input type="hidden" name="_path" value="/archives/fiv">
-      <input type="hidden" name="_back" value="/stats/international/">
-      <input type="hidden" name="_next" value="/stats/archives/{archive_key}/">
-      <button class="btn-small" type="submit">{{ icon("box") }}Archive this cycle</button>
-    </form>
-    {% endif %}
-    <details class="inline-form">
-      <summary class="{{ 'btn-run' if not ph or ph == 'completed' else 'btn-small' }}">New cycle</summary>
-      <form method="post" action="/stats/do" style="margin-top:8px"
-            {% if ph and ph != 'completed' %}onsubmit="return confirm('Replace the cycle in progress?')"{% endif %}>
-        <input type="hidden" name="_path" value="/api/fiv/cycle/new">
+{% set ph = fiv_data.get('phase') if fiv_data else None %}
+{% set teams = fiv_data.get('national_teams', {}) if fiv_data else {} %}
+{% macro nation(code) %}{% set t = teams.get(code) %}{{ (t.get('nation', {}).get('name') if t is mapping else none) or code }}{% endmacro %}
+{% set steps = {
+  'roster_generation': ('/api/fiv/continental/sim-all', 'Simulate the continental championships'),
+  'continental': ('/api/fiv/playoff/sim-all', 'Simulate the qualifying playoff'),
+  'playoff': ('/api/fiv/worldcup/draw', 'Draw the World Cup groups'),
+  'wc_draw': ('/api/fiv/worldcup/sim-stage', 'Simulate the World Cup group stage'),
+  'wc_groups': ('/api/fiv/worldcup/sim-stage', 'Simulate the World Cup knockouts'),
+} %}
+<div class="vb-page">
+<div class="page-header lg-ph">
+  <div class="lg-head">
+    <div>
+      <h1>International</h1>
+      <p class="subtitle">The FIV cycle: continental championships, a qualifying playoff and the World Cup.</p>
+    </div>
+    <div class="lg-actions">
+      {% if ph in steps %}
+      <form method="post" action="/stats/do">
+        <input type="hidden" name="_path" value="{{ steps[ph][0] }}">
         <input type="hidden" name="_back" value="/stats/international/">
-        <input type="hidden" name="_ok" value="New cycle started">
-        <select name="host_nation:str" aria-label="Host nation"><option value="">Random host</option>{% for code, name in nations %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select>
-        <input type="number" name="seed:int" placeholder="Seed (optional)" style="width:140px">
-        <button class="btn-small" type="submit">Start</button>
+        <button class="vb-btn vb-btn-primary" type="submit">{{ steps[ph][1] }}</button>
       </form>
-    </details>
+      {% endif %}
+      {% if ph == 'completed' %}
+      <form method="post" action="/stats/do">
+        <input type="hidden" name="_path" value="/archives/fiv">
+        <input type="hidden" name="_back" value="/stats/international/">
+        <input type="hidden" name="_next" value="/stats/archives/{archive_key}/">
+        <button class="vb-btn" type="submit">Archive this cycle</button>
+      </form>
+      {% endif %}
+      {% if fiv_data %}
+      <details>
+        <summary class="vb-btn{{ ' vb-btn-primary' if ph == 'completed' }}">New cycle</summary>
+        <div class="lg-pop">{% include "international/_new_cycle.html" %}</div>
+      </details>
+      {% endif %}
+    </div>
   </div>
 </div>
 
 {% if fiv_data %}
-<div class="grid-4" style="margin-bottom: 16px;">
-  <div class="metric">
-    <div class="label">Cycle</div>
-    <div class="value accent">{{ fiv_data.get('cycle_number', '?') }}</div>
-  </div>
-  <div class="metric">
-    <div class="label">Phase</div>
-    <div class="value" style="font-size:13px">{{ fiv_data.get('phase', '?') | replace('_', ' ') | title }}</div>
-  </div>
-  <div class="metric">
-    <div class="label">Host</div>
-    <div class="value" style="font-size:13px">{{ fiv_data.get('host_nation', '?') }}</div>
-  </div>
-  <div class="metric">
-    <div class="label">Nations</div>
-    <div class="value">{{ fiv_data.get('national_teams', {}) | length }}</div>
-  </div>
-</div>
+<dl class="lg-tiles">
+  <div><dt>Cycle</dt><dd class="accent">{{ fiv_data.get('cycle_number', '?') }}</dd></div>
+  <div><dt>Stage</dt><dd class="lg-word">{{ (ph or '?') | replace('wc_', 'World Cup ') | replace('_', ' ') | capitalize }}</dd></div>
+  <div><dt>Host</dt><dd class="lg-word">{% if fiv_data.get('host_nation') %}<a href="/stats/international/team/{{ fiv_data.host_nation }}">{{ nation(fiv_data.host_nation) }}</a>{% else %}None{% endif %}</dd></div>
+  <div><dt>Nations</dt><dd>{{ teams | length }}</dd></div>
+</dl>
 
-<div class="tabs">
-  <a href="/stats/international/" class="active">Overview</a>
-  <a href="/stats/international/rankings">Rankings</a>
-  <a href="/stats/international/team-stats">Team Stats</a>
-  <a href="/stats/international/worldcup">World Cup</a>
-</div>
+<div>
+{% set active = 'overview' %}{% include "international/_tabs.html" %}
 
-{# ── Confederations ── #}
 {% set confs = fiv_data.get('confederations_data', {}) %}
 {% if confs %}
-<h2>Continental Championships</h2>
-<table>
-  <thead><tr><th>Confederation</th><th>Champion</th><th>Qualifiers</th><th class="num">Matches</th><th>Phase</th><th></th></tr></thead>
-  <tbody>
-  {% for conf_id, cc in confs.items()|sort %}
-  <tr>
-    <td style="font-weight:bold">{{ conf_id | upper }}</td>
-    <td>
-      {% if cc.get('champion') %}
-      <span class="stat-elite"><a href="/stats/international/team/{{ cc.champion }}">{{ cc.champion }}</a></span>
-      {% else %}&mdash;{% endif %}
-    </td>
-    <td>
-      {% if cc.get('qualifiers') %}
-      {% for q in cc.qualifiers %}<a href="/stats/international/team/{{ q }}">{{ q }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
-      {% else %}&mdash;{% endif %}
-    </td>
-    <td class="num">{{ cc.get('all_results', []) | length }}</td>
-    <td>{{ cc.get('phase', '?') | replace('_', ' ') | title }}</td>
-    <td><a href="/stats/international/confederation/{{ conf_id }}">Details</a></td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+<section class="lg-sec" aria-labelledby="cc-h">
+  <h2 id="cc-h">Continental championships</h2>
+  <div class="table-scroll">
+  <table class="lg-table">
+    <thead><tr><th>Confederation</th><th>Champion</th><th>Qualified</th><th class="num">Matches</th><th>Stage</th></tr></thead>
+    <tbody>
+    {% for conf_id, cc in confs.items()|sort %}
+    <tr>
+      <td><a class="vb-name" href="/stats/international/confederation/{{ conf_id }}">{{ conf_id | upper }}</a></td>
+      <td>{% if cc.get('champion') %}<a class="lg-champ" href="/stats/international/team/{{ cc.champion }}">{{ nation(cc.champion) }}</a>{% else %}<span class="lg-dim">Not decided</span>{% endif %}</td>
+      <td class="lg-wrap">{% if cc.get('qualifiers') %}{% for q in cc.qualifiers %}<a href="/stats/international/team/{{ q }}">{{ nation(q) }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="lg-dim">None yet</span>{% endif %}</td>
+      <td class="num">{{ cc.get('all_results', []) | length }}</td>
+      <td>{{ cc.get('phase', '?') | replace('_', ' ') | capitalize }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 {% endif %}
+</div>
 
-{# ── Top Rankings ── #}
 {% if rankings %}
-<h2>FIV World Rankings (Top 20)</h2>
-<table>
-  <thead><tr><th class="num">#</th><th>Nation</th><th class="num">Rating</th></tr></thead>
-  <tbody>
-  {% for rank, code, rating in rankings[:20] %}
-  <tr>
-    <td class="num rank">{{ rank }}</td>
-    <td><a href="/stats/international/team/{{ code }}">{{ code }}</a></td>
-    <td class="num {% if rank <= 5 %}stat-elite{% elif rank <= 15 %}stat-good{% endif %}">{{ "%.1f"|format(rating) }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-<div style="margin-top:4px;font-size:11px;"><a href="/stats/international/rankings">Full rankings</a></div>
+<section class="lg-sec" aria-labelledby="rk-h">
+  <h2 id="rk-h">World rankings, top 20</h2>
+  <div class="table-scroll">
+  <table class="lg-table" style="max-width:640px">
+    <thead><tr><th>Nation</th><th class="num">Rating</th></tr></thead>
+    <tbody>
+    {% for rank, code, rating in rankings[:20] %}
+    <tr>
+      <td><span class="lg-team"><small>{{ rank }}</small><a href="/stats/international/team/{{ code }}">{{ nation(code) }}</a>{% if nation(code) != code %}<span class="vb-meta">{{ code }}</span>{% endif %}</span></td>
+      <td class="num {% if rank <= 5 %}stat-elite{% elif rank <= 15 %}stat-good{% endif %}">{{ "%.1f"|format(rating) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p><a class="vb-btn vb-btn-sm" href="/stats/international/rankings">Full rankings</a></p>
+</section>
 {% endif %}
 
 {% else %}
-<div class="empty">{{ icon("globe", 64, cls="empty-art") }}No cycle yet. Use New cycle above.</div>
+<section class="vb-card lg-empty" aria-labelledby="start-h">
+  <h2 id="start-h" class="vb-h3">No cycle yet</h2>
+  <p class="vb-body">Start a cycle to play the continental championships and the World Cup.</p>
+  {% include "international/_new_cycle.html" %}
+</section>
 {% endif %}
+</div>
 {% endblock %}

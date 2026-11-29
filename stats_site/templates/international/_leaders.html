@@ -1,0 +1,51 @@
+{# Tournament stat leaders by category. Expects leaders (dict or none). #}
+{% set cat_names = {'scoring': 'Scoring', 'rushing': 'Rushing', 'kick_passing': 'Kick passing', 'defensive': 'Defense', 'kicking': 'Kicking'} %}
+{% for cat_name in ['scoring', 'rushing', 'kick_passing', 'defensive', 'kicking'] %}
+{% set cat_data = leaders.get(cat_name, []) %}
+{% if cat_data %}
+<section class="lg-sec" aria-labelledby="ld-{{ cat_name }}">
+  <h2 id="ld-{{ cat_name }}">{{ cat_names[cat_name] }}</h2>
+  <div class="table-scroll">
+  <table class="lg-table lg-norank">
+    <thead>
+      <tr>
+        <th class="num">#</th><th>Player</th><th>Nation</th><th class="num">Games</th>
+        {% if cat_name == 'scoring' %}
+        <th class="num">TD</th><th class="num">Rush TD</th><th class="num">Kick pass TD</th><th class="num">Lateral TD</th>
+        {% elif cat_name == 'rushing' %}
+        <th class="num">Carries</th><th class="num">Yards</th><th class="num">TD</th><th class="num">Longest</th>
+        {% elif cat_name == 'kick_passing' %}
+        <th class="num">Attempts</th><th class="num">Completed</th><th class="num">Yards</th><th class="num">TD</th><th class="num">Int</th>
+        {% elif cat_name == 'defensive' %}
+        <th class="num">Tackles</th><th class="num">TFL</th><th class="num">Sacks</th><th class="num">Int</th>
+        {% elif cat_name == 'kicking' %}
+        <th class="num">Drop kicks made</th><th class="num">Tried</th><th class="num">Place kicks made</th><th class="num">Tried</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in cat_data[:15] %}
+      <tr>
+        <td class="num lg-dim">{{ loop.index }}</td>
+        <td>{% if p.nation %}<a class="vb-name" href="/stats/international/team/{{ p.nation }}/player/{{ p.name }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td>
+        <td>{% if p.nation %}<a href="/stats/international/team/{{ p.nation }}">{{ p.nation }}</a>{% endif %}</td>
+        <td class="num">{{ p.games }}</td>
+        {% if cat_name == 'scoring' %}
+        <td class="num stat-elite">{{ p.total_tds }}</td><td class="num">{{ p.rushing_tds }}</td><td class="num">{{ p.kick_pass_tds }}</td><td class="num">{{ p.lateral_tds }}</td>
+        {% elif cat_name == 'rushing' %}
+        <td class="num">{{ p.rush_carries }}</td><td class="num stat-elite">{{ p.rushing_yards|stat }}</td><td class="num">{{ p.rushing_tds }}</td><td class="num">{{ p.long_rush|stat }}</td>
+        {% elif cat_name == 'kick_passing' %}
+        <td class="num">{{ p.kick_passes_thrown }}</td><td class="num">{{ p.kick_passes_completed }}</td><td class="num stat-elite">{{ p.kick_pass_yards|stat }}</td><td class="num">{{ p.kick_pass_tds }}</td><td class="num">{{ p.kick_pass_interceptions_thrown }}</td>
+        {% elif cat_name == 'defensive' %}
+        <td class="num stat-elite">{{ p.tackles }}</td><td class="num">{{ p.tfl }}</td><td class="num">{{ p.sacks }}</td><td class="num">{{ p.kick_pass_ints }}</td>
+        {% elif cat_name == 'kicking' %}
+        <td class="num">{{ p.drop_kicks_made }}</td><td class="num">{{ p.drop_kicks_attempted }}</td><td class="num">{{ p.place_kicks_made }}</td><td class="num">{{ p.place_kicks_attempted }}</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endfor %}

@@ -1,89 +1,60 @@
 {% extends "base.html" %}
-{% block title %}Playoffs — {{ archive.label }} (Archived){% endblock %}
-
+{% from "_career_kit.html" import kit_css, archive_nav %}
+{% block title %}Playoffs, {{ archive.label }}, archived · Viperball Stats{% endblock %}
+{% block head %}{{ kit_css() }}{% endblock %}
 {% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/archives/">Archives</a><span class="sep">/</span><a href="/stats/archives/{{ archive_key }}/">{{ archive.label }}</a><span class="sep">/</span>Playoffs
-</div></div>
+<div class="breadcrumb"><div class="container wide"><a href="/stats/archives/">Archives</a> / <a href="/stats/archives/{{ archive_key }}/">{{ archive.label }}</a> / Playoffs</div></div>
 {% endblock %}
-
 {% block content %}
 <div class="page-header">
-  <h1>{{ archive.label }} &middot; Playoffs</h1>
-  {% if champion %}
-  <div class="subtitle"><span class="stat-elite">Champion: {{ champion }}</span></div>
-  {% endif %}
+  <h1>{{ archive.label }}</h1>
+  {% if champion %}<p class="subtitle">Champion: <strong class="ck-gold">{{ champion }}</strong></p>{% endif %}
 </div>
+{{ archive_nav(archive_key, 'playoffs') }}
 
-<div class="tabs">
-  <a href="/stats/archives/{{ archive_key }}/">Overview</a>
-  <a href="/stats/archives/{{ archive_key }}/standings">Standings</a>
-  <a href="/stats/archives/{{ archive_key }}/schedule">Schedule</a>
-  <a href="/stats/archives/{{ archive_key }}/polls">Polls</a>
-  <a href="/stats/archives/{{ archive_key }}/playoffs" class="active">Playoffs</a>
-  <a href="/stats/archives/{{ archive_key }}/awards">Awards</a>
-</div>
-
+<div class="vb-page">
 {% if playoff_bracket %}
-<h2>Playoff Bracket</h2>
-<table>
-  <thead>
-    <tr><th>Matchup</th><th class="num">Away Score</th><th class="num">Home Score</th><th>Result</th></tr>
-  </thead>
-  <tbody>
-  {% for g in playoff_bracket %}
-  <tr>
-    <td>
-      <a href="/stats/archives/{{ archive_key }}/team/{{ g.away_team }}">{{ g.away_team }}</a>
-      @ <a href="/stats/archives/{{ archive_key }}/team/{{ g.home_team }}">{{ g.home_team }}</a>
-    </td>
-    <td class="num">{% if g.completed %}{{ g.away_score|int }}{% else %}&mdash;{% endif %}</td>
-    <td class="num">{% if g.completed %}{{ g.home_score|int }}{% else %}&mdash;{% endif %}</td>
-    <td>
-      {% if g.completed %}
-        {% if g.home_score > g.away_score %}
-          <span class="w">{{ g.home_team }}</span> wins
-        {% else %}
-          <span class="w">{{ g.away_team }}</span> wins
-        {% endif %}
-      {% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+<section class="ck-sec" aria-labelledby="br-h">
+  <h2 id="br-h">Playoff bracket</h2>
+  <div class="table-scroll"><table class="vb-table">
+    <thead><tr><th>Matchup</th><th class="num">Away score</th><th class="num">Home score</th><th>Result</th></tr></thead>
+    <tbody>
+    {% for g in playoff_bracket %}
+    <tr class="vb-hover">
+      <td><a href="/stats/archives/{{ archive_key }}/team/{{ g.away_team }}">{{ g.away_team }}</a> at <a href="/stats/archives/{{ archive_key }}/team/{{ g.home_team }}">{{ g.home_team }}</a></td>
+      <td class="num">{% if g.completed %}{{ g.away_score|int }}{% else %}&ndash;{% endif %}</td>
+      <td class="num">{% if g.completed %}{{ g.home_score|int }}{% else %}&ndash;{% endif %}</td>
+      <td>{% if g.completed %}<strong>{{ g.home_team if g.home_score > g.away_score else g.away_team }}</strong> wins{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 {% endif %}
 
 {% if bowl_games %}
-<h2>Bowl Games</h2>
-<table>
-  <thead>
-    <tr><th>Bowl</th><th>Team 1</th><th class="num">Score</th><th>Team 2</th><th class="num">Score</th></tr>
-  </thead>
-  <tbody>
-  {% for bg in bowl_games %}
-  {% set g = bg.game %}
-  <tr>
-    <td>
-      <span class="tag {% if bg.tier == 1 %}tag-playoff{% elif bg.tier == 2 %}tag-conf{% endif %}">{{ bg.name }}</span>
-    </td>
-    <td>
-      <a href="/stats/archives/{{ archive_key }}/team/{{ g.away_team }}">{{ g.away_team }}</a>
-      {% if bg.team_1_record %}<span style="color: var(--fg-dim);"> ({{ bg.team_1_record }})</span>{% endif %}
-    </td>
-    <td class="num">{% if g.completed %}{{ g.away_score|int }}{% else %}&mdash;{% endif %}</td>
-    <td>
-      <a href="/stats/archives/{{ archive_key }}/team/{{ g.home_team }}">{{ g.home_team }}</a>
-      {% if bg.team_2_record %}<span style="color: var(--fg-dim);"> ({{ bg.team_2_record }})</span>{% endif %}
-    </td>
-    <td class="num">{% if g.completed %}{{ g.home_score|int }}{% else %}&mdash;{% endif %}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+<section class="ck-sec" aria-labelledby="bowl-h">
+  <h2 id="bowl-h">Bowl games</h2>
+  <div class="table-scroll"><table class="vb-table">
+    <thead><tr><th>Bowl</th><th>Team 1</th><th class="num">Score</th><th>Team 2</th><th class="num">Score</th></tr></thead>
+    <tbody>
+    {% for bg in bowl_games %}
+    {% set g = bg.game %}
+    <tr class="vb-hover">
+      <td><span class="ck-pill{% if bg.tier == 1 %} hot{% elif bg.tier == 2 %} info{% endif %}">{{ bg.name }}</span></td>
+      <td><a href="/stats/archives/{{ archive_key }}/team/{{ g.away_team }}">{{ g.away_team }}</a>{% if bg.team_1_record %} <span class="ck-dim">({{ bg.team_1_record }})</span>{% endif %}</td>
+      <td class="num">{% if g.completed %}{{ g.away_score|int }}{% else %}&ndash;{% endif %}</td>
+      <td><a href="/stats/archives/{{ archive_key }}/team/{{ g.home_team }}">{{ g.home_team }}</a>{% if bg.team_2_record %} <span class="ck-dim">({{ bg.team_2_record }})</span>{% endif %}</td>
+      <td class="num">{% if g.completed %}{{ g.home_score|int }}{% else %}&ndash;{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 {% endif %}
 
 {% if not playoff_bracket and not bowl_games %}
-<p class="empty">No playoff or bowl data in this archive.</p>
+<p class="ck-note">No playoff or bowl games in this archive.</p>
 {% endif %}
+</div>
 {% endblock %}

@@ -1,5 +1,10 @@
 {% extends "base.html" %}
-{% block title %}{{ profile.full_name }} — Alumni — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}{{ profile.full_name }} · Alumni · Viperball Stats{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -8,55 +13,57 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header" style="display:flex; align-items:flex-start; gap:16px;">
+<div class="page-header sk-person">
   {% if face_src %}
   <div class="player-card-frame">
     <img src="{{ face_src }}" alt="{{ profile.full_name }}" class="player-card-face">
   </div>
   {% endif %}
-  <div style="flex:1; min-width:0;">
-    <h1 style="margin:0">{{ profile.full_name }}</h1>
+  <div>
+    <h1>{{ profile.full_name }}</h1>
     <div class="subtitle">
       <a href="/stats/college/{{ session_id }}/team/{{ profile.college_team }}">{{ profile.college_team }}</a>
-      &middot; <span class="tag tag-pos">{{ profile.position }}</span>
-      &middot; Class of {{ profile.pro_entry_year or '?' }}
-      {% if profile.college_conference %}&middot; {{ profile.college_conference }}{% endif %}
-      {% if profile.national_team %}&middot; <span class="tag">{{ profile.national_team }}</span>{% endif %}
+      <span>{{ profile.position }}</span>
+      <span>Class of {{ profile.pro_entry_year or '?' }}</span>
+      {% if profile.college_conference %}<span>{{ profile.college_conference }}</span>{% endif %}
+      {% if profile.national_team %}<span class="vb-chip">{{ profile.national_team }}</span>{% endif %}
     </div>
   </div>
 </div>
 
-<div class="grid-2">
+<div class="sk">
+<dl class="sk-figs">
+  <div><dt>Games</dt><dd>{{ profile.career_games }}</dd></div>
+  <div><dt>Yards</dt><dd>{{ profile.career_yards }}</dd></div>
+  <div><dt>Touchdowns</dt><dd>{{ profile.career_tds }}</dd></div>
+  <div><dt>Peak overall</dt><dd class="{% if profile.peak_overall >= 90 %}stat-elite{% endif %}">{{ profile.peak_overall }}</dd></div>
+</dl>
+<div class="sk-cols">
 
   {# ── Left column: Bio + Attributes ── #}
   <div>
-    <h2>Player Info</h2>
-    <table>
+    <h2>Player info</h2>
+    <table class="sk-kv">
       <tbody>
-        <tr><td style="color:var(--fg-dim)">Position</td><td>{{ profile.position }}</td></tr>
-        <tr><td style="color:var(--fg-dim)">College Team</td><td>{{ profile.college_team }}</td></tr>
-        <tr><td style="color:var(--fg-dim)">Conference</td><td>{{ profile.college_conference or 'Independent' }}</td></tr>
-        <tr><td style="color:var(--fg-dim)">Graduation Year</td><td>{{ profile.pro_entry_year or 'N/A' }}</td></tr>
-        <tr><td style="color:var(--fg-dim)">Nationality</td><td>{{ profile.nationality or 'Unknown' }}</td></tr>
-        <tr><td style="color:var(--fg-dim)">Hometown</td><td>{{ profile.hometown or 'Unknown' }}</td></tr>
-        <tr><td style="color:var(--fg-dim)">Peak Overall</td><td class="{% if profile.peak_overall >= 90 %}stat-elite{% elif profile.peak_overall >= 80 %}stat-good{% endif %}">{{ profile.peak_overall }}</td></tr>
-        <tr><td style="color:var(--fg-dim)">Status</td><td>{{ profile.career_status|title }}</td></tr>
+        <tr><th scope="row">Position</th><td>{{ profile.position }}</td></tr>
+        <tr><th scope="row">College team</th><td>{{ profile.college_team }}</td></tr>
+        <tr><th scope="row">Conference</th><td>{{ profile.college_conference or 'Independent' }}</td></tr>
+        <tr><th scope="row">Graduation year</th><td>{{ profile.pro_entry_year or 'N/A' }}</td></tr>
+        <tr><th scope="row">Nationality</th><td>{{ profile.nationality or 'Unknown' }}</td></tr>
+        <tr><th scope="row">Hometown</th><td>{{ profile.hometown or 'Unknown' }}</td></tr>
+        <tr><th scope="row">Peak overall</th><td class="{% if profile.peak_overall >= 90 %}stat-elite{% elif profile.peak_overall >= 80 %}stat-good{% endif %}">{{ profile.peak_overall }}</td></tr>
+        <tr><th scope="row">Status</th><td>{{ profile.career_status|title }}</td></tr>
       </tbody>
     </table>
 
     {% if profile.peak_ratings %}
-    <h2>Attributes (at Graduation)</h2>
-    <table>
+    <h2>Attributes at graduation</h2>
+    <table class="sk-kv">
       <tbody>
         {% for attr, val in profile.peak_ratings.items() %}
         <tr>
-          <td style="color:var(--fg-dim)">{{ attr|title }}</td>
-          <td class="num">{{ val }}</td>
-          <td style="width:120px">
-            <div style="background:var(--bg-alt,var(--bg));height:8px;width:100%;position:relative;">
-              <div style="background:{% if val >= 90 %}var(--yellow){% elif val >= 75 %}var(--green){% elif val >= 60 %}var(--accent){% else %}var(--fg-dim){% endif %};height:100%;width:{{ val }}%;"></div>
-            </div>
-          </td>
+          <th scope="row">{{ attr|replace('_', ' ')|capitalize }}</th>
+          <td><div class="vb-meter{% if val < 60 %} low{% endif %}"><b>{{ val }}</b><i><i style="width:{{ val }}%"></i></i></div></td>
         </tr>
         {% endfor %}
       </tbody>
@@ -64,7 +71,7 @@
     {% endif %}
 
     {% if profile.career_awards %}
-    <h2>Career Awards</h2>
+    <h2>Career awards</h2>
     <table>
       <tbody>
         {% for award in profile.career_awards %}
@@ -77,16 +84,11 @@
 
   {# ── Right column: Career Stats ── #}
   <div>
-    <h2>College Career Summary</h2>
-    <div class="grid-4" style="margin-bottom:12px">
-      <div class="metric"><div class="label">Games</div><div class="value">{{ profile.career_games }}</div></div>
-      <div class="metric"><div class="label">Yards</div><div class="value accent">{{ profile.career_yards }}</div></div>
-      <div class="metric"><div class="label">TDs</div><div class="value">{{ profile.career_tds }}</div></div>
-      <div class="metric"><div class="label">Peak OVR</div><div class="value {% if profile.peak_overall >= 90 %}stat-elite{% endif %}">{{ profile.peak_overall }}</div></div>
-    </div>
+    <h2>College career</h2>
 
     {% if profile.college_seasons %}
-    <h3>Season-by-Season</h3>
+    <h3>Season by season</h3>
+    <div class="table-scroll">
     <table>
       <thead>
         <tr>
@@ -117,7 +119,7 @@
         {% endfor %}
       </tbody>
       <tfoot>
-        <tr style="font-weight:bold; border-top:2px solid var(--fg-dim);">
+        <tr>
           <td>Career</td>
           <td></td>
           <td class="num">{{ profile.career_games }}</td>
@@ -130,20 +132,22 @@
         </tr>
       </tfoot>
     </table>
+    </div>
     {% endif %}
 
     {# ── International Career ── #}
     {% if profile.national_team or profile.international_seasons %}
-    <h2>International Career</h2>
-    <div class="grid-4" style="margin-bottom:12px">
-      <div class="metric"><div class="label">Nation</div><div class="value">{{ profile.national_team or '—' }}</div></div>
-      <div class="metric"><div class="label">Caps</div><div class="value accent">{{ profile.international_caps }}</div></div>
-      <div class="metric"><div class="label">Intl Yards</div><div class="value">{{ profile.intl_career_yards }}</div></div>
-      <div class="metric"><div class="label">Intl TDs</div><div class="value">{{ profile.intl_career_tds }}</div></div>
-    </div>
+    <h2>International career</h2>
+    <dl class="sk-figs">
+      <div><dt>Nation</dt><dd class="sk-text">{{ profile.national_team or '—' }}</dd></div>
+      <div><dt>Caps</dt><dd>{{ profile.international_caps }}</dd></div>
+      <div><dt>International yards</dt><dd>{{ profile.intl_career_yards }}</dd></div>
+      <div><dt>International touchdowns</dt><dd>{{ profile.intl_career_tds }}</dd></div>
+    </dl>
 
     {% if profile.international_seasons %}
-    <h3>International Seasons</h3>
+    <h3>International seasons</h3>
+    <div class="table-scroll">
     <table>
       <thead>
         <tr>
@@ -168,17 +172,17 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
     {% endif %}
     {% endif %}
 
     {# ── Pro Career ── #}
     {% if profile.pro_seasons %}
-    <h2>Professional Career</h2>
+    <h2>Professional career</h2>
     {% if profile.pro_teams %}
-    <div style="margin-bottom:8px; font-size:12px; color:var(--fg-dim);">
-      {% for team_str in profile.pro_teams %}{{ team_str }}{% if not loop.last %} &rarr; {% endif %}{% endfor %}
-    </div>
+    <p class="sk-note">{% for team_str in profile.pro_teams %}{{ team_str }}{% if not loop.last %}, then {% endif %}{% endfor %}</p>
     {% endif %}
+    <div class="table-scroll">
     <table>
       <thead>
         <tr>
@@ -207,8 +211,10 @@
         {% endfor %}
       </tbody>
     </table>
+    </div>
     {% endif %}
 
   </div>
+</div>
 </div>
 {% endblock %}

@@ -1,5 +1,16 @@
 {% extends "base.html" %}
-{% block title %}{{ coach.full_name }} — {{ team_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}{{ coach.full_name }} · {{ team_name }} · Viperball Stats{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+<style>
+.ch-meter { max-width: 260px; }
+.sk td .vb-meter > b { width: 30px; }
+.aw-nat { color: var(--accent); font-weight: 700; }
+.aw-season { color: var(--green); font-weight: 700; }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -8,93 +19,104 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header" style="display:flex; align-items:flex-start; gap:16px;">
+<div class="page-header sk-person">
   {% if face_src %}
   <div class="player-card-frame">
     <img src="{{ face_src }}" alt="{{ coach.full_name }}" class="player-card-face">
     <span class="player-card-number">{{ role_label }}</span>
   </div>
   {% endif %}
-  <div style="flex:1; min-width:0;">
-  <h1 style="margin:0">{{ coach.full_name }}</h1>
+  <div>
+  <h1>{{ coach.full_name }}</h1>
   <div class="subtitle">
     <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a>
-    &middot; <span class="tag tag-pos">{{ role_label }}</span>
-    {% if coach.classification_label %}&middot; {{ coach.classification_label }}{% endif %}
-    {% if coach.sub_archetype_label %}&middot; <em>{{ coach.sub_archetype_label }}</em>{% endif %}
-    &middot; Age {{ coach.age }}
-    &middot; {{ season_record }}
+    <span class="vb-chip">{{ role_label }}</span>
+    {% if coach.classification_label %}<span>{{ coach.classification_label }}</span>{% endif %}
+    {% if coach.sub_archetype_label %}<span>{{ coach.sub_archetype_label }}</span>{% endif %}
+    <span>Age {{ coach.age }}</span>
+    <span>{{ season_record }}</span>
   </div>
   </div>
 </div>
 
-<div class="grid-2">
+<div class="sk">
+<h2 class="sk-first">Career record</h2>
+<dl class="sk-figs">
+  <div><dt>Wins</dt><dd>{{ record.wins }}</dd></div>
+  <div><dt>Losses</dt><dd>{{ record.losses }}</dd></div>
+  <div><dt>Win pct</dt><dd class="{% if record.pct >= 0.600 %}stat-elite{% elif record.pct >= 0.500 %}stat-good{% endif %}">{{ '%.3f'|format(record.pct) }}</dd></div>
+  <div><dt>Championships</dt><dd class="{% if coach.championships > 0 %}stat-elite{% endif %}">{{ coach.championships }}</dd></div>
+  <div><dt>Seasons</dt><dd>{{ coach.seasons_coached }}</dd></div>
+  <div><dt>Conference titles</dt><dd class="{% if coach.conference_titles > 0 %}stat-good{% endif %}">{{ coach.conference_titles }}</dd></div>
+  <div><dt>Postseason trips</dt><dd>{{ postseason_apps }}</dd></div>
+  <div><dt>Postseason wins</dt><dd class="{% if postseason_wins > 0 %}stat-good{% endif %}">{{ postseason_wins }}</dd></div>
+</dl>
+<div class="sk-cols">
 
 {# ── Left column: Info + Attributes ── #}
 <div>
 
-<h2>Coach Info</h2>
-<table>
+<h2>Coach info</h2>
+<table class="sk-kv">
   <tbody>
-  <tr><td style="color:var(--fg-dim);width:140px">Role</td><td>{{ role_label }}</td></tr>
-  <tr><td style="color:var(--fg-dim)">Age</td><td>{{ coach.age }}</td></tr>
-  <tr><td style="color:var(--fg-dim)">Classification</td><td>{{ coach.classification_label }}{% if coach.sub_archetype_label %} ({{ coach.sub_archetype_label }}){% endif %}</td></tr>
-  <tr><td style="color:var(--fg-dim)">Composure</td><td>{{ coach.composure_label }}</td></tr>
+  <tr><th scope="row">Role</th><td>{{ role_label }}</td></tr>
+  <tr><th scope="row">Age</th><td>{{ coach.age }}</td></tr>
+  <tr><th scope="row">Classification</th><td>{{ coach.classification_label }}{% if coach.sub_archetype_label %} ({{ coach.sub_archetype_label }}){% endif %}</td></tr>
+  <tr><th scope="row">Composure</th><td>{{ coach.composure_label }}</td></tr>
   {% if coach.hc_affinity and coach.hc_affinity != 'balanced' %}
-  <tr><td style="color:var(--fg-dim)">HC Affinity</td><td>{{ coach.hc_affinity_label }}</td></tr>
+  <tr><th scope="row">HC affinity</th><td>{{ coach.hc_affinity_label }}</td></tr>
   {% endif %}
   {% if coach.alma_mater %}
-  <tr><td style="color:var(--fg-dim)">Alma Mater</td><td>{{ coach.alma_mater }}</td></tr>
+  <tr><th scope="row">Alma mater</th><td>{{ coach.alma_mater }}</td></tr>
   {% endif %}
-  <tr><td style="color:var(--fg-dim)">Overall</td><td class="{% if coach.visible_score >= 80 %}stat-elite{% elif coach.visible_score >= 65 %}stat-good{% endif %}" style="font-weight:bold;font-size:14px">{{ '%.0f'|format(coach.visible_score) }}</td></tr>
+  <tr><th scope="row">Overall</th><td class="sk-strong {% if coach.visible_score >= 80 %}stat-elite{% elif coach.visible_score >= 65 %}stat-good{% endif %}">{{ '%.0f'|format(coach.visible_score) }}</td></tr>
   {% if coach.philosophy %}
-  <tr><td style="color:var(--fg-dim)">Philosophy</td><td>{{ coach.philosophy }}</td></tr>
+  <tr><th scope="row">Philosophy</th><td>{{ coach.philosophy }}</td></tr>
   {% endif %}
   {% if coach.coaching_style %}
-  <tr><td style="color:var(--fg-dim)">Style</td><td>{{ coach.coaching_style }}</td></tr>
+  <tr><th scope="row">Style</th><td>{{ coach.coaching_style }}</td></tr>
   {% endif %}
   {% if coach.personality %}
-  <tr><td style="color:var(--fg-dim)">Personality</td><td>{{ coach.personality }}</td></tr>
+  <tr><th scope="row">Personality</th><td>{{ coach.personality }}</td></tr>
   {% endif %}
   {% if coach.background %}
-  <tr><td style="color:var(--fg-dim)">Background</td><td style="font-size:11px">{{ coach.background }}</td></tr>
+  <tr><th scope="row">Background</th><td>{{ coach.background }}</td></tr>
   {% endif %}
   </tbody>
 </table>
 
-<h2>Career &amp; Authority</h2>
-<table><tbody>
-<tr><td>Market reputation</td><td>{{ career_reputation }} / 100</td></tr>
-<tr><td>Actual play calling</td><td>{{ calling_roles|join(", ") if calling_roles else "Delegated / not calling plays" }}</td></tr>
+<h2>Career and authority</h2>
+<table class="sk-kv"><tbody>
+<tr><th scope="row">Market reputation</th><td>{{ career_reputation }} / 100</td></tr>
+<tr><th scope="row">Actual play calling</th><td>{{ calling_roles|join(", ") if calling_roles else "Delegated, not calling plays" }}</td></tr>
 {% if role != "head_coach" %}
-<tr><td>HC readiness</td><td>{{ coach.hc_meter }} / 100</td></tr>
-<tr><td>Seeking head jobs</td><td>{{ "Yes" if seeking_hc else "No" }}</td></tr>
-{% if former_hc %}<tr><td>Previous head coach</td><td>Yes; {{ "requires play-calling authority" if requires_calls else "specialist" }}</td></tr>{% endif %}
+<tr><th scope="row">HC readiness</th><td>{{ coach.hc_meter }} / 100</td></tr>
+<tr><th scope="row">Seeking head jobs</th><td>{{ "Yes" if seeking_hc else "No" }}</td></tr>
+{% if former_hc %}<tr><th scope="row">Previous head coach</th><td>Yes; {{ "requires play-calling authority" if requires_calls else "specialist" }}</td></tr>{% endif %}
 {% endif %}
 {% set path = coach.career_development.get('career_path',{}) %}
 {% if path %}
-<tr><td>Career preference</td><td>{{ path.get('intent','')|replace('_',' ')|title }}{% if path.get('secondary') %} · secondary {{ path.get('secondary')|upper }}{% endif %}</td></tr>
-{% if role.startswith('pos_') %}<tr><td>Advancement preference</td><td>{{ path.get('position_advancement','teaching')|title }}</td></tr>{% endif %}
+<tr><th scope="row">Career preference</th><td>{{ path.get('intent','')|replace('_',' ')|title }}{% if path.get('secondary') %} · secondary {{ path.get('secondary')|upper }}{% endif %}</td></tr>
+{% if role.startswith('pos_') %}<tr><th scope="row">Advancement preference</th><td>{{ path.get('position_advancement','teaching')|title }}</td></tr>{% endif %}
 {% endif %}
 {% for key,label in [("head_coach","Head coach"),("oc","Offensive coordinator"),("dc","Defensive coordinator"),("stc","Special teams coordinator"),("pos_zb","Zerobacks"),("pos_backs","Backs & Vipers"),("pos_ol","Offensive line"),("pos_dl","Defensive line"),("pos_coverage","Keepers & coverage"),("pos_kicks","Kicking & returns")] %}
 {% if not key.startswith('pos_') or role_years.get(key,0) or role==key %}
-<tr><td>Recorded years — {{ label }}</td><td>{{ role_years.get(key,0) }}</td></tr>
+<tr><th scope="row">Recorded years, {{ label|lower }}</th><td>{{ role_years.get(key,0) }}</td></tr>
 {% endif %}
 {% endfor %}
 </tbody></table>
-<p style="font-size:11px;color:var(--fg-dim)">Recorded role years count observed career seasons; older aggregate records may not specify a role. Reputation measures market standing, not coaching skill.</p>
+<p class="sk-note">Recorded role years count observed career seasons. Older combined records may not name a role. Reputation measures market standing, not coaching skill.</p>
 {% if management_profile %}
 <h2>Program Leadership</h2>
-<table><tbody>
+<table class="sk-kv"><tbody>
 {% for key,label in [("delegation","Delegation"),("development","Player development"),("recruiting","Recruiting"),("continuity","Continuity"),("staff_management","Staff management"),("game_management","Game management")] %}
-{% if key in management_profile %}<tr><td>{{ label }}</td><td class="num">{{ (100*management_profile[key])|round|int }}</td></tr>{% endif %}
+{% if key in management_profile %}<tr><th scope="row">{{ label }}</th><td class="num">{{ (100*management_profile[key])|round|int }}</td></tr>{% endif %}
 {% endfor %}
 </tbody></table>
 {% endif %}
 
 <h2>Attributes</h2>
-<table>
-  <thead><tr><th>Attribute</th><th class="num">Rating</th><th>Bar</th></tr></thead>
+<table class="sk-kv no-sort">
   <tbody>
   {% set attrs = [
     ('Leadership', coach.leadership), ('Composure', coach.composure),
@@ -103,47 +125,36 @@
   ] %}
   {% for name, val in attrs %}
   <tr>
-    <td>{{ name }}</td>
-    <td class="num {% if val >= 85 %}stat-elite{% elif val >= 70 %}stat-good{% elif val < 50 %}stat-bad{% endif %}">{{ val }}</td>
-    <td>
-      <div style="background:var(--border);height:8px;width:100px;display:inline-block;vertical-align:middle">
-        <div style="background:{% if val >= 85 %}var(--yellow){% elif val >= 70 %}var(--green){% elif val < 50 %}var(--red){% else %}var(--fg-dim){% endif %};height:100%;width:{{ val }}%"></div>
-      </div>
-    </td>
+    <th scope="row">{{ name }}</th>
+    <td><div class="vb-meter ch-meter{% if val < 50 %} low{% endif %}"><b>{{ val }}</b><i><i style="width:{{ val }}%"></i></i></div></td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
 
-{% if punt_philosophy %}<p class="hint">Punting: {{ punt_philosophy }}.</p>{% endif %}
+{% if punt_philosophy %}<p class="sk-note">Punting: {{ punt_philosophy }}.</p>{% endif %}
 
 {# Personality Sliders #}
 {% if sliders %}
 <h2>Tendencies</h2>
-<table>
-  <thead><tr><th>Trait</th><th class="num">Value</th><th>Bar</th></tr></thead>
+<table class="sk-kv no-sort">
   <tbody>
   {% set slider_labels = {
-    'aggression': 'Aggression', 'risk_tolerance': 'Risk Tolerance',
-    'chaos_appetite': 'Chaos Appetite', 'tempo_preference': 'Tempo Preference',
+    'aggression': 'Aggression', 'risk_tolerance': 'Risk tolerance',
+    'chaos_appetite': 'Chaos appetite', 'tempo_preference': 'Tempo preference',
     'composure_tendency': 'Composure', 'adaptability': 'Adaptability',
-    'stubbornness': 'Stubbornness', 'player_trust': 'Player Trust',
-    'variance_tolerance': 'Variance Tolerance',
-    'touchdown_finish': 'Touchdown Finish', 'late_down_aggression': 'Late Down Aggression',
-    'run_lean': 'Run Lean', 'kick_pass_lean': 'Kick Pass Lean', 'lateral_lean': 'Lateral Lean',
-    'turnover_caution': 'Turnover Caution',
+    'stubbornness': 'Stubbornness', 'player_trust': 'Player trust',
+    'variance_tolerance': 'Variance tolerance',
+    'touchdown_finish': 'Touchdown finish', 'late_down_aggression': 'Late down aggression',
+    'run_lean': 'Run lean', 'kick_pass_lean': 'Kick pass lean', 'lateral_lean': 'Lateral lean',
+    'turnover_caution': 'Turnover caution',
   } %}
   {% for key, label in slider_labels.items() %}
   {% if key in sliders %}
   {% set val = sliders[key] %}
   <tr>
-    <td>{{ label }}</td>
-    <td class="num">{{ val }}</td>
-    <td>
-      <div style="background:var(--border);height:8px;width:100px;display:inline-block;vertical-align:middle">
-        <div style="background:var(--fg-dim);height:100%;width:{{ val }}%"></div>
-      </div>
-    </td>
+    <th scope="row">{{ label }}</th>
+    <td><div class="vb-meter ch-meter low"><b>{{ val }}</b><i><i style="width:{{ val }}%"></i></i></div></td>
   </tr>
   {% endif %}
   {% endfor %}
@@ -153,19 +164,19 @@
 
 {# COACH-FP-01: measured fingerprint #}
 <h2>Fingerprint</h2>
-<table>
+<table class="sk-kv">
   <tbody>
-  <tr><td>Offense</td><td>{{ offense_school }}</td></tr>
-  <tr><td>Defense</td><td>{{ defense_school }}{% if fingerprint and fingerprint.defense_lean %}, leaning toward {{ fingerprint.defense_lean|replace('_',' ')|title }} in game plans{% endif %}</td></tr>
+  <tr><th scope="row">Offense</th><td>{{ offense_school }}</td></tr>
+  <tr><th scope="row">Defense</th><td>{{ defense_school }}{% if fingerprint and fingerprint.defense_lean %}, leaning toward {{ fingerprint.defense_lean|replace('_',' ')|title }} in game plans{% endif %}</td></tr>
   {% if fingerprint %}
-  <tr><td>Run share</td><td class="num">{{ fingerprint.run_share }}%</td></tr>
-  <tr><td>Kick pass share</td><td class="num">{{ fingerprint.kick_pass_share }}%</td></tr>
-  <tr><td>Lateral share</td><td class="num">{{ fingerprint.lateral_share }}%</td></tr>
-  <tr><td>Share of points from touchdowns</td><td class="num">{{ fingerprint.td_share if fingerprint.td_share is not none else '' }}{% if fingerprint.td_share is not none %}%{% endif %}</td></tr>
-  <tr><td>Goes for it on 5th and 6th down past midfield</td><td class="num">{{ fingerprint.late_down_go if fingerprint.late_down_go is not none else '' }}{% if fingerprint.late_down_go is not none %}%{% endif %}</td></tr>
-  <tr><td>Kicks when in range on 4th to 6th down</td><td class="num">{{ fingerprint.kick_acceptance if fingerprint.kick_acceptance is not none else '' }}{% if fingerprint.kick_acceptance is not none %}%{% endif %}</td></tr>
-  <tr><td>Plays per game</td><td class="num">{{ fingerprint.plays_per_game }}</td></tr>
-  <tr><td>Games measured</td><td class="num">{{ fingerprint.games }}</td></tr>
+  <tr><th scope="row">Run share</th><td class="num">{{ fingerprint.run_share }}%</td></tr>
+  <tr><th scope="row">Kick pass share</th><td class="num">{{ fingerprint.kick_pass_share }}%</td></tr>
+  <tr><th scope="row">Lateral share</th><td class="num">{{ fingerprint.lateral_share }}%</td></tr>
+  <tr><th scope="row">Share of points from touchdowns</th><td class="num">{{ fingerprint.td_share if fingerprint.td_share is not none else '' }}{% if fingerprint.td_share is not none %}%{% endif %}</td></tr>
+  <tr><th scope="row">Goes for it on 5th and 6th down past midfield</th><td class="num">{{ fingerprint.late_down_go if fingerprint.late_down_go is not none else '' }}{% if fingerprint.late_down_go is not none %}%{% endif %}</td></tr>
+  <tr><th scope="row">Kicks when in range on 4th to 6th down</th><td class="num">{{ fingerprint.kick_acceptance if fingerprint.kick_acceptance is not none else '' }}{% if fingerprint.kick_acceptance is not none %}%{% endif %}</td></tr>
+  <tr><th scope="row">Plays per game</th><td class="num">{{ fingerprint.plays_per_game }}</td></tr>
+  <tr><th scope="row">Games measured</th><td class="num">{{ fingerprint.games }}</td></tr>
   {% else %}
   <tr><td colspan="2">Measured once the team has played.</td></tr>
   {% endif %}
@@ -180,9 +191,9 @@
   <tbody>
   {% for a in coach_awards %}
   <tr>
-    <td style="font-weight:bold;{% if 'National' in a.award %}color:var(--yellow){% elif 'Season' in a.detail %}color:var(--green){% endif %}">{{ a.award }}</td>
+    <td class="sk-strong{% if 'National' in a.award %} aw-nat{% elif 'Season' in a.detail %} aw-season{% endif %}">{{ a.award }}</td>
     <td>{{ a.detail }}</td>
-    <td style="color:var(--fg-dim);font-size:11px">{{ a.stat_line }}</td>
+    <td class="sk-dim sk-wrap">{{ a.stat_line }}</td>
   </tr>
   {% endfor %}
   </tbody>
@@ -194,46 +205,32 @@
 {# ── Right column: Record + Career History + Coaching Tree ── #}
 <div>
 
-<h2>Career Record</h2>
-<div class="grid-4" style="margin-bottom:12px">
-  <div class="metric"><div class="label">Wins</div><div class="value accent">{{ record.wins }}</div></div>
-  <div class="metric"><div class="label">Losses</div><div class="value">{{ record.losses }}</div></div>
-  <div class="metric"><div class="label">Win %</div><div class="value {% if record.pct >= 0.600 %}stat-elite{% elif record.pct >= 0.500 %}stat-good{% endif %}">{{ '%.3f'|format(record.pct) }}</div></div>
-  <div class="metric"><div class="label">Championships</div><div class="value {% if coach.championships > 0 %}stat-elite{% endif %}">{{ coach.championships }}</div></div>
-</div>
-<div class="grid-4" style="margin-bottom:12px">
-  <div class="metric"><div class="label">Seasons</div><div class="value">{{ coach.seasons_coached }}</div></div>
-  <div class="metric"><div class="label">Conf. Titles</div><div class="value {% if coach.conference_titles > 0 %}stat-good{% endif %}">{{ coach.conference_titles }}</div></div>
-  <div class="metric"><div class="label">Postseason Apps</div><div class="value">{{ postseason_apps }}</div></div>
-  <div class="metric"><div class="label">Postseason Wins</div><div class="value {% if postseason_wins > 0 %}stat-good{% endif %}">{{ postseason_wins }}</div></div>
-</div>
-
 {# Current Season #}
-<h2>This Season</h2>
-<table>
+<h2>This season</h2>
+<table class="sk-kv">
   <tbody>
-  <tr><td style="color:var(--fg-dim);width:140px">Team</td><td><a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a></td></tr>
-  <tr><td style="color:var(--fg-dim)">Record</td><td style="font-weight:bold">{{ season_record }}</td></tr>
+  <tr><th scope="row">Team</th><td><a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a></td></tr>
+  <tr><th scope="row">Record</th><td class="sk-strong">{{ season_record }}</td></tr>
   {% if coach.contract_salary %}
-  <tr><td style="color:var(--fg-dim)">Salary</td><td>${{ '{:,}'.format(coach.contract_salary) }}</td></tr>
+  <tr><th scope="row">Salary</th><td>${{ '{:,}'.format(coach.contract_salary) }}</td></tr>
   {% endif %}
   {% if coach.contract_years_remaining %}
-  <tr><td style="color:var(--fg-dim)">Contract</td><td>{{ coach.contract_years_remaining }} year{{ 's' if coach.contract_years_remaining != 1 else '' }} remaining</td></tr>
+  <tr><th scope="row">Contract</th><td>{{ coach.contract_years_remaining }} year{{ 's' if coach.contract_years_remaining != 1 else '' }} remaining</td></tr>
   {% endif %}
   </tbody>
 </table>
 
 {# Career History #}
 {% if career_history %}
-<h2>Career History</h2>
-<table>
+<h2>Career history</h2>
+<div class="table-scroll"><table>
   <thead>
     <tr><th>Years</th><th>Team</th><th>Role</th><th class="num">W</th><th class="num">L</th><th class="num">Champs</th></tr>
   </thead>
   <tbody>
   {% for stop in career_history %}
   <tr>
-    <td>{{ stop.year_start }}{% if stop.year_end %}-{{ stop.year_end }}{% else %}-present{% endif %}</td>
+    <td>{{ stop.year_start }}{% if stop.year_end %} to {{ stop.year_end }}{% else %} to now{% endif %}</td>
     <td>{{ stop.team_name }}</td>
     <td><span class="tag">{{ {"head_coach": "HC", "oc": "OC", "dc": "DC", "stc": "STC"}.get(stop.role, stop.role) }}</span></td>
     <td class="num">{{ stop.wins }}</td>
@@ -242,22 +239,22 @@
   </tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endif %}
 
 {% if career_evidence %}
 <h2>Season-by-season Career Evidence</h2>
-<table><thead><tr><th>Year</th><th>Program</th><th>Role</th><th>W-L</th><th>Expected W</th><th>Reputation</th></tr></thead><tbody>
+<div class="table-scroll"><table><thead><tr><th>Year</th><th>Program</th><th>Role</th><th>W-L</th><th>Expected W</th><th>Reputation</th></tr></thead><tbody>
 {% for e in career_evidence %}
-<tr><td>{{ e.year }}</td><td>{{ e.team }}</td><td>{{ {"head_coach":"HC","oc":"OC","dc":"DC","stc":"STC"}.get(e.role,e.role) }}</td><td>{{ e.wins }}-{{ e.losses }}</td><td>{% if e.evidence.games %}{{ "%.1f"|format(e.evidence.expected) }} / {{ e.evidence.games }}{% else %}&mdash;{% endif %}</td><td>{{ e.reputation_before|round|int }} → {{ e.reputation_after|round|int }}</td></tr>
+<tr><td>{{ e.year }}</td><td>{{ e.team }}</td><td>{{ {"head_coach":"HC","oc":"OC","dc":"DC","stc":"STC"}.get(e.role,e.role) }}</td><td>{{ e.wins }}-{{ e.losses }}</td><td>{% if e.evidence.games %}{{ "%.1f"|format(e.evidence.expected) }} / {{ e.evidence.games }}{% else %}&mdash;{% endif %}</td><td>{{ e.reputation_before|round|int }} to {{ e.reputation_after|round|int }}</td></tr>
 {% endfor %}
-</tbody></table>
-<p style="font-size:11px;color:var(--fg-dim)">Expected wins use a pregame roster-strength estimate; not a causal measure of individual coaching impact.</p>
+</tbody></table></div>
+<p class="sk-note">Expected wins come from a pregame estimate of roster strength. They do not measure how much the coach alone changed results.</p>
 {% endif %}
 
 {# Coaching Tree #}
 {% if coaching_tree %}
-<h2>Coaching Tree</h2>
+<h2>Coaching tree</h2>
 <table>
   <thead><tr><th>Coach</th><th>Role</th><th>Team</th></tr></thead>
   <tbody>
@@ -272,6 +269,7 @@
 </table>
 {% endif %}
 
+</div>
 </div>
 </div>
 {% endblock %}

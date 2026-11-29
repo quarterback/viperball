@@ -1,0 +1,9 @@
+{# Pro league section tabs. Expects league, session_id, active; optional team_key, team_name. #}
+<div class="tabs">
+  <a href="/stats/pro/{{ league }}/{{ session_id }}/"{% if active == 'standings' %} class="active"{% endif %}>Standings</a>
+  <a href="/stats/pro/{{ league }}/{{ session_id }}/schedule"{% if active == 'schedule' %} class="active"{% endif %}>Schedule</a>
+  <a href="/stats/pro/{{ league }}/{{ session_id }}/stats"{% if active == 'stats' %} class="active"{% endif %}>Players</a>
+  <a href="/stats/pro/{{ league }}/{{ session_id }}/team-stats"{% if active == 'team-stats' %} class="active"{% endif %}>Team stats</a>
+  {% if team_key and team_name %}<a href="/stats/pro/{{ league }}/{{ session_id }}/team/{{ team_key }}"{% if active == 'team' %} class="active"{% endif %}>{{ team_name }}</a>{% endif %}
+  <a href="/stats/pro/{{ league }}/{{ session_id }}/playoffs"{% if active == 'playoffs' %} class="active"{% endif %}>Playoffs</a>
+</div>

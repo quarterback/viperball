@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Referees — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Referees · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -7,72 +8,59 @@
 </div></div>
 {% endblock %}
 
+{% block head %}
+{{ kit.css() }}
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
   <h1>Officials</h1>
+  <div class="subtitle">Every referee crew chief this season, with flags thrown and calls missed.</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees" class="active">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'referees') }}
 
-{# Sort options #}
-<div style="margin-bottom:8px;font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Games', 'games'), ('Name', 'name'), ('Pen/Game', 'ppg'), ('Blown Calls', 'blown'), ('Playoff Games', 'playoff'), ('Experience', 'exp')] %}
-  {% if not loop.first %}&middot;{% endif %}
-  <a href="/stats/college/{{ session_id }}/referees?sort={{ key }}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
-  {% endfor %}
-</div>
+<div class="sk">
+{% set items = [] %}
+{% for label, key in [('Games', 'games'), ('Name', 'name'), ('Penalties per game', 'ppg'), ('Blown calls', 'blown'), ('Playoff games', 'playoff'), ('Experience', 'exp')] %}
+{% set _ = items.append(('/stats/college/' ~ session_id ~ '/referees?sort=' ~ key, label, sort == key)) %}
+{% endfor %}
+<div class="sk-tools">{{ kit.finder(label='Find an official', placeholder='Name') }}</div>
+{{ kit.pills('Sort by', items, 'Sort officials') }}
+<p class="vb-meta sk-none" id="sk-none" hidden>No officials match.</p>
 
 {% if referees %}
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
-      <th>Name</th>
-      <th>Exp</th>
-      <th>Games</th>
-      <th>Pen/G</th>
-      <th>Blown Calls</th>
-      <th>BC/G</th>
-      <th>Playoff</th>
+      <th class="sk-team">Name</th>
+      <th class="num">Experience</th>
+      <th class="num">Games</th>
+      <th class="num">Pen/G</th>
+      <th class="num">Blown calls</th>
+      <th class="num">BC/G</th>
+      <th class="num">Playoff</th>
     </tr>
   </thead>
   <tbody>
     {% for r in referees %}
-    <tr>
-      <td style="display:flex;align-items:center;gap:6px">
-        {% if r.face_src %}<img src="{{ r.face_src }}" alt="" style="width:24px;height:24px;image-rendering:pixelated">{% endif %}
-        <a href="/stats/college/{{ session_id }}/referee/{{ r.name }}">{{ r.name }}</a>
-      </td>
-      <td>{{ r.years_experience }} yr{{ 's' if r.years_experience != 1 }}</td>
-      <td>{{ r.games }}</td>
-      <td>{{ r.penalties_per_game }}</td>
-      <td>{{ r.blown_calls }}</td>
-      <td>{{ r.blown_calls_per_game }}</td>
-      <td>{{ r.playoff_games if r.playoff_games else '' }}</td>
+    <tr data-sk-row="{{ r.name }}">
+      <td class="sk-team"><span class="sk-name">{% if r.face_src %}<img class="sk-face" src="{{ r.face_src }}" alt="">{% endif %}<a href="/stats/college/{{ session_id }}/referee/{{ r.name }}">{{ r.name }}</a></span></td>
+      <td class="num" data-sort="{{ r.years_experience }}">{{ r.years_experience }} yr{{ 's' if r.years_experience != 1 }}</td>
+      <td class="num">{{ r.games }}</td>
+      <td class="num">{{ r.penalties_per_game }}</td>
+      <td class="num">{{ r.blown_calls }}</td>
+      <td class="num">{{ r.blown_calls_per_game }}</td>
+      <td class="num">{{ r.playoff_games if r.playoff_games else '' }}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
-<p style="color:var(--fg-dim)">No referee data available yet. Simulate some games first.</p>
+<p class="empty">No referee data yet. Simulate some games first.</p>
 {% endif %}
+</div>
+{{ kit.filter_js() }}
 {% endblock %}

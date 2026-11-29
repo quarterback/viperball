@@ -1,0 +1,131 @@
+{# Shared pieces for the career pages (dynasty, my team, recruiting, archives)
+   and the tool pages, in the 2026 redesign style. kit_css() goes in a page's
+   head block; the nav macros draw the pill strips those sections share. #}
+
+{% macro kit_css() %}
+<style>
+/* Text for screen readers only */
+.sr-only { position: absolute; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Page head with actions to the right of the title */
+.ck-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 28px; margin-bottom: 28px; }
+.ck-head .page-header { margin-bottom: 0; flex: 1 1 520px; min-width: 0; }
+.ck-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ck-actions .inline-form { display: inline-flex; }
+/* Big numbers: a definition list, value above its label */
+.ck-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px 28px; margin: 0; }
+.ck-tiles > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ck-tiles dt { font-size: 15px; color: var(--fg-dim); }
+.ck-tiles dd { order: -1; margin: 0; font-family: var(--font-pixel); font-size: 30px; line-height: 1.05; color: var(--fg-bright); overflow-wrap: anywhere; }
+.ck-tiles dd small { font: 400 16px var(--font-ui); color: var(--fg-dim); }
+.ck-tiles dd.stat-good { color: var(--green); } .ck-tiles dd.stat-bad { color: var(--red); } .ck-tiles dd.stat-elite { color: var(--accent); }
+.vb-dark .ck-tiles dt { color: #9aa1ab; } .vb-dark .ck-tiles dd { color: #fff; } .vb-dark .ck-tiles dd small { color: #9aa1ab; }
+/* Small marks inside tables */
+.ck-pos { display: inline-block; font-size: 13px; font-weight: 600; line-height: 1.4; padding: 2px 8px; border-radius: 6px; background: var(--chip); color: var(--fg-mid); white-space: nowrap; }
+.ck-stars { color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
+.ck-stars s { text-decoration: none; color: var(--control-border); }
+.ck-ok { color: var(--green); font-weight: 600; }
+.ck-warn { color: var(--yellow); font-weight: 600; }
+.ck-bad { color: var(--red); font-weight: 600; }
+.ck-dim { color: var(--fg-dim); }
+.ck-gold { color: var(--accent); font-weight: 600; }
+.ck-sub { display: block; font-size: 14px; color: var(--fg-dim); font-weight: 400; }
+.ck-pill { display: inline-block; font-size: 13px; font-weight: 600; line-height: 1.4; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--control-border); color: var(--fg-mid); white-space: nowrap; }
+.ck-pill.ok { border-color: var(--green); color: var(--green); }
+.ck-pill.info { border-color: var(--blue); color: var(--blue); }
+.ck-pill.warn { border-color: var(--yellow); color: var(--yellow); }
+.ck-pill.hot { border-color: var(--accent); color: var(--accent); }
+/* Forms inside table rows */
+.ck-inline { display: inline-flex; gap: 6px; align-items: center; flex-wrap: nowrap; margin: 0; }
+.ck-inline input[type=number], .ck-inline select { min-height: 40px; padding: 0 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); }
+.ck-inline input[type=number] { width: 120px; font-family: var(--font-num); }
+.vb-btn-xs { min-height: 40px; padding: 0 14px; font-size: 15px; }
+.ck-row-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ck-row-actions .inline-form { display: inline-flex; }
+/* Notes and empty states */
+.ck-note { background: var(--bg-alt); border-radius: var(--card-radius); padding: 22px 24px; font-size: 17px; line-height: 1.5; color: var(--fg-mid); margin: 0; }
+.ck-note.warn { border-left: 4px solid var(--yellow); }
+.ck-note.ok { border-left: 4px solid var(--green); }
+.ck-note.bad { border-left: 4px solid var(--red); }
+/* Link cards, as on a career home menu */
+.ck-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+a.ck-card { display: flex; flex-direction: column; gap: 8px; background: var(--bg-alt); border: 2px solid transparent; border-radius: var(--card-radius); padding: 22px 24px; color: var(--fg); text-decoration: none; min-width: 0; }
+a.ck-card:hover { border-color: var(--accent); color: var(--fg); text-decoration: none; }
+a.ck-card .vb-state { font-size: 15px; color: var(--accent); }
+a.ck-card strong { font-size: 20px; color: var(--fg-bright); line-height: 1.3; }
+a.ck-card span { font-size: 16px; color: var(--fg-mid); }
+/* Numbered steps (offseason, my team) */
+.ck-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ck-steps li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--bg-alt); border: 1px solid var(--border); color: var(--fg-mid); font-size: 15px; font-weight: 500; }
+.ck-steps li b { margin-left: -8px;  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--chip); color: var(--fg-dim); font: 400 14px var(--font-pixel); }
+.ck-steps li.on { background: var(--fg-bright); border-color: var(--fg-bright); color: var(--bg-alt); font-weight: 600; }
+.ck-steps li.on b { background: var(--bar-brand); color: #16181d; }
+.ck-steps li.done b { background: var(--green); color: #fff; }
+.ck-steps a { color: inherit; text-decoration: none; display: contents; }
+/* Plain fields in a grid */
+.ck-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.ck-form { display: flex; flex-direction: column; gap: 22px; }
+.ck-form textarea, .vb-field textarea { width: 100%; padding: 10px 12px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 16px var(--font-ui); }
+.ck-form select, .ck-selects select { min-height: 46px; padding: 0 12px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 16px var(--font-ui); }
+.ck-selects { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+/* Filter bars */
+.ck-filters { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: flex-end; }
+.ck-filters > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ck-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.ck-pills a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-alt); color: var(--fg-mid); font-size: 15px; text-decoration: none; }
+.ck-pills a:hover { color: var(--fg-bright); border-color: var(--fg-dim); }
+.ck-pills a.on, .ck-pills a[aria-current] { background: var(--fg-bright); border-color: var(--fg-bright); color: var(--bg-alt); font-weight: 600; }
+.ck-search { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ck-search input[type=text], .ck-search input[type=search] { flex: 1 1 260px; min-height: 46px; padding: 0 14px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 17px var(--font-ui); }
+/* Sections in a vb-page */
+.ck-sec { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ck-sec > h2, .ck-sec > header h2 { margin: 0; }
+.ck-sec > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+.ck-sec table { margin: 0; }
+.ck-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 40px; }
+.ck-bar { display: inline-block; width: 120px; height: 10px; border-radius: 3px; background: var(--chip); vertical-align: middle; overflow: hidden; }
+.ck-bar i { display: block; height: 100%; background: var(--meter); }
+.ck-bar i.hi { background: var(--accent); } .ck-bar i.lo { background: #9aa1ab; }
+@media (max-width: 768px) {
+  .ck-head { margin-bottom: 20px; }
+  .ck-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .ck-tiles dd { font-size: 24px; }
+  .ck-actions .vb-btn { flex: 1 1 auto; }
+  .ck-two { gap: 24px; }
+}
+</style>
+{% endmacro %}
+
+{% macro stars(n, total=5) %}<span class="ck-stars" aria-label="{{ n }} of {{ total }} stars">{{ "&#9733;"|safe * (n or 0) }}{% if total > (n or 0) %}<s>{{ "&#9733;"|safe * (total - (n or 0)) }}</s>{% endif %}</span>{% endmacro %}
+
+{% macro tool_nav(current) %}
+<nav class="ck-pills" aria-label="Tools">
+  {% for key, href, label in [('sim', '/stats/game-sim', 'Quick game'), ('compare', '/stats/compare', 'Compare runs'), ('export', '/stats/export', 'Export'), ('playbooks', '/stats/playbooks', 'Playbooks')] %}
+  <a href="{{ href }}"{% if key == current %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro recruiting_nav(current) %}
+<nav class="tabs" aria-label="Recruiting">
+  {% for key, href, label in [('overview', '/stats/recruiting/', 'Overview'), ('hs', '/stats/recruiting/hs-rankings', 'High school rankings'), ('draft', '/stats/recruiting/draft-classes', 'Draft classes'), ('pro', '/stats/recruiting/pro-pipeline', 'Pro pipeline'), ('signing', '/stats/recruiting/signing-tracker', 'Signing tracker'), ('commissioner', '/stats/recruiting/commissioner', 'Commissioner')] %}
+  <a href="{{ href }}"{% if key == current %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro archive_nav(archive_key, current) %}
+<nav class="tabs" aria-label="Archived season">
+  {% for key, path, label in [('overview', '', 'Overview'), ('standings', 'standings', 'Standings'), ('schedule', 'schedule', 'Schedule'), ('polls', 'polls', 'Polls'), ('playoffs', 'playoffs', 'Playoffs'), ('awards', 'awards', 'Awards')] %}
+  <a href="/stats/archives/{{ archive_key }}/{{ path }}"{% if key == current %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro my_team_nav(current) %}
+<ol class="ck-steps" aria-label="My team">
+  {% for key, href, label, n in [('dashboard', '/stats/my-team/', 'Team home', ''), ('retention', '/stats/my-team/retention', 'Retention', '1'), ('portal', '/stats/my-team/portal', 'Transfer portal', '2'), ('finalize', '/stats/my-team/finalize', 'Finalize and play', '3')] %}
+  <li{% if key == current %} class="on" aria-current="step"{% endif %}><a href="{{ href }}">{% if n %}<b>{{ n }}</b>{% endif %}{{ label }}</a></li>
+  {% endfor %}
+  <li><a href="/stats/playbooks">Playbooks</a></li>
+</ol>
+{% endmacro %}

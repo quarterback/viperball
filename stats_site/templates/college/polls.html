@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Polls — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Polls · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -7,67 +8,65 @@
 </div></div>
 {% endblock %}
 
+{% block head %}
+{{ kit.css() }}
+<style>
+.pl-region { border-top: 1px solid var(--border); padding: 4px 0; }
+.pl-region summary { min-height: 48px; display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 18px; font-weight: 600; color: var(--fg-bright); }
+.pl-region summary span { font-weight: 400; color: var(--fg-dim); font-size: 16px; }
+.pl-region .table-scroll { margin: 4px 0 16px; }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
   <h1>CVL poll</h1>
-  <div class="subtitle">{{ season_name }}</div>
+  <div class="subtitle">{{ season_name }}{% if selected_week %} · week {{ selected_week }}{% endif %}</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls" class="active">Polls</a>
-  <a href="/stats/college/{{ session_id }}/newspaper">Newspaper</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'polls') }}
 
+<div class="sk">
 {% if weeks %}
-<div style="margin-bottom: 12px; font-size: 11px;">
-  <strong>Week:</strong>
-  {% for w in weeks %}
-  {% if not loop.first %}&middot;{% endif %}
-  <a href="/stats/college/{{ session_id }}/polls?week={{ w }}" {% if selected_week == w %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ w }}</a>
-  {% endfor %}
+{% set conf_names = [] %}{% for poll in polls %}{% for r in poll.rankings %}{% if r.conference and r.conference not in conf_names %}{% set _ = conf_names.append(r.conference) %}{% endif %}{% endfor %}{% endfor %}
+<div class="sk-tools">
+  <form method="get" action="/stats/college/{{ session_id }}/polls">
+    <label class="vb-field"><span>Poll week</span>
+      <select name="week" onchange="this.form.submit()">
+        {% for w in weeks %}<option value="{{ w }}"{% if selected_week == w %} selected{% endif %}>Week {{ w }}</option>{% endfor %}
+      </select>
+    </label>
+    <noscript><button class="vb-btn" type="submit">Show</button></noscript>
+  </form>
+  {{ kit.finder(conf_names|sort) }}
 </div>
+<p class="vb-meta sk-none" id="sk-none" hidden>No ranked teams match.</p>
 {% endif %}
 
 {% for poll in polls %}
-<h2>Week {{ poll.week }} Rankings</h2>
+<h2 class="sk-first">Week {{ poll.week }} rankings</h2>
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
       <th class="num">#</th>
-      <th>Team</th>
+      <th class="sk-team">Team</th>
       <th>Record</th>
       <th>Conference</th>
-      <th class="num">Poll Score</th>
-      <th class="num">Power Idx</th>
-      <th class="num">Quality W</th>
+      <th class="num">Poll score</th>
+      <th class="num">Power index</th>
+      <th class="num">Quality wins</th>
       <th class="num">SOS</th>
-      <th class="num">+/-</th>
+      <th class="num">Move</th>
       <th>Bid</th>
     </tr>
   </thead>
   <tbody>
   {% for r in poll.rankings %}
-  <tr>
+  <tr data-sk-row="{{ r.team_name }}" data-conf="{{ r.conference }}">
     <td class="num rank">{{ r.rank }}</td>
-    <td><a href="/stats/college/{{ session_id }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td>
-    <td class="record">{{ r.record }}</td>
+    <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td>
+    <td class="num record">{{ r.record }}</td>
     <td>{{ r.conference }}</td>
     <td class="num">{{ "%.1f"|format(r.poll_score) if r.poll_score else '—' }}</td>
     <td class="num">{{ "%.1f"|format(r.power_index) if r.power_index else '—' }}</td>
@@ -83,26 +82,31 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% if poll.regional_rankings %}
-<h2>Regional Top 10</h2>
+<h2>Regional top 10</h2>
+<p class="sk-note">Open a region to see its full ranking.</p>
 {% for region, rows in poll.regional_rankings.items() %}
-<details>
-  <summary>{{ region }} — {{ rows[0].team_name }}</summary>
+<details class="pl-region">
+  <summary>{{ region }} <span>led by {{ rows[0].team_name }}</span></summary>
+  <div class="table-scroll">
   <table>
-    <thead><tr><th>#</th><th>Team</th><th>Overall</th><th>Region</th><th>Conference</th><th>National rank</th><th>Regional quality wins</th><th>Score</th><th>+/-</th></tr></thead>
+    <thead><tr><th class="num">#</th><th class="sk-team">Team</th><th class="num">Overall</th><th class="num">Region</th><th>Conference</th><th class="num">National rank</th><th class="num">Regional quality wins</th><th class="num">Score</th><th class="num">Move</th></tr></thead>
     <tbody>
     {% for r in rows %}
-    <tr><td>{{ r.rank }}</td><td><a href="/stats/college/{{ session_id }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td><td>{{ r.record }}</td><td>{{ r.regional_record }}</td><td>{{ r.conference }}</td><td>{{ r.national_rank if r.national_rank and r.national_rank <= 25 else '—' }}</td><td>{{ r.regional_quality_wins }}</td><td>{{ "%.1f"|format(r.poll_score) }}</td><td>{{ '%+d'|format(r.rank_change) if r.rank_change is not none else 'NEW' }}</td></tr>
+    <tr><td class="num rank">{{ r.rank }}</td><td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td><td class="num">{{ r.record }}</td><td class="num">{{ r.regional_record }}</td><td>{{ r.conference }}</td><td class="num">{{ r.national_rank if r.national_rank and r.national_rank <= 25 else '—' }}</td><td class="num">{{ r.regional_quality_wins }}</td><td class="num">{{ "%.1f"|format(r.poll_score) }}</td><td class="num">{{ '%+d'|format(r.rank_change) if r.rank_change is not none else 'New' }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
+  </div>
 </details>
 {% endfor %}
 {% endif %}
 {% endfor %}
 
 {% if not polls %}
-<div class="empty">No polls generated yet. Play at least one week of games.</div>
+<div class="empty">No polls yet. Play at least one week of games.</div>
 {% endif %}
-
+</div>
+{{ kit.filter_js() }}
 {% endblock %}

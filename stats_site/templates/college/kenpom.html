@@ -1,5 +1,10 @@
 {% extends "base.html" %}
-{% block title %}KenPom Metrics — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}KenPom · {{ season_name }} · Viperball Stats{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -13,51 +18,27 @@
   <div class="subtitle">{{ season_name }}</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom" class="active">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'kenpom') }}
 
-{# ── Conference Filter ── #}
-{% if conferences %}
-<div style="margin-bottom:12px; font-size:11px;">
-  <strong>Conference:</strong>
-  <a href="/stats/college/{{ session_id }}/kenpom?sort={{ sort }}" {% if not conference %}style="color:var(--accent);font-weight:bold"{% endif %}>All</a>
-  {% for c in conferences %}
-  &middot; <a href="/stats/college/{{ session_id }}/kenpom?sort={{ sort }}&conference={{ c }}" {% if conference == c %}style="color:var(--accent);font-weight:bold"{% endif %} title="{{ c }}">{{ conf_abbrev(c) }}</a>
-  {% endfor %}
-</div>
-{% endif %}
+<div class="sk">
 
-{# ── Sort Controls ── #}
-<div style="margin-bottom:8px;font-size:11px;">
-  <strong>Sort:</strong>
-  {% for key, label in [('net_rating', 'Net'), ('raw_o', 'Raw O'), ('raw_d', 'Raw D'), ('pythag_wp', 'Pyth'), ('luck', 'Luck'), ('dtw_xwins', 'DTW xW'), ('dtw_luck', 'DTW Luck'), ('ek_pct', 'EK%'), ('to_pct', 'TO%'), ('tod_pct', 'TOD%'), ('lr_pct', 'LR%'), ('rle', 'RLE'), ('kp_pct', 'KP%'), ('adj_tempo', 'Tempo')] %}
-  {% if not loop.first %} &middot; {% endif %}<a href="/stats/college/{{ session_id }}/kenpom?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
-  {% endfor %}
+<div class="sk-tools">
+  {% if conferences %}{{ kit.conf_form('/stats/college/' ~ session_id ~ '/kenpom', conferences, conference, {'sort': sort}) }}{% endif %}
+  {{ kit.finder() }}
 </div>
+<p class="vb-meta sk-none" id="sk-none" hidden>No teams match.</p>
+
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for key, label in [('net_rating', 'Net'), ('raw_o', 'Raw O'), ('raw_d', 'Raw D'), ('pythag_wp', 'Pyth'), ('luck', 'Luck'), ('dtw_xwins', 'DTW xW'), ('dtw_luck', 'DTW luck'), ('ek_pct', 'EK%'), ('to_pct', 'TO%'), ('tod_pct', 'TOD%'), ('lr_pct', 'LR%'), ('rle', 'RLE'), ('kp_pct', 'KP%'), ('adj_tempo', 'Tempo')] %}<a href="/stats/college/{{ session_id }}/kenpom?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
 
 <div class="table-scroll">
 <table>
   <thead>
     <tr>
-      <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th>
+      <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th>
       <th class="num stat-tip" data-tip="Raw O minus Raw D">Net</th>
       <th class="num">Raw O</th><th class="num">Raw D</th>
       <th class="num stat-tip" data-tip="Pythagorean expected win%">Pyth%</th>
@@ -74,12 +55,12 @@
   </thead>
   <tbody>
   {% for s in standings %}
-  <tr>
+  <tr data-sk-row="{{ s.team_name }}">
     <td class="num rank">{{ loop.index }}</td>
-    <td><a href="/stats/college/{{ session_id }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
+    <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
     <td>{{ s.conference }}</td>
-    <td class="record"><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span></td>
-    <td class="num {% if s.kenpom.net_rating >= 10 %}stat-elite{% elif s.kenpom.net_rating >= 5 %}stat-good{% elif s.kenpom.net_rating <= -5 %}stat-bad{% endif %}" style="font-weight:bold">{{ "%+.1f"|format(s.kenpom.net_rating) }}</td>
+    <td class="num record"><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span></td>
+    <td class="num sk-strong {% if s.kenpom.net_rating >= 10 %}stat-elite{% elif s.kenpom.net_rating >= 5 %}stat-good{% elif s.kenpom.net_rating <= -5 %}stat-bad{% endif %}">{{ "%+.1f"|format(s.kenpom.net_rating) }}</td>
     <td class="num {% if s.kenpom.raw_o >= 25 %}stat-elite{% elif s.kenpom.raw_o >= 18 %}stat-good{% elif s.kenpom.raw_o < 10 %}stat-bad{% endif %}">{{ s.kenpom.raw_o }}</td>
     <td class="num {% if s.kenpom.raw_d <= 10 %}stat-elite{% elif s.kenpom.raw_d <= 15 %}stat-good{% elif s.kenpom.raw_d >= 25 %}stat-bad{% endif %}">{{ s.kenpom.raw_d }}</td>
     <td class="num">{{ "%.1f"|format(s.kenpom.pythag_wp * 100) }}%</td>
@@ -103,22 +84,24 @@
 </table>
 </div>
 
-<div style="margin-top:16px;font-size:11px;color:var(--fg-dim);">
-  <strong>Glossary:</strong>
-  Net = Raw O minus Raw D (net efficiency) &middot;
-  Raw O/D = Points per 10 drives &middot;
-  Pyth% = Pythagorean expected win% &middot;
-  Luck = Actual wins minus Pythagorean expected wins &middot;
-  xW = DTW expected wins (game quality model) &middot;
-  DTW Lk = Actual wins minus DTW expected wins &middot;
-  EK% = Effective Kick% (DK weighted 5/3 vs PK) &middot;
-  TO% = Turnover rate per drive &middot;
-  TOD% = Forced turnover rate per opponent drive &middot;
-  LR% = Lateral Recovery% &middot;
-  FDR = Free Down Rate (penalty first downs per play) &middot;
-  RLE = Rush/Lateral Efficiency (yds/carry) &middot;
-  KP% = Kick Pass completion% &middot;
-  Tempo = Plays per game
+<h2>Glossary</h2>
+<dl class="sk-gloss">
+  <div><dt>Net</dt><dd>Raw O minus Raw D (net efficiency)</dd></div>
+  <div><dt>Raw O/D</dt><dd>Points per 10 drives</dd></div>
+  <div><dt>Pyth%</dt><dd>Pythagorean expected win%</dd></div>
+  <div><dt>Luck</dt><dd>Actual wins minus Pythagorean expected wins</dd></div>
+  <div><dt>xW</dt><dd>DTW expected wins (game quality model)</dd></div>
+  <div><dt>DTW Lk</dt><dd>Actual wins minus DTW expected wins</dd></div>
+  <div><dt>EK%</dt><dd>Effective Kick% (DK weighted 5/3 vs PK)</dd></div>
+  <div><dt>TO%</dt><dd>Turnover rate per drive</dd></div>
+  <div><dt>TOD%</dt><dd>Forced turnover rate per opponent drive</dd></div>
+  <div><dt>LR%</dt><dd>Lateral Recovery%</dd></div>
+  <div><dt>FDR</dt><dd>Free Down Rate (penalty first downs per play)</dd></div>
+  <div><dt>RLE</dt><dd>Rush/Lateral Efficiency (yds/carry)</dd></div>
+  <div><dt>KP%</dt><dd>Kick Pass completion%</dd></div>
+  <div><dt>Tempo</dt><dd>Plays per game</dd></div>
+</dl>
 </div>
+{{ kit.filter_js() }}
 
 {% endblock %}

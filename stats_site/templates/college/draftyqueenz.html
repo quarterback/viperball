@@ -1,6 +1,26 @@
 {% extends "base.html" %}
 {% from "_controls.html" import action %}
-{% block title %}DraftyQueenz — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}DraftyQueenz · {{ season_name }} · Viperball Stats{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+<style>
+.dq-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 8px; }
+.dq-bar .dq-bank { font-family: var(--font-pixel); font-size: 30px; color: var(--fg-bright); margin-right: 8px; }
+.dq-bar .inline-form { display: inline-flex; }
+.dq-slip { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 8px 0 12px; }
+.dq-slip .vb-field { width: 160px; }
+.sk select.dq-bet { width: 100%; min-width: 220px; min-height: 40px; padding: 0 8px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); }
+.sk .inline-form select { min-height: 36px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); padding: 0 6px; }
+.dq-figs { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.dq-figs dd { font-size: 28px; }
+.positive { color: var(--green); }
+.negative { color: var(--red); }
+.sk-figs dd.positive { color: var(--green); }
+.sk-figs dd.negative { color: var(--red); }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -14,35 +34,18 @@
   <div class="subtitle">{{ season_name }}</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz" class="active">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'draftyqueenz') }}
+
+<div class="sk">
 
 {% set b = board %}
 {% set base = '/sessions/' ~ session_id ~ '/dq' %}
 {% set here = '/stats/college/' ~ session_id ~ '/draftyqueenz' %}
-<div class="run-bar">
-  <span class="run-phase">Bankroll DQ${{ '{:,.0f}'.format(b.bankroll) }}</span>
-  {% for w in b.to_settle %}{{ action(base ~ '/resolve/' ~ w, 'Settle week ' ~ w, here, ok='Week ' ~ w ~ ' settled', cls='btn-run') }}{% endfor %}
-  {% if b.week and not b.started %}{{ action(base ~ '/start-week/' ~ b.week, 'Open betting for week ' ~ b.week, here, cls='btn-run') }}{% endif %}
-  {% if not b.week %}<span>The season is over.</span>{% endif %}
+<div class="dq-bar">
+  <span class="vb-label">Bankroll</span><span class="dq-bank">DQ${{ '{:,.0f}'.format(b.bankroll) }}</span>
+  {% for w in b.to_settle %}{{ action(base ~ '/resolve/' ~ w, 'Settle week ' ~ w, here, ok='Week ' ~ w ~ ' settled', cls='vb-btn vb-btn-primary') }}{% endfor %}
+  {% if b.week and not b.started %}{{ action(base ~ '/start-week/' ~ b.week, 'Open betting for week ' ~ b.week, here, cls='vb-btn vb-btn-primary') }}{% endif %}
+  {% if not b.week %}<span class="vb-meta">The season is over.</span>{% endif %}
 </div>
 
 {% if b.started %}
@@ -61,25 +64,24 @@
 {% if not b.resolved %}
 <form method="post" action="/stats/college/{{ session_id }}/dq/slip">
   <input type="hidden" name="week" value="{{ b.week }}">
-  <div class="run-bar">
-    <label for="stake" class="run-phase">Stake</label>
-    <input type="number" id="stake" name="stake" value="500" min="1" style="width:110px">
-    <button class="btn-run" name="as" value="singles" type="submit">{{ icon("coin") }}Place as single bets</button>
-    <button class="btn-small" name="as" value="parlay" type="submit">{{ icon("card") }}Place as one parlay</button>
+  <div class="dq-slip">
+    <label class="vb-field" for="stake"><span>Stake per bet (DQ$)</span><input type="number" id="stake" name="stake" value="500" min="1"></label>
+    <button class="vb-btn vb-btn-primary" name="as" value="singles" type="submit">{{ icon("coin") }}Place as single bets</button>
+    <button class="vb-btn" name="as" value="parlay" type="submit">{{ icon("card") }}Place as one parlay</button>
   </div>
-  <div class="table-scroll" style="margin-top:10px"><table>
+  <div class="table-scroll"><table>
     <thead><tr><th>Away</th><th class="num">ML</th><th>Home</th><th class="num">ML</th><th class="num">Home line</th><th class="num">Total</th><th>Bet</th></tr></thead>
     <tbody>
     {% for o in b.odds %}
     {% set hs = o.spread %}
     <tr>
-      <td>{% if o.away_ctx.rank %}<span style="color:var(--fg-dim)">{{ o.away_ctx.rank }}</span> {% endif %}{{ o.away_team }} <span style="color:var(--fg-dim)">{{ o.away_ctx.record }}</span></td>
+      <td>{% if o.away_ctx.rank %}<span class="sk-dim">{{ o.away_ctx.rank }}</span> {% endif %}{{ o.away_team }} <span class="sk-dim">{{ o.away_ctx.record }}</span></td>
       <td class="num">{{ o.away_ml_display }}</td>
-      <td>{% if o.home_ctx.rank %}<span style="color:var(--fg-dim)">{{ o.home_ctx.rank }}</span> {% endif %}{{ o.home_team }} <span style="color:var(--fg-dim)">{{ o.home_ctx.record }}</span></td>
+      <td>{% if o.home_ctx.rank %}<span class="sk-dim">{{ o.home_ctx.rank }}</span> {% endif %}{{ o.home_team }} <span class="sk-dim">{{ o.home_ctx.record }}</span></td>
       <td class="num">{{ o.home_ml_display }}</td>
       <td class="num">{{ '%+.1f' | format(hs) }}</td>
       <td class="num">{{ '%.1f' | format(o.over_under) }}</td>
-      <td><select style="width:100%;min-width:210px" name="bet_{{ o.game_idx }}" aria-label="Bet on {{ o.away_team }} at {{ o.home_team }}">
+      <td><select class="dq-bet" name="bet_{{ o.game_idx }}" aria-label="Bet on {{ o.away_team }} at {{ o.home_team }}">
         <option value="">No bet</option>
         <option value="winner|{{ o.game_idx }}|{{ o.away_team }}">{{ o.away_team }} to win</option>
         <option value="winner|{{ o.game_idx }}|{{ o.home_team }}">{{ o.home_team }} to win</option>
@@ -97,25 +99,24 @@
 
 <h2>Week {{ b.week }} fantasy</h2>
 {% if not b.fantasy.entered %}
-<div class="run-bar">{{ action(base ~ '/fantasy/enter/' ~ b.week, 'Enter the fantasy contest (DQ$2,500)', here, cls='btn-run') }}</div>
+<div class="dq-bar">{{ action(base ~ '/fantasy/enter/' ~ b.week, 'Enter the fantasy contest (DQ$2,500)', here, cls='vb-btn vb-btn-primary') }}</div>
 {% else %}
 {% set r = b.fantasy.roster %}
-<p>Salary used {{ '{:,}'.format(r.total_salary) }}, {{ '{:,}'.format(b.fantasy.salary_remaining) }} left{% if r.total_points %}, {{ r.total_points }} points{% endif %}.</p>
-<table>
+<p class="sk-note">Salary used {{ '{:,}'.format(r.total_salary) }}, {{ '{:,}'.format(b.fantasy.salary_remaining) }} left{% if r.total_points %}, {{ r.total_points }} points{% endif %}.</p>
+<div class="table-scroll"><table>
   <thead><tr><th>Slot</th><th>Player</th><th>Team</th><th class="num">Salary</th><th></th></tr></thead>
   <tbody>
   {% for slot, label in b.slots %}{% set e = r.entries.get(slot) %}
-  <tr><td>{{ label }}</td>
+  <tr><td class="sk-dim">{{ label }}</td>
     <td>{{ e.name if e else '' }}</td><td>{{ e.team if e else '' }}</td><td class="num">{{ '{:,}'.format(e.salary) if e else '' }}</td>
-    <td style="text-align:right">{% if e %}{{ action(base ~ '/fantasy/clear-slot/' ~ b.week ~ '/' ~ slot, 'Clear', here, method='DELETE') }}{% endif %}</td></tr>
+    <td class="num">{% if e %}{{ action(base ~ '/fantasy/clear-slot/' ~ b.week ~ '/' ~ slot, 'Clear', here, method='DELETE') }}{% endif %}</td></tr>
   {% endfor %}
   </tbody>
-</table>
-<h3 style="margin-top:18px">Player pool</h3>
-<div class="tabs">
-  <a href="{{ here }}" {% if not b.pos %}class="active"{% endif %}>All</a>
-  {% for code, name in b.positions %}<a href="{{ here }}?pos={{ code }}" {% if b.pos == code %}class="active"{% endif %}>{{ name }}</a>{% endfor %}
-</div>
+</table></div>
+<h3>Player pool</h3>
+{% set items = [(here, 'All', not b.pos)] %}
+{% for code, name in b.positions %}{% set _ = items.append((here ~ '?pos=' ~ code, name, b.pos == code)) %}{% endfor %}
+{{ kit.pills('Position', items, 'Player pool position') }}
 <div class="table-scroll"><table>
   <thead><tr><th>Player</th><th>Pos</th><th>Team</th><th>Depth</th><th class="num">OVR</th><th class="num">Salary</th><th class="num">Proj</th><th></th></tr></thead>
   <tbody>
@@ -127,7 +128,7 @@
       <input type="hidden" name="player_tag" value="{{ p.tag }}">
       <input type="hidden" name="team_name" value="{{ p.team }}">
       <select name="slot" aria-label="Slot for {{ p.name }}">{% for slot, label in b.slots %}<option value="{{ slot }}">{{ label }}</option>{% endfor %}</select>
-      <button class="btn-small" type="submit">Add</button></form></td></tr>
+      <button class="vb-btn vb-btn-sm" type="submit">Add</button></form></td></tr>
   {% endfor %}
   </tbody>
 </table></div>
@@ -135,76 +136,28 @@
 {% endif %}
 
 <h2>Season results</h2>
-<!-- Summary Cards -->
-<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:20px;margin-bottom:20px;">
-  <div class="stat-card" style="min-width:140px;">
-    <div class="stat-label">Bankroll</div>
-    <div class="stat-value {% if summary.bankroll > 10000 %}positive{% elif summary.bankroll < 5000 %}negative{% endif %}">
-      DQ${{ '{:,.0f}'.format(summary.bankroll) }}
-    </div>
-  </div>
-  <div class="stat-card" style="min-width:140px;">
-    <div class="stat-label">Peak Bankroll</div>
-    <div class="stat-value">DQ${{ '{:,.0f}'.format(summary.peak_bankroll) }}</div>
-  </div>
-  <div class="stat-card" style="min-width:140px;">
-    <div class="stat-label">ROI</div>
-    <div class="stat-value {% if summary.roi > 0 %}positive{% elif summary.roi < 0 %}negative{% endif %}">
-      {{ '+' if summary.roi > 0 else '' }}{{ '%.1f'|format(summary.roi * 100 if summary.roi < 10 else summary.roi) }}%
-    </div>
-  </div>
-  <div class="stat-card" style="min-width:140px;">
-    <div class="stat-label">Pick Accuracy</div>
-    <div class="stat-value">{{ '%.1f'|format(summary.pick_accuracy * 100 if summary.pick_accuracy <= 1 else summary.pick_accuracy) }}%</div>
-  </div>
-  <div class="stat-card" style="min-width:140px;">
-    <div class="stat-label">Total Earned</div>
-    <div class="stat-value">DQ${{ '{:,.0f}'.format(summary.total_earned) }}</div>
-  </div>
-  <div class="stat-card" style="min-width:140px;">
-    <div class="stat-label">Total Wagered</div>
-    <div class="stat-value">DQ${{ '{:,.0f}'.format(summary.total_wagered) }}</div>
-  </div>
-  <div class="stat-card" style="min-width:180px;">
-    <div class="stat-label">Booster Tier</div>
-    <div class="stat-value" style="font-size:12px;">{{ summary.booster_tier }}</div>
-    <div style="font-size:10px;color:#888;margin-top:2px;">{{ summary.booster_tier_description }}</div>
-  </div>
-</div>
-
-<!-- Parlay & Fantasy Stats -->
-<div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
-  <div class="stat-card" style="min-width:120px;">
-    <div class="stat-label">Parlays Won</div>
-    <div class="stat-value">{{ summary.parlays_won }} / {{ summary.parlays_made }}</div>
-  </div>
-  <div class="stat-card" style="min-width:120px;">
-    <div class="stat-label">Jackpots</div>
-    <div class="stat-value {% if summary.jackpots > 0 %}positive{% endif %}">{{ summary.jackpots }}</div>
-  </div>
-  <div class="stat-card" style="min-width:120px;">
-    <div class="stat-label">Fantasy Top 3</div>
-    <div class="stat-value">{{ '%.0f'|format(summary.fantasy_top3_rate * 100 if summary.fantasy_top3_rate <= 1 else summary.fantasy_top3_rate) }}%</div>
-  </div>
-  <div class="stat-card" style="min-width:120px;">
-    <div class="stat-label">Total Donated</div>
-    <div class="stat-value">DQ${{ '{:,.0f}'.format(summary.total_donated) }}</div>
-  </div>
+<dl class="sk-figs dq-figs">
+  <div><dt>Bankroll</dt><dd class="{% if summary.bankroll > 10000 %}positive{% elif summary.bankroll < 5000 %}negative{% endif %}">DQ${{ '{:,.0f}'.format(summary.bankroll) }}</dd></div>
+  <div><dt>Peak bankroll</dt><dd>DQ${{ '{:,.0f}'.format(summary.peak_bankroll) }}</dd></div>
+  <div><dt>Return on wagers</dt><dd class="{% if summary.roi > 0 %}positive{% elif summary.roi < 0 %}negative{% endif %}">{{ '+' if summary.roi > 0 else '' }}{{ '%.1f'|format(summary.roi * 100 if summary.roi < 10 else summary.roi) }}%</dd></div>
+  <div><dt>Pick accuracy</dt><dd>{{ '%.1f'|format(summary.pick_accuracy * 100 if summary.pick_accuracy <= 1 else summary.pick_accuracy) }}%</dd></div>
+  <div><dt>Total earned</dt><dd>DQ${{ '{:,.0f}'.format(summary.total_earned) }}</dd></div>
+  <div><dt>Total wagered</dt><dd>DQ${{ '{:,.0f}'.format(summary.total_wagered) }}</dd></div>
+  <div><dt>Parlays won</dt><dd>{{ summary.parlays_won }} / {{ summary.parlays_made }}</dd></div>
+  <div><dt>Jackpots</dt><dd class="{% if summary.jackpots > 0 %}positive{% endif %}">{{ summary.jackpots }}</dd></div>
+  <div><dt>Fantasy top 3 finishes</dt><dd>{{ '%.0f'|format(summary.fantasy_top3_rate * 100 if summary.fantasy_top3_rate <= 1 else summary.fantasy_top3_rate) }}%</dd></div>
+  <div><dt>Total donated</dt><dd>DQ${{ '{:,.0f}'.format(summary.total_donated) }}</dd></div>
+  <div><dt>Booster tier</dt><dd class="sk-text">{{ summary.booster_tier }}<small>{{ summary.booster_tier_description }}</small></dd></div>
   {% if summary.next_tier %}
-  <div class="stat-card" style="min-width:180px;">
-    <div class="stat-label">Next Tier</div>
-    <div class="stat-value" style="font-size:11px;">{{ summary.next_tier.name }}</div>
-    <div style="font-size:10px;color:#888;margin-top:2px;">DQ${{ '{:,.0f}'.format(summary.next_tier.amount_needed) }} more needed</div>
-  </div>
+  <div><dt>Next tier</dt><dd class="sk-text">{{ summary.next_tier.name }}<small>DQ${{ '{:,.0f}'.format(summary.next_tier.amount_needed) }} more needed</small></dd></div>
   {% endif %}
-</div>
+</dl>
 
-<!-- Active Boosts -->
 {% if summary.active_boosts %}
-<h2>Active Boosts</h2>
-<div style="overflow-x:auto;margin-bottom:20px;">
+<h2>Active boosts</h2>
+<div class="table-scroll">
 <table>
-  <thead><tr><th>Type</th><th class="num">Boost Value</th></tr></thead>
+  <thead><tr><th>Type</th><th class="num">Boost</th></tr></thead>
   <tbody>
     {% for boost_type, boost_val in summary.active_boosts.items() %}
     <tr>
@@ -217,20 +170,19 @@
 </div>
 {% endif %}
 
-<!-- Weekly Breakdown -->
 {% if summary.weeks %}
-<h2>Weekly Results</h2>
-<div style="overflow-x:auto;margin-bottom:20px;">
+<h2>Weekly results</h2>
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
       <th class="num">Week</th>
       <th class="num">Picks</th>
       <th class="num">Won</th>
-      <th class="num">Pred. Earnings</th>
-      <th class="num">Fantasy?</th>
-      <th class="num">Fantasy Pts</th>
-      <th class="num">Fantasy Earn.</th>
+      <th class="num">Pick earnings</th>
+      <th class="num">Fantasy</th>
+      <th class="num">Fantasy pts</th>
+      <th class="num">Fantasy earnings</th>
     </tr>
   </thead>
   <tbody>
@@ -242,10 +194,10 @@
       <td class="num {% if w.prediction_earnings > 0 %}positive{% elif w.prediction_earnings < 0 %}negative{% endif %}">
         {{ '+' if w.prediction_earnings > 0 else '' }}DQ${{ '{:,.0f}'.format(w.prediction_earnings) }}
       </td>
-      <td class="num">{{ 'Yes' if w.fantasy_entered else '-' }}</td>
-      <td class="num">{{ '%.1f'|format(w.fantasy_points) if w.fantasy_entered else '-' }}</td>
+      <td class="num">{{ 'Yes' if w.fantasy_entered else '—' }}</td>
+      <td class="num">{{ '%.1f'|format(w.fantasy_points) if w.fantasy_entered else '—' }}</td>
       <td class="num {% if w.fantasy_earnings > 0 %}positive{% elif w.fantasy_earnings < 0 %}negative{% endif %}">
-        {% if w.fantasy_entered %}{{ '+' if w.fantasy_earnings > 0 else '' }}DQ${{ '{:,.0f}'.format(w.fantasy_earnings) }}{% else %}-{% endif %}
+        {% if w.fantasy_entered %}{{ '+' if w.fantasy_earnings > 0 else '' }}DQ${{ '{:,.0f}'.format(w.fantasy_earnings) }}{% else %}—{% endif %}
       </td>
     </tr>
     {% endfor %}
@@ -254,16 +206,10 @@
 </div>
 {% endif %}
 
-<!-- Pick History -->
 {% if picks %}
-<h2>Pick History</h2>
-<div style="margin-bottom:8px;font-size:12px;color:#888;">
-  Net P&amp;L: <span class="{% if net > 0 %}positive{% elif net < 0 %}negative{% endif %}">
-    {{ '+' if net > 0 else '' }}DQ${{ '{:,.0f}'.format(net) }}
-  </span>
-  &nbsp;|&nbsp; Won: DQ${{ '{:,.0f}'.format(total_won) }} &nbsp;|&nbsp; Lost: DQ${{ '{:,.0f}'.format(total_lost) }}
-</div>
-<div style="overflow-x:auto;margin-bottom:20px;">
+<h2>Pick history</h2>
+<p class="sk-note">Net <span class="{% if net > 0 %}positive{% elif net < 0 %}negative{% endif %}">{{ '+' if net > 0 else '' }}DQ${{ '{:,.0f}'.format(net) }}</span> · won DQ${{ '{:,.0f}'.format(total_won) }} · lost DQ${{ '{:,.0f}'.format(total_lost) }}</p>
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -281,18 +227,18 @@
     {% for p in picks | reverse %}
     <tr>
       <td class="num">{{ p.week }}</td>
-      <td style="font-size:11px;">{{ p.pick_type | replace('_', ' ') | title }}</td>
-      <td style="font-size:11px;">{{ p.get('matchup', p.get('game_away', '') ~ ' @ ' ~ p.get('game_home', '')) }}</td>
-      <td style="font-size:11px;">{{ p.get('selection', '-') }}</td>
+      <td>{{ p.pick_type | replace('_', ' ') | title }}</td>
+      <td>{{ p.get('matchup', p.get('game_away', '') ~ ' @ ' ~ p.get('game_home', '')) }}</td>
+      <td>{{ p.get('selection', '—') }}</td>
       <td class="num">DQ${{ '{:,.0f}'.format(p.get('amount', 0)) }}</td>
-      <td class="num" style="font-size:11px;">
-        {% if p.get('odds_snapshot') %}{{ p.odds_snapshot }}{% else %}-{% endif %}
+      <td class="num">
+        {% if p.get('odds_snapshot') %}{{ p.odds_snapshot }}{% else %}—{% endif %}
       </td>
       <td class="num {% if p.get('result') == 'win' %}positive{% elif p.get('result') == 'loss' %}negative{% endif %}">
-        {{ p.get('result', 'pending') | upper }}
+        {{ p.get('result', 'pending') | capitalize }}
       </td>
       <td class="num {% if p.get('payout', 0) > 0 %}positive{% endif %}">
-        {% if p.get('payout', 0) > 0 %}DQ${{ '{:,.0f}'.format(p.payout) }}{% else %}-{% endif %}
+        {% if p.get('payout', 0) > 0 %}DQ${{ '{:,.0f}'.format(p.payout) }}{% else %}—{% endif %}
       </td>
     </tr>
     {% endfor %}
@@ -301,16 +247,15 @@
 </div>
 {% endif %}
 
-<!-- Donations -->
 {% if summary.donations %}
-<h2>Donation History</h2>
-<div style="overflow-x:auto;margin-bottom:20px;">
+<h2>Donation history</h2>
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
       <th class="num">Week</th>
       <th>Type</th>
-      <th>Target Team</th>
+      <th>Team</th>
       <th class="num">Amount</th>
       <th class="num">Boost</th>
     </tr>
@@ -318,9 +263,9 @@
   <tbody>
     {% for d in summary.donations | reverse %}
     <tr>
-      <td class="num">{{ d.get('week', '-') }}</td>
+      <td class="num">{{ d.get('week', '—') }}</td>
       <td>{{ d.get('label', d.get('donation_type', '')) | replace('_', ' ') | title }}</td>
-      <td>{{ d.get('target_team', '-') }}</td>
+      <td>{{ d.get('target_team', '—') }}</td>
       <td class="num">DQ${{ '{:,.0f}'.format(d.get('amount', 0)) }}</td>
       <td class="num positive">+{{ '%.1f'|format(d.get('boost_value', 0)) }}</td>
     </tr>
@@ -331,7 +276,8 @@
 {% endif %}
 
 {% if not summary.weeks %}
-<div style="margin-top:24px;color:#888;">No DraftyQueenz activity recorded yet this season.</div>
+<p class="empty">No DraftyQueenz activity yet this season.</p>
 {% endif %}
 
+</div>
 {% endblock %}

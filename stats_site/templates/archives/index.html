@@ -1,42 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Season Archives — Viperball Stats{% endblock %}
-
+{% from "_career_kit.html" import kit_css %}
+{% block title %}Season archives · Viperball Stats{% endblock %}
+{% block head %}{{ kit_css() }}{% endblock %}
 {% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>Archives
-</div></div>
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a> / Archives</div></div>
 {% endblock %}
-
 {% block content %}
 <div class="page-header">
   <h1>Season archives</h1>
+  <p class="subtitle">Finished seasons, kept with their standings, polls, playoffs and awards.</p>
 </div>
 
+<div class="vb-page">
 {% if archives %}
-<table>
-  <thead>
-    <tr>
-      <th>Season</th>
-      <th>Type</th>
-      <th class="num">Teams</th>
-      <th>Champion</th>
+<section class="ck-sec" aria-labelledby="arch-h">
+  <h2 id="arch-h" class="sr-only">Archived seasons</h2>
+  <div class="table-scroll"><table class="vb-table">
+    <thead><tr><th>Season</th><th>Type</th><th class="num">Teams</th><th>Champion</th></tr></thead>
+    <tbody>
+    {% for a in archives %}
+    <tr class="vb-hover">
+      <td><a class="vb-name" href="/stats/archives/{{ a.key }}/">{{ a.label }}</a></td>
+      <td><span class="ck-pill{% if a.type == 'fiv' %} info{% endif %}">{{ 'International' if a.type == 'fiv' else a.type|capitalize }}</span></td>
+      <td class="num">{{ a.team_count }}</td>
+      <td>{% if a.champion %}<span class="ck-gold">{{ a.champion }}</span>{% else %}<span class="ck-dim">&ndash;</span>{% endif %}</td>
     </tr>
-  </thead>
-  <tbody>
-  {% for a in archives %}
-  <tr>
-    <td><a href="/stats/archives/{{ a.key }}/">{{ a.label }}</a></td>
-    <td><span class="tag {% if a.type == 'fiv' %}tag-conf{% endif %}">{{ a.type | upper }}</span></td>
-    <td class="num">{{ a.team_count }}</td>
-    <td>{% if a.champion %}<span class="stat-elite">{{ a.champion }}</span>{% else %}&mdash;{% endif %}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 {% else %}
-<div class="empty">
-  <p>No archived seasons yet.</p>
-  <p style="margin-top: 8px;">Complete a season and use the Archive button on the stats page to save it here.</p>
-</div>
+<p class="ck-note">No archived seasons yet. Finish a season and choose Archive this season on its page to keep it here.</p>
 {% endif %}
+</div>
 {% endblock %}

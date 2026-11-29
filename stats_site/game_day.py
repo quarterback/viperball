@@ -227,12 +227,13 @@ def _and_list(items: list) -> str:
 def tale_of_the_tape(home_team, away_team) -> tuple[list, str]:
     rows, edges = [], {"home": [], "away": []}
     for label, attr, word in _TAPE:
-        h = int(round(float(getattr(home_team, attr, 0) or 0)))
-        a = int(round(float(getattr(away_team, attr, 0) or 0)))
+        from stats_site.team_ratings import to_99
+        h = to_99(attr, getattr(home_team, attr, 0) or 0)
+        a = to_99(attr, getattr(away_team, attr, 0) or 0)
         rows.append({"label": label, "home": h, "away": a})
-        if h - a >= 3:
+        if h - a >= 5:
             edges["home"].append(word)
-        elif a - h >= 3:
+        elif a - h >= 5:
             edges["away"].append(word)
     hn, an = home_team.name, away_team.name
     bits = []

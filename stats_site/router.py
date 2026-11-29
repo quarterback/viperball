@@ -1156,12 +1156,8 @@ def _team_cards():
         if load_team_from_json and t.get("file"):
             try:
                 team = load_team_from_json(t["file"])
-                for label, attr in (("Speed", "avg_speed"), ("Kicking", "kicking_strength"),
-                                    ("Laterals", "lateral_proficiency"), ("Defense", "defensive_strength"),
-                                    ("Stamina", "avg_stamina")):
-                    v = getattr(team, attr, None)
-                    if v is not None:
-                        ratings.append([label, int(round(float(v)))])
+                from stats_site.team_ratings import card_ratings
+                ratings = card_ratings(team)
             except Exception:
                 ratings = []
         cards.append({"key": t.get("key"), "name": t.get("name"), "abbr": t.get("abbreviation") or "",
@@ -1445,6 +1441,7 @@ async def dynasty_index(request: Request):
 def dynasty_new_form(request: Request):
     return templates.TemplateResponse("dynasty/new.html", _ctx(
         request, section="dynasty", playoff_sizes=[4, 8, 12, 16, 24, 32], **_setup_data(),
+        team_cards=_team_cards(),
     ))
 
 
@@ -5040,7 +5037,7 @@ def college_ratings_glossary(request: Request):
                 html_lines.append("</pre>")
                 in_code = False
             else:
-                html_lines.append("<pre style='background:var(--bg2,#1a1a1a);padding:8px;overflow-x:auto;font-size:11px;'>")
+                html_lines.append("<pre class='vb-code'>")
                 in_code = True
             continue
         if in_code:
@@ -5054,7 +5051,7 @@ def college_ratings_glossary(request: Request):
             if all(set(c) <= set("-: ") for c in cells):
                 continue  # skip separator row
             if not in_table:
-                html_lines.append("<table style='font-size:11px;margin:8px 0;'>")
+                html_lines.append("<table>")
                 in_table = True
             tag = "th" if not in_table or html_lines[-1].endswith("</table>") else "td"
             # First table row = header
@@ -5067,22 +5064,23 @@ def college_ratings_glossary(request: Request):
 
         # Headings
         if stripped.startswith("### "):
-            html_lines.append(f"<h3 style='margin-top:16px;margin-bottom:4px;'>{stripped[4:]}</h3>")
+            html_lines.append(f"<h3>{stripped[4:]}</h3>")
         elif stripped.startswith("## "):
-            html_lines.append(f"<h2 style='margin-top:24px;border-bottom:1px solid var(--border);padding-bottom:4px;'>{stripped[3:]}</h2>")
+            html_lines.append(f"<h2>{stripped[3:]}</h2>")
         elif stripped.startswith("# "):
-            html_lines.append(f"<h1>{stripped[2:]}</h1>")
+            # The page already has its title; the file's own title is skipped.
+            continue
         elif stripped.startswith("---"):
-            html_lines.append("<hr style='border:none;border-top:1px solid var(--border);margin:16px 0;'>")
+            html_lines.append("<hr>")
         elif stripped == "":
-            html_lines.append("<br>")
+            continue
         else:
             # Inline formatting
             text = line
             text = re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', text)
             text = re.sub(r'\*(.+?)\*', r'<em>\1</em>', text)
-            text = re.sub(r'`(.+?)`', r'<code style="background:var(--bg2,#222);padding:1px 4px;">\1</code>', text)
-            html_lines.append(f"<p style='margin:2px 0;'>{text}</p>")
+            text = re.sub(r'`(.+?)`', r'<code>\1</code>', text)
+            html_lines.append(f"<p>{text}</p>")
 
     if in_table:
         html_lines.append("</table>")
@@ -5875,7 +5873,12 @@ def pro_game(request: Request, league: str, session_id: str, week: int, matchup:
         except Exception:
             pass
 
-    benchmarks = _game_benchmarks_from_season(season)
+    # The college benchmark helper reads college schedules; a pro season keeps
+    # its schedule as weeks of matchups, so it raised and the page gave a 500.
+    try:
+        benchmarks = _game_benchmarks_from_season(season)
+    except (AttributeError, TypeError):
+        benchmarks = {}
 
     _home_key = box.get("home_key", "") if isinstance(box, dict) else getattr(box, "home_key", "")
     return templates.TemplateResponse("pro/game.html", _ctx(
@@ -6502,7 +6505,10 @@ def intl_rankings(request: Request):
 def intl_confederation(request: Request, conf: str):
     fiv_data = _get_fiv_data()
     if not fiv_data:
-        raise HTTPException(404, "No active FIV cycle")
+        # No cycle yet: the page says so and offers to start one.
+        return templates.TemplateResponse("international/confederation.html", _ctx(
+            request, section="international", conf=conf, data={}, no_cycle=True,
+        ))
 
     cc = fiv_data.get("confederations_data", {}).get(conf)
     if not cc:
@@ -6517,7 +6523,10 @@ def intl_confederation(request: Request, conf: str):
 def intl_worldcup(request: Request):
     fiv_data = _get_fiv_data()
     if not fiv_data:
-        raise HTTPException(404, "No active FIV cycle")
+        # No cycle yet: render the World Cup page with its empty state.
+        return templates.TemplateResponse("international/worldcup.html", _ctx(
+            request, section="international", wc=None, fiv_data=None, no_cycle=True,
+        ))
 
     wc = fiv_data.get("world_cup")
 
@@ -6565,7 +6574,10 @@ def intl_worldcup_stats(request: Request):
     fiv_data = _get_fiv_data()
     cycle = _get_fiv_cycle()
     if not fiv_data:
-        raise HTTPException(404, "No active FIV cycle")
+        return templates.TemplateResponse("international/worldcup_stats.html", _ctx(
+            request, section="international",
+            leaders=None, golden_boot=None, mvp=None, no_cycle=True,
+        ))
 
     wc = fiv_data.get("world_cup")
     leaders = None
@@ -6586,7 +6598,10 @@ def intl_worldcup_stats(request: Request):
 def intl_confederation_stats(request: Request, conf: str):
     cycle = _get_fiv_cycle()
     if not cycle:
-        raise HTTPException(404, "No active FIV cycle")
+        return templates.TemplateResponse("international/confederation_stats.html", _ctx(
+            request, section="international",
+            leaders=None, conf=conf, conf_name=conf.upper(), champion=None, no_cycle=True,
+        ))
 
     cc = cycle.confederations_data.get(conf)
     if not cc:
@@ -6608,7 +6623,10 @@ def intl_confederation_stats(request: Request, conf: str):
 def intl_team_stats(request: Request, sort: str = "total_yards"):
     fiv_data = _get_fiv_data()
     if not fiv_data:
-        raise HTTPException(404, "No active FIV cycle")
+        return templates.TemplateResponse("international/team_stats.html", _ctx(
+            request, section="international", teams=[], sort=sort,
+            benchmarks={}, no_cycle=True,
+        ))
 
     team_agg = {}
     all_results = []

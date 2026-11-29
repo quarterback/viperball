@@ -1,152 +1,118 @@
 {% extends "base.html" %}
-{% block title %}{{ nation_code }} — FIV — Viperball Stats{% endblock %}
+{% from "_league_macros.html" import meter, stage %}
+{% block title %}{{ team.get('name', team.get('nation', {}).get('name', nation_code)) }} · International · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}
+<style>
+.it-roster { min-width: 860px; }
+.it-roster td.it-no { width: 40px; color: var(--fg-dim); font-family: var(--font-num); }
+.it-roster td.it-ovr { width: 230px; }
+.it-roster th.vb-group .vb-meta { display: inline; font-weight: 400; }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/international/">International</a><span class="sep">/</span>{{ nation_code }}
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/international/">International</a><span class="sep">/</span>{{ team.get('name', team.get('nation', {}).get('name', nation_code)) }}
 </div></div>
 {% endblock %}
 
 {% block content %}
-{% if banner_url %}
-<div class="team-banner"><img src="{{ banner_url }}" alt=""></div>
-{% endif %}
-{% if stadium_url %}
-<div class="stadium-bg"><img src="{{ stadium_url }}" alt=""></div>
-{% endif %}
-<div class="page-header">
-  <h1>{{ team.get('name', team.get('nation', {}).get('name', nation_code)) }}</h1>
-  <div class="subtitle">
-    {{ nation_code }}
-    {% if team.get('nation', {}).get('tier') %} &middot; {{ team.get('nation', {}).get('tier', '') | title }}{% endif %}
-    {% if team.get('nation', {}).get('confederation') %} &middot; {{ team.get('nation', {}).get('confederation', '') | upper }}{% endif %}
-    {% if team.get('rating') %} &middot; Rating: {{ team.get('rating', '') }}{% endif %}
-  </div>
-</div>
-
-{# ── Team Info ── #}
 {% set nation = team.get('nation', {}) %}
-{% if nation %}
-<div class="grid-4" style="margin-bottom: 16px;">
-  <div class="metric">
-    <div class="label">Code</div>
-    <div class="value accent">{{ nation_code }}</div>
-  </div>
-  <div class="metric">
-    <div class="label">Tier</div>
-    <div class="value" style="font-size:13px">{{ nation.get('tier', '?') | title }}</div>
-  </div>
-  <div class="metric">
-    <div class="label">Confederation</div>
-    <div class="value" style="font-size:13px">
-      {% if nation.get('confederation') %}
-      <a href="/stats/international/confederation/{{ nation.get('confederation') }}" style="color:var(--fg-bright)">{{ nation.get('confederation') | upper }}</a>
-      {% else %}?{% endif %}
-    </div>
-  </div>
-  <div class="metric">
-    <div class="label">Rating</div>
-    <div class="value">{{ team.get('rating', '?') }}</div>
-  </div>
-</div>
-{% endif %}
-
-{# ── Record Summary ── #}
-{% if record and record.games > 0 %}
-<div class="grid-4" style="margin-bottom: 16px;">
-  <div class="metric">
-    <div class="label">Record</div>
-    <div class="value accent">{{ record.wins }}W-{{ record.draws }}D-{{ record.losses }}L</div>
-  </div>
-  <div class="metric">
-    <div class="label">Games</div>
-    <div class="value">{{ record.games }}</div>
-  </div>
-  <div class="metric">
-    <div class="label">Points For</div>
-    <div class="value">{{ record.pf }}</div>
-  </div>
-  <div class="metric">
-    <div class="label">Points Against</div>
-    <div class="value">{{ record.pa }}</div>
-  </div>
-</div>
-{% endif %}
-
-{# ── Match History ── #}
-{% if team_matches %}
-<h2>Match History ({{ team_matches|length }} games)</h2>
-<table>
-  <thead>
-    <tr>
-      <th>Opponent</th>
-      <th class="num">Score</th>
-      <th></th>
-      <th class="num">Score</th>
-      <th>Result</th>
-      <th>Competition</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for m in team_matches %}
-  {% set is_home = (m.get('home_code', m.get('home', '')) == nation_code) %}
-  {% set opp = m.get('away_code', m.get('away', '?')) if is_home else m.get('home_code', m.get('home', '?')) %}
-  {% set team_score = m.get('home_score', 0) if is_home else m.get('away_score', 0) %}
-  {% set opp_score = m.get('away_score', 0) if is_home else m.get('home_score', 0) %}
-  {% set result_class = 'stat-elite' if m.get('winner') == nation_code else ('stat-bad' if m.get('winner') != 'draw' and m.get('winner') else '') %}
-  {% set result_label = 'W' if m.get('winner') == nation_code else ('L' if m.get('winner') != 'draw' and m.get('winner') else 'D') %}
-  <tr>
-    <td><a href="/stats/international/team/{{ opp }}">{{ opp }}</a></td>
-    <td class="num {% if team_score > opp_score %}score-win{% endif %}">
-      {% if m.get('match_id') %}<a href="/stats/international/game/{{ m.match_id }}" style="text-decoration:none;color:inherit">{{ team_score|int }}</a>{% else %}{{ team_score|int }}{% endif %}
-    </td>
-    <td style="color:var(--fg-dim)">–</td>
-    <td class="num {% if opp_score > team_score %}score-win{% endif %}">
-      {% if m.get('match_id') %}<a href="/stats/international/game/{{ m.match_id }}" style="text-decoration:none;color:inherit">{{ opp_score|int }}</a>{% else %}{{ opp_score|int }}{% endif %}
-    </td>
-    <td><span class="{{ result_class }}" style="font-weight:bold">{{ result_label }}</span></td>
-    <td style="color:var(--fg-dim)">{{ m.get('stage', m.get('competition', '')) | replace('_', ' ') | title }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
-{# ── Roster ── #}
+{% set nation_name = team.get('name', nation.get('name', nation_code)) %}
+{% set hero = banner_url or stadium_url %}
+{% if hero %}<div class="lg-hero"><img src="{{ hero }}" alt=""></div>{% endif %}
 {% set roster = team.get('roster', []) %}
-{% if roster %}
-<h2>Roster ({{ roster|length }})</h2>
-<table>
-  <thead>
+<div class="vb-page">
+<div class="page-header lg-ph">
+  <h1>{{ nation_name }}</h1>
+  <p class="subtitle">
+    {{ nation_code }}{% if nation.get('tier') %} · {{ nation.tier | capitalize }} tier{% endif %}{% if nation.get('confederation') %} · <a href="/stats/international/confederation/{{ nation.confederation }}">{{ nation.confederation | upper }}</a>{% endif %}{% if team.get('rating') %} · Rating {{ team.rating }}{% endif %}
+  </p>
+</div>
+
+<div>
+{% set active = '' %}{% set conf = nation.get('confederation') %}{% include "international/_tabs.html" %}
+</div>
+
+{% if nation or (record and record.games > 0) %}
+<dl class="lg-tiles">
+  {% if record and record.games > 0 %}
+  <div><dt>Won, drawn and lost</dt><dd class="accent">{{ record.wins }}-{{ record.draws }}-{{ record.losses }}</dd></div>
+  <div><dt>Games</dt><dd>{{ record.games }}</dd></div>
+  <div><dt>Points for</dt><dd>{{ record.pf|stat }}</dd></div>
+  <div><dt>Points against</dt><dd>{{ record.pa|stat }}</dd></div>
+  {% endif %}
+  {% if nation %}
+  <div><dt>Tier</dt><dd class="lg-word">{{ nation.get('tier', '?') | capitalize }}</dd></div>
+  <div><dt>Confederation</dt><dd class="lg-word">{% if nation.get('confederation') %}<a href="/stats/international/confederation/{{ nation.confederation }}">{{ nation.confederation | upper }}</a>{% else %}None{% endif %}</dd></div>
+  <div><dt>Rating</dt><dd>{{ team.get('rating', '?') }}</dd></div>
+  {% endif %}
+</dl>
+{% endif %}
+
+{% if team_matches %}
+<section aria-labelledby="games-h">
+  <h2 id="games-h">Games <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ team_matches|length }}</span></h2>
+  <div class="table-scroll">
+  <table class="vb-table">
+    <thead><tr><th>Opponent</th><th>Result</th><th>Competition</th></tr></thead>
+    <tbody>
+    {% for m in team_matches %}
+    {% set is_home = (m.get('home_code', m.get('home', '')) == nation_code) %}
+    {% set opp = m.get('away_code', m.get('away', '?')) if is_home else m.get('home_code', m.get('home', '?')) %}
+    {% set us = m.get('home_score', 0) if is_home else m.get('away_score', 0) %}
+    {% set them = m.get('away_score', 0) if is_home else m.get('home_score', 0) %}
+    {% set won = m.get('winner') == nation_code %}
+    {% set lost = m.get('winner') and m.get('winner') != 'draw' and not won %}
     <tr>
-      <th class="num">#</th><th>Name</th><th>Pos</th>
-      <th class="num">OVR</th><th class="num">SPD</th><th class="num">PWR</th>
-      <th class="num">AGI</th><th class="num">KCK</th>
-      <th class="num">Caps</th>
-      <th>Source</th>
+      <td>{{ 'vs' if is_home else 'at' }} <a href="/stats/international/team/{{ opp }}">{{ opp }}</a></td>
+      <td>{% if m.get('match_id') %}<a href="/stats/international/game/{{ m.match_id }}">{% endif %}<span class="lg-res {{ 'w' if won else ('l' if lost else 't') }}">{{ 'Won' if won else ('Lost' if lost else 'Drew') }}</span> {{ us|int }} to {{ them|int }}{% if m.get('match_id') %}</a>{% endif %}</td>
+      <td class="lg-dim">{{ stage(m.get('stage', m.get('competition', ''))) }}</td>
     </tr>
-  </thead>
-  <tbody>
-  {% for p in roster|sort(attribute='overall', reverse=true) if p is mapping %}
-  {% set pl = p.get('player', p) %}
-  <tr>
-    <td class="num">{{ pl.get('number', '') }}</td>
-    <td><a href="/stats/international/team/{{ nation_code }}/player/{{ pl.get('name', '') }}">{{ pl.get('name', '?') }}</a></td>
-    <td><span class="tag tag-pos">{{ pl.get('position', '?')[:3] }}</span></td>
-    <td class="num {% if pl.get('overall', 0) >= 85 %}stat-elite{% elif pl.get('overall', 0) >= 70 %}stat-good{% endif %}">{{ pl.get('overall', '?') }}</td>
-    <td class="num">{{ pl.get('speed', '') }}</td>
-    <td class="num">{{ pl.get('power', '') }}</td>
-    <td class="num">{{ pl.get('agility', '') }}</td>
-    <td class="num">{{ pl.get('kicking', '') }}</td>
-    <td class="num">{{ p.get('caps', 0) }}</td>
-    <td style="color:var(--fg-dim)">{{ p.get('cvl_source', '') }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+{% if roster %}
+{% set by_pos = {} %}{% for p in roster if p is mapping %}{% set _ = by_pos.setdefault(p.get('player', p).get('position', 'Other'), []).append(p) %}{% endfor %}
+<section aria-labelledby="roster-h">
+  <h2 id="roster-h">Roster <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ roster|length }} players</span></h2>
+  <div class="table-scroll">
+  <table class="vb-table it-roster">
+    <thead><tr>
+      <th scope="col">No.</th><th scope="col">Player</th><th scope="col">Overall</th>
+      <th scope="col" class="num">Speed</th><th scope="col" class="num">Power</th><th scope="col" class="num">Agility</th><th scope="col" class="num">Kicking</th>
+      <th scope="col" class="num">Caps</th><th scope="col">From</th>
+    </tr></thead>
+    {% for pos, plist in by_pos.items()|sort %}
+    <tbody>
+      <tr><th colspan="9" scope="colgroup" class="vb-group">{{ pos|capitalize }} <span class="vb-meta">{{ plist|length }}</span></th></tr>
+      {% for p in plist|sort(attribute='player.overall' if plist[0].get('player') else 'overall', reverse=true) %}
+      {% set pl = p.get('player', p) %}
+      <tr>
+        <td class="it-no">{{ pl.get('number', '') }}</td>
+        <th scope="row"><a class="vb-name" href="/stats/international/team/{{ nation_code }}/player/{{ pl.get('name', '') }}">{{ pl.get('name', '?') }}</a></th>
+        <td class="it-ovr">{{ meter(pl.get('overall', 0)) }}</td>
+        <td class="num">{{ pl.get('speed', '') }}</td>
+        <td class="num">{{ pl.get('power', '') }}</td>
+        <td class="num">{{ pl.get('agility', '') }}</td>
+        <td class="num">{{ pl.get('kicking', '') }}</td>
+        <td class="num">{{ p.get('caps', 0) }}</td>
+        <td class="vb-meta">{{ p.get('cvl_source', '') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+  </div>
+</section>
 {% endif %}
 
 {% if not roster and not nation %}
-<pre style="color:var(--fg-dim);font-size:11px;">{{ team | tojson(indent=2) }}</pre>
+<pre class="vb-code">{{ team | tojson(indent=2) }}</pre>
 {% endif %}
+</div>
 {% endblock %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}WVL — Career League — Viperball Stats{% endblock %}
+{% block title %}WVL career league · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -8,53 +9,57 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>WVL — CAREER LEAGUE</h1>
+<div class="vb-page">
+<div class="page-header lg-ph">
+  <h1>WVL career league</h1>
+  <p class="subtitle">College graduates carry their careers into the Galactic Premiership.</p>
 </div>
 
-<form class="run-bar" method="post" action="/stats/do">
-  <input type="hidden" name="_path" value="/api/wvl/new?year={year}">
-  <input type="hidden" name="_back" value="/stats/wvl/">
-  <input type="hidden" name="_next" value="/stats/wvl/{league_id}/">
-  <label for="wvl-year" class="run-phase">New career league, first year</label>
-  <input type="number" id="wvl-year" name="year" value="2027" min="2000" max="2200" style="width:90px">
-  <button class="btn-run" type="submit">Create</button>
-</form>
+<section class="vb-card lg-sec" aria-labelledby="new-h">
+  <h2 id="new-h" class="vb-h3">Create a career league</h2>
+  <form class="lg-form" method="post" action="/stats/do">
+    <input type="hidden" name="_path" value="/api/wvl/new?year={year}">
+    <input type="hidden" name="_back" value="/stats/wvl/">
+    <input type="hidden" name="_next" value="/stats/wvl/{league_id}/">
+    <label class="vb-field" for="wvl-year">First season
+      <input type="number" id="wvl-year" name="year" value="2027" min="2000" max="2200">
+    </label>
+    <button class="vb-btn vb-btn-primary" type="submit">Create</button>
+  </form>
+</section>
 
-{% if leagues %}
-<table>
-  <thead>
+<section class="lg-sec" aria-labelledby="list-h">
+  <h2 id="list-h">Your career leagues</h2>
+  {% if leagues %}
+  <div class="table-scroll">
+  <table class="lg-table lg-norank">
+    <thead>
+      <tr><th>League</th><th class="num">Year</th><th class="num">Clubs</th><th class="num">Careers</th><th class="num">Seasons</th><th>Champion</th><th>Pages</th></tr>
+    </thead>
+    <tbody>
+    {% for s in leagues %}
+    {% set st = s.status %}
     <tr>
-      <th>League</th>
-      <th class="num">Year</th>
-      <th class="num">Clubs</th>
-      <th class="num">Careers</th>
-      <th class="num">Seasons</th>
-      <th>Champion</th>
-      <th>Links</th>
+      <td><a class="vb-name" href="/stats/wvl/{{ s.league_id }}/">Galactic Premiership</a></td>
+      <td class="num">{{ st.year }}</td>
+      <td class="num">{{ st.clubs }}</td>
+      <td class="num">{{ st.tracked_players }}</td>
+      <td class="num">{{ st.seasons_completed }}</td>
+      <td>{% if st.champion %}<span class="lg-champ">{{ st.champion }}</span>{% else %}<span class="lg-dim">Not decided</span>{% endif %}</td>
+      <td class="lg-wrap">
+        <a href="/stats/wvl/{{ s.league_id }}/">Standings</a> &middot;
+        <a href="/stats/wvl/{{ s.league_id }}/players">Careers</a> &middot;
+        <a href="/stats/wvl/{{ s.league_id }}/schedule">Schedule</a> &middot;
+        <a href="/stats/wvl/{{ s.league_id }}/history">History</a>
+      </td>
     </tr>
-  </thead>
-  <tbody>
-  {% for s in leagues %}
-  {% set st = s.status %}
-  <tr>
-    <td><a href="/stats/wvl/{{ s.league_id }}/">Galactic Premiership</a></td>
-    <td class="num">{{ st.year }}</td>
-    <td class="num">{{ st.clubs }}</td>
-    <td class="num">{{ st.tracked_players }}</td>
-    <td class="num">{{ st.seasons_completed }}</td>
-    <td>{% if st.champion %}<span class="stat-elite">{{ st.champion }}</span>{% else %}<span class="fg-dim">&mdash;</span>{% endif %}</td>
-    <td>
-      <a href="/stats/wvl/{{ s.league_id }}/">Standings</a> &middot;
-      <a href="/stats/wvl/{{ s.league_id }}/players">Careers</a> &middot;
-      <a href="/stats/wvl/{{ s.league_id }}/schedule">Schedule</a> &middot;
-      <a href="/stats/wvl/{{ s.league_id }}/history">History</a>
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<div class="empty">{{ icon("planet", 64, cls="empty-art") }}No career leagues yet. Graduate a CVL class from a dynasty to fill one with real players.</div>
-{% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty">{{ icon("planet", 64, cls="empty-art") }}No career leagues yet. Graduate a college class from a dynasty to fill one with real players.</div>
+  {% endif %}
+</section>
+</div>
 {% endblock %}

@@ -1,56 +1,187 @@
 {% extends "base.html" %}
 {% from "_controls.html" import conference_editor %}
-{% from "_playbook_selects.html" import playbook_selects %}
-{% block title %}New dynasty — Viperball Stats{% endblock %}
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/dynasty/">Dynasty</a><span class="sep">/</span>New</div></div>
+{% from "_team_picker.html" import team_picker, team_picker_assets %}
+{% block title %}New dynasty · Viperball Stats{% endblock %}
+
+{% macro book_select(playbooks, side, label) %}
+{# Same choices as _playbook_selects.html: the form sends offense_book and defense_book. #}
+{% set options = playbooks|selectattr('side', 'equalto', side)|list %}
+{% set saved = options|rejectattr('house')|list %}
+<label class="vb-field">{{ label }}
+  <select name="{{ side }}_book">
+    <option value="">Staff default</option>
+    {% if saved %}<optgroup label="Your playbooks">
+      {% for book in saved %}<option value="{{ book.id }}">{{ book.name }}</option>{% endfor %}
+    </optgroup>{% endif %}
+    {% for school, books in options|selectattr('house')|groupby('school_label') %}
+    <optgroup label="{{ school }}">
+      {% for book in books %}<option value="{{ book.id }}">{{ book.group_label }}</option>{% endfor %}
+    </optgroup>
+    {% endfor %}
+  </select>
+</label>
+{% endmacro %}
+
+{% block head %}
+<style>
+/* New dynasty as a career mode setup screen, in the same dark game style as New season. */
+.dn { background: #0b0d12; color: #e9ebef; border-radius: var(--card-radius); padding: 28px 32px 0; margin-top: 24px; display: flex; flex-direction: column; gap: 52px; overflow: hidden; }
+.dn .page-header { margin: 0; }
+.dn .page-header h1 { color: #fff; font-size: 44px; letter-spacing: .06em; text-shadow: 3px 3px 0 #7a2900; }
+.dn .page-header .subtitle { color: #b9bec7; }
+.dn section { display: flex; flex-direction: column; gap: 20px; }
+.dn h2 { margin: 0; font-family: var(--font-pixel); font-weight: 400; font-size: 20px; letter-spacing: .14em; color: var(--bar-brand); text-transform: uppercase; }
+.dn .vb-meta { color: #9aa1ab; font-size: 15px; }
+.dn .vb-field, .dn legend, .dn .vb-summary, .dn .vb-check strong { color: #e9ebef; }
+.dn .vb-check span span { color: #9aa1ab; }
+.dn select, .dn input[type=text], .dn input[type=number] { background: #121419 !important; color: #fff !important; border: 2px solid #3a3f48 !important; }
+.dn a { color: var(--bar-brand); }
+.dn-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; max-width: 820px; }
+.dn-program { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.dn-program .tp { max-width: 560px; }
+.dn-books { display: flex; flex-direction: column; gap: 14px; }
+.dn-arch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.dn-arch legend { padding: 0; margin-bottom: 12px; }
+.dn-arch label { position: relative; display: block; cursor: pointer; }
+.dn-arch input { position: absolute; opacity: 0; inset: 0; }
+.dn-arch span { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 16px 18px; border: 2px solid #3a3f48; border-radius: 10px; background: #16181d; }
+.dn-arch strong { font-family: var(--font-pixel); font-weight: 400; font-size: 18px; color: #fff; line-height: 1.15; }
+.dn-arch small { font-size: 15px; line-height: 1.45; color: #b9bec7; }
+.dn-arch input:checked + span { border-color: var(--bar-brand); background: rgba(255,122,46,.12); }
+.dn-arch input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+.dn-format { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.dn .vb-segment span { background: #121419; color: #e9ebef; border: 2px solid #3a3f48; min-height: 56px; min-width: 72px; font-family: var(--font-pixel); font-size: 20px; font-weight: 400; }
+.dn .vb-segment input:checked + span { background: var(--bar-brand); color: #16181d; border-color: var(--bar-brand); }
+.dn fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dn-more { display: flex; flex-direction: column; gap: 18px; margin-top: 14px; }
+.dn-more label:not(.vb-field) { font-size: 14px; font-weight: 600; color: #e9ebef; text-transform: none; letter-spacing: 0; }
+.dn-more details summary { min-height: 36px; display: flex; align-items: center; gap: 8px; font-size: 16px !important; }
+.dn-more .hint { color: #9aa1ab; font-size: 15px; }
+.dn-more details select { min-height: 40px; border-radius: var(--btn-radius); padding: 0 8px; }
+.dn-bar { position: sticky; bottom: 0; z-index: 5; margin: 0 -32px; background: #16181d; border-top: 2px solid #2a2f38; }
+.dn-bar > div { padding: 16px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.dn-bar span { font-size: 16px; color: #d4d8de; }
+.dn-bar .vb-btn { font: 400 24px var(--font-pixel); letter-spacing: .1em; min-height: 60px; padding: 0 32px; box-shadow: 0 5px 0 #7a2900; }
+@media (max-width: 900px) { .dn-program { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) {
+  .dn { padding: 18px 14px 0; gap: 40px; }
+  .dn .page-header h1 { font-size: 32px; }
+  .dn-bar { margin: 0 -14px; }
+  .dn-bar > div { padding: 14px 16px; }
+  .dn-bar .vb-btn { flex: 1 1 auto; font-size: 20px; }
+}
+</style>
+{{ team_picker_assets(team_cards|selectattr("name", "in", teams)|list) }}
 {% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide">
+  <a href="/stats/dynasty/">Dynasty</a> / New dynasty
+</div></div>
+{% endblock %}
+
 {% block content %}
-<div class="page-header">
-  <h1>New dynasty</h1>
-</div>
-<form class="setup-form" style="max-width:1100px" method="post" action="/stats/dynasty/new">
-  <div class="row">
-    <div><label for="dynasty_name">Dynasty name</label><input type="text" id="dynasty_name" name="dynasty_name" value="My Viperball Dynasty" style="width:100%"></div>
-    <div><label for="coach_name">Coach name</label><input type="text" id="coach_name" name="coach_name" value="Coach" style="width:100%"></div>
+<form class="dn" method="post" action="/stats/dynasty/new" id="dn-form">
+  <div class="page-header">
+    <h1>NEW DYNASTY</h1>
+    <p class="subtitle">Take over one program and run it year after year: seasons, the transfer portal, recruiting and signing day.</p>
   </div>
-  <div class="row">
-    <div>
-      <label for="coach_team">Your program</label>
-      <select id="coach_team" name="coach_team" required style="width:100%">
-        <option value="">Pick a program</option>
-        {% for t in teams %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
-      </select>
+
+  <section aria-labelledby="coach-h">
+    <h2 id="coach-h">1 · Your coach</h2>
+    <div class="dn-pair">
+      <label class="vb-field" for="dynasty_name">Dynasty name
+        <input type="text" id="dynasty_name" name="dynasty_name" value="My Viperball Dynasty">
+      </label>
+      <label class="vb-field" for="coach_name">Coach name
+        <input type="text" id="coach_name" name="coach_name" value="Coach">
+      </label>
     </div>
-    <div><label for="starting_year">Starting year</label><input type="number" id="starting_year" name="starting_year" value="2026"></div>
-  </div>
-  <div>
-    {{ playbook_selects(playbooks) }}
-    <div class="hint"><a href="/stats/playbooks">Create or import a playbook</a> to use with this program.</div>
-  </div>
-  <div>
-    <label>Program archetype</label>
-    <div style="display:grid;gap:6px">
+  </section>
+
+  <section aria-labelledby="program-h">
+    <h2 id="program-h">2 · Your program</h2>
+    <div class="dn-program">
+      {{ team_picker('coach_team', 'SCHOOL', team_cards|selectattr('name', 'in', teams)|list, value_key='name') }}
+      <div class="dn-books">
+        {{ book_select(playbooks, 'offense', 'Offense playbook') }}
+        {{ book_select(playbooks, 'defense', 'Defense playbook') }}
+        <p class="vb-meta">A custom book sets the base school for its side. <a href="/stats/playbooks">Create or import a playbook</a>.</p>
+      </div>
+    </div>
+    <fieldset class="dn-arch">
+      <legend class="vb-label" style="color:#e9ebef">Program archetype</legend>
+      <div class="dn-arch-grid">
       {% for k, a in archetypes.items() %}
-      <label style="display:flex;gap:8px;align-items:baseline;text-transform:none;font-size:14px;color:var(--fg);font-weight:400">
+      <label>
         <input type="radio" name="program_archetype" value="{{ k }}" {% if k == 'regional_power' or (loop.first and 'regional_power' not in archetypes) %}checked{% endif %}>
-        <span><strong>{{ a.label }}</strong> <span style="color:var(--fg-dim)">{{ a.description }}</span></span>
+        <span><strong>{{ a.label }}</strong><small>{{ a.description }}</small></span>
       </label>
       {% endfor %}
-    </div>
-  </div>
-  <div class="row">
-    <div><label for="games_per_team">Games per team</label><input type="number" id="games_per_team" name="games_per_team" value="12" min="4" max="20"></div>
-    <div>
-      <label for="playoff_size">Playoff teams</label>
-      <select id="playoff_size" name="playoff_size">{% for n in playoff_sizes %}<option value="{{ n }}" {% if n == 8 %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
-    </div>
-    <div><label for="bowl_count">Bowl games</label><input type="number" id="bowl_count" name="bowl_count" value="4" min="0" max="16"></div>
-    <div><label for="history_years">Years of history</label><input type="number" id="history_years" name="history_years" value="0" min="0" max="100"></div>
-  </div>
-  {% include "_computer_playbooks.html" %}
+      </div>
+    </fieldset>
+  </section>
 
-  {{ conference_editor(conferences) }}
-  <div><button class="btn-run" type="submit">Create dynasty</button></div>
+  <section aria-labelledby="format-h">
+    <h2 id="format-h">3 · League format</h2>
+    <fieldset>
+      <legend class="vb-label" style="color:#e9ebef">Playoff teams</legend>
+      <div class="vb-segment">
+        {% for n in playoff_sizes %}
+        <label><input type="radio" name="playoff_size" value="{{ n }}" {% if n == 8 %}checked{% endif %}><span>{{ n }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="dn-format">
+      <label class="vb-field" for="starting_year">Starting year
+        <input type="number" id="starting_year" name="starting_year" value="2026">
+      </label>
+      <label class="vb-field" for="games_per_team">Games per team
+        <input type="number" id="games_per_team" name="games_per_team" value="12" min="4" max="20">
+      </label>
+      <label class="vb-field" for="bowl_count">Bowl games
+        <input type="number" id="bowl_count" name="bowl_count" value="4" min="0" max="16">
+      </label>
+      <label class="vb-field" for="history_years">Years of history
+        <input type="number" id="history_years" name="history_years" value="0" min="0" max="100">
+        <span class="vb-meta">Past seasons to play first, for records and champions.</span>
+      </label>
+    </div>
+  </section>
+
+  <section aria-labelledby="options-h">
+    <h2 id="options-h">4 · Options</h2>
+    <label class="vb-check">
+      <input type="checkbox" name="computer_playbooks" value="1" checked>
+      <span><strong>Let computer teams use playbooks</strong><span>About half the computer teams in each school take a ready made or saved playbook that fits their roster, so every package gets used somewhere.</span></span>
+    </label>
+    <details>
+      <summary class="vb-summary">Conference alignment</summary>
+      <div class="dn-more">{{ conference_editor(conferences) }}</div>
+    </details>
+  </section>
+
+  <div class="dn-bar">
+    <div>
+      <span id="dn-summary" aria-live="polite">Pick your program to begin</span>
+      <button class="vb-btn vb-btn-brand" type="submit">CREATE DYNASTY</button>
+    </div>
+  </div>
 </form>
+
+<script>
+(function () {
+  var form = document.getElementById('dn-form');
+  var summary = document.getElementById('dn-summary');
+  function refresh() {
+    var team = form.querySelector('select[name=coach_team]').value;
+    var coach = (form.querySelector('#coach_name').value || 'Coach').trim();
+    var size = (form.querySelector('input[name=playoff_size]:checked') || {}).value || '8';
+    summary.textContent = team ? coach + ' takes over ' + team + ' · ' + size + ' team playoff' : 'Pick your program to begin';
+  }
+  form.addEventListener('change', refresh);
+  form.addEventListener('input', refresh);
+  refresh();
+})();
+</script>
 {% endblock %}

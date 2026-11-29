@@ -1,112 +1,69 @@
 {% extends "base.html" %}
-{% block title %}WVL {{ status.year }} — Standings — Viperball Stats{% endblock %}
+{% block title %}WVL {{ status.year }} standings · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}
+<style>
+.wv-lead h2 { font-size: 24px; margin: 0 0 8px; }
+.wv-lead tr.top td { font-weight: 700; color: var(--fg-bright); }
+.wv-lead tr.top td.num { color: var(--accent); }
+</style>
+{% endblock %}
 {% block breadcrumb %}{% endblock %}
 
-{% block content %}
-{% set active = 'standings' %}
-{% include "wvl/_header.html" with context %}
-
-<h2>Standings</h2>
-<table>
-  <thead>
-    <tr>
-      <th class="num">#</th>
-      <th>Club</th>
-      <th class="num">W</th>
-      <th class="num">L</th>
-      <th class="num">T</th>
-      <th class="num">PF</th>
-      <th class="num">PA</th>
-      <th class="num">Diff</th>
-    </tr>
-  </thead>
+{% macro leader_table(rows, key, label, empty) %}
+<div class="table-scroll">
+<table class="lg-table lg-norank">
+  <thead><tr><th class="num">#</th><th>Player</th><th>Club</th><th class="num">{{ label }}</th></tr></thead>
   <tbody>
-  {% for r in standings %}
-  <tr>
-    <td class="num">{{ r.position }}</td>
-    <td><a href="/stats/wvl/{{ league_id }}/team/{{ r.team_key }}">{{ r.team_name }}</a></td>
-    <td class="num w">{{ r.wins }}</td>
-    <td class="num l">{{ r.losses }}</td>
-    <td class="num t">{{ r.ties }}</td>
-    <td class="num">{{ r.pf }}</td>
-    <td class="num">{{ r.pa }}</td>
-    <td class="num {% if r.diff > 0 %}stat-good{% elif r.diff < 0 %}stat-bad{% endif %}">{{ '+' if r.diff > 0 else '' }}{{ r.diff }}</td>
+  {% for p in rows %}
+  <tr{% if loop.first %} class="top"{% endif %}>
+    <td class="num lg-dim">{{ loop.index }}</td>
+    <td><a class="vb-name" href="/stats/wvl/{{ league_id }}/player/{{ p.player_id }}">{{ p.name }}</a></td>
+    <td>{{ p.club }}</td>
+    <td class="num">{{ p[key]|stat }}</td>
   </tr>
   {% endfor %}
+  {% if not rows %}<tr><td colspan="4" class="lg-dim">{{ empty }}</td></tr>{% endif %}
   </tbody>
 </table>
+</div>
+{% endmacro %}
 
-<div class="grid-2">
-  <div>
-    <h2>Career Yards</h2>
-    <table>
-      <thead><tr><th class="num">#</th><th>Player</th><th>Club</th><th class="num">Yards</th></tr></thead>
-      <tbody>
-      {% for p in leaders.career_yards %}
-      <tr>
-        <td class="num">{{ loop.index }}</td>
-        <td><a href="/stats/wvl/{{ league_id }}/player/{{ p.player_id }}">{{ p.name }}</a></td>
-        <td>{{ p.club }}</td>
-        <td class="num stat-elite">{{ p.career_yards }}</td>
-      </tr>
-      {% endfor %}
-      {% if not leaders.career_yards %}<tr><td colspan="4" class="empty">No data yet.</td></tr>{% endif %}
-      </tbody>
-    </table>
-  </div>
-  <div>
-    <h2>Career Touchdowns</h2>
-    <table>
-      <thead><tr><th class="num">#</th><th>Player</th><th>Club</th><th class="num">TD</th></tr></thead>
-      <tbody>
-      {% for p in leaders.career_touchdowns %}
-      <tr>
-        <td class="num">{{ loop.index }}</td>
-        <td><a href="/stats/wvl/{{ league_id }}/player/{{ p.player_id }}">{{ p.name }}</a></td>
-        <td>{{ p.club }}</td>
-        <td class="num stat-elite">{{ p.career_touchdowns }}</td>
-      </tr>
-      {% endfor %}
-      {% if not leaders.career_touchdowns %}<tr><td colspan="4" class="empty">No data yet.</td></tr>{% endif %}
-      </tbody>
-    </table>
-  </div>
+{% block content %}
+<div class="vb-page">
+<div>
+{% set active = 'standings' %}{% set page_title = '' %}
+{% include "wvl/_header.html" with context %}
 </div>
 
-<div class="grid-2">
-  <div>
-    <h2>Season Yards</h2>
-    <table>
-      <thead><tr><th class="num">#</th><th>Player</th><th>Club</th><th class="num">Yards</th></tr></thead>
-      <tbody>
-      {% for p in leaders.season_yards %}
-      <tr>
-        <td class="num">{{ loop.index }}</td>
-        <td><a href="/stats/wvl/{{ league_id }}/player/{{ p.player_id }}">{{ p.name }}</a></td>
-        <td>{{ p.club }}</td>
-        <td class="num">{{ p.season_yards }}</td>
-      </tr>
-      {% endfor %}
-      {% if not leaders.season_yards %}<tr><td colspan="4" class="empty">No games simmed yet.</td></tr>{% endif %}
-      </tbody>
-    </table>
+<section class="lg-sec" aria-labelledby="st-h">
+  <h2 id="st-h">Standings</h2>
+  <div class="table-scroll">
+  <table class="lg-table">
+    <thead>
+      <tr><th>Club</th><th class="num">W</th><th class="num">L</th><th class="num">T</th><th class="num">PF</th><th class="num">PA</th><th class="num">Diff</th></tr>
+    </thead>
+    <tbody>
+    {% for r in standings %}
+    <tr>
+      <td><span class="lg-team"><small>{{ r.position }}</small><a href="/stats/wvl/{{ league_id }}/team/{{ r.team_key }}">{{ r.team_name }}</a></span></td>
+      <td class="num">{{ r.wins }}</td>
+      <td class="num">{{ r.losses }}</td>
+      <td class="num">{{ r.ties }}</td>
+      <td class="num">{{ r.pf|stat }}</td>
+      <td class="num">{{ r.pa|stat }}</td>
+      <td class="num {% if r.diff > 0 %}stat-good{% elif r.diff < 0 %}stat-bad{% endif %}">{{ '+' if r.diff > 0 else '' }}{{ r.diff|stat }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
   </div>
-  <div>
-    <h2>Season Touchdowns</h2>
-    <table>
-      <thead><tr><th class="num">#</th><th>Player</th><th>Club</th><th class="num">TD</th></tr></thead>
-      <tbody>
-      {% for p in leaders.season_tds %}
-      <tr>
-        <td class="num">{{ loop.index }}</td>
-        <td><a href="/stats/wvl/{{ league_id }}/player/{{ p.player_id }}">{{ p.name }}</a></td>
-        <td>{{ p.club }}</td>
-        <td class="num">{{ p.season_tds }}</td>
-      </tr>
-      {% endfor %}
-      {% if not leaders.season_tds %}<tr><td colspan="4" class="empty">No games simmed yet.</td></tr>{% endif %}
-      </tbody>
-    </table>
-  </div>
+</section>
+
+<div class="lg-two">
+  <section class="wv-lead" aria-labelledby="cy-h"><h2 id="cy-h">Career yards</h2>{{ leader_table(leaders.career_yards, 'career_yards', 'Yards', 'No careers yet.') }}</section>
+  <section class="wv-lead" aria-labelledby="ct-h"><h2 id="ct-h">Career touchdowns</h2>{{ leader_table(leaders.career_touchdowns, 'career_touchdowns', 'TD', 'No careers yet.') }}</section>
+  <section class="wv-lead" aria-labelledby="sy-h"><h2 id="sy-h">Season yards</h2>{{ leader_table(leaders.season_yards, 'season_yards', 'Yards', 'No games played yet.') }}</section>
+  <section class="wv-lead" aria-labelledby="sd-h"><h2 id="sd-h">Season touchdowns</h2>{{ leader_table(leaders.season_tds, 'season_tds', 'TD', 'No games played yet.') }}</section>
+</div>
 </div>
 {% endblock %}

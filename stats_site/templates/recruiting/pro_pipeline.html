@@ -1,131 +1,109 @@
 {% extends "base.html" %}
-{% block title %}Pro Pipeline — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/recruiting/">Recruiting</a><span class="sep">/</span>Pro Pipeline
-</div></div>
+{% from "_career_kit.html" import kit_css, recruiting_nav, stars %}
+{% block title %}Pro pipeline · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.pp-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pp-flow li { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
+.pp-flow li span { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-alt); }
+.pp-flow li + li::before { content: "\2192"; color: var(--fg-dim); }
+.pp-flow li.hs12 span { border-color: var(--yellow); }
+.pp-flow li.cvl span { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.pp-flow li.wvl span { border-color: var(--green); color: var(--green); font-weight: 600; }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/recruiting/">Recruiting</a> / Pro pipeline</div></div>
+{% endblock %}
 {% block content %}
 <div class="page-header">
   <h1>Pro pipeline</h1>
+  <p class="subtitle">How a player moves from high school through college to the pros.</p>
 </div>
+{{ recruiting_nav('pro') }}
 
-<div class="tabs">
-  <a href="/stats/recruiting/">Overview</a>
-  <a href="/stats/recruiting/hs-rankings">HS Rankings</a>
-  <a href="/stats/recruiting/draft-classes">Draft Classes</a>
-  <a href="/stats/recruiting/pro-pipeline" class="active">Pro Pipeline</a>
-  <a href="/stats/recruiting/signing-tracker">Signing Tracker</a>
-  <a href="/stats/recruiting/commissioner" style="color:#cc7700;">Commissioner</a>
-</div>
+<div class="vb-page">
+  <section class="vb-card ck-sec" aria-labelledby="flow-h">
+    <h2 id="flow-h" class="vb-h4" style="margin:0">Pipeline flow</h2>
+    <ol class="pp-flow">
+      <li><span>HS 9th</span></li>
+      <li><span>HS 10th</span></li>
+      <li><span>HS 11th</span></li>
+      <li class="hs12"><span>HS 12th</span></li>
+      <li class="cvl"><span>CVL recruit</span></li>
+      <li><span>Freshman to senior</span></li>
+      <li class="wvl"><span>WVL free agent</span></li>
+    </ol>
+  </section>
 
-{# ── Pipeline Flow ── #}
-<div style="margin:16px 0;padding:12px;border:1px solid var(--border);background:var(--bg-alt);">
-  <div style="color:var(--fg-bright);font-size:13px;margin-bottom:8px;">PIPELINE FLOW</div>
-  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-    <span style="padding:4px 8px;border:1px solid var(--border);">HS 9th</span>
-    <span style="color:var(--fg-dim)">&rarr;</span>
-    <span style="padding:4px 8px;border:1px solid var(--border);">HS 10th</span>
-    <span style="color:var(--fg-dim)">&rarr;</span>
-    <span style="padding:4px 8px;border:1px solid var(--border);">HS 11th</span>
-    <span style="color:var(--fg-dim)">&rarr;</span>
-    <span style="padding:4px 8px;border:1px solid var(--yellow);">HS 12th</span>
-    <span style="color:var(--fg-dim)">&rarr;</span>
-    <span style="padding:4px 8px;border:1px solid var(--accent);color:var(--accent);">CVL Recruit</span>
-    <span style="color:var(--fg-dim)">&rarr;</span>
-    <span style="padding:4px 8px;border:1px solid var(--border);">FR &rarr; SO &rarr; JR &rarr; SR</span>
-    <span style="color:var(--fg-dim)">&rarr;</span>
-    <span style="padding:4px 8px;border:1px solid var(--green);color:var(--green);">WVL Free Agent</span>
-  </div>
-</div>
+  <section class="ck-sec" aria-labelledby="intake-h">
+    <header>
+      <h2 id="intake-h">Upcoming intake classes</h2>
+      <p class="vb-meta">Recruiting classes made ahead of time. Bring them into any WVL dynasty year.</p>
+    </header>
+    {% if intake_classes %}
+    {% for label, prospects in intake_classes.items() %}
+    {% set five_star = prospects|selectattr('stars', 'ge', 5)|list %}
+    {% set four_star = prospects|selectattr('stars', 'equalto', 4)|list %}
+    <div class="ck-sec">
+      <h3 style="margin:16px 0 0">{{ label|replace("_", " ")|capitalize }} <span class="vb-meta" style="display:inline;font-size:16px">{{ prospects|length }} prospects, {{ five_star|length }} five star, {{ four_star|length }} four star</span></h3>
+      <div class="table-scroll"><table class="vb-table">
+        <thead>
+          <tr><th class="num">Rank</th><th>Name</th><th>Pos</th><th>Stars</th><th>Hometown</th><th>High school</th><th>Region</th><th class="num">OVR</th><th class="num">POT</th><th>Dev</th></tr>
+        </thead>
+        <tbody>
+        {% for p in prospects[:50] %}
+        <tr class="vb-hover">
+          <td class="num">{{ loop.index }}</td>
+          <td class="vb-name">{{ p.first_name }} {{ p.last_name }}</td>
+          <td><span class="ck-pos">{{ p.position }}</span></td>
+          <td>{{ stars(p.stars) }}</td>
+          <td>{{ p.hometown }}</td>
+          <td>{{ p.high_school }}</td>
+          <td>{{ p.region }}</td>
+          <td class="num {% if p.true_overall >= 85 %}stat-elite{% elif p.true_overall >= 75 %}stat-good{% endif %}">{{ p.true_overall }}</td>
+          <td class="num">{{ p.true_potential }}</td>
+          <td>{{ p.true_development }}</td>
+        </tr>
+        {% endfor %}
+        {% if prospects|length > 50 %}
+        <tr><td colspan="10" class="ck-dim" style="text-align:center">And {{ prospects|length - 50 }} more</td></tr>
+        {% endif %}
+        </tbody>
+      </table></div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="ck-note">No intake classes yet. Make future classes from dynasty mode to see them here.</p>
+    {% endif %}
+  </section>
 
-{# ── Upcoming Intake Classes ── #}
-{% if intake_classes %}
-<h2>Upcoming Intake Preview</h2>
-<p style="color:var(--fg-dim);margin-bottom:12px;">Pre-generated future recruiting classes. Import into any WVL dynasty year.</p>
-
-{% for label, prospects in intake_classes.items() %}
-<h3>{{ label|replace("_", " ")|title }} &middot; {{ prospects|length }} prospects</h3>
-
-{# Summary row #}
-{% set five_star = [] %}
-{% set four_star = [] %}
-{% for p in prospects %}
-  {% if p.stars >= 5 %}{% if five_star.append(p) %}{% endif %}{% endif %}
-  {% if p.stars == 4 %}{% if four_star.append(p) %}{% endif %}{% endif %}
-{% endfor %}
-<div style="color:var(--fg-dim);margin-bottom:8px;">
-  {{ five_star|length }} five-star &middot; {{ four_star|length }} four-star
-</div>
-
-<table>
-  <thead>
-    <tr>
-      <th class="num">#</th><th>Name</th><th>Pos</th>
-      <th class="num">Stars</th>
-      <th>Hometown</th><th>High School</th>
-      <th>Region</th>
-      <th class="num">OVR</th><th class="num">POT</th><th>Dev</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for p in prospects[:50] %}
-  <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td>{{ p.first_name }} {{ p.last_name }}</td>
-    <td>{{ p.position }}</td>
-    <td class="num {% if p.stars >= 5 %}stat-elite{% elif p.stars >= 4 %}stat-good{% elif p.stars <= 2 %}stat-bad{% endif %}">
-      {{ ("&#9733;" * p.stars ~ "&#9734;" * (5 - p.stars))|safe }}
-    </td>
-    <td>{{ p.hometown }}</td>
-    <td>{{ p.high_school }}</td>
-    <td>{{ p.region }}</td>
-    <td class="num {% if p.true_overall >= 85 %}stat-elite{% elif p.true_overall >= 75 %}stat-good{% endif %}">{{ p.true_overall }}</td>
-    <td class="num">{{ p.true_potential }}</td>
-    <td>{{ p.true_development }}</td>
-  </tr>
-  {% endfor %}
-  {% if prospects|length > 50 %}
-  <tr><td colspan="10" style="color:var(--fg-dim);text-align:center;">... and {{ prospects|length - 50 }} more</td></tr>
+  {% if graduates %}
+  <section class="ck-sec" aria-labelledby="grad-h">
+    <h2 id="grad-h">Recent graduates, now WVL eligible</h2>
+    <div class="table-scroll"><table class="vb-table">
+      <thead>
+        <tr><th class="num">Rank</th><th>Name</th><th>Pos</th><th class="num">OVR</th><th>Potential</th><th>College</th><th>Conf</th><th class="num" title="Speed">SPD</th><th class="num" title="Power">PWR</th><th class="num" title="Awareness">AWR</th></tr>
+      </thead>
+      <tbody>
+      {% for p in graduates %}
+      <tr class="vb-hover">
+        <td class="num">{{ loop.index }}</td>
+        <td class="vb-name">{{ p.full_name }}</td>
+        <td><span class="ck-pos">{{ p.position }}</span></td>
+        <td class="num {% if p.overall >= 65 %}stat-elite{% elif p.overall >= 50 %}stat-good{% endif %}">{{ p.overall }}</td>
+        <td>{{ stars(p.potential) }}</td>
+        <td>{{ p.college_team }}</td>
+        <td>{{ conf_abbrev(p.conference) }}</td>
+        <td class="num">{{ p.speed }}</td>
+        <td class="num">{{ p.power }}</td>
+        <td class="num">{{ p.awareness }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
   {% endif %}
-  </tbody>
-</table>
-{% endfor %}
-
-{% else %}
-<div class="notice">No intake preview data. Generate future classes from dynasty mode to see the pipeline.</div>
-{% endif %}
-
-{# ── Recent Graduates → WVL ── #}
-{% if graduates %}
-<h2>Recent Graduates &rarr; WVL Eligible</h2>
-<table>
-  <thead>
-    <tr>
-      <th class="num">#</th><th>Name</th><th>Pos</th>
-      <th class="num">OVR</th><th class="num">POT</th>
-      <th>College</th><th>Conf</th>
-      <th class="num">SPD</th><th class="num">PWR</th><th class="num">AWR</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for p in graduates %}
-  <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td>{{ p.full_name }}</td>
-    <td>{{ p.position }}</td>
-    <td class="num {% if p.overall >= 65 %}stat-elite{% elif p.overall >= 50 %}stat-good{% endif %}">{{ p.overall }}</td>
-    <td class="num">{{ ("&#9733;" * p.potential)|safe }}</td>
-    <td>{{ p.college_team }}</td>
-    <td>{{ conf_abbrev(p.conference) }}</td>
-    <td class="num">{{ p.speed }}</td>
-    <td class="num">{{ p.power }}</td>
-    <td class="num">{{ p.awareness }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
+</div>
 {% endblock %}

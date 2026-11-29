@@ -1,49 +1,71 @@
 {% extends "base.html" %}
-{% block title %}Dynasty — Viperball Stats{% endblock %}
+{% from "_career_kit.html" import kit_css %}
+{% block title %}Dynasty · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.dy-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.dy-card { display: flex; flex-direction: column; gap: 10px; }
+.dy-card .vb-state { font-size: 26px; line-height: 1.1; }
+.dy-card .vb-btn { align-self: flex-start; margin-top: 6px; }
+.dy-card p { margin: 0; }
+</style>
+{% endblock %}
 {% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span>Dynasty</div></div>
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a> / Dynasty</div></div>
 {% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>Dynasty</h1>
-  <div class="run-bar"><a href="/stats/dynasty/new"><button class="btn-run" type="button">{{ icon("crown") }}New dynasty</button></a></div>
+<div class="ck-head">
+  <div class="page-header">
+    <h1>Dynasty</h1>
+    <p class="subtitle">Coach one program for as many years as you like. Open a dynasty to pick up where you left off.</p>
+  </div>
+  <div class="ck-actions"><a class="vb-btn vb-btn-primary" href="/stats/dynasty/new">New dynasty</a></div>
 </div>
 
+<div class="vb-page">
 {% if active %}
-<h2>Open now</h2>
-<table>
-  <thead><tr><th>Dynasty</th><th>Team</th><th class="num">Year</th><th>Phase</th></tr></thead>
-  <tbody>
-  {% for d in active %}
-  <tr><td><a href="/stats/dynasty/{{ d.session_id }}/">{{ d.name }}</a></td><td>{{ d.team }}</td><td class="num">{{ d.year }}</td><td>{{ (d.phase or '')|replace('_', ' ') }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
+<section class="ck-sec" aria-labelledby="open-h">
+  <h2 id="open-h">Open now</h2>
+  <div class="dy-list">
+    {% for d in active %}
+    <div class="vb-dark dy-card">
+      <p class="vb-label">{{ d.name }}</p>
+      <p class="vb-state">{{ d.team }}</p>
+      <p class="vb-meta">Year {{ d.year }}{% if d.phase %} · {{ d.phase|replace('_', ' ') }}{% endif %}</p>
+      <a class="vb-btn vb-btn-brand vb-btn-sm" href="/stats/dynasty/{{ d.session_id }}/">Continue</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
 {% endif %}
 
-<h2>Saved</h2>
-{% if saved %}
-<table>
-  <thead><tr><th>Dynasty</th><th>Coach</th><th>Team</th><th class="num">Year</th><th class="num">Seasons</th><th></th></tr></thead>
-  <tbody>
-  {% for d in saved %}
-  <tr>
-    <td>{{ d.dynasty_name }}</td><td>{{ d.coach_name }}</td><td>{{ d.coach_team }}</td>
-    <td class="num">{{ d.current_year }}</td><td class="num">{{ d.seasons_played }}</td>
-    <td>
-      <form class="inline-form" method="post" action="/stats/do">
-        <input type="hidden" name="_pre" value="/sessions">
-        <input type="hidden" name="_path" value="/sessions/{session_id}/dynasty/load?save_key={{ d.save_key|urlencode }}">
-        <input type="hidden" name="_next" value="/stats/dynasty/{session_id}/">
-        <input type="hidden" name="_back" value="/stats/dynasty/">
-        <button class="btn-small" type="submit">Open</button>
-      </form>
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<p style="color:var(--fg-dim)">No saved dynasties yet.</p>
-{% endif %}
+<section class="ck-sec" aria-labelledby="saved-h">
+  <h2 id="saved-h">Saved</h2>
+  {% if saved %}
+  <div class="table-scroll"><table class="vb-table">
+    <thead><tr><th>Dynasty</th><th>Coach</th><th>Team</th><th class="num">Year</th><th class="num">Seasons</th><th><span class="sr-only">Open</span></th></tr></thead>
+    <tbody>
+    {% for d in saved %}
+    <tr class="vb-hover">
+      <td class="vb-name">{{ d.dynasty_name }}</td><td>{{ d.coach_name }}</td><td>{{ d.coach_team }}</td>
+      <td class="num">{{ d.current_year }}</td><td class="num">{{ d.seasons_played }}</td>
+      <td>
+        <form class="inline-form" method="post" action="/stats/do">
+          <input type="hidden" name="_pre" value="/sessions">
+          <input type="hidden" name="_path" value="/sessions/{session_id}/dynasty/load?save_key={{ d.save_key|urlencode }}">
+          <input type="hidden" name="_next" value="/stats/dynasty/{session_id}/">
+          <input type="hidden" name="_back" value="/stats/dynasty/">
+          <button class="vb-btn vb-btn-xs" type="submit">Open</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="ck-note">No saved dynasties yet. <a href="/stats/dynasty/new">Start one</a>.</p>
+  {% endif %}
+</section>
+</div>
 {% endblock %}

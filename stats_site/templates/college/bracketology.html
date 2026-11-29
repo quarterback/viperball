@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Bracketology — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Bracketology · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -7,65 +8,57 @@
 </div></div>
 {% endblock %}
 
-{% block content %}
+{% block head %}
+{{ kit.css() }}
 <style>
-.bracket { display: flex; gap: 24px; overflow-x: auto; padding: 8px 0 16px; -webkit-overflow-scrolling: touch; }
-.bracket-round { min-width: 220px; flex-shrink: 0; }
-.bracket-round-label { font-size:12px; text-transform:none; letter-spacing:0; color: var(--fg-dim); margin-bottom: 8px; font-weight: bold; }
-.matchup { border: 1px solid var(--border); margin-bottom: 8px; background: var(--bg-alt); }
-.matchup.championship { border-color: var(--yellow); }
-.matchup-team { display: flex; align-items: center; padding: 4px 8px; gap: 6px; font-size:12px; }
+.bracket { display: flex; gap: 28px; overflow-x: auto; padding: 4px 0 20px; -webkit-overflow-scrolling: touch; }
+.bracket-round { min-width: 250px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
+.bracket-round-label { font-size: 14px; font-weight: 600; color: var(--fg-dim); }
+.bracket a.bk-link { text-decoration: none; color: inherit; display: block; }
+.bracket a.bk-link.off { pointer-events: none; }
+.matchup { background: var(--bg-alt); border-radius: 10px; border: 1px solid var(--border); overflow: hidden; }
+a.bk-link:hover .matchup { border-color: var(--fg-dim); }
+.matchup.championship { border: 2px solid var(--accent); }
+.matchup-team { display: flex; align-items: center; gap: 10px; padding: 0 14px; min-height: 46px; font-size: 17px; }
 .matchup-team + .matchup-team { border-top: 1px solid var(--border); }
-.matchup-seed { color: var(--fg-dim); font-size:12px; width: 18px; text-align: right; flex-shrink: 0; }
-.matchup-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.matchup-tbd { color: var(--fg-dim); font-style:normal; }
-.bubble-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
-.bubble-section { border: 1px solid var(--border); background: var(--bg-alt); padding: 12px; }
-.bubble-section h3 { font-size:12px; text-transform:none; letter-spacing:0; margin: 0 0 8px; }
-.bubble-section.last-in h3 { color: var(--green, #4caf50); }
-.bubble-section.first-out h3 { color: var(--red, #ef5350); }
-.bubble-team { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size:12px; border-bottom: 1px solid var(--border); }
-.bubble-team:last-child { border-bottom: none; }
-.bubble-team .meta { color: var(--fg-dim); font-size:12px; }
-.bid-auto { color: var(--yellow); font-size:12px; text-transform:none; font-weight: bold; }
-.bid-atlarge { color: var(--accent); font-size:12px; text-transform:none; font-weight: bold; }
-@media (max-width: 768px) {
-  .bracket { gap: 12px; }
-  .bracket-round { min-width: 180px; }
-  .bubble-grid { grid-template-columns: 1fr; }
-}
+.matchup-seed { width: 20px; text-align: right; flex-shrink: 0; font-family: var(--font-num); font-size: 14px; color: var(--fg-dim); }
+.matchup-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--fg-bright); }
+.matchup-name a { color: inherit; text-decoration: none; }
+.matchup-name a:hover { text-decoration: underline; }
+.matchup-tbd { color: var(--fg-dim); font-weight: 400; }
+.matchup-score { font-family: var(--font-pixel); font-size: 22px; color: var(--fg-bright); }
+.matchup-loser .matchup-name, .matchup-loser .matchup-score { color: #8a9099; font-weight: 400; }
+@media (max-width: 768px) { .bracket { gap: 14px; } .bracket-round { min-width: 220px; } }
+.bubble-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.bubble-section h3 { margin: 0 0 8px; }
+.bubble-section.last-in h3 { color: var(--green); }
+.bubble-section.first-out h3 { color: var(--red); }
+.bubble-team { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--border); font-size: 17px; }
+.bubble-team a { font-weight: 600; color: var(--fg-bright); text-decoration: none; }
+.bubble-team a:hover { text-decoration: underline; }
+.bubble-team .meta { color: var(--fg-dim); font-size: 15px; }
+.bid-auto, .bid-atlarge { font-size: 14px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--chip); }
+.bid-auto { color: var(--fg-bright); }
+.bid-atlarge { color: var(--accent); }
+@media (max-width: 768px) { .bubble-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>
+{% endblock %}
+
+{% block content %}
 
 <div class="page-header">
   <h1>Bracketology</h1>
-  <div class="subtitle">{{ season_name }} — {{ num_teams }}-Team Projected Field</div>
+  <div class="subtitle">{{ season_name }} · projected field of {{ num_teams }} teams</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology" class="active">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'bracketology') }}
+
+<div class="sk">
 
 {% if field %}
 
 {# ── Projected Bracket ── #}
-<h2>Projected Bracket</h2>
+<h2 class="sk-first">Projected bracket</h2>
 <div class="bracket">
   {% for round in bracket %}
   <div class="bracket-round">
@@ -76,7 +69,7 @@
         <span class="matchup-seed">{{ m.home_seed if m.home_seed else '' }}</span>
         <span class="matchup-name {% if m.home_team in ['TBD'] or m.home_team.startswith('Winner') %}matchup-tbd{% endif %}">
           {% if m.home_team not in ['TBD'] and not m.home_team.startswith('Winner') %}
-            <a href="/stats/college/{{ session_id }}/team/{{ m.home_team }}" style="color:inherit">{{ m.home_team }}</a>
+            <a href="/stats/college/{{ session_id }}/team/{{ m.home_team }}">{{ m.home_team }}</a>
           {% else %}
             {{ m.home_team }}
           {% endif %}
@@ -86,7 +79,7 @@
         <span class="matchup-seed">{{ m.away_seed if m.away_seed else '' }}</span>
         <span class="matchup-name {% if m.away_team in ['TBD'] or m.away_team.startswith('Winner') %}matchup-tbd{% endif %}">
           {% if m.away_team not in ['TBD'] and not m.away_team.startswith('Winner') %}
-            <a href="/stats/college/{{ session_id }}/team/{{ m.away_team }}" style="color:inherit">{{ m.away_team }}</a>
+            <a href="/stats/college/{{ session_id }}/team/{{ m.away_team }}">{{ m.away_team }}</a>
           {% else %}
             {{ m.away_team }}
           {% endif %}
@@ -99,14 +92,14 @@
 </div>
 
 {# ── Projected Field Table ── #}
-<h2>Projected Field</h2>
+<h2>Projected field</h2>
 <div class="table-scroll">
 <table>
   <thead>
     <tr>
       <th class="num">Seed</th>
-      <th>Team</th>
-      <th>Record</th>
+      <th class="sk-team">Team</th>
+      <th class="num">Record</th>
       <th>Conference</th>
       <th>Bid</th>
       <th class="num">Power Index</th>
@@ -118,14 +111,14 @@
   {% for t in field %}
     <tr>
       <td class="num">{{ t.seed }}</td>
-      <td><a href="/stats/college/{{ session_id }}/team/{{ t.team_name }}">{{ t.team_name }}</a></td>
-      <td>{{ t.record }}</td>
+      <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ t.team_name }}">{{ t.team_name }}</a></td>
+      <td class="num">{{ t.record }}</td>
       <td>{{ t.conference }}</td>
       <td>
         {% if t.bid_type == 'auto' %}
           <span class="bid-auto">Auto</span>
         {% else %}
-          <span class="bid-atlarge">At-Large</span>
+          <span class="bid-atlarge">At large</span>
         {% endif %}
       </td>
       <td class="num">{{ t.power_index }}</td>
@@ -139,10 +132,10 @@
 
 {# ── Bubble Watch ── #}
 {% if bubble_in or bubble_out %}
-<h2>Bubble Watch</h2>
+<h2>Bubble watch</h2>
 <div class="bubble-grid">
   <div class="bubble-section last-in">
-    <h3>Last Four In</h3>
+    <h3>Last four in</h3>
     {% for t in bubble_in %}
     <div class="bubble-team">
       <span>
@@ -154,7 +147,7 @@
     {% endfor %}
   </div>
   <div class="bubble-section first-out">
-    <h3>First Four Out</h3>
+    <h3>First four out</h3>
     {% for t in bubble_out %}
     <div class="bubble-team">
       <span>
@@ -169,7 +162,8 @@
 {% endif %}
 
 {% else %}
-<div class="empty">No games have been played yet — check back after Week 1.</div>
+<div class="empty">No games played yet. Check back after week 1.</div>
 {% endif %}
+</div>
 
 {% endblock %}

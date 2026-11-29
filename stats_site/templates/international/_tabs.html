@@ -1,0 +1,12 @@
+{# International section tabs. Expects active; optional conf for a confederation's pages. #}
+<div class="tabs">
+  <a href="/stats/international/"{% if active == 'overview' %} class="active"{% endif %}>Overview</a>
+  <a href="/stats/international/rankings"{% if active == 'rankings' %} class="active"{% endif %}>Rankings</a>
+  <a href="/stats/international/team-stats"{% if active == 'team-stats' %} class="active"{% endif %}>Team stats</a>
+  <a href="/stats/international/worldcup"{% if active == 'worldcup' %} class="active"{% endif %}>World Cup</a>
+  <a href="/stats/international/worldcup/stats"{% if active == 'worldcup-stats' %} class="active"{% endif %}>World Cup stats</a>
+  {% if conf %}
+  <a href="/stats/international/confederation/{{ conf }}"{% if active == 'conf' %} class="active"{% endif %}>{{ conf|upper }}</a>
+  <a href="/stats/international/confederation/{{ conf }}/stats"{% if active == 'conf-stats' %} class="active"{% endif %}>{{ conf|upper }} stats</a>
+  {% endif %}
+</div>

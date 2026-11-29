@@ -1,79 +1,72 @@
 {% extends "base.html" %}
-{% block title %}Standings — {{ archive.label }} (Archived){% endblock %}
-
+{% from "_career_kit.html" import kit_css, archive_nav %}
+{% block title %}Standings, {{ archive.label }}, archived · Viperball Stats{% endblock %}
+{% block head %}{{ kit_css() }}{% endblock %}
 {% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/archives/">Archives</a><span class="sep">/</span><a href="/stats/archives/{{ archive_key }}/">{{ archive.label }}</a><span class="sep">/</span>Standings
-</div></div>
+<div class="breadcrumb"><div class="container wide"><a href="/stats/archives/">Archives</a> / <a href="/stats/archives/{{ archive_key }}/">{{ archive.label }}</a> / Standings</div></div>
 {% endblock %}
-
 {% block content %}
-<div class="page-header">
-  <h1>{{ archive.label }} &middot; Standings</h1>
-</div>
+<div class="page-header"><h1>{{ archive.label }}</h1></div>
+{{ archive_nav(archive_key, 'standings') }}
 
-<div class="tabs">
-  <a href="/stats/archives/{{ archive_key }}/">Overview</a>
-  <a href="/stats/archives/{{ archive_key }}/standings" class="active">Standings</a>
-  <a href="/stats/archives/{{ archive_key }}/schedule">Schedule</a>
-  <a href="/stats/archives/{{ archive_key }}/polls">Polls</a>
-  <a href="/stats/archives/{{ archive_key }}/playoffs">Playoffs</a>
-  <a href="/stats/archives/{{ archive_key }}/awards">Awards</a>
-</div>
-
-<h2>Overall Standings</h2>
-<div class="table-scroll">
-<table>
-  <thead>
-    <tr>
-      <th class="num">#</th><th>Team</th><th>W-L</th><th>Conf</th>
-      <th class="num">PF</th><th class="num">PA</th><th class="num">DIFF</th>
-      <th class="num">PPD</th><th class="num">Rating</th><th class="num">Conv%</th>
+<div class="vb-page">
+<section class="ck-sec" aria-labelledby="all-h">
+  <h2 id="all-h">Overall standings</h2>
+  <div class="table-scroll"><table class="vb-table">
+    <thead>
+      <tr>
+        <th class="num">Rank</th><th>Team</th><th>W-L</th><th>Conf</th>
+        <th class="num">PF</th><th class="num">PA</th><th class="num">Diff</th>
+        <th class="num" title="Points per drive">PPD</th><th class="num">Rating</th><th class="num">Conv %</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for s in standings %}
+    <tr class="vb-hover">
+      <td class="num">{{ loop.index }}</td>
+      <td><a class="vb-name" href="/stats/archives/{{ archive_key }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
+      <td class="vb-num">{{ s.wins }}-{{ s.losses }}</td>
+      <td>{{ s.get('conference', '') or '' }}</td>
+      <td class="num">{{ s.points_for|default(0) }}</td>
+      <td class="num">{{ s.points_against|default(0) }}</td>
+      <td class="num {% if s.point_differential is defined and s.point_differential and s.point_differential > 0 %}stat-good{% elif s.point_differential is defined and s.point_differential and s.point_differential < 0 %}stat-bad{% endif %}">{{ s.point_differential|default(0) }}</td>
+      <td class="num">{{ s.avg_ppd|default(0) }}</td>
+      <td class="num {% if s.avg_team_rating and s.avg_team_rating >= 80 %}stat-elite{% elif s.avg_team_rating and s.avg_team_rating >= 60 %}stat-good{% endif %}">{{ s.avg_team_rating|default(0) }}</td>
+      <td class="num">{{ s.avg_conversion_pct|default(0) }}</td>
     </tr>
-  </thead>
-  <tbody>
-  {% for s in standings %}
-  <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td><a href="/stats/archives/{{ archive_key }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
-    <td class="record"><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span></td>
-    <td>{{ s.get('conference', '') or '' }}</td>
-    <td class="num">{{ s.points_for|default(0) }}</td>
-    <td class="num">{{ s.points_against|default(0) }}</td>
-    <td class="num {% if s.point_differential is defined and s.point_differential and s.point_differential > 0 %}stat-good{% elif s.point_differential is defined and s.point_differential and s.point_differential < 0 %}stat-bad{% endif %}">{{ s.point_differential|default(0) }}</td>
-    <td class="num">{{ s.avg_ppd|default(0) }}</td>
-    <td class="num {% if s.avg_team_rating and s.avg_team_rating >= 80 %}stat-elite{% elif s.avg_team_rating and s.avg_team_rating >= 60 %}stat-good{% endif %}">{{ s.avg_team_rating|default(0) }}</td>
-    <td class="num">{{ s.avg_conversion_pct|default(0) }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 
 {% if conf_standings %}
-<h2>Conference Standings</h2>
-{% for conf_name, conf_teams in conf_standings.items() %}
-{% if conf_teams %}
-<h3>{{ conf_name }}</h3>
-<table>
-  <thead>
-    <tr><th class="num">#</th><th>Team</th><th>Overall</th><th>Conf</th><th class="num">PF</th><th class="num">PA</th></tr>
-  </thead>
-  <tbody>
-  {% for s in conf_teams %}
-  <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td><a href="/stats/archives/{{ archive_key }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
-    <td class="record"><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span>{% if s.ties %}-<span class="t">{{ s.ties }}</span>{% endif %}</td>
-    <td class="record"><span class="w">{{ s.conf_wins }}</span>-<span class="l">{{ s.conf_losses }}</span>{% if s.conf_ties %}-<span class="t">{{ s.conf_ties }}</span>{% endif %}</td>
-    <td class="num">{{ s.points_for }}</td>
-    <td class="num">{{ s.points_against }}</td>
-  </tr>
+<section class="ck-sec" aria-labelledby="conf-h">
+  <h2 id="conf-h">Conference standings</h2>
+  <div class="ck-two">
+  {% for conf_name, conf_teams in conf_standings.items() %}
+  {% if conf_teams %}
+  <div>
+    <h3 style="margin:0 0 10px">{{ conf_name }}</h3>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th class="num">Rank</th><th>Team</th><th>Overall</th><th>Conf</th><th class="num">PF</th><th class="num">PA</th></tr></thead>
+      <tbody>
+      {% for s in conf_teams %}
+      <tr class="vb-hover">
+        <td class="num">{{ loop.index }}</td>
+        <td><a class="vb-name" href="/stats/archives/{{ archive_key }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
+        <td class="vb-num">{{ s.wins }}-{{ s.losses }}{% if s.ties %}-{{ s.ties }}{% endif %}</td>
+        <td class="vb-num">{{ s.conf_wins }}-{{ s.conf_losses }}{% if s.conf_ties %}-{{ s.conf_ties }}{% endif %}</td>
+        <td class="num">{{ s.points_for }}</td>
+        <td class="num">{{ s.points_against }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  {% endif %}
   {% endfor %}
-  </tbody>
-</table>
+  </div>
+</section>
 {% endif %}
-{% endfor %}
-{% endif %}
-
+</div>
 {% endblock %}

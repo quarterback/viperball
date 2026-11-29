@@ -1,77 +1,151 @@
 {% extends "base.html" %}
 {% from "_controls.html" import style_selects, action %}
 {% from "_playbook_selects.html" import playbook_selects %}
+{% from "_career_kit.html" import kit_css %}
 {% set here = '/stats/dynasty/' ~ session_id ~ '/' %}
 {% set c = status.coach %}
-{% block title %}{{ status.dynasty_name }} — Viperball Stats{% endblock %}
+{% set steps = [('nil', 'NIL budget'), ('portal', 'Transfer portal'), ('recruiting', 'Recruiting'), ('ready', 'Finalize')] %}
+{% block title %}{{ status.dynasty_name }} · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+/* Dynasty hub as a career mode home: the program up top, this year's
+   action next to it, then the steps and everything else under tabs. */
+.dh-top { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; margin-bottom: 40px; }
+.dh-program { flex: 999 1 560px; display: flex; flex-direction: column; gap: 22px; }
+.dh-program .vb-label { margin: 0; }
+.dh-team { margin: 0; font-family: var(--font-pixel); font-size: 48px; line-height: 1.05; color: #fff; text-shadow: 3px 3px 0 #7a2900; }
+.dh-coach { margin: 6px 0 0; font-size: 18px; color: #d4d8de; }
+.dh-next { flex: 1 1 320px; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+.dh-next p { margin: 0; }
+.dh-next .vb-state { font-size: 26px; line-height: 1.15; }
+.dh-next .ck-actions { margin-top: 8px; }
+.dh-program .ck-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dh-go { min-height: 52px; padding: 0 26px; font-size: 18px; }
+.dh-pools { max-width: 900px; }
+.dh-start fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.dh-start legend { padding: 0; margin-bottom: 8px; }
+.dh-recruit-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; max-width: 800px; }
+.dh-recruit-form input, .dh-recruit-form select { min-height: 40px; padding: 0 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); width: 100%; }
+.dh-recruit summary { cursor: pointer; font-weight: 600; color: var(--fg-bright); padding: 6px 0; }
+td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; padding: 0 14px; border-radius: var(--btn-radius); font-size: 15px !important; font-weight: 600; background: var(--bg-alt); border: 1px solid var(--control-border); color: var(--fg-bright); }
+.ck-actions .btn-run { min-height: 50px; padding: 0 24px; border-radius: var(--btn-radius); font-size: 17px; }
+@media (max-width: 768px) {
+  .dh-team { font-size: 32px; }
+  .dh-program .ck-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dh-top { margin-bottom: 28px; gap: 16px; }
+}
+</style>
+{% endblock %}
 {% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/dynasty/">Dynasty</a><span class="sep">/</span>{{ status.dynasty_name }}</div></div>
+<div class="breadcrumb"><div class="container wide"><a href="/stats/dynasty/">Dynasty</a> / {{ status.dynasty_name }}</div></div>
 {% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>{{ status.dynasty_name }}</h1>
-  <div class="subtitle">{{ c.name }} at {{ c.team }} · {{ status.current_year }}</div>
-  {% if can_download %}<div class="run-bar"><a class="action-link" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save</a></div>{% endif %}
+<div class="ck-head">
+  <div class="page-header">
+    <h1>{{ status.dynasty_name }}</h1>
+  </div>
+  {% if can_download %}<div class="ck-actions"><a class="vb-btn" href="/stats/college/{{ session_id }}/data/download">Download save</a></div>{% endif %}
 </div>
 
-<div class="grid-4" style="margin-bottom:8px">
-  <div class="metric"><div class="label">Career record</div><div class="value">{{ c.career_wins }}-{{ c.career_losses }}</div></div>
-  <div class="metric"><div class="label">Win %</div><div class="value">{{ '%.1f'|format(c.win_percentage * 100) }}</div></div>
-  <div class="metric"><div class="label">National titles</div><div class="value">{{ c.championships }}</div></div>
-  <div class="metric"><div class="label">Playoffs · conference titles · bowl wins</div><div class="value">{{ c.playoff_appearances }} · {{ c.conference_titles }} · {{ c.bowl_wins }}</div></div>
+<div class="dh-top">
+  <section class="vb-dark dh-program" aria-labelledby="program-h">
+    <div>
+      <p class="vb-label">Your program</p>
+      <h2 class="dh-team" id="program-h">{{ c.team }}</h2>
+      <p class="dh-coach">{{ c.name }}, year {{ status.current_year }}</p>
+    </div>
+    <dl class="ck-tiles">
+      <div><dt>Career record</dt><dd>{{ c.career_wins }}-{{ c.career_losses }}</dd></div>
+      <div><dt>Win percentage</dt><dd>{{ '%.1f'|format(c.win_percentage * 100) }}</dd></div>
+      <div><dt>National titles</dt><dd>{{ c.championships }}</dd></div>
+      <div><dt>Playoff trips</dt><dd>{{ c.playoff_appearances }}</dd></div>
+      <div><dt>Conference titles</dt><dd>{{ c.conference_titles }}</dd></div>
+      <div><dt>Bowl wins</dt><dd>{{ c.bowl_wins }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="vb-card dh-next" aria-labelledby="next-h">
+    {% if offseason %}
+      {% set ph = offseason.phase %}
+      <p class="vb-label" id="next-h">{{ status.current_year }} offseason</p>
+      {% for key, label in steps if key == ph %}<p class="vb-state">{{ label }}</p>{% endfor %}
+      <p class="vb-meta" style="font-size:16px">Step {% for key, label in steps %}{% if key == ph %}{{ loop.index }}{% endif %}{% endfor %} of {{ steps|length }}. Work through each step, then finalize to set up the next season.</p>
+      <div class="ck-actions"><a class="vb-btn vb-btn-primary" href="{{ here }}?view=command#offseason">Go to the offseason</a></div>
+    {% elif season %}
+      <p class="vb-label" id="next-h">This season</p>
+      <p class="vb-state">{{ season.name }}</p>
+      <p class="vb-meta" style="font-size:16px">{% if season.champion %}Finished. {{ season.champion }} won the title.{% else %}{{ season.games_played }} of {{ season.total_games }} games played.{% endif %}</p>
+      <div class="ck-actions">
+        <a class="vb-btn vb-btn-primary" href="/stats/college/{{ session_id }}/">Play the season</a>
+        {% if season.champion %}{{ action('/sessions/' ~ session_id ~ '/dynasty/advance', 'Advance to offseason', here, cls='vb-btn vb-btn-ink') }}{% endif %}
+      </div>
+    {% else %}
+      <p class="vb-label" id="next-h">Next up</p>
+      <p class="vb-state">The {{ status.current_year }} season</p>
+      <p class="vb-meta" style="font-size:16px">Set your styles and playbooks, then start the season.</p>
+      <div class="ck-actions"><a class="vb-btn vb-btn-primary" href="{{ here }}?view=command#start">Set up the season</a></div>
+    {% endif %}
+  </section>
 </div>
 
-<div class="tabs">
+<nav class="tabs" aria-label="Dynasty">
   {% for key, label in [('command', 'This year'), ('programs', 'Programs'), ('history', 'Team history'), ('awards', 'Awards'), ('records', 'Record book')] %}
-  <a href="{{ here }}?view={{ key }}" {% if view == key %}class="active"{% endif %}>{{ label }}</a>
+  <a href="{{ here }}?view={{ key }}" {% if view == key %}class="active" aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
+</nav>
 
+<div class="vb-page">
 {% if view == 'command' %}
 
   {% if offseason %}
     {% set ph = offseason.phase %}
-    <h2>{{ status.current_year }} offseason</h2>
-    <div class="tabs" style="margin-bottom:12px">
-      {% for key, label in [('nil', 'NIL'), ('portal', 'Transfer portal'), ('recruiting', 'Recruiting'), ('ready', 'Finalize')] %}
-      <a {% if ph == key %}class="active"{% endif %} style="pointer-events:none">{{ label }}</a>
-      {% endfor %}
-    </div>
+    <section class="ck-sec" id="offseason" aria-labelledby="off-h">
+      <h2 id="off-h">{{ status.current_year }} offseason</h2>
+      <ol class="ck-steps" aria-label="Offseason steps">
+        {% set ns = namespace(past=true) %}
+        {% for key, label in steps %}
+        {% if key == ph %}{% set ns.past = false %}{% endif %}
+        <li class="{% if key == ph %}on{% elif ns.past %}done{% endif %}"{% if key == ph %} aria-current="step"{% endif %}><b>{{ loop.index }}</b>{{ label }}</li>
+        {% endfor %}
+      </ol>
 
     {% if ph == 'nil' and nil %}
-    <p style="max-width:720px">Split this year's NIL budget of <strong>${{ '{:,}'.format(nil.annual_budget|int) }}</strong> across the three pools.</p>
-    <form class="setup-form" method="post" action="/stats/do">
+    <p class="vb-body">Split this year's NIL budget of <strong class="vb-num">${{ '{:,}'.format(nil.annual_budget|int) }}</strong> across the three pools.</p>
+    <form class="ck-form dh-pools" method="post" action="/stats/do">
       <input type="hidden" name="_path" value="/sessions/{{ session_id }}/offseason/nil/allocate">
       <input type="hidden" name="_back" value="{{ here }}">
-      <div class="row">
-        <div><label for="rp">Recruiting pool</label><input type="number" id="rp" name="recruiting_pool:float" step="1000" min="0" value="{{ nil.recruiting_pool|int }}"></div>
-        <div><label for="pp">Portal pool</label><input type="number" id="pp" name="portal_pool:float" step="1000" min="0" value="{{ nil.portal_pool|int }}"></div>
-        <div><label for="tp">Retention pool</label><input type="number" id="tp" name="retention_pool:float" step="1000" min="0" value="{{ nil.retention_pool|int }}"></div>
+      <div class="ck-fields">
+        <label class="vb-field" for="rp">Recruiting pool<input type="number" id="rp" name="recruiting_pool:float" step="1000" min="0" value="{{ nil.recruiting_pool|int }}"></label>
+        <label class="vb-field" for="pp">Portal pool<input type="number" id="pp" name="portal_pool:float" step="1000" min="0" value="{{ nil.portal_pool|int }}"></label>
+        <label class="vb-field" for="tp">Retention pool<input type="number" id="tp" name="retention_pool:float" step="1000" min="0" value="{{ nil.retention_pool|int }}"></label>
       </div>
-      <div><button class="btn-run" type="submit">{{ icon("coin") }}Allocate and open the portal</button></div>
+      <div><button class="vb-btn vb-btn-primary dh-go" type="submit">Allocate and open the portal</button></div>
     </form>
 
     {% elif ph == 'portal' and portal %}
-    <p>{{ portal.entries|length }} players in the portal. {% if offseason.transfers_remaining >= 0 %}{{ offseason.transfers_remaining }} transfer spots left.{% endif %}</p>
-    <div class="run-bar" style="margin:0 0 12px">{{ action('/sessions/' ~ session_id ~ '/offseason/portal/resolve', 'Close the portal', here, cls='btn-run') }}</div>
-    <div class="table-scroll"><table>
-      <thead><tr><th>Player</th><th>Pos</th><th class="num">OVR</th><th class="num">Pot</th><th>Year</th><th>From</th><th class="num">Offers</th><th>Offer NIL</th><th></th></tr></thead>
+    <header style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between">
+      <p class="vb-body">{{ portal.entries|length }} players in the portal.{% if offseason.transfers_remaining >= 0 %} {{ offseason.transfers_remaining }} transfer spots left.{% endif %}</p>
+      <div class="ck-actions">{{ action('/sessions/' ~ session_id ~ '/offseason/portal/resolve', 'Close the portal', here, cls='vb-btn vb-btn-primary') }}</div>
+    </header>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th>Player</th><th>Pos</th><th class="num">OVR</th><th class="num">Pot</th><th>Year</th><th>From</th><th class="num">Offers</th><th>Offer NIL</th><th><span class="sr-only">Sign</span></th></tr></thead>
       <tbody>
       {% for e in portal.entries %}
-      <tr>
-        <td>{{ e.player_name }}</td><td>{{ e.position }}</td><td class="num">{{ e.overall }}</td><td class="num">{{ e.potential }}</td>
+      <tr class="vb-hover">
+        <td class="vb-name">{{ e.player_name }}</td><td><span class="ck-pos">{{ e.position }}</span></td><td class="num">{{ e.overall }}</td><td class="num">{{ e.potential }}</td>
         <td>{{ e.year }}</td><td>{{ e.origin_team }}</td><td class="num">{{ e.offers_count }}</td>
         <td>
-          <form class="inline-form" method="post" action="/stats/do">
+          <form class="ck-inline" method="post" action="/stats/do">
             <input type="hidden" name="_path" value="/sessions/{{ session_id }}/offseason/portal/offer">
             <input type="hidden" name="_back" value="{{ here }}">
             <input type="hidden" name="_ok" value="Offer sent to {{ e.player_name }}">
             <input type="hidden" name="entry_index:int" value="{{ e.global_index }}">
-            <input type="number" name="nil_amount:float" value="0" step="1000" min="0" style="width:110px" aria-label="NIL amount">
-            <button class="btn-small" type="submit">Offer</button>
+            <input type="number" name="nil_amount:float" value="0" step="1000" min="0" aria-label="NIL amount for {{ e.player_name }}">
+            <button class="vb-btn vb-btn-xs" type="submit">Offer</button>
           </form>
         </td>
-        <td>{{ action('/sessions/' ~ session_id ~ '/offseason/portal/commit', 'Sign now', here, ok='Signed ' ~ e.player_name, hidden={'entry_index:int': e.global_index}) }}</td>
+        <td>{{ action('/sessions/' ~ session_id ~ '/offseason/portal/commit', 'Sign now', here, ok='Signed ' ~ e.player_name, hidden={'entry_index:int': e.global_index}, cls='vb-btn vb-btn-xs vb-btn-ink') }}</td>
       </tr>
       {% endfor %}
       </tbody>
@@ -79,18 +153,25 @@
 
     {% elif ph == 'recruiting' and recruiting %}
     {% set b = recruiting.board %}
-    <p>{{ b.scholarships_available }} scholarships · {{ b.scouting_points }} scouting points · up to {{ b.max_offers }} offers</p>
-    <div class="run-bar" style="margin:0 0 12px">{{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/resolve', 'Signing day', here, cls='btn-run') }}</div>
-    <div class="table-scroll"><table>
-      <thead><tr><th>Recruit</th><th>Pos</th><th class="num">Stars</th><th>Hometown</th><th>Scouted</th><th class="num">OVR</th><th></th></tr></thead>
+    <header style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between">
+      <dl class="ck-tiles" style="flex:1 1 480px">
+        <div><dt>Scholarships</dt><dd>{{ b.scholarships_available }}</dd></div>
+        <div><dt>Scouting points</dt><dd>{{ b.scouting_points }}</dd></div>
+        <div><dt>Offers allowed</dt><dd>{{ b.max_offers }}</dd></div>
+      </dl>
+      <div class="ck-actions">{{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/resolve', 'Signing day', here, cls='vb-btn vb-btn-primary') }}</div>
+    </header>
+    <p class="vb-meta">Open a recruit's name to edit them or sign them straight to a program.</p>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th>Recruit</th><th>Pos</th><th class="num">Stars</th><th>Hometown</th><th>Scouted</th><th class="num">OVR</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>
       {% for r in recruiting.recruits %}
-      <tr>
+      <tr class="vb-hover">
         <td style="white-space:normal">
-          <details>
-            <summary style="cursor:pointer">{{ r.name }}</summary>
+          <details class="dh-recruit">
+            <summary>{{ r.name }}</summary>
             {% set first = r.name.split(' ', 1)[0] %}{% set last = r.name.split(' ', 1)[1] if ' ' in r.name else '' %}
-            <form method="post" action="/stats/do" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:8px 0;max-width:760px">
+            <form class="dh-recruit-form" method="post" action="/stats/do">
               <input type="hidden" name="_path" value="/sessions/{{ session_id }}/offseason/recruiting/{{ r.pool_index }}">
               <input type="hidden" name="_method" value="PATCH">
               <input type="hidden" name="_back" value="{{ here }}">
@@ -107,24 +188,26 @@
               <select name="fields.true_development" aria-label="Development">{% for d in ['normal','quick','slow','late_bloomer','bust'] %}<option {% if r.true_development == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
               <input type="number" name="fields.gpa:float" value="{{ r.gpa if r.gpa is defined and r.gpa is not none else '' }}" step="0.01" placeholder="GPA" aria-label="GPA">
               <input type="number" name="fields.sat_score:int" value="{{ r.sat_score if r.sat_score is defined and r.sat_score is not none else '' }}" placeholder="SAT" aria-label="SAT">
-              <div><button class="btn-small" type="submit">Save recruit</button></div>
+              <div><button class="vb-btn vb-btn-xs" type="submit">Save recruit</button></div>
             </form>
-            <form method="post" action="/stats/do" style="margin:0 0 8px">
+            <form class="ck-inline" method="post" action="/stats/do" style="margin:0 0 10px">
               <input type="hidden" name="_path" value="/sessions/{{ session_id }}/offseason/recruiting/assign">
               <input type="hidden" name="_back" value="{{ here }}">
               <input type="hidden" name="_ok" value="Assigned {{ r.name }}">
               <input type="hidden" name="recruit_index:int" value="{{ r.pool_index }}">
               <select name="team" aria-label="Assign to team">{% for p in programs.programs or [] %}{% if not p.retired %}<option {% if p.name == c.team %}selected{% endif %}>{{ p.name }}</option>{% endif %}{% endfor %}</select>
-              <button class="btn-small" type="submit">Sign to this team</button>
+              <button class="vb-btn vb-btn-xs" type="submit">Sign to this team</button>
             </form>
           </details>
         </td>
-        <td>{{ r.position }}</td><td class="num">{{ r.stars }}</td><td>{{ r.hometown }}</td><td>{{ r.scout_level }}</td>
+        <td><span class="ck-pos">{{ r.position }}</span></td><td class="num">{{ r.stars }}</td><td>{{ r.hometown }}</td><td>{{ r.scout_level }}</td>
         <td class="num">{{ r.true_overall if r.true_overall is defined and r.true_overall is not none else '' }}</td>
-        <td style="white-space:nowrap">
-          {% if r.scout_level == 'none' %}{{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/scout', 'Scout', here, hidden={'recruit_index:int': r.pool_index, 'level': 'basic'}) }}{% endif %}
-          {% if r.scout_level != 'full' %}{{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/scout', 'Full scout', here, hidden={'recruit_index:int': r.pool_index, 'level': 'full'}) }}{% endif %}
-          {{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/offer', 'Offer', here, ok='Offered ' ~ r.name, hidden={'recruit_index:int': r.pool_index}) }}
+        <td>
+          <div class="ck-row-actions">
+          {% if r.scout_level == 'none' %}{{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/scout', 'Scout', here, hidden={'recruit_index:int': r.pool_index, 'level': 'basic'}, cls='vb-btn vb-btn-xs') }}{% endif %}
+          {% if r.scout_level != 'full' %}{{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/scout', 'Full scout', here, hidden={'recruit_index:int': r.pool_index, 'level': 'full'}, cls='vb-btn vb-btn-xs') }}{% endif %}
+          {{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/offer', 'Offer', here, ok='Offered ' ~ r.name, hidden={'recruit_index:int': r.pool_index}, cls='vb-btn vb-btn-xs vb-btn-ink') }}
+          </div>
         </td>
       </tr>
       {% endfor %}
@@ -132,129 +215,147 @@
     </table></div>
 
     {% elif ph == 'ready' %}
-    <p>The offseason is done. Finalizing graduates the seniors, adds the new class and opens the {{ status.current_year }} season setup.</p>
-    <div class="run-bar">{{ action('/sessions/' ~ session_id ~ '/offseason/complete', 'Finalize offseason', here, cls='btn-run') }}</div>
+    <p class="vb-body">The offseason is done. Finalizing graduates the seniors, adds the new class and opens the {{ status.current_year }} season setup.</p>
+    <div class="ck-actions">{{ action('/sessions/' ~ session_id ~ '/offseason/complete', 'Finalize offseason', here, cls='vb-btn vb-btn-primary dh-go') }}</div>
     {% endif %}
+    </section>
 
   {% elif season %}
-    <h2>{{ season.name }}</h2>
-    {% if season.champion %}<p>Champion: {{ season.champion }}</p>{% endif %}
-    <div class="run-bar">
-      <a class="action-link primary" href="/stats/college/{{ session_id }}/">{{ icon("play") }}Play the season</a>
-      <a class="action-link" href="/stats/college/{{ session_id }}/analytics">Analytics portal</a>
-      {% if season.champion %}{{ action('/sessions/' ~ session_id ~ '/dynasty/advance', 'Advance to offseason', here) }}{% endif %}
-    </div>
-    {% if not season.champion %}<p class="hint" style="color:var(--fg-dim);font-size:13px;margin-top:8px">Finish the season, including the playoffs, to advance.</p>{% endif %}
+    <section class="ck-sec" aria-labelledby="season-h">
+      <h2 id="season-h">{{ season.name }}</h2>
+      {% if season.champion %}<p class="vb-body">Champion: <strong>{{ season.champion }}</strong></p>{% endif %}
+      <div class="ck-actions">
+        <a class="vb-btn vb-btn-primary" href="/stats/college/{{ session_id }}/">Play the season</a>
+        <a class="vb-btn" href="/stats/college/{{ session_id }}/analytics">Analytics portal</a>
+        {% if season.champion %}{{ action('/sessions/' ~ session_id ~ '/dynasty/advance', 'Advance to offseason', here, cls='vb-btn vb-btn-ink') }}{% endif %}
+      </div>
+      {% if not season.champion %}<p class="vb-meta">Finish the season, including the playoffs, to advance.</p>{% endif %}
+    </section>
 
   {% else %}
-    <h2>Start the {{ status.current_year }} season</h2>
-    <form class="setup-form" method="post" action="/stats/do">
-      <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/start-season">
-      <input type="hidden" name="_back" value="{{ here }}">
-      <input type="hidden" name="_next" value="/stats/college/{{ session_id }}/">
-      <input type="hidden" name="games_per_team:int" value="{{ status.games_per_team or 12 }}">
-      <input type="hidden" name="playoff_size:int" value="{{ status.playoff_size or 8 }}">
-      <input type="hidden" name="bowl_count:int" value="{{ status.bowl_count if status.bowl_count is not none else 4 }}">
-      <div>
-        <label>{{ c.team }} style</label>
-        <div style="display:flex;flex-wrap:wrap;gap:8px">{{ style_selects(styles, '') }}</div>
-      </div>
-      <div>
-        <label>{{ c.team }} playbooks</label>
-        <div style="display:flex;flex-wrap:wrap;gap:8px">{{ playbook_selects(books, '', 'Use the school above', 'playbooks.{side}', current_books) }}</div>
-        <div class="hint">A playbook sets its own base school and packages. <a href="/stats/playbooks">Create or import a playbook</a>.</div>
-      </div>
-      <div>
-        <label style="text-transform:none"><input type="checkbox" name="computer_playbooks:bool" value="1" checked> Let computer teams use playbooks</label>
-        <div class="hint">Computer programs without a playbook take a ready made or saved one that fits their roster. Programs that already have one keep it.</div>
-      </div>
-      <div>
-        <label style="text-transform:none"><input type="checkbox" name="keep_play_by_play:bool" value="1"> Keep play by play for every game</label>
-        <div class="hint">Adds the full play by play table to every game. Every game can be watched on the field either way. Saves get much larger.</div>
-      </div>
-      <div style="max-width:240px"><label for="seed">AI seed</label><input type="number" id="seed" name="ai_seed:int" value="" min="1" placeholder="Random"></div>
-      <div><button class="btn-run" type="submit">{{ icon("flag") }}Start season</button></div>
-    </form>
+    <section class="ck-sec dh-start" id="start" aria-labelledby="start-h">
+      <h2 id="start-h">Start the {{ status.current_year }} season</h2>
+      <form class="ck-form" method="post" action="/stats/do">
+        <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/start-season">
+        <input type="hidden" name="_back" value="{{ here }}">
+        <input type="hidden" name="_next" value="/stats/college/{{ session_id }}/">
+        <input type="hidden" name="games_per_team:int" value="{{ status.games_per_team or 12 }}">
+        <input type="hidden" name="playoff_size:int" value="{{ status.playoff_size or 8 }}">
+        <input type="hidden" name="bowl_count:int" value="{{ status.bowl_count if status.bowl_count is not none else 4 }}">
+        <fieldset>
+          <legend class="vb-h4">{{ c.team }} style</legend>
+          <div class="ck-selects">{{ style_selects(styles, '') }}</div>
+        </fieldset>
+        <fieldset>
+          <legend class="vb-h4">{{ c.team }} playbooks</legend>
+          <div class="ck-selects">{{ playbook_selects(books, '', 'Use the school above', 'playbooks.{side}', current_books) }}</div>
+          <p class="vb-meta">A playbook sets its own base school and packages. <a href="/stats/playbooks">Create or import a playbook</a>.</p>
+        </fieldset>
+        <label class="vb-check">
+          <input type="checkbox" name="computer_playbooks:bool" value="1" checked>
+          <span><strong>Let computer teams use playbooks</strong><span>Computer programs without a playbook take a ready made or saved one that fits their roster. Programs that already have one keep it.</span></span>
+        </label>
+        <label class="vb-check">
+          <input type="checkbox" name="keep_play_by_play:bool" value="1">
+          <span><strong>Keep play by play for every game</strong><span>Adds the full play by play table to every game. Every game can be watched on the field either way. Saves get much larger.</span></span>
+        </label>
+        <label class="vb-field" for="seed" style="max-width:240px">AI seed<input type="number" id="seed" name="ai_seed:int" value="" min="1" placeholder="Random"></label>
+        <div><button class="vb-btn vb-btn-primary dh-go" type="submit">Start season</button></div>
+      </form>
+    </section>
   {% endif %}
 
 {% elif view == 'programs' %}
-  <p>{{ programs.active_count }} active programs{% if programs.even is defined and not programs.even %} (an odd count; the schedule needs an even number){% endif %}.</p>
-  <details style="margin:8px 0 20px">
-    <summary style="cursor:pointer;font-weight:600">Add a program</summary>
-    <form class="setup-form" method="post" action="/stats/do" style="margin-top:10px">
-      <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/program/add">
-      <input type="hidden" name="_back" value="{{ here }}?view=programs">
-      <input type="hidden" name="_ok" value="Program added">
-      <div class="row">
-        <div><label>Name</label><input type="text" name="team_name" required></div>
-        <div><label>Conference</label><select name="conference">{% for cf in programs.conferences or [] %}<option>{{ cf }}</option>{% endfor %}</select></div>
-        <div><label>Abbreviation</label><input type="text" name="abbreviation"></div>
-        <div><label>Mascot</label><input type="text" name="mascot"></div>
-        <div><label>City</label><input type="text" name="city"></div>
-        <div><label>State</label><input type="text" name="state"></div>
-        <div><label>Prestige</label><input type="number" name="prestige:int" min="1" max="99"></div>
-        <div><label>Archetype</label><select name="program_archetype"><option value="">None</option>{% for k, a in archetypes.items() %}<option value="{{ k }}">{{ a.label }}</option>{% endfor %}</select></div>
-      </div>
-      <div><button class="btn-run" type="submit">Add program</button></div>
-    </form>
-  </details>
-  <div class="table-scroll"><table>
-    <thead><tr><th>Program</th><th>Conference</th><th class="num">Prestige</th><th class="num">W-L</th><th class="num">Titles</th><th></th></tr></thead>
-    <tbody>
-    {% for p in programs.programs or [] %}
-    <tr>
-      <td>{{ p.name }}{% if p.custom %} <span class="tag">custom</span>{% endif %}{% if p.retired %} <span class="tag">retired</span>{% endif %}</td>
-      <td>{{ p.conference or '' }}</td><td class="num">{{ p.prestige }}</td><td class="num">{{ p.wins }}-{{ p.losses }}</td><td class="num">{{ p.championships }}</td>
-      <td>
-        {% if p.retired %}
-        <form class="inline-form" method="post" action="/stats/do">
-          <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/program/restore">
-          <input type="hidden" name="_back" value="{{ here }}?view=programs">
-          <input type="hidden" name="team" value="{{ p.name }}">
-          <select name="conference" aria-label="Conference">{% for cf in programs.conferences or [] %}<option>{{ cf }}</option>{% endfor %}</select>
-          <button class="btn-small" type="submit">Restore</button>
-        </form>
-        {% elif p.name != c.team %}
-        {{ action('/sessions/' ~ session_id ~ '/dynasty/program/retire', 'Retire', here ~ '?view=programs', confirm='Retire ' ~ p.name ~ '?', hidden={'team': p.name}) }}
-        {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
+  <section class="ck-sec" aria-labelledby="prog-h">
+    <h2 id="prog-h">Programs</h2>
+    <p class="vb-body">{{ programs.active_count }} active programs{% if programs.even is defined and not programs.even %} (an odd count; the schedule needs an even number){% endif %}.</p>
+    <details>
+      <summary class="vb-summary">Add a program</summary>
+      <form class="ck-form" method="post" action="/stats/do" style="margin-top:12px">
+        <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/program/add">
+        <input type="hidden" name="_back" value="{{ here }}?view=programs">
+        <input type="hidden" name="_ok" value="Program added">
+        <div class="ck-fields">
+          <label class="vb-field">Name<input type="text" name="team_name" required></label>
+          <label class="vb-field">Conference<select name="conference">{% for cf in programs.conferences or [] %}<option>{{ cf }}</option>{% endfor %}</select></label>
+          <label class="vb-field">Abbreviation<input type="text" name="abbreviation"></label>
+          <label class="vb-field">Mascot<input type="text" name="mascot"></label>
+          <label class="vb-field">City<input type="text" name="city"></label>
+          <label class="vb-field">State<input type="text" name="state"></label>
+          <label class="vb-field">Prestige<input type="number" name="prestige:int" min="1" max="99"></label>
+          <label class="vb-field">Archetype<select name="program_archetype"><option value="">None</option>{% for k, a in archetypes.items() %}<option value="{{ k }}">{{ a.label }}</option>{% endfor %}</select></label>
+        </div>
+        <div><button class="vb-btn vb-btn-primary" type="submit">Add program</button></div>
+      </form>
+    </details>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th>Program</th><th>Conference</th><th class="num">Prestige</th><th class="num">W-L</th><th class="num">Titles</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {% for p in programs.programs or [] %}
+      <tr class="vb-hover">
+        <td><span class="vb-name">{{ p.name }}</span>{% if p.name == c.team %} <span class="ck-pill hot">yours</span>{% endif %}{% if p.custom %} <span class="ck-pill">custom</span>{% endif %}{% if p.retired %} <span class="ck-pill">retired</span>{% endif %}</td>
+        <td>{{ p.conference or '' }}</td><td class="num">{{ p.prestige }}</td><td class="num">{{ p.wins }}-{{ p.losses }}</td><td class="num">{{ p.championships }}</td>
+        <td>
+          {% if p.retired %}
+          <form class="ck-inline" method="post" action="/stats/do">
+            <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/program/restore">
+            <input type="hidden" name="_back" value="{{ here }}?view=programs">
+            <input type="hidden" name="team" value="{{ p.name }}">
+            <select name="conference" aria-label="Conference">{% for cf in programs.conferences or [] %}<option>{{ cf }}</option>{% endfor %}</select>
+            <button class="vb-btn vb-btn-xs" type="submit">Restore</button>
+          </form>
+          {% elif p.name != c.team %}
+          {{ action('/sessions/' ~ session_id ~ '/dynasty/program/retire', 'Retire', here ~ '?view=programs', confirm='Retire ' ~ p.name ~ '?', hidden={'team': p.name}, cls='vb-btn vb-btn-xs') }}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
 
 {% elif view == 'history' %}
-  <div class="table-scroll"><table>
-    <thead><tr><th>Program</th><th class="num">W-L</th><th class="num">Win %</th><th class="num">Titles</th><th class="num">Playoffs</th><th class="num">Best season</th><th>Title years</th></tr></thead>
-    <tbody>
-    {% for h in histories %}
-    <tr><td>{{ h.team_name }}</td><td class="num">{{ h.total_wins }}-{{ h.total_losses }}</td><td class="num">{{ '%.3f'|format(h.win_percentage) }}</td>
-      <td class="num">{{ h.total_championships }}</td><td class="num">{{ h.total_playoff_appearances }}</td>
-      <td class="num">{{ h.best_season_wins }} ({{ h.best_season_year }})</td><td>{{ h.championship_years|join(', ') }}</td></tr>
-    {% else %}<tr><td colspan="7" style="color:var(--fg-dim)">No seasons played yet.</td></tr>{% endfor %}
-    </tbody>
-  </table></div>
+  <section class="ck-sec" aria-labelledby="hist-h">
+    <h2 id="hist-h">Team history</h2>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th>Program</th><th class="num">W-L</th><th class="num">Win %</th><th class="num">Titles</th><th class="num">Playoffs</th><th class="num">Best season</th><th>Title years</th></tr></thead>
+      <tbody>
+      {% for h in histories %}
+      <tr class="vb-hover"><td class="vb-name">{{ h.team_name }}</td><td class="num">{{ h.total_wins }}-{{ h.total_losses }}</td><td class="num">{{ '%.3f'|format(h.win_percentage) }}</td>
+        <td class="num">{{ h.total_championships }}</td><td class="num">{{ h.total_playoff_appearances }}</td>
+        <td class="num">{{ h.best_season_wins }} ({{ h.best_season_year }})</td><td>{{ h.championship_years|join(', ') }}</td></tr>
+      {% else %}<tr><td colspan="7" class="empty">No seasons played yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
 
 {% elif view == 'awards' %}
-  <table>
-    <thead><tr><th class="num">Year</th><th>Champion</th><th>Coach of the year</th><th>Highest scoring</th><th>Best defense</th></tr></thead>
-    <tbody>
-    {% for y, a in awards %}
-    <tr><td class="num">{{ y }}</td><td>{{ a.champion }}</td><td>{{ a.coach_of_year }}</td><td>{{ a.highest_scoring }}</td><td>{{ a.best_defense }}</td></tr>
-    {% else %}<tr><td colspan="5" style="color:var(--fg-dim)">No seasons played yet.</td></tr>{% endfor %}
-    </tbody>
-  </table>
+  <section class="ck-sec" aria-labelledby="aw-h">
+    <h2 id="aw-h">Awards</h2>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th class="num">Year</th><th>Champion</th><th>Coach of the year</th><th>Highest scoring</th><th>Best defense</th></tr></thead>
+      <tbody>
+      {% for y, a in awards %}
+      <tr class="vb-hover"><td class="num">{{ y }}</td><td class="vb-name">{{ a.champion }}</td><td>{{ a.coach_of_year }}</td><td>{{ a.highest_scoring }}</td><td>{{ a.best_defense }}</td></tr>
+      {% else %}<tr><td colspan="5" class="empty">No seasons played yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
 
 {% elif view == 'records' %}
-  <table>
-    <thead><tr><th>Record</th><th>Holder</th><th class="num">Value</th><th class="num">Year</th></tr></thead>
-    <tbody>
-    {% for key, r in records.items() %}
-    {% set holder = r.team or r.coach %}
-    {% set vals = [] %}{% for k, v in r.items() if k not in ('team', 'coach', 'year') %}{% set _ = vals.append(v) %}{% endfor %}
-    <tr><td>{{ key|replace('_', ' ')|capitalize }}</td><td>{{ holder or 'Not set' }}</td><td class="num">{{ vals|join(', ') }}</td><td class="num">{{ r.year or '' }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
+  <section class="ck-sec" aria-labelledby="rec-h">
+    <h2 id="rec-h">Record book</h2>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th>Record</th><th>Holder</th><th class="num">Value</th><th class="num">Year</th></tr></thead>
+      <tbody>
+      {% for key, r in records.items() %}
+      {% set holder = r.team or r.coach %}
+      {% set vals = [] %}{% for k, v in r.items() if k not in ('team', 'coach', 'year') %}{% set _ = vals.append(v) %}{% endfor %}
+      <tr class="vb-hover"><td>{{ key|replace('_', ' ')|capitalize }}</td><td class="vb-name">{{ holder or 'Not set' }}</td><td class="num">{{ vals|join(', ') }}</td><td class="num">{{ r.year or '' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
 {% endif %}
+</div>
 {% endblock %}

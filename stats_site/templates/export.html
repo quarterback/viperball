@@ -1,77 +1,86 @@
 {% extends "base.html" %}
 {% from "_controls.html" import action %}
-{% block title %}Export — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>Export
-</div></div>
+{% from "_career_kit.html" import kit_css, tool_nav %}
+{% block title %}Export · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.ex-links { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+.ex-links a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font-size: 15px; font-weight: 600; text-decoration: none; }
+.ex-links a:hover { border-color: var(--fg-dim); }
+.ex-links .inline-form { display: inline-flex; }
+.ex-table td:last-child { text-align: right; }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/game-sim">Tools</a> / Export</div></div>
+{% endblock %}
 {% block content %}
 <div class="page-header">
   <h1>Export</h1>
-  <div class="subtitle">Standings and archives as JSON</div>
-{% set tool = "export" %}
-<div class="tabs">
-  <a href="/stats/game-sim" {% if tool == 'sim' %}class="active"{% endif %}>Game Sim</a>
-  <a href="/stats/compare" {% if tool == 'compare' %}class="active"{% endif %}>Compare Runs</a>
-  <a href="/stats/export" {% if tool == 'export' %}class="active"{% endif %}>Export</a>
-  <a href="/stats/playbooks" {% if tool == 'playbooks' %}class="active"{% endif %}>Playbooks</a>
+  <p class="subtitle">Standings, archives and flat data tables as JSON or CSV, for notebooks and scripts.</p>
 </div>
-</div>
+<div style="margin:-12px 0 32px">{{ tool_nav('export') }}</div>
 
-<h2>Running seasons</h2>
-{% if sessions %}
-<table>
-  <thead><tr><th>Season</th><th></th></tr></thead>
-  <tbody>
-  {% for s in sessions %}
-  <tr><td><a href="/stats/college/{{ s.session_id }}/">{{ s.name }}</a></td>
-    <td style="text-align:right">
-      <a href="/stats/export/college/{{ s.session_id }}/standings.json" download>Standings JSON</a>
-      &nbsp;{{ action('/archives/college/' ~ s.session_id, 'Archive', '/stats/export', ok='Season archived') }}
-    </td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<div class="empty">No seasons running.</div>
-{% endif %}
+<div class="vb-page">
+<section class="ck-sec" aria-labelledby="run-h">
+  <h2 id="run-h">Running seasons</h2>
+  {% if sessions %}
+  <div class="table-scroll"><table class="vb-table ex-table">
+    <thead><tr><th>Season</th><th><span class="sr-only">Downloads</span></th></tr></thead>
+    <tbody>
+    {% for s in sessions %}
+    <tr class="vb-hover"><td><a class="vb-name" href="/stats/college/{{ s.session_id }}/">{{ s.name }}</a></td>
+      <td><span class="ex-links">
+        <a href="/stats/export/college/{{ s.session_id }}/standings.json" download>Standings JSON</a>
+        {{ action('/archives/college/' ~ s.session_id, 'Archive', '/stats/export', ok='Season archived', cls='vb-btn vb-btn-xs') }}
+      </span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="ck-note">No seasons running.</p>
+  {% endif %}
+</section>
 
 {% for s in sessions %}
-<h2>{{ s.name }} data tables</h2>
-<p>Flat tables, one row per record. Any notebook or script can read them from these addresses. Add <code>?week=3</code> or <code>?team=Gonzaga</code> to narrow a table.</p>
-<table>
-  <thead><tr><th>Table</th><th>Rows</th><th></th></tr></thead>
-  <tbody>
-  {% for name, about in data_tables.items() %}
-  <tr><td>{{ name }}</td><td>{{ about }}</td>
-    <td style="text-align:right;white-space:nowrap">
-      <a href="/stats/data/college/{{ s.session_id }}/{{ name }}.csv">CSV</a>
-      &nbsp;<a href="/stats/data/college/{{ s.session_id }}/{{ name }}.json">JSON</a>
-    </td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-<p>In an Observable notebook:</p>
-<pre><code>games = d3.csv("{{ site_root }}/stats/data/college/{{ s.session_id }}/games.csv", d3.autoType)
+<section class="ck-sec" aria-labelledby="dt-{{ loop.index }}">
+  <h2 id="dt-{{ loop.index }}">{{ s.name }} data tables</h2>
+  <p class="vb-body">Flat tables, one row per record. Any notebook or script can read them from these addresses. Add <code>?week=3</code> or <code>?team=Gonzaga</code> to narrow a table.</p>
+  <div class="table-scroll"><table class="vb-table ex-table">
+    <thead><tr><th>Table</th><th>Rows</th><th><span class="sr-only">Downloads</span></th></tr></thead>
+    <tbody>
+    {% for name, about in data_tables.items() %}
+    <tr class="vb-hover"><td class="vb-name vb-num">{{ name }}</td><td>{{ about }}</td>
+      <td><span class="ex-links">
+        <a href="/stats/data/college/{{ s.session_id }}/{{ name }}.csv">CSV</a>
+        <a href="/stats/data/college/{{ s.session_id }}/{{ name }}.json">JSON</a>
+      </span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="vb-meta">In an Observable notebook:</p>
+  <pre class="vb-code"><code>games = d3.csv("{{ site_root }}/stats/data/college/{{ s.session_id }}/games.csv", d3.autoType)
 plays = d3.csv("{{ site_root }}/stats/data/college/{{ s.session_id }}/plays.csv?week=1", d3.autoType)</code></pre>
+</section>
 {% endfor %}
 
-<h2>Archives</h2>
-{% if archives %}
-<table>
-  <thead><tr><th>Archive</th><th class="num">Size</th><th></th></tr></thead>
-  <tbody>
-  {% for a in archives %}
-  <tr><td><a href="/stats/archives/{{ a.key }}/">{{ a.label }}</a></td>
-    <td class="num">{% if a.size %}{{ (a.size / 1024) | round | int }} KB{% endif %}</td>
-    <td style="text-align:right"><a href="/archives/{{ a.key | urlencode }}" download="{{ a.key }}.json">JSON</a></td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<div class="empty">No archives yet.</div>
-{% endif %}
+<section class="ck-sec" aria-labelledby="ar-h">
+  <h2 id="ar-h">Archives</h2>
+  {% if archives %}
+  <div class="table-scroll"><table class="vb-table ex-table">
+    <thead><tr><th>Archive</th><th class="num">Size</th><th><span class="sr-only">Download</span></th></tr></thead>
+    <tbody>
+    {% for a in archives %}
+    <tr class="vb-hover"><td><a class="vb-name" href="/stats/archives/{{ a.key }}/">{{ a.label }}</a></td>
+      <td class="num">{% if a.size %}{{ (a.size / 1024) | round | int }} KB{% endif %}</td>
+      <td><span class="ex-links"><a href="/archives/{{ a.key | urlencode }}" download="{{ a.key }}.json">JSON</a></span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="ck-note">No archives yet.</p>
+  {% endif %}
+</section>
+</div>
 {% endblock %}

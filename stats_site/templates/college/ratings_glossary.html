@@ -1,19 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Ranking Systems Glossary — Viperball Stats{% endblock %}
+{% block title %}Ranking systems glossary · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span>Ratings Glossary
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span>Ratings glossary
 </div></div>
+{% endblock %}
+
+{% block head %}
+<style>
+.rg { max-width: 76ch; padding-bottom: 72px; }
+.rg p, .rg li { font-size: 17px; line-height: 1.6; color: var(--fg); margin: 0 0 14px; }
+.rg h2 { margin: 48px 0 14px; }
+.rg h2:first-child { margin-top: 0; }
+.rg h3 { margin: 32px 0 8px; font-size: 21px; }
+.rg hr { border: 0; border-top: 1px solid var(--border); margin: 32px 0; }
+.rg code { font-family: var(--font-num); font-size: 15px; background: var(--chip); padding: 1px 6px; border-radius: 4px; }
+.rg table { width: 100%; border-collapse: collapse; margin: 8px 0 24px; }
+.rg table th { font-size: 13px; text-align: left; padding: 6px 10px; border-bottom: 2px solid var(--fg-bright); }
+.rg table td { font-size: 15px; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.rg .vb-code { margin: 8px 0 20px; }
+@media (max-width: 768px) { .rg table { display: block; overflow-x: auto; } }
+</style>
 {% endblock %}
 
 {% block content %}
 <div class="page-header">
   <h1>Ranking systems glossary</h1>
+  <div class="subtitle">How each of the composite rating systems ranks teams.</div>
 </div>
 
-<div style="max-width: 800px; line-height: 1.7; font-size: 12px;">
+<div class="rg">
 {{ glossary_html|safe }}
 </div>
-
 {% endblock %}

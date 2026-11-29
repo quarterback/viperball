@@ -1,5 +1,21 @@
 {% extends "base.html" %}
-{% block title %}{{ team }} defensive calls — {{ game.away_team }} at {{ game.home_team }}{% endblock %}
+{% block title %}{{ team }} defensive calls · {{ game.away_team }} at {{ game.home_team }}{% endblock %}
+
+{% block head %}
+<style>
+.calls { width: 100%; border-collapse: collapse; }
+.calls thead th { font-size: 13px; padding: 6px 8px; border-bottom: 2px solid var(--fg-bright); white-space: nowrap; }
+.calls td { vertical-align: top; padding: 9px 8px; border-bottom: 1px solid var(--border); font-size: 15px; }
+.calls td.num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.calls td.wrap { white-space: normal; min-width: 160px; max-width: 240px; }
+.calls .sub { display: block; font-size: 13px; color: var(--fg-dim); margin-top: 2px; }
+.calls .pkg { color: var(--accent); font-weight: 600; }
+.calls .out-sack { color: var(--green); font-weight: 600; }
+.calls .out-hurry { color: var(--accent); }
+.calls tr.q-start td { border-top: 2px solid var(--fg-dim); }
+.calls-note { font-size: 16px; color: var(--fg-mid); max-width: 72ch; margin: 0 0 16px; }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -10,7 +26,7 @@
 {% block content %}
 <div class="page-header">
   <h1>Defensive calls</h1>
-  <div class="subtitle">{{ game.away_team }} {{ game.away_score | int }}, {{ game.home_team }} {{ game.home_score | int }} &middot; Week {{ week }}</div>
+  <div class="subtitle">{{ game.away_team }} {{ game.away_score | int }}, {{ game.home_team }} {{ game.home_score | int }} · week {{ week }}</div>
 </div>
 
 <div class="tabs">
@@ -21,22 +37,12 @@
 {% if not rows %}
 <div class="empty">No defensive calls were recorded for this game. Games played before the call log existed have none.</div>
 {% else %}
-<style>
-.calls td { vertical-align: top; }
-.calls td.wrap { white-space: normal; min-width: 150px; max-width: 220px; }
-.calls th, .calls td { padding-left: 8px; padding-right: 8px; }
-.calls .sub { display: block; font-size: 12px; color: var(--fg-dim); }
-.calls .pkg { color: var(--accent); font-weight: 600; }
-.calls .out-sack { color: var(--green, #2e7d32); font-weight: 600; }
-.calls .out-hurry { color: var(--accent); }
-.calls tr.q-start td { border-top: 2px solid var(--border); }
-</style>
-<p style="font-size:14px">{{ rows | length }} calls by {{ team }} against {{ opp }}. Score is shown defense first.{% if not has_context %} This defense had no installed packages, so the engine did not record energy or recent tendencies for its calls.{% endif %}</p>
+<p class="calls-note">{{ rows | length }} calls by {{ team }} against {{ opp }}. Score is shown defense first.{% if not has_context %} This defense had no installed packages, so the engine did not record energy or recent tendencies for its calls.{% endif %}</p>
 <div class="table-scroll"><table class="calls">
   <thead><tr>
     <th class="num">#</th><th>Q</th><th class="num">Clock</th><th>Down</th><th class="num">Ball</th><th class="num">Score</th>
     <th>Drive</th>
-    {% if has_context %}<th class="num" title="Average energy on the field, defense / offense">Energy</th><th title="Share of the offense's recent plays">Recent offense</th>{% endif %}
+    {% if has_context %}<th class="num" title="Average energy on the field, defense then offense">Energy</th><th title="Share of the offense's recent plays">Recent offense</th>{% endif %}
     <th>Call</th><th>Package</th><th>Play</th><th class="num">Yds</th><th>Rush</th>
   </tr></thead>
   <tbody>

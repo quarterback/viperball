@@ -1,5 +1,17 @@
 {% extends "base.html" %}
-{% block title %}{{ team.get('team_name', team_key) }} — {{ league_name }} — Viperball Stats{% endblock %}
+{% from "_league_macros.html" import meter, result %}
+{% block title %}{{ team.get('team_name', team_key) }} · {{ league_name }} · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}
+<style>
+.pro-nav { display: flex; flex-wrap: wrap; gap: 4px 28px; }
+.pro-nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: 17px; text-decoration: none; color: var(--fg-mid); border-bottom: 3px solid transparent; }
+.pro-nav a:hover { color: var(--fg-bright); border-bottom-color: var(--accent); }
+.pro-roster { min-width: 860px; }
+.pro-roster td.pro-no { width: 40px; color: var(--fg-dim); font-family: var(--font-num); }
+.pro-roster td.pro-ovr { width: 230px; }
+.pro-roster th.vb-group .vb-meta { display: inline; font-weight: 400; }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -8,201 +20,199 @@
 {% endblock %}
 
 {% block content %}
-{% if banner_url %}
-<div class="team-banner"><img src="{{ banner_url }}" alt=""></div>
-{% endif %}
-{% if stadium_url %}
-<div class="stadium-bg"><img src="{{ stadium_url }}" alt=""></div>
-{% endif %}
-<div class="page-header">
-  <h1>{{ team.get('team_name', team_key) }}</h1>
-  <div class="subtitle">
-    {{ league_name }}
-    {% if team.get('division') %} &middot; {{ team.division }}{% endif %}
-    {% if team.get('record') %} &middot; {{ team.record.get('wins', 0) }}-{{ team.record.get('losses', 0) }}{% endif %}
-  </div>
-</div>
-
-<div class="tabs">
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/">Standings</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/stats">Players</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/pro/{{ league }}/{{ session_id }}/playoffs">Playoffs</a>
-</div>
-
-{# ── Record / Metrics ── #}
-{% if team.get('record') %}
-{% set rec = team.record %}
-<div class="grid-4" style="margin-bottom:16px;">
-  <div class="metric"><div class="label">Record</div><div class="value"><span class="w">{{ rec.get('wins',0) }}</span>-<span class="l">{{ rec.get('losses',0) }}</span>{% if rec.get('ties') %}-<span class="t">{{ rec.ties }}</span>{% endif %}</div></div>
-  <div class="metric"><div class="label">Points Per Drive</div><div class="value accent">{{ rec.get('avg_ppd', 0) }}</div></div>
-  <div class="metric"><div class="label">Team Rating</div><div class="value">{{ rec.get('avg_team_rating', 0) }}</div></div>
-  <div class="metric"><div class="label">TO Margin</div><div class="value {% if rec.get('avg_to_margin', 0) > 0 %}stat-good{% elif rec.get('avg_to_margin', 0) < 0 %}stat-bad{% endif %}">{{ "%+.1f"|format(rec.get('avg_to_margin', 0)) }}</div></div>
-</div>
-
-<div class="grid-4" style="margin-bottom:16px;">
-  <div class="metric"><div class="label">Points For</div><div class="value">{{ rec.get('points_for',0) }}</div></div>
-  <div class="metric"><div class="label">Points Against</div><div class="value">{{ rec.get('points_against',0) }}</div></div>
-  <div class="metric"><div class="label">Conversion %</div><div class="value">{{ rec.get('avg_conversion_pct', 0) }}%</div></div>
-  <div class="metric"><div class="label">Lateral %</div><div class="value">{{ rec.get('avg_lateral_pct', 0) }}%</div></div>
-</div>
-
-<div class="grid-4" style="margin-bottom:16px;">
-  <div class="metric"><div class="label">5th Down Conv %</div><div class="value {% if rec.get('season_5d_pct', 0) >= 55 %}stat-good{% elif rec.get('season_5d_pct', 0) < 35 %}stat-bad{% endif %}">{{ rec.get('season_5d_pct', 0) }}%</div></div>
-  <div class="metric"><div class="label">5D% Own Deep</div><div class="value">{{ rec.get('season_5d_own_deep_pct', 0) }}%</div></div>
-  <div class="metric"><div class="label">KILL%</div><div class="value {% if rec.get('season_kill_pct', 0) <= 10 %}stat-good{% elif rec.get('season_kill_pct', 0) >= 25 %}stat-bad{% endif %}">{{ rec.get('season_kill_pct', 0) }}%</div></div>
-  <div class="metric"><div class="label">Net YPG</div><div class="value {% if rec.get('avg_delta_yds', 0) > 0 %}stat-good{% elif rec.get('avg_delta_yds', 0) < 0 %}stat-bad{% endif %}">{{ "%+.1f"|format(rec.get('avg_delta_yds', 0)) }}</div></div>
-</div>
-
-{% if rec.get('conversion_by_zone') %}
-<h3 style="margin-bottom:8px; color:var(--accent);">5th-Down Conversion by Field Zone</h3>
-<table style="margin-bottom:16px;">
-  <thead>
-    <tr><th>Zone</th><th class="num">5D Att</th><th class="num">5D%</th></tr>
-  </thead>
-  <tbody>
-    {% set zones = [('own_deep', 'Own 1-25'), ('own_half', 'Own 26-50'), ('opp_half', 'Opp 49-25'), ('opp_deep', 'Opp 24-1')] %}
-    {% for key, label in zones %}
-    {% set z = rec.conversion_by_zone.get(key, {}) %}
-    <tr>
-      <td>{{ label }}</td>
-      <td class="num">{{ z.get('d5_att', 0) }}</td>
-      <td class="num">{% if z.get('d5_att', 0) > 0 %}{{ z.d5_pct }}%{% else %}&mdash;{% endif %}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
-<div class="grid-4" style="margin-bottom:16px;">
-  <div class="metric"><div class="label">Division</div><div class="value" style="font-size:13px">{{ team.get('division','—') }}</div></div>
-</div>
-{% endif %}
-
-{# ── Roster ── #}
+{% set hero = banner_url or stadium_url %}
+{% if hero %}<div class="lg-hero"><img src="{{ hero }}" alt=""></div>{% endif %}
+{% set rec = team.get('record') or {} %}
 {% set roster = team.get('roster', team.get('players', [])) %}
-{% if roster %}
-<h2>Roster ({{ roster|length }})</h2>
-<table>
-  <thead>
-    <tr>
-      <th class="num">#</th><th>Name</th><th>Pos</th>
-      <th class="num">OVR</th><th class="num">SPD</th><th class="num">PWR</th>
-      <th class="num">AGI</th><th class="num">KCK</th><th class="num">LAT</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for p in roster|sort(attribute='overall', reverse=true) if p is mapping %}
-  <tr>
-    <td class="num">{{ p.get('number', '') }}</td>
-    <td><a href="/stats/pro/{{ league }}/{{ session_id }}/player/{{ team_key }}/{{ p.get('name', '') }}">{{ p.get('name', '?') }}</a></td>
-    <td><span class="tag tag-pos">{{ p.get('position', p.get('tag', '?')) }}</span></td>
-    <td class="num {% if p.get('overall', 0) >= 85 %}stat-elite{% elif p.get('overall', 0) >= 70 %}stat-good{% endif %}">{{ p.get('overall', '?') }}</td>
-    <td class="num">{{ p.get('speed', '') }}</td>
-    <td class="num">{{ p.get('power', '') }}</td>
-    <td class="num">{{ p.get('agility', '') }}</td>
-    <td class="num">{{ p.get('kicking', '') }}</td>
-    <td class="num">{{ p.get('lateral_skill', '') }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+{% set pstats = team.get('season_stats', []) %}
+{% set games = team.get('schedule', team.get('games', [])) %}
+<div class="vb-page">
+<div class="page-header lg-ph">
+  <h1>{{ team.get('team_name', team_key) }}</h1>
+  <p class="subtitle">
+    {% if rec %}{{ rec.get('wins', 0) }} and {{ rec.get('losses', 0) }}{% if rec.get('ties') %} and {{ rec.ties }}{% endif %} · {% endif %}{{ league_name }}{% if team.get('division') %}, {{ team.division }} division{% endif %}
+  </p>
+</div>
+
+<div>
+{% set active = 'team' %}{% set team_name = team.get('team_name', team_key) %}{% include "pro/_tabs.html" %}
+<nav class="pro-nav" aria-label="Team sections">
+  {% if rec %}<a href="#stats-h">Stats</a>{% endif %}
+  {% if roster %}<a href="#roster-h">Roster</a>{% endif %}
+  {% if pstats %}<a href="#leaders-h">Player stats</a>{% endif %}
+  {% if games %}<a href="#schedule-h">Schedule</a>{% endif %}
+</nav>
+</div>
+
+{% if team.get('record') %}
+<section class="lg-sec" aria-labelledby="stats-h">
+  <h2 id="stats-h">Stats</h2>
+  <dl class="lg-tiles">
+    <div><dt>Record</dt><dd>{{ rec.get('wins',0) }}-{{ rec.get('losses',0) }}{% if rec.get('ties') %}-{{ rec.ties }}{% endif %}</dd></div>
+    <div><dt>Points for</dt><dd>{{ rec.get('points_for',0)|stat }}</dd></div>
+    <div><dt>Points against</dt><dd>{{ rec.get('points_against',0)|stat }}</dd></div>
+    <div><dt>Points per drive</dt><dd class="accent">{{ rec.get('avg_ppd', 0) }}</dd></div>
+    <div><dt>Team rating</dt><dd>{{ rec.get('avg_team_rating', 0) }}</dd></div>
+    <div><dt>Turnover margin</dt><dd class="{% if rec.get('avg_to_margin', 0) > 0 %}stat-good{% elif rec.get('avg_to_margin', 0) < 0 %}stat-bad{% endif %}">{{ "%+.1f"|format(rec.get('avg_to_margin', 0)) }}</dd></div>
+    <div><dt>Conversion rate</dt><dd>{{ rec.get('avg_conversion_pct', 0) }}%</dd></div>
+    <div><dt>Lateral rate</dt><dd>{{ rec.get('avg_lateral_pct', 0) }}%</dd></div>
+    <div><dt>Fifth down conversions</dt><dd class="{% if rec.get('season_5d_pct', 0) >= 55 %}stat-good{% elif rec.get('season_5d_pct', 0) < 35 %}stat-bad{% endif %}">{{ rec.get('season_5d_pct', 0) }}%</dd></div>
+    <div><dt>Fifth down, own deep end</dt><dd>{{ rec.get('season_5d_own_deep_pct', 0) }}%</dd></div>
+    <div><dt>Kill rate</dt><dd class="{% if rec.get('season_kill_pct', 0) <= 10 %}stat-good{% elif rec.get('season_kill_pct', 0) >= 25 %}stat-bad{% endif %}">{{ rec.get('season_kill_pct', 0) }}%</dd></div>
+    <div><dt>Net yards per game</dt><dd class="{% if rec.get('avg_delta_yds', 0) > 0 %}stat-good{% elif rec.get('avg_delta_yds', 0) < 0 %}stat-bad{% endif %}">{{ "%+.1f"|format(rec.get('avg_delta_yds', 0)) }}</dd></div>
+    <div><dt>Division</dt><dd class="lg-word">{{ team.get('division') or 'None' }}</dd></div>
+  </dl>
+
+  {% if rec.get('conversion_by_zone') %}
+  <h3>Fifth down conversion by field zone</h3>
+  <div class="table-scroll">
+  <table class="lg-table lg-norank" style="max-width:560px">
+    <thead><tr><th>Zone</th><th class="num">Fifth down tries</th><th class="num">Rate</th></tr></thead>
+    <tbody>
+      {% set zones = [('own_deep', 'Own 1 to 25'), ('own_half', 'Own 26 to 50'), ('opp_half', 'Opponent 49 to 25'), ('opp_deep', 'Opponent 24 to 1')] %}
+      {% for key, label in zones %}
+      {% set z = rec.conversion_by_zone.get(key, {}) %}
+      <tr>
+        <td>{{ label }}</td>
+        <td class="num">{{ z.get('d5_att', 0) }}</td>
+        <td class="num">{% if z.get('d5_att', 0) > 0 %}{{ z.d5_pct }}%{% else %}<span class="lg-dim">None</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
 {% endif %}
 
-{# ── Season Stats ── #}
-{% set pstats = team.get('season_stats', []) %}
+{% if roster %}
+{% set by_ovr = roster|select('mapping')|sort(attribute='overall', reverse=true) %}
+{% set groups = [
+  ('Zerobacks', ['Zeroback']), ('Slotbacks', ['Slotback']), ('Wingbacks and halfbacks', ['Wingback', 'Halfback']),
+  ('Vipers', ['Viper']), ('Offensive line', ['Offensive Line']), ('Defensive line', ['Defensive Line']), ('Keepers', ['Keeper']),
+] %}
+{% set known = [] %}{% for g in groups %}{% for pos in g[1] %}{% set _ = known.append(pos) %}{% endfor %}{% endfor %}
+<section aria-labelledby="roster-h">
+  <h2 id="roster-h">Roster <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ roster|length }} players</span></h2>
+  <div class="table-scroll">
+  <table class="vb-table pro-roster">
+    <thead><tr>
+      <th scope="col">No.</th><th scope="col">Player</th><th scope="col">Overall</th>
+      <th scope="col" class="num">Speed</th><th scope="col" class="num">Power</th><th scope="col" class="num">Agility</th>
+      <th scope="col" class="num">Kicking</th><th scope="col" class="num">Lateral skill</th>
+    </tr></thead>
+    {% for label, poss in groups + [('Other', none)] %}
+    {% if poss %}{% set rows = by_ovr|selectattr('position', 'in', poss)|list %}{% else %}{% set rows = by_ovr|rejectattr('position', 'in', known)|list %}{% endif %}
+    {% if rows %}
+    <tbody>
+      <tr><th colspan="8" scope="colgroup" class="vb-group">{{ label }} <span class="vb-meta">{{ rows|length }}</span></th></tr>
+      {% for p in rows %}
+      <tr>
+        <td class="pro-no">{{ p.get('number', '') }}</td>
+        <th scope="row"><a class="vb-name" href="/stats/pro/{{ league }}/{{ session_id }}/player/{{ team_key }}/{{ p.get('name', '') }}">{{ p.get('name', '?') }}</a>{% if p.get('archetype') and p.archetype != 'none' %}<br><span class="vb-meta">{{ (p.archetype|replace('_zb', ' zeroback')|replace('_', ' '))|capitalize }}</span>{% elif not poss %}<br><span class="vb-meta">{{ p.get('position', '') }}</span>{% endif %}</th>
+        <td class="pro-ovr">{{ meter(p.get('overall', 0)) }}</td>
+        <td class="num">{{ p.get('speed', '') }}</td>
+        <td class="num">{{ p.get('power', '') }}</td>
+        <td class="num">{{ p.get('agility', '') }}</td>
+        <td class="num">{{ p.get('kicking', '') }}</td>
+        <td class="num">{{ p.get('lateral_skill', '') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% endif %}
+    {% endfor %}
+  </table>
+  </div>
+</section>
+{% endif %}
+
 {% if pstats %}
 {% set off_players = [] %}
-{% for p in pstats if p.get('rushing_yards', 0) > 0 or p.get('kick_pass_yards', 0) > 0 or p.get('touchdowns', 0) > 0 %}
-{% if off_players.append(p) %}{% endif %}
-{% endfor %}
-{% if off_players %}
-<h2>Offensive Leaders</h2>
-<table>
-  <thead>
-    <tr>
-      <th>Name</th><th>Pos</th><th class="num">GP</th>
-      <th class="num">Rush</th><th class="num">Car</th><th class="num">YPC</th>
-      <th class="num">KP Yds</th><th class="num">Lat</th>
-      <th class="num">TD</th><th class="num">Total</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for p in off_players|sort(attribute='total_yards', reverse=true) %}
-  <tr>
-    <td><a href="/stats/pro/{{ league }}/{{ session_id }}/player/{{ team_key }}/{{ p.get('name', '') }}">{{ p.get('name', '?') }}</a></td>
-    <td><span class="tag tag-pos">{{ p.get('position', '?') }}</span></td>
-    <td class="num">{{ p.get('games', 0) }}</td>
-    <td class="num {% if p.get('rushing_yards', 0) >= 200 %}stat-elite{% elif p.get('rushing_yards', 0) >= 100 %}stat-good{% endif %}">{{ p.get('rushing_yards', 0) }}</td>
-    <td class="num">{{ p.get('rushing_carries', 0) }}</td>
-    <td class="num">{% if p.get('rushing_carries', 0) > 0 %}{{ '%.1f'|format(p.get('rushing_yards', 0) / p.get('rushing_carries', 1)) }}{% else %}&mdash;{% endif %}</td>
-    <td class="num">{{ p.get('kick_pass_yards', 0) }}</td>
-    <td class="num">{{ p.get('lateral_yards', 0) }}</td>
-    <td class="num {% if p.get('touchdowns', 0) > 0 %}stat-elite{% endif %}">{{ p.get('touchdowns', 0) }}</td>
-    <td class="num {% if p.get('total_yards', 0) >= 300 %}stat-elite{% elif p.get('total_yards', 0) >= 150 %}stat-good{% endif %}">{{ p.get('total_yards', 0) }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
+{% for p in pstats if p.get('rushing_yards', 0) > 0 or p.get('kick_pass_yards', 0) > 0 or p.get('touchdowns', 0) > 0 %}{% set _ = off_players.append(p) %}{% endfor %}
 {% set def_players = [] %}
-{% for p in pstats if p.get('tackles', 0) > 0 %}
-{% if def_players.append(p) %}{% endif %}
-{% endfor %}
-{% if def_players %}
-<h2>Defensive Leaders</h2>
-<table>
-  <thead>
-    <tr><th>Name</th><th>Pos</th><th class="num">GP</th><th class="num">Tackles</th><th class="num">Fumbles</th></tr>
-  </thead>
-  <tbody>
-  {% for p in def_players|sort(attribute='tackles', reverse=true) %}
-  <tr>
-    <td><a href="/stats/pro/{{ league }}/{{ session_id }}/player/{{ team_key }}/{{ p.get('name', '') }}">{{ p.get('name', '?') }}</a></td>
-    <td><span class="tag tag-pos">{{ p.get('position', '?') }}</span></td>
-    <td class="num">{{ p.get('games', 0) }}</td>
-    <td class="num {% if p.get('tackles', 0) >= 20 %}stat-elite{% elif p.get('tackles', 0) >= 10 %}stat-good{% endif %}">{{ p.get('tackles', 0) }}</td>
-    <td class="num {% if p.get('fumbles', 0) > 0 %}stat-bad{% endif %}">{{ p.get('fumbles', 0) }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
+{% for p in pstats if p.get('tackles', 0) > 0 %}{% set _ = def_players.append(p) %}{% endfor %}
+<section class="lg-sec" aria-labelledby="leaders-h">
+  <h2 id="leaders-h">Player stats</h2>
+  {% if off_players %}
+  <h3>Offense</h3>
+  <div class="table-scroll">
+  <table class="lg-table">
+    <thead>
+      <tr>
+        <th>Player</th><th>Position</th><th class="num">Games</th>
+        <th class="num">Rush yards</th><th class="num">Carries</th><th class="num">Yards a carry</th>
+        <th class="num">Kick pass yards</th><th class="num">Lateral yards</th>
+        <th class="num">TD</th><th class="num">Total yards</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for p in off_players|sort(attribute='total_yards', reverse=true) %}
+    <tr>
+      <td><a class="vb-name" href="/stats/pro/{{ league }}/{{ session_id }}/player/{{ team_key }}/{{ p.get('name', '') }}">{{ p.get('name', '?') }}</a></td>
+      <td><span class="lg-pos">{{ p.get('position', '?') }}</span></td>
+      <td class="num">{{ p.get('games', 0) }}</td>
+      <td class="num {% if p.get('rushing_yards', 0) >= 200 %}stat-elite{% elif p.get('rushing_yards', 0) >= 100 %}stat-good{% endif %}">{{ p.get('rushing_yards', 0)|stat }}</td>
+      <td class="num">{{ p.get('rushing_carries', 0) }}</td>
+      <td class="num">{% if p.get('rushing_carries', 0) > 0 %}{{ '%.1f'|format(p.get('rushing_yards', 0) / p.get('rushing_carries', 1)) }}{% endif %}</td>
+      <td class="num">{{ p.get('kick_pass_yards', 0)|stat }}</td>
+      <td class="num">{{ p.get('lateral_yards', 0)|stat }}</td>
+      <td class="num {% if p.get('touchdowns', 0) > 0 %}stat-elite{% endif %}">{{ p.get('touchdowns', 0) }}</td>
+      <td class="num {% if p.get('total_yards', 0) >= 300 %}stat-elite{% elif p.get('total_yards', 0) >= 150 %}stat-good{% endif %}">{{ p.get('total_yards', 0)|stat }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% if def_players %}
+  <h3>Defense</h3>
+  <div class="table-scroll">
+  <table class="lg-table" style="max-width:760px">
+    <thead><tr><th>Player</th><th>Position</th><th class="num">Games</th><th class="num">Tackles</th><th class="num">Fumbles</th></tr></thead>
+    <tbody>
+    {% for p in def_players|sort(attribute='tackles', reverse=true) %}
+    <tr>
+      <td><a class="vb-name" href="/stats/pro/{{ league }}/{{ session_id }}/player/{{ team_key }}/{{ p.get('name', '') }}">{{ p.get('name', '?') }}</a></td>
+      <td><span class="lg-pos">{{ p.get('position', '?') }}</span></td>
+      <td class="num">{{ p.get('games', 0) }}</td>
+      <td class="num {% if p.get('tackles', 0) >= 20 %}stat-elite{% elif p.get('tackles', 0) >= 10 %}stat-good{% endif %}">{{ p.get('tackles', 0) }}</td>
+      <td class="num {% if p.get('fumbles', 0) > 0 %}stat-bad{% endif %}">{{ p.get('fumbles', 0) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</section>
 {% endif %}
 
-{# ── Schedule ── #}
-{% set games = team.get('schedule', team.get('games', [])) %}
 {% if games %}
-<h2>Schedule</h2>
-<table>
-  <thead><tr><th class="num">Wk</th><th></th><th>Opponent</th><th>Result</th></tr></thead>
-  <tbody>
-  {% for g in games %}
-  <tr>
-    <td class="num">{{ g.get('week', '?') }}</td>
-    <td style="color:var(--fg-dim)">{{ 'vs' if g.get('home') else '@' }}</td>
-    <td><a href="/stats/pro/{{ league }}/{{ session_id }}/team/{{ g.get('opponent_key', '') }}">{{ g.get('opponent_name', g.get('opponent', '?')) }}</a></td>
-    <td>
-      {% if g.get('completed') and g.get('score') %}
-        {% if g.get('matchup_key') %}
-        <a href="/stats/pro/{{ league }}/{{ session_id }}/game/{{ g.week }}/{{ g.matchup_key }}" style="text-decoration:none;">
-          <span class="{% if g.get('won') == true %}w{% elif g.get('won') is none %}t{% else %}l{% endif %}" style="font-weight:bold">{{ 'W' if g.get('won') == true else ('T' if g.get('won') is none else 'L') }}</span>
-          {{ g.score }}
-        </a>
-        {% else %}
-        <span class="{% if g.get('won') == true %}w{% elif g.get('won') is none %}t{% else %}l{% endif %}" style="font-weight:bold">{{ 'W' if g.get('won') == true else ('T' if g.get('won') is none else 'L') }}</span>
-        {{ g.score }}
+<section aria-labelledby="schedule-h">
+  <h2 id="schedule-h">Schedule</h2>
+  <div class="table-scroll">
+  <table class="vb-table">
+    <thead><tr><th>Week</th><th>Opponent</th><th>Result</th></tr></thead>
+    <tbody>
+    {% for g in games %}
+    <tr>
+      <td class="vb-num">{{ g.get('week', '?') }}</td>
+      <td>{{ 'vs' if g.get('home') else 'at' }} <a href="/stats/pro/{{ league }}/{{ session_id }}/team/{{ g.get('opponent_key', '') }}">{{ g.get('opponent_name', g.get('opponent', '?')) }}</a></td>
+      <td>
+        {% if g.get('completed') and g.get('score') %}
+        {% set sp = g.score.split('-') %}
+        {% set word = 'Won' if g.get('won') == true else ('Tied' if g.get('won') is none else 'Lost') %}
+        {% set cls = 'w' if g.get('won') == true else ('t' if g.get('won') is none else 'l') %}
+        {% if g.get('matchup_key') %}<a href="/stats/pro/{{ league }}/{{ session_id }}/game/{{ g.week }}/{{ g.matchup_key }}">{% endif %}<span class="lg-res {{ cls }}">{{ word }}</span> {{ sp[0] }} to {{ sp[1] if sp|length > 1 else '' }}{% if g.get('matchup_key') %}</a>{% endif %}
+        {% elif g.get('result') %}{{ g.result }}
+        {% else %}<span class="vb-meta">Not played yet</span>
         {% endif %}
-      {% elif g.get('result') %}{{ g.result }}
-      {% else %}<span style="color:var(--fg-dim)">&mdash;</span>
-      {% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 {% endif %}
-
+</div>
 {% endblock %}

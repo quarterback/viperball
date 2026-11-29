@@ -1,158 +1,162 @@
 {% extends "base.html" %}
-{% block title %}{{ team_name }} — My Team — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>My Team
-</div></div>
+{% from "_career_kit.html" import kit_css, my_team_nav, stars %}
+{% block title %}{{ team_name }} · My team · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.mt-top { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
+.mt-top > .vb-dark { flex: 999 1 560px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+.mt-top > .vb-card { flex: 1 1 300px; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+.mt-pools { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.mt-pool { display: flex; flex-direction: column; gap: 8px; }
+.mt-pool p { margin: 0; }
+.mt-pool .vb-state { font-size: 28px; }
+.mt-pool .vb-meter > i { min-width: 0; }
+.mt-needs { display: flex; flex-wrap: wrap; gap: 8px; }
+.mt-needs span { display: inline-flex; gap: 8px; align-items: baseline; padding: 8px 14px; border-radius: 999px; background: var(--bg-alt); border: 1px solid var(--border); font-size: 15px; }
+.mt-needs b { color: var(--red); }
+.mt-roster { min-width: 1100px; }
+.mt-roster td.mt-awards { font-size: 14px; color: var(--accent); font-weight: 500; }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a> / My team</div></div>
+{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>{{ team_name }}</h1>
-  <div class="subtitle">Roster Builder &middot; Prestige {{ prestige }}</div>
-</div>
-
-<div class="tabs">
-  <a href="/stats/my-team/" class="active">Dashboard</a>
-  <a href="/stats/playbooks">Playbooks</a>
-  <a href="/stats/my-team/retention">Retention</a>
-  <a href="/stats/my-team/portal">Portal</a>
-  <a href="/stats/my-team/finalize">Finalize &amp; Sim</a>
+<div class="ck-head">
+  <div class="page-header">
+    <h1>{{ team_name }}</h1>
+    <p class="subtitle">Build the roster for next season: keep the players you need, add transfers, then play the year.</p>
+  </div>
 </div>
 
 {% if not has_session %}
-<div class="notice">No active session found. Start a season first, then come back to build your roster.</div>
+<p class="ck-note">No season is running. <a href="/stats/college/new">Start a season</a> first, then come back to build your roster.</p>
 {% else %}
+<div class="vb-page">
+  {{ my_team_nav('dashboard') }}
 
-{# ── Quick Stats ── #}
-<div class="grid-4" style="margin-bottom:16px;">
-  <div class="metric-card">
-    <div class="metric-label">Roster Size</div>
-    <div class="metric-value">{{ roster_size }} / 36</div>
-  </div>
-  <div class="metric-card">
-    <div class="metric-label">Avg Overall</div>
-    <div class="metric-value {% if avg_overall >= 40 %}stat-good{% elif avg_overall < 28 %}stat-bad{% endif %}">{{ avg_overall }}</div>
-  </div>
-  <div class="metric-card">
-    <div class="metric-label">Prestige</div>
-    <div class="metric-value {% if prestige >= 75 %}stat-elite{% elif prestige >= 50 %}stat-good{% elif prestige < 30 %}stat-bad{% endif %}">{{ prestige }}</div>
-  </div>
-  <div class="metric-card">
-    <div class="metric-label">NIL Budget</div>
-    <div class="metric-value">${{ "{:,.0f}".format(nil.annual_budget) if nil else 0 }}</div>
-  </div>
-</div>
-
-{# ── NIL Budget Breakdown ── #}
-{% if nil %}
-<h2>NIL Budget Allocation</h2>
-<div class="grid-3" style="margin-bottom:16px;">
-  <div class="quiet-panel">
-    <div class="label">Retention Pool</div>
-    <div class="figure">${{ "{:,.0f}".format(nil.retention_pool) }}</div>
-    <div class="detail">${{ "{:,.0f}".format(nil.retention_remaining) }} remaining</div>
-    <div class="meter"><div style="width:{{ ((nil.retention_pool - nil.retention_remaining) / nil.retention_pool * 100) if nil.retention_pool > 0 else 0 }}%"></div></div>
-  </div>
-  <div class="quiet-panel">
-    <div class="label">Portal Pool</div>
-    <div class="figure">${{ "{:,.0f}".format(nil.portal_pool) }}</div>
-    <div class="detail">${{ "{:,.0f}".format(nil.portal_remaining) }} remaining</div>
-    <div class="meter"><div style="width:{{ ((nil.portal_pool - nil.portal_remaining) / nil.portal_pool * 100) if nil.portal_pool > 0 else 0 }}%"></div></div>
-  </div>
-  <div class="quiet-panel">
-    <div class="label">Recruiting Pool</div>
-    <div class="figure">${{ "{:,.0f}".format(nil.recruiting_pool) }}</div>
-    <div class="detail">${{ "{:,.0f}".format(nil.recruiting_remaining) }} remaining</div>
-    <div class="meter"><div style="width:{{ ((nil.recruiting_pool - nil.recruiting_remaining) / nil.recruiting_pool * 100) if nil.recruiting_pool > 0 else 0 }}%"></div></div>
-  </div>
-</div>
-{% endif %}
-
-{# ── Action Cards ── #}
-<h2>Offseason Actions</h2>
-<div class="grid-3" style="margin-bottom:24px;">
-  <a href="/stats/my-team/retention" class="task-link">
-    <div class="task-title">1. Retention</div>
-    <div class="detail">{{ retention_count }} players at risk of leaving. Offer NIL deals before they enter the portal.</div>
-    {% if retention_count > 0 %}<div style="margin-top:8px;font-size:12px;color:var(--red);">{{ retention_count }} at-risk players</div>{% endif %}
-  </a>
-  <a href="/stats/my-team/portal" class="task-link">
-    <div class="task-title">2. Transfer Portal</div>
-    <div class="detail">Bid on players across {{ portal_max_rounds }} portal rounds.</div>
-    <div style="margin-top:8px;font-size:13px;color:var(--fg-dim);">Round {{ portal_round }}/{{ portal_max_rounds }} &middot; {{ transfer_cap }} transfer slots</div>
-  </a>
-  <a href="/stats/my-team/finalize" class="task-link">
-    <div class="task-title">3. Finalize &amp; Simulate</div>
-    <div class="detail">Finalize the roster and simulate the season. View standings, statistics and awards.</div>
-  </a>
-</div>
-
-{# ── Position Gaps ── #}
-{% if position_gaps %}
-<h2>Position Needs</h2>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
-  {% for pos, need in position_gaps.items() %}
-  <div style="background:var(--bg-alt);border:1px solid var(--border);padding:8px 12px;">
-    <span style="font-size:12px;color:var(--red);font-weight:bold;">{{ pos }}</span>
-    <span style="font-size:12px;color:var(--fg-dim);margin-left:4px;">need {{ need }}</span>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-
-{# ── Current Roster ── #}
-<h2>Current Roster ({{ roster_size }})</h2>
-<table>
-  <thead>
-    <tr>
-      <th>Name</th><th>Pos</th>
-      <th class="num">OVR</th><th class="num">POT</th>
-      <th>Year</th>
-      <th class="num">SPD</th><th class="num">PWR</th><th class="num">AGI</th>
-      <th class="num">GPA</th><th class="num">VAT</th><th class="num">FIQ</th><th class="num">COACH</th>
-      <th class="num">Career GP</th><th class="num">Career YDS</th><th class="num">Career TD</th>
-      <th>Background</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for p in roster %}
-  <tr>
-    <td style="font-weight:bold;">{% if session_id %}<a href="/stats/college/{{ session_id }}/player/{{ team_name | urlencode }}/{{ p.name | urlencode }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}
-      {% if p.awards %}
-        {% for a in p.awards %}
-        <br><span style="font-size:12px;color:var(--yellow);">{{ a.award }} ({{ a.year }})</span>
-        {% endfor %}
+  <div class="mt-top">
+    <section class="vb-dark" aria-labelledby="mt-h">
+      <p class="vb-label" id="mt-h" style="margin:0">Your program</p>
+      <dl class="ck-tiles">
+        <div><dt>Roster size</dt><dd>{{ roster_size }}<small> of 36</small></dd></div>
+        <div><dt>Average overall</dt><dd>{{ avg_overall }}</dd></div>
+        <div><dt>Prestige</dt><dd>{{ prestige }}</dd></div>
+        <div><dt>NIL budget</dt><dd>${{ "{:,.0f}".format(nil.annual_budget) if nil else 0 }}</dd></div>
+      </dl>
+    </section>
+    <section class="vb-card" aria-labelledby="mt-next">
+      <p class="vb-label" id="mt-next" style="margin:0">Next step</p>
+      {% if retention_count > 0 %}
+      <p class="vb-state" style="font-size:24px">{{ retention_count }} players at risk</p>
+      <p class="vb-meta" style="font-size:16px">Offer NIL deals before they enter the portal.</p>
+      <a class="vb-btn vb-btn-primary" href="/stats/my-team/retention" style="align-self:flex-start">Go to retention</a>
+      {% elif portal_round < portal_max_rounds %}
+      <p class="vb-state" style="font-size:24px">Portal round {{ portal_round }} of {{ portal_max_rounds }}</p>
+      <p class="vb-meta" style="font-size:16px">{{ transfer_cap }} transfer slots this year.</p>
+      <a class="vb-btn vb-btn-primary" href="/stats/my-team/portal" style="align-self:flex-start">Go to the portal</a>
+      {% else %}
+      <p class="vb-state" style="font-size:24px">Ready to play</p>
+      <p class="vb-meta" style="font-size:16px">Finalize the roster and simulate the season.</p>
+      <a class="vb-btn vb-btn-primary" href="/stats/my-team/finalize" style="align-self:flex-start">Finalize and play</a>
       {% endif %}
-    </td>
-    <td><span class="tag tag-pos" style="font-size:12px;padding:1px 5px;">{{ p.position }}</span></td>
-    <td class="num {% if p.overall >= 65 %}stat-elite{% elif p.overall >= 45 %}stat-good{% elif p.overall < 20 %}stat-bad{% endif %}">{{ p.overall }}</td>
-    <td class="num">{% for i in range(p.potential) %}&#9733;{% endfor %}{% for i in range(5 - p.potential) %}&#9734;{% endfor %}</td>
-    <td style="font-size:12px;">{{ p.year }}{% if p.year == "Senior" or p.year == "Graduate" %} <span style="color:var(--fg-dim);font-size:12px;">(last yr)</span>{% endif %}</td>
-    <td class="num">{{ p.speed }}</td>
-    <td class="num">{{ p.power }}</td>
-    <td class="num">{{ p.agility }}</td>
-    <td class="num {% if p.gpa >= 3.5 %}stat-good{% elif p.gpa < 2.5 %}stat-bad{% endif %}">{{ "%.2f"|format(p.gpa) }}</td>
-    <td class="num {% if p.sat_score >= 1300 %}stat-good{% elif p.sat_score < 900 %}stat-bad{% endif %}">{{ p.sat_score }}</td>
-    <td class="num {% if p.field_intelligence >= 80 %}stat-good{% elif p.field_intelligence < 40 %}stat-bad{% endif %}">{{ p.field_intelligence }}</td>
-    <td class="num {% if p.coachability >= 80 %}stat-good{% elif p.coachability < 40 %}stat-bad{% endif %}">{{ p.coachability }}</td>
-    <td class="num">{{ p.career_games if p.career_games else "—" }}</td>
-    <td class="num">{{ p.career_yards if p.career_yards else "—" }}</td>
-    <td class="num">{{ p.career_tds if p.career_tds else "—" }}</td>
-    <td style="font-size:12px;color:var(--fg-dim);">
-      {% if p.prev_team %}
-        <span style="color:var(--accent);">Transfer from {{ p.prev_team }}</span>
-      {% elif p.year == "Freshman" %}
-        True Freshman
-      {% elif p.career_games > 0 %}
-        {{ p.career_games }} career games
-      {% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+    </section>
+  </div>
 
+  {% if nil %}
+  <section class="ck-sec" aria-labelledby="nil-h">
+    <h2 id="nil-h">NIL budget</h2>
+    <div class="mt-pools">
+      {% for label, pool, left in [('Retention pool', nil.retention_pool, nil.retention_remaining), ('Portal pool', nil.portal_pool, nil.portal_remaining), ('Recruiting pool', nil.recruiting_pool, nil.recruiting_remaining)] %}
+      {% set used = ((pool - left) / pool * 100) if pool > 0 else 0 %}
+      <div class="vb-card vb-card-tight mt-pool">
+        <p class="vb-label">{{ label }}</p>
+        <p class="vb-state">${{ "{:,.0f}".format(pool) }}</p>
+        <div class="vb-meter" aria-label="{{ used|round|int }} percent spent"><i><i style="width:{{ used }}%"></i></i></div>
+        <p class="vb-meta">${{ "{:,.0f}".format(left) }} left</p>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="ck-sec" aria-labelledby="act-h">
+    <h2 id="act-h">Offseason actions</h2>
+    <div class="ck-cards">
+      <a href="/stats/my-team/retention" class="ck-card">
+        <span class="vb-state">Step 1</span>
+        <strong>Retention</strong>
+        <span>{{ retention_count }} players at risk of leaving. Offer NIL deals before they enter the portal.</span>
+        {% if retention_count > 0 %}<span class="ck-bad">{{ retention_count }} at risk</span>{% endif %}
+      </a>
+      <a href="/stats/my-team/portal" class="ck-card">
+        <span class="vb-state">Step 2</span>
+        <strong>Transfer portal</strong>
+        <span>Bid on players across {{ portal_max_rounds }} portal rounds.</span>
+        <span class="ck-dim">Round {{ portal_round }} of {{ portal_max_rounds }}, {{ transfer_cap }} transfer slots</span>
+      </a>
+      <a href="/stats/my-team/finalize" class="ck-card">
+        <span class="vb-state">Step 3</span>
+        <strong>Finalize and simulate</strong>
+        <span>Finalize the roster and simulate the season. View standings, statistics and awards.</span>
+      </a>
+    </div>
+  </section>
+
+  {% if position_gaps %}
+  <section class="ck-sec" aria-labelledby="need-h">
+    <h2 id="need-h">Position needs</h2>
+    <div class="mt-needs">
+      {% for pos, need in position_gaps.items() %}<span><b>{{ pos }}</b> need {{ need }}</span>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="ck-sec" aria-labelledby="roster-h">
+    <h2 id="roster-h">Current roster <span class="vb-meta" style="display:inline;font-size:18px">{{ roster_size }} players</span></h2>
+    <div class="table-scroll"><table class="vb-table mt-roster">
+      <thead>
+        <tr>
+          <th>Name</th><th>Pos</th>
+          <th class="num">OVR</th><th>Potential</th>
+          <th>Year</th>
+          <th class="num" title="Speed">SPD</th><th class="num" title="Power">PWR</th><th class="num" title="Agility">AGI</th>
+          <th class="num">GPA</th><th class="num" title="Test score">VAT</th><th class="num" title="Field intelligence">FIQ</th><th class="num" title="Coachability">Coach</th>
+          <th class="num">Career GP</th><th class="num">Career yds</th><th class="num">Career TD</th>
+          <th>Background</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in roster %}
+      <tr class="vb-hover">
+        <td>{% if session_id %}<a class="vb-name" href="/stats/college/{{ session_id }}/player/{{ team_name | urlencode }}/{{ p.name | urlencode }}">{{ p.name }}</a>{% else %}<span class="vb-name">{{ p.name }}</span>{% endif %}
+          {% for a in p.awards or [] %}<span class="ck-sub ck-gold">{{ a.award }} ({{ a.year }})</span>{% endfor %}
+        </td>
+        <td><span class="ck-pos">{{ p.position }}</span></td>
+        <td class="num {% if p.overall >= 65 %}stat-elite{% elif p.overall >= 45 %}stat-good{% elif p.overall < 20 %}stat-bad{% endif %}">{{ p.overall }}</td>
+        <td>{{ stars(p.potential) }}</td>
+        <td>{{ p.year }}{% if p.year == "Senior" or p.year == "Graduate" %} <span class="ck-dim">(last year)</span>{% endif %}</td>
+        <td class="num">{{ p.speed }}</td>
+        <td class="num">{{ p.power }}</td>
+        <td class="num">{{ p.agility }}</td>
+        <td class="num {% if p.gpa >= 3.5 %}stat-good{% elif p.gpa < 2.5 %}stat-bad{% endif %}">{{ "%.2f"|format(p.gpa) }}</td>
+        <td class="num {% if p.sat_score >= 1300 %}stat-good{% elif p.sat_score < 900 %}stat-bad{% endif %}">{{ p.sat_score }}</td>
+        <td class="num {% if p.field_intelligence >= 80 %}stat-good{% elif p.field_intelligence < 40 %}stat-bad{% endif %}">{{ p.field_intelligence }}</td>
+        <td class="num {% if p.coachability >= 80 %}stat-good{% elif p.coachability < 40 %}stat-bad{% endif %}">{{ p.coachability }}</td>
+        <td class="num">{{ p.career_games if p.career_games else "&ndash;"|safe }}</td>
+        <td class="num">{{ p.career_yards if p.career_yards else "&ndash;"|safe }}</td>
+        <td class="num">{{ p.career_tds if p.career_tds else "&ndash;"|safe }}</td>
+        <td class="ck-dim">
+          {% if p.prev_team %}<span class="ck-gold">Transfer from {{ p.prev_team }}</span>
+          {% elif p.year == "Freshman" %}True freshman
+          {% elif p.career_games > 0 %}{{ p.career_games }} career games{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
 {% endif %}
 {% endblock %}

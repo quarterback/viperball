@@ -1,9 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Team Stats — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Team stats · {{ season_name }} · Viperball Stats{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">{{ season_name }}</a><span class="sep">/</span>Team Stats
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">{{ season_name }}</a><span class="sep">/</span>Team stats
 </div></div>
 {% endblock %}
 
@@ -13,37 +18,15 @@
   <div class="subtitle">{{ season_name }}{% if conference %} &middot; {{ conference }}{% endif %}</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats" class="active">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'team-stats') }}
 
-{# Conference filter #}
-{% if conferences %}
-<div style="margin-bottom:12px; font-size:11px;">
-  <strong>Conference:</strong>
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ sort }}" {% if not conference %}style="color:var(--accent);font-weight:bold"{% endif %}>All</a>
-  {% for c in conferences %}
-  &middot; <a href="/stats/college/{{ session_id }}/team-stats?sort={{ sort }}&conference={{ c }}" {% if conference == c %}style="color:var(--accent);font-weight:bold"{% endif %} title="{{ c }}">{{ conf_abbrev(c) }}</a>
-  {% endfor %}
+<div class="sk">
+
+<div class="sk-tools">
+  {% if conferences %}{{ kit.conf_form('/stats/college/' ~ session_id ~ '/team-stats', conferences, conference, {'sort': sort}) }}{% endif %}
+  {{ kit.finder() }}
 </div>
-{% endif %}
+<p class="vb-meta sk-none" id="sk-none" hidden>No teams match.</p>
 
 {# ── Category mapping ── #}
 {% set tab = sort %}
@@ -66,75 +49,65 @@
 } %}
 {% set active_cat = cat_map.get(sort, 'scoring_off') %}
 
-{# ── Category tabs ── #}
-<div style="margin-bottom:4px;font-size:10px;color:var(--fg-dim);text-transform:uppercase;letter-spacing:0.5px;">Team Stats</div>
-<div class="tabs" style="margin-bottom:4px;">
-  {% for label, cat, default_sort in [
-    ('Scoring Offense', 'scoring_off', 'ppg'),
-    ('Offense by Quarter', 'off_by_quarter', 'q1_ppg'),
-    ('Total Offense', 'total_off', 'total_yards'),
-    ('Rushing Offense', 'rushing_off', 'rushing_yards'),
-    ('Kick-Pass Offense', 'kp_off', 'kp_yards'),
-    ('Special Teams OFF', 'st_off', 'st_return_yards'),
-  ] %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ default_sort }}{% if conference %}&conference={{ conference }}{% endif %}" {% if active_cat == cat %}class="active"{% endif %}>{{ label }}</a>
+{% macro cat_pills(label, cats) %}
+<nav class="sk-pills" aria-label="{{ label }} categories">
+  <span class="vb-label">{{ label }}</span>
+  {% for text, cat, default_sort in cats %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ default_sort }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if active_cat == cat %} aria-current="true"{% endif %}>{{ text }}</a>
   {% endfor %}
-</div>
-<div class="tabs" style="margin-bottom:16px;">
-  {% for label, cat, default_sort in [
-    ('Scoring Defense', 'scoring_def', 'opp_ppg'),
-    ('Defense by Quarter', 'def_by_quarter', 'q1_opp_ppg'),
-    ('Total Defense', 'total_def', 'opp_total_yards'),
-    ('Rushing Defense', 'rushing_def', 'opp_rushing_yards'),
-    ('Kick-Pass Defense', 'kp_def', 'opp_kp_yards'),
-    ('Special Teams DEF', 'st_def', 'opp_st_return_yards'),
+</nav>
+{% endmacro %}
+{{ cat_pills('Offense', [
+    ('Scoring', 'scoring_off', 'ppg'),
+    ('By quarter', 'off_by_quarter', 'q1_ppg'),
+    ('Total', 'total_off', 'total_yards'),
+    ('Rushing', 'rushing_off', 'rushing_yards'),
+    ('Kick pass', 'kp_off', 'kp_yards'),
+    ('Special teams', 'st_off', 'st_return_yards'),
+  ]) }}
+{{ cat_pills('Defense', [
+    ('Scoring', 'scoring_def', 'opp_ppg'),
+    ('By quarter', 'def_by_quarter', 'q1_opp_ppg'),
+    ('Total', 'total_def', 'opp_total_yards'),
+    ('Rushing', 'rushing_def', 'opp_rushing_yards'),
+    ('Kick pass', 'kp_def', 'opp_kp_yards'),
+    ('Special teams', 'st_def', 'opp_st_return_yards'),
     ('Turnovers', 'turnovers', 'turnover_margin'),
     ('Penalties', 'penalties', 'penalties'),
-  ] %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ default_sort }}{% if conference %}&conference={{ conference }}{% endif %}" {% if active_cat == cat %}class="active"{% endif %}>{{ label }}</a>
-  {% endfor %}
-</div>
-<div style="margin-bottom:4px;font-size:10px;color:var(--fg-dim);text-transform:uppercase;letter-spacing:0.5px;">Viperball Analytics</div>
-<div class="tabs" style="margin-bottom:16px;">
-  {% for label, cat, default_sort in [
+  ]) }}
+{{ cat_pills('Analytics', [
     ('Efficiency', 'efficiency', 'epa'),
-    ('Delta System', 'delta', 'delta_yards'),
-    ('Bonus Poss', 'bonus', 'bonus_possessions'),
-  ] %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ default_sort }}{% if conference %}&conference={{ conference }}{% endif %}" {% if active_cat == cat %}class="active"{% endif %}>{{ label }}</a>
-  {% endfor %}
-</div>
+    ('Delta system', 'delta', 'delta_yards'),
+    ('Bonus possessions', 'bonus', 'bonus_possessions'),
+  ]) }}
 
 {# ── Helper: team row start ── #}
 {% macro team_row(t, rank) %}
     <td class="num rank">{{ rank }}</td>
-    <td><a href="/stats/college/{{ session_id }}/team/{{ t.team }}">{{ t.team }}</a></td>
-    <td style="font-size:10px;" title="{{ t.conference }}">{{ conf_abbrev(t.conference) }}</td>
+    <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ t.team }}">{{ t.team }}</a></td>
+    <td title="{{ t.conference }}">{{ conf_abbrev(t.conference) }}</td>
     <td class="record"><span class="w">{{ t.wins }}</span>-<span class="l">{{ t.losses }}</span></td>
     <td class="num">{{ t.games }}</td>
 {% endmacro %}
 
 {% if teams %}
 
-{# ═══════════════ SCORING OFFENSE ═══════════════ #}
+{# Scoring offense #}
 {% if active_cat == 'scoring_off' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Points/G', 'ppg'), ('Margin', 'scoring_margin')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('Points/G', 'ppg'), ('Margin', 'scoring_margin')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
-    <th class="num">PTS</th><th class="num">PTS/G</th><th class="num">OPP PTS</th><th class="num">OPP/G</th>
-    <th class="num">MARGIN</th><th class="num">TD</th><th class="num">DK</th><th class="num">PK</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">PTS</th><th class="num">PTS/G</th><th class="num">Opp PTS</th><th class="num">OPP/G</th>
+    <th class="num">Margin</th><th class="num">TD</th><th class="num">DK</th><th class="num">PK</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num">{{ t.points_for|stat(1) }}</td>
     <td class="num {% if sort == 'ppg' %}stat-good{% endif %}">{{ t.ppg }}</td>
@@ -151,28 +124,26 @@
 </div>
 {% endif %}
 
-{# ═══════════════ OFFENSE BY QUARTER ═══════════════ #}
+{# Offense by quarter #}
 {% if active_cat == 'off_by_quarter' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Q1', 'q1_ppg'), ('Q2', 'q2_ppg'), ('Q3', 'q3_ppg'), ('Q4', 'q4_ppg')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('Q1', 'q1_ppg'), ('Q2', 'q2_ppg'), ('Q3', 'q3_ppg'), ('Q4', 'q4_ppg')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
     <th class="num">Q1 PTS</th><th class="num">Q1/G</th>
     <th class="num">Q2 PTS</th><th class="num">Q2/G</th>
     <th class="num">Q3 PTS</th><th class="num">Q3/G</th>
     <th class="num">Q4 PTS</th><th class="num">Q4/G</th>
-    <th class="num">TOTAL/G</th>
+    <th class="num">Total/G</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num">{{ '%.1f'|format(t.q1_pf) }}</td>
     <td class="num {% if sort == 'q1_ppg' %}stat-good{% endif %}">{{ t.q1_ppg }}</td>
@@ -190,26 +161,24 @@
 </div>
 {% endif %}
 
-{# ═══════════════ TOTAL OFFENSE ═══════════════ #}
+{# Total offense #}
 {% if active_cat == 'total_off' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Total Yards', 'total_yards'), ('Avg Yards', 'avg_yards'), ('YPP', 'yards_per_play'), ('TDs', 'touchdowns')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('Total yards', 'total_yards'), ('Avg yards', 'avg_yards'), ('YPP', 'yards_per_play'), ('TDs', 'touchdowns')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
-    <th class="num">YDS</th><th class="num">Y/G</th><th class="num">YPP</th><th class="num">PLAYS</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">YDS</th><th class="num">Y/G</th><th class="num">YPP</th><th class="num">Plays</th>
     <th class="num">TD</th><th class="num">RUSH</th><th class="num">KP YDS</th><th class="num">LAT YDS</th>
     <th class="num">DK</th><th class="num">PK</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num {% if sort == 'total_yards' %}stat-good{% endif %}">{{ t.total_yards }}</td>
     <td class="num {% if sort == 'avg_yards' %}stat-good{% endif %}">{{ t.avg_yards }}</td>
@@ -228,19 +197,19 @@
 </div>
 {% endif %}
 
-{# ═══════════════ RUSHING OFFENSE ═══════════════ #}
+{# Rushing offense #}
 {% if active_cat == 'rushing_off' %}
-<div style="overflow-x:auto;">
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
     <th class="num">RUSH YDS</th><th class="num">R/G</th><th class="num">CAR</th>
     <th class="num">YPC</th><th class="num">RUSH TD</th>
-    <th class="num">TOTAL YDS</th><th class="num">TD</th>
+    <th class="num">Total YDS</th><th class="num">TD</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num stat-good">{{ t.rushing_yards }}</td>
     <td class="num">{{ t.avg_rushing }}</td>
@@ -256,26 +225,24 @@
 </div>
 {% endif %}
 
-{# ═══════════════ KICK-PASS OFFENSE ═══════════════ #}
+{# Kick-pass offense #}
 {% if active_cat == 'kp_off' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('KP Yards', 'kp_yards'), ('Lateral Yards', 'lateral_yards')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('KP yards', 'kp_yards'), ('Lateral yards', 'lateral_yards')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
     <th class="num">KP YDS</th><th class="num">KP/G</th><th class="num">COMP</th><th class="num">ATT</th>
     <th class="num">KP%</th><th class="num">KP TD</th><th class="num">INT</th>
-    <th class="num">LAT YDS</th><th class="num">CHAINS</th><th class="num">LAT%</th>
+    <th class="num">LAT YDS</th><th class="num">Chains</th><th class="num">LAT%</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num {% if sort == 'kp_yards' %}stat-good{% endif %}">{{ t.kp_yards }}</td>
     <td class="num">{{ t.kp_ypg }}</td>
@@ -294,27 +261,25 @@
 </div>
 {% endif %}
 
-{# ═══════════════ SPECIAL TEAMS OFFENSE ═══════════════ #}
+{# Special teams offense #}
 {% if active_cat == 'st_off' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Return Yards', 'st_return_yards'), ('KR Avg', 'kr_avg'), ('PR Avg', 'pr_avg')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('Return yards', 'st_return_yards'), ('KR Avg', 'kr_avg'), ('PR Avg', 'pr_avg')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
     <th class="num">RET YDS</th><th class="num">RET TD</th>
     <th class="num">KR</th><th class="num">KR YDS</th><th class="num">KR AVG</th><th class="num">KR TD</th>
     <th class="num">PR</th><th class="num">PR YDS</th><th class="num">PR AVG</th><th class="num">PR TD</th>
-    <th class="num">MUFFS</th>
+    <th class="num">Muffs</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num {% if sort == 'st_return_yards' %}stat-good{% endif %}">{{ t.st_return_yards }}</td>
     <td class="num {% if t.st_return_tds > 0 %}stat-elite{% endif %}">{{ t.st_return_tds }}</td>
@@ -334,18 +299,18 @@
 </div>
 {% endif %}
 
-{# ═══════════════ SCORING DEFENSE ═══════════════ #}
+{# Scoring defense #}
 {% if active_cat == 'scoring_def' %}
-<div style="overflow-x:auto;">
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
-    <th class="num">OPP PTS</th><th class="num">OPP/G</th><th class="num">PTS/G</th>
-    <th class="num">MARGIN</th><th class="num">OPP TD</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">Opp PTS</th><th class="num">OPP/G</th><th class="num">PTS/G</th>
+    <th class="num">Margin</th><th class="num">Opp TD</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num">{{ t.points_against|stat(1) }}</td>
     <td class="num stat-good">{{ t.opp_ppg }}</td>
@@ -359,19 +324,17 @@
 </div>
 {% endif %}
 
-{# ═══════════════ DEFENSE BY QUARTER ═══════════════ #}
+{# Defense by quarter #}
 {% if active_cat == 'def_by_quarter' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Q1', 'q1_opp_ppg'), ('Q2', 'q2_opp_ppg'), ('Q3', 'q3_opp_ppg'), ('Q4', 'q4_opp_ppg')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('Q1', 'q1_opp_ppg'), ('Q2', 'q2_opp_ppg'), ('Q3', 'q3_opp_ppg'), ('Q4', 'q4_opp_ppg')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
     <th class="num">Q1 ALW</th><th class="num">Q1/G</th>
     <th class="num">Q2 ALW</th><th class="num">Q2/G</th>
     <th class="num">Q3 ALW</th><th class="num">Q3/G</th>
@@ -380,7 +343,7 @@
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num">{{ '%.1f'|format(t.q1_pa) }}</td>
     <td class="num {% if sort == 'q1_opp_ppg' %}stat-good{% endif %}">{{ t.q1_opp_ppg }}</td>
@@ -398,25 +361,23 @@
 </div>
 {% endif %}
 
-{# ═══════════════ TOTAL DEFENSE ═══════════════ #}
+{# Total defense #}
 {% if active_cat == 'total_def' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Total Yards', 'opp_total_yards'), ('Avg Yards', 'opp_avg_yards'), ('YPP', 'opp_yards_per_play'), ('TDs Allowed', 'opp_touchdowns')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('Total yards', 'opp_total_yards'), ('Avg yards', 'opp_avg_yards'), ('YPP', 'opp_yards_per_play'), ('TDs allowed', 'opp_touchdowns')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
-    <th class="num">OPP YDS</th><th class="num">OPP Y/G</th><th class="num">OPP YPP</th><th class="num">OPP PLAYS</th>
-    <th class="num">OPP TD</th><th class="num">OPP RUSH</th><th class="num">OPP KP</th><th class="num">OPP LAT</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">Opp YDS</th><th class="num">Opp Y/G</th><th class="num">Opp YPP</th><th class="num">Opp Plays</th>
+    <th class="num">Opp TD</th><th class="num">Opp RUSH</th><th class="num">Opp KP</th><th class="num">Opp LAT</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num {% if sort == 'opp_total_yards' %}stat-good{% endif %}">{{ t.opp_total_yards }}</td>
     <td class="num {% if sort == 'opp_avg_yards' %}stat-good{% endif %}">{{ t.opp_avg_yards }}</td>
@@ -433,26 +394,24 @@
 </div>
 {% endif %}
 
-{# ═══════════════ RUSHING DEFENSE ═══════════════ #}
+{# Rushing defense #}
 {% if active_cat == 'rushing_def' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Rush Yards Allowed', 'opp_rushing_yards'), ('Rush Y/G', 'opp_avg_rushing')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('Rush yards allowed', 'opp_rushing_yards'), ('Rush Y/G', 'opp_avg_rushing')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
-    <th class="num">OPP RUSH</th><th class="num">OPP R/G</th><th class="num">OPP CAR</th>
-    <th class="num">OPP YPC</th><th class="num">OPP RTD</th>
-    <th class="num">OPP YDS</th><th class="num">OPP TD</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">Opp RUSH</th><th class="num">Opp R/G</th><th class="num">Opp CAR</th>
+    <th class="num">Opp YPC</th><th class="num">Opp RTD</th>
+    <th class="num">Opp YDS</th><th class="num">Opp TD</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num stat-good">{{ t.opp_rushing_yards }}</td>
     <td class="num {% if sort == 'opp_avg_rushing' %}stat-good{% endif %}">{{ t.opp_avg_rushing }}</td>
@@ -468,26 +427,24 @@
 </div>
 {% endif %}
 
-{# ═══════════════ KICK-PASS DEFENSE ═══════════════ #}
+{# Kick-pass defense #}
 {% if active_cat == 'kp_def' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('KP Yards Allowed', 'opp_kp_yards'), ('KP Y/G', 'opp_kp_ypg'), ('OPP KP%', 'opp_kp_comp_pct')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('KP yards allowed', 'opp_kp_yards'), ('KP Y/G', 'opp_kp_ypg'), ('Opp KP%', 'opp_kp_comp_pct')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
-    <th class="num">OPP KP</th><th class="num">OPP KP/G</th><th class="num">OPP COMP</th><th class="num">OPP ATT</th>
-    <th class="num">OPP KP%</th><th class="num">OPP KP TD</th><th class="num">OPP INT</th>
-    <th class="num">OPP LAT</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">Opp KP</th><th class="num">Opp KP/G</th><th class="num">Opp COMP</th><th class="num">Opp ATT</th>
+    <th class="num">Opp KP%</th><th class="num">Opp KP TD</th><th class="num">Opp INT</th>
+    <th class="num">Opp LAT</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num stat-good">{{ t.opp_kp_yards }}</td>
     <td class="num {% if sort == 'opp_kp_ypg' %}stat-good{% endif %}">{{ t.opp_kp_ypg }}</td>
@@ -504,26 +461,24 @@
 </div>
 {% endif %}
 
-{# ═══════════════ SPECIAL TEAMS DEFENSE ═══════════════ #}
+{# Special teams defense #}
 {% if active_cat == 'st_def' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Opp Return Yds', 'opp_st_return_yards'), ('Opp KR Avg', 'opp_kr_avg')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('Opp return yds', 'opp_st_return_yards'), ('Opp KR avg', 'opp_kr_avg')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
-    <th class="num">OPP RET</th><th class="num">OPP RTD</th>
-    <th class="num">OPP KR</th><th class="num">OPP KR YDS</th><th class="num">OPP KR AVG</th><th class="num">OPP KR TD</th>
-    <th class="num">OPP PR</th><th class="num">OPP PR YDS</th><th class="num">OPP PR AVG</th><th class="num">OPP PR TD</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">Opp RET</th><th class="num">Opp RTD</th>
+    <th class="num">Opp KR</th><th class="num">Opp KR YDS</th><th class="num">Opp KR AVG</th><th class="num">Opp KR TD</th>
+    <th class="num">Opp PR</th><th class="num">Opp PR YDS</th><th class="num">Opp PR AVG</th><th class="num">Opp PR TD</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num stat-good">{{ t.opp_st_return_yards }}</td>
     <td class="num {% if t.opp_st_return_tds > 0 %}stat-bad{% endif %}">{{ t.opp_st_return_tds }}</td>
@@ -542,26 +497,24 @@
 </div>
 {% endif %}
 
-{# ═══════════════ TURNOVERS ═══════════════ #}
+{# Turnovers #}
 {% if active_cat == 'turnovers' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Margin', 'turnover_margin'), ('Takeaways', 'takeaways'), ('Turnovers Lost', 'turnovers_lost')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('Margin', 'turnover_margin'), ('Takeaways', 'takeaways'), ('Turnovers lost', 'turnovers_lost')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
-    <th class="num">MARGIN</th>
-    <th class="num">TAKEAWAYS</th><th class="num">OPP FUM</th><th class="num">OPP TOD</th><th class="num">OPP INT</th>
-    <th class="num">LOST</th><th class="num">FUM</th><th class="num">TOD</th><th class="num">INT</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">Margin</th>
+    <th class="num">Takeaways</th><th class="num">Opp FUM</th><th class="num">Opp TOD</th><th class="num">Opp INT</th>
+    <th class="num">Lost</th><th class="num">FUM</th><th class="num">TOD</th><th class="num">INT</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num {% if sort == 'turnover_margin' %}stat-good{% endif %} {% if t.turnover_margin > 0 %}stat-good{% elif t.turnover_margin < 0 %}stat-bad{% endif %}">{{ '%+d'|format(t.turnover_margin) }}</td>
     <td class="num {% if sort == 'takeaways' %}stat-good{% endif %}">{{ t.takeaways }}</td>
@@ -579,25 +532,23 @@
 </div>
 {% endif %}
 
-{# ═══════════════ PENALTIES ═══════════════ #}
+{# Penalties #}
 {% if active_cat == 'penalties' %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('Penalties', 'penalties'), ('Penalty Yards', 'penalty_yards'), ('Opp Penalties', 'opp_penalties')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('Penalties', 'penalties'), ('Penalty yards', 'penalty_yards'), ('Opp penalties', 'opp_penalties')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
     <th class="num">PEN</th><th class="num">PEN/G</th><th class="num">PEN YDS</th><th class="num">PY/G</th>
-    <th class="num">OPP PEN</th><th class="num">OPP PEN/G</th><th class="num">OPP PY</th><th class="num">OPP PY/G</th>
+    <th class="num">Opp PEN</th><th class="num">Opp PEN/G</th><th class="num">Opp PY</th><th class="num">Opp PY/G</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num {% if sort == 'penalties' %}stat-good{% endif %}">{{ t.penalties }}</td>
     <td class="num">{{ '%.1f'|format(t.penalties / [t.games, 1]|max) }}</td>
@@ -614,20 +565,18 @@
 </div>
 {% endif %}
 
-{# ═══════════════ EFFICIENCY ═══════════════ #}
+{# Efficiency #}
 {% if active_cat == 'efficiency' %}
 {% set bm = benchmarks if benchmarks is defined else {} %}
-<div style="margin-bottom:8px; font-size:11px;">
-  <strong>Sort:</strong>
-  {% for label, key in [('EPA', 'epa'), ('EPA/G', 'avg_epa'), ('Rating', 'avg_team_rating'), ('Viper Eff', 'avg_viper_eff')] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+<nav class="sk-pills" aria-label="Sort teams">
+  <span class="vb-label">Sort by</span>
+  {% for label, key in [('EPA', 'epa'), ('EPA/G', 'avg_epa'), ('Rating', 'avg_team_rating'), ('Viper eff', 'avg_viper_eff')] %}<a href="/stats/college/{{ session_id }}/team-stats?sort={{ key }}{% if conference %}&conference={{ conference|urlencode }}{% endif %}"{% if sort == key %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
-</div>
-<div style="overflow-x:auto;">
+</nav>
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
     <th class="num stat-tip" data-tip="Expected Points Added (season total).{{ ' Median: ' ~ bm.epa.med ~ ', top 25%: ' ~ bm.epa.p75 if bm.epa else '' }}">EPA</th>
     <th class="num stat-tip" data-tip="EPA per game.{{ ' Median: ' ~ bm.avg_epa.med ~ ', top 25%: ' ~ bm.avg_epa.p75 if bm.avg_epa else '' }}">EPA/G</th>
     <th class="num stat-tip" data-tip="Team Rating 0-100.{{ ' Median: ' ~ bm.avg_team_rating.med ~ ', top 25%: ' ~ bm.avg_team_rating.p75 if bm.avg_team_rating else '' }}">RTG</th>
@@ -639,7 +588,7 @@
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num {% if bm.epa %}{% if t.epa >= bm.epa.p90 %}stat-elite{% elif t.epa >= bm.epa.p75 %}stat-good{% elif t.epa < bm.epa.p25 %}stat-bad{% endif %}{% elif sort == 'epa' %}stat-good{% elif t.epa < 0 %}stat-bad{% endif %}">{{ '%.1f'|format(t.epa) }}</td>
     <td class="num {% if bm.avg_epa %}{% if t.avg_epa >= bm.avg_epa.p90 %}stat-elite{% elif t.avg_epa >= bm.avg_epa.p75 %}stat-good{% elif t.avg_epa < bm.avg_epa.p25 %}stat-bad{% endif %}{% elif sort == 'avg_epa' %}stat-good{% elif t.avg_epa < 0 %}stat-bad{% endif %}">{{ t.avg_epa }}</td>
@@ -659,18 +608,18 @@
 </div>
 {% endif %}
 
-{# ═══════════════ DELTA SYSTEM ═══════════════ #}
+{# Delta system #}
 {% if active_cat == 'delta' %}
-<div style="overflow-x:auto;">
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
-    <th class="num">&Delta; YDS</th><th class="num">&Delta; DRIVES</th><th class="num">&Delta; SCORES</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">&Delta; YDS</th><th class="num">&Delta; drives</th><th class="num">&Delta; scores</th>
     <th class="num">KILL%</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num {% if t.delta_yards > 0 %}stat-good{% elif t.delta_yards < 0 %}stat-bad{% endif %}">{{ t.delta_yards|round(0)|int }}</td>
     <td class="num">{{ t.delta_drives }}</td>
@@ -683,18 +632,18 @@
 </div>
 {% endif %}
 
-{# ═══════════════ BONUS POSSESSIONS ═══════════════ #}
+{# Bonus possessions #}
 {% if active_cat == 'bonus' %}
-<div style="overflow-x:auto;">
+<div class="table-scroll">
 <table>
   <thead><tr>
-    <th class="num">#</th><th>Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
-    <th class="num">BONUS POSS</th><th class="num">BONUS YDS</th><th class="num">BONUS SCORES</th>
-    <th class="num">CONV %</th><th class="num">SCORES/G</th>
+    <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th><th class="num">GP</th>
+    <th class="num">Bonus poss</th><th class="num">Bonus YDS</th><th class="num">Bonus scores</th>
+    <th class="num">Conv %</th><th class="num">Scores/G</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
-  <tr>
+  <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, loop.index) }}
     <td class="num stat-good">{{ t.bonus_possessions }}</td>
     <td class="num">{{ t.bonus_yards|round(0)|int }}</td>
@@ -711,7 +660,9 @@
 {% endif %}
 
 {% else %}
-<p class="empty">No team stats available yet. Games need to be played first.</p>
+<p class="empty">No team stats yet. Play some games first.</p>
 {% endif %}
+</div>
+{{ kit.filter_js() }}
 
 {% endblock %}

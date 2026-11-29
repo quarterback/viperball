@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}{{ conf | upper }} — FIV — Viperball Stats{% endblock %}
+{% block title %}{{ conf | upper }} championship · International · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -8,110 +9,88 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>{{ conf | upper }} — CONTINENTAL CHAMPIONSHIP</h1>
-  <div class="subtitle">
-    Phase: {{ data.get('phase', '?') | replace('_', ' ') | title }}
-    {% if data.get('champion') %} &middot; <span class="stat-elite">Champion: {{ data.get('champion') }}</span>{% endif %}
-  </div>
+<div class="vb-page">
+<div class="page-header lg-ph">
+  <h1>{{ conf | upper }} championship</h1>
+  <p class="subtitle">
+    {% if no_cycle %}No cycle yet.{% else %}{{ data.get('phase', '?') | replace('_', ' ') | capitalize }}.{% endif %}
+    {% if data.get('champion') %}<span class="lg-champ">Champion: <a href="/stats/international/team/{{ data.champion }}">{{ data.champion }}</a></span>{% endif %}
+  </p>
 </div>
 
-<div class="tabs">
-  <a href="/stats/international/">Overview</a>
-  <a href="/stats/international/rankings">Rankings</a>
-  <a href="/stats/international/team-stats">Team Stats</a>
-  <a href="/stats/international/worldcup">World Cup</a>
-  <a href="/stats/international/confederation/{{ conf }}/stats">{{ conf }} Stats</a>
-</div>
+<div>
+{% set active = 'conf' %}{% include "international/_tabs.html" %}
 
-{# ── Groups ── #}
+{% if no_cycle %}
+<section class="vb-card lg-empty">
+  <h2 class="vb-h3">No cycle yet</h2>
+  <p class="vb-body">The continental championships start with a new FIV cycle.</p>
+  <p><a class="vb-btn vb-btn-primary" href="/stats/international/">Start a cycle</a></p>
+</section>
+{% endif %}
+
 {% set groups = data.get('groups', []) %}
 {% if groups %}
-<h2>Group Stage</h2>
-{% for group in groups %}
-<h3>{{ group.get('group_name', group.get('name', 'Group ' ~ loop.index)) }}</h3>
-<table>
-  <thead><tr><th class="num">#</th><th>Team</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">GF</th><th class="num">GA</th><th class="num">GD</th><th class="num">Pts</th></tr></thead>
-  <tbody>
-  {% set standings = group.get('standings', group.get('table', [])) %}
-  {% for t in standings %}
-  <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td><a href="/stats/international/team/{{ t.get('team', t.get('code', '?')) }}">{{ t.get('team', t.get('code', '?')) }}</a></td>
-    <td class="num">{{ t.get('played', t.get('p', 0)) }}</td>
-    <td class="num">{{ t.get('wins', t.get('w', 0)) }}</td>
-    <td class="num">{{ t.get('draws', t.get('d', 0)) }}</td>
-    <td class="num">{{ t.get('losses', t.get('l', 0)) }}</td>
-    <td class="num">{{ t.get('goals_for', t.get('gf', t.get('pf', 0))) }}</td>
-    <td class="num">{{ t.get('goals_against', t.get('ga', t.get('pa', 0))) }}</td>
-    <td class="num {% if t.get('goal_diff', t.get('gd', 0)) > 0 %}stat-good{% elif t.get('goal_diff', t.get('gd', 0)) < 0 %}stat-bad{% endif %}">
-      {{ "%+d"|format(t.get('goal_diff', t.get('gd', 0))) }}
-    </td>
-    <td class="num" style="font-weight:bold">{{ t.get('points', t.get('pts', 0)) }}</td>
-  </tr>
+<section class="lg-sec" aria-labelledby="grp-h">
+  <h2 id="grp-h">Group stage</h2>
+  <div class="lg-two">
+  {% for group in groups %}
+  <div>
+  {% set gname = group.get('group_name', group.get('name', 'Group ' ~ loop.index))|string %}<h3>{{ ('Group ' ~ gname) if gname|length <= 2 else gname }}</h3>
+  <div class="table-scroll">
+  <table class="lg-table">
+    <thead><tr><th>Team</th><th class="num">P</th><th class="num">W</th><th class="num">D</th><th class="num">L</th><th class="num">PF</th><th class="num">PA</th><th class="num">Diff</th><th class="num">Pts</th></tr></thead>
+    <tbody>
+    {% set standings = group.get('standings', group.get('table', [])) %}
+    {% for t in standings %}
+    {% set gd = t.get('goal_diff', t.get('gd', 0)) %}
+    <tr>
+      <td><span class="lg-team"><small>{{ loop.index }}</small><a href="/stats/international/team/{{ t.get('team', t.get('code', '?')) }}">{{ t.get('team', t.get('code', '?')) }}</a></span></td>
+      <td class="num">{{ t.get('played', t.get('p', 0)) }}</td>
+      <td class="num">{{ t.get('wins', t.get('w', 0)) }}</td>
+      <td class="num">{{ t.get('draws', t.get('d', 0)) }}</td>
+      <td class="num">{{ t.get('losses', t.get('l', 0)) }}</td>
+      <td class="num">{{ t.get('goals_for', t.get('gf', t.get('pf', 0)))|stat }}</td>
+      <td class="num">{{ t.get('goals_against', t.get('ga', t.get('pa', 0)))|stat }}</td>
+      <td class="num {% if gd > 0 %}stat-good{% elif gd < 0 %}stat-bad{% endif %}">{{ "%+d"|format(gd) }}</td>
+      <td class="num lg-pts">{{ t.get('points', t.get('pts', 0)) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  </div>
   {% endfor %}
-  </tbody>
-</table>
-{% endfor %}
+  </div>
+</section>
 {% endif %}
 
-{# ── Match Results ── #}
-{% set results = data.get('all_results', []) %}
-{% if results %}
-<h2>Results ({{ results|length }} matches)</h2>
-<table>
-  <thead><tr><th>Home</th><th class="num">Score</th><th></th><th class="num">Score</th><th>Away</th><th>Stage</th></tr></thead>
-  <tbody>
-  {% for m in results %}
-  {% set home = m.get('home_code', m.get('home', '?')) %}
-  {% set away = m.get('away_code', m.get('away', '?')) %}
-  <tr>
-    <td><a href="/stats/international/team/{{ home }}">{{ home }}</a></td>
-    <td class="num {% if m.get('home_score', 0) > m.get('away_score', 0) %}score-win{% else %}score-loss{% endif %}">
-      {% if m.get('match_id') %}<a href="/stats/international/game/{{ m.match_id }}" style="text-decoration:none;color:inherit">{{ m.get('home_score', '?') }}</a>{% else %}{{ m.get('home_score', '?') }}{% endif %}
-    </td>
-    <td style="color:var(--fg-dim)">v</td>
-    <td class="num {% if m.get('away_score', 0) > m.get('home_score', 0) %}score-win{% else %}score-loss{% endif %}">
-      {% if m.get('match_id') %}<a href="/stats/international/game/{{ m.match_id }}" style="text-decoration:none;color:inherit">{{ m.get('away_score', '?') }}</a>{% else %}{{ m.get('away_score', '?') }}{% endif %}
-    </td>
-    <td><a href="/stats/international/team/{{ away }}">{{ away }}</a></td>
-    <td style="color:var(--fg-dim)">{{ m.get('stage', m.get('round', '')) }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
-{# ── Knockout ── #}
 {% set knockout = data.get('knockout_rounds', []) %}
 {% if knockout %}
-<h2>Knockout Stage</h2>
-{% for round_data in knockout %}
-<h3>{{ round_data.get('round_name', round_data.get('name', 'Round')) }}</h3>
-<table>
-  <thead><tr><th>Home</th><th class="num">Score</th><th></th><th class="num">Score</th><th>Away</th></tr></thead>
-  <tbody>
-  {% for m in round_data.get('matches', round_data.get('matchups', round_data.get('games', []))) %}
-  {% set ko_home = m.get('home', m.get('home_code', '?')) %}
-  {% set ko_away = m.get('away', m.get('away_code', '?')) %}
-  <tr>
-    <td><a href="/stats/international/team/{{ ko_home }}">{{ ko_home }}</a></td>
-    <td class="num {% if m.get('home_score', 0) > m.get('away_score', 0) %}score-win{% else %}score-loss{% endif %}">
-      {% if m.get('match_id') %}<a href="/stats/international/game/{{ m.match_id }}" style="text-decoration:none;color:inherit">{{ m.get('home_score', '?') }}</a>{% else %}{{ m.get('home_score', '?') }}{% endif %}
-    </td>
-    <td style="color:var(--fg-dim)">v</td>
-    <td class="num {% if m.get('away_score', 0) > m.get('home_score', 0) %}score-win{% else %}score-loss{% endif %}">
-      {% if m.get('match_id') %}<a href="/stats/international/game/{{ m.match_id }}" style="text-decoration:none;color:inherit">{{ m.get('away_score', '?') }}</a>{% else %}{{ m.get('away_score', '?') }}{% endif %}
-    </td>
-    <td><a href="/stats/international/team/{{ ko_away }}">{{ ko_away }}</a></td>
-  </tr>
+<section class="lg-sec" aria-labelledby="ko-h">
+  <h2 id="ko-h">Knockout stage</h2>
+  {% for round_data in knockout %}
+  <div class="lg-sb">
+    <h3 class="lg-sb-h">{{ round_data.get('round_name', round_data.get('name', 'Round'))|capitalize }}</h3>
+    {% set matches = round_data.get('matches', round_data.get('matchups', round_data.get('games', []))) %}{% set show_stage = false %}
+    {% include "international/_matches.html" %}
+  </div>
   {% endfor %}
-  </tbody>
-</table>
-{% endfor %}
+</section>
 {% endif %}
 
-{% if not groups and not results and not knockout %}
-<div class="empty">No data available for this confederation yet.</div>
+{% set results = data.get('all_results', []) %}
+{% if results %}
+<section class="lg-sec lg-sb" aria-labelledby="res-h">
+  <h2 id="res-h">Every result <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ results|length }} matches</span></h2>
+  {% set matches = results %}{% set show_stage = true %}
+  {% include "international/_matches.html" %}
+</section>
 {% endif %}
+
+{% if not no_cycle and not groups and not results and not knockout %}
+<div class="empty">No games in this championship yet.</div>
+{% endif %}
+</div>
+</div>
 {% endblock %}

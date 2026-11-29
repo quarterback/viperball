@@ -1,53 +1,65 @@
 {% extends "base.html" %}
-{% block title %}Pro Leagues — Viperball Stats{% endblock %}
+{% block title %}Pro leagues · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>Pro Leagues
+  <a href="/stats/">Home</a><span class="sep">/</span>Pro leagues
 </div></div>
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
+<div class="vb-page">
+<div class="page-header lg-ph">
   <h1>Pro leagues</h1>
 </div>
 
-<form class="run-bar" method="post" action="/stats/do">
-  <input type="hidden" name="_path" value="/api/pro/{league}/new">
-  <input type="hidden" name="_back" value="/stats/pro/">
-  <input type="hidden" name="_next" value="/stats/pro/{league}/{session_id}/">
-  <label for="league" class="run-phase">New league</label>
-  <select id="league" name="league">{% for k, name in leagues %}<option value="{{ k }}">{{ name }}</option>{% endfor %}</select>
-  <button class="btn-run" type="submit">Start</button>
-</form>
+<section class="vb-card lg-sec" aria-labelledby="new-h">
+  <h2 id="new-h" class="vb-h3">Start a league</h2>
+  <form class="lg-form" method="post" action="/stats/do">
+    <input type="hidden" name="_path" value="/api/pro/{league}/new">
+    <input type="hidden" name="_back" value="/stats/pro/">
+    <input type="hidden" name="_next" value="/stats/pro/{league}/{session_id}/">
+    <label class="vb-field" for="league">League
+      <select id="league" name="league">{% for k, name in leagues %}<option value="{{ k }}">{{ name }}</option>{% endfor %}</select>
+    </label>
+    <button class="vb-btn vb-btn-primary" type="submit">Start</button>
+  </form>
+</section>
 
-{% if sessions %}
-<table>
-  <thead>
-    <tr><th>League</th><th>Phase</th><th class="num">Week</th><th class="num">Teams</th><th>Champion</th><th>Links</th></tr>
-  </thead>
-  <tbody>
-  {% for s in sessions %}
-  {% set parts = s.key.split('_') %}
-  {% set league_id = parts[0] %}
-  {% set sess_id = parts[1] if parts|length > 1 else '' %}
-  <tr>
-    <td><a href="/stats/pro/{{ league_id }}/{{ sess_id }}/">{{ s.league_name }}</a></td>
-    <td>{{ s.status.get('phase', '?') | replace('_', ' ') | title }}</td>
-    <td class="num">{{ s.status.get('current_week', '?') }}</td>
-    <td class="num">{{ s.status.get('team_count', '?') }}</td>
-    <td>{% if s.status.get('champion') %}<span class="stat-elite">{{ s.status.champion_name or s.status.champion }}</span>{% else %}&mdash;{% endif %}</td>
-    <td>
-      <a href="/stats/pro/{{ league_id }}/{{ sess_id }}/">Standings</a> &middot;
-      <a href="/stats/pro/{{ league_id }}/{{ sess_id }}/schedule">Schedule</a> &middot;
-      <a href="/stats/pro/{{ league_id }}/{{ sess_id }}/stats">Players</a> &middot;
-      <a href="/stats/pro/{{ league_id }}/{{ sess_id }}/team-stats">Team Stats</a>
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<div class="empty">{{ icon("trophy", 64, cls="empty-art") }}No pro leagues yet.</div>
-{% endif %}
+<section class="lg-sec" aria-labelledby="list-h">
+  <h2 id="list-h">Your leagues</h2>
+  {% if sessions %}
+  <div class="table-scroll">
+  <table class="lg-table lg-norank">
+    <thead>
+      <tr><th>League</th><th>Phase</th><th class="num">Week</th><th class="num">Teams</th><th>Champion</th><th>Pages</th></tr>
+    </thead>
+    <tbody>
+    {% for s in sessions %}
+    {% set parts = s.key.split('_') %}
+    {% set league_id = parts[0] %}
+    {% set sess_id = parts[1] if parts|length > 1 else '' %}
+    <tr>
+      <td><a class="vb-name" href="/stats/pro/{{ league_id }}/{{ sess_id }}/">{{ s.league_name }}</a></td>
+      <td>{{ s.status.get('phase', '?') | replace('_', ' ') | capitalize }}</td>
+      <td class="num">{{ s.status.get('current_week', '?') }}</td>
+      <td class="num">{{ s.status.get('team_count', '?') }}</td>
+      <td>{% if s.status.get('champion') %}<span class="lg-champ">{{ s.status.champion_name or s.status.champion }}</span>{% else %}<span class="lg-dim">Not decided</span>{% endif %}</td>
+      <td class="lg-wrap">
+        <a href="/stats/pro/{{ league_id }}/{{ sess_id }}/">Standings</a> &middot;
+        <a href="/stats/pro/{{ league_id }}/{{ sess_id }}/schedule">Schedule</a> &middot;
+        <a href="/stats/pro/{{ league_id }}/{{ sess_id }}/stats">Players</a> &middot;
+        <a href="/stats/pro/{{ league_id }}/{{ sess_id }}/team-stats">Team stats</a>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty">{{ icon("trophy", 64, cls="empty-art") }}No pro leagues yet. Pick one above and start it.</div>
+  {% endif %}
+</section>
+</div>
 {% endblock %}

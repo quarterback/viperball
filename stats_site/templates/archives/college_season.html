@@ -1,72 +1,59 @@
 {% extends "base.html" %}
-{% block title %}{{ archive.label }} (Archived) — Viperball Stats{% endblock %}
-
+{% from "_career_kit.html" import kit_css, archive_nav %}
+{% block title %}{{ archive.label }}, archived · Viperball Stats{% endblock %}
+{% block head %}{{ kit_css() }}{% endblock %}
 {% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/archives/">Archives</a><span class="sep">/</span>{{ archive.label }}
-</div></div>
+<div class="breadcrumb"><div class="container wide"><a href="/stats/archives/">Archives</a> / {{ archive.label }}</div></div>
 {% endblock %}
-
 {% block content %}
 <div class="page-header">
   <h1>{{ archive.label }}</h1>
-  <div class="subtitle">
-    {% if archive.champion %}<span class="stat-elite">Champion: {{ archive.champion }}</span>{% endif %}
-  </div>
+  {% if archive.champion %}<p class="subtitle">Champion: <strong class="ck-gold">{{ archive.champion }}</strong></p>{% endif %}
 </div>
+{{ archive_nav(archive_key, 'overview') }}
 
-<div class="tabs">
-  <a href="/stats/archives/{{ archive_key }}/" class="active">Overview</a>
-  <a href="/stats/archives/{{ archive_key }}/standings">Standings</a>
-  <a href="/stats/archives/{{ archive_key }}/schedule">Schedule</a>
-  <a href="/stats/archives/{{ archive_key }}/polls">Polls</a>
-  <a href="/stats/archives/{{ archive_key }}/playoffs">Playoffs</a>
-  <a href="/stats/archives/{{ archive_key }}/awards">Awards</a>
-</div>
-
-<div class="grid-2">
-
-  {# ── Rankings snapshot ── #}
-  <div>
+<div class="vb-page">
+<div class="ck-two">
+  <section class="ck-sec" aria-labelledby="poll-h">
     {% if archive.polls %}
     {% set latest_poll = archive.polls[-1] %}
-    <h2>{% if archive.champion %}Final poll{% else %}Poll after week {{ latest_poll.week }}{% endif %}</h2>
-    <table>
-      <thead>
-        <tr><th class="num">#</th><th>Team</th><th>Record</th><th>Conf</th><th class="num">PWR</th></tr>
-      </thead>
+    <header>
+      <h2 id="poll-h">{% if archive.champion %}Final poll{% else %}Poll after week {{ latest_poll.week }}{% endif %}</h2>
+      <a href="/stats/archives/{{ archive_key }}/polls">All polls</a>
+    </header>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th class="num">Rank</th><th>Team</th><th>Record</th><th>Conf</th><th class="num" title="Power index">PWR</th></tr></thead>
       <tbody>
       {% for r in latest_poll.rankings[:25] %}
-      <tr>
-        <td class="num rank">{{ r.rank }}</td>
-        <td><a href="/stats/archives/{{ archive_key }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td>
-        <td class="record">{{ r.record }}</td>
+      <tr class="vb-hover">
+        <td class="num">{{ r.rank }}</td>
+        <td><a class="vb-name" href="/stats/archives/{{ archive_key }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td>
+        <td class="vb-num">{{ r.record }}</td>
         <td>{{ r.conference or '' }}</td>
-        <td class="num">{{ "%.1f"|format(r.power_index) if r.power_index else '—' }}</td>
+        <td class="num">{{ "%.1f"|format(r.power_index) if r.power_index else '–' }}</td>
       </tr>
       {% endfor %}
       </tbody>
-    </table>
-    <div style="margin-top: 4px; font-size: 11px;"><a href="/stats/archives/{{ archive_key }}/polls">All polls</a></div>
+    </table></div>
     {% else %}
-    <h2>Rankings</h2>
-    <p class="empty">No polls in archive.</p>
+    <h2 id="poll-h">Rankings</h2>
+    <p class="ck-note">No polls in this archive.</p>
     {% endif %}
-  </div>
+  </section>
 
-  {# ── Top standings ── #}
-  <div>
-    <h2>Standings</h2>
-    <table>
-      <thead>
-        <tr><th class="num">#</th><th>Team</th><th>W-L</th><th class="num">PF</th><th class="num">PA</th><th class="num">PPD</th><th class="num">Rating</th></tr>
-      </thead>
+  <section class="ck-sec" aria-labelledby="st-h">
+    <header>
+      <h2 id="st-h">Standings</h2>
+      <a href="/stats/archives/{{ archive_key }}/standings">Full standings</a>
+    </header>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th class="num">Rank</th><th>Team</th><th>W-L</th><th class="num">PF</th><th class="num">PA</th><th class="num" title="Points per drive">PPD</th><th class="num">Rating</th></tr></thead>
       <tbody>
       {% for s in archive.standings[:25] %}
-      <tr>
-        <td class="num rank">{{ loop.index }}</td>
-        <td><a href="/stats/archives/{{ archive_key }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
-        <td class="record"><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span></td>
+      <tr class="vb-hover">
+        <td class="num">{{ loop.index }}</td>
+        <td><a class="vb-name" href="/stats/archives/{{ archive_key }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
+        <td class="vb-num">{{ s.wins }}-{{ s.losses }}</td>
         <td class="num">{{ s.points_for }}</td>
         <td class="num">{{ s.points_against }}</td>
         <td class="num">{{ s.avg_ppd }}</td>
@@ -74,9 +61,8 @@
       </tr>
       {% endfor %}
       </tbody>
-    </table>
-    <div style="margin-top: 4px; font-size: 11px;"><a href="/stats/archives/{{ archive_key }}/standings">Full standings</a></div>
-  </div>
-
+    </table></div>
+  </section>
+</div>
 </div>
 {% endblock %}

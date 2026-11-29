@@ -1,6 +1,7 @@
 {% extends "base.html" %}
+{% import "college/_season_kit.html" as kit %}
 {% from "college/_matchups.html" import matchups %}
-{% block title %}Schedule — {{ season_name }} — Viperball Stats{% endblock %}
+{% block title %}Schedule · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -8,41 +9,58 @@
 </div></div>
 {% endblock %}
 
+{% block head %}
+{{ kit.css() }}
+<style>
+.sc-week { flex: 0 1 380px; min-width: 0; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; gap: 6px; align-items: end; }
+.sc-arrow { display: inline-flex; align-items: center; justify-content: center; height: 46px; font-size: 24px; text-decoration: none; color: var(--fg-bright); border: 1px solid var(--control-border); border-radius: var(--btn-radius); background: var(--bg-alt); }
+.sc-arrow:hover { text-decoration: none; border-color: var(--fg-dim); color: var(--fg-bright); }
+.sc-arrow.off { color: var(--border); pointer-events: none; }
+.sk .matchups thead th { font-size: 13px; }
+.sk .matchups td { font-size: 17px; }
+.sk .matchups td.num { font-size: 20px; }
+.sk .matchups .score-loss { color: #8a9099; font-weight: 400; }
+.sk .matchups .score-win { color: var(--fg-bright); font-weight: 700; }
+.sk .matchup-week { font-size: 14px; color: var(--fg-mid); font-weight: 600; }
+.sk .matchup-box a { font-size: 15px; font-weight: 600; text-decoration: underline; }
+.sk .matchup-pending { font-size: 14px; }
+@media (max-width: 768px) {
+  .sk-tools .sc-week { flex: 1 1 100%; }
+  .sk .matchups tbody td { font-size: 16px; border-bottom: 0; padding: 0; }
+  .sk .matchups td.num { font-size: 19px; }
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
-  <h1>Schedule &amp; results</h1>
+  <h1>Schedule and results</h1>
   <div class="subtitle">{{ season_name }}</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule" class="active">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/newspaper">Newspaper</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'schedule') }}
 
-<form class="schedule-filter" method="get" action="/stats/college/{{ session_id }}/schedule">
-  <label for="schedule-week">Week</label>
-  <select id="schedule-week" name="week">
-    <option value="0" {% if selected_week == 0 %}selected{% endif %}>All weeks</option>
-    {% for w in weeks %}<option value="{{ w }}" {% if selected_week == w %}selected{% endif %}>{% if week_labels.get(w,w|string) == w|string %}Week {% endif %}{{ week_labels.get(w,w) }}</option>{% endfor %}
-  </select>
-  <button type="submit">Show</button>
-</form>
+<div class="sk">
+{% set wi = weeks.index(selected_week) if selected_week in weeks else -1 %}
+<div class="sk-tools">
+  <form class="schedule-filter" method="get" action="/stats/college/{{ session_id }}/schedule">
+    <div class="sc-week">
+      {% if wi > 0 %}<a class="sc-arrow" href="?week={{ weeks[wi - 1] }}" aria-label="Previous week">&lsaquo;</a>{% else %}<span class="sc-arrow off" aria-hidden="true">&lsaquo;</span>{% endif %}
+      <label class="vb-field"><span>Week</span>
+        <select id="schedule-week" name="week" onchange="this.form.submit()">
+          <option value="0" {% if selected_week == 0 %}selected{% endif %}>All weeks</option>
+          {% for w in weeks %}<option value="{{ w }}" {% if selected_week == w %}selected{% endif %}>{% if week_labels.get(w,w|string) == w|string %}Week {% endif %}{{ week_labels.get(w,w) }}</option>{% endfor %}
+        </select>
+      </label>
+      {% if wi >= 0 and wi < weeks|length - 1 %}<a class="sc-arrow" href="?week={{ weeks[wi + 1] }}" aria-label="Next week">&rsaquo;</a>{% elif wi < 0 and weeks %}<a class="sc-arrow" href="?week={{ weeks[0] }}" aria-label="First week">&rsaquo;</a>{% else %}<span class="sc-arrow off" aria-hidden="true">&rsaquo;</span>{% endif %}
+    </div>
+    <noscript><button class="vb-btn" type="submit">Show</button></noscript>
+  </form>
+  {{ kit.finder() }}
+</div>
+<p class="vb-meta sk-none" id="sk-none" hidden>No games match that team.</p>
+
 {{ matchups(games, session_id) }}
+</div>
+{{ kit.filter_js() }}
 {% endblock %}
