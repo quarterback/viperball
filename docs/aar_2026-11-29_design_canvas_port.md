@@ -64,3 +64,10 @@ The owner flagged copy the agents wrote that breaks the house style guide and th
 - Faces page: shorter, no talk of hashing or API requests.
 - Finished game page team stats: sentence case and no shorthand ("Kick pass interceptions", "Snap kicks, made of tried", "Yards a play").
 - The player page's list of her plays now uses the same play writer as the game page, so engine codes and dashes stay out of the sentence. It also now reads saved games, so it shows up after a restart instead of coming back empty.
+
+## Title screen (same day)
+- The home page opens on a title screen and then a main menu, the way a game starts, instead of a list of leagues.
+- Title: a small night stadium in 3D, built in code from boxes and low polygon shapes (no model files). Players run a snap and a kick while the camera circles. It renders at 320 pixels wide and scales up with hard pixel edges, so it sits with the pixel art. Any key or tap goes on; it shows once per visit.
+- three.js r180 (MIT) is kept in `stats_site/static/vendor/three/` like Phaser, and only loads on the title screen. Reduced motion gets a still frame; without WebGL the CSS night scene stays.
+- Main menu: Continue for the latest season, then Quick game, New college season, Dynasty, Pro, WVL, High school, International, Load a save and Options. The leagues list follows.
+- References used: the three.js scene and materials skills and the game UI skill from gamedev-skills/awesome-gamedev-agent-skills, and three-best-practices from emalorenzo/three-agent-skills. Read as references, not installed.

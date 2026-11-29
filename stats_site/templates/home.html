@@ -9,7 +9,12 @@
 html.ts-on .ts { display: flex; }
 html.ts-on body { overflow: hidden; }
 .ts { position: fixed; inset: 0; z-index: 100; background: #05060a; color: #e9ebef; flex-direction: column;
-  align-items: center; justify-content: center; gap: 28px; text-align: center; padding: 24px; cursor: pointer; overflow: hidden; }
+  align-items: center; justify-content: flex-start; gap: 20px; text-align: center; padding: 9vh 24px 24px; cursor: pointer; overflow: hidden; }
+html.ts-on .ts-start { position: absolute; bottom: 14vh; margin: 0; }
+.ts-3d { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 0; }
+.ts-has3d .ts-bg, .ts-has3d .ts-field, .ts-has3d .ts-ball, .ts-has3d .ts-light { display: none; }
+.ts-shade { position: absolute; inset: 0; z-index: 0; background: radial-gradient(ellipse at center, rgba(5,6,10,.55) 0%, rgba(5,6,10,.15) 60%, rgba(5,6,10,.6) 100%); pointer-events: none; }
+.ts > .ts-sub, .ts > .ts-mark, .ts > .ts-start, .ts > .ts-foot { z-index: 1; }
 .ts-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; opacity: .32; filter: saturate(.7) brightness(.6); }
 .ts-field { position: absolute; left: 0; right: 0; bottom: 0; height: 22vh; image-rendering: pixelated;
   background: repeating-linear-gradient(90deg, #2f6b33 0 48px, #367a3a 48px 96px); border-top: 4px solid #e9ebef; }
@@ -62,6 +67,7 @@ html.ts-on body { overflow: hidden; }
   .ts-ball, .ts-light, .ts-start .blink, .ts.out { animation: none; }
 }
 </style>
+<script type="importmap">{"imports": {"three": "/stats/static/vendor/three/three.module.min.js"}}</script>
 <script>
 (function () {
   try { if (!sessionStorage.getItem('vb-title-seen')) document.documentElement.classList.add('ts-on'); } catch (e) {}
@@ -77,6 +83,7 @@ html.ts-on body { overflow: hidden; }
   <i class="ts-light" aria-hidden="true" style="left:62%;animation-delay:.4s"></i><i class="ts-light" aria-hidden="true" style="left:88%;animation-delay:2s"></i>
   <div class="ts-field" aria-hidden="true"></div>
   <i class="ts-ball" aria-hidden="true"></i>
+  <div class="ts-shade" aria-hidden="true"></div>
   <p class="ts-sub">The women's game</p>
   <h1 class="ts-mark" id="ts-mark">VIPERBALL</h1>
   <button type="button" class="ts-start" id="ts-start"><span class="blink">PRESS START</span></button>
@@ -114,11 +121,24 @@ html.ts-on body { overflow: hidden; }
     </nav>
   </div>
 </section>
+<script type="module">
+// The 3D stadium behind the title. Only loads while the title screen shows.
+if (document.documentElement.classList.contains('ts-on')) {
+  import('/stats/static/title3d.js').then(function (m) {
+    var ts = document.getElementById('ts');
+    var stop = m.start(ts);
+    if (!stop) return;
+    ts.classList.add('ts-has3d');
+    window.vbStopTitle3d = stop;
+  }).catch(function () {});
+}
+</script>
 <script>
 (function () {
   var ts = document.getElementById('ts');
   function start() {
     if (!document.documentElement.classList.contains('ts-on')) return;
+    if (window.vbStopTitle3d) setTimeout(function () { window.vbStopTitle3d(); window.vbStopTitle3d = null; }, 400);
     try { sessionStorage.setItem('vb-title-seen', '1'); } catch (e) {}
     ts.classList.add('out');
     setTimeout(function () {
@@ -132,7 +152,6 @@ html.ts-on body { overflow: hidden; }
   if (document.documentElement.classList.contains('ts-on')) {
     ts.addEventListener('click', start);
     document.addEventListener('keydown', onKey);
-    document.getElementById('ts-start').focus();
   }
   document.getElementById('mm-options').addEventListener('click', function () {
     var m = document.querySelector('.theme-menu');
