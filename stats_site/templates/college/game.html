@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_tactics.html" import call_detail %}
-{% from "_game_tape.html" import mini_field, field_lines, possessions %}
+{% from "_game_tape.html" import field_lines, possessions %}
 {% set tp = tape or {} %}
 {% macro sc(v) %}{{ '%g'|format(v) if v is not none else '' }}{% endmacro %}
 {% set done = game.home_score is not none and game.away_score is not none and (game.completed or game.full_result) %}
@@ -41,6 +41,28 @@
 .gm-bar-track .a { background: var(--away); margin-left: auto; } .gm-bar-track .h { background: var(--home); }
 .gm-bar-track { justify-content: center; }
 @media (max-width: 768px) { .gm-band { padding: 14px 16px 18px; } .gm-band-score { font-size: 40px; } .gm-band-name { font-size: 17px; } .gm-band-team { flex-direction: column; align-items: flex-start; gap: 4px; } .gm-band-team.home { flex-direction: column-reverse; align-items: flex-end; } .gm-title { font-size: 30px !important; } }
+.gm-scoring h2 { margin-top: 0; }
+.gm-scoring-table { width: 100%; border-collapse: collapse; }
+.gm-scoring-table th { font-size: 13px; padding: 6px 8px; border-bottom: 2px solid var(--fg-bright); text-align: left; }
+.gm-scoring-table td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 15px; }
+.gm-scoring-table td.num, .gm-scoring-table th.num { text-align: right; white-space: nowrap; }
+.gm-scoring-table td.up { font-weight: 700; color: var(--fg-bright); }
+.gm-scoring-table td:nth-child(1), .gm-scoring-table td:nth-child(2) { white-space: nowrap; color: var(--fg-dim); }
+.gm-scoring-table b { color: var(--fg-bright); }
+.gm-sc-text { color: var(--fg); }
+.gm-sc-team { display: inline-block; min-width: 44px; text-align: center; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: 700; color: #fff; }
+.gm-sc-team.away { background: var(--away); } .gm-sc-team.home { background: var(--home); }
+.gm-scoring-table td.gm-sc-play { white-space: normal; }
+@media (max-width: 640px) {
+  .gm-scoring-table { table-layout: fixed; }
+  .gm-scoring-table th:nth-child(1), .gm-scoring-table td:nth-child(1) { width: 34px; }
+  .gm-scoring-table th:nth-child(2), .gm-scoring-table td:nth-child(2) { display: none; }
+  .gm-scoring-table th:nth-child(3), .gm-scoring-table td:nth-child(3) { width: 50px; }
+  .gm-scoring-table th:nth-child(5), .gm-scoring-table td:nth-child(5), .gm-scoring-table th:nth-child(6), .gm-scoring-table td:nth-child(6) { width: 44px; }
+  .gm-scoring-table td { font-size: 14px; padding: 8px 4px; }
+  .gm-sc-team { min-width: 0; padding: 2px 4px; }
+  .gm-sc-text { display: block; }
+}
 .ld { margin-bottom: 28px; } .ld h2 { margin: 0 0 8px; }
 .ld-table { width: 100%; border-collapse: collapse; }
 .ld-table th, .ld-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
@@ -89,13 +111,6 @@
 .gm-panel section { min-width: 0; }
 .gm-scroll { overflow-x: auto; max-width: 100%; }
 #panel-box .gm-scroll > table td { white-space: normal; }
-.gm-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 28px; }
-.gm-key { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.gm-key svg { display: block; width: 100%; height: auto; border-radius: 8px; }
-.gm-key .vb-state { font-size: 15px; color: var(--fg-dim); margin: 0; }
-.gm-key h3 { margin: 0; font-size: 21px; font-weight: 600; }
-.gm-key .vb-body { font-size: 16px; }
-.gm-key .vb-btn { align-self: flex-start; }
 .gm-leaders { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 28px; }
 .gm-leaders h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; color: var(--fg-mid); }
 .gm-leaders ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
@@ -323,21 +338,26 @@ button.tp-cell:hover { filter: brightness(.95); }
   </div>
 </section>
 {% endif %}
-{% if tp.key_plays %}
-<section aria-labelledby="key-h">
-  <h2 id="key-h">Plays that decided it</h2>
-  <div class="gm-keys">
-  {% for k in tp.key_plays %}
-  <article class="gm-key">
-    <svg viewBox="0 0 120 53.3" role="img" aria-label="Field sketch of the play, {{ k.title|lower }}">{{ mini_field(game.home_team, game.away_team) }}<path d="{{ k.path.d }}" fill="none" stroke="#ffd166" stroke-width="1.3" stroke-linecap="round"/><ellipse cx="{{ k.path.bx }}" cy="{{ k.path.by }}" rx="2" ry="1.4" fill="#8a4b1e" stroke="#fff" stroke-width=".4"/></svg>
-    <p class="vb-state">{{ k.when }}</p>
-    <h3>{{ k.title }}</h3>
-    <p class="vb-body">{{ k.text }}</p>
-    <p class="vb-meta vb-num">{{ k.line }}</p>
-    <a class="vb-btn vb-btn-sm" href="#field-{{ k.i }}">Watch it</a>
-  </article>
-  {% endfor %}
-  </div>
+{% set scores = (tp.plays or [])|selectattr('score')|list %}
+{% if scores %}
+<section aria-labelledby="key-h" class="gm-scoring" style="--away:{{ ac }};--home:{{ hc }}">
+  <h2 id="key-h">Scoring</h2>
+  <table class="gm-scoring-table">
+    <thead><tr><th scope="col">Qtr</th><th scope="col">Time</th><th scope="col"><span class="sr-only">Team</span></th><th scope="col">Play</th><th scope="col" class="num">{{ tp.abbr.away }}</th><th scope="col" class="num">{{ tp.abbr.home }}</th></tr></thead>
+    <tbody>
+    {% for p in scores %}
+    {% set by = 'home' if (p.change and game.home_team in p.change) else 'away' %}
+    <tr>
+      <td class="vb-num">{{ 'Q' ~ p.q if p.q <= 4 else 'OT' }}</td>
+      <td class="vb-num">{{ p.clock }}</td>
+      <td><span class="gm-sc-team {{ by }}">{{ tp.abbr[by] }}</span></td>
+      <td class="gm-sc-play"><b>{{ p.head.split(",")[0] }}</b> <span class="gm-sc-text">{{ p.textFull or p.text }}</span></td>
+      <td class="num vb-num{% if by == 'away' %} up{% endif %}">{{ sc(p['as']) }}</td>
+      <td class="num vb-num{% if by == 'home' %} up{% endif %}">{{ sc(p.hs) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
 </section>
 {% endif %}
 

@@ -244,75 +244,6 @@ def _recap(game, fr, names, plays, leaders):
     return {"head": head, "stand": " ".join(sents[:3])}
 
 
-def _key_plays(plays_out, game, names):
-    """The plays that decided it: defensive scores, lead changes, the go ahead score and the last word."""
-    hs, as_ = float(game.get("home_score") or 0), float(game.get("away_score") or 0)
-    if hs == as_ or not plays_out:
-        return []
-    w = "home" if hs > as_ else "away"
-    sign = 1 if w == "home" else -1
-    cand = []
-    prev = (0.0, 0.0)
-    margin_hist = []
-    for p in plays_out:
-        cur = (p["hs"], p["as"])
-        d_h, d_a = cur[0] - prev[0], cur[1] - prev[1]
-        if max(d_h, d_a) >= 3:
-            before = (prev[0] - prev[1]) * sign
-            after = (cur[0] - cur[1]) * sign
-            cand.append({"p": p, "before": before, "after": after, "scorer": "home" if d_h > d_a else "away"})
-        margin_hist.append((cur[0] - cur[1]) * sign)
-        prev = cur
-    if not cand:
-        return []
-    # The play after which the winner led for good.
-    go_idx = None
-    for i, c in enumerate(cand):
-        later = [m for m in margin_hist[plays_out.index(c["p"]):]]
-        if c["after"] > 0 and c["before"] <= 0 and all(m > 0 for m in later):
-            go_idx = i
-    for i, c in enumerate(cand):
-        p = c["p"]
-        score = 0
-        if p["result"] in DEFENSE_TD or (c["scorer"] != p["side"] and p["result"] in SCORE_RESULTS):
-            score += 3
-            c["title"] = "Pick six" if p["result"] == "int_return_td" else "Return touchdown"
-        if (c["before"] > 0) != (c["after"] > 0) and c["after"] != 0:
-            score += 2 + (2 if p["q"] >= 4 else 0)
-            c.setdefault("title", "Lead change")
-        if i == go_idx:
-            score += 5
-            kind = "touchdown" if p["result"] == "touchdown" or p["result"] in DEFENSE_TD else ("field goal" if p["kind"] == "fg" and "Field" in p["head"] else "kick")
-            c["title"] = f"Go ahead {kind}"
-        if i == len(cand) - 1 and c["scorer"] == w and go_idx is not None and i > go_idx:
-            score += 3
-            c["title"] = "The clincher"
-        c.setdefault("title", p["head"].split(",")[0])
-        c["score"] = score
-    top = sorted(cand, key=lambda c: (c["score"], plays_out.index(c["p"])), reverse=True)[:4]
-    top = [c for c in top if c["score"] > 0] or top[:2]
-    top.sort(key=lambda c: plays_out.index(c["p"]))
-    return [{"i": c["p"]["i"], "title": c["title"], "when": f"Q{c['p']['q']} {c['p']['clock']}".strip(),
-             "text": c["p"].get("textFull") or c["p"]["text"], "line": c["p"]["scoreLine"], "path": c["p"]["mini"]} for c in top]
-
-
-def _mini_path(side, fp, yards, y0, y1, result, kind):
-    d = 1 if side == "home" else -1
-    x0 = (10 + fp) if side == "home" else (110 - fp)
-    if result in DEFENSE_TD:
-        x1 = 7 if side == "home" else 113
-    elif result == "touchdown":
-        x1 = 113 if side == "home" else 7
-    elif kind == "fg":
-        x1, y1 = (119.5 if side == "home" else 0.5), 26.67
-    else:
-        x1 = x0 + d * yards
-    x0, x1 = max(1, min(119, x0)), max(1, min(119, x1))
-    mx = (x0 + x1) / 2
-    return {"d": f"M{x0:.1f} {y0:.1f} C {mx:.1f} {y0:.1f}, {mx:.1f} {y1:.1f}, {x1:.1f} {y1:.1f}",
-            "bx": round(x1, 1), "by": round(y1, 1)}
-
-
 def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
     """Everything the game page needs beyond the raw full_result.
 
@@ -361,7 +292,6 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
         }
         if o["score"]:
             o["textFull"] = one(p, names)[1]
-        o["mini"] = _mini_path(side, ln["fp"], o["gain"], y0, y1, o["result"], kind)
         plays_out.append(o)
     # Plays outside any drive (bonus possession notices) join the next drive.
     nxt = None
@@ -404,7 +334,6 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
         "drives": drive_rows, "quarters": [{"col": c, "q": ("Q" + str(q)) if q <= 4 else "OT"} for c, q in quarters],
         "line": line_score(fr, game), "leaders": leaders, "team_stats": _team_stats(fr),
         "officials": _officials(fr, names), "recap": _recap(game, fr, names, raw or (fr.get("play_by_play") or []), leaders),
-        "key_plays": _key_plays(plays_out, game, names),
         "weather": fr.get("weather_label") or "",
         "worm": _worm(plays_out),
         "lineups": _lineups(fr, faces),
