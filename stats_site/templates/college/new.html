@@ -1,73 +1,210 @@
 {% extends "base.html" %}
-{% from "_controls.html" import conference_editor, style_selects %}
-{% from "_playbook_selects.html" import playbook_selects %}
-{% block title %}New season — Viperball Stats{% endblock %}
+{% from "_controls.html" import conference_editor %}
+{% block title %}New season · Viperball Stats{% endblock %}
+
+{% macro book_select(playbooks, prefix, side, label) %}
+{# Same choices as _playbook_selects.html, one labelled select per side. #}
+{% set options = playbooks|selectattr('side', 'equalto', side)|list %}
+{% set saved = options|rejectattr('house')|list %}
+<label class="vb-field">{{ label }}
+  <select name="{{ prefix }}{{ side }}_book">
+    <option value="">Use the school's book</option>
+    {% if saved %}<optgroup label="Your playbooks">
+      {% for book in saved %}<option value="{{ book.id }}">{{ book.name }}</option>{% endfor %}
+    </optgroup>{% endif %}
+    {% for school, books in options|selectattr('house')|groupby('school_label') %}
+    <optgroup label="{{ school }}">
+      {% for book in books %}<option value="{{ book.id }}">{{ book.group_label }}</option>{% endfor %}
+    </optgroup>
+    {% endfor %}
+  </select>
+</label>
+{% endmacro %}
+
+{% macro style_field(options, name, label, default) %}
+<label class="vb-field">{{ label }}
+  <select name="{{ name }}">
+    {% for k, v in options.items() %}<option value="{{ k }}" {% if k == default %}selected{% endif %}>{{ v.label }}</option>{% endfor %}
+  </select>
+</label>
+{% endmacro %}
+
+{% block head %}
+<style>
+/* New season form (design canvas "New season"). */
+.ns-form { max-width: 1040px; display: flex; flex-direction: column; gap: 56px; padding-bottom: 32px; }
+.ns-form section { display: flex; flex-direction: column; gap: 22px; }
+.ns-form h2 { margin: 0; font-size: 24px; }
+.ns-intro { display: flex; flex-direction: column; gap: 6px; }
+.ns-name { max-width: 520px; margin-top: 18px; }
+.ns-name input[type=text] { font-size: 18px; }
+.ns-team { display: flex; flex-direction: column; gap: 14px; }
+.ns-team[hidden] { display: none; }
+.ns-team-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ns-team-head .vb-state { font-size: 18px; color: var(--accent); }
+.ns-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.ns-books { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
+.ns-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ns-form legend { padding: 0; margin-bottom: 10px; }
+.ns-format { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+.ns-more { display: flex; flex-direction: column; gap: 22px; margin-top: 14px; }
+.ns-more > .vb-field { max-width: 320px; }
+/* The shared conference editor, restyled to fit the form. */
+.ns-more label:not(.vb-field) { font-size: 14px; font-weight: 600; color: var(--fg-mid); text-transform: none; letter-spacing: 0; }
+.ns-more details summary { min-height: 36px; display: flex; align-items: center; gap: 8px; font-size: 16px !important; }
+.ns-more details select { min-height: 40px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); padding: 0 8px; }
+.ns-bar { position: sticky; bottom: 0; z-index: 5; background: var(--bar-bg, #16181d); color: var(--bar-fg, #e9ebef); border-radius: var(--card-radius) var(--card-radius) 0 0; }
+.ns-bar > div { padding: 16px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.ns-bar span { font-size: 16px; color: #d4d8de; }
+.ns-bar .vb-btn { min-height: 50px; padding: 0 28px; font-size: 18px; }
+@media (max-width: 768px) {
+  .ns-form { gap: 40px; }
+  .ns-bar > div { padding: 14px 16px; }
+  .ns-bar .vb-btn { flex: 1 1 auto; }
+}
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span>New season
+  <a href="/stats/college/">College</a> / New season
 </div></div>
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>New season</h1>
-</div>
-
-<form class="setup-form" style="max-width:1100px" method="post" action="/stats/college/new">
-  <div>
-    <label for="name">Season name</label>
-    <input type="text" id="name" name="name" value="2026 CVL Season" style="width:100%">
+<form class="ns-form" method="post" action="/stats/college/new" id="ns-form">
+  <div class="page-header" style="margin:0">
+    <h1>New season</h1>
+    <label class="vb-field ns-name" for="name">Season name
+      <input type="text" id="name" name="name" value="2026 CVL Season">
+    </label>
   </div>
 
-  <div>
-    <label>Your teams (up to 4, leave blank for all AI)</label>
-    <div style="display:grid;gap:8px">
-      {% for i in range(4) %}
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-        <select name="human_{{ i }}" aria-label="Team {{ i + 1 }}" style="min-width:220px">
-          <option value="">None</option>
-          {% for t in teams %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
-        </select>
-        {{ style_selects(styles, 'h' ~ i ~ '_') }}
-        {{ playbook_selects(playbooks, 'h' ~ i ~ '_', 'Use selected school') }}
+  <section aria-labelledby="teams-h">
+    <div class="ns-intro">
+      <h2 id="teams-h">Teams you coach</h2>
+      <p class="vb-meta" style="font-size:15px">Up to four. Leave it empty and the computer runs every team.</p>
+    </div>
+    {% for i in range(4) %}
+    {% set p = 'h' ~ i ~ '_' %}
+    <div class="vb-card vb-card-tight ns-team" data-team="{{ i }}">
+      <div class="ns-team-head">
+        <span class="vb-state">Team {{ i + 1 }}</span>
+        {% if i > 0 %}<button type="button" class="vb-btn vb-btn-sm ns-remove" hidden>Remove</button>{% endif %}
       </div>
-      {% endfor %}
+      <div class="ns-fields">
+        <label class="vb-field">School
+          <select name="human_{{ i }}" class="ns-school">
+            <option value="">None</option>
+            {% for t in teams %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+          </select>
+        </label>
+        {{ style_field(styles.offense_styles, p ~ 'offense_style', 'Offense', 'balanced') }}
+        {{ style_field(styles.defense_styles, p ~ 'defense_style', 'Defense', 'swarm') }}
+        {{ style_field(styles.st_schemes, p ~ 'st_scheme', 'Special teams', 'aces') }}
+      </div>
+      <details>
+        <summary class="vb-summary" style="font-size:15px">Playbooks</summary>
+        <div class="ns-books">
+          {{ book_select(playbooks, p, 'offense', 'Offense book') }}
+          {{ book_select(playbooks, p, 'defense', 'Defense book') }}
+        </div>
+        <p class="vb-meta" style="font-size:15px;margin-top:10px">A custom book sets the base school for its side. <a href="/stats/playbooks">Create or import a playbook</a>.</p>
+      </details>
     </div>
-    <div class="hint">A custom book sets the base school for its side. <a href="/stats/playbooks">Create or import a playbook</a>.</div>
-  </div>
+    {% endfor %}
+    <button type="button" class="vb-btn vb-btn-dashed" id="ns-add" style="align-self:flex-start" hidden>Add another team</button>
+  </section>
 
-  <div>
-    <label>Playoff teams</label>
-    <div class="choices">
-      {% for n in playoff_sizes %}
-      <label style="display:inline;text-transform:none;font-size:13px;color:var(--fg)"><input type="radio" name="playoff_size" value="{{ n }}" {% if n == 8 %}checked{% endif %}> {{ n }}</label>
-      {% endfor %}
+  <section aria-labelledby="format-h">
+    <h2 id="format-h">Format</h2>
+    <fieldset>
+      <legend class="vb-label">Playoff teams</legend>
+      <div class="vb-segment">
+        {% for n in playoff_sizes %}
+        <label><input type="radio" name="playoff_size" value="{{ n }}" {% if n == 8 %}checked{% endif %}><span>{{ n }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="ns-format">
+      <label class="vb-field" for="bowl_count">Bowl games
+        <input type="number" id="bowl_count" name="bowl_count" value="0" min="0" max="16">
+      </label>
+      <label class="vb-field" for="history_years">Years of history
+        <input type="number" id="history_years" name="history_years" value="0" min="0" max="100">
+        <span class="vb-meta">Past seasons to play first, for records and champions.</span>
+      </label>
     </div>
-  </div>
+  </section>
 
-  <div class="row">
+  <section aria-labelledby="cpu-h">
+    <h2 id="cpu-h">Computer teams and saving</h2>
+    <label class="vb-check">
+      <input type="checkbox" name="computer_playbooks" value="1" checked>
+      <span><strong>Let computer teams use playbooks</strong><span>About half the computer teams in each school take a ready made or saved playbook that fits their roster.</span></span>
+    </label>
+    <label class="vb-check">
+      <input type="checkbox" name="keep_play_by_play" value="1">
+      <span><strong>Keep play by play for every game</strong><span>Adds the full play by play table to every game. Saves get much larger.</span></span>
+    </label>
+    <details>
+      <summary class="vb-summary">More settings</summary>
+      <div class="ns-more">
+        <label class="vb-field" for="ai_seed">AI coaching seed
+          <input type="number" id="ai_seed" name="ai_seed" value="0" min="0">
+          <span class="vb-meta">0 rolls a new one each run.</span>
+        </label>
+        {{ conference_editor(conferences) }}
+      </div>
+    </details>
+  </section>
+
+  <div class="ns-bar">
     <div>
-      <label for="bowl_count">Bowl games</label>
-      <input type="number" id="bowl_count" name="bowl_count" value="0" min="0" max="16">
-    </div>
-    <div>
-      <label for="history_years">Years of history</label>
-      <input type="number" id="history_years" name="history_years" value="0" min="0" max="100">
-      <div class="hint">Generates past seasons first</div>
-    </div>
-    <div>
-      <label for="ai_seed">AI coaching seed</label>
-      <input type="number" id="ai_seed" name="ai_seed" value="0" min="0">
-      <div class="hint">0 rolls a new one each run</div>
+      <span id="ns-summary" aria-live="polite">The computer runs every team · 8 team playoff</span>
+      <button class="vb-btn vb-btn-brand" type="submit">Create season</button>
     </div>
   </div>
-
-  {% include "_computer_playbooks.html" %}
-  {% include "_play_by_play_option.html" %}
-
-  {{ conference_editor(conferences) }}
-
-  <div><button class="btn-run" type="submit">Create season</button></div>
 </form>
+
+<script>
+(function () {
+  // Show one team card at first and add more on request. Without script all
+  // four stay visible and the form works the same.
+  var form = document.getElementById('ns-form');
+  var cards = Array.prototype.slice.call(form.querySelectorAll('.ns-team'));
+  var add = document.getElementById('ns-add');
+  var summary = document.getElementById('ns-summary');
+  function school(card) { return card.querySelector('.ns-school').value; }
+  function refresh() {
+    var shown = cards.filter(function (c) { return !c.hidden; });
+    add.hidden = shown.length >= cards.length;
+    var picked = cards.map(school).filter(Boolean);
+    var size = (form.querySelector('input[name=playoff_size]:checked') || {}).value || '8';
+    var coach = picked.length === 0 ? 'The computer runs every team'
+      : picked.length === 1 ? 'You coach ' + picked[0] : 'You coach ' + picked.length + ' teams';
+    summary.textContent = coach + ' · ' + size + ' team playoff';
+  }
+  cards.forEach(function (card, i) {
+    if (i > 0 && !school(card)) card.hidden = true;
+    var rm = card.querySelector('.ns-remove');
+    if (rm) {
+      rm.hidden = false;
+      rm.addEventListener('click', function () {
+        card.querySelector('.ns-school').value = '';
+        card.hidden = true;
+        refresh();
+        add.focus();
+      });
+    }
+  });
+  add.addEventListener('click', function () {
+    var next = cards.filter(function (c) { return c.hidden; })[0];
+    if (next) { next.hidden = false; next.querySelector('.ns-school').focus(); }
+    refresh();
+  });
+  form.addEventListener('change', refresh);
+  refresh();
+})();
+</script>
 {% endblock %}

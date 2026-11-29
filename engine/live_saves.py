@@ -15,7 +15,8 @@ match is refused before anything is unpickled.
 
 A save file (for another device or a backup) holds the whole session with
 its game results inside, so it stands alone. It stays small because finished
-games only keep full play by play for human teams (engine/play_log.py).
+games only keep full play by play for human teams; every other game keeps a
+short play log and a compact tape of about 10 KB (engine/play_log.py).
 
 A save written before an engine change that renames or removes a class can
 fail to open. That is reported as a plain error; nothing is half loaded.

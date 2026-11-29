@@ -1,0 +1,73 @@
+# AAR: the "Viperball" design canvas, ported to the stats site
+
+This is the session record. Each page group has its own AAR, listed under the steps.
+
+## What was asked
+Build the design canvas "Viperball" (twelve artboards on four pages: Game day, Season,
+Teams and players, Type and text) in the stats site, using the site's own parts.
+
+## Steps
+1. **Shared base** (`stats_site/templates/base.html`, "2026 redesign layer").
+   - The top bar now matches the design. The pixel wordmark goes home. The leagues
+     sit on the left, and Archives, Search, Saves, Tools and My Team (in green) sit
+     on the right. Nav icons are hidden because the design has none.
+   - The type scale from the Type and text artboard applies to every page. H1 is
+     Departure Mono 56. H2 to H6 are Geist 32, 24, 19, 16 and 14. Standfirst, body,
+     play text and meta text each have a style, and numbers use Geist Mono.
+   - Shared classes (`vb-*`) cover cards, dark panels, buttons, form fields,
+     segmented pickers, tables with group rows, rating meters, chips and link lists.
+     They use the theme variables, so every theme still works.
+   - The page width is 1360 like the design. The external font service is gone, so
+     every font now comes from the site itself.
+   - A `head` block was added so a page can carry its own styles.
+2. **Season home, new season form, week results.** The week results page is new, at
+   `/college/{sid}/week/{week}`. See `aar_2026-11-29_season_home_new_season_week_page.md`.
+3. **Team, player and faces pages.** Every section the old pages had is kept, in the
+   new style. The faces page copy says how faces are really made (picked from a
+   drawn pool by player id), not what the mockup claimed.
+4. **Finished game page.** It opens on a recap, with Recap, Field, Box score, Play by
+   play and Charts tabs. The Field tab is the tape viewer from the "Tape" artboard.
+   See `aar_2026-11-29_completed_game_page.md`.
+5. **Game day.** The preview, live replay and halftime report pages are new. The
+   season home's next game card links to the preview ("Go to the game"). The week
+   page links your own game to the live replay. See
+   `aar_2026-11-29_game_day_preview_and_live.md`.
+
+6. **The tape moves and shows faces.** Plays animate on the Field tab, players are
+   drawn as their own sprites, and the faces of the players in each play (and the
+   head coach on a score) sit above the call. See
+   `aar_2026-11-29_tape_movement_and_faces.md`.
+
+## Left out on purpose
+- **"Call the plays yourself" and the halftime adjustments.** The engine plays a
+  whole week at once and cannot stop at the half or take a call. A choice that
+  changes nothing would mislead, so those controls are not shown. "Watch it live"
+  and "Sim to halftime" replay the finished game. Both need engine work first.
+- **Mockup details the engine does not record.** These are the coin toss and
+  weather before kickoff, team logos and team color values, depth chart and
+  recruiting tabs, and exact player spots on the field. The field shows the
+  design's formation set around the recorded line of scrimmage.
+
+## Checked
+- Each page group was screenshotted at 1440 and 390 wide.
+- The Field tab and the live replay were clicked through in Playwright, with no
+  console errors and no sideways scroll.
+- The full test suite was run, and `tests/test_game_day_pages.py` was added.
+- The NiceGUI app was not touched.
+
+## Copy pass (same day)
+The owner flagged copy the agents wrote that breaks the house style guide and the CLAUDE.md rules. Cut or rewritten:
+- Sentences that explain the interface or the engine ("The whole week is simulated at once", "Counted from the plays", "The three highest rated healthy players on each side", the weather note on the preview, the "Watch next time" nag on the week page, the long notes under the play by play checkboxes).
+- Filler pitches ("Watch it live, sim to the half or go straight to the final" on the season card).
+- Records and results in AP form: "1-1, 10th in the Big Ten. No. 4 in the poll. Beat Wisconsin 59-38 in week 4."
+- Recap numbers: one through nine spelled out, 10 and up as numerals.
+- Faces page: shorter, no talk of hashing or API requests.
+- Finished game page team stats: sentence case and no shorthand ("Kick pass interceptions", "Snap kicks, made of tried", "Yards a play").
+- The player page's list of her plays now uses the same play writer as the game page, so engine codes and dashes stay out of the sentence. It also now reads saved games, so it shows up after a restart instead of coming back empty.
+
+## Title screen (same day)
+- The home page opens on a title screen and then a main menu, the way a game starts, instead of a list of leagues.
+- Title: a small night stadium in 3D, built in code from boxes and low polygon shapes (no model files). Players run a snap and a kick while the camera circles. It renders at 320 pixels wide and scales up with hard pixel edges, so it sits with the pixel art. Any key or tap goes on; it shows once per visit.
+- three.js r180 (MIT) is kept in `stats_site/static/vendor/three/` like Phaser, and only loads on the title screen. Reduced motion gets a still frame; without WebGL the CSS night scene stays.
+- Main menu: Continue for the latest season, then Quick game, New college season, Dynasty, Pro, WVL, High school, International, Load a save and Options. The leagues list follows.
+- References used: the three.js scene and materials skills and the game UI skill from gamedev-skills/awesome-gamedev-agent-skills, and three-best-practices from emalorenzo/three-agent-skills. Read as references, not installed.

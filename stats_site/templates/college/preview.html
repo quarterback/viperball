@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% set home = game.home_team %}{% set away = game.away_team %}
+{% block title %}{{ home }} vs {{ away }} preview · Viperball Stats{% endblock %}
+{% block head %}
+<style>
+.gd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.gd-choices { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
+.gd-choice { flex: 1 1 220px; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 92px; padding: 16px 20px; text-align: left; cursor: pointer; font: inherit; }
+.gd-choice b { font-size: 18px; }
+.gd-choice span { font-size: 14px; font-weight: 400; opacity: .85; }
+.gd-tape { display: flex; flex-direction: column; gap: 6px; }
+.gd-tape-row { display: grid; grid-template-columns: 48px 1fr 120px 1fr 48px; gap: 14px; align-items: center; min-height: 40px; }
+.gd-tape-row .vb-num { font-size: 17px; color: var(--fg-bright); }
+.gd-tape-row .h { text-align: right; }
+.gd-tape-row .lab { font-size: 15px; font-weight: 600; text-align: center; color: var(--fg-mid); }
+.gd-bar { display: flex; height: 14px; background: var(--chip); border-radius: 3px; }
+.gd-bar.h { justify-content: flex-end; }
+.gd-bar i { display: block; border-radius: 3px; }
+.gd-bar.h i { background: var(--accent); }
+.gd-bar.a i { background: var(--fg-mid); }
+.gd-dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; font-size: 17px; }
+.gd-dl dt { padding-top: 3px; }
+.gd-dl dd { margin: 0; }
+.gd-coaches, .gd-watch { display: flex; flex-wrap: wrap; gap: 40px; }
+.gd-coach { flex: 1 1 340px; display: flex; gap: 18px; align-items: flex-start; }
+.gd-coach img, .gd-coach .gd-noface { width: 96px; height: 96px; flex-shrink: 0; background: var(--chip); border-radius: 10px; image-rendering: pixelated; }
+.gd-coach h3 { margin: 0; font-size: 19px; font-weight: 600; }
+.gd-watch > div { flex: 1 1 400px; min-width: 0; }
+.gd-watch h3 { margin: 0 0 6px; }
+.gd-players { list-style: none; margin: 0; padding: 0; }
+.gd-players li { display: flex; gap: 14px; align-items: center; padding: 10px 0; }
+.gd-players img, .gd-players .gd-noface { width: 48px; height: 48px; flex-shrink: 0; image-rendering: pixelated; border-radius: 6px; background: var(--chip); }
+.gd-players .away img { transform: scaleX(-1); }
+.gd-players a.vb-name { font-size: 19px; }
+.gd-players .vb-num { font-size: 15px; font-weight: 500; color: var(--fg-dim); margin-left: 4px; }
+.gd-wait { display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 768px) {
+  .gd-tape-row { grid-template-columns: 34px 1fr 78px 1fr 34px; gap: 8px; }
+  .gd-tape-row .lab { font-size: 14px; }
+  .gd-coaches, .gd-watch { gap: 24px; }
+  .gd-coach img, .gd-coach .gd-noface { width: 72px; height: 72px; }
+}
+</style>
+{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide">
+  <a href="/stats/college/{{ session_id }}/">{{ season.name }}</a><span class="sep">/</span>{% if week < 900 %}Week {{ week }}{% else %}Postseason{% endif %}
+</div></div>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>{{ home }} vs {{ away }}</h1>
+  {% if standfirst or home_record or away_record %}
+  <p class="vb-standfirst" style="margin-top:14px">{{ standfirst }}{% if home_record %} {{ home }} is {{ home_record }}{% if away_record %}, {{ away }} is {{ away_record }}{% endif %}.{% elif away_record %} {{ away }} is {{ away_record }}.{% endif %}</p>
+  {% endif %}
+</div>
+
+<div class="vb-page">
+  <section aria-labelledby="play-h" class="vb-stack">
+    {% if game.completed %}
+    <h2 id="play-h">This game is final</h2>
+    <p class="vb-body">{{ home }} {{ '%g' % game.home_score }}, {{ away }} {{ '%g' % game.away_score }}.</p>
+    <div class="gd-choices">
+      {% if has_pbp %}<a class="vb-btn vb-btn-primary gd-choice" href="/stats/college/{{ session_id }}/live/{{ week }}/{{ game_idx }}"><b>Watch the replay</b><span>Every play on the field.</span></a>{% endif %}
+      <a class="vb-btn gd-choice" href="/stats/college/{{ session_id }}/game/{{ week }}/{{ game_idx }}"><b>Read the box score</b><span>Final numbers and the recap.</span></a>
+    </div>
+    {% elif job and job.running %}
+    <h2 id="play-h">Playing the week</h2>
+    <div class="flash gd-wait" role="status" id="gd-job" data-session="{{ session_id }}" data-then="{{ then }}">
+      <strong>{{ job.label }}<span id="gd-job-progress">{% if job.progress %} &middot; {{ job.progress }}{% endif %}</span></strong>
+      <span>{% if then == 'live' %}Kickoff{% elif then == 'half' %}Halftime{% elif then %}The final{% else %}Results{% endif %} when it finishes.</span>
+      <noscript><meta http-equiv="refresh" content="10"></noscript>
+    </div>
+    <script>
+    (function () {
+      var box = document.getElementById('gd-job');
+      var url = '/stats/college/' + box.dataset.session + '/job.json';
+      var progress = document.getElementById('gd-job-progress');
+      var then = box.dataset.then;
+      var timer = null;
+      function later(ms) { clearTimeout(timer); timer = setTimeout(check, ms); }
+      function check() {
+        fetch(url, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
+          if (!job.running) { window.location.replace(window.location.pathname + (then ? '?then=' + then : '')); return; }
+          progress.textContent = job.progress ? ' · ' + job.progress : '';
+          later(2000);
+        }).catch(function () { later(5000); });
+      }
+      later(1500);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') later(0);
+      });
+    })();
+    </script>
+    {% elif job and job.error %}
+    <h2 id="play-h">How do you want to play it?</h2>
+    <div class="flash flash-err" role="alert">{{ job.error }}</div>
+    {% elif then and can_sim %}
+    <h2 id="play-h">Earlier games first</h2>
+    <form method="post" action="/stats/college/{{ session_id }}/preview/{{ week }}/{{ game_idx }}" id="gd-continue" class="vb-stack">
+      <input type="hidden" name="then" value="{{ then }}">
+      <p class="vb-body">Week {{ next_week }} plays first.</p>
+      <div><button class="vb-btn vb-btn-primary" type="submit">Play the next week</button></div>
+    </form>
+    <script>document.getElementById('gd-continue').submit();</script>
+    {% elif can_sim %}
+    <h2 id="play-h">How do you want to play it?</h2>
+    <form method="post" action="/stats/college/{{ session_id }}/preview/{{ week }}/{{ game_idx }}">
+      <div class="gd-choices">
+        <button class="vb-btn vb-btn-primary gd-choice" name="then" value="live"><b>Watch it live</b><span>Every play on the field. Skip to the next score any time.</span></button>
+        <button class="vb-btn gd-choice" name="then" value="half"><b>Sim to halftime</b><span>Pick it up at the break.</span></button>
+        <button class="vb-btn gd-choice" name="then" value="final"><b>Sim to the final</b><span>Go straight to the recap.</span></button>
+      </div>
+    </form>
+    {% else %}
+    <h2 id="play-h">How do you want to play it?</h2>
+    <p class="vb-body">Not ready to play yet. <a href="/stats/college/{{ session_id }}/">Go to the season page</a>.</p>
+    {% endif %}
+  </section>
+
+  {% if tape %}
+  <div class="vb-row">
+    <section aria-labelledby="tape-h" class="vb-grow vb-stack">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+        <h2 id="tape-h" style="margin:0">Tale of the tape</h2><p class="vb-meta">Team averages</p>
+      </div>
+      <div class="gd-tape">
+        <div class="gd-tape-row" aria-hidden="true"><span></span><span class="vb-label h" style="text-align:right">{{ home }}</span><span></span><span class="vb-label">{{ away }}</span><span></span></div>
+        {% for r in tape %}
+        <div class="gd-tape-row">
+          <span class="vb-num h"><span class="gd-sr">{{ home }} </span>{{ r.home }}</span>
+          <span class="gd-bar h" aria-hidden="true"><i style="width:{{ [r.home, 100]|min }}%"></i></span>
+          <span class="lab">{{ r.label }}</span>
+          <span class="gd-bar a" aria-hidden="true"><i style="width:{{ [r.away, 100]|min }}%"></i></span>
+          <span class="vb-num"><span class="gd-sr">{{ away }} </span>{{ r.away }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    <section aria-labelledby="cond-h" class="vb-side vb-stack">
+      <h2 id="cond-h" style="margin:0">Conditions</h2>
+      <dl class="gd-dl">
+        <dt class="vb-label">Site</dt><dd>{% if game.neutral_site_location %}{{ game.neutral_site_location }}, a neutral site{% elif week >= 900 %}A neutral site{% else %}At {{ home }}{% endif %}</dd>
+        {% if field %}<dt class="vb-label">Field</dt><dd>{{ field }}</dd>{% endif %}
+        {% if game.is_rivalry_game or game.is_conference_game %}<dt class="vb-label">Stakes</dt><dd>{% if game.is_rivalry_game %}Rivalry game{% if game.is_conference_game %}, in the conference{% endif %}{% else %}Conference game{% endif %}</dd>{% endif %}
+      </dl>
+    </section>
+  </div>
+  {% endif %}
+
+  {% if coaches %}
+  <section aria-labelledby="coach-h" class="vb-stack">
+    <h2 id="coach-h" style="margin:0 0 6px">On the sidelines</h2>
+    <div class="gd-coaches">
+      {% for c in coaches %}
+      <div class="gd-coach">
+        {% if c.face %}<img src="{{ c.face }}" alt="">{% else %}<span class="gd-noface" aria-hidden="true"></span>{% endif %}
+        <div class="vb-stack" style="gap:6px">
+          <h3><a class="vb-name" href="/stats/college/{{ session_id }}/coach/{{ c.team|urlencode }}/head_coach">{{ c.name }}</a></h3>
+          <p class="vb-meta">Head coach, {{ c.team }}</p>
+          {% if c.philosophy %}<p class="vb-body" style="font-size:16px">{{ c.philosophy }}.</p>{% endif %}
+          <p class="vb-meta">{% if c.background %}{{ c.background }} &middot; {% endif %}{{ c.years }} season{{ '' if c.years == 1 else 's' }} &middot; {{ c.record }} career</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if watch %}
+  <section aria-labelledby="watch-h" class="vb-stack">
+    <h2 id="watch-h" style="margin:0">Players to watch</h2>
+    <div class="gd-watch">
+      {% for t in watch %}
+      <div>
+        <h3>{{ t.team }}</h3>
+        <ul class="gd-players {{ t.side }}">
+          {% for p in t.players %}
+          <li>
+            {% if p.face %}<img src="{{ p.face }}" alt="">{% else %}<span class="gd-noface" aria-hidden="true"></span>{% endif %}
+            <div>
+              <p style="margin:0"><a class="vb-name" href="/stats/college/{{ session_id }}/player/{{ t.team|urlencode }}/{{ p.name|urlencode }}">{{ p.name }}</a><span class="vb-num">{{ p.tag }}</span></p>
+              <p class="vb-meta">{{ p.line }}</p>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}
