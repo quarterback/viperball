@@ -1,199 +1,308 @@
 {% extends "base.html" %}
-{% from "college/_matchups.html" import matchups %}
-{% block title %}{{ season.name if season else 'Season' }} — Viperball Stats{% endblock %}
+{% block title %}{{ season.name if season else 'Season' }} · Viperball Stats{% endblock %}
+
+{% block head %}
+<style>
+/* Season home (design canvas "Season"). Hero banner, title card over it,
+   your team, a directory of every season page, conference and polls. */
+.season-hero { position: relative; height: 300px; overflow: hidden; background: #1d2a33; }
+.season-hero img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; image-rendering: pixelated; }
+.page-header { margin-bottom: 0; padding-top: 0; }
+.season-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 48px; padding-top: 32px; }
+.season-head.over-hero { padding-top: 0; }
+.season-title { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 520px; }
+.over-hero .season-title { margin-top: -64px; position: relative; align-self: flex-start; flex: 0 1 auto; max-width: 100%; background: var(--bg); padding: 24px 28px 0 0; border-top-right-radius: var(--card-radius); }
+.season-crumb { margin: 0; font-size: 15px; color: var(--fg-dim); }
+.season-crumb a { color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; }
+.season-title h1 { margin: 0; }
+.season-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.season-actions form { display: contents; }
+.season-job { margin: 0 0 32px; }
+
+.season-team { display: flex; gap: 28px; align-items: center; }
+.season-team-img { width: 128px; height: 128px; flex-shrink: 0; image-rendering: pixelated; border-radius: 6px; }
+.season-team h2 { margin: 0; font-size: 34px; }
+.season-team .vb-body { font-size: 18px; line-height: 1.5; }
+.season-next { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+.season-next p { margin: 0; }
+.season-matchup { font-size: 30px; line-height: 1.15; }
+.season-next .vb-btn { align-self: flex-start; margin-top: 6px; }
+.season-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+
+.season-portal summary { min-height: 44px; }
+.season-portal .table-scroll { margin-top: 12px; }
+
+/* The directory keeps the class the shared tab script looks for; undo the
+   tab strip look and the phone menu it builds so it stays a plain list. */
+.season-dir .tabs-wrapper::before, .season-dir .tabs-wrapper::after, .season-dir .mobile-section-nav { display: none !important; }
+.season-dir .tabs, .season-dir .tabs-wrapper.has-mobile-sections > .tabs { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; overflow: visible; border: 0; margin: 0; }
+.season-dir h3 { margin: 0 0 10px; }
+.season-dir .tabs .vb-links a { display: block; padding: 8px 0; font-size: 18px; font-weight: 500; color: var(--fg-bright); border: 0; white-space: normal; letter-spacing: 0; }
+.season-dir .tabs .vb-links a:hover { color: var(--accent); text-decoration: underline; }
+
+.season-conf-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.season-conf-head h2, .season-polls h2 { margin: 0; font-size: 26px; }
+.season-conf { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px; }
+.season-conf li a { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 10px 12px; border-radius: 8px; font-size: 16px; color: var(--fg); text-decoration: none; }
+.season-conf li a:hover { background: var(--row-hover); }
+.season-conf li.vb-pick a { color: inherit; }
+.season-conf .vb-num { font-size: 14px; color: var(--fg-dim); white-space: nowrap; }
+.season-conf li.vb-pick .vb-num { color: inherit; }
+.season-poll { list-style: none; margin: 0; padding: 0; }
+.season-poll li { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; font-size: 16px; }
+.season-poll .vb-num { width: 2ch; text-align: right; color: var(--fg-dim); }
+.season-poll .rec { margin-left: auto; color: var(--fg-dim); white-space: nowrap; flex-shrink: 0; }
+.season-poll li a { min-width: 0; }
+.season-poll li.mine a { color: var(--accent); font-weight: 700; }
+.season-pbp { margin-top: 18px; }
+.season-pbp .vb-check strong { font-size: 16px; }
+
+@media (max-width: 768px) {
+  .season-hero { height: 180px; }
+  .over-hero .season-title { margin-top: -40px; padding: 18px 18px 0 0; }
+  .season-head { margin-bottom: 36px; }
+  .season-actions .vb-btn { flex: 1 1 auto; }
+  .season-team { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .season-team-img { width: 96px; height: 96px; }
+  .season-team h2 { font-size: 28px; }
+  .season-matchup { font-size: 24px; }
+  .season-conf, .season-dir .tabs, .season-dir .tabs-wrapper.has-mobile-sections > .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 20px 16px; }
+  .season-conf { gap: 4px; }
+}
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span>{{ season.name if season else 'Season' }}
-</div></div>
+{% if banner_url %}
+<div class="season-hero"><img src="{{ banner_url }}" alt="Pixel art stadium seen from the stands"></div>
+{% endif %}
+<div class="container wide">
+<div class="page-header">
+<div class="season-head{% if banner_url %} over-hero{% endif %}">
+  <div class="season-title">
+    <p class="season-crumb"><a href="/stats/college/">College</a> / {{ season.name if season else 'Season' }}</p>
+    <h1>{{ season.name if season else 'Season' }}</h1>
+    {% if standfirst %}<p class="vb-standfirst">{{ standfirst }}</p>
+    {% elif phase %}<p class="vb-standfirst">{{ phase|replace('_', ' ')|capitalize }}.</p>{% endif %}
+    {% if dynasty %}<p class="vb-meta">Part of the {{ dynasty.dynasty_name }} dynasty, year {{ dynasty.current_year }}.</p>{% endif %}
+  </div>
+  {# Run controls. One form, the action rides on the button pressed. #}
+  <div class="season-actions">
+    {% if not (job and job.running) %}
+    <a class="vb-btn" href="/stats/college/{{ session_id }}/data/download">Download save</a>
+    {% endif %}
+    {% if dynasty and phase == 'complete' %}
+    <a class="vb-btn vb-btn-primary" href="/stats/dynasty/{{ session_id }}/">Back to the dynasty</a>
+    {% elif dynasty %}
+    <a class="vb-btn" href="/stats/dynasty/{{ session_id }}/">Dynasty</a>
+    {% endif %}
+    {% if champion %}
+    <form method="post" action="/stats/do">
+      <input type="hidden" name="_path" value="/archives/college/{{ session_id }}">
+      <input type="hidden" name="_back" value="/stats/college/{{ session_id }}/">
+      <input type="hidden" name="_next" value="/stats/archives/{archive_key}/">
+      <input type="hidden" name="_ok" value="Season archived">
+      <button class="vb-btn" type="submit">Archive this season</button>
+    </form>
+    {% endif %}
+    {% if phase and phase != 'complete' and not (job and job.running) %}
+    <form method="post" action="/stats/college/{{ session_id }}/advance">
+      {% if phase == 'regular' %}
+        <button class="vb-btn" name="what" value="rest">Simulate remaining games</button>
+        <button class="vb-btn vb-btn-primary" name="what" value="week">Simulate week {{ current_week + 1 }}</button>
+      {% elif phase == 'portal' %}
+        <button class="vb-btn vb-btn-primary" name="what" value="skip_portal">Start the season</button>
+      {% elif phase == 'bowls_pending' %}
+        <button class="vb-btn vb-btn-primary" name="what" value="bowls">Play bowls</button>
+      {% elif phase == 'playoffs_pending' %}
+        <button class="vb-btn vb-btn-primary" name="what" value="playoffs">Play playoffs</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  </div>
+</div>
+</div>
+</div>
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>{{ season.name if season else 'Season' }}{% if dynasty %} &middot; {{ dynasty.dynasty_name }} ({{ dynasty.current_year }}){% endif %}</h1>
-  {% if champion %}<div class="subtitle stat-elite">Champion: {{ champion }}</div>{% endif %}
-  {# Run controls: these replace the /app workbench's Sim Week / Sim Rest /
-     postseason buttons. One form, the action rides on the button pressed. #}
-  {% if not (job and job.running) %}
-  <div class="run-bar">
-    <a class="action-link" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save</a>
-    <form class="inline-form" method="post" action="/stats/college/{{ session_id }}/play-by-play">
-      <input type="hidden" name="keep" value="{{ '0' if season.keep_play_by_play else '1' }}">
-      <button class="btn-small" type="submit">{{ 'Keep play by play only for your teams' if season.keep_play_by_play else 'Keep play by play for every game' }}</button>
-    </form>
-  </div>
-  {% endif %}
-  {% if dynasty and phase == 'complete' %}
-  <div class="run-bar"><a class="action-link primary" href="/stats/dynasty/{{ session_id }}/">{{ icon("crown") }}Back to the dynasty</a></div>
-  {% endif %}
-  {% if job and job.running %}
-  <div class="flash sim-job" role="status" id="sim-job" data-session="{{ session_id }}">
-    <strong>{{ job.label }}</strong><span id="sim-job-progress">{% if job.progress %} &middot; {{ job.progress }}{% endif %}</span>
-    <div class="sim-job-note">You can leave this page or lock your phone. The games keep running, and this page updates when they finish.</div>
-    <noscript><meta http-equiv="refresh" content="10"></noscript>
-  </div>
-  <script>
-  (function () {
-    var box = document.getElementById('sim-job');
-    var url = '/stats/college/' + box.dataset.session + '/job.json';
-    var progress = document.getElementById('sim-job-progress');
-    var timer = null;
-    function later(ms) { clearTimeout(timer); timer = setTimeout(check, ms); }
-    function check() {
-      fetch(url, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
-        if (!job.running) { window.location.replace(window.location.pathname); return; }
-        progress.textContent = job.progress ? ' \u00b7 ' + job.progress : '';
-        later(3000);
-      }).catch(function () { later(5000); });
-    }
-    later(3000);
-    // A phone that slept missed the timers; check as soon as it wakes.
-    document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') later(0);
-    });
-  })();
-  </script>
-  {% elif job and job.error %}
-  <div class="flash flash-err" role="alert">{{ job.error }}</div>
-  {% endif %}
-  {% if phase and phase != 'complete' and not (job and job.running) %}
-  <form class="run-bar season-actions" method="post" action="/stats/college/{{ session_id }}/advance">
-    {% if phase not in ('regular','bowls_pending','playoffs_pending') %}
-    <span class="run-phase">{% if phase == 'portal' %}Transfer portal is open{% else %}{{ phase|replace('_', ' ') }}{% endif %}</span>
-    {% endif %}
-    {% if phase == 'regular' %}
-      <button class="btn-run" name="what" value="week">{{ icon("play") }}Simulate week {{ current_week + 1 }}</button>
-      <button name="what" value="rest">{{ icon("forward") }}Simulate remaining games</button>
-      {% if dynasty %}<a href="/stats/dynasty/{{ session_id }}/" style="margin-left:8px">Dynasty</a>{% endif %}
-    {% elif phase == 'portal' %}
-      <button class="btn-run" name="what" value="skip_portal">{{ icon("flag") }}Start the season</button>
-    {% elif phase == 'bowls_pending' %}
-      <button class="btn-run" name="what" value="bowls">{{ icon("bowl") }}Play bowls</button>
-    {% elif phase == 'playoffs_pending' %}
-      <button class="btn-run" name="what" value="playoffs">{{ icon("bracket") }}Play playoffs</button>
-    {% endif %}
-  </form>
-  {% endif %}
-  {% if season_portal %}
-  <div style="margin-top:16px">
-    <p>{{ season_portal.human_team }} can add {{ season_portal.transfers_remaining }} of {{ season_portal.transfer_cap }} transfers. {{ season_portal.available_count }} players available.</p>
-    {% if season_portal.committed %}<p>Signed: {% for e in season_portal.committed %}{{ e.player_name }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-    <details>
-      <summary style="cursor:pointer;font-weight:600">Browse the portal</summary>
-      <div class="table-scroll" style="margin-top:8px"><table>
-        <thead><tr><th>Player</th><th>Pos</th><th class="num">OVR</th><th class="num">Pot</th><th>Year</th><th>From</th><th></th></tr></thead>
-        <tbody>
-        {% for e in season_portal.entries %}
-        <tr><td>{{ e.player_name }}</td><td>{{ e.position }}</td><td class="num">{{ e.overall }}</td><td class="num">{{ e.potential }}</td><td>{{ e.year }}</td><td>{{ e.origin_team }}</td>
-          <td><form class="inline-form" method="post" action="/stats/do">
-            <input type="hidden" name="_path" value="/sessions/{{ session_id }}/season/portal/commit">
-            <input type="hidden" name="_back" value="/stats/college/{{ session_id }}/">
-            <input type="hidden" name="_ok" value="Signed {{ e.player_name }}">
-            <input type="hidden" name="team_name" value="{{ season_portal.human_team }}">
-            <input type="hidden" name="entry_index:int" value="{{ e.global_index }}">
-            <button class="btn-small" type="submit">Sign</button></form></td></tr>
-        {% endfor %}
-        </tbody>
-      </table></div>
-    </details>
-  </div>
-  {% endif %}
-  {% if champion %}
-  <form method="post" action="/stats/do" style="margin-top:8px">
-    <input type="hidden" name="_path" value="/archives/college/{{ session_id }}">
-    <input type="hidden" name="_back" value="/stats/college/{{ session_id }}/">
-    <input type="hidden" name="_next" value="/stats/archives/{archive_key}/">
-    <input type="hidden" name="_ok" value="Season archived">
-    <button class="btn-small" type="submit">{{ icon("box") }}Archive this season</button>
-  </form>
-  {% endif %}
+{% if job and job.running %}
+<div class="flash sim-job season-job" role="status" id="sim-job" data-session="{{ session_id }}">
+  <strong>{{ job.label }}</strong><span id="sim-job-progress">{% if job.progress %} &middot; {{ job.progress }}{% endif %}</span>
+  <div class="sim-job-note">You can leave this page or lock your phone. The games keep running, and this page updates when they finish.</div>
+  <noscript><meta http-equiv="refresh" content="10"></noscript>
 </div>
-
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/" class="active">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/newspaper">Newspaper</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
-
-<div class="grid-2">
-
-  {# ── Rankings snapshot ── #}
-  <div>
-    {% if latest_poll %}
-    <h2>Latest Poll (Week {{ latest_poll.week }})</h2>
-    <table>
-      <thead>
-        <tr><th class="num">#</th><th>Team</th><th>Record</th><th>Conf</th><th class="num">PWR</th><th class="num">+/-</th></tr>
-      </thead>
-      <tbody>
-      {% for r in latest_poll.rankings[:25] %}
-      <tr>
-        <td class="num rank">{{ r.rank }}</td>
-        <td><a href="/stats/college/{{ session_id }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td>
-        <td class="record">{{ r.record }}</td>
-        <td>{{ r.conference }}</td>
-        <td class="num">{{ "%.1f"|format(r.power_index) if r.power_index else '—' }}</td>
-        <td class="num {% if r.rank_change and r.rank_change > 0 %}change-up{% elif r.rank_change and r.rank_change < 0 %}change-down{% else %}change-none{% endif %}">
-          {% if r.rank_change and r.rank_change > 0 %}+{{ r.rank_change }}{% elif r.rank_change and r.rank_change < 0 %}{{ r.rank_change }}{% else %}—{% endif %}
-        </td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    <div style="margin-top: 4px; font-size: 11px;"><a href="/stats/college/{{ session_id }}/polls">Full poll</a></div>
-    {% else %}
-    <h2>Rankings</h2>
-    <p class="empty">No polls generated yet.</p>
-    {% endif %}
-  </div>
-
-  {# ── Top standings ── #}
-  <div>
-    <h2>Standings</h2>
-    <table>
-      <thead>
-        <tr><th class="num">#</th><th>Team</th><th>W-L</th><th class="num">PF</th><th class="num">PA</th><th class="num">PPD</th><th class="num">Rating</th></tr>
-      </thead>
-      <tbody>
-      {% for s in standings[:25] %}
-      <tr>
-        <td class="num rank">{{ loop.index }}</td>
-        <td><a href="/stats/college/{{ session_id }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
-        <td class="record"><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span></td>
-        <td class="num">{{ s.points_for|stat }}</td>
-        <td class="num">{{ s.points_against|stat }}</td>
-        <td class="num">{{ s.avg_ppd }}</td>
-        <td class="num {% if s.avg_team_rating >= 80 %}stat-elite{% elif s.avg_team_rating >= 60 %}stat-good{% endif %}">{{ s.avg_team_rating }}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    <div style="margin-top: 4px; font-size: 11px;"><a href="/stats/college/{{ session_id }}/standings">Full standings</a></div>
-  </div>
-
-</div>
-
-{% if recent_games %}
-{# ── Recent Results ── #}
-<h2 style="margin-top: 24px;">Recent Results (Week {{ current_week }})</h2>
-{{ matchups(recent_games, session_id) }}
-<div style="margin-top: 4px; font-size: 11px;"><a href="/stats/college/{{ session_id }}/schedule">Full schedule</a></div>
+<script>
+(function () {
+  var box = document.getElementById('sim-job');
+  var url = '/stats/college/' + box.dataset.session + '/job.json';
+  var progress = document.getElementById('sim-job-progress');
+  var timer = null;
+  function later(ms) { clearTimeout(timer); timer = setTimeout(check, ms); }
+  function check() {
+    fetch(url, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
+      if (!job.running) { window.location.replace(window.location.pathname); return; }
+      progress.textContent = job.progress ? ' · ' + job.progress : '';
+      later(3000);
+    }).catch(function () { later(5000); });
+  }
+  later(3000);
+  // A phone that slept missed the timers; check as soon as it wakes.
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') later(0);
+  });
+})();
+</script>
+{% elif job and job.error %}
+<div class="flash flash-err season-job" role="alert">{{ job.error }}</div>
 {% endif %}
 
+<div class="vb-page">
+
+{% for h in homes %}
+<section class="vb-row" aria-labelledby="team-h-{{ loop.index }}">
+  <div class="vb-card vb-grow season-team">
+    {% if h.stadium_url %}<img class="season-team-img" src="{{ h.stadium_url }}" alt="" width="128" height="128">{% endif %}
+    <div class="vb-stack" style="gap:10px">
+      <p class="vb-label" style="margin:0">Your team</p>
+      <h2 id="team-h-{{ loop.index }}">{{ h.team }}{% if h.mascot %} {{ h.mascot }}{% endif %}</h2>
+      {% if h.portal %}
+      <p class="vb-body">You can add {{ h.portal.transfers_remaining }} of {{ h.portal.transfer_cap }} transfers. {{ h.portal.available_count }} players are in the portal.</p>
+      {% if h.portal.committed %}<p class="vb-meta">Signed: {% for e in h.portal.committed %}{{ e.player_name }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      {% elif h.record and h.record.games_played %}
+      <p class="vb-body">Record {{ h.record.wins }}-{{ h.record.losses }}{% if h.place %}, {{ h.place }} in {{ h.conference }}{% endif %}.{% if h.rank %} Ranked {{ h.rank }} in the latest poll.{% endif %}
+      {% if h.last %} Last time out, {{ h.team }} {{ h.last.result }} {{ h.last.opp }} {{ h.last.score }} to {{ h.last.opp_score }}.{% endif %}</p>
+      {% else %}
+      <p class="vb-body">No games played yet{% if h.conference %}. {{ h.team }} plays in {{ h.conference }}{% endif %}.</p>
+      {% endif %}
+      <div class="season-buttons">
+        {% if h.portal %}<a class="vb-btn vb-btn-ink vb-btn-sm" href="#portal">Browse the portal</a>{% endif %}
+        <a class="vb-btn vb-btn-sm{% if not h.portal %} vb-btn-ink{% endif %}" href="/stats/college/{{ session_id }}/team/{{ h.team|urlencode }}">Roster</a>
+        {% if h.last and h.last.idx is not none %}<a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/game/{{ h.last.week }}/{{ h.last.idx }}">Last game box score</a>{% endif %}
+      </div>
+    </div>
+  </div>
+  {% if h.next %}
+  <div class="vb-dark vb-side season-next">
+    <p class="vb-label">{{ h.next.label }}</p>
+    <p class="vb-state season-matchup">{{ h.team }} {{ 'at' if not h.next.home and not h.next.neutral else 'vs' }} {{ h.next.opp }}</p>
+    <p class="vb-meta" style="font-size:16px">{% if h.next.neutral %}At a neutral site, {{ h.next.neutral }}.{% elif h.next.home %}At home.{% else %}On the road.{% endif %}{% if h.next.rivalry %} A rivalry game.{% elif h.next.conference %} A conference game.{% endif %}</p>
+    <a class="vb-btn vb-btn-brand vb-btn-sm" href="/stats/college/{{ session_id }}/team/{{ h.next.opp|urlencode }}">Scout {{ h.next.opp }}</a>
+  </div>
+  {% elif h.last %}
+  <div class="vb-dark vb-side season-next">
+    <p class="vb-label">Last game</p>
+    <p class="vb-state season-matchup">{{ h.team }} {{ h.last.score }}, {{ h.last.opp }} {{ h.last.opp_score }}</p>
+    <p class="vb-meta" style="font-size:16px">{{ h.team }} has no games left on the schedule.</p>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if season_portal %}
+<section class="season-portal" aria-labelledby="portal-h">
+  <details id="portal">
+    <summary class="vb-summary"><span id="portal-h">Browse the portal: {{ season_portal.available_count }} players</span></summary>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col" class="num">OVR</th><th scope="col" class="num">Pot</th><th scope="col">Year</th><th scope="col">From</th><th scope="col">Sign</th></tr></thead>
+      <tbody>
+      {% for e in season_portal.entries %}
+      <tr class="vb-hover"><td class="vb-name">{{ e.player_name }}</td><td>{{ e.position }}</td><td class="num">{{ e.overall }}</td><td class="num">{{ e.potential }}</td><td>{{ e.year }}</td><td>{{ e.origin_team }}</td>
+        <td><form class="inline-form" method="post" action="/stats/do">
+          <input type="hidden" name="_path" value="/sessions/{{ session_id }}/season/portal/commit">
+          <input type="hidden" name="_back" value="/stats/college/{{ session_id }}/">
+          <input type="hidden" name="_ok" value="Signed {{ e.player_name }}">
+          <input type="hidden" name="team_name" value="{{ season_portal.human_team }}">
+          <input type="hidden" name="entry_index:int" value="{{ e.global_index }}">
+          <button class="vb-btn vb-btn-sm" type="submit" aria-label="Sign {{ e.player_name }}">Sign</button></form></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </details>
+</section>
+{% endif %}
+
+{% if latest_report and latest_report.played %}
+<section class="vb-stack" aria-labelledby="week-h">
+  <h2 id="week-h" style="margin:0;font-size:26px">{{ latest_report.label }} results</h2>
+  {% if latest_report.headline %}<p class="vb-body">{{ latest_report.headline }}</p>{% endif %}
+  <div><a class="vb-btn vb-btn-ink vb-btn-sm" href="/stats/college/{{ session_id }}/week/{{ latest_report.week }}">See all results</a></div>
+</section>
+{% endif %}
+
+<section class="season-dir vb-stack" style="gap:20px" aria-labelledby="dir-h">
+  <h2 id="dir-h" style="margin:0;font-size:26px">Everything in this season</h2>
+  <div class="tabs">
+    <div><h3 class="vb-label">The season</h3><ul class="vb-links">
+      <li><a href="/stats/college/{{ session_id }}/standings">Standings</a></li>
+      <li><a href="/stats/college/{{ session_id }}/schedule">Schedule</a></li>
+      <li><a href="/stats/college/{{ session_id }}/polls">Polls</a></li>
+      <li><a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a></li>
+      <li><a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a></li>
+    </ul></div>
+    <div><h3 class="vb-label">Players</h3><ul class="vb-links">
+      <li><a href="/stats/college/{{ session_id }}/players">Players</a></li>
+      <li><a href="/stats/college/{{ session_id }}/injuries">Injuries</a></li>
+      <li><a href="/stats/college/{{ session_id }}/awards">Awards</a></li>
+      <li><a href="/stats/college/{{ session_id }}/alumni">Alumni</a></li>
+      <li><a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a></li>
+    </ul></div>
+    <div><h3 class="vb-label">Numbers</h3><ul class="vb-links">
+      <li><a href="/stats/college/{{ session_id }}/team-stats">Team stats</a></li>
+      <li><a href="/stats/college/{{ session_id }}/ratings">Ratings</a></li>
+      <li><a href="/stats/college/{{ session_id }}/kenpom">KenPom</a></li>
+      <li><a href="/stats/college/{{ session_id }}/luck">Luck</a></li>
+      <li><a href="/stats/college/{{ session_id }}/analytics">Analytics</a></li>
+      <li><a href="/stats/college/{{ session_id }}/data">Data</a></li>
+    </ul></div>
+    <div><h3 class="vb-label">Around the league</h3><ul class="vb-links">
+      <li><a href="/stats/college/{{ session_id }}/newspaper">Newspaper</a></li>
+      <li><a href="/stats/college/{{ session_id }}/referees">Referees</a></li>
+    </ul></div>
+  </div>
+</section>
+
+<section class="vb-row" style="gap:48px;align-items:flex-start" aria-label="Conference and polls">
+  {% if conference %}
+  <div class="vb-grow vb-stack">
+    <div class="season-conf-head">
+      <h2>{{ conference.name }}</h2>
+      <a href="/stats/college/{{ session_id }}/standings" style="font-size:16px">All conferences</a>
+    </div>
+    {% if not conference.played %}<p class="vb-meta" style="font-size:16px">Records and points fill in after the first week.</p>{% endif %}
+    {% set mine = homes|map(attribute='team')|list %}
+    <ul class="season-conf">
+      {% for t in conference.teams %}
+      <li{% if t.name in mine %} class="vb-pick"{% endif %}><a href="/stats/college/{{ session_id }}/team/{{ t.name|urlencode }}">{{ t.name }}{% if conference.played %}<span class="vb-num">{{ t.wins }}-{{ t.losses }}, {{ t.points_for }} points</span>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <div class="vb-side vb-stack season-polls" style="gap:10px">
+    <h2>Polls</h2>
+    {% if latest_poll %}
+    <p class="vb-meta">Week {{ latest_poll.week }} poll, top 10</p>
+    {% set mine = homes|map(attribute='team')|list %}
+    <ol class="season-poll">
+      {% for r in latest_poll.rankings[:10] %}
+      <li{% if r.team_name in mine %} class="mine"{% endif %}><span class="vb-num">{{ r.rank }}</span><a href="/stats/college/{{ session_id }}/team/{{ r.team_name|urlencode }}">{{ r.team_name }}</a><span class="rec vb-num">{{ r.record }}</span></li>
+      {% endfor %}
+    </ol>
+    <a href="/stats/college/{{ session_id }}/polls" style="font-size:16px">Full poll</a>
+    {% else %}
+    <p class="vb-body">The first poll comes out after the first week.</p>
+    {% endif %}
+    {% if not (job and job.running) %}
+    <form class="season-pbp" method="post" action="/stats/college/{{ session_id }}/play-by-play" id="pbp-form">
+      <label class="vb-check">
+        <input type="checkbox" name="keep" value="1" {% if season.keep_play_by_play %}checked{% endif %} onchange="this.form.submit()">
+        <span><strong>Keep play by play for every game</strong><span>Turn this on to watch every game on the field. Your own games always keep it. It makes the save much larger, and it applies to games played from now on.</span></span>
+      </label>
+      <noscript><button class="vb-btn vb-btn-sm" type="submit" style="margin-top:10px">Save</button></noscript>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+</div>
 {% endblock %}

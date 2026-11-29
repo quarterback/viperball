@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}{{ report.label }} · {{ season.name }} · Viperball Stats{% endblock %}
+
+{% block head %}
+<style>
+/* Week results (design canvas "Week"): your game on a dark band, every
+   other game as a two line scoreboard, and notes from the box scores. */
+.week-head { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; justify-content: space-between; }
+.week-head .week-title { display: flex; flex-direction: column; gap: 14px; flex: 999 1 560px; min-width: 0; }
+.week-head h1 { margin: 0; }
+.week-head .vb-standfirst { margin: 0; }
+.week-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.week-actions form { display: contents; }
+.page-header.week-page-header { margin-bottom: 0; }
+
+.week-yours { display: flex; flex-wrap: wrap; gap: 32px; align-items: center; padding: 28px 32px; }
+.week-yours > div:first-child { display: flex; flex-direction: column; gap: 8px; flex: 1 1 260px; }
+.week-yours h2 { margin: 0; }
+.week-yours .vb-state { margin: 0; font-size: 40px; }
+.week-yours .vb-state.lost { color: #8a9099; }
+.week-yours .week-recap { flex: 2 1 380px; margin: 0; font-size: 19px; line-height: 1.5; color: #d4d8de; }
+.week-yours .week-recap .vb-meta { display: block; margin-top: 6px; font-size: 15px; }
+.week-yours .week-go { display: flex; flex-direction: column; gap: 10px; flex: 1 1 200px; }
+.week-yours .week-go .vb-btn-ghost { background: transparent; color: #fff; border-color: #4a4f58; }
+.week-yours .week-go .vb-btn-ghost:hover { color: #fff; border-color: #9aa1ab; }
+
+.week-games { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); column-gap: 48px; }
+.week-game { display: grid; grid-template-columns: 1fr 200px; gap: 28px; align-items: center; padding: 16px 0; border-top: 1px solid var(--border); }
+.week-line { display: flex; align-items: center; gap: 12px; min-height: 36px; }
+.week-line .team { font-size: 18px; color: var(--fg-mid); text-decoration: none; }
+.week-line .team:hover { text-decoration: underline; }
+.week-line.won .team { font-weight: 700; color: var(--fg-bright); }
+.week-line .score { margin-left: auto; font-size: 24px; color: #8a9099; }
+.week-line.won .score { color: var(--fg-bright); }
+.week-chip { width: 18px; height: 18px; border-radius: 4px; border: 3px solid var(--control-border); box-sizing: border-box; flex-shrink: 0; background: var(--chip); }
+.week-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.week-side .note { font-size: 14px; font-weight: 600; color: var(--accent); }
+.week-side a { font-size: 15px; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center; }
+.week-notes { display: flex; flex-direction: column; gap: 22px; }
+.week-notes h2 { margin: 0; font-size: 24px; }
+.week-notes h3 { margin: 0; }
+.week-notes .vb-body { font-size: 16px; }
+.week-other { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+@media (max-width: 768px) {
+  .week-yours { padding: 20px; gap: 20px; }
+  .week-yours .vb-state { font-size: 30px; }
+  .week-games { grid-template-columns: 1fr; }
+  .week-game { grid-template-columns: 1fr; gap: 8px; }
+  .week-side { flex-direction: row; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+  .week-actions .vb-btn { flex: 1 1 auto; }
+}
+</style>
+{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide">
+  <a href="/stats/college/">College</a> / <a href="/stats/college/{{ session_id }}/">{{ season.name }}</a> / {{ report.label }}
+</div></div>
+{% endblock %}
+
+{% macro chip(colors) %}<span class="week-chip" aria-hidden="true"{% if colors %} style="background:{{ colors[0] }};{% if colors|length > 1 %}border-color:{{ colors[1] }}{% endif %}"{% endif %}></span>{% endmacro %}
+
+{% block content %}
+<div class="vb-page">
+<div class="page-header week-page-header">
+  <div class="week-head">
+    <div class="week-title">
+      <h1>{{ report.label }}</h1>
+      {% if report.headline %}<p class="vb-standfirst">{{ report.headline }}</p>
+      {% elif not report.played %}<p class="vb-standfirst">These games have not been played yet.</p>{% endif %}
+    </div>
+    <div class="week-actions">
+      <a class="vb-btn" href="/stats/college/{{ session_id }}/standings">Standings</a>
+      {% if is_latest and phase == 'regular' and next_unplayed and not (job and job.running) %}
+      <form method="post" action="/stats/college/{{ session_id }}/advance">
+        <button class="vb-btn vb-btn-primary" name="what" value="week">Simulate week {{ next_unplayed }}</button>
+      </form>
+      {% elif job and job.running %}
+      <a class="vb-btn vb-btn-primary" href="/stats/college/{{ session_id }}/">{{ job.label }}</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% for y in report.yours %}
+<section class="vb-dark week-yours" aria-labelledby="yours-h-{{ loop.index }}">
+  <div>
+    <h2 id="yours-h-{{ loop.index }}" class="vb-label">Your game</h2>
+    {% set my_score = y.home_score if y.side == 'home' else y.away_score %}
+    {% set opp_score = y.away_score if y.side == 'home' else y.home_score %}
+    <p class="vb-state{% if y.winner and y.winner != y.me %} lost{% endif %}">{{ y.me }} {{ my_score|stat }}</p>
+    <p class="vb-state{% if y.winner != y.opp %} lost{% endif %}">{{ y.opp }} {{ opp_score|stat }}</p>
+  </div>
+  <p class="week-recap">{{ y.recap or '' }}
+    {% if y.weather or y.neutral %}<span class="vb-meta">{% if y.neutral %}Played in {{ y.neutral }}.{% elif y.side == 'home' %}At home.{% else %}On the road.{% endif %}{% if y.weather %} {{ y.weather }}.{% endif %}</span>{% endif %}
+  </p>
+  <div class="week-go">
+    <a class="vb-btn vb-btn-brand" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ y.idx }}">{% if y.trimmed %}Read the box score{% else %}Box score and play by play{% endif %}</a>
+    <a class="vb-btn vb-btn-ghost" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ y.idx }}/calls">Play calls</a>
+  </div>
+</section>
+{% endfor %}
+
+<div class="vb-row" style="gap:56px;align-items:flex-start">
+  <section class="vb-grow" aria-labelledby="res-h" style="display:flex;flex-direction:column;gap:6px">
+    <h2 id="res-h" style="margin:0">{% if report.yours %}Around the league{% else %}Results{% endif %}</h2>
+    <p class="vb-meta">Away team on top.{% if not season.keep_play_by_play %} Only your games keep play by play, so these open as box scores.{% endif %}</p>
+    <ul class="week-games">
+      {% for g in report.others %}
+      <li class="week-game">
+        <div>
+          <div class="week-line{% if g.winner == g.away %} won{% endif %}">
+            {{ chip(g.away_colors) }}<a class="team" href="/stats/college/{{ session_id }}/team/{{ g.away|urlencode }}">{{ g.away }}</a>
+            <span class="score vb-state">{% if g.completed %}{{ g.away_score|stat }}{% endif %}</span>
+          </div>
+          <div class="week-line{% if g.winner == g.home %} won{% endif %}">
+            {{ chip(g.home_colors) }}<a class="team" href="/stats/college/{{ session_id }}/team/{{ g.home|urlencode }}">{{ g.home }}</a>
+            <span class="score vb-state">{% if g.completed %}{{ g.home_score|stat }}{% endif %}</span>
+          </div>
+        </div>
+        <div class="week-side">
+          {% if g.bowl_name %}<span class="note">{{ g.bowl_name }}</span>{% elif g.note %}<span class="note">{{ g.note }}</span>{% endif %}
+          {% if g.completed %}<a href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ g.idx }}" aria-label="Box score: {{ g.away }} at {{ g.home }}">Box score</a>{% else %}<span class="vb-meta">Not played yet</span>{% endif %}
+        </div>
+      </li>
+      {% else %}
+      <li class="vb-meta">No other games this week.</li>
+      {% endfor %}
+    </ul>
+  </section>
+  <aside class="vb-side week-notes" aria-labelledby="notes-h">
+    <h2 id="notes-h">Worth a look</h2>
+    {% for title, text in report.notes %}
+    <div class="vb-stack" style="gap:6px"><h3 class="vb-h5">{{ title }}</h3><p class="vb-body">{{ text }}</p></div>
+    {% endfor %}
+    {% if not season.keep_play_by_play %}
+    <div class="vb-stack" style="gap:6px"><h3 class="vb-h5">Watch next time</h3><p class="vb-body">Turn on play by play for every game on the <a href="/stats/college/{{ session_id }}/">season page</a> to keep the full play by play of every game from then on.</p></div>
+    {% endif %}
+    {% if weeks|length > 1 %}
+    <div class="vb-stack" style="gap:10px">
+      <h3 class="vb-h5">Other weeks</h3>
+      <nav class="week-other" aria-label="Other weeks">
+        {% if prev_week %}<a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/week/{{ prev_week }}">Previous week</a>{% endif %}
+        {% if next_week %}<a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/week/{{ next_week }}">Next week</a>{% endif %}
+        <a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/schedule?week={{ report.week }}">Schedule</a>
+      </nav>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+</div>
+{% endblock %}
