@@ -41,6 +41,21 @@
 .gm-bar-track .a { background: var(--away); margin-left: auto; } .gm-bar-track .h { background: var(--home); }
 .gm-bar-track { justify-content: center; }
 @media (max-width: 768px) { .gm-band { padding: 14px 16px 18px; } .gm-band-score { font-size: 40px; } .gm-band-name { font-size: 17px; } .gm-band-team { flex-direction: column; align-items: flex-start; gap: 4px; } .gm-band-team.home { flex-direction: column-reverse; align-items: flex-end; } .gm-title { font-size: 30px !important; } }
+.lu { display: flex; flex-direction: column; gap: 8px; }
+.lu-head { display: flex; justify-content: space-between; margin: 0 4px 4px; font-size: 18px; font-weight: 700; color: var(--fg-bright); }
+.lu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lu-card { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; min-height: 58px; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; text-decoration: none; color: var(--fg); }
+.lu-card:hover { border-color: var(--fg-dim); text-decoration: none; }
+.lu-card.away { box-shadow: inset 3px 0 0 var(--away); }
+.lu-card.home { grid-template-columns: auto minmax(0, 1fr) 40px; text-align: right; box-shadow: inset -3px 0 0 var(--home); }
+.lu-card.home img, .lu-card.home .lu-noface { order: 3; } .lu-card.home .lu-num { order: 1; } .lu-card.home .lu-who { order: 2; }
+.lu-card.empty { background: transparent; border: 0; }
+.lu-card img, .lu-noface { width: 40px; height: 40px; border-radius: 50%; image-rendering: pixelated; background: var(--chip); }
+.lu-who { display: flex; flex-direction: column; min-width: 0; }
+.lu-who b { font-size: 16px; font-weight: 600; color: var(--fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-who small { font-size: 13px; color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-num { font-family: var(--font-pixel); font-size: 22px; color: var(--fg-bright); }
+@media (max-width: 480px) { .lu-row { gap: 6px; } .lu-card { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px; padding: 6px 8px; } .lu-card.home { grid-template-columns: auto minmax(0, 1fr) 30px; } .lu-card img, .lu-noface { width: 30px; height: 30px; } .lu-who b { font-size: 14px; } .lu-who small { font-size: 12px; } .lu-num { font-size: 17px; } }
 .gm-hero { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-end; justify-content: space-between; }
 .gm-hero-main { flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .gm-hero-main h1 { margin: 0; }
@@ -276,6 +291,7 @@ button.tp-cell:hover { filter: brightness(.95); }
   <button type="button" role="tab" id="tab-recap" aria-controls="panel-recap" aria-selected="true">Recap</button>
   {% if tp.full %}<button type="button" role="tab" id="tab-field" aria-controls="panel-field" aria-selected="false" tabindex="-1">Field</button>{% endif %}
   <button type="button" role="tab" id="tab-box" aria-controls="panel-box" aria-selected="false" tabindex="-1">Box score</button>
+  {% if tp.lineups %}<button type="button" role="tab" id="tab-lineups" aria-controls="panel-lineups" aria-selected="false" tabindex="-1">Line-ups</button>{% endif %}
   <button type="button" role="tab" id="tab-plays" aria-controls="panel-plays" aria-selected="false" tabindex="-1">Play by play</button>
   <button type="button" role="tab" id="tab-charts" aria-controls="panel-charts" aria-selected="false" tabindex="-1">Charts</button>
 </div>
@@ -442,6 +458,27 @@ button.tp-cell:hover { filter: brightness(.95); }
 {% endif %}
 
 {# ══════════ BOX SCORE ══════════ #}
+{% if tp.lineups %}
+<div class="gm-panel" id="panel-lineups" role="tabpanel" aria-labelledby="tab-lineups" tabindex="0">
+  <h2 class="sr-only">Line-ups</h2>
+  <div class="lu" style="--away:{{ ac }};--home:{{ hc }}">
+    <p class="lu-head"><span>{{ game.away_team }}</span><span>{{ game.home_team }}</span></p>
+    {% for a, h in tp.lineups %}
+    <div class="lu-row">
+      {% for p, side in [(a, 'away'), (h, 'home')] %}
+      {% if p %}
+      <a class="lu-card {{ side }}" href="/stats/college/{{ session_id }}/player/{{ (game.away_team if side == 'away' else game.home_team)|urlencode }}/{{ p.name|urlencode }}" title="{{ p.name }}">
+        {% if p.face %}<img src="{{ p.face }}" alt="" width="40" height="40">{% else %}<span class="lu-noface" aria-hidden="true"></span>{% endif %}
+        <span class="lu-who"><b>{{ p.short }}</b><small>{{ p.pos }}</small></span>
+        <span class="lu-num">{{ p.num }}</span>
+      </a>
+      {% else %}<span class="lu-card empty"></span>{% endif %}
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
 <div class="gm-panel" id="panel-box" role="tabpanel" aria-labelledby="tab-box" tabindex="0">
 <div class="gm-tools">
   <button type="button" class="vb-btn vb-btn-sm copy-boxscore-btn" onclick="copyGameBox(this)">Copy box score</button>

@@ -407,8 +407,42 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
         "key_plays": _key_plays(plays_out, game, names),
         "weather": fr.get("weather_label") or "",
         "worm": _worm(plays_out),
+        "lineups": _lineups(fr, faces),
         "stat_bars": _stat_bars(_team_stats(fr)),
     }
+
+
+_LINEUP_ORDER = ("Zeroback", "Halfback", "Wingback", "Slotback", "Viper", "Seagull",
+                 "Offensive Line", "Defensive Line", "Keeper")
+
+
+def _lineups(fr, faces):
+    """Both sides' players who took a snap, paired row by row in position
+    order like a team sheet: face, short name, position and number."""
+    ps = fr.get("player_stats") or {}
+    sides = {}
+    for side in ("away", "home"):
+        rows = []
+        for p in ps.get(side) or []:
+            if not isinstance(p, dict) or not p.get("name"):
+                continue
+            snaps = (p.get("offensive_snaps") or 0) + (p.get("defensive_snaps") or 0)
+            if not snaps and not p.get("touches") and not p.get("tackles"):
+                continue
+            pos = p.get("position") or ""
+            first, _, last = p["name"].partition(" ")
+            num = re.sub(r"\D", "", p.get("tag") or "")
+            rows.append({"name": p["name"], "short": f"{first[:1]} {last}".strip() if last else first,
+                         "pos": pos, "num": num, "snaps": snaps,
+                         "face": (faces.get(side) or {}).get(p["name"]),
+                         "_o": _LINEUP_ORDER.index(pos) if pos in _LINEUP_ORDER else len(_LINEUP_ORDER)})
+        rows.sort(key=lambda r: (r["_o"], -r["snaps"]))
+        sides[side] = rows
+    if not sides["away"] and not sides["home"]:
+        return None
+    n = max(len(sides["away"]), len(sides["home"]))
+    pad = lambda rows: rows + [None] * (n - len(rows))
+    return list(zip(pad(sides["away"]), pad(sides["home"])))
 
 
 def _worm(plays):
