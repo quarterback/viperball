@@ -400,6 +400,8 @@ On defense a Seagull comes on at defensive back, Keeper or on the defensive line
 
 Kicking is the most strategically distinctive element of Viperball. There are four types of kicks:
 
+Kicks in live play, snap kicks and kick passes, come from a player on the field at the snap. When rotation takes the best kicker off, the zeroback on the field kicks. Field goals and punts are set pieces, so a specialist can come on for those.
+
 ### Snap Kick (Drop Kick)
 
 The snap kick is a live-ball scoring kick worth 5 points. The kicker drops the ball from their hands, allows it to bounce once on the ground, and kicks it through the uprights. Unlike a field goal, a snap kick does not require a holder, set piece, or stoppage — it is attempted during the flow of live play.
