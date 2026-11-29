@@ -107,6 +107,8 @@
   <div class="week-head">
     <div class="week-title">
       <h1>{{ report.label }}</h1>
+      {% set from_wk = request.query_params.get('from') if request else None %}
+      {% if from_wk and from_wk|int < report.week %}<p class="vb-meta" style="font-size:16px;margin:0">Weeks {{ from_wk }} to {{ report.week }} are done. These are the last week's scores; <a href="/stats/college/{{ session_id }}/standings">standings</a> and <a href="/stats/college/{{ session_id }}/polls">the poll</a> are up to date.</p>{% endif %}
       {% if report.headline %}<p class="vb-standfirst">{{ report.headline }}</p>
       {% elif not report.played %}<p class="vb-standfirst">Not played yet.</p>{% endif %}
     </div>

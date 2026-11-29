@@ -1581,8 +1581,28 @@ def college_job(session_id: str):
     from fastapi.responses import JSONResponse
     from api import sim_jobs
     job = sim_jobs.get(session_id)
-    return JSONResponse(job.to_dict() if job else {"running": False},
-                        headers={"Cache-Control": "no-store"})
+    data = job.to_dict() if job else {"running": False}
+    if job and not job.running and not job.error:
+        data["next"] = _job_landing(session_id, job)
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
+
+def _job_landing(session_id, job):
+    """Where to go when a sim finishes: the scores of the last week played,
+    like a scores page the morning after, not the season page."""
+    try:
+        sess = _get_api()["get_session"](session_id)
+        season = sess.get("season")
+        played = [g.week for g in _all_college_games(season) if g.completed]
+        if not played:
+            return None
+        last = max(played)
+        url = f"/stats/college/{session_id}/week/{last}"
+        if job.what == "rest" and job.start_week and job.start_week < last:
+            url += f"?from={job.start_week}"
+        return url
+    except Exception:
+        return None
 
 
 def _live_career(card, sess, team_name):
@@ -6956,6 +6976,8 @@ def sprite_pools_page(request: Request):
         face_pool=face_count(_FACES_DIR),
         stadium_pool=stadium_count(_STADIUMS_DIR),
         banner_pool=banner_count(_BANNERS_DIR),
+        school_banners=sorted(p.name for p in __import__("pathlib").Path(_BANNERS_DIR).glob("team_*.png")),
+        banner_prompt_sample=__import__("engine.banner_generator", fromlist=["x"]).build_banner_prompt(7),
         coach_face_pool_m=coach_sizes.get("m", 0),
         coach_face_pool_f=coach_sizes.get("f", 0),
         ref_pool=ref_count(_REFS_DIR),

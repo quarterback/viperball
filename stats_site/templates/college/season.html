@@ -5,13 +5,27 @@
 <style>
 /* Season home (design canvas "Season"). Hero banner, title card over it,
    your team, a directory of every season page, conference and polls. */
-.season-hero { position: relative; height: 300px; overflow: hidden; background: #1d2a33; }
+.ss-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.ss-grid { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.ss-game { position: relative; background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
+.ss-game:hover { border-color: var(--fg-dim); }
+.ss-game.mine { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.ss-link { position: absolute; inset: 0; border-radius: 10px; z-index: 1; }
+.ss-team { display: grid; grid-template-columns: 12px auto minmax(0, 1fr) auto 12px; gap: 6px; align-items: center; min-height: 30px; }
+.ss-team i { width: 12px; height: 12px; border-radius: 3px; }
+.ss-team small { font-family: var(--font-num); font-size: 12px; color: var(--fg-dim); }
+.ss-team span { font-size: 16px; font-weight: 700; color: var(--fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-team b { font-size: 20px; font-weight: 400; color: var(--fg-bright); }
+.ss-team em { font-style: normal; font-size: 10px; color: var(--fg-bright); }
+.ss-team.lost span, .ss-team.lost b { color: #8a9099; }
+.ss-note { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--fg-dim); }
+.season-hero { position: relative; height: 220px; overflow: hidden; background: #1d2a33; }
 .season-hero img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; image-rendering: pixelated; }
 .page-header { margin-bottom: 0; padding-top: 0; }
 .season-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 48px; padding-top: 32px; }
 .season-head.over-hero { padding-top: 0; }
 .season-title { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 520px; }
-.over-hero .season-title { margin-top: -64px; position: relative; align-self: flex-start; flex: 0 1 auto; max-width: 100%; background: var(--bg); padding: 24px 28px 0 0; border-top-right-radius: var(--card-radius); }
+.over-hero .season-title { margin-top: 0; position: relative; align-self: flex-start; flex: 0 1 auto; max-width: 100%; padding: 20px 0 0; }
 .season-crumb { margin: 0; font-size: 15px; color: var(--fg-dim); }
 .season-crumb a { color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; }
 .season-title h1 { margin: 0; }
@@ -59,7 +73,7 @@
 
 @media (max-width: 768px) {
   .season-hero { height: 180px; }
-  .over-hero .season-title { margin-top: -40px; padding: 18px 18px 0 0; }
+  .over-hero .season-title { margin-top: 0; padding: 14px 0 0; }
   .season-head { margin-bottom: 36px; }
   .season-actions .vb-btn { flex: 1 1 auto; }
   .season-team { flex-direction: column; align-items: flex-start; gap: 18px; }
@@ -141,7 +155,7 @@
   function later(ms) { clearTimeout(timer); timer = setTimeout(check, ms); }
   function check() {
     fetch(url, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
-      if (!job.running) { window.location.replace(window.location.pathname); return; }
+      if (!job.running) { window.location.replace(job.next || window.location.pathname); return; }
       progress.textContent = job.progress ? ' · ' + job.progress : '';
       later(3000);
     }).catch(function () { later(5000); });
@@ -228,10 +242,30 @@
 {% endif %}
 
 {% if latest_report and latest_report.played %}
-<section class="vb-stack" aria-labelledby="week-h">
-  <h2 id="week-h" style="margin:0;font-size:26px">{{ latest_report.label }} results</h2>
+<section class="vb-stack ss" aria-labelledby="week-h">
+  <div class="ss-head">
+    <h2 id="week-h" style="margin:0;font-size:26px">{{ latest_report.label }} scores</h2>
+    <a class="vb-btn vb-btn-ink vb-btn-sm" href="/stats/college/{{ session_id }}/week/{{ latest_report.week }}">All {{ latest_report.rows|length }} games</a>
+  </div>
   {% if latest_report.headline %}<p class="vb-body">{{ latest_report.headline }}</p>{% endif %}
-  <div><a class="vb-btn vb-btn-ink vb-btn-sm" href="/stats/college/{{ session_id }}/week/{{ latest_report.week }}">See all results</a></div>
+  {% set shown = (latest_report.rows|selectattr('human')|list) + (latest_report.rows|rejectattr('human')|selectattr('completed')|sort(attribute='best_rank')|list) %}
+  <ul class="ss-grid">
+    {% for g in shown[:8] %}
+    <li class="ss-game{% if g.human %} mine{% endif %}">
+      <a class="ss-link" href="/stats/college/{{ session_id }}/game/{{ latest_report.week }}/{{ g.idx }}" aria-label="{{ g.away }} {{ g.away_score|stat }}, {{ g.home }} {{ g.home_score|stat }}. Box score."></a>
+      {% for side in ['away', 'home'] %}{% set team = g[side] %}
+      <div class="ss-team{% if g.winner == team %} won{% elif g.winner %} lost{% endif %}">
+        <i style="background:{{ g[side ~ '_colors'][0] if g[side ~ '_colors'] else 'var(--chip)' }}"></i>
+        <small>{{ g[side ~ '_rank'] or '' }}</small>
+        <span>{{ team }}</span>
+        <b class="vb-state">{% if g.completed %}{{ g[side ~ '_score']|stat }}{% endif %}</b>
+        <em aria-hidden="true">{% if g.winner == team %}&#9664;{% endif %}</em>
+      </div>
+      {% endfor %}
+      <p class="ss-note">{% if g.completed %}Final{% else %}Not played yet{% endif %}{% if g.bowl_name %} · {{ g.bowl_name }}{% elif g.note %} · {{ g.note }}{% endif %}</p>
+    </li>
+    {% endfor %}
+  </ul>
 </section>
 {% endif %}
 
