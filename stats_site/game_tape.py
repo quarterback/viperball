@@ -677,7 +677,7 @@ def _mini_path(side, fp, yards, y0, y1, result, kind):
             "bx": round(x1, 1), "by": round(y1, 1)}
 
 
-def build(fr, game, abbr=None, mascots=None):
+def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
     """Everything the game page needs beyond the raw full_result."""
     if not fr:
         return {}
@@ -734,6 +734,7 @@ def build(fr, game, abbr=None, mascots=None):
             "kicker": _split(players[0])[0] if players and kind == "kick" else "",
             "target": _split(players[1])[0] if len(players) > 1 and kind == "kick" else "",
             "labels": {_split(x)[0]: short(x) for x in players[:2] if _split(x)[0]},
+            "who": [plain(x) for x in players[:2] if plain(x)] if full else [],
             "drive": drive_of.get(i),
         }
         if full and o["score"]:
@@ -762,7 +763,21 @@ def build(fr, game, abbr=None, mascots=None):
         if not quarters or quarters[-1][1] != d["q"]:
             quarters.append((di, d["q"]))
     leaders = _leaders(fr, names)
+    # Faces for the players who actually took a snap, so the page only carries what it draws.
+    faces = faces or {}
+    on_field = {"home": set(), "away": set()}
+    for o in plays_out:
+        d_side = _other(o["side"])
+        for tagged in o["off"]:
+            on_field[o["side"]].add(plain(tagged))
+        for tagged in o["def"]:
+            on_field[d_side].add(plain(tagged))
+        for name in o.get("who") or []:
+            on_field["home"].add(name)
+            on_field["away"].add(name)
+    tape_faces = {s: {n: u for n, u in (faces.get(s) or {}).items() if n in on_field[s]} for s in ("home", "away")}
     return {
+        "faces": tape_faces, "coaches": coaches or {},
         "names": names, "abbr": abbr, "mascots": mascots or {},
         "full": full, "plays": plays_out if full else [],
         "drives": drive_rows, "quarters": [{"col": c, "q": ("Q" + str(q)) if q <= 4 else "OT"} for c, q in quarters],
