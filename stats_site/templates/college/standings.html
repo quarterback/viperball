@@ -1,10 +1,38 @@
 {% extends "base.html" %}
-{% block title %}Standings — {{ season_name }} — Viperball Stats{% endblock %}
+{% block title %}Standings · {{ season_name }} · Viperball{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
   <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">{{ season_name }}</a><span class="sep">/</span>Standings
 </div></div>
+{% endblock %}
+
+{% block head %}
+<style>
+.st-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; max-width: 760px; margin-bottom: 8px; }
+.st-conf { margin-top: 36px; }
+.st-conf[hidden], .st-conf tr[hidden], .st-adv tr[hidden] { display: none; }
+.st-conf h2 { margin: 0 0 6px; font-size: 26px; }
+.st-table { width: 100%; border-collapse: collapse; }
+.st-table thead th { font-size: 13px; padding: 6px 10px; border-bottom: 2px solid var(--fg-bright); white-space: nowrap; }
+.st-table thead tr.st-band th { border-bottom: 1px solid var(--border); text-align: center; letter-spacing: .08em; font-size: 12px; }
+.st-table td { padding: 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.st-table td.num, .st-table th.num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.st-table .st-team { display: flex; align-items: center; gap: 10px; min-width: 190px; }
+.st-table .st-team i { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+.st-table .st-team small { font-family: var(--font-num); font-size: 12px; color: var(--fg-dim); }
+.st-table .st-team a { font-weight: 600; color: var(--fg-bright); text-decoration: none; }
+.st-table .st-team a:hover { text-decoration: underline; }
+.st-table tr.mine td { background: rgba(199,68,0,.07); }
+.st-table tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.st-table .gap { border-left: 1px solid var(--border); }
+.st-streak.w { color: var(--green); } .st-streak.l { color: var(--red); }
+.st-table th:first-child, .st-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+.st-table tr.mine td:first-child { background: #f6ebe4; }
+.st-advanced { margin-top: 56px; }
+.st-advanced h3 { margin: 28px 0 10px; }
+@media (max-width: 640px) { .st-tools { grid-template-columns: minmax(0, 1fr); } .st-conf h2 { font-size: 22px; } .st-table .st-team { min-width: 150px; } .st-table td:first-child { box-shadow: 4px 0 6px -4px rgba(0,0,0,.25); } }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -35,9 +63,67 @@
   <a href="/stats/college/{{ session_id }}/data">Data</a>
 </div>
 
+<form class="st-tools" role="search" onsubmit="return false">
+  <label class="vb-field"><span>Conference</span>
+    <select id="st-conf">
+      <option value="">All conferences</option>
+      {% for conf_name in conferences.keys()|sort %}<option value="{{ conf_name }}">{{ conf_name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="vb-field"><span>Find a team</span>
+    <input type="search" id="st-q" placeholder="School name" autocomplete="off">
+  </label>
+</form>
+<p class="vb-meta" id="st-none" hidden>No teams match.</p>
+
+{% for conf_name, rows in conferences.items()|sort %}
+{% set lw = rows[0].conf_wins if rows else 0 %}{% set ll = rows[0].conf_losses if rows else 0 %}
+<section class="st-conf" data-conf="{{ conf_name }}" aria-labelledby="st-{{ loop.index }}">
+  <h2 id="st-{{ loop.index }}">{{ conf_name }}</h2>
+  <div class="table-scroll">
+  <table class="st-table">
+    <thead>
+      <tr class="st-band"><th></th><th colspan="4">CONFERENCE</th><th colspan="7" class="gap">OVERALL</th></tr>
+      <tr>
+        <th>Team</th>
+        <th class="num">W-L</th><th class="num">Pct</th><th class="num">GB</th><th class="num">Diff</th>
+        <th class="num gap">W-L</th><th class="num">Pct</th><th class="num">PF</th><th class="num">PA</th>
+        <th class="num">Home</th><th class="num">Away</th><th class="num">Streak</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for s in rows %}
+    {% set e = extra.get(s.team_name, {}) %}
+    {% set ct = s.conf_wins + s.conf_losses + s.conf_ties %}{% set ot = s.wins + s.losses + s.ties %}
+    {% set gb = ((lw - ll) - (s.conf_wins - s.conf_losses)) / 2 %}
+    <tr data-team="{{ s.team_name|lower }}"{% if s.team_name in human_teams %} class="mine"{% endif %}>
+      <td><span class="st-team"><i style="background:{{ e.colors[0] if e.colors else 'var(--chip)' }}"></i>{% if e.rank %}<small>{{ e.rank }}</small>{% endif %}<a href="/stats/college/{{ session_id }}/team/{{ s.team_name|urlencode }}">{{ s.team_name }}</a></span></td>
+      <td class="num" data-sort="{{ (s.conf_wins / ct) if ct else 0 }}">{{ s.conf_wins }}-{{ s.conf_losses }}{% if s.conf_ties %}-{{ s.conf_ties }}{% endif %}</td>
+      <td class="num">{% set v = (s.conf_wins / ct) if ct else 0 %}{{ '1.000' if v >= 1 else ('%.3f'|format(v))[1:] }}</td>
+      <td class="num">{% if loop.first or gb <= 0 %}0{% else %}{{ gb|round(1)|stat }}{% endif %}</td>
+      <td class="num">{{ '%+.1f'|format(s.point_differential) }}</td>
+      <td class="num gap" data-sort="{{ (s.wins / ot) if ot else 0 }}">{{ s.wins }}-{{ s.losses }}{% if s.ties %}-{{ s.ties }}{% endif %}</td>
+      <td class="num">{% set v = (s.wins / ot) if ot else 0 %}{{ '1.000' if v >= 1 else ('%.3f'|format(v))[1:] }}</td>
+      <td class="num">{{ s.points_for|stat }}</td>
+      <td class="num">{{ s.points_against|stat }}</td>
+      <td class="num">{{ e.home_rec or '0-0' }}</td>
+      <td class="num">{{ e.away_rec or '0-0' }}</td>
+      <td class="num"><span class="st-streak {{ (e.streak or ' ')[0]|lower }}">{{ e.streak or '' }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+
+<section class="st-advanced" aria-labelledby="adv-h">
+<h2 id="adv-h">Advanced numbers</h2>
+<p class="vb-meta">Follows the conference and team picked above. Pick a column heading to sort.</p>
 {# ── Overall Standings ── #}
-<h2>Overall Standings</h2>
-<table>
+<h3>Every team</h3>
+<div class="table-scroll">
+<table class="st-adv">
   <thead>
     <tr>
       <th class="num">#</th><th>Team</th><th>Conference</th>
@@ -56,7 +142,7 @@
   </thead>
   <tbody>
   {% for s in standings %}
-  <tr>
+  <tr data-team="{{ s.team_name|lower }}" data-conf="{{ s.conference }}">
     <td class="num rank">{{ loop.index }}</td>
     <td><a href="/stats/college/{{ session_id }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
     <td>{{ s.conference }}</td>
@@ -84,11 +170,12 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 
 {# ── KenPom Efficiency Metrics ── #}
-<h2>KenPom Efficiency Metrics</h2>
+<h3>Efficiency</h3>
 <div class="table-scroll">
-<table>
+<table class="st-adv">
   <thead>
     <tr>
       <th class="num">#</th><th>Team</th><th>Conf</th>
@@ -103,7 +190,7 @@
   </thead>
   <tbody>
   {% for s in standings %}
-  <tr>
+  <tr data-team="{{ s.team_name|lower }}" data-conf="{{ s.conference }}">
     <td class="num rank">{{ loop.index }}</td>
     <td><a href="/stats/college/{{ session_id }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
     <td>{{ s.conference }}</td>
@@ -126,109 +213,34 @@
 </table>
 </div>
 
-{# ── Conference Standings ── #}
-<div style="margin-top:24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-  <h2 style="margin:0">Conference Standings</h2>
-  <select id="conf-select" style="background:var(--bg-card,#1a1a2e);color:var(--fg,#e0e0e0);border:1px solid var(--border,#333);padding:6px 12px;border-radius:4px;font-size:13px;font-family:inherit;cursor:pointer">
-    <option value="">Select a conference&hellip;</option>
-    {% for conf_name in conferences.keys()|sort %}
-    <option value="{{ conf_name }}">{{ conf_name }}</option>
-    {% endfor %}
-  </select>
-</div>
-
-{% for conf_name, conf_standings in conferences.items()|sort %}
-<div class="conf-section" data-conf="{{ conf_name }}" style="display:none">
-<h3>{{ conf_name }}</h3>
-
-{# ── Conference Race Visualization ── #}
-{% set leader_wins = conf_standings[0].conf_wins if conf_standings else 0 %}
-{% set leader_losses = conf_standings[0].conf_losses if conf_standings else 0 %}
-<div style="margin-bottom:16px;padding:12px;background:var(--bg-card,#1a1a2e);border:1px solid var(--border,#333);border-radius:6px;">
-  <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:var(--fg-dim,#888);margin-bottom:8px;">Conference Race &mdash; Win Percentage</div>
-  {% for t in conf_standings %}
-  {% set total = t.conf_wins + t.conf_losses + t.conf_ties %}
-  {% set win_pct = (t.conf_wins / total * 100) if total > 0 else 0 %}
-  {% set gb = ((leader_wins - leader_losses) - (t.conf_wins - t.conf_losses)) / 2 %}
-  {% if loop.index == 1 %}
-    {% set bar_color = "var(--green,#4caf50)" %}
-    {% set status_label = "LEADER" %}
-  {% elif gb <= 2 %}
-    {% set bar_color = "var(--yellow,#ffc107)" %}
-    {% set status_label = gb|round(1) ~ " GB" %}
-  {% elif gb >= 5 %}
-    {% set bar_color = "var(--red,#ef5350)" %}
-    {% set status_label = gb|round(1) ~ " GB" %}
-  {% else %}
-    {% set bar_color = "var(--accent,#7c4dff)" %}
-    {% set status_label = gb|round(1) ~ " GB" %}
-  {% endif %}
-  <div style="display:flex;align-items:center;gap:8px;margin:3px 0;">
-    <span style="width:120px;font-size:10px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg,#e0e0e0);">{{ t.team_name }}</span>
-    <div style="flex:1;height:14px;background:var(--border,#333);border-radius:2px;position:relative;overflow:hidden;">
-      <div style="height:100%;width:{{ win_pct|round(1) }}%;background:{{ bar_color }};border-radius:2px;transition:width 0.3s;"></div>
-    </div>
-    <span style="font-size:10px;color:var(--fg-dim,#888);width:50px;text-align:right;">{{ t.conf_wins }}-{{ t.conf_losses }}{% if t.conf_ties %}-{{ t.conf_ties }}{% endif %}</span>
-    <span style="font-size:9px;width:55px;text-align:right;font-weight:{% if loop.index == 1 %}700{% else %}400{% endif %};color:{{ bar_color }};">{{ status_label }}</span>
-  </div>
-  {% endfor %}
-</div>
-
-<table>
-  <thead>
-    <tr>
-      <th class="num">#</th><th>Team</th><th>Conf</th><th>Overall</th>
-      <th class="num">GB</th><th class="num" style="width:60px;">Pace</th>
-      <th class="num">PF</th><th class="num">PA</th>
-      <th class="num">Rating</th><th class="num">PPD</th><th class="num">5D%</th><th class="num">KILL%</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for s in conf_standings %}
-  {% set gb = ((leader_wins - leader_losses) - (s.conf_wins - s.conf_losses)) / 2 %}
-  {% if loop.index == 1 %}
-    {% set gb_color = "var(--green,#4caf50)" %}
-  {% elif gb <= 2 %}
-    {% set gb_color = "var(--yellow,#ffc107)" %}
-  {% elif gb >= 5 %}
-    {% set gb_color = "var(--red,#ef5350)" %}
-  {% else %}
-    {% set gb_color = "var(--fg-dim,#888)" %}
-  {% endif %}
-  {% set conf_total = s.conf_wins + s.conf_losses + s.conf_ties %}
-  {% set conf_win_pct = (s.conf_wins / conf_total * 100) if conf_total > 0 else 0 %}
-  <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td><a href="/stats/college/{{ session_id }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
-    <td class="record"><span class="w">{{ s.conf_wins }}</span>-<span class="l">{{ s.conf_losses }}</span>{% if s.conf_ties %}-<span class="t">{{ s.conf_ties }}</span>{% endif %}</td>
-    <td><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span>{% if s.ties %}-<span class="t">{{ s.ties }}</span>{% endif %}</td>
-    <td class="num" style="color:{{ gb_color }};font-weight:{% if loop.index == 1 %}700{% else %}400{% endif %};">{% if loop.index == 1 %}&mdash;{% else %}{{ gb|round(1) }}{% endif %}</td>
-    <td class="num" style="padding:4px 6px;">
-      <div style="width:100%;height:10px;background:var(--border,#333);border-radius:2px;overflow:hidden;" title="{{ conf_win_pct|round(1) }}% win rate">
-        <div style="height:100%;width:{{ conf_win_pct|round(1) }}%;background:{{ gb_color }};border-radius:2px;"></div>
-      </div>
-    </td>
-    <td class="num">{{ s.points_for|stat }}</td>
-    <td class="num">{{ s.points_against|stat }}</td>
-    <td class="num">{{ s.avg_team_rating }}</td>
-    <td class="num">{{ s.avg_ppd }}</td>
-    <td class="num">{{ s.season_5d_pct }}%</td>
-    <td class="num">{{ s.season_kill_pct }}%</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
-{% endfor %}
+</section>
 
 <script>
-document.getElementById('conf-select').addEventListener('change', function() {
-  document.querySelectorAll('.conf-section').forEach(function(d) { d.style.display = 'none'; });
-  if (this.value) {
-    var el = document.querySelector('.conf-section[data-conf="' + this.value + '"]');
-    if (el) el.style.display = '';
+(function () {
+  var sel = document.getElementById('st-conf'), q = document.getElementById('st-q'), none = document.getElementById('st-none');
+  var p = new URLSearchParams(location.search);
+  if (p.get('conf')) sel.value = p.get('conf');
+  if (p.get('q')) q.value = p.get('q');
+  function apply() {
+    var c = sel.value, t = q.value.trim().toLowerCase(), any = false;
+    document.querySelectorAll('.st-conf').forEach(function (sec) {
+      var shown = 0;
+      sec.querySelectorAll('tbody tr').forEach(function (r) { var k = !t || r.dataset.team.indexOf(t) >= 0; r.hidden = !k; if (k) shown++; });
+      sec.hidden = (c && sec.dataset.conf !== c) || !shown;
+      if (!sec.hidden) any = true;
+    });
+    document.querySelectorAll('.st-adv tbody tr').forEach(function (r) {
+      r.hidden = (c && r.dataset.conf !== c) || (t && r.dataset.team.indexOf(t) < 0);
+    });
+    none.hidden = any;
+    var u = new URLSearchParams();
+    if (c) u.set('conf', c);
+    if (t) u.set('q', q.value.trim());
+    history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
   }
-});
+  sel.addEventListener('change', apply);
+  q.addEventListener('input', apply);
+  apply();
+})();
 </script>
-
 {% endblock %}

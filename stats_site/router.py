@@ -1856,12 +1856,76 @@ def _week_report(season, week):
         t, y = max(yards, key=lambda x: x[1])
         notes.append(("Most yards", f"{t} gained {_stat(y)} yards, the most this week."))
 
+    _scoreboard_details(season, week, rows)
     return {
         "week": week, "label": label, "rows": rows, "yours": yours,
         "others": [r for r in rows if not r["human"]] if yours else rows,
         "headline": " ".join(sentences), "notes": notes,
         "played": any(r["completed"] for r in rows),
+        "conferences": sorted({c for r in rows for c in (r["away_conf"], r["home_conf"]) if c}),
     }
+
+
+def _week_strip(season, week, current_idx):
+    """The week's scores as a strip across the top of a game page, numbered
+    the same way as the box score route so every chip links to its game."""
+    try:
+        games, _, _ = _week_games(season, week)
+    except Exception:
+        return []
+    out = []
+    for idx, g in enumerate(games):
+        done = g.completed and g.home_score is not None and g.away_score is not None
+        winner = (g.home_team if g.home_score > g.away_score else g.away_team
+                  if g.away_score > g.home_score else None) if done else None
+        out.append({"idx": idx, "current": idx == current_idx, "done": done, "winner": winner,
+                    "teams": [(g.away_team, g.away_score, _team_colors(g.away_team)),
+                              (g.home_team, g.home_score, _team_colors(g.home_team))]})
+    # Your games first, then the rest in schedule order.
+    humans = set(season.human_teams or [])
+    out.sort(key=lambda r: (not any(t in humans for t, _, _ in r["teams"]), r["idx"]))
+    return out
+
+
+def _scoreboard_details(season, week, rows):
+    """Conference, poll rank going into the week, record after it and the top
+    performers, for each game on the week scoreboard."""
+    conf_of = {t: c for c, members in (season.conferences or {}).items() for t in members}
+    polls = [p for p in (season.weekly_polls or []) if p.week < week]
+    rank_of = {r.team_name: r.rank for r in polls[-1].rankings if r.rank <= 25} if polls else {}
+    rec = {}
+    for g in _all_college_games(season):
+        if not g.completed or g.week > week or g.home_score is None or g.away_score is None:
+            continue
+        for side, mine, theirs in (("home", g.home_score, g.away_score), ("away", g.away_score, g.home_score)):
+            t = rec.setdefault(getattr(g, f"{side}_team"), [0, 0, 0])
+            t[0 if mine > theirs else 1 if mine < theirs else 2] += 1
+    try:
+        from stats_site.game_tape import _leaders
+    except Exception:  # pragma: no cover
+        _leaders = None
+    games, _, _ = _week_games(season, week)
+    for r, g in zip(rows, games):
+        for side in ("away", "home"):
+            team = r[side]
+            r[f"{side}_conf"] = conf_of.get(team, "")
+            r[f"{side}_rank"] = rank_of.get(team)
+            w, l, t = rec.get(team, (0, 0, 0))
+            r[f"{side}_rec"] = f"{w}-{l}" + (f"-{t}" if t else "")
+        r["same_conf"] = bool(r["away_conf"]) and r["away_conf"] == r["home_conf"]
+        r["total"] = (r["away_score"] or 0) + (r["home_score"] or 0) if r["completed"] else 0
+        ranks = [x for x in (r["away_rank"], r["home_rank"]) if x]
+        r["best_rank"] = min(ranks) if ranks else 99
+        r["leaders"] = []
+        fr = getattr(g, "full_result", None) or {}
+        if r["completed"] and _leaders and fr.get("player_stats"):
+            try:
+                for cat in _leaders(fr, {"home": g.home_team, "away": g.away_team})[:3]:
+                    top = cat["rows"][0]
+                    r["leaders"].append({"title": cat["title"], "name": top["name"],
+                                         "team": top["team"], "line": top["line"]})
+            except Exception:
+                logging.getLogger(__name__).exception("scoreboard leaders failed")
 
 
 def _season_standfirst(season, phase, current_week, champion):
@@ -1993,11 +2057,64 @@ def college_standings(request: Request, session_id: str):
         conf_standings = season.get_conference_standings(conf_name)
         conferences[conf_name] = [api["serialize_team_record"](r) for r in conf_standings]
 
+    extra = _standings_extra(season)
     return templates.TemplateResponse("college/standings.html", _ctx(
         request, section="college", session_id=session_id,
-        standings=standings, conferences=conferences,
+        standings=standings, conferences=conferences, extra=extra,
+        human_teams=set(season.human_teams or []),
         season_name=getattr(season, "name", "Season"),
     ))
+
+
+def _game_ladders(season, game_data):
+    """The conference standings for each team in a game, for its Standings tab."""
+    api = _get_api()
+    teams = [game_data.get("away_team"), game_data.get("home_team")]
+    out, seen = [], set()
+    for team in teams:
+        conf = next((c for c, members in (season.conferences or {}).items() if team in members), None)
+        if not conf or conf in seen:
+            continue
+        seen.add(conf)
+        try:
+            rows = [api["serialize_team_record"](r) for r in season.get_conference_standings(conf)]
+        except Exception:
+            continue
+        out.append({"conf": conf, "rows": rows})
+    return out
+
+
+def _standings_extra(season):
+    """Home and away records, current streak, poll rank and colors per team,
+    for the conference standings tables."""
+    out = {}
+    games = sorted((g for g in _all_college_games(season)
+                    if g.completed and g.home_score is not None and g.away_score is not None),
+                   key=lambda g: g.week)
+    for g in games:
+        for side, mine, theirs in (("home", g.home_score, g.away_score), ("away", g.away_score, g.home_score)):
+            team = getattr(g, f"{side}_team")
+            e = out.setdefault(team, {"home": [0, 0, 0], "away": [0, 0, 0], "last": []})
+            res = 0 if mine > theirs else 1 if mine < theirs else 2
+            where = "away" if side == "away" and not g.neutral_site_location else "home"
+            e[where][res] += 1
+            e["last"].append("WLT"[res])
+    polls = season.weekly_polls or []
+    ranks = {r.team_name: r.rank for r in polls[-1].rankings if r.rank <= 25} if polls else {}
+    fmt = lambda r: f"{r[0]}-{r[1]}" + (f"-{r[2]}" if r[2] else "")
+    for team in season.teams:
+        e = out.setdefault(team, {"home": [0, 0, 0], "away": [0, 0, 0], "last": []})
+        streak = ""
+        if e["last"]:
+            k, n = e["last"][-1], 0
+            for x in reversed(e["last"]):
+                if x != k:
+                    break
+                n += 1
+            streak = f"{k}{n}"
+        e.update(home_rec=fmt(e["home"]), away_rec=fmt(e["away"]), streak=streak,
+                 rank=ranks.get(team), colors=_team_colors(team))
+    return out
 
 
 @router.get("/college/{session_id}/kenpom", response_class=HTMLResponse)
@@ -3169,6 +3286,10 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
         benchmarks=benchmarks, custom_book_report=_custom_book_report(fr),
         drive_plan_report=_drive_plan_report(fr), fw=width_report.game_report(fr),
         tape=_game_tape_parts(season, fr, game_data),
+        week_strip=_week_strip(season, week, game_idx),
+        team_colors={s_: (_team_colors(game_data.get(s_ + "_team", "")) or [])
+                     for s_ in ("home", "away")} if isinstance(game_data, dict) else {},
+        ladders=_game_ladders(season, game_data) if isinstance(game_data, dict) else [],
     ))
 
 
