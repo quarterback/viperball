@@ -71,3 +71,8 @@ The owner flagged copy the agents wrote that breaks the house style guide and th
 - three.js r180 (MIT) is kept in `stats_site/static/vendor/three/` like Phaser, and only loads on the title screen. Reduced motion gets a still frame; without WebGL the CSS night scene stays.
 - Main menu: Continue for the latest season, then Quick game, New college season, Dynasty, Pro, WVL, High school, International, Load a save and Options. The leagues list follows.
 - References used: the three.js scene and materials skills and the game UI skill from gamedev-skills/awesome-gamedev-agent-skills, and three-best-practices from emalorenzo/three-agent-skills. Read as references, not installed.
+
+## Share card and description (same day)
+- The share image (`/stats/pwa/social.png`, 1200 by 630) is now a capture of the 3D title screen with the wordmark and "Football from the future". The old drawn card stays as the fallback if the file is missing.
+- The meta description, Open Graph and Twitter descriptions now read: "Football from the future. Coach a college program, build a dynasty or run a pro league in Viperball, where every game is played out snap by snap."
+- The home page title is "Viperball: football from the future". The image alt text no longer uses a dash. Added `og:image:secure_url` and a canonical link. A page can set its own description with a `description` block.

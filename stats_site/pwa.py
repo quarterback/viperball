@@ -112,7 +112,11 @@ def icon(size: int):
 
 @router.get("/pwa/social.png", include_in_schema=False)
 def social_card():
-    return Response(render_png(1200, 630, True), media_type="image/png",
+    # The share card is a capture of the title screen. The drawn card is the
+    # fallback if the file is missing.
+    card = ASSETS / "social.png"
+    body = card.read_bytes() if card.is_file() else render_png(1200, 630, True)
+    return Response(body, media_type="image/png",
                     headers={"Cache-Control": "public, max-age=86400"})
 
 
