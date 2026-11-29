@@ -111,7 +111,11 @@ def init_db():
 # ═══════════════════════════════════════════════════════════════
 
 # Save types that should NOT generate history (high-volume, low-value)
-_NO_HISTORY_TYPES = frozenset({"box_score", "season_archive_meta"})
+# Live saves are rewritten after every sim and are several MB each, so a
+# history copy per write would fill the volume. The season autosave archive
+# ("college_<session>") is rewritten just as often and gets the same treatment.
+_NO_HISTORY_TYPES = frozenset({"box_score", "season_archive_meta",
+                               "college_live", "college_live_meta"})
 
 
 def save_blob(
@@ -128,7 +132,9 @@ def save_blob(
     try:
         # Snapshot the existing row into save_history before overwriting
         # (skip for high-volume types like box scores)
-        if save_type not in _NO_HISTORY_TYPES:
+        if save_type not in _NO_HISTORY_TYPES and not (
+                save_type == "season_archive" and save_key.startswith("college_")
+                and isinstance(data, dict) and data.get("auto")):
             conn.execute(
                 """
                 INSERT INTO save_history (user_id, save_type, save_key, label, data, saved_at, superseded_at)
@@ -1605,6 +1611,90 @@ def delete_box_scores_for_session(session_id: str, user_id: str = "default"):
         conn.close()
 
 
+def iter_box_scores(session_id: str, user_id: str = "default"):
+    """Yield (save_key, raw JSON text) for every stored box score of a session,
+    one row at a time so a whole season never sits in memory as text."""
+    conn = _connect()
+    try:
+        cur = conn.execute(
+            "SELECT save_key, data FROM saves WHERE user_id=? AND save_type=? AND save_key LIKE ?",
+            (user_id, _BOX_SCORE_TYPE, f"{session_id}__%"),
+        )
+        for row in cur:
+            yield row[0], row[1]
+    finally:
+        conn.close()
+
+
+def box_score_keys(session_id: str, user_id: str = "default") -> set:
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT save_key FROM saves WHERE user_id=? AND save_type=? AND save_key LIKE ?",
+            (user_id, _BOX_SCORE_TYPE, f"{session_id}__%"),
+        ).fetchall()
+        return {r[0] for r in rows}
+    finally:
+        conn.close()
+
+
+class BoxScoreReader:
+    """Read single box scores by key over one open connection."""
+
+    def __init__(self, user_id: str = "default"):
+        self.user_id = user_id
+        self.conn = _connect()
+
+    def get(self, save_key: str) -> Optional[dict]:
+        row = self.conn.execute(
+            "SELECT data FROM saves WHERE user_id=? AND save_type=? AND save_key=?",
+            (self.user_id, _BOX_SCORE_TYPE, save_key),
+        ).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def close(self):
+        self.conn.close()
+
+
+def put_box_score_rows(session_id: str, rows, user_id: str = "default"):
+    """Write raw box score JSON under a session. rows is an iterable of
+    (key suffix after the session id, e.g. "__w3__A_at_B", JSON text)."""
+    now = time.time()
+    conn = _connect()
+    try:
+        conn.executemany(
+            """
+            INSERT INTO saves (user_id, save_type, save_key, label, data, created_at, updated_at)
+            VALUES (?, ?, ?, '', ?, ?, ?)
+            ON CONFLICT(user_id, save_type, save_key)
+            DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at
+            """,
+            ((user_id, _BOX_SCORE_TYPE, session_id + suffix, data, now, now)
+             for suffix, data in rows),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def copy_box_scores(src_session_id: str, dst_session_id: str, user_id: str = "default"):
+    now = time.time()
+    conn = _connect()
+    try:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO saves (user_id, save_type, save_key, label, data, created_at, updated_at)
+            SELECT user_id, save_type, ? || substr(save_key, ?), label, data, ?, ?
+            FROM saves WHERE user_id=? AND save_type=? AND save_key LIKE ?
+            """,
+            (dst_session_id, len(src_session_id) + 1, now, now,
+             user_id, _BOX_SCORE_TYPE, f"{src_session_id}__%"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def prune_orphan_box_scores(active_session_ids, user_id: str = "default") -> int:
     """Delete box_score rows whose session_id isn't in active_session_ids.
 
@@ -1616,6 +1706,12 @@ def prune_orphan_box_scores(active_session_ids, user_id: str = "default") -> int
     active = set(active_session_ids)
     conn = _connect()
     try:
+        # A season with a live save is not abandoned: it reopens from the
+        # save and reads its box scores back from these rows.
+        active.update(r[0] for r in conn.execute(
+            "SELECT save_key FROM saves WHERE user_id=? AND save_type='college_live'",
+            (user_id,),
+        ).fetchall())
         rows = conn.execute(
             "SELECT save_key FROM saves WHERE user_id=? AND save_type=?",
             (user_id, _BOX_SCORE_TYPE),
