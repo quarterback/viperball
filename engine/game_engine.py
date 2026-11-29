@@ -250,7 +250,9 @@ V2_ENGINE_CONFIG = {
     "penalty_rate_scale": 1.0,
     # Share of the rush contest's pressure that ends in a sack (see the kick
     # pass rush check).  Pressure itself is unchanged.
-    "sack_rate_scale": 0.55,
+    "sack_rate_scale": 0.75,
+    # Candidate: resolve a defeated run front before positive yardage floors.
+    "run_penetration_enabled": True,
     "penalty_bad_weather_scale": 1.2,
     "penalty_heat_scale": 1.1,
 }
@@ -9674,7 +9676,7 @@ class ViperballEngine:
                 yards = max(1, cut)
 
         down = self.state.down
-        if down < 4:
+        if down < 4 or yards <= 0:
             return yards
 
         # Compute defensive quality from the unit on the field.
@@ -14551,6 +14553,17 @@ class ViperballEngine:
                 self.drain_player_energy(assist_tackler, "tackler")
 
         yards_gained = int(self._contest_run_yards(player, tackler, config, play_family=family))
+        if V2_ENGINE_CONFIG.get("run_penetration_enabled", True):
+            from .defensive_losses import penetration_probability, penetration_loss
+            off_skill = self._get_offensive_rating(player)
+            def_skill = self._get_defensive_rating(tackler)
+            # Reuse the actual called front and attacked channel. A correct
+            # option read already removed the read defender from this contest.
+            front = self._called_run_delta(family)
+            lane = width.get("value", 0) if width["side"] in ("left", "right") else width.get("box_value", 0)
+            chance = penetration_probability(off_skill, def_skill, front, lane or 0, family.value)
+            if random.random() < chance:
+                yards_gained = penetration_loss(random, off_skill, def_skill)
         yards_gained = self._slide_and_replace(player, tackler, yards_gained, family)
         if self._planned_choice("lane") and family.value == self._planned_choice("family"):
             # Existing Viper leverage is now available on either scripted edge.
@@ -14581,9 +14594,6 @@ class ViperballEngine:
         key_mod = self._apply_defensive_keying(player, team_side)
         if key_mod < 1.0:
             yards_gained = int(yards_gained * key_mod)
-
-        if yards_gained <= 0:
-            tackler.game_tfl += 1
 
         keeper_detail = ""
         sig_detail = ""
@@ -14692,6 +14702,8 @@ class ViperballEngine:
 
         # V2.9: Late-down defensive intensity clamp
         yards_gained = self._late_down_defensive_clamp(yards_gained)
+        if yards_gained < 0:
+            tackler.game_tfl += 1
         new_position = min(100, self.state.field_position + yards_gained)
 
         desc_parts = []
@@ -15712,8 +15724,9 @@ class ViperballEngine:
         # The contest decides pressure; sack_rate_scale decides how much of
         # it ends in a sack.  Unscaled, 12.5% of kick passes were sacks (about
         # twice the 6 to 7% of dropbacks in football) with pressure on 32%.
-        hurry_threshold = min(0.75, sack_base_rate * 2.5)
-        sack_base_rate *= V2_ENGINE_CONFIG.get("sack_rate_scale", 1.0)
+        from .defensive_losses import rush_finish_thresholds
+        sack_base_rate, hurry_threshold = rush_finish_thresholds(
+            sack_base_rate, V2_ENGINE_CONFIG.get("sack_rate_scale", 1.0))
         for committed in rush_plan["rushers"]:
             self.drain_player_energy(committed, "lineman")
             if (self._active_dc_call().get("package_id") == "predator_exhaustion_press"):
@@ -15748,13 +15761,16 @@ class ViperballEngine:
             self.drain_player_energy(kicker, "kick_pass")
             self.drain_player_energy(sacker, "tackler")
 
-            new_fp = max(1, self.state.field_position - sack_yards)
+            from .defensive_losses import sack_spot
+            start_fp = self.state.field_position
+            new_fp = sack_spot(start_fp, sack_yards)
             if new_fp <= 0:
                 self.change_possession()
-                self.state.field_position = 25
+                self.add_score(2)
+                self.change_possession()
+                self.state.field_position = V2_ENGINE_CONFIG.get("starting_yard_line", 20)
                 self.state.down = 1
                 self.state.yards_to_go = 20
-                self.add_score(2)
                 self.apply_stamina_drain(4)
                 stamina_s = self.state.home_stamina if self.state.possession == "home" else self.state.away_stamina
                 return Play(
@@ -15762,7 +15778,7 @@ class ViperballEngine:
                     time=self.state.time_remaining, possession=self.state.possession,
                     field_position=self.state.field_position, down=1, yards_to_go=20,
                     play_type="kick_pass", play_family=family.value, kick_pass_subfamily=subfamily.value,
-                    players_involved=[kicker_lbl], yards_gained=-sack_yards,
+                    players_involved=[kicker_lbl], yards_gained=-start_fp,
                     result=PlayResult.SAFETY.value,
                     description=f"{kicker_tag} SACKED by {player_tag(sacker)} for -{sack_yards} — SAFETY!",
                     fatigue=round(stamina_s, 1),
@@ -15792,7 +15808,7 @@ class ViperballEngine:
                 field_position=self.state.field_position,
                 down=self.state.down, yards_to_go=self.state.yards_to_go,
                 play_type="kick_pass", play_family=family.value, kick_pass_subfamily=subfamily.value,
-                players_involved=[kicker_lbl], yards_gained=-sack_yards,
+                players_involved=[kicker_lbl], yards_gained=-sack_loss,
                 result=sack_result.value,
                 description=sack_desc,
                 fatigue=round(stamina_s, 1),
