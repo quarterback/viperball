@@ -2057,11 +2057,46 @@ def college_standings(request: Request, session_id: str):
         conf_standings = season.get_conference_standings(conf_name)
         conferences[conf_name] = [api["serialize_team_record"](r) for r in conf_standings]
 
+    extra = _standings_extra(season)
     return templates.TemplateResponse("college/standings.html", _ctx(
         request, section="college", session_id=session_id,
-        standings=standings, conferences=conferences,
+        standings=standings, conferences=conferences, extra=extra,
+        human_teams=set(season.human_teams or []),
         season_name=getattr(season, "name", "Season"),
     ))
+
+
+def _standings_extra(season):
+    """Home and away records, current streak, poll rank and colors per team,
+    for the conference standings tables."""
+    out = {}
+    games = sorted((g for g in _all_college_games(season)
+                    if g.completed and g.home_score is not None and g.away_score is not None),
+                   key=lambda g: g.week)
+    for g in games:
+        for side, mine, theirs in (("home", g.home_score, g.away_score), ("away", g.away_score, g.home_score)):
+            team = getattr(g, f"{side}_team")
+            e = out.setdefault(team, {"home": [0, 0, 0], "away": [0, 0, 0], "last": []})
+            res = 0 if mine > theirs else 1 if mine < theirs else 2
+            where = "away" if side == "away" and not g.neutral_site_location else "home"
+            e[where][res] += 1
+            e["last"].append("WLT"[res])
+    polls = season.weekly_polls or []
+    ranks = {r.team_name: r.rank for r in polls[-1].rankings if r.rank <= 25} if polls else {}
+    fmt = lambda r: f"{r[0]}-{r[1]}" + (f"-{r[2]}" if r[2] else "")
+    for team in season.teams:
+        e = out.setdefault(team, {"home": [0, 0, 0], "away": [0, 0, 0], "last": []})
+        streak = ""
+        if e["last"]:
+            k, n = e["last"][-1], 0
+            for x in reversed(e["last"]):
+                if x != k:
+                    break
+                n += 1
+            streak = f"{k}{n}"
+        e.update(home_rec=fmt(e["home"]), away_rec=fmt(e["away"]), streak=streak,
+                 rank=ranks.get(team), colors=_team_colors(team))
+    return out
 
 
 @router.get("/college/{session_id}/kenpom", response_class=HTMLResponse)
