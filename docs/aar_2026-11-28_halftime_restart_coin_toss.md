@@ -54,7 +54,8 @@ choice are described in RULES.md and README.md, and the rules history gets a v2.
 
 ## Checks
 
-The full test suite was not run. These scripted checks were:
+The full test suite was run afterward, file by file, on this change and on main: 456 tests
+in 64 files pass on both, with no failures. These scripted checks were also run:
 
 | Check | Games | Result |
 |---|---:|---:|
