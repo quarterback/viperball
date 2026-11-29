@@ -3,7 +3,7 @@
 {% block head %}{% include "_league_style.html" %}
 <style>
 .bracket { display: flex; gap: 28px; overflow-x: auto; padding-bottom: 12px; }
-.bracket-round { min-width: 240px; flex: 1 0 240px; display: flex; flex-direction: column; gap: 12px; }
+.bracket-round { min-width: 240px; flex: 0 1 340px; display: flex; flex-direction: column; gap: 12px; }
 .bracket-round h2 { font-size: 19px; margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--fg-bright); }
 .matchup { background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .matchup-team { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 48px; }
@@ -55,7 +55,7 @@
 <div class="bracket">
   {% for round in bracket.rounds %}
   <section class="bracket-round" aria-labelledby="rd-{{ loop.index }}">
-    <h2 id="rd-{{ loop.index }}">{{ round.round_name }}</h2>
+    <h2 id="rd-{{ loop.index }}">{{ round.round_name|capitalize }}</h2>
     {% for m in round.matchups %}
     <div class="matchup">
       {% for side in ['home', 'away'] %}
