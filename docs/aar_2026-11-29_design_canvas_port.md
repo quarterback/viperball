@@ -132,3 +132,9 @@ The owner flagged copy the agents wrote that breaks the house style guide and th
 - Copy: no capitals or dashes in titles ("WVL career league", "Stat leaders", "World Cup stat leaders"), column heads in plain words where they fit, stage keys as words ("Group A", "Quarterfinals").
 - Left as is: `wvl/game.html`, `wvl/stats.html`, `wvl/team_stats.html`, `wvl/playoffs.html`, `wvl/economy.html`, `wvl/coaching.html` and `wvl/data.html` are not served by any route, so they were not changed. The high school tabs still link to the recruiting pages, which redirect to the dynasty list. Pro rosters have no faces in the data, so the roster has no face column.
 - Checked at 1440 and 390 wide on a dev server with a pro league through the playoffs, a WVL league, a full FIV cycle and a dynasty for high school: all 29 pages return 200, none scroll sideways and none log a script error. The Copy Box Score output was checked on a pro game.
+
+## After a sim: land on the scores (same day)
+- The owner said finishing a run of games dropped them on a plain page. When a sim job ends, the season page now goes to that week's scoreboard instead of reloading itself (`_job_landing` in router.py, `next` in job.json). After "Simulate remaining games" it opens the final week with a line saying which weeks were played and links to the standings and poll. Bowls and playoffs land on their own week's scores.
+- The season home shows the latest week as a grid of score cards (your games first, then ranked games) instead of one sentence and a button.
+- The stadium banner on the season home is no longer covered by the title panel; the title sits under it.
+- The banners are AI generated pixel art from the old PixelLab pool, and the lettering on their stands (for example "OLUMEN", "TERAS SPRITIE") is made up text from the image model, not real words.

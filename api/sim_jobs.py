@@ -46,6 +46,7 @@ class Job:
     finished_at: Optional[float] = None
     progress: str = ""
     error: Optional[str] = None
+    start_week: Optional[int] = None
 
     @property
     def running(self) -> bool:
@@ -61,6 +62,7 @@ class Job:
             "started_at": self.started_at,
             "finished_at": self.finished_at,
             "elapsed": round((self.finished_at or time.time()) - self.started_at),
+            "start_week": self.start_week,
         }
 
 
@@ -95,7 +97,7 @@ def start(session_id: str, what: str) -> Job:
         season = session.get("season")
         if season is not None:
             week = season.get_last_completed_week() + 1
-        job = Job(session_id, what, LABELS[what].format(week=week))
+        job = Job(session_id, what, LABELS[what].format(week=week), start_week=week)
         _jobs[session_id] = job
     _executor.submit(_run, job, session)
     return job
