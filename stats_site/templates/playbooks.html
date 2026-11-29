@@ -1,80 +1,100 @@
 {% extends "base.html" %}
-{% block title %}Playbooks — Viperball Stats{% endblock %}
+{% from "_career_kit.html" import kit_css, tool_nav %}
+{% block title %}Playbooks · Viperball Stats{% endblock %}
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>Playbooks
+  <a href="/stats/game-sim">Tools</a> / Playbooks
 </div></div>
 {% endblock %}
 
-{% block content %}
+{% block head %}
+{{ kit_css() }}
 <style>
-  .book-layout { display:grid; align-items:start; gap:24px; grid-template-columns:minmax(270px, .85fr) minmax(330px, 1.3fr) }
-  .book-library { display:flex; flex-wrap:wrap; gap:10px 20px; margin-bottom:24px }
-  .book-package { display:grid; grid-template-columns:auto 1fr auto; gap:8px; align-items:baseline; padding:8px 0; border-bottom:1px solid var(--border) }
-  .book-package button { justify-self:end }
-  .book-package-summary { grid-column:2 / -1; margin:0; color:var(--fg-dim); font-size:13px; line-height:1.4 }
+  .book-layout { display:grid; align-items:start; gap:40px; grid-template-columns:minmax(300px, .9fr) minmax(330px, 1.3fr) }
+  .book-library { display:flex; flex-wrap:wrap; gap:6px; }
+  .book-library a { display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border-radius:999px; border:1px solid var(--border); background:var(--bg-alt); color:var(--fg-mid); font-size:15px; text-decoration:none }
+  .book-library a:hover { color:var(--fg-bright); border-color:var(--fg-dim) }
+  .book-library a[aria-current] { background:var(--fg-bright); border-color:var(--fg-bright); color:var(--bg-alt); font-weight:600 }
+  .book-library a.book-new { border-style:dashed }
+  #book-form { display:flex; flex-direction:column; gap:22px }
+  #book-form input[type=text], #book-form select, .book-import select { width:100%; min-height:46px; padding:0 12px; border-radius:var(--btn-radius); border:1px solid var(--control-border); background:var(--bg-alt); color:var(--fg-bright); font:400 16px var(--font-ui) }
+  .book-form-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px }
+  .book-form .hint, .book-preview .hint, .book-import .hint { font-size:15px; color:var(--fg-dim); margin:4px 0 0 }
+  .book-fieldset { border:0; margin:0; padding:0; display:flex; flex-direction:column; gap:8px }
+  .book-fieldset legend { padding:0; margin-bottom:4px }
+  .book-package { display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); font-size:16px }
+  .book-package input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent) }
+  .book-package button { justify-self:end; min-height:36px; padding:0 12px; border-radius:var(--btn-radius); border:1px solid var(--control-border); background:var(--bg-alt); color:var(--fg-bright); font:600 14px var(--font-ui) !important; cursor:pointer }
+  .book-package button[aria-expanded="true"] { background:var(--fg-bright); color:var(--bg-alt); border-color:var(--fg-bright) }
+  .book-package-summary { grid-column:2 / -1; margin:0; color:var(--fg-dim); font-size:15px; line-height:1.45 }
+  .book-practice summary { cursor:pointer; font-size:16px; font-weight:600; color:var(--fg-mid); min-height:40px; display:flex; align-items:center }
+  .book-practice[open] summary { margin-bottom:10px }
+  .book-practice label { display:block; margin:8px 0 }
   #book-pairs label { display:block; margin:6px 0 }
-  #book-field { width:100%; aspect-ratio:2/1; background:#1b4438; overflow:hidden }
+  #book-practice-settings { border:0; margin:0; padding:0 }
+  .book-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+  #book-field { width:100%; aspect-ratio:2/1; background:#1b4438; overflow:hidden; border-radius:var(--card-radius) }
   #book-field svg { display:block; width:100%; height:100% }
-  .book-preview { min-width:0 }
-  .book-preview p { margin:8px 0 }
-  .book-key { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.85rem }
-  .book-key span::before { content:""; display:inline-block; width:.7em; height:.7em; margin-right:.4em; background:var(--mark); border:1px solid #39705d }
+  .book-preview { min-width:0; display:flex; flex-direction:column; gap:10px; position:sticky; top:16px }
+  .book-preview h2 { margin:0 }
+  .book-preview p { margin:0 }
+  #book-package-name { font-size:20px }
+  .book-key { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:14px; color:var(--fg-mid) }
+  .book-key span::before { content:""; display:inline-block; width:.8em; height:.8em; margin-right:.4em; border-radius:2px; background:var(--mark); border:1px solid #39705d; vertical-align:-1px }
   .book-error { color:var(--red); font-weight:600 }
-  .book-group { margin:18px 0 2px; font-size:13px; color:var(--fg-dim) }
-  @media(max-width:800px) { .book-layout { grid-template-columns:minmax(0, 1fr) } }
+  .book-group { margin:18px 0 2px; font-size:14px; font-weight:600; color:var(--fg-dim) }
+  .book-import summary { cursor:pointer; font-size:17px; font-weight:600; color:var(--fg-bright); min-height:44px; display:flex; align-items:center }
+  .book-import form { display:flex; flex-direction:column; gap:10px; max-width:720px; margin-top:8px }
+  .book-import textarea { width:100%; padding:10px 12px; border-radius:var(--btn-radius); border:1px solid var(--control-border); background:var(--bg-alt); color:var(--fg-bright); font:400 14px var(--font-num) }
+  @media(max-width:900px) { .book-layout { grid-template-columns:minmax(0, 1fr); gap:28px } .book-preview { position:static } }
 </style>
+{% endblock %}
+
+{% block content %}
 <div class="page-header">
   <h1>Playbooks</h1>
-  <div class="subtitle">Build an offense or defense from existing packages, then choose it when you set up a season or dynasty.</div>
-{% set tool = "playbooks" %}
-<div class="tabs">
-  <a href="/stats/game-sim">Game Sim</a>
-  <a href="/stats/compare">Compare Runs</a>
-  <a href="/stats/export">Export</a>
-  <a href="/stats/playbooks" class="active">Playbooks</a>
+  <p class="subtitle">Build an offense or defense from existing packages, then choose it when you set up a season or dynasty.</p>
 </div>
+<div class="vb-stack" style="margin:-12px 0 32px">
+  {{ tool_nav('playbooks') }}
+  <nav class="book-library" aria-label="Saved playbooks">
+    <a class="book-new" href="/stats/playbooks"{% if not book_id %} aria-current="page"{% endif %}>New playbook</a>
+    {% for saved in books %}
+      <a href="/stats/playbooks?edit={{ saved.id }}" {% if saved.id == book_id %}aria-current="page"{% endif %}>{{ saved.name }} · {{ saved.side }}</a>
+    {% endfor %}
+  </nav>
 </div>
-<nav class="book-library" aria-label="Saved playbooks">
-  <a href="/stats/playbooks">New playbook</a>
-  {% for saved in books %}
-    <a href="/stats/playbooks?edit={{ saved.id }}" {% if saved.id == book_id %}aria-current="page"{% endif %}>{{ saved.name }} · {{ saved.side }}</a>
-  {% endfor %}
-</nav>
 
 {% if error %}<p class="book-error" role="alert">{{ error }}</p>{% endif %}
 <div class="book-layout">
-  <form class="setup-form" id="book-form" method="post" action="/stats/playbooks">
+  <form class="book-form" id="book-form" method="post" action="/stats/playbooks">
     <input type="hidden" name="book_id" value="{{ book_id }}">
-    <div>
-      <label for="book-name">Book name</label>
+    <label class="vb-field" for="book-name">Book name
       <input type="text" id="book-name" name="name" maxlength="80" value="{{ book.get('name', '') }}" required>
-    </div>
-    <div class="row">
-      <div>
-        <label for="book-side">Side</label>
+    </label>
+    <div class="book-form-row">
+      <label class="vb-field" for="book-side">Side
         <select id="book-side" name="side"><option value="offense">Offense</option><option value="defense">Defense</option></select>
-      </div>
-      <div><label for="book-school">Base school</label><select id="book-school" name="school"></select></div>
+      </label>
+      <label class="vb-field" for="book-school">Base school<select id="book-school" name="school"></select></label>
     </div>
-    <div>
-      <strong>Packages</strong>
+    <div class="book-fieldset">
+      <strong class="vb-h4">Packages</strong>
       <p class="hint">Choose up to {{ max_packages }}. Select Preview to see what each package does.</p>
       <div id="book-packages"></div>
       <p id="book-count" class="hint" role="status"></p>
     </div>
-    <div>
-      <label for="book-preferred">Preferred package</label>
+    <label class="vb-field" for="book-preferred">Preferred package
       <select id="book-preferred" name="preferred"></select>
-      <div class="hint">Gets first choice when eligible and the coordinator opts to call a package.</div>
-    </div>
-    <details {% if book.get('practice_focus') or book.get('same_look_pairs') %}open{% endif %}>
+      <span class="hint">Gets first choice when eligible and the coordinator opts to call a package.</span>
+    </label>
+    <details class="book-practice" {% if book.get('practice_focus') or book.get('same_look_pairs') %}open{% endif %}>
       <summary>Practice and paired plays</summary>
       <label><input type="checkbox" id="book-practice-budget" name="practice_budget" value="1" {% if book.get('version', book_version) == book_version %}checked{% endif %}> Share practice time across packages</label>
       <p class="hint">Smaller books give each package more practice. Formation variants of a package share familiarity.</p>
       <fieldset id="book-practice-settings">
-        <label for="book-practice-focus">Practice focus</label>
-        <select id="book-practice-focus" name="practice_focus"></select>
+        <label class="vb-field" for="book-practice-focus">Practice focus
+        <select id="book-practice-focus" name="practice_focus"></select></label>
         <p class="hint">A focus gets twice the practice weight of another package. The total time stays the same.</p>
         <div id="book-pair-control" hidden>
           <strong>Pairs from the same formation</strong>
@@ -83,17 +103,16 @@
         </div>
       </fieldset>
     </details>
-    <div>
-      <button class="btn-run" type="submit" id="book-save">{% if book_id %}Save changes{% else %}Save playbook{% endif %}</button>
-      {% if book_id %}<a href="/stats/playbooks/{{ book_id }}/export">Download JSON</a>{% endif %}
+    <div class="book-actions">
+      <button class="vb-btn vb-btn-primary" type="submit" id="book-save">{% if book_id %}Save changes{% else %}Save playbook{% endif %}</button>
+      {% if book_id %}<a class="vb-btn" href="/stats/playbooks/{{ book_id }}/export">Download JSON</a>{% endif %}
     </div>
   </form>
 
   <section class="book-preview" aria-labelledby="book-preview-title">
     <h2 id="book-preview-title">Field preview</h2>
     <div id="book-variant-control" hidden>
-      <label for="book-variant">Play option</label>
-      <select id="book-variant"></select>
+      <label class="vb-field" for="book-variant">Play option<select id="book-variant" class="vb-input"></select></label>
     </div>
     <div id="book-field" role="img" aria-label="Illustrated formation and intended action"></div>
     <p id="book-field-key" class="book-key">
@@ -110,18 +129,18 @@
     <p id="book-package-scenario"></p>
     <p id="book-package-personnel"></p>
     <p id="book-package-tradeoff"></p>
-    <button class="btn-small" id="book-replay" type="button" disabled>Animate concept</button>
+    <div><button class="vb-btn vb-btn-sm" id="book-replay" type="button" disabled>Animate concept</button></div>
   </section>
 </div>
 
-<details style="margin-top:24px" {% if import_text %}open{% endif %}>
+<details class="book-import vb-card vb-card-tight" style="margin:48px 0 72px" {% if import_text %}open{% endif %}>
   <summary>Import a playbook</summary>
-  <form class="setup-form" method="post" action="/stats/playbooks/import">
-    <label for="book-import-file">Choose a playbook JSON file</label>
-    <input type="file" id="book-import-file" accept="application/json,.json">
-    <label for="book-import">Or paste playbook JSON</label>
-    <textarea id="book-import" name="playbook_json" rows="6" maxlength="8192" required>{{ import_text }}</textarea>
-    <button class="btn-small" type="submit">Review draft</button>
+  <form method="post" action="/stats/playbooks/import">
+    <label class="vb-field" for="book-import-file">Choose a playbook JSON file
+    <input type="file" id="book-import-file" accept="application/json,.json"></label>
+    <label class="vb-field" for="book-import">Or paste playbook JSON
+    <textarea id="book-import" name="playbook_json" rows="6" maxlength="8192" required>{{ import_text }}</textarea></label>
+    <div><button class="vb-btn vb-btn-sm vb-btn-ink" type="submit">Review draft</button></div>
   </form>
 </details>
 <noscript><p>Enable JavaScript to configure and preview packages.</p></noscript>

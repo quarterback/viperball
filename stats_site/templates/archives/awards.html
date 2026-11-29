@@ -1,82 +1,70 @@
 {% extends "base.html" %}
-{% block title %}Awards — {{ archive.label }} (Archived){% endblock %}
-
+{% from "_career_kit.html" import kit_css, archive_nav %}
+{% block title %}Awards, {{ archive.label }}, archived · Viperball Stats{% endblock %}
+{% block head %}{{ kit_css() }}{% endblock %}
 {% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/archives/">Archives</a><span class="sep">/</span><a href="/stats/archives/{{ archive_key }}/">{{ archive.label }}</a><span class="sep">/</span>Awards
-</div></div>
+<div class="breadcrumb"><div class="container wide"><a href="/stats/archives/">Archives</a> / <a href="/stats/archives/{{ archive_key }}/">{{ archive.label }}</a> / Awards</div></div>
 {% endblock %}
-
 {% block content %}
-<div class="page-header">
-  <h1>{{ archive.label }} &middot; Awards</h1>
-</div>
+<div class="page-header"><h1>{{ archive.label }}</h1></div>
+{{ archive_nav(archive_key, 'awards') }}
 
-<div class="tabs">
-  <a href="/stats/archives/{{ archive_key }}/">Overview</a>
-  <a href="/stats/archives/{{ archive_key }}/standings">Standings</a>
-  <a href="/stats/archives/{{ archive_key }}/schedule">Schedule</a>
-  <a href="/stats/archives/{{ archive_key }}/polls">Polls</a>
-  <a href="/stats/archives/{{ archive_key }}/playoffs">Playoffs</a>
-  <a href="/stats/archives/{{ archive_key }}/awards" class="active">Awards</a>
-</div>
-
+<div class="vb-page">
 {% if awards %}
-
-{% if awards.get('individual_awards') %}
-<h2>Individual Awards</h2>
-<table>
-  <thead>
-    <tr><th>Award</th><th>Player</th><th>Team</th><th>Position</th></tr>
-  </thead>
-  <tbody>
-  {% for a in awards.individual_awards %}
-  <tr>
-    <td><span class="stat-elite">{{ a.award_name }}</span></td>
-    <td>{{ a.player_name }}</td>
-    <td><a href="/stats/archives/{{ archive_key }}/team/{{ a.team_name }}">{{ a.team_name }}</a></td>
-    <td><span class="tag tag-pos">{{ a.position }}</span></td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+{% if awards.get('coach_of_year') %}
+<section class="vb-dark vb-stack" aria-labelledby="coy-h" style="max-width:640px">
+  <h2 id="coy-h" class="vb-label" style="margin:0">Coach of the year</h2>
+  <p class="vb-state" style="font-size:28px;margin:0">{{ awards.coach_of_year.coach_name if awards.coach_of_year is mapping else awards.coach_of_year }}</p>
+  {% if awards.coach_of_year is mapping and awards.coach_of_year.team_name %}<p class="vb-meta">{{ awards.coach_of_year.team_name }}</p>{% endif %}
+</section>
 {% endif %}
 
-{% if awards.get('all_conference') %}
-<h2>All-Conference Teams</h2>
-{% for conf_name, teams_data in awards.all_conference.items() %}
-<h3>{{ conf_name }}</h3>
-{% if teams_data is mapping %}
-  {% for team_label, players in teams_data.items() %}
-  <h3 style="color: var(--fg-dim);">{{ team_label }}</h3>
-  <table>
-    <thead><tr><th>Player</th><th>Team</th><th>Pos</th></tr></thead>
+{% if awards.get('individual_awards') %}
+<section class="ck-sec" aria-labelledby="ind-h">
+  <h2 id="ind-h">Individual awards</h2>
+  <div class="table-scroll"><table class="vb-table">
+    <thead><tr><th>Award</th><th>Player</th><th>Team</th><th>Position</th></tr></thead>
     <tbody>
-    {% for p in players %}
-    <tr>
-      <td>{{ p.player_name if p is mapping else p }}</td>
-      <td>{{ p.team_name if p is mapping else '' }}</td>
-      <td>{{ p.position if p is mapping else '' }}</td>
+    {% for a in awards.individual_awards %}
+    <tr class="vb-hover">
+      <td class="ck-gold">{{ a.award_name }}</td>
+      <td class="vb-name">{{ a.player_name }}</td>
+      <td><a href="/stats/archives/{{ archive_key }}/team/{{ a.team_name }}">{{ a.team_name }}</a></td>
+      <td><span class="ck-pos">{{ a.position }}</span></td>
     </tr>
     {% endfor %}
     </tbody>
-  </table>
-  {% endfor %}
-{% endif %}
-{% endfor %}
+  </table></div>
+</section>
 {% endif %}
 
-{% if awards.get('coach_of_year') %}
-<h2>Coach of the Year</h2>
-<p style="padding: 8px;">
-  <span class="stat-elite">{{ awards.coach_of_year.coach_name if awards.coach_of_year is mapping else awards.coach_of_year }}</span>
-  {% if awards.coach_of_year is mapping and awards.coach_of_year.team_name %}
-    &mdash; {{ awards.coach_of_year.team_name }}
+{% if awards.get('all_conference') %}
+<section class="ck-sec" aria-labelledby="allc-h">
+  <h2 id="allc-h">All conference teams</h2>
+  {% for conf_name, teams_data in awards.all_conference.items() %}
+  <h3 style="margin:16px 0 0">{{ conf_name }}</h3>
+  {% if teams_data is mapping %}
+  <div class="ck-two">
+    {% for team_label, players in teams_data.items() %}
+    <div>
+      <h4 style="margin:0 0 8px;color:var(--fg-mid)">{{ team_label }}</h4>
+      <div class="table-scroll"><table class="vb-table">
+        <thead><tr><th>Player</th><th>Team</th><th>Pos</th></tr></thead>
+        <tbody>
+        {% for p in players %}
+        <tr class="vb-hover"><td class="vb-name">{{ p.player_name if p is mapping else p }}</td><td>{{ p.team_name if p is mapping else '' }}</td><td>{% if p is mapping and p.position %}<span class="ck-pos">{{ p.position }}</span>{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+    {% endfor %}
+  </div>
   {% endif %}
-</p>
+  {% endfor %}
+</section>
 {% endif %}
-
 {% else %}
-<p class="empty">No awards data in this archive.</p>
+<p class="ck-note">No awards in this archive.</p>
 {% endif %}
+</div>
 {% endblock %}

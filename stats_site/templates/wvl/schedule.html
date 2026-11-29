@@ -1,28 +1,74 @@
 {% extends "base.html" %}
-{% block title %}WVL {{ status.year }} — Schedule — Viperball Stats{% endblock %}
+{% from "_league_macros.html" import game_card %}
+{% block title %}WVL {{ status.year }} schedule · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}{% endblock %}
 {% block breadcrumb %}{% endblock %}
 
 {% block content %}
-{% set active = 'schedule' %}
+<div class="vb-page">
+<div>
+{% set active = 'schedule' %}{% set page_title = 'Schedule' %}
 {% include "wvl/_header.html" with context %}
 
+{% if weeks %}
+<form class="lg-tools" role="search" onsubmit="return false">
+  <label class="vb-field"><span>Week</span>
+    <select id="sc-week">
+      <option value="all">Every week</option>
+      {% set cur = status.current_week or 0 %}
+      {% for wk in weeks %}<option value="{{ wk.week }}"{% if wk.week == ([cur, 1]|max) %} selected{% endif %}>Week {{ wk.week }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="vb-field"><span>Find a club</span>
+    <input type="search" id="sc-q" placeholder="Club name" autocomplete="off">
+  </label>
+</form>
+{% endif %}
+</div>
+
+{% if weeks %}
+<div class="vb-stack" style="gap:28px" id="sc-list">
 {% for wk in weeks %}
-<h2>Week {{ wk.week }} {% if wk.played %}<span class="tag tag-playoff">final</span>{% else %}<span class="tag">upcoming</span>{% endif %}</h2>
-<table>
-  <thead>
-    <tr><th>Away</th><th class="num">Score</th><th>Home</th><th class="num">Score</th></tr>
-  </thead>
-  <tbody>
+<section class="lg-sb" data-week="{{ wk.week }}" aria-labelledby="wk-{{ wk.week }}">
+  <h2 class="lg-sb-h" id="wk-{{ wk.week }}">Week {{ wk.week }} <span class="vb-meta">{% if wk.played %}Final{% else %}Not played yet{% endif %}</span></h2>
+  <ul class="lg-sb-grid">
   {% for g in wk.games %}
-  <tr>
-    <td><a href="/stats/wvl/{{ league_id }}/team/{{ g.away_key }}">{{ g.away_name }}</a></td>
-    <td class="num {% if g.away_score is defined and g.home_score is defined and g.away_score > g.home_score %}score-win{% else %}score-loss{% endif %}">{{ g.away_score if g.away_score is defined else '—' }}</td>
-    <td><a href="/stats/wvl/{{ league_id }}/team/{{ g.home_key }}">{{ g.home_name }}</a></td>
-    <td class="num {% if g.away_score is defined and g.home_score is defined and g.home_score > g.away_score %}score-win{% else %}score-loss{% endif %}">{{ g.home_score if g.home_score is defined else '—' }}</td>
-  </tr>
+  {{ game_card(g.away_name, '/stats/wvl/' ~ league_id ~ '/team/' ~ g.away_key, g.away_score if g.away_score is defined else none,
+               g.home_name, '/stats/wvl/' ~ league_id ~ '/team/' ~ g.home_key, g.home_score if g.home_score is defined else none,
+               wk.played and g.home_score is defined) }}
   {% endfor %}
-  </tbody>
-</table>
+  </ul>
+</section>
 {% endfor %}
-{% if not weeks %}<div class="empty">No schedule generated.</div>{% endif %}
+</div>
+<p class="vb-body" id="sc-none" hidden>No games match.</p>
+<script>
+(function () {
+  var sel = document.getElementById('sc-week'), q = document.getElementById('sc-q'), none = document.getElementById('sc-none');
+  var p = new URLSearchParams(location.search);
+  if (p.get('week')) sel.value = p.get('week');
+  if (p.get('q')) q.value = p.get('q');
+  function apply() {
+    var w = sel.value, t = q.value.trim().toLowerCase(), any = false;
+    document.querySelectorAll('#sc-list .lg-sb').forEach(function (s) {
+      var shown = 0;
+      s.querySelectorAll('.lg-card').forEach(function (c) { var k = !t || c.dataset.teams.indexOf(t) >= 0; c.hidden = !k; if (k) shown++; });
+      s.hidden = (w !== 'all' && s.dataset.week !== w) || !shown;
+      if (!s.hidden) any = true;
+    });
+    none.hidden = any;
+    var u = new URLSearchParams();
+    if (w !== 'all') u.set('week', w);
+    if (t) u.set('q', q.value.trim());
+    history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
+  }
+  sel.addEventListener('change', apply);
+  q.addEventListener('input', apply);
+  apply();
+})();
+</script>
+{% else %}
+<div class="empty">No schedule yet.</div>
+{% endif %}
+</div>
 {% endblock %}

@@ -1,101 +1,117 @@
 {% extends "base.html" %}
-{% block title %}Saves — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>Saves
-</div></div>
+{% from "_career_kit.html" import kit_css %}
+{% block title %}Saves · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.sv-open { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.sv-open p { margin: 0; flex: 1 1 100%; }
+.sv-open input[type=file] { font: 400 16px var(--font-ui); color: var(--fg); max-width: 100%; min-width: 0; }
+.sv-name summary { cursor: pointer; font-weight: 600; color: var(--fg-bright); padding: 4px 0; }
+.sv-edit { display: grid; gap: 8px; margin: 10px 0; max-width: 440px; }
+.sv-edit input[type=text] { min-height: 40px; padding: 0 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); }
+.sv-edit textarea { width: 100%; padding: 8px 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); }
+.sv-table { min-width: 1080px; }
+.sv-table .ck-row-actions a.vb-btn { min-height: 40px; padding: 0 14px; font-size: 15px; }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a> / Saves</div></div>
+{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>Saves</h1>
-  <div class="run-bar">
-    <a href="/stats/college/new"><button class="btn-run" type="button">{{ icon("ball") }}New season</button></a>
-    <a href="/stats/dynasty/new"><button type="button">{{ icon("crown") }}New dynasty</button></a>
+<div class="ck-head">
+  <div class="page-header">
+    <h1>Saves</h1>
+    <p class="subtitle">Every season, dynasty and league you have going, plus archives. Open one, copy it or tidy up.</p>
+  </div>
+  <div class="ck-actions">
+    <a class="vb-btn vb-btn-primary" href="/stats/college/new">New season</a>
+    <a class="vb-btn" href="/stats/dynasty/new">New dynasty</a>
   </div>
 </div>
 
-<form class="open-save" method="post" action="/stats/saves/open" enctype="multipart/form-data">
-  <label for="save-file">Open a save file</label>
-  <input id="save-file" type="file" name="file" accept=".viperball,.gz">
-  <button class="btn-small" type="submit">Open</button>
-</form>
-<style>
-.open-save { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 20px; }
-.open-save label { font-weight:600; }
-</style>
+<div class="vb-page">
+  <form class="vb-card vb-card-tight sv-open" method="post" action="/stats/saves/open" enctype="multipart/form-data">
+    <p class="vb-h5"><label for="save-file">Open a save file</label></p>
+    <input id="save-file" type="file" name="file" accept=".viperball,.gz">
+    <button class="vb-btn vb-btn-sm vb-btn-ink" type="submit">Open</button>
+  </form>
 
-{% if saves %}
-<div class="table-scroll">
-<table>
-  <thead><tr><th>Name</th><th>Mode</th><th>Teams</th><th>Progress</th><th class="num">Seed</th><th>Tags</th><th>Last simmed</th><th></th></tr></thead>
-  <tbody>
-  {% for sv in saves %}
-  <tr>
-    <td style="white-space:normal">
-      <details>
-        <summary style="cursor:pointer;font-weight:600">{{ sv.name }}</summary>
-        <form method="post" action="/stats/do" style="display:grid;gap:6px;margin:8px 0;max-width:420px">
-          <input type="hidden" name="_path" value="/api/saves/{{ sv.id }}">
-          <input type="hidden" name="_method" value="PATCH">
-          <input type="hidden" name="_back" value="/stats/saves">
-          <input type="hidden" name="_ok" value="Saved">
-          <input type="text" name="name" value="{{ sv.name }}" aria-label="Name">
-          <input type="text" name="tags:csv" value="{{ sv.tags|join(', ') }}" placeholder="Tags, separated by commas" aria-label="Tags">
-          <textarea name="notes" rows="2" placeholder="Notes" aria-label="Notes">{{ sv.notes }}</textarea>
-          <div><button class="btn-small" type="submit">Save</button></div>
-        </form>
-      </details>
-      {% if sv.notes %}<div style="color:var(--fg-dim);font-size:13px">{{ sv.notes }}</div>{% endif %}
-    </td>
-    <td>{{ sv.mode|capitalize }}</td>
-    <td>{{ sv.teams }}</td>
-    <td>{{ sv.progress }}</td>
-    <td class="num">{{ sv.seed if sv.seed is not none else '' }}</td>
-    <td>{% for t in sv.tags %}<span class="tag">{{ t }}</span> {% endfor %}</td>
-    <td>{{ sv.lastSimmedAt[:16]|replace('T', ' ') }}</td>
-    <td style="white-space:nowrap">
-      {% if sv.type == 'college_live' %}
-        <a href="/stats/{{ 'dynasty' if sv.mode == 'dynasty' else 'college' }}/{{ sv.key }}/">Open</a>
-        <a href="/stats/college/{{ sv.key }}/data/download">Download</a>
-      {% elif sv.type == 'season_archive' %}
-        <a href="/stats/archives/{{ sv.key }}/">Open</a>
-      {% elif sv.type == 'dynasty' %}
-        <form class="inline-form" method="post" action="/stats/do">
-          <input type="hidden" name="_pre" value="/sessions">
-          <input type="hidden" name="_path" value="/sessions/{session_id}/dynasty/load?save_key={{ sv.key|urlencode }}">
-          <input type="hidden" name="_next" value="/stats/dynasty/{session_id}/">
-          <input type="hidden" name="_back" value="/stats/saves">
-          <button class="btn-small" type="submit">Open</button>
-        </form>
-      {% elif sv.type == 'pro_league' %}
-        <a href="/stats/pro/">Open</a>
-      {% elif sv.type == 'wvl' %}
-        <a href="/stats/wvl/">Open</a>
-      {% else %}
-        <a href="/stats/college/">Open</a>
-      {% endif %}
-      <form class="inline-form" method="post" action="/stats/do">
-        <input type="hidden" name="_path" value="/api/saves/{{ sv.id }}/fork">
-        <input type="hidden" name="_back" value="/stats/saves">
-        <input type="hidden" name="_ok" value="Forked {{ sv.name }}">
-        <button class="btn-small" type="submit">Fork</button>
-      </form>
-      <form class="inline-form" method="post" action="/stats/do" onsubmit="return confirm('Delete {{ sv.name|e }}? This cannot be undone.')">
-        <input type="hidden" name="_path" value="/api/saves/{{ sv.id }}">
-        <input type="hidden" name="_method" value="DELETE">
-        <input type="hidden" name="_back" value="/stats/saves">
-        <input type="hidden" name="_ok" value="Deleted">
-        <button class="btn-small" type="submit">Delete</button>
-      </form>
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+  <section class="ck-sec" aria-labelledby="sv-h">
+    <h2 id="sv-h">Your saves</h2>
+    {% if saves %}
+    <p class="vb-meta">Open a save's name to rename it, tag it or add notes.</p>
+    <div class="table-scroll"><table class="vb-table sv-table">
+      <thead><tr><th>Name</th><th>Mode</th><th>Teams</th><th>Progress</th><th class="num">Seed</th><th>Tags</th><th>Last simmed</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {% for sv in saves %}
+      <tr class="vb-hover">
+        <td style="white-space:normal">
+          <details class="sv-name">
+            <summary>{{ sv.name }}</summary>
+            <form class="sv-edit" method="post" action="/stats/do">
+              <input type="hidden" name="_path" value="/api/saves/{{ sv.id }}">
+              <input type="hidden" name="_method" value="PATCH">
+              <input type="hidden" name="_back" value="/stats/saves">
+              <input type="hidden" name="_ok" value="Saved">
+              <input type="text" name="name" value="{{ sv.name }}" aria-label="Name">
+              <input type="text" name="tags:csv" value="{{ sv.tags|join(', ') }}" placeholder="Tags, separated by commas" aria-label="Tags">
+              <textarea name="notes" rows="2" placeholder="Notes" aria-label="Notes">{{ sv.notes }}</textarea>
+              <div><button class="vb-btn vb-btn-xs" type="submit">Save</button></div>
+            </form>
+          </details>
+          {% if sv.notes %}<span class="ck-sub">{{ sv.notes }}</span>{% endif %}
+        </td>
+        <td>{{ sv.mode|capitalize }}</td>
+        <td>{{ sv.teams }}</td>
+        <td>{{ sv.progress }}</td>
+        <td class="num">{{ sv.seed if sv.seed is not none else '' }}</td>
+        <td><span class="vb-chips">{% for t in sv.tags %}<span class="vb-chip">{{ t }}</span>{% endfor %}</span></td>
+        <td class="vb-num ck-dim">{{ sv.lastSimmedAt[:16]|replace('T', ' ') }}</td>
+        <td>
+          <div class="ck-row-actions">
+          {% if sv.type == 'college_live' %}
+            <a class="vb-btn vb-btn-ink" href="/stats/{{ 'dynasty' if sv.mode == 'dynasty' else 'college' }}/{{ sv.key }}/">Open</a>
+            <a class="vb-btn" href="/stats/college/{{ sv.key }}/data/download">Download</a>
+          {% elif sv.type == 'season_archive' %}
+            <a class="vb-btn vb-btn-ink" href="/stats/archives/{{ sv.key }}/">Open</a>
+          {% elif sv.type == 'dynasty' %}
+            <form class="inline-form" method="post" action="/stats/do">
+              <input type="hidden" name="_pre" value="/sessions">
+              <input type="hidden" name="_path" value="/sessions/{session_id}/dynasty/load?save_key={{ sv.key|urlencode }}">
+              <input type="hidden" name="_next" value="/stats/dynasty/{session_id}/">
+              <input type="hidden" name="_back" value="/stats/saves">
+              <button class="vb-btn vb-btn-xs vb-btn-ink" type="submit">Open</button>
+            </form>
+          {% elif sv.type == 'pro_league' %}
+            <a class="vb-btn vb-btn-ink" href="/stats/pro/">Open</a>
+          {% elif sv.type == 'wvl' %}
+            <a class="vb-btn vb-btn-ink" href="/stats/wvl/">Open</a>
+          {% else %}
+            <a class="vb-btn vb-btn-ink" href="/stats/college/">Open</a>
+          {% endif %}
+            <form class="inline-form" method="post" action="/stats/do">
+              <input type="hidden" name="_path" value="/api/saves/{{ sv.id }}/fork">
+              <input type="hidden" name="_back" value="/stats/saves">
+              <input type="hidden" name="_ok" value="Forked {{ sv.name }}">
+              <button class="vb-btn vb-btn-xs" type="submit">Fork</button>
+            </form>
+            <form class="inline-form" method="post" action="/stats/do" onsubmit="return confirm('Delete {{ sv.name|e }}? This cannot be undone.')">
+              <input type="hidden" name="_path" value="/api/saves/{{ sv.id }}">
+              <input type="hidden" name="_method" value="DELETE">
+              <input type="hidden" name="_back" value="/stats/saves">
+              <input type="hidden" name="_ok" value="Deleted">
+              <button class="vb-btn vb-btn-xs" type="submit">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="ck-note">No saves yet. Start a season or a dynasty.</p>
+    {% endif %}
+  </section>
 </div>
-{% else %}
-<p style="color:var(--fg-dim)">No saves yet. Start a season or a dynasty.</p>
-{% endif %}
 {% endblock %}

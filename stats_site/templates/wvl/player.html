@@ -1,5 +1,9 @@
 {% extends "base.html" %}
-{% block title %}{{ p.name }} — WVL — Viperball Stats{% endblock %}
+{% from "_league_macros.html" import meter %}
+{% block title %}{{ p.name }} · WVL · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}
+<style>.wv-kicker { font-size: 16px; font-weight: 600; color: var(--fg-mid); margin: 0 0 6px; }</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -10,67 +14,60 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
+<div class="vb-page">
+<div class="page-header lg-ph">
+  <p class="wv-kicker">{{ p.club }} · {% if p.status == 'retired' %}Retired{% else %}Active{% endif %}</p>
   <h1>{{ p.name }}</h1>
-  <div class="subtitle">
-    {{ p.position }} &middot; {{ p.archetype }} &middot; {{ p.nationality }}
-    &middot; OVR {{ p.ratings.overall }}
-    {% if p.age is not none %}&middot; Age {{ p.age }}{% endif %}
-    &middot; {% if p.status == 'retired' %}<span class="fg-dim">retired</span>{% else %}<span class="stat-good">active</span>{% endif %}
-    &middot; {{ p.club }}
-  </div>
+  <p class="subtitle">{{ p.position }}{% if p.archetype %}, {{ (p.archetype|replace('_zb', ' zeroback')|replace('_', ' '))|lower }}{% endif %} · {{ p.nationality }}{% if p.age is not none %} · Age {{ p.age }}{% endif %}</p>
 </div>
 
-<div class="grid-4">
-  <div class="metric"><div class="label">Career Yards</div><div class="value accent">{{ p.career_yards }}</div></div>
-  <div class="metric"><div class="label">Career TD</div><div class="value">{{ p.career_touchdowns }}</div></div>
-  <div class="metric"><div class="label">Career Games</div><div class="value">{{ p.career_games }}</div></div>
-  <div class="metric"><div class="label">Seasons</div><div class="value">{{ p.career_seasons|length }}</div></div>
-</div>
+<dl class="lg-tiles">
+  <div><dt>Overall</dt><dd>{{ p.ratings.overall }}</dd></div>
+  <div><dt>Career yards</dt><dd class="accent">{{ p.career_yards|stat }}</dd></div>
+  <div><dt>Career touchdowns</dt><dd>{{ p.career_touchdowns }}</dd></div>
+  <div><dt>Career games</dt><dd>{{ p.career_games }}</dd></div>
+  <div><dt>Seasons</dt><dd>{{ p.career_seasons|length }}</dd></div>
+</dl>
 
-<h2>Season by Season</h2>
-<table>
-  <thead>
+<section aria-labelledby="ss-h">
+  <h2 id="ss-h">Season by season</h2>
+  <div class="table-scroll">
+  <table class="lg-table">
+    <thead>
+      <tr>
+        <th class="num">Year</th><th>League</th><th>Team</th><th class="num">Games</th><th class="num">Yards</th>
+        <th class="num">Rush yards</th><th class="num">Lateral yards</th><th class="num">Kick pass yards</th><th class="num">TD</th><th class="num">Tackles</th><th class="num">Fumbles</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for s in p.career_seasons %}
     <tr>
-      <th class="num">Year</th>
-      <th>League</th>
-      <th>Team</th>
-      <th class="num">G</th>
-      <th class="num">Yards</th>
-      <th class="num">Rush</th>
-      <th class="num">Lat</th>
-      <th class="num">KP</th>
-      <th class="num">TD</th>
-      <th class="num">TKL</th>
-      <th class="num">FUM</th>
+      <td class="num">{{ s.year }}</td>
+      <td><span class="vb-chip">{{ s.league }}</span></td>
+      <td>{{ s.team }}</td>
+      <td class="num">{{ s.games }}</td>
+      <td class="num">{{ s.yards|stat }}</td>
+      <td class="num">{{ s.rushing_yards|stat }}</td>
+      <td class="num">{{ s.lateral_yards|stat }}</td>
+      <td class="num">{{ s.kick_pass_yards|stat }}</td>
+      <td class="num">{{ s.touchdowns }}</td>
+      <td class="num">{{ s.tackles }}</td>
+      <td class="num">{{ s.fumbles }}</td>
     </tr>
-  </thead>
-  <tbody>
-  {% for s in p.career_seasons %}
-  <tr>
-    <td class="num">{{ s.year }}</td>
-    <td><span class="tag {% if s.league == 'WVL' %}tag-rivalry{% else %}tag-conf{% endif %}">{{ s.league }}</span></td>
-    <td>{{ s.team }}</td>
-    <td class="num">{{ s.games }}</td>
-    <td class="num stat-elite">{{ s.yards }}</td>
-    <td class="num">{{ s.rushing_yards }}</td>
-    <td class="num">{{ s.lateral_yards }}</td>
-    <td class="num">{{ s.kick_pass_yards }}</td>
-    <td class="num">{{ s.touchdowns }}</td>
-    <td class="num">{{ s.tackles }}</td>
-    <td class="num">{{ s.fumbles }}</td>
-  </tr>
-  {% endfor %}
-  {% if not p.career_seasons %}<tr><td colspan="11" class="empty">No seasons recorded yet.</td></tr>{% endif %}
-  </tbody>
-</table>
+    {% endfor %}
+    {% if not p.career_seasons %}<tr><td colspan="11" class="lg-dim">No seasons yet.</td></tr>{% endif %}
+    </tbody>
+  </table>
+  </div>
+</section>
 
-<h2>Ratings</h2>
-<div class="grid-4">
-  {% for k, v in p.ratings.items() %}
-  {% if k != 'overall' %}
-  <div class="metric"><div class="label">{{ k|replace('_',' ') }}</div><div class="value">{{ v }}</div></div>
-  {% endif %}
-  {% endfor %}
+<section aria-labelledby="rt-h">
+  <h2 id="rt-h">Ratings</h2>
+  <div class="lg-attrs">
+    {% for k, v in p.ratings.items() %}{% if k != 'overall' %}
+    <div class="lg-attr"><span>{{ k|replace('_', ' ')|capitalize }}</span>{{ meter(v) }}</div>
+    {% endif %}{% endfor %}
+  </div>
+</section>
 </div>
 {% endblock %}

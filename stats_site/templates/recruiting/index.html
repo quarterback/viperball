@@ -1,111 +1,92 @@
 {% extends "base.html" %}
-{% block title %}Recruiting — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>Recruiting
-</div></div>
+{% from "_career_kit.html" import kit_css, recruiting_nav, stars %}
+{% block title %}Recruiting · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.rc-grades { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.rc-grade { display: flex; flex-direction: column; gap: 6px; }
+.rc-grade p { margin: 0; }
+.rc-grade .vb-state { font-size: 32px; }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a> / Recruiting</div></div>
+{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1>Recruiting hub</h1>
+  <h1>Recruiting</h1>
+  <p class="subtitle">High school prospects, signing day, draft classes and the road to the pros.</p>
 </div>
+{{ recruiting_nav('overview') }}
 
-<div class="tabs">
-  <a href="/stats/recruiting/" class="active">Overview</a>
-  <a href="/stats/recruiting/hs-rankings">HS Rankings</a>
-  <a href="/stats/recruiting/draft-classes">Draft Classes</a>
-  <a href="/stats/recruiting/pro-pipeline">Pro Pipeline</a>
-  <a href="/stats/recruiting/signing-tracker">Signing Tracker</a>
-  <a href="/stats/recruiting/commissioner" style="color:#cc7700;">Commissioner</a>
-</div>
-
-{# ── Pipeline Summary ── #}
-{% if pipeline_summary %}
-<h2>High School Pipeline Overview</h2>
-<div class="grid-4">
-  {% for grade, stats in pipeline_summary.items() %}
-  <div class="metric-card">
-    <div class="metric-label">{{ grade }} Grade</div>
-    <div class="metric-value">{{ stats.count }} prospects</div>
-    <div class="metric-detail">
-      {% if stats.count > 0 %}
-      {{ stats.five_star }} &#9733;&#9733;&#9733;&#9733;&#9733; &middot;
-      {{ stats.four_star }} &#9733;&#9733;&#9733;&#9733; &middot;
-      {{ stats.alpha_count }} alpha &middot;
-      {{ stats.sleeper_count }} sleeper
-      {% endif %}
+<div class="vb-page">
+  <section class="ck-sec" aria-labelledby="pipe-h">
+    <h2 id="pipe-h">High school pipeline</h2>
+    {% if pipeline_summary %}
+    <div class="rc-grades">
+      {% for grade, s in pipeline_summary.items() %}
+      <a class="ck-card rc-grade" href="/stats/recruiting/hs-rankings?grade={{ grade }}">
+        <span class="vb-label">{{ grade }} grade</span>
+        <span class="vb-state">{{ s.count }}<span class="vb-meta" style="display:inline;font-family:var(--font-ui)"> prospects</span></span>
+        {% if s.count > 0 %}
+        <span class="vb-meta">{{ s.five_star }} five star, {{ s.four_star }} four star, {{ s.alpha_count }} alpha, {{ s.sleeper_count }} sleeper</span>
+        {% endif %}
+      </a>
+      {% endfor %}
     </div>
-  </div>
-  {% endfor %}
+    {% else %}
+    <p class="ck-note">No recruiting pipeline yet. Start a season or a dynasty to build the high school classes.</p>
+    {% endif %}
+  </section>
+
+  {% if top_prospects %}
+  <section class="ck-sec" aria-labelledby="top-h">
+    <header>
+      <h2 id="top-h">National top 25, senior class</h2>
+      <a href="/stats/recruiting/hs-rankings?grade=12th">Full 12th grade rankings</a>
+    </header>
+    <div class="table-scroll"><table class="vb-table">
+      <thead>
+        <tr><th class="num">Rank</th><th>Name</th><th>Pos</th><th>Stars</th><th>Hometown</th><th>Status or top schools</th><th class="num">Offers</th><th class="num">GPA</th><th class="num" title="Test score">VAT</th></tr>
+      </thead>
+      <tbody>
+      {% for p in top_prospects %}
+      <tr class="vb-hover">
+        <td class="num">{{ loop.index }}</td>
+        <td><a class="vb-name{% if p.is_alpha %} ck-gold{% endif %}" href="/stats/recruiting/recruit/{{ p.recruit_id }}">{{ p.name }}</a><span class="ck-sub">{{ p.high_school }}</span></td>
+        <td><span class="ck-pos">{{ p.position }}</span></td>
+        <td>{{ stars(p.scouted_stars) }}</td>
+        <td>{{ p.hometown }}</td>
+        <td>{% if p.committed_to %}<span class="ck-ok">{{ p.committed_to }}</span>{% elif p.top_schools %}<span class="ck-dim">{{ p.top_schools | join(", ") }}</span>{% else %}<span class="ck-dim">&ndash;</span>{% endif %}</td>
+        <td class="num">{{ p.num_offers }}</td>
+        <td class="num {% if p.gpa >= 3.5 %}stat-good{% elif p.gpa < 2.5 %}stat-bad{% endif %}">{{ "%.2f"|format(p.gpa) if p.gpa else "&ndash;"|safe }}</td>
+        <td class="num {% if p.sat_score >= 1300 %}stat-good{% elif p.sat_score < 900 %}stat-bad{% endif %}">{{ p.sat_score if p.sat_score else "&ndash;"|safe }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="vb-meta">Gold names are alpha prospects.</p>
+  </section>
+  {% endif %}
+
+  {% if draft_sessions %}
+  <section class="ck-sec" aria-labelledby="draft-h">
+    <h2 id="draft-h">Draft classes</h2>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th>Session</th><th>Dynasty</th><th class="num">Teams</th><th><span class="sr-only">Link</span></th></tr></thead>
+      <tbody>
+      {% for ds in draft_sessions %}
+      <tr class="vb-hover">
+        <td class="ck-dim">{{ ds.session_id }}</td>
+        <td class="vb-name">{{ ds.dynasty_name }}</td>
+        <td class="num">{{ ds.team_count }}</td>
+        <td><a href="/stats/recruiting/draft-classes/{{ ds.session_id }}">View classes</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
 </div>
-{% else %}
-<div class="notice">No recruiting pipeline active. Start a season or dynasty to generate the HS pipeline.</div>
-{% endif %}
-
-{# ── Top 25 Senior Class ── #}
-{% if top_prospects %}
-<h2>National Top 25 &mdash; Senior Class (12th Grade)</h2>
-<table>
-  <thead>
-    <tr>
-      <th class="num">#</th><th>Name</th><th>Pos</th>
-      <th class="num">Stars</th>
-      <th>Hometown</th>
-      <th>Status / Top Schools</th>
-      <th class="num">Offers</th>
-      <th class="num">GPA</th>
-      <th class="num">VAT</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for p in top_prospects %}
-  <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td {% if p.is_alpha %}style="color:var(--yellow);font-weight:bold"{% endif %}><a href="/stats/recruiting/recruit/{{ p.recruit_id }}">{{ p.name }}</a>
-      <div style="font-size:10px;color:var(--fg-dim);">{{ p.high_school }}</div>
-    </td>
-    <td><span class="tag tag-pos" style="font-size:10px;padding:1px 5px;">{{ p.position }}</span></td>
-    <td class="num {% if p.scouted_stars >= 5 %}stat-elite{% elif p.scouted_stars >= 4 %}stat-good{% endif %}" style="white-space:nowrap;">
-      {{ ("&#9733;" * p.scouted_stars)|safe }}{{ ("&#9734;" * (5 - p.scouted_stars))|safe }}
-    </td>
-    <td style="font-size:11px;">{{ p.hometown }}</td>
-    <td style="font-size:11px;">
-      {% if p.committed_to %}
-        <span style="color:var(--green);font-weight:bold;">{{ p.committed_to }}</span>
-      {% elif p.top_schools %}
-        <span style="color:var(--fg-dim);">{{ p.top_schools | join(", ") }}</span>
-      {% else %}
-        <span style="color:var(--fg-dim);">&mdash;</span>
-      {% endif %}
-    </td>
-    <td class="num">{{ p.num_offers }}</td>
-    <td class="num {% if p.gpa >= 3.5 %}stat-good{% elif p.gpa < 2.5 %}stat-bad{% endif %}">{{ "%.2f"|format(p.gpa) if p.gpa else "—" }}</td>
-    <td class="num {% if p.sat_score >= 1300 %}stat-good{% elif p.sat_score < 900 %}stat-bad{% endif %}">{{ p.sat_score if p.sat_score else "—" }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
-{# ── Draft Class Sessions ── #}
-{% if draft_sessions %}
-<h2>Available Draft Classes</h2>
-<table>
-  <thead>
-    <tr><th>Session</th><th>Dynasty</th><th class="num">Teams</th><th>Actions</th></tr>
-  </thead>
-  <tbody>
-  {% for ds in draft_sessions %}
-  <tr>
-    <td>{{ ds.session_id }}</td>
-    <td>{{ ds.dynasty_name }}</td>
-    <td class="num">{{ ds.team_count }}</td>
-    <td><a href="/stats/recruiting/draft-classes/{{ ds.session_id }}">View Classes</a></td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
 {% endblock %}

@@ -1,72 +1,75 @@
 {% extends "base.html" %}
-{% block title %}Team Stats — FIV — Viperball Stats{% endblock %}
+{% block title %}Team stats · International · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}
+<style>
+.its-tier { display: inline-block; font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: 6px; background: var(--chip); color: var(--fg-mid); }
+.its-tier.elite { background: #fff4ec; color: #7a2900; }
+.its-tier.strong { color: var(--green); }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/international/">International</a><span class="sep">/</span>Team Stats
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/international/">International</a><span class="sep">/</span>Team stats
 </div></div>
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>FIV — TEAM STATS</h1>
-  <div class="subtitle">All international matches</div>
+<div class="vb-page">
+<div class="page-header lg-ph">
+  <h1>Team stats</h1>
+  <p class="subtitle">Every international game in this cycle.</p>
 </div>
 
-<div class="tabs">
-  <a href="/stats/international/">Overview</a>
-  <a href="/stats/international/rankings">Rankings</a>
-  <a href="/stats/international/team-stats" class="active">Team Stats</a>
-  <a href="/stats/international/worldcup">World Cup</a>
-</div>
+<div>
+{% set active = 'team-stats' %}{% include "international/_tabs.html" %}
 
 {# Sort selector #}
-<div style="margin-bottom:16px; font-size:11px;">
-  <strong>Sort by:</strong>
+<div class="lg-sorts">
+  <strong>Sort by</strong>
   {% for label, key in [
-    ('Total Yards', 'total_yards'), ('Avg Yards', 'avg_yards'),
-    ('TDs', 'touchdowns'), ('Rushing', 'rushing_yards'), ('Kick-Pass', 'kp_yards'),
+    ('Total yards', 'total_yards'), ('Avg yards', 'avg_yards'),
+    ('TDs', 'touchdowns'), ('Rushing', 'rushing_yards'), ('Kick passing', 'kp_yards'),
     ('Laterals', 'lateral_yards'), ('EPA', 'epa'), ('EPA/G', 'avg_epa'),
-    ('Rating', 'avg_team_rating'), ('Viper Eff', 'avg_viper_eff'),
-    ('Delta Yds', 'delta_yards'), ('Fumbles', 'fumbles'),
+    ('Rating', 'avg_team_rating'), ('Viper efficiency', 'avg_viper_eff'),
+    ('Delta yards', 'delta_yards'), ('Fumbles', 'fumbles'),
   ] %}
-  {% if not loop.first %}&middot; {% endif %}
-  <a href="/stats/international/team-stats?sort={{ key }}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>
+    <a href="/stats/international/team-stats?sort={{ key }}" {% if sort == key %}class="on"{% endif %}>{{ label }}</a>
   {% endfor %}
 </div>
 
 {% if teams %}
-<div style="overflow-x:auto;">
-<table>
+<div class="table-scroll">
+<table class="lg-table lg-norank">
   <thead>
     <tr>
       <th class="num">#</th>
       <th>Nation</th>
       <th>Tier</th>
-      <th>Conf</th>
+      <th>Confederation</th>
       <th class="num">GP</th>
-      <th class="num">YDS</th>
+      <th class="num">Yds</th>
       <th class="num">Y/G</th>
       <th class="num">TD</th>
-      <th class="num">RUSH</th>
+      <th class="num">Rush</th>
       <th class="num">KP</th>
-      <th class="num">LAT</th>
+      <th class="num">Lat</th>
       {% set bm = benchmarks if benchmarks is defined else {} %}
       <th class="num stat-tip" data-tip="Expected Points Added.{{ ' Median: ' ~ bm.epa.med ~ ', top 25%: ' ~ bm.epa.p75 if bm.epa else '' }}">EPA</th>
       <th class="num stat-tip" data-tip="EPA per game.{{ ' Median: ' ~ bm.avg_epa.med if bm.avg_epa else '' }}">E/G</th>
       <th class="num stat-tip" data-tip="Team Rating 0-100.{{ ' Median: ' ~ bm.avg_team_rating.med if bm.avg_team_rating else '' }}">RTG</th>
       <th class="num stat-tip" data-tip="Viper Efficiency.{{ ' Median: ' ~ bm.avg_viper_eff.med if bm.avg_viper_eff else '' }}">VE</th>
       <th class="num">&Delta;Y</th>
-      <th class="num">FUM</th>
+      <th class="num">Fum</th>
     </tr>
   </thead>
   <tbody>
   {% for t in teams %}
   <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td><a href="/stats/international/team/{{ t.code }}">{{ t.name }}</a> <span style="color:var(--fg-dim);font-size:10px">{{ t.code }}</span></td>
-    <td>{% if t.tier %}<span class="tag" style="{% if t.tier == 'elite' %}border-color:var(--yellow);color:var(--yellow){% elif t.tier == 'strong' %}border-color:var(--green);color:var(--green){% endif %}">{{ t.tier | title }}</span>{% endif %}</td>
-    <td style="font-size:10px;">{{ t.confederation[:8] if t.confederation else '—' }}</td>
+    <td class="num lg-dim">{{ loop.index }}</td>
+    <td><a class="vb-name" href="/stats/international/team/{{ t.code }}">{{ t.name }}</a> <span class="vb-meta">{{ t.code }}</span></td>
+    <td>{% if t.tier %}<span class="its-tier {{ t.tier }}">{{ t.tier | capitalize }}</span>{% endif %}</td>
+    <td>{{ t.confederation|upper if t.confederation else '' }}</td>
     <td class="num">{{ t.games }}</td>
     <td class="num {% if sort == 'total_yards' %}stat-good{% endif %}">{{ t.total_yards }}</td>
     <td class="num {% if sort == 'avg_yards' %}stat-good{% endif %}">{{ t.avg_yards }}</td>
@@ -86,7 +89,17 @@
 </table>
 </div>
 {% else %}
-<p class="empty">No team stats available yet. Complete some FIV matches first.</p>
+{% if no_cycle %}
+<section class="vb-card lg-empty">
+  <h2 class="vb-h3">No cycle yet</h2>
+  <p class="vb-body">Team stats fill in once international games are played.</p>
+  <p><a class="vb-btn vb-btn-primary" href="/stats/international/">Start a cycle</a></p>
+</section>
+{% else %}
+<p class="empty">No international games played yet.</p>
+{% endif %}
 {% endif %}
 
+</div>
+</div>
 {% endblock %}

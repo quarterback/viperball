@@ -5,7 +5,7 @@
 {% macro kit_css() %}
 <style>
 /* Text for screen readers only */
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sr-only { position: absolute; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Page head with actions to the right of the title */
 .ck-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 28px; margin-bottom: 28px; }
 .ck-head .page-header { margin-bottom: 0; flex: 1 1 520px; min-width: 0; }
@@ -55,8 +55,8 @@ a.ck-card strong { font-size: 20px; color: var(--fg-bright); line-height: 1.3; }
 a.ck-card span { font-size: 16px; color: var(--fg-mid); }
 /* Numbered steps (offseason, my team) */
 .ck-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.ck-steps li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 8px; border-radius: 999px; background: var(--bg-alt); border: 1px solid var(--border); color: var(--fg-mid); font-size: 15px; font-weight: 500; }
-.ck-steps li b { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--chip); color: var(--fg-dim); font: 400 14px var(--font-pixel); }
+.ck-steps li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--bg-alt); border: 1px solid var(--border); color: var(--fg-mid); font-size: 15px; font-weight: 500; }
+.ck-steps li b { margin-left: -8px;  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--chip); color: var(--fg-dim); font: 400 14px var(--font-pixel); }
 .ck-steps li.on { background: var(--fg-bright); border-color: var(--fg-bright); color: var(--bg-alt); font-weight: 600; }
 .ck-steps li.on b { background: var(--bar-brand); color: #16181d; }
 .ck-steps li.done b { background: var(--green); color: #fff; }
@@ -123,9 +123,9 @@ a.ck-card span { font-size: 16px; color: var(--fg-mid); }
 
 {% macro my_team_nav(current) %}
 <ol class="ck-steps" aria-label="My team">
-  {% for key, href, label, n in [('dashboard', '/stats/my-team/', 'Team', '0'), ('retention', '/stats/my-team/retention', 'Retention', '1'), ('portal', '/stats/my-team/portal', 'Transfer portal', '2'), ('finalize', '/stats/my-team/finalize', 'Finalize and play', '3')] %}
-  <li{% if key == current %} class="on" aria-current="step"{% endif %}><a href="{{ href }}"><b>{{ n }}</b>{{ label }}</a></li>
+  {% for key, href, label, n in [('dashboard', '/stats/my-team/', 'Team home', ''), ('retention', '/stats/my-team/retention', 'Retention', '1'), ('portal', '/stats/my-team/portal', 'Transfer portal', '2'), ('finalize', '/stats/my-team/finalize', 'Finalize and play', '3')] %}
+  <li{% if key == current %} class="on" aria-current="step"{% endif %}><a href="{{ href }}">{% if n %}<b>{{ n }}</b>{% endif %}{{ label }}</a></li>
   {% endfor %}
-  <li><a href="/stats/playbooks"><b>+</b>Playbooks</a></li>
+  <li><a href="/stats/playbooks">Playbooks</a></li>
 </ol>
 {% endmacro %}

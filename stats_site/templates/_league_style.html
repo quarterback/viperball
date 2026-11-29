@@ -18,9 +18,10 @@
 .lg-form .vb-field { flex: 1 1 220px; max-width: 360px; }
 .lg-champ { color: var(--accent); font-weight: 700; }
 .page-header.lg-ph { margin-bottom: 0; }
+.lg-ph + .tabs, .lg-ph + .tabs-wrapper { margin-top: 28px; }
 
 /* Stat tiles: big pixel numbers over a plain label, as on the college team page */
-.lg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px 28px; margin: 0; }
+.lg-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 24px; margin: 0; }
 .lg-tiles > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .lg-tiles dt { font-size: 15px; color: var(--fg-dim); }
 .lg-tiles dd { order: -1; margin: 0; font-family: var(--font-pixel); font-size: 30px; line-height: 1.05; color: var(--fg-bright); overflow-wrap: anywhere; }
@@ -44,6 +45,7 @@
 .lg-table td { padding: 10px; border-bottom: 1px solid var(--border); white-space: nowrap; vertical-align: middle; }
 .lg-table td.num, .lg-table th.num { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .lg-table td.lg-wrap { white-space: normal; }
+.lg-table tr[hidden] { display: none; }
 .lg-table tbody tr:hover { background: var(--row-hover); }
 .lg-table a { color: var(--fg-bright); }
 .lg-table a.vb-name, .lg-table .lg-team a { font-weight: 600; text-decoration: none; }
@@ -61,7 +63,7 @@
 .lg-table .t, .lg-res.t { color: var(--fg-dim); font-weight: 700; }
 .lg-table td.lg-pts { font-weight: 700; color: var(--fg-bright); }
 .lg-table td.lg-first { color: var(--fg-dim); width: 36px; }
-@media (max-width: 640px) { .lg-table td:first-child { box-shadow: 4px 0 6px -4px rgba(0,0,0,.25); } .lg-table .lg-team { min-width: 140px; } }
+@media (max-width: 640px) { .lg-table:not(.lg-norank) td:first-child { box-shadow: 4px 0 6px -4px rgba(0,0,0,.25); } .lg-table .lg-team { min-width: 140px; } }
 
 /* Position chip and rating meter */
 .lg-pos { display: inline-block; font-size: 13px; font-weight: 600; color: var(--fg-mid); background: var(--chip); padding: 2px 8px; border-radius: 6px; }
@@ -119,6 +121,8 @@
 .lg-empty { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
 .lg-empty h2 { margin: 0; }
 .lg-empty .vb-body { margin: 0; }
+.lg-empty form { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; width: 100%; }
+.lg-empty form .vb-field { flex: 1 1 220px; max-width: 320px; }
 
 @media (max-width: 768px) {
   .lg-hero { height: 110px; }

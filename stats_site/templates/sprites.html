@@ -1,169 +1,116 @@
 {% extends "base.html" %}
-{% block title %}Sprite Pools — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>Sprite Pools
-</div></div>
+{% from "_career_kit.html" import kit_css %}
+{% block title %}Sprite pools · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.sp-page { max-width: 820px; }
+.sp-gen { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; }
+.sp-gen .vb-field input { width: 120px; }
+.sp-status { margin: 0; font-size: 15px; color: var(--fg-dim); white-space: pre-line; min-height: 1em; }
+.sp-thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-thumbs img { display: block; image-rendering: pixelated; border-radius: 6px; background: var(--chip); object-fit: cover; }
+.sp-thumbs .sq { width: 100px; height: 100px; }
+.sp-thumbs .wide { width: 320px; max-width: 100%; height: 100px; }
+.sp-thumbs .face { width: 32px; height: 32px; }
+.sp-sec h2 .vb-meta { display: inline; font-size: 16px; font-weight: 400; }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a> / Sprite pools</div></div>
+{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1>PixelLab Sprite Pools</h1>
-  <div class="subtitle">Generate pixel-art assets via PixelLab API</div>
+  <h1>Sprite pools</h1>
+  <p class="subtitle">Pixel art made with the PixelLab service for faces, stadiums and banners.</p>
 </div>
 
-<div style="max-width:700px;">
-
-<table>
-  <tbody>
-  <tr>
-    <td style="color:var(--fg-dim);width:160px">API key</td>
-    <td>{% if has_key %}<span style="color:var(--green,#4caf50)">configured</span>{% else %}<span style="color:var(--red,#f44336)">missing — set PIXELLAB_API_KEY</span>{% endif %}</td>
-  </tr>
-  </tbody>
-</table>
-
-{# ── Faces ── #}
-<h2>Player Faces <span style="color:var(--fg-dim);font-weight:normal">(32x32, retro style)</span></h2>
-<div class="grid-3" style="margin-bottom:12px;">
-  <div class="metric"><div class="label">In Pool</div><div class="value" id="face-count">{{ face_pool }}</div></div>
-  <div class="metric"><div class="label">Size</div><div class="value">32x32</div></div>
-  <div class="metric"><div class="label">Style</div><div class="value">8-bit</div></div>
-</div>
-<div style="margin-bottom:8px;">
-  <label style="color:var(--fg-dim);font-size:11px;">Generate count</label>
-  <input type="number" id="face-gen-count" value="200" min="10" max="500"
-         style="background:var(--bg-alt);color:var(--fg);border:1px solid var(--border);padding:4px 8px;width:80px;font-family:inherit;">
-  <button onclick="generate('face')" id="face-btn"
-          style="background:var(--accent);color:var(--bg);border:none;padding:6px 16px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;">
-    Generate Faces
-  </button>
-</div>
-<div id="face-status" style="font-size:11px;color:var(--fg-dim);white-space:pre-line;margin-bottom:16px;"></div>
-
-{# ── Stadiums ── #}
-<h2>Stadium Backgrounds <span style="color:var(--fg-dim);font-weight:normal">(200x200, 16-bit style)</span></h2>
-<div class="grid-3" style="margin-bottom:12px;">
-  <div class="metric"><div class="label">In Pool</div><div class="value" id="stadium-count">{{ stadium_pool }}</div></div>
-  <div class="metric"><div class="label">Size</div><div class="value">200x200</div></div>
-  <div class="metric"><div class="label">Style</div><div class="value">16-bit</div></div>
-</div>
-{% if stadium_pool > 0 %}
-<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
-  {% for i in range([stadium_pool, 8]|min) %}
-  <div style="width:100px;height:100px;border:1px solid var(--border);overflow:hidden;">
-    <img src="/stats/static/stadiums/stadium_{{ '%03d'|format(i) }}.png" alt="stadium {{ i }}"
-         style="width:100%;height:100%;object-fit:cover;image-rendering:pixelated;">
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-<div style="margin-bottom:8px;">
-  <label style="color:var(--fg-dim);font-size:11px;">Generate count</label>
-  <input type="number" id="stadium-gen-count" value="75" min="10" max="200"
-         style="background:var(--bg-alt);color:var(--fg);border:1px solid var(--border);padding:4px 8px;width:80px;font-family:inherit;">
-  <button onclick="generate('stadium')" id="stadium-btn"
-          style="background:var(--accent);color:var(--bg);border:none;padding:6px 16px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;">
-    Generate Stadiums
-  </button>
-  <label style="margin-left:12px;">
-    <input type="checkbox" id="stadium-force"> Force regenerate (upgrade existing to 16-bit)
+{% macro generator(kind, label, count, lo, hi, count_label='How many') %}
+<div class="sp-gen">
+  <label class="vb-field" for="{{ kind }}-gen-count">{{ count_label }}
+    <input type="number" id="{{ kind }}-gen-count" value="{{ count }}" min="{{ lo }}" max="{{ hi }}">
   </label>
+  <button class="vb-btn vb-btn-primary" onclick="generate('{{ kind }}')" id="{{ kind }}-btn" data-label="{{ label }}">{{ label }}</button>
+  {{ caller() if caller else '' }}
 </div>
-<div id="stadium-status" style="font-size:11px;color:var(--fg-dim);white-space:pre-line;margin-bottom:16px;"></div>
+<p class="sp-status" id="{{ kind }}-status" role="status"></p>
+{% endmacro %}
 
-{# ── Banners ── #}
-<h2>Team Banners <span style="color:var(--fg-dim);font-weight:normal">(320x128, panoramic)</span></h2>
-<div class="grid-3" style="margin-bottom:12px;">
-  <div class="metric"><div class="label">In Pool</div><div class="value" id="banner-count">{{ banner_pool }}</div></div>
-  <div class="metric"><div class="label">Size</div><div class="value">320x128</div></div>
-  <div class="metric"><div class="label">Style</div><div class="value">16-bit</div></div>
-</div>
-{% if banner_pool > 0 %}
-<div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
-  {% for i in range([banner_pool, 4]|min) %}
-  <div style="width:320px;height:100px;border:1px solid var(--border);overflow:hidden;">
-    <img src="/stats/static/banners/banner_{{ '%03d'|format(i) }}.png" alt="banner {{ i }}"
-         style="width:100%;height:100%;object-fit:cover;image-rendering:pixelated;">
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-<div style="margin-bottom:8px;">
-  <label style="color:var(--fg-dim);font-size:11px;">Generate count</label>
-  <input type="number" id="banner-gen-count" value="100" min="10" max="200"
-         style="background:var(--bg-alt);color:var(--fg);border:1px solid var(--border);padding:4px 8px;width:80px;font-family:inherit;">
-  <button onclick="generate('banner')" id="banner-btn"
-          style="background:var(--accent);color:var(--bg);border:none;padding:6px 16px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;">
-    Generate Banners
-  </button>
-</div>
-<div id="banner-status" style="font-size:11px;color:var(--fg-dim);white-space:pre-line;margin-bottom:16px;"></div>
+<div class="vb-page sp-page">
+  <p class="ck-note {% if has_key %}ok{% else %}bad{% endif %}">PixelLab key: {% if has_key %}<strong>set</strong>.{% else %}<strong>missing</strong>. Set PIXELLAB_API_KEY to generate.{% endif %}</p>
 
-{# ── Coach Faces ── #}
-<h2>Coach Faces <span style="color:var(--fg-dim);font-weight:normal">(32x32, male + female pools)</span></h2>
-<div class="grid-3" style="margin-bottom:12px;">
-  <div class="metric"><div class="label">Male Pool</div><div class="value" id="coach-m-count">{{ coach_face_pool_m }}</div></div>
-  <div class="metric"><div class="label">Female Pool</div><div class="value" id="coach-f-count">{{ coach_face_pool_f }}</div></div>
-  <div class="metric"><div class="label">Size</div><div class="value">32x32</div></div>
-</div>
-{% set coach_total = coach_face_pool_m + coach_face_pool_f %}
-{% if coach_total > 0 %}
-<div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:12px;">
-  {% for i in range([coach_face_pool_m, 6]|min) %}
-  <div style="width:32px;height:32px;border:1px solid var(--border);overflow:hidden;">
-    <img src="/stats/static/coach_faces/coach_m_{{ '%03d'|format(i) }}.png" alt="coach m {{ i }}"
-         style="width:100%;height:100%;image-rendering:pixelated;">
-  </div>
-  {% endfor %}
-  {% for i in range([coach_face_pool_f, 6]|min) %}
-  <div style="width:32px;height:32px;border:1px solid var(--border);overflow:hidden;">
-    <img src="/stats/static/coach_faces/coach_f_{{ '%03d'|format(i) }}.png" alt="coach f {{ i }}"
-         style="width:100%;height:100%;image-rendering:pixelated;">
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-<div style="margin-bottom:8px;">
-  <label style="color:var(--fg-dim);font-size:11px;">Generate count (per gender)</label>
-  <input type="number" id="coach_face-gen-count" value="150" min="10" max="500"
-         style="background:var(--bg-alt);color:var(--fg);border:1px solid var(--border);padding:4px 8px;width:80px;font-family:inherit;">
-  <button onclick="generate('coach_face')" id="coach_face-btn"
-          style="background:var(--accent);color:var(--bg);border:none;padding:6px 16px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;">
-    Generate Coach Faces
-  </button>
-</div>
-<div id="coach_face-status" style="font-size:11px;color:var(--fg-dim);white-space:pre-line;margin-bottom:16px;"></div>
+  <section class="ck-sec sp-sec" aria-labelledby="face-h">
+    <h2 id="face-h">Player faces <span class="vb-meta">32 by 32, retro style</span></h2>
+    <dl class="ck-tiles">
+      <div><dt>In pool</dt><dd id="face-count">{{ face_pool }}</dd></div>
+      <div><dt>Size</dt><dd>32x32</dd></div>
+      <div><dt>Style</dt><dd>8 bit</dd></div>
+    </dl>
+    {{ generator('face', 'Generate faces', 200, 10, 500) }}
+  </section>
 
-{# ── Referees ── #}
-<h2>Referee Faces <span style="color:var(--fg-dim);font-weight:normal">(32x32, mixed gender)</span></h2>
-<div class="grid-3" style="margin-bottom:12px;">
-  <div class="metric"><div class="label">In Pool</div><div class="value" id="referee-count">{{ ref_pool }}</div></div>
-  <div class="metric"><div class="label">Size</div><div class="value">32x32</div></div>
-  <div class="metric"><div class="label">Style</div><div class="value">8-bit</div></div>
-</div>
-{% if ref_pool > 0 %}
-<div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:12px;">
-  {% for i in range([ref_pool, 12]|min) %}
-  <div style="width:32px;height:32px;border:1px solid var(--border);overflow:hidden;">
-    <img src="/stats/static/referees/ref_{{ '%03d'|format(i) }}.png" alt="ref {{ i }}"
-         style="width:100%;height:100%;image-rendering:pixelated;">
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-<div style="margin-bottom:8px;">
-  <label style="color:var(--fg-dim);font-size:11px;">Generate count</label>
-  <input type="number" id="referee-gen-count" value="300" min="10" max="500"
-         style="background:var(--bg-alt);color:var(--fg);border:1px solid var(--border);padding:4px 8px;width:80px;font-family:inherit;">
-  <button onclick="generate('referee')" id="referee-btn"
-          style="background:var(--accent);color:var(--bg);border:none;padding:6px 16px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:bold;">
-    Generate Referees
-  </button>
-</div>
-<div id="referee-status" style="font-size:11px;color:var(--fg-dim);white-space:pre-line;margin-bottom:16px;"></div>
+  <section class="ck-sec sp-sec" aria-labelledby="stadium-h">
+    <h2 id="stadium-h">Stadium backgrounds <span class="vb-meta">200 by 200, 16 bit style</span></h2>
+    <dl class="ck-tiles">
+      <div><dt>In pool</dt><dd id="stadium-count">{{ stadium_pool }}</dd></div>
+      <div><dt>Size</dt><dd>200x200</dd></div>
+      <div><dt>Style</dt><dd>16 bit</dd></div>
+    </dl>
+    {% if stadium_pool > 0 %}
+    <div class="sp-thumbs">
+      {% for i in range([stadium_pool, 8]|min) %}<img class="sq" src="/stats/static/stadiums/stadium_{{ '%03d'|format(i) }}.png" alt="Stadium {{ i }}">{% endfor %}
+    </div>
+    {% endif %}
+    {% call generator('stadium', 'Generate stadiums', 75, 10, 200) %}
+    <label class="vb-check" style="align-self:center"><input type="checkbox" id="stadium-force"><span><strong>Force regenerate</strong><span>Redraw existing ones in 16 bit style.</span></span></label>
+    {% endcall %}
+  </section>
 
+  <section class="ck-sec sp-sec" aria-labelledby="banner-h">
+    <h2 id="banner-h">Team banners <span class="vb-meta">320 by 128, panoramic</span></h2>
+    <dl class="ck-tiles">
+      <div><dt>In pool</dt><dd id="banner-count">{{ banner_pool }}</dd></div>
+      <div><dt>Size</dt><dd>320x128</dd></div>
+      <div><dt>Style</dt><dd>16 bit</dd></div>
+    </dl>
+    {% if banner_pool > 0 %}
+    <div class="sp-thumbs">
+      {% for i in range([banner_pool, 4]|min) %}<img class="wide" src="/stats/static/banners/banner_{{ '%03d'|format(i) }}.png" alt="Banner {{ i }}">{% endfor %}
+    </div>
+    {% endif %}
+    {{ generator('banner', 'Generate banners', 100, 10, 200) }}
+  </section>
+
+  <section class="ck-sec sp-sec" aria-labelledby="coach-h">
+    <h2 id="coach-h">Coach faces <span class="vb-meta">32 by 32, men and women</span></h2>
+    <dl class="ck-tiles">
+      <div><dt>Men</dt><dd id="coach-m-count">{{ coach_face_pool_m }}</dd></div>
+      <div><dt>Women</dt><dd id="coach-f-count">{{ coach_face_pool_f }}</dd></div>
+      <div><dt>Size</dt><dd>32x32</dd></div>
+    </dl>
+    {% if coach_face_pool_m + coach_face_pool_f > 0 %}
+    <div class="sp-thumbs">
+      {% for i in range([coach_face_pool_m, 6]|min) %}<img class="face" src="/stats/static/coach_faces/coach_m_{{ '%03d'|format(i) }}.png" alt="Coach face {{ i }}">{% endfor %}
+      {% for i in range([coach_face_pool_f, 6]|min) %}<img class="face" src="/stats/static/coach_faces/coach_f_{{ '%03d'|format(i) }}.png" alt="Coach face {{ i }}">{% endfor %}
+    </div>
+    {% endif %}
+    {{ generator('coach_face', 'Generate coach faces', 150, 10, 500, 'How many of each') }}
+  </section>
+
+  <section class="ck-sec sp-sec" aria-labelledby="ref-h">
+    <h2 id="ref-h">Referee faces <span class="vb-meta">32 by 32, mixed</span></h2>
+    <dl class="ck-tiles">
+      <div><dt>In pool</dt><dd id="referee-count">{{ ref_pool }}</dd></div>
+      <div><dt>Size</dt><dd>32x32</dd></div>
+      <div><dt>Style</dt><dd>8 bit</dd></div>
+    </dl>
+    {% if ref_pool > 0 %}
+    <div class="sp-thumbs">
+      {% for i in range([ref_pool, 12]|min) %}<img class="face" src="/stats/static/referees/ref_{{ '%03d'|format(i) }}.png" alt="Referee {{ i }}">{% endfor %}
+    </div>
+    {% endif %}
+    {{ generator('referee', 'Generate referees', 300, 10, 500) }}
+  </section>
 </div>
 
 <script>
@@ -177,29 +124,30 @@ async function generate(type) {
   if (force) url += '&force=true';
 
   btn.disabled = true;
-  btn.textContent = 'Generating...';
-  status.textContent = 'Calling PixelLab API — this may take a few minutes...\n';
+  btn.textContent = 'Generating';
+  status.textContent = 'Calling PixelLab. This can take a few minutes.\n';
   try {
     var resp = await fetch(url, {method: 'POST'});
     var data = await resp.json();
     if (!resp.ok) {
       status.textContent = 'Error: ' + (data.detail || JSON.stringify(data));
     } else {
-      status.textContent = 'Done! Generated: ' + data.generated +
-        ', Skipped: ' + data.skipped + ', Failed: ' + data.failed;
+      status.textContent = 'Done. Generated ' + data.generated +
+        ', skipped ' + data.skipped + ', failed ' + data.failed + '.';
       if (data.errors && data.errors.length) {
         status.textContent += '\n' + data.errors.slice(0, 3).map(function(e){
           return '  ' + type + '_' + String(e.index).padStart(3,'0') + ': ' + e.error;
         }).join('\n');
       }
-      document.getElementById(type + '-count').textContent = data.generated + data.skipped;
+      var countEl = document.getElementById(type + '-count');
+      if (countEl) countEl.textContent = data.generated + data.skipped;
       if (data.generated > 0) setTimeout(function(){ location.reload(); }, 1500);
     }
   } catch(e) {
     status.textContent = 'Network error: ' + e.message;
   }
   btn.disabled = false;
-  btn.textContent = 'Generate ' + type.charAt(0).toUpperCase() + type.slice(1) + 's';
+  btn.textContent = btn.dataset.label;
 }
 </script>
 {% endblock %}

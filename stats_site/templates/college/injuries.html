@@ -1,98 +1,74 @@
 {% extends "base.html" %}
-{% block title %}Injury Report — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Injury report · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">{{ season_name }}</a><span class="sep">/</span>Injury Report
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">{{ season_name }}</a><span class="sep">/</span>Injuries
 </div></div>
+{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+<style>
+.ij-conf h2 { margin: 48px 0 4px; }
+.ij-team { padding: 18px 0 6px; border-top: 1px solid var(--border); }
+.ij-team h3 { margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font-size: 20px; }
+.ij-team h3 a { color: var(--fg-bright); text-decoration: none; }
+.ij-team h3 a:hover { text-decoration: underline; }
+.ij-team h3 span { font-size: 15px; font-weight: 400; color: var(--fg-dim); }
+.ij-status { font-weight: 600; }
+.ij-status.out { color: var(--red); }
+.ij-status.doubt { color: #b36b00; }
+.ij-off, .ij-empty { display: none; }
+.sk td.sk-strong { font-weight: 600; color: var(--fg-bright); }
+.sk-tools .ij-hide { align-self: center; min-height: 46px; align-items: center; }
+</style>
 {% endblock %}
 
 {% block content %}
 <div class="page-header">
   <h1>Injury report</h1>
-  <div class="subtitle">{{ season_name }} &middot; Week {{ current_week }}</div>
+  <div class="subtitle">{{ season_name }} · week {{ current_week }}</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries" class="active">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'injuries') }}
 
-{# ── Summary cards ── #}
-<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px;">
-  <div style="background:var(--bg-alt);border:1px solid var(--border);padding:10px 16px;border-radius:4px;min-width:100px;text-align:center;">
-    <div style="font-size:20px;font-weight:bold;color:var(--fg-bright)">{{ summary.active }}</div>
-    <div style="font-size:10px;color:var(--fg-dim);text-transform:uppercase">Active</div>
-  </div>
-  <div style="background:var(--bg-alt);border:1px solid var(--border);padding:10px 16px;border-radius:4px;min-width:100px;text-align:center;">
-    <div style="font-size:20px;font-weight:bold;color:var(--yellow)">{{ summary.dtd }}</div>
-    <div style="font-size:10px;color:var(--fg-dim);text-transform:uppercase">Day-to-Day</div>
-  </div>
-  <div style="background:var(--bg-alt);border:1px solid var(--border);padding:10px 16px;border-radius:4px;min-width:100px;text-align:center;">
-    <div style="font-size:20px;font-weight:bold;color:var(--red)">{{ summary.out }}</div>
-    <div style="font-size:10px;color:var(--fg-dim);text-transform:uppercase">Out</div>
-  </div>
-  <div style="background:var(--bg-alt);border:1px solid var(--border);padding:10px 16px;border-radius:4px;min-width:100px;text-align:center;">
-    <div style="font-size:20px;font-weight:bold;color:var(--red)">{{ summary.season_ending }}</div>
-    <div style="font-size:10px;color:var(--fg-dim);text-transform:uppercase">Season-Ending</div>
-  </div>
-  <div style="background:var(--bg-alt);border:1px solid var(--border);padding:10px 16px;border-radius:4px;min-width:100px;text-align:center;">
-    <div style="font-size:20px;font-weight:bold;color:var(--fg)">{{ summary.season_total }}</div>
-    <div style="font-size:10px;color:var(--fg-dim);text-transform:uppercase">Season Total</div>
-  </div>
-</div>
+<div class="sk">
+<dl class="sk-figs">
+  <div><dt>Active injuries</dt><dd>{{ summary.active }}</dd></div>
+  <div><dt>Day to day</dt><dd>{{ summary.dtd }}</dd></div>
+  <div><dt>Out</dt><dd class="stat-bad">{{ summary.out }}</dd></div>
+  <div><dt>Season ending</dt><dd class="stat-bad">{{ summary.season_ending }}</dd></div>
+  <div><dt>Season total</dt><dd>{{ summary.season_total }}</dd></div>
+</dl>
 
-{# ── Conference dropdown ── #}
-<div style="margin-bottom:16px;display:flex;align-items:center;gap:12px;">
-  <strong style="font-size:11px;text-transform:uppercase;color:var(--fg-dim)">Conference:</strong>
-  <select id="conf-select" style="background:var(--bg-alt);color:var(--fg);border:1px solid var(--border);padding:6px 12px;border-radius:4px;font-size:12px;font-family:inherit;cursor:pointer">
-    <option value="">Select a conference&hellip;</option>
-    {% for conf_name in conferences.keys()|sort %}
-    <option value="{{ conf_name }}">{{ conf_name }}</option>
-    {% endfor %}
-  </select>
+<div class="sk-tools">
+  {{ kit.finder(conferences.keys()|sort) }}
+  <label class="vb-check ij-hide"><input type="checkbox" id="ij-hurt" checked><span><strong>Only teams with injuries</strong></span></label>
 </div>
+<p class="vb-meta sk-none" id="sk-none" hidden>No teams match.</p>
 
-{# ── Conference sections (hidden by default, shown via dropdown) ── #}
 {% for conf_name, teams in conferences.items()|sort %}
-<div class="conf-section" data-conf="{{ conf_name }}" style="display:none">
-<h2 style="margin-bottom:12px">{{ conf_name }}</h2>
-
+<section class="ij-conf" data-sk-section="{{ conf_name }}" aria-labelledby="ij-{{ loop.index }}">
+<h2 id="ij-{{ loop.index }}">{{ conf_name }}</h2>
 {% for team_name, injuries in teams.items()|sort %}
-<div style="margin-bottom:20px">
-<h3 style="margin-bottom:4px">
+<div class="ij-team{% if not injuries %} ij-ok{% endif %}" data-sk-row="{{ team_name }}" data-conf="{{ conf_name }}">
+<h3>
   <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a>
-  <span style="font-size:11px;color:var(--fg-dim);font-weight:normal;margin-left:8px">
-    {% if injuries %}{{ injuries|length }} active injur{{ 'y' if injuries|length == 1 else 'ies' }}{% else %}No injuries{% endif %}
-  </span>
+  <span>{% if injuries %}{{ injuries|length }} active injur{{ 'y' if injuries|length == 1 else 'ies' }}{% else %}No injuries{% endif %}</span>
 </h3>
-
 {% if injuries %}
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
       <th>Player</th>
       <th>Pos</th>
       <th>Injury</th>
-      <th>Body Part</th>
+      <th>Body part</th>
       <th>Status</th>
-      <th class="num">Wk Out</th>
+      <th class="num">Weeks out</th>
       <th class="num">Return</th>
       <th>Recovery</th>
     </tr>
@@ -100,52 +76,45 @@
   <tbody>
   {% for inj in injuries|sort(attribute='game_status') %}
   <tr>
-    <td>{{ inj.player_name }}</td>
+    <td class="sk-strong">{{ inj.player_name }}</td>
     <td>{{ inj.position }}</td>
     <td>{{ inj.description }}</td>
     <td>{{ inj.body_part }}</td>
     <td>
-      {% if inj.is_season_ending %}
-        <span style="color:var(--red);font-weight:bold">SEASON-ENDING</span>
-      {% elif inj.game_status == 'OUT' %}
-        <span style="color:var(--red)">OUT</span>
-      {% elif inj.game_status == 'DOUBTFUL' %}
-        <span style="color:var(--yellow)">DOUBTFUL</span>
-      {% elif inj.game_status == 'QUESTIONABLE' %}
-        <span style="color:var(--yellow)">QUESTIONABLE</span>
-      {% else %}
-        <span style="color:var(--fg-dim)">{{ inj.game_status }}</span>
-      {% endif %}
+      {% if inj.is_season_ending %}<span class="ij-status out">Season ending</span>
+      {% elif inj.game_status == 'OUT' %}<span class="ij-status out">Out</span>
+      {% elif inj.game_status == 'DOUBTFUL' %}<span class="ij-status doubt">Doubtful</span>
+      {% elif inj.game_status == 'QUESTIONABLE' %}<span class="ij-status doubt">Questionable</span>
+      {% else %}<span class="ij-status sk-dim">{{ inj.game_status|capitalize }}</span>{% endif %}
     </td>
     <td class="num">{% if inj.is_season_ending %}&mdash;{% else %}{{ inj.weeks_out }}{% endif %}</td>
     <td class="num">{% if inj.is_season_ending %}&mdash;{% else %}Wk {{ inj.week_return }}{% endif %}</td>
-    <td style="color:var(--fg-dim)">{{ inj.recovery_note or '' }}</td>
+    <td class="sk-dim sk-wrap">{{ inj.recovery_note or '' }}</td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
-<div style="color:var(--fg-dim);font-size:11px;padding:4px 0">Clean bill of health</div>
+<p class="vb-meta">Clean bill of health.</p>
 {% endif %}
 </div>
 {% endfor %}
-</div>
+</section>
 {% endfor %}
-
-<div id="no-conf" style="color:var(--fg-dim);font-size:12px;margin-top:8px">Select a conference above to view injury reports.</div>
-
+</div>
+{{ kit.filter_js() }}
 <script>
-document.getElementById('conf-select').addEventListener('change', function() {
-  document.querySelectorAll('.conf-section').forEach(function(d) { d.style.display = 'none'; });
-  var hint = document.getElementById('no-conf');
-  if (this.value) {
-    var el = document.querySelector('.conf-section[data-conf="' + this.value + '"]');
-    if (el) el.style.display = '';
-    if (hint) hint.style.display = 'none';
-  } else {
-    if (hint) hint.style.display = '';
+(function () {
+  var box = document.getElementById('ij-hurt'), q = document.getElementById('sk-q'), c = document.getElementById('sk-conf');
+  function apply() {
+    document.querySelectorAll('.ij-ok').forEach(function (t) { t.classList.toggle('ij-off', box.checked); });
+    document.querySelectorAll('.ij-conf').forEach(function (s) {
+      var shown = Array.prototype.some.call(s.querySelectorAll('.ij-team'), function (t) { return !t.hidden && !t.classList.contains('ij-off'); });
+      s.classList.toggle('ij-empty', !shown);
+    });
   }
-});
+  box.addEventListener('change', apply); q.addEventListener('input', apply); if (c) c.addEventListener('change', apply); apply();
+})();
 </script>
-
 {% endblock %}

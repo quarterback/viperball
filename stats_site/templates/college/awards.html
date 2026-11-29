@@ -1,5 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Awards — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Awards · {{ season_name }} · Viperball Stats{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+<style>
+.award-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.award-subtabs button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-mid); font: 600 16px var(--font-ui); cursor: pointer; }
+.award-subtabs button:hover { color: var(--fg-bright); border-color: var(--fg-dim); }
+.award-subtabs button.active { background: var(--fg-bright); border-color: var(--fg-bright); color: var(--bg-alt); }
+.award-panel { display: none; }
+.award-panel.active { display: block; }
+.aw-name { font-weight: 700; color: var(--fg-bright); }
+.aw-media { font-weight: 700; color: var(--green); }
+.stat-badge { display: inline-block; background: var(--chip); border-radius: 6px; padding: 2px 8px; margin: 2px 2px; font-family: var(--font-num); font-size: 13px; color: var(--fg-mid); white-space: nowrap; }
+.stat-badge.wpa { color: var(--green); }
+.stat-badge.wpa-neg { color: var(--red); }
+.sk td.aw-why { white-space: normal; min-width: 220px; font-size: 14px; color: var(--fg-dim); }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -13,67 +32,32 @@
   <div class="subtitle">{{ season_name }}</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards" class="active">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'awards') }}
 
-{# ── Sub-tabs: Season Awards vs Weekly Honors ── #}
-<style>
-.award-subtabs { display: flex; gap: 0; margin-bottom: 16px; }
-.award-subtabs button {
-  background: none; border: none; color: var(--fg-dim); cursor: pointer;
-  padding: 6px 16px; font-size: 12px; font-family: inherit; text-transform: uppercase;
-  letter-spacing: 0.5px; border-bottom: 2px solid transparent;
-}
-.award-subtabs button:hover { color: var(--fg-bright); }
-.award-subtabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
-.award-panel { display: none; }
-.award-panel.active { display: block; }
-.stat-badge { display: inline-block; background: var(--bg-card, #1a1a2e); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; margin: 1px 2px; font-size: 10px; color: var(--fg-dim); white-space: nowrap; }
-.stat-badge.wpa { color: var(--green, #4ade80); border-color: var(--green, #4ade80); }
-.stat-badge.wpa-neg { color: var(--red, #f87171); border-color: var(--red, #f87171); }
-</style>
+<div class="sk">
+
 
 <div class="award-subtabs">
-  <button class="active" onclick="showAwardTab('season')">Season Awards</button>
-  <button onclick="showAwardTab('weekly')">Weekly Honors{% if weekly_awards %} ({{ weekly_awards|length }}){% endif %}</button>
+  <button type="button" class="active" aria-pressed="true" onclick="showAwardTab('season', this)">Season awards</button>
+  <button type="button" aria-pressed="false" onclick="showAwardTab('weekly', this)">Weekly honors{% if weekly_awards %} ({{ weekly_awards|length }}){% endif %}</button>
 </div>
 
-{# ════════════════════════════════════════════════════ #}
-{# ── SEASON AWARDS TAB ─────────────────────────────── #}
-{# ════════════════════════════════════════════════════ #}
+{# Season awards panel #}
 <div id="panel-season" class="award-panel active">
 
 {% if awards %}
 
 {# ── National Individual Awards ── #}
 {% if awards.get('individual_awards') %}
-<h2>National Individual Awards</h2>
+<h2>National awards</h2>
 <div class="table-scroll">
 <table>
-  <thead><tr><th>Award</th><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th class="num">OVR</th><th>Season Stats</th></tr></thead>
+  <thead><tr><th>Award</th><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th class="num">OVR</th><th>Season stats</th></tr></thead>
   <tbody>
   {% for a in awards.individual_awards %}
   <tr>
-    <td style="color:var(--yellow);font-weight:bold">{{ a.get('award_name', '?') }}</td>
-    <td><a href="/stats/college/{{ session_id }}/player/{{ a.get('team_name', '') }}/{{ a.get('player_name', '') }}">{{ a.get('player_name', '?') }}</a></td>
+    <td class="aw-name">{{ a.get('award_name', '?') }}</td>
+    <td class="sk-strong"><a href="/stats/college/{{ session_id }}/player/{{ a.get('team_name', '') }}/{{ a.get('player_name', '') }}">{{ a.get('player_name', '?') }}</a></td>
     <td><a href="/stats/college/{{ session_id }}/team/{{ a.get('team_name', '') }}">{{ a.get('team_name', '?') }}</a></td>
     <td><span class="tag tag-pos">{{ a.get('position', '?') }}</span></td>
     <td>{{ a.get('year_in_school', '') }}</td>
@@ -95,7 +79,7 @@
         {% if ss.get('tfl') %}<span class="stat-badge">{{ ss.tfl }} TFL</span>{% endif %}
         {% if ss.get('wpa') %}<span class="stat-badge {% if ss.wpa > 0 %}wpa{% else %}wpa-neg{% endif %}">{{ '%+.1f'|format(ss.wpa) }} WPA</span>{% endif %}
       {% else %}
-        <span style="color:var(--fg-dim);font-size:10px">{{ a.get('reason', '') }}</span>
+        <span class="sk-dim">{{ a.get('reason', '') }}</span>
       {% endif %}
     </td>
   </tr>
@@ -107,15 +91,16 @@
 
 {# ── Media Awards (Postseason) ── #}
 {% if awards.get('media_awards') %}
-<h2 style="margin-top:24px;">Media Awards <span style="font-size:12px;color:var(--fg-dim);font-weight:normal">(Postseason)</span></h2>
+<h2>Media awards</h2>
+<p class="sk-note">Given after the postseason by the national outlets.</p>
 <div class="table-scroll">
 <table>
-  <thead><tr><th>Award</th><th>Outlet</th><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th class="num">OVR</th><th>Season Stats</th></tr></thead>
+  <thead><tr><th>Award</th><th>Outlet</th><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th class="num">OVR</th><th>Season stats</th></tr></thead>
   <tbody>
   {% for a in awards.media_awards %}
   <tr>
-    <td style="color:var(--green);font-weight:bold">{{ a.get('award_name', '?') }}</td>
-    <td style="color:var(--fg-dim);font-size:11px">{{ a.get('outlet', '') }}</td>
+    <td class="aw-media">{{ a.get('award_name', '?') }}</td>
+    <td class="sk-dim">{{ a.get('outlet', '') }}</td>
     <td>{% if a.get('is_coach_award') %}<a href="/stats/college/{{ session_id }}/coach/{{ a.get('team_name', '') }}/{{ a.get('season_stats', {}).get('role', 'oc') }}">{{ a.get('player_name', '?') }}</a>{% else %}<a href="/stats/college/{{ session_id }}/player/{{ a.get('team_name', '') }}/{{ a.get('player_name', '') }}">{{ a.get('player_name', '?') }}</a>{% endif %}</td>
     <td><a href="/stats/college/{{ session_id }}/team/{{ a.get('team_name', '') }}">{{ a.get('team_name', '?') }}</a></td>
     <td><span class="tag tag-pos">{{ a.get('position', '?') }}</span></td>
@@ -138,7 +123,7 @@
         {% if ss.get('tfl') %}<span class="stat-badge">{{ ss.tfl }} TFL</span>{% endif %}
         {% if ss.get('hurries') %}<span class="stat-badge">{{ ss.hurries }} HUR</span>{% endif %}
       {% else %}
-        <span style="color:var(--fg-dim);font-size:10px">{{ a.get('reason', '') }}</span>
+        <span class="sk-dim">{{ a.get('reason', '') }}</span>
       {% endif %}
     </td>
   </tr>
@@ -148,37 +133,21 @@
 </div>
 {% endif %}
 
-{# ── Coach of the Year / Most Improved ── #}
-<div class="grid-2">
+{# Coach of the year and most improved #}
+{% if awards.get('coach_of_year') or awards.get('most_improved') %}
+<h2>Program honors</h2>
+<dl class="sk-figs">
 {% if awards.get('coach_of_year') %}
-<div>
-<h2>Coach of the Year</h2>
-<div class="metric">
-  <div class="label">Coach of the Year</div>
-  <div class="value accent">
-    {% if awards.get('coach_of_year_team') %}
-      <a href="/stats/college/{{ session_id }}/coach/{{ awards.coach_of_year_team }}/head_coach" style="color:var(--accent)">{{ awards.coach_of_year }}</a>
-    {% else %}
-      {{ awards.coach_of_year }}
-    {% endif %}
-  </div>
-</div>
-</div>
+  <div><dt>Coach of the year</dt><dd class="sk-text">{% if awards.get('coach_of_year_team') %}<a href="/stats/college/{{ session_id }}/coach/{{ awards.coach_of_year_team }}/head_coach">{{ awards.coach_of_year }}</a>{% else %}{{ awards.coach_of_year }}{% endif %}</dd></div>
 {% endif %}
-
 {% if awards.get('most_improved') %}
-<div>
-<h2>Most Improved</h2>
-<div class="metric">
-  <div class="label">Most Improved Team</div>
-  <div class="value accent"><a href="/stats/college/{{ session_id }}/team/{{ awards.most_improved }}" style="color:var(--accent)">{{ awards.most_improved }}</a></div>
-</div>
-</div>
+  <div><dt>Most improved team</dt><dd class="sk-text"><a href="/stats/college/{{ session_id }}/team/{{ awards.most_improved }}">{{ awards.most_improved }}</a></dd></div>
 {% endif %}
-</div>
+</dl>
+{% endif %}
 
 {# ── All-CVL Teams ── #}
-{% for tier_key, tier_label in [('all_american_first', 'All-CVL First Team'), ('all_american_second', 'All-CVL Second Team'), ('all_american_third', 'All-CVL Third Team'), ('honorable_mention', 'Honorable Mention'), ('all_freshman', 'All-Freshman Team')] %}
+{% for tier_key, tier_label in [('all_american_first', 'All-CVL first team'), ('all_american_second', 'All-CVL second team'), ('all_american_third', 'All-CVL third team'), ('honorable_mention', 'Honorable mention'), ('all_freshman', 'All-freshman team')] %}
 {% if awards.get(tier_key) %}
 <h2>{{ tier_label }}</h2>
 <div class="table-scroll">
@@ -187,12 +156,12 @@
   <tbody>
   {% for s in awards[tier_key].get('slots', []) %}
   <tr>
-    <td><a href="/stats/college/{{ session_id }}/player/{{ s.get('team_name', '') }}/{{ s.get('player_name', '') }}">{{ s.get('player_name', '?') }}</a></td>
+    <td class="sk-strong"><a href="/stats/college/{{ session_id }}/player/{{ s.get('team_name', '') }}/{{ s.get('player_name', '') }}">{{ s.get('player_name', '?') }}</a></td>
     <td><a href="/stats/college/{{ session_id }}/team/{{ s.get('team_name', '') }}">{{ s.get('team_name', '?') }}</a></td>
     <td><span class="tag tag-pos">{{ s.get('position', '?') }}</span></td>
     <td>{{ s.get('year_in_school', '') }}</td>
     <td class="num {% if s.get('overall_rating', 0) >= 90 %}stat-elite{% elif s.get('overall_rating', 0) >= 80 %}stat-good{% endif %}">{{ s.get('overall_rating', '') }}</td>
-    <td style="color:var(--fg-dim);font-size:10px">{{ s.get('reason', '') }}</td>
+    <td class="aw-why">{{ s.get('reason', '') }}</td>
   </tr>
   {% endfor %}
   </tbody>
@@ -205,14 +174,14 @@
 {% if awards.get('conference_awards') %}
 {% for conf_name, conf_awards in awards.conference_awards.items() %}
 {% if conf_awards %}
-<h2>{{ conf_name }} — Individual Awards</h2>
+<h2>{{ conf_name }} awards</h2>
 <div class="table-scroll">
 <table>
   <thead><tr><th>Award</th><th>Player</th><th>Team</th><th>Position</th><th class="num">OVR</th><th>Stats</th></tr></thead>
   <tbody>
   {% for a in conf_awards %}
   <tr>
-    <td style="color:var(--yellow)">{{ a.get('award_name', '?') }}</td>
+    <td class="aw-name">{{ a.get('award_name', '?') }}</td>
     <td>
       {% if a.get('position') == 'Coach' %}
         {% if a.get('team_name') %}
@@ -242,7 +211,7 @@
         {% if ss.get('tfl') %}<span class="stat-badge">{{ ss.tfl }} TFL</span>{% endif %}
         {% if ss.get('wpa') %}<span class="stat-badge {% if ss.wpa > 0 %}wpa{% else %}wpa-neg{% endif %}">{{ '%+.1f'|format(ss.wpa) }} WPA</span>{% endif %}
       {% else %}
-        <span style="color:var(--fg-dim);font-size:10px">{{ a.get('reason', '') }}</span>
+        <span class="sk-dim">{{ a.get('reason', '') }}</span>
       {% endif %}
     </td>
   </tr>
@@ -259,19 +228,19 @@
 {% for conf_name, tiers in awards.all_conference_teams.items() %}
 {% for tier_key, tier_data in tiers.items() %}
 {% if tier_data and tier_data.get('slots') %}
-<h2>All-{{ conf_name }} {{ 'First' if tier_key == 'first' else 'Second' }} Team</h2>
+<h2>All-{{ conf_name }} {{ 'first' if tier_key == 'first' else 'second' }} team</h2>
 <div class="table-scroll">
 <table>
   <thead><tr><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th class="num">OVR</th><th>Stats</th></tr></thead>
   <tbody>
   {% for s in tier_data.slots %}
   <tr>
-    <td><a href="/stats/college/{{ session_id }}/player/{{ s.get('team_name', '') }}/{{ s.get('player_name', '') }}">{{ s.get('player_name', '?') }}</a></td>
+    <td class="sk-strong"><a href="/stats/college/{{ session_id }}/player/{{ s.get('team_name', '') }}/{{ s.get('player_name', '') }}">{{ s.get('player_name', '?') }}</a></td>
     <td><a href="/stats/college/{{ session_id }}/team/{{ s.get('team_name', '') }}">{{ s.get('team_name', '?') }}</a></td>
     <td><span class="tag tag-pos">{{ s.get('position', '?') }}</span></td>
     <td>{{ s.get('year_in_school', '') }}</td>
     <td class="num {% if s.get('overall_rating', 0) >= 90 %}stat-elite{% elif s.get('overall_rating', 0) >= 80 %}stat-good{% endif %}">{{ s.get('overall_rating', '') }}</td>
-    <td style="color:var(--fg-dim);font-size:10px">{{ s.get('reason', '') }}</td>
+    <td class="aw-why">{{ s.get('reason', '') }}</td>
   </tr>
   {% endfor %}
   </tbody>
@@ -283,14 +252,12 @@
 {% endif %}
 
 {% else %}
-<div class="empty">Season awards not yet computed. Complete the regular season first.</div>
+<div class="empty">Season awards come after the regular season ends.</div>
 {% endif %}
 
 </div>{# end panel-season #}
 
-{# ════════════════════════════════════════════════════ #}
-{# ── WEEKLY HONORS TAB ─────────────────────────────── #}
-{# ════════════════════════════════════════════════════ #}
+{# Weekly honors panel #}
 <div id="panel-weekly" class="award-panel">
 
 {% if weekly_awards %}
@@ -311,7 +278,7 @@
   <tbody>
   {% for wa in weekly_awards if wa.week == wk %}
   <tr>
-    <td style="color:var(--yellow);font-weight:bold">{{ wa.award }}</td>
+    <td class="aw-name">{{ wa.award }}</td>
     <td>
       {% if wa.position == 'Coach' %}
         <a href="/stats/college/{{ session_id }}/coach/{{ wa.team_name }}/head_coach">{{ wa.player_name }}</a>
@@ -321,7 +288,7 @@
     </td>
     <td><a href="/stats/college/{{ session_id }}/team/{{ wa.team_name }}">{{ wa.team_name }}</a></td>
     <td><span class="tag tag-pos">{{ wa.position }}</span></td>
-    <td style="color:var(--fg-dim);font-size:11px">{{ wa.get('stat_line', '') }}</td>
+    <td class="aw-why">{{ wa.get('stat_line', '') }}</td>
   </tr>
   {% endfor %}
   </tbody>
@@ -334,13 +301,14 @@
 {% endif %}
 
 </div>{# end panel-weekly #}
+</div>
 
 <script>
-function showAwardTab(tab) {
+function showAwardTab(tab, btn) {
   document.querySelectorAll('.award-panel').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.award-subtabs button').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.award-subtabs button').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
   document.getElementById('panel-' + tab).classList.add('active');
-  event.currentTarget.classList.add('active');
+  btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true');
 }
 </script>
 

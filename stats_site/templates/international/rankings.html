@@ -1,5 +1,12 @@
 {% extends "base.html" %}
-{% block title %}FIV World Rankings — Viperball Stats{% endblock %}
+{% block title %}World rankings · International · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}
+<style>
+.rk-tier { display: inline-block; font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: 6px; background: var(--chip); color: var(--fg-mid); }
+.rk-tier.elite { background: #fff4ec; color: #7a2900; }
+.rk-tier.strong { color: var(--green); }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -8,40 +15,53 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>FIV world rankings</h1>
+<div class="vb-page">
+<div class="page-header lg-ph">
+  <h1>World rankings</h1>
+  <p class="subtitle">Every FIV nation by rating.</p>
 </div>
 
-<div class="tabs">
-  <a href="/stats/international/">Overview</a>
-  <a href="/stats/international/rankings" class="active">Rankings</a>
-  <a href="/stats/international/team-stats">Team Stats</a>
-  <a href="/stats/international/worldcup">World Cup</a>
-</div>
+<div>
+{% set active = 'rankings' %}{% include "international/_tabs.html" %}
 
 {% if rankings %}
-<table>
+<label class="vb-field" style="max-width:360px;margin-bottom:20px"><span>Find a nation</span>
+  <input type="search" id="rk-q" placeholder="Nation code" autocomplete="off">
+</label>
+<div class="table-scroll">
+<table class="lg-table" style="max-width:760px">
   <thead>
-    <tr><th class="num">#</th><th>Nation</th><th class="num">Rating</th><th>Tier</th></tr>
+    <tr><th>Nation</th><th class="num">Rating</th><th>Tier</th></tr>
   </thead>
-  <tbody>
+  <tbody id="rk-body">
   {% for rank, code, rating in rankings %}
-  <tr>
-    <td class="num rank">{{ rank }}</td>
-    <td><a href="/stats/international/team/{{ code }}">{{ code }}</a></td>
+  <tr data-q="{{ code|lower }}">
+    <td><span class="lg-team"><small>{{ rank }}</small><a href="/stats/international/team/{{ code }}">{{ code }}</a></span></td>
     <td class="num {% if rank <= 5 %}stat-elite{% elif rank <= 15 %}stat-good{% endif %}">{{ "%.1f"|format(rating) }}</td>
     <td>
-      {% if rating >= 1600 %}<span class="tag" style="border-color:var(--yellow);color:var(--yellow)">ELITE</span>
-      {% elif rating >= 1300 %}<span class="tag" style="border-color:var(--green);color:var(--green)">STRONG</span>
-      {% elif rating >= 1000 %}<span class="tag">COMPETITIVE</span>
-      {% else %}<span class="tag" style="border-color:var(--fg-dim)">DEVELOPING</span>
+      {% if rating >= 1600 %}<span class="rk-tier elite">Elite</span>
+      {% elif rating >= 1300 %}<span class="rk-tier strong">Strong</span>
+      {% elif rating >= 1000 %}<span class="rk-tier">Competitive</span>
+      {% else %}<span class="rk-tier">Developing</span>
       {% endif %}
     </td>
   </tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
+<script>
+(function () {
+  var q = document.getElementById('rk-q');
+  q.addEventListener('input', function () {
+    var t = q.value.trim().toLowerCase();
+    document.querySelectorAll('#rk-body tr').forEach(function (r) { r.hidden = t && r.dataset.q.indexOf(t) < 0; });
+  });
+})();
+</script>
 {% else %}
-<div class="empty">No rankings data available.</div>
+<div class="empty">No rankings yet. <a href="/stats/international/">Start a cycle</a> to rank the nations.</div>
 {% endif %}
+</div>
+</div>
 {% endblock %}

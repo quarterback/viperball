@@ -71,7 +71,7 @@ def test_polished_pages_render(tmp_path, monkeypatch):
         prefix+"/luck":"Actual wins minus expected wins",
         prefix+"/schedule":"matchup-list",
         prefix+"/schedule?week="+str(week):"matchup-list",
-        "/stats/my-team/":"Offseason Actions"}
+        "/stats/my-team/":"Offseason actions"}
     for url, expected in pages.items():
         response=client.get(url)
         assert response.status_code==200, (url,response.status_code,response.text[:400])

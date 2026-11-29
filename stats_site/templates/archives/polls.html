@@ -1,80 +1,67 @@
 {% extends "base.html" %}
-{% block title %}Polls — {{ archive.label }} (Archived){% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/archives/">Archives</a><span class="sep">/</span><a href="/stats/archives/{{ archive_key }}/">{{ archive.label }}</a><span class="sep">/</span>Polls
-</div></div>
+{% from "_career_kit.html" import kit_css, archive_nav %}
+{% block title %}Polls, {{ archive.label }}, archived · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.ar-region summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; color: var(--fg-bright); }
+.ar-region summary span { font-weight: 400; color: var(--fg-dim); }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/archives/">Archives</a> / <a href="/stats/archives/{{ archive_key }}/">{{ archive.label }}</a> / Polls</div></div>
+{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>{{ archive.label }} &middot; Polls</h1>
-</div>
+<div class="page-header"><h1>{{ archive.label }}</h1></div>
+{{ archive_nav(archive_key, 'polls') }}
 
-<div class="tabs">
-  <a href="/stats/archives/{{ archive_key }}/">Overview</a>
-  <a href="/stats/archives/{{ archive_key }}/standings">Standings</a>
-  <a href="/stats/archives/{{ archive_key }}/schedule">Schedule</a>
-  <a href="/stats/archives/{{ archive_key }}/polls" class="active">Polls</a>
-  <a href="/stats/archives/{{ archive_key }}/playoffs">Playoffs</a>
-  <a href="/stats/archives/{{ archive_key }}/awards">Awards</a>
-</div>
-
+<div class="vb-page">
 {% if weeks %}
-<div style="margin-bottom: 12px; font-size: 11px;">
-  Week:
-  {% for w in weeks %}
-    {% if w == selected_week %}
-      <strong style="color: var(--accent);">{{ w }}</strong>
-    {% else %}
-      <a href="/stats/archives/{{ archive_key }}/polls?week={{ w }}">{{ w }}</a>
-    {% endif %}
-    {% if not loop.last %}&middot;{% endif %}
-  {% endfor %}
-</div>
+<nav class="ck-pills" aria-label="Week">
+  {% for w in weeks %}<a href="/stats/archives/{{ archive_key }}/polls?week={{ w }}"{% if w == selected_week %} class="on" aria-current="page"{% endif %}>Week {{ w }}</a>{% endfor %}
+</nav>
 {% endif %}
 
 {% for poll in polls %}
-<h2>Week {{ poll.week }} Poll</h2>
-<table>
-  <thead>
-    <tr><th class="num">#</th><th>Team</th><th>Record</th><th>Conference</th><th class="num">PWR</th><th class="num">+/-</th></tr>
-  </thead>
-  <tbody>
-  {% for r in poll.rankings %}
-  <tr>
-    <td class="num rank">{{ r.rank }}</td>
-    <td><a href="/stats/archives/{{ archive_key }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td>
-    <td class="record">{{ r.record }}</td>
-    <td>{{ r.conference }}</td>
-    <td class="num">{{ "%.1f"|format(r.power_index) if r.power_index else '—' }}</td>
-    <td class="num {% if r.rank_change and r.rank_change > 0 %}change-up{% elif r.rank_change and r.rank_change < 0 %}change-down{% else %}change-none{% endif %}">
-      {% if r.rank_change and r.rank_change > 0 %}+{{ r.rank_change }}{% elif r.rank_change and r.rank_change < 0 %}{{ r.rank_change }}{% else %}—{% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% if poll.regional_rankings %}
-<h2>Regional Top 10</h2>
-{% for region, rows in poll.regional_rankings.items() %}
-<details>
-  <summary>{{ region }} — {{ rows[0].team_name }}</summary>
-  <table>
-    <thead><tr><th>#</th><th>Team</th><th>Overall</th><th>Region</th><th>Conference</th><th>National rank</th><th>Regional quality wins</th><th>Score</th><th>+/-</th></tr></thead>
+<section class="ck-sec" aria-labelledby="poll-{{ loop.index }}">
+  <h2 id="poll-{{ loop.index }}">Week {{ poll.week }} poll</h2>
+  <div class="table-scroll"><table class="vb-table">
+    <thead><tr><th class="num">Rank</th><th>Team</th><th>Record</th><th>Conference</th><th class="num" title="Power index">PWR</th><th class="num">Move</th></tr></thead>
     <tbody>
-    {% for r in rows %}
-    <tr><td>{{ r.rank }}</td><td><a href="/stats/archives/{{ archive_key }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td><td>{{ r.record }}</td><td>{{ r.regional_record }}</td><td>{{ r.conference }}</td><td>{{ r.national_rank if r.national_rank and r.national_rank <= 25 else '—' }}</td><td>{{ r.regional_quality_wins }}</td><td>{{ "%.1f"|format(r.poll_score) }}</td><td>{{ '%+d'|format(r.rank_change) if r.rank_change is not none else 'NEW' }}</td></tr>
+    {% for r in poll.rankings %}
+    <tr class="vb-hover">
+      <td class="num">{{ r.rank }}</td>
+      <td><a class="vb-name" href="/stats/archives/{{ archive_key }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td>
+      <td class="vb-num">{{ r.record }}</td>
+      <td>{{ r.conference }}</td>
+      <td class="num">{{ "%.1f"|format(r.power_index) if r.power_index else '–' }}</td>
+      <td class="num {% if r.rank_change and r.rank_change > 0 %}stat-good{% elif r.rank_change and r.rank_change < 0 %}stat-bad{% endif %}">{% if r.rank_change and r.rank_change > 0 %}+{{ r.rank_change }}{% elif r.rank_change and r.rank_change < 0 %}{{ r.rank_change }}{% else %}&ndash;{% endif %}</td>
+    </tr>
     {% endfor %}
     </tbody>
-  </table>
-</details>
-{% endfor %}
-{% endif %}
+  </table></div>
+
+  {% if poll.regional_rankings %}
+  <h3 style="margin:20px 0 4px">Regional top 10</h3>
+  {% for region, rows in poll.regional_rankings.items() %}
+  <details class="ar-region">
+    <summary>{{ region }} <span>led by {{ rows[0].team_name }}</span></summary>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th class="num">Rank</th><th>Team</th><th>Overall</th><th>Region</th><th>Conference</th><th class="num">National rank</th><th class="num">Regional quality wins</th><th class="num">Score</th><th class="num">Move</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr class="vb-hover"><td class="num">{{ r.rank }}</td><td><a class="vb-name" href="/stats/archives/{{ archive_key }}/team/{{ r.team_name }}">{{ r.team_name }}</a></td><td class="vb-num">{{ r.record }}</td><td class="vb-num">{{ r.regional_record }}</td><td>{{ r.conference }}</td><td class="num">{{ r.national_rank if r.national_rank and r.national_rank <= 25 else '–' }}</td><td class="num">{{ r.regional_quality_wins }}</td><td class="num">{{ "%.1f"|format(r.poll_score) }}</td><td class="num">{{ '%+d'|format(r.rank_change) if r.rank_change is not none else 'New' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </details>
+  {% endfor %}
+  {% endif %}
+</section>
 {% endfor %}
 
 {% if not polls %}
-<p class="empty">No polls in archive.</p>
+<p class="ck-note">No polls in this archive.</p>
 {% endif %}
+</div>
 {% endblock %}

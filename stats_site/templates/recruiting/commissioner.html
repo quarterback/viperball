@@ -1,190 +1,123 @@
 {% extends "base.html" %}
-{% block title %}Commissioner Mode — Recruiting — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/recruiting/">Recruiting</a><span class="sep">/</span>Commissioner Mode
-</div></div>
+{% from "_career_kit.html" import kit_css, recruiting_nav, stars %}
+{% block title %}Recruiting commissioner · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.cm-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 14px; align-items: end; }
+.cm-form .vb-btn { min-height: 46px; }
+#recruit-board th.sortable { cursor: pointer; user-select: none; }
+#recruit-board th.sort-asc::after { content: " \25B2"; font-size: 11px; }
+#recruit-board th.sort-desc::after { content: " \25BC"; font-size: 11px; }
+@media (max-width: 768px) { .cm-form { grid-template-columns: minmax(0, 1fr); } }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/recruiting/">Recruiting</a> / Commissioner</div></div>
+{% endblock %}
 {% block content %}
 <div class="page-header">
   <h1>Recruiting commissioner</h1>
+  <p class="subtitle">Sign any recruit to any team.</p>
 </div>
+{{ recruiting_nav('commissioner') }}
 
-<div class="tabs">
-  <a href="/stats/recruiting/">Overview</a>
-  <a href="/stats/recruiting/hs-rankings">HS Rankings</a>
-  <a href="/stats/recruiting/draft-classes">Draft Classes</a>
-  <a href="/stats/recruiting/pro-pipeline">Pro Pipeline</a>
-  <a href="/stats/recruiting/commissioner" class="active">Commissioner</a>
-</div>
+<div class="vb-page">
+  <p class="ck-note warn"><strong>Commissioner override.</strong> Assignments here skip the normal recruiting rules.</p>
 
-{# ── Warning Banner ── #}
-<div style="
-  border: 1px solid var(--border);
-  background: var(--bg-alt); border-left: 4px solid var(--yellow);
-  padding: 10px 14px;
-  margin: 12px 0;
-  font-size:12px;
-  color: var(--fg);
-  letter-spacing:0;
-">
-  <strong>Commissioner override:</strong> assignments here bypass normal recruiting rules.
-</div>
+  {% if message %}
+  <p class="ck-note {% if 'error' in message|lower or 'fail' in message|lower %}bad{% else %}ok{% endif %}" role="status">{{ message }}</p>
+  {% endif %}
 
-{# ── Message notice ── #}
-{% if message %}
-<div style="
-  border: 1px solid var(--border);
-  background: var(--bg-alt);
-  padding: 8px 14px;
-  margin: 0 0 12px;
-  font-size:12px;
-  color: {% if 'error' in message|lower or 'fail' in message|lower %}var(--red){% else %}var(--green){% endif %};
-">{{ message }}</div>
-{% endif %}
+  <section class="ck-sec" aria-labelledby="force-h">
+    <h2 id="force-h">Force sign</h2>
+    <form class="vb-card cm-form" method="post" action="/stats/recruiting/commissioner/force-sign">
+      <label class="vb-field" for="recruit_id">Recruit
+        <select id="recruit_id" name="recruit_id">
+          {% for r in recruits %}
+          <option value="{{ r.recruit_id }}">{{ r.full_name }} ({{ "★" * r.stars }}{{ "☆" * (5 - r.stars) }} {{ r.position }}), {{ r.status }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="vb-field" for="team_name">Team
+        <select id="team_name" name="team_name">
+          {% for team in teams %}<option value="{{ team }}">{{ team }}</option>{% endfor %}
+        </select>
+      </label>
+      <button type="submit" class="vb-btn vb-btn-primary">Assign recruit</button>
+    </form>
+  </section>
 
-{# ── Force-Sign Form ── #}
-<h2>Force Sign</h2>
-<form method="post" action="/stats/recruiting/commissioner/force-sign" style="
-  background: var(--bg-alt);
-  border: 1px solid var(--border);
-  padding: 16px;
-  margin-bottom: 20px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
-">
-  <div style="display:flex; flex-direction:column; gap:4px; flex: 2 1 280px;">
-    <label for="recruit_id" style="font-size:12px; color:var(--fg-dim); text-transform:none; letter-spacing:0;">Recruit</label>
-    <select id="recruit_id" name="recruit_id" style="
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--fg);
-      font-family: inherit;
-      font-size:12px;
-      padding: 5px 8px;
-      cursor: pointer;
-      width: 100%;
-    ">
+  <section class="ck-sec" aria-labelledby="board-h">
+    <header>
+      <h2 id="board-h">Recruit board</h2>
+      <p class="vb-meta">Select a column heading to sort.</p>
+    </header>
+    {% if recruits %}
+    <div class="table-scroll"><table class="vb-table" id="recruit-board">
+      <thead>
+        <tr>
+          <th class="sortable">Stars</th>
+          <th class="sortable">Name</th>
+          <th class="sortable">Position</th>
+          <th class="sortable">Hometown</th>
+          <th class="sortable">Status</th>
+          <th class="sortable">Committed to</th>
+        </tr>
+      </thead>
+      <tbody>
       {% for r in recruits %}
-      <option value="{{ r.recruit_id }}">
-        {{ r.full_name }} ({{ "★" * r.stars }}{{ "☆" * (5 - r.stars) }} {{ r.position }}) — {{ r.status }}
-      </option>
+      <tr class="vb-hover">
+        <td data-sort="{{ r.stars }}">{{ stars(r.stars) }}</td>
+        <td class="vb-name">{{ r.full_name }}</td>
+        <td><span class="ck-pos">{{ r.position }}</span></td>
+        <td>{{ r.hometown }}</td>
+        <td>
+          {% if r.signed %}<span class="ck-pill ok">Signed</span>
+          {% elif r.status == 'committed' %}<span class="ck-pill info">Committed</span>
+          {% elif r.status == 'interested' %}<span class="ck-pill warn">Interested</span>
+          {% elif r.status == 'unsigned' %}<span class="ck-pill">Unsigned</span>
+          {% else %}<span class="ck-pill">{{ r.status|capitalize }}</span>{% endif %}
+        </td>
+        <td>{{ r.committed_to if r.committed_to else "&ndash;"|safe }}</td>
+      </tr>
       {% endfor %}
-    </select>
-  </div>
-
-  <div style="display:flex; flex-direction:column; gap:4px; flex: 1 1 180px;">
-    <label for="team_name" style="font-size:12px; color:var(--fg-dim); text-transform:none; letter-spacing:0;">Team</label>
-    <select id="team_name" name="team_name" style="
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--fg);
-      font-family: inherit;
-      font-size:12px;
-      padding: 5px 8px;
-      cursor: pointer;
-      width: 100%;
-    ">
-      {% for team in teams %}
-      <option value="{{ team }}">{{ team }}</option>
-      {% endfor %}
-    </select>
-  </div>
-
-  <div style="flex-shrink:0;">
-    <button type="submit" class="btn-run">
-      Assign recruit
-    </button>
-  </div>
-</form>
-
-{# ── Current Recruit Board ── #}
-<h2>Current Recruit Board</h2>
-{% if recruits %}
-<table id="recruit-board">
-  <thead>
-    <tr>
-      <th class="num sortable">Stars</th>
-      <th class="sortable">Name</th>
-      <th class="sortable">Position</th>
-      <th class="sortable">Hometown</th>
-      <th class="sortable">Status</th>
-      <th class="sortable">Committed To</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for r in recruits %}
-  <tr>
-    <td class="num {% if r.stars >= 5 %}stat-elite{% elif r.stars >= 4 %}stat-good{% endif %}">
-      {{ ("★" * r.stars)|safe }}
-    </td>
-    <td>{{ r.full_name }}</td>
-    <td><span class="tag tag-pos">{{ r.position }}</span></td>
-    <td>{{ r.hometown }}</td>
-    <td>
-      {% if r.signed %}
-        <span class="tag" style="border-color:var(--green);color:var(--green);">SIGNED</span>
-      {% elif r.status == 'committed' %}
-        <span class="tag" style="border-color:var(--blue);color:var(--blue);">COMMITTED</span>
-      {% elif r.status == 'interested' %}
-        <span class="tag" style="border-color:var(--yellow);color:var(--yellow);">INTERESTED</span>
-      {% elif r.status == 'unsigned' %}
-        <span class="tag" style="border-color:var(--fg-dim);color:var(--fg-dim);">UNSIGNED</span>
-      {% else %}
-        <span class="tag">{{ r.status|upper }}</span>
-      {% endif %}
-    </td>
-    <td>{{ r.committed_to if r.committed_to else "—" }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<div class="notice">No recruits found.</div>
-{% endif %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="ck-note">No recruits found.</p>
+    {% endif %}
+  </section>
+</div>
 
 <script>
 (function () {
   var table = document.getElementById('recruit-board');
   if (!table) return;
-  var thead = table.querySelector('thead');
   var tbody = table.querySelector('tbody');
-  var headers = thead.querySelectorAll('th.sortable');
+  var headers = table.querySelectorAll('thead th.sortable');
   var sortCol = -1, sortAsc = true;
-
   headers.forEach(function (th, idx) {
-    th.addEventListener('click', function () {
-      if (sortCol === idx) {
-        sortAsc = !sortAsc;
-      } else {
-        sortCol = idx;
-        sortAsc = true;
-      }
-      headers.forEach(function (h) {
-        h.classList.remove('sort-asc', 'sort-desc');
-      });
+    th.setAttribute('tabindex', '0');
+    function sort() {
+      if (sortCol === idx) { sortAsc = !sortAsc; } else { sortCol = idx; sortAsc = true; }
+      headers.forEach(function (h) { h.classList.remove('sort-asc', 'sort-desc'); h.removeAttribute('aria-sort'); });
       th.classList.add(sortAsc ? 'sort-asc' : 'sort-desc');
-
+      th.setAttribute('aria-sort', sortAsc ? 'ascending' : 'descending');
       var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
       rows.sort(function (a, b) {
-        var aText = a.cells[idx] ? a.cells[idx].textContent.trim() : '';
-        var bText = b.cells[idx] ? b.cells[idx].textContent.trim() : '';
+        var ac = a.cells[idx], bc = b.cells[idx];
+        var aText = ac ? (ac.dataset.sort || ac.textContent.trim()) : '';
+        var bText = bc ? (bc.dataset.sort || bc.textContent.trim()) : '';
         var aNum = parseFloat(aText.replace(/[^\d.\-]/g, ''));
         var bNum = parseFloat(bText.replace(/[^\d.\-]/g, ''));
-        var cmp;
-        if (!isNaN(aNum) && !isNaN(bNum)) {
-          cmp = aNum - bNum;
-        } else {
-          cmp = aText.localeCompare(bText);
-        }
+        var cmp = (!isNaN(aNum) && !isNaN(bNum)) ? aNum - bNum : aText.localeCompare(bText);
         return sortAsc ? cmp : -cmp;
       });
       rows.forEach(function (r) { tbody.appendChild(r); });
-    });
+    }
+    th.addEventListener('click', sort);
+    th.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sort(); } });
   });
 }());
 </script>

@@ -1,117 +1,149 @@
 {% extends "base.html" %}
-{% block title %}High School — Viperball Stats{% endblock %}
+{% from "_league_macros.html" import meter %}
+{% block title %}High school · Viperball Stats{% endblock %}
+{% block head %}{% include "_league_style.html" %}
+<style>
+.hs-champ { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; }
+.hs-champ a { font-family: var(--font-pixel); font-size: 34px; line-height: 1.1; color: var(--fg-bright); text-decoration: none; }
+.hs-champ a:hover { text-decoration: underline; }
+.hs-states { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.hs-titles { display: flex; flex-wrap: wrap; gap: 4px; }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>High School
+  <a href="/stats/">Home</a><span class="sep">/</span>High school
 </div></div>
 {% endblock %}
 
-{% block content %}
-<div class="page-header">
-  <h1>High school</h1>
-  {% if league %}
-  <div class="subtitle">{{ league.year }} season</div>
-  {% endif %}
-</div>
+{% macro titles(t) %}<span class="hs-titles">{% if t.national_champ %}<span class="vb-chip vb-pick">National</span>{% endif %}{% if t.region_champ %}<span class="vb-chip">Region</span>{% endif %}{% if t.state_champ %}<span class="vb-chip">State</span>{% endif %}{% if t.conf_champ %}<span class="vb-chip">Conference</span>{% endif %}</span>{% endmacro %}
 
+{% block content %}
+<div class="vb-page">
+<div>
+<div class="page-header lg-ph">
+  <h1>High school</h1>
+  {% if league %}<p class="subtitle">{{ league.year }} season</p>{% endif %}
+</div>
 {% set tab = 'overview' %}
 {% include "high_school/_tabs.html" %}
+</div>
 
 {% if not league %}
-<div class="empty">
-  The high school league runs inside a dynasty. Start or load a dynasty and its high school season appears here.
-</div>
+<section class="vb-card lg-empty">
+  <h2 class="vb-h3">No high school season yet</h2>
+  <p class="vb-body">The high school league runs inside a dynasty. Start or load a dynasty and its high school season shows up here.</p>
+  <p><a class="vb-btn vb-btn-primary" href="/stats/dynasty/new">Start a dynasty</a> <a class="vb-btn" href="/stats/saves">Load a save</a></p>
+</section>
 {% else %}
 
-<h2>National champion</h2>
-{% if national_champion %}
-<p style="font-size:18px;margin:4px 0 12px"><strong><a href="/stats/high-school/team/{{ national_champion_key|urlencode }}">{{ national_champion }}</a></strong></p>
+<section class="lg-sec" aria-labelledby="nc-h">
+  <h2 id="nc-h">National champion</h2>
+  {% if national_champion %}
+  <p class="hs-champ"><a href="/stats/high-school/team/{{ national_champion_key|urlencode }}">{{ national_champion }}</a></p>
+  {% endif %}
+  {% if national_games %}
+  <div class="lg-sb" style="margin-top:16px">
+    {% set games = national_games %}{% include "high_school/_games.html" %}
+  </div>
+  {% endif %}
+</section>
+
+<section class="lg-sec" aria-labelledby="rg-h">
+  <h2 id="rg-h">Regional champions</h2>
+  <div class="table-scroll">
+  <table class="lg-table">
+    <thead><tr><th>Region</th><th>Champion</th><th>States</th></tr></thead>
+    <tbody>
+    {% for r in regions %}
+    <tr>
+      <td class="vb-name">{{ r.name }}</td>
+      <td>{% if r.champion %}<a href="/stats/high-school/team/{{ r.champion_key|urlencode }}">{{ r.champion }}</a>{% endif %}</td>
+      <td class="lg-wrap"><span class="hs-states">{% for s in r.states %}<a href="/stats/high-school/state/{{ s }}">{{ s }}</a>{% endfor %}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="lg-sec" aria-labelledby="t25-h">
+  <h2 id="t25-h">Top 25 teams</h2>
+  <div class="table-scroll">
+  <table class="lg-table">
+    <thead><tr><th>Team</th><th>State</th><th>Conference</th><th class="num">W-L</th><th class="num">PF</th><th class="num">PA</th><th>Titles</th></tr></thead>
+    <tbody>
+    {% for t in top_teams %}
+    <tr>
+      <td><span class="lg-team"><small>{{ loop.index }}</small><a href="/stats/high-school/team/{{ (t.key)|urlencode }}">{{ t.name }}</a></span></td>
+      <td><a href="/stats/high-school/state/{{ t.state }}">{{ t.state }}</a></td>
+      <td>{{ t.conference }}</td>
+      <td class="num" data-sort="{{ t.wins - t.losses }}">{{ t.wins }}-{{ t.losses }}</td>
+      <td class="num">{{ t.pf|stat }}</td>
+      <td class="num">{{ t.pa|stat }}</td>
+      <td>{{ titles(t) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="lg-sec" aria-labelledby="sr-h">
+  <h2 id="sr-h">Top seniors</h2>
+  <p class="vb-meta">This year's graduating class by rating. They go into college recruiting this offseason. <a href="/stats/recruiting/hs-rankings">Every high school player</a></p>
+  <div class="table-scroll">
+  <table class="lg-table">
+    <thead><tr><th>Player</th><th>Position</th><th>School</th><th>State</th><th>Overall</th><th class="num">Stars</th><th class="num">Yards</th><th class="num">TD</th><th class="num">Tackles</th></tr></thead>
+    <tbody>
+    {% for p in top_seniors %}
+    <tr>
+      <td><span class="lg-team"><small>{{ loop.index }}</small>{% if p.tracked %}<a href="/stats/recruiting/recruit/{{ p.player_id|urlencode }}">{{ p.name }}</a>{% else %}<b>{{ p.name }}</b>{% endif %}</span></td>
+      <td><span class="lg-pos">{{ p.position }}</span></td>
+      <td><a href="/stats/high-school/team/{{ (p.school ~ "_" ~ p.state)|urlencode }}">{{ p.school }}</a></td>
+      <td><a href="/stats/high-school/state/{{ p.state }}">{{ p.state }}</a></td>
+      <td class="lg-meter" data-sort="{{ p.overall }}">{{ meter(p.overall) }}</td>
+      <td class="num" data-sort="{{ p.stars }}">{{ p.stars }}&#9733;</td>
+      <td class="num">{{ p.yards|stat }}</td>
+      <td class="num">{{ p.tds }}</td>
+      <td class="num">{{ p.tackles }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="lg-sec" aria-labelledby="stt-h">
+  <h2 id="stt-h">States</h2>
+  <label class="vb-field" style="max-width:360px;margin-bottom:16px"><span>Find a state</span>
+    <input type="search" id="hs-q" placeholder="State name" autocomplete="off">
+  </label>
+  <div class="table-scroll">
+  <table class="lg-table" style="max-width:900px">
+    <thead><tr><th>State</th><th class="num">Teams</th><th>State champion</th></tr></thead>
+    <tbody id="hs-states">
+    {% for s in states %}
+    <tr data-q="{{ (s.name ~ ' ' ~ s.code)|lower }}">
+      <td><a class="vb-name" href="/stats/high-school/state/{{ s.code }}">{{ s.name }}</a></td>
+      <td class="num">{{ s.teams }}</td>
+      <td>{% if s.champion %}<a href="/stats/high-school/team/{{ s.champion_key|urlencode }}">{{ s.champion }}</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<script>
+(function () {
+  var q = document.getElementById('hs-q');
+  q.addEventListener('input', function () {
+    var t = q.value.trim().toLowerCase();
+    document.querySelectorAll('#hs-states tr').forEach(function (r) { r.hidden = t && r.dataset.q.indexOf(t) < 0; });
+  });
+})();
+</script>
 {% endif %}
-{% if national_games %}
-<table>
-  <thead><tr><th>Round</th><th>Home</th><th class="num">Score</th><th>Away</th><th class="num">Score</th></tr></thead>
-  <tbody>
-  {% for g in national_games %}
-  <tr>
-    <td>{{ g.round }}</td>
-    <td>{% if g.winner_key == g.home_key %}<strong>{% endif %}<a href="/stats/high-school/team/{{ g.home_key|urlencode }}">{{ g.home }}</a>{% if g.winner_key == g.home_key %}</strong>{% endif %}</td>
-    <td class="num">{{ g.home_score }}</td>
-    <td>{% if g.winner_key == g.away_key %}<strong>{% endif %}<a href="/stats/high-school/team/{{ g.away_key|urlencode }}">{{ g.away }}</a>{% if g.winner_key == g.away_key %}</strong>{% endif %}</td>
-    <td class="num">{{ g.away_score }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
-<h2>Regional champions</h2>
-<table>
-  <thead><tr><th>Region</th><th>Champion</th><th>States</th></tr></thead>
-  <tbody>
-  {% for r in regions %}
-  <tr>
-    <td>{{ r.name }}</td>
-    <td>{% if r.champion %}<a href="/stats/high-school/team/{{ r.champion_key|urlencode }}">{{ r.champion }}</a>{% endif %}</td>
-    <td>{% for s in r.states %}<a href="/stats/high-school/state/{{ s }}">{{ s }}</a>{% if not loop.last %} {% endif %}{% endfor %}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-
-<h2>Top 25 teams</h2>
-<table>
-  <thead><tr><th class="num">#</th><th>Team</th><th>State</th><th>Conference</th><th>W-L</th><th class="num">PF</th><th class="num">PA</th><th>Titles</th></tr></thead>
-  <tbody>
-  {% for t in top_teams %}
-  <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td><a href="/stats/high-school/team/{{ (t.key)|urlencode }}">{{ t.name }}</a></td>
-    <td><a href="/stats/high-school/state/{{ t.state }}">{{ t.state }}</a></td>
-    <td>{{ t.conference }}</td>
-    <td class="record"><span class="w">{{ t.wins }}</span>-<span class="l">{{ t.losses }}</span></td>
-    <td class="num">{{ t.pf }}</td>
-    <td class="num">{{ t.pa }}</td>
-    <td>{% if t.national_champ %}National {% endif %}{% if t.region_champ %}Region {% endif %}{% if t.state_champ %}State {% endif %}{% if t.conf_champ %}Conference{% endif %}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-
-<h2>Top seniors</h2>
-<p style="color:var(--fg-dim);font-size:12px;margin:0 0 8px">This year's graduating class, by rating. They enter college recruiting this offseason. <a href="/stats/recruiting/hs-rankings">Full HS rankings</a></p>
-<table>
-  <thead><tr><th class="num">#</th><th>Player</th><th>Pos</th><th>School</th><th>State</th><th class="num">OVR</th><th class="num">Stars</th><th class="num">Yds</th><th class="num">TD</th><th class="num">Tkl</th></tr></thead>
-  <tbody>
-  {% for p in top_seniors %}
-  <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td>{% if p.tracked %}<a href="/stats/recruiting/recruit/{{ p.player_id|urlencode }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</td>
-    <td>{{ p.position }}</td>
-    <td><a href="/stats/high-school/team/{{ (p.school ~ "_" ~ p.state)|urlencode }}">{{ p.school }}</a></td>
-    <td><a href="/stats/high-school/state/{{ p.state }}">{{ p.state }}</a></td>
-    <td class="num {% if p.overall >= 65 %}stat-elite{% elif p.overall >= 45 %}stat-good{% endif %}">{{ p.overall }}</td>
-    <td class="num">{{ p.stars }}&#9733;</td>
-    <td class="num">{{ p.yards }}</td>
-    <td class="num">{{ p.tds }}</td>
-    <td class="num">{{ p.tackles }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-
-<h2>States</h2>
-<table>
-  <thead><tr><th>State</th><th class="num">Teams</th><th>State champion</th></tr></thead>
-  <tbody>
-  {% for s in states %}
-  <tr>
-    <td><a href="/stats/high-school/state/{{ s.code }}">{{ s.name }}</a></td>
-    <td class="num">{{ s.teams }}</td>
-    <td>{% if s.champion %}<a href="/stats/high-school/team/{{ s.champion_key|urlencode }}">{{ s.champion }}</a>{% endif %}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
+</div>
 {% endblock %}

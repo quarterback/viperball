@@ -32,3 +32,6 @@
 
 {# Rating meter, the same bar the college roster uses #}
 {% macro meter(v) %}{% set n = (v or 0)|int %}<span class="vb-meter {{ 'hi' if n >= 65 else ('' if n >= 45 else 'low') }}"><b>{{ n }}</b><i><i style="width:{{ [n, 100]|min }}%"></i></i></span>{% endmacro %}
+
+{# A stage or competition key in plain words: group_a is Group A, round_of_16 is Round of 16 #}
+{% macro stage(s) %}{% set t = (s or '')|string|replace('_', ' ')|capitalize|replace('Wc ', 'World Cup ') %}{% if t.startswith('Group ') and t|length == 7 %}Group {{ t[-1]|upper }}{% else %}{{ t }}{% endif %}{% endmacro %}

@@ -1,5 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Save file — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Save file · Viperball Stats{% endblock %}
+
+{% block head %}
+<style>
+.dt-save { display: flex; flex-direction: column; gap: 18px; max-width: 66ch; padding-bottom: 72px; }
+.dt-save .vb-btn { align-self: flex-start; }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -13,28 +21,11 @@
   <div class="subtitle">{% if dynasty_name %}{{ dynasty_name }} ({{ year }}){% else %}{{ season_name }}{% endif %}</div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data" class="active">Data</a>
-</div>
+{{ kit.tabs(session_id, 'data') }}
 
-<p style="max-width:640px">The season saves itself after every sim, and it's listed on the <a href="/stats/saves">Saves</a> page on every device that opens this site. Download a file when you want a copy to keep or to open somewhere else. It holds everything, including every box score, so you can keep playing from where you left off.</p>
-<p><a class="action-link primary" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save file</a></p>
-<p style="color:var(--fg-dim);font-size:13px;max-width:640px">To open a file, use Open a save file on the Saves page. A full season's file is large, so download it on Wi-Fi.</p>
+<div class="dt-save">
+<p class="vb-body">The season saves itself after every sim, and it is listed on the <a href="/stats/saves">Saves</a> page on every device that opens this site. Download a file when you want a copy to keep or to open somewhere else. It holds everything, including every box score, so you can keep playing from where you left off.</p>
+<a class="vb-btn vb-btn-primary" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save file</a>
+<p class="vb-meta">To open a file, use Open a save file on the Saves page. A full season's file is large, so download it on Wi-Fi.</p>
+</div>
 {% endblock %}

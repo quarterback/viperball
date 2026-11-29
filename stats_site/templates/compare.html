@@ -1,53 +1,60 @@
 {% extends "base.html" %}
-{% block title %}Compare Runs — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>Compare Runs
-</div></div>
+{% from "_career_kit.html" import kit_css, tool_nav %}
+{% block title %}Compare runs · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.cr-form { display: flex; flex-direction: column; gap: 18px; max-width: 960px; }
+.cr-runs { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.cr-runs legend { padding: 0; margin-bottom: 10px; }
+.cr-runs .vb-check { padding: 12px 14px; border-radius: 10px; background: var(--bg-alt); border: 1px solid var(--border); }
+.cr-runs .vb-check strong { font-size: 16px; }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/game-sim">Tools</a> / Compare runs</div></div>
+{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1>Compare Runs</h1>
-  <div class="subtitle">Line up seasons side by side and see which teams swing the most between them</div>
-{% set tool = "compare" %}
-<div class="tabs">
-  <a href="/stats/game-sim" {% if tool == 'sim' %}class="active"{% endif %}>Game Sim</a>
-  <a href="/stats/compare" {% if tool == 'compare' %}class="active"{% endif %}>Compare Runs</a>
-  <a href="/stats/export" {% if tool == 'export' %}class="active"{% endif %}>Export</a>
-  <a href="/stats/playbooks" {% if tool == 'playbooks' %}class="active"{% endif %}>Playbooks</a>
+  <h1>Compare runs</h1>
+  <p class="subtitle">Line up seasons side by side and see which teams swing the most between them.</p>
 </div>
-</div>
+<div style="margin:-12px 0 32px">{{ tool_nav('compare') }}</div>
 
+<div class="vb-page">
 {% if sessions %}
-<form method="get" action="/stats/compare" class="setup-form" style="max-width:900px">
-  <div style="display:flex;flex-wrap:wrap;gap:6px 20px">
-  {% for s in sessions %}
-    <label style="display:flex;gap:6px;align-items:center;font-weight:400">
+<form class="cr-form" method="get" action="/stats/compare">
+  <fieldset class="cr-runs">
+    <legend class="vb-h4">Seasons to compare</legend>
+    {% for s in sessions %}
+    <label class="vb-check">
       <input type="checkbox" name="run" value="{{ s.session_id }}" {% if s.session_id in picked %}checked{% endif %}>
-      {{ s.name }} {% if s.champion %}<span style="color:var(--fg-dim)">({{ s.champion }})</span>{% endif %}
+      <span><strong>{{ s.name }}</strong>{% if s.champion %}<span>Champion: {{ s.champion }}</span>{% endif %}</span>
     </label>
-  {% endfor %}
-  </div>
-  <div><button class="btn-run" type="submit">Compare</button></div>
+    {% endfor %}
+  </fieldset>
+  <div><button class="vb-btn vb-btn-primary" type="submit">Compare</button></div>
 </form>
 {% else %}
-<div class="empty">No seasons running. <a href="/stats/college/new">Start one</a>.</div>
+<p class="ck-note">No seasons running. <a href="/stats/college/new">Start one</a>.</p>
 {% endif %}
 
 {% if rows %}
-<div class="table-scroll"><table>
-  <thead><tr><th>Team</th><th>Conf</th>
-    {% for r in runs %}<th class="num">{{ r.name }} #{{ loop.index }}</th>{% endfor %}
-    <th class="num">Win swing</th></tr></thead>
-  <tbody>
-  {% for row in rows %}
-  <tr><td>{{ row.team }}</td><td>{{ row.conference }}</td>
-    {% for r in runs %}{% set rec = row.runs.get(r.sid) %}<td class="num">{% if rec %}{{ rec[0] }}-{{ rec[1] }}{% else %}&mdash;{% endif %}</td>{% endfor %}
-    <td class="num"><span class="{{ 'stat-elite' if row.spread >= 3 else '' }}">{{ row.spread }}</span></td></tr>
-  {% endfor %}
-  </tbody>
-</table></div>
+<section class="ck-sec" aria-labelledby="cmp-h">
+  <h2 id="cmp-h">Records by run</h2>
+  <div class="table-scroll"><table class="vb-table">
+    <thead><tr><th>Team</th><th>Conf</th>
+      {% for r in runs %}<th class="num">{{ r.name }} #{{ loop.index }}</th>{% endfor %}
+      <th class="num">Win swing</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr class="vb-hover"><td class="vb-name">{{ row.team }}</td><td>{{ row.conference }}</td>
+      {% for r in runs %}{% set rec = row.runs.get(r.sid) %}<td class="num">{% if rec %}{{ rec[0] }}-{{ rec[1] }}{% else %}&ndash;{% endif %}</td>{% endfor %}
+      <td class="num {{ 'stat-elite' if row.spread >= 3 else '' }}">{{ row.spread }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
 {% endif %}
+</div>
 {% endblock %}

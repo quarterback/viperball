@@ -1,0 +1,13 @@
+{# Start a new FIV cycle. Expects nations (list of code, name) and ph (phase or none). #}
+<form method="post" action="/stats/do"{% if ph and ph != 'completed' %} onsubmit="return confirm('Replace the cycle in progress?')"{% endif %}>
+  <input type="hidden" name="_path" value="/api/fiv/cycle/new">
+  <input type="hidden" name="_back" value="/stats/international/">
+  <input type="hidden" name="_ok" value="New cycle started">
+  <label class="vb-field">Host nation
+    <select name="host_nation:str"><option value="">Random host</option>{% for code, name in nations or [] %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select>
+  </label>
+  <label class="vb-field">Seed, if you want one
+    <input type="number" name="seed:int" placeholder="Random">
+  </label>
+  <button class="vb-btn vb-btn-primary" type="submit">Start the cycle</button>
+</form>

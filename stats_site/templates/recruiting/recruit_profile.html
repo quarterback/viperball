@@ -1,327 +1,221 @@
 {% extends "base.html" %}
-{% block title %}{{ recruit.first_name }} {{ recruit.last_name }} — Recruit Profile — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/recruiting/">Recruiting</a><span class="sep">/</span>Recruit Profile
-</div></div>
+{% from "_career_kit.html" import kit_css, recruiting_nav, stars %}
+{% block title %}{{ recruit.first_name }} {{ recruit.last_name }}, recruit · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.rp-top { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
+.rp-id { flex: 1 1 280px; display: flex; gap: 20px; align-items: center; }
+.rp-id .player-card-frame { margin: 0; flex-shrink: 0; }
+.rp-id h1 { margin: 0; color: #fff; font-size: 40px; }
+.rp-id p { margin: 0; }
+.rp-info { flex: 1 1 300px; }
+.rp-facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 0; font-size: 16px; }
+.rp-facts dt { color: var(--fg-dim); }
+.rp-facts dd { margin: 0; font-weight: 600; color: var(--fg-bright); }
+.rp-facts dd.stat-good { color: var(--green); } .rp-facts dd.stat-bad { color: var(--red); } .rp-facts dd.stat-warn { color: var(--yellow); }
+.rp-rating { flex: 1 1 260px; display: flex; flex-direction: column; gap: 16px; }
+.rp-rating .ck-stars { font-size: 22px; }
+.rp-cb { flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; }
+.rp-cb p { margin: 0; }
+.rp-dream { display: flex; flex-wrap: wrap; gap: 8px; }
+.rp-dream span { display: inline-flex; gap: 8px; align-items: baseline; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-alt); font-size: 15px; }
+.rp-dream span.offered { border-color: var(--green); }
+.rp-dream span.top { border-color: var(--accent); }
+.rp-dream small { font-size: 13px; color: var(--fg-dim); }
+.rp-dream .offered b { color: var(--green); }
+.rp-dream .top b { color: var(--accent); }
+.rp-timeline { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.rp-timeline li { position: relative; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; padding: 10px 14px; background: var(--bg-alt); border-radius: 10px; font-size: 16px; }
+.rp-timeline li::before { content: ""; position: absolute; left: -30px; top: 16px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+.rp-mine { background: color-mix(in srgb, var(--green) 8%, transparent); }
+@media (max-width: 768px) { .rp-id h1 { font-size: 30px; } }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/recruiting/">Recruiting</a> / {{ recruit.first_name }} {{ recruit.last_name }}</div></div>
+{% endblock %}
 {% block content %}
-<div class="tabs" style="margin-bottom:16px;">
-  <a href="/stats/recruiting/">Overview</a>
-  <a href="/stats/recruiting/hs-rankings">HS Rankings</a>
-  <a href="/stats/recruiting/draft-classes">Draft Classes</a>
-  <a href="/stats/recruiting/pro-pipeline">Pro Pipeline</a>
-</div>
+<div style="height:16px"></div>
+{{ recruiting_nav('') }}
 
-{# ═══════════════════════════════════════════════
-   TOP ROW — 247-style: Photo | Prospect Info | Player Rating | StrikePrediction
-   ═══════════════════════════════════════════════ #}
-<div style="display:flex;gap:0;margin-bottom:16px;flex-wrap:wrap;">
-
-  {# ── Photo + Name ── #}
-  <div style="background:var(--bg-alt);border:1px solid var(--border);padding:16px;text-align:center;min-width:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-    {% if face_src %}
-    <div class="player-card-frame" style="margin-bottom:8px;">
-      <img src="{{ face_src }}" alt="{{ recruit.first_name }} {{ recruit.last_name }}" class="player-card-face">
-    </div>
-    {% endif %}
-    <div style="font-size:18px;font-weight:bold;color:var(--fg-bright);">{{ recruit.first_name }} {{ recruit.last_name }}</div>
-    {% if recruit.committed_to %}
-    <div style="margin-top:4px;">
-      {% if recruit.status == "signed" %}
-        <span class="tag" style="background:var(--green);color:#000;font-size:10px;padding:2px 10px;border-color:var(--green);">SIGNED &mdash; {{ recruit.committed_to }}</span>
-      {% elif recruit.status == "committed" %}
-        <span class="tag" style="background:var(--blue);color:#000;font-size:10px;padding:2px 10px;border-color:var(--blue);">COMMITTED &mdash; {{ recruit.committed_to }}</span>
+<div class="vb-page">
+  <div class="rp-top">
+    <section class="vb-dark rp-id" aria-label="Recruit">
+      {% if face_src %}
+      <div class="player-card-frame"><img src="{{ face_src }}" alt="" class="player-card-face"></div>
       {% endif %}
-    </div>
-    {% endif %}
-  </div>
-
-  {# ── Prospect Info (like 247) ── #}
-  <div style="background:var(--bg-alt);border:1px solid var(--border);border-left:0;padding:16px;flex:1;min-width:180px;">
-    <div style="font-size:13px;font-weight:bold;color:var(--fg-bright);margin-bottom:10px;">Prospect Info</div>
-    <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:12px;">
-      <span style="color:var(--fg-dim);text-transform:uppercase;font-size:10px;letter-spacing:0.5px;">Pos</span>
-      <span style="font-weight:bold;color:var(--fg-bright);">{{ recruit.position }}</span>
-
-      <span style="color:var(--fg-dim);text-transform:uppercase;font-size:10px;letter-spacing:0.5px;">Height</span>
-      <span style="font-weight:bold;color:var(--fg-bright);">{{ recruit.height if recruit.height else '—' }}</span>
-
-      <span style="color:var(--fg-dim);text-transform:uppercase;font-size:10px;letter-spacing:0.5px;">Weight</span>
-      <span style="font-weight:bold;color:var(--fg-bright);">{{ recruit.weight if recruit.weight else '—' }}</span>
-
-      <span style="color:var(--fg-dim);text-transform:uppercase;font-size:10px;letter-spacing:0.5px;">High School</span>
-      <span style="color:var(--fg-bright);">{{ recruit.high_school if recruit.high_school else '—' }}</span>
-
-      <span style="color:var(--fg-dim);text-transform:uppercase;font-size:10px;letter-spacing:0.5px;">City</span>
-      <span style="color:var(--fg-bright);">{{ recruit.hometown if recruit.hometown else '—' }}</span>
-
-      {% if recruit.gpa %}
-      <span style="color:var(--fg-dim);text-transform:uppercase;font-size:10px;letter-spacing:0.5px;">GPA</span>
-      <span style="font-weight:bold;color:{% if recruit.gpa >= 3.5 %}var(--green){% elif recruit.gpa >= 2.5 %}var(--fg-bright){% elif recruit.gpa >= 2.0 %}var(--yellow){% else %}var(--red){% endif %};">{{ "%.2f"|format(recruit.gpa) }}</span>
-
-      <span style="color:var(--fg-dim);text-transform:uppercase;font-size:10px;letter-spacing:0.5px;">SAT</span>
-      <span style="font-weight:bold;color:{% if recruit.sat_score >= 1400 %}var(--green){% elif recruit.sat_score >= 1050 %}var(--fg-bright){% elif recruit.sat_score >= 850 %}var(--yellow){% else %}var(--red){% endif %};">{{ recruit.sat_score }}</span>
-      {% endif %}
-
-      {% if recruit.field_intelligence %}
-      <span style="color:var(--fg-dim);text-transform:uppercase;font-size:10px;letter-spacing:0.5px;">Field IQ</span>
-      <span style="font-weight:bold;color:{% if recruit.field_intelligence >= 80 %}var(--green){% elif recruit.field_intelligence >= 60 %}var(--fg-bright){% elif recruit.field_intelligence < 40 %}var(--red){% else %}var(--fg){% endif %};">{{ recruit.field_intelligence }}</span>
-
-      <span style="color:var(--fg-dim);text-transform:uppercase;font-size:10px;letter-spacing:0.5px;">Coachability</span>
-      <span style="font-weight:bold;color:{% if recruit.coachability >= 80 %}var(--green){% elif recruit.coachability >= 60 %}var(--fg-bright){% elif recruit.coachability < 40 %}var(--red){% else %}var(--fg){% endif %};">{{ recruit.coachability }}</span>
-      {% endif %}
-
-      {% if recruit.academic_risk and recruit.academic_risk != "clear" %}
-      <span style="color:var(--fg-dim);text-transform:uppercase;font-size:10px;letter-spacing:0.5px;">Academics</span>
-      <span style="font-weight:bold;color:{% if recruit.academic_risk == 'ineligible' %}var(--red){% else %}var(--yellow){% endif %};">{{ recruit.academic_risk|upper }}</span>
-      {% endif %}
-    </div>
-  </div>
-
-  {# ── Player Rating (like 247) ── #}
-  <div style="background:var(--bg-alt);border:1px solid var(--border);border-left:0;padding:16px;min-width:180px;">
-    <div style="font-size:13px;font-weight:bold;color:var(--fg-bright);margin-bottom:10px;">Player Rating</div>
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
-      {% if recruit.stars >= 5 %}
-        <span class="stat-elite" style="font-size:16px;">{{ ("&#9733;" * recruit.stars)|safe }}</span>
-      {% elif recruit.stars >= 4 %}
-        <span class="stat-good" style="font-size:16px;">{{ ("&#9733;" * recruit.stars)|safe }}</span>
-      {% else %}
-        <span style="color:var(--fg-dim);font-size:16px;">{{ ("&#9733;" * recruit.stars)|safe }}{{ ("&#9734;" * (5 - recruit.stars))|safe }}</span>
-      {% endif %}
-      {% if recruit.overall_estimate %}
-      <span style="font-size:22px;font-weight:bold;color:{% if recruit.overall_estimate >= 85 %}var(--yellow){% elif recruit.overall_estimate >= 75 %}var(--green){% else %}var(--fg){% endif %};">{{ recruit.overall_estimate }}</span>
-      {% endif %}
-    </div>
-    {# Rankings row #}
-    {% if recruit.national_rank %}
-    <div style="display:flex;gap:16px;font-size:11px;margin-top:6px;">
-      <div>
-        <span style="color:var(--fg-dim);text-transform:uppercase;font-size:9px;letter-spacing:0.5px;">Natl.</span><br>
-        <span style="font-size:16px;font-weight:bold;color:{% if recruit.national_rank <= 10 %}var(--yellow){% elif recruit.national_rank <= 50 %}var(--green){% else %}var(--fg-bright){% endif %};">{{ recruit.national_rank }}</span>
+      <div class="vb-stack" style="gap:8px">
+        <p class="vb-label">{{ recruit.position }} recruit</p>
+        <h1 class="vb-h1">{{ recruit.first_name }} {{ recruit.last_name }}</h1>
+        {% if recruit.committed_to %}
+          {% if recruit.status == "signed" %}<p><span class="ck-pill ok">Signed with {{ recruit.committed_to }}</span></p>
+          {% elif recruit.status == "committed" %}<p><span class="ck-pill info">Committed to {{ recruit.committed_to }}</span></p>{% endif %}
+        {% endif %}
       </div>
-      <div>
-        <span style="color:var(--fg-dim);text-transform:uppercase;font-size:9px;letter-spacing:0.5px;">{{ recruit.position }}</span><br>
-        <span style="font-size:16px;font-weight:bold;color:var(--fg-bright);">{{ recruit.position_rank }}</span>
+    </section>
+
+    <section class="vb-card rp-info" aria-labelledby="info-h">
+      <h2 id="info-h" class="vb-h4" style="margin:0 0 14px">Prospect info</h2>
+      <dl class="rp-facts">
+        <dt>Position</dt><dd>{{ recruit.position }}</dd>
+        <dt>Height</dt><dd>{{ recruit.height if recruit.height else '–' }}</dd>
+        <dt>Weight</dt><dd>{{ recruit.weight if recruit.weight else '–' }}</dd>
+        <dt>High school</dt><dd>{{ recruit.high_school if recruit.high_school else '–' }}</dd>
+        <dt>City</dt><dd>{{ recruit.hometown if recruit.hometown else '–' }}</dd>
+        {% if recruit.gpa %}
+        <dt>GPA</dt><dd class="{% if recruit.gpa >= 3.5 %}stat-good{% elif recruit.gpa >= 2.5 %}{% elif recruit.gpa >= 2.0 %}stat-warn{% else %}stat-bad{% endif %}">{{ "%.2f"|format(recruit.gpa) }}</dd>
+        <dt>Test score</dt><dd class="{% if recruit.sat_score >= 1400 %}stat-good{% elif recruit.sat_score >= 1050 %}{% elif recruit.sat_score >= 850 %}stat-warn{% else %}stat-bad{% endif %}">{{ recruit.sat_score }}</dd>
+        {% endif %}
+        {% if recruit.field_intelligence %}
+        <dt>Field IQ</dt><dd class="{% if recruit.field_intelligence >= 80 %}stat-good{% elif recruit.field_intelligence < 40 %}stat-bad{% endif %}">{{ recruit.field_intelligence }}</dd>
+        <dt>Coachability</dt><dd class="{% if recruit.coachability >= 80 %}stat-good{% elif recruit.coachability < 40 %}stat-bad{% endif %}">{{ recruit.coachability }}</dd>
+        {% endif %}
+        {% if recruit.academic_risk and recruit.academic_risk != "clear" %}
+        <dt>Academics</dt><dd class="{% if recruit.academic_risk == 'ineligible' %}stat-bad{% else %}stat-warn{% endif %}">{{ recruit.academic_risk|capitalize }}</dd>
+        {% endif %}
+      </dl>
+    </section>
+
+    <section class="vb-card rp-rating" aria-labelledby="rate-h">
+      <h2 id="rate-h" class="vb-h4" style="margin:0">Player rating</h2>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        {{ stars(recruit.stars) }}
+        {% if recruit.overall_estimate %}<span class="vb-state" style="font-size:34px">{{ recruit.overall_estimate }}</span>{% endif %}
       </div>
-      <div>
-        <span style="color:var(--fg-dim);text-transform:uppercase;font-size:9px;letter-spacing:0.5px;">State</span><br>
-        <span style="font-size:16px;font-weight:bold;color:var(--fg-bright);">{{ recruit.regional_rank }}</span>
-      </div>
-    </div>
+      {% if recruit.national_rank %}
+      <dl class="ck-tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div><dt>National</dt><dd class="{% if recruit.national_rank <= 10 %}stat-elite{% elif recruit.national_rank <= 50 %}stat-good{% endif %}">{{ recruit.national_rank }}</dd></div>
+        <div><dt>{{ recruit.position }}</dt><dd>{{ recruit.position_rank }}</dd></div>
+        <div><dt>State</dt><dd>{{ recruit.regional_rank }}</dd></div>
+      </dl>
+      {% endif %}
+    </section>
+
+    {% if recruit.crystal_ball %}
+    {% set top_cb = recruit.crystal_ball.items() | sort(attribute='1', reverse=True) %}
+    <section class="vb-dark rp-cb" aria-labelledby="cb-h">
+      <h2 id="cb-h" class="vb-label" style="margin:0">StrikePrediction</h2>
+      {% if top_cb %}
+      <p class="vb-state" style="font-size:24px">{{ top_cb[0][0] }}</p>
+      <p class="vb-state" style="font-size:40px;color:var(--bar-brand)">{{ "%.0f"|format(top_cb[0][1]) }}%</p>
+      {% endif %}
+      <p class="vb-meta">{{ recruit.crystal_ball | length }} prediction{{ 's' if recruit.crystal_ball | length != 1 }}</p>
+    </section>
     {% endif %}
   </div>
 
-  {# ── StrikePrediction (like 247 Crystal Ball) ── #}
-  {% if recruit.crystal_ball %}
-  {% set top_cb = recruit.crystal_ball.items() | sort(attribute='1', reverse=True) %}
-  <div style="background:var(--bg-alt);border:1px solid var(--border);border-left:0;padding:16px;min-width:180px;">
-    <div style="font-size:13px;font-weight:bold;color:var(--fg-bright);margin-bottom:10px;">StrikePrediction</div>
-    {% if top_cb %}
-    {% set best_school = top_cb[0][0] %}
-    {% set best_pct = top_cb[0][1] %}
-    <div style="text-align:center;margin-bottom:8px;">
-      <div style="font-size:16px;font-weight:bold;color:var(--green);">{{ best_school }}</div>
-      <div style="font-size:24px;font-weight:bold;color:var(--fg-bright);">{{ "%.0f"|format(best_pct) }}%</div>
-    </div>
-    {% endif %}
-    <div style="font-size:10px;color:var(--fg-dim);">{{ recruit.crystal_ball | length }} prediction{{ 's' if recruit.crystal_ball | length != 1 }}</div>
-  </div>
+  {% if recruit.offers or recruit.top_schools %}
+  <section class="ck-sec" aria-labelledby="list-h">
+    <header>
+      <h2 id="list-h">College list</h2>
+      <p class="vb-meta">{{ recruit.offers | length }} offers</p>
+    </header>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th>School</th><th>Offer</th><th>Interest</th><th>StrikePrediction</th><th>Status</th></tr></thead>
+      <tbody>
+      {% set shown = [] %}
+      {% for school in recruit.top_schools %}
+      {% set interest = recruit.school_interest.get(school, "cool") %}
+      {% set cb_pct = recruit.crystal_ball.get(school, 0) %}
+      {% set is_finalist = school in recruit.finalist_schools %}
+      {% set is_committed = recruit.committed_to == school %}
+      {% if shown.append(school) %}{% endif %}
+      <tr class="vb-hover{% if is_committed %} rp-mine{% endif %}">
+        <td class="vb-name">{{ school }}</td>
+        <td>{% if school in recruit.offers %}<span class="ck-ok" aria-label="Offered">&#10003;</span>{% endif %}</td>
+        <td>{% if interest == "hot" %}<span class="ck-bad">Hot</span>{% elif interest == "warm" %}<span class="ck-warn">Warm</span>{% else %}<span class="ck-dim">Cool</span>{% endif %}</td>
+        <td>
+          {% if cb_pct > 0 %}
+          <span class="ck-bar"><i class="{% if cb_pct >= 60 %}hi{% elif cb_pct < 30 %}lo{% endif %}" style="width:{{ cb_pct }}%"></i></span>
+          <span class="vb-num" style="margin-left:8px">{{ "%.0f"|format(cb_pct) }}%</span>
+          {% else %}&ndash;{% endif %}
+        </td>
+        <td>
+          {% if is_committed %}<span class="ck-pill ok">Committed</span>
+          {% elif is_finalist %}<span class="ck-pill hot">Finalist</span>
+          {% else %}<span class="ck-pill">Top school</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      {% for school in recruit.offers %}
+      {% if school not in shown %}
+      {% set interest = recruit.school_interest.get(school, "cool") %}
+      <tr class="vb-hover">
+        <td>{{ school }}</td>
+        <td><span class="ck-ok" aria-label="Offered">&#10003;</span></td>
+        <td>{% if interest == "hot" %}<span class="ck-bad">Hot</span>{% elif interest == "warm" %}<span class="ck-warn">Warm</span>{% else %}<span class="ck-dim">Cool</span>{% endif %}</td>
+        <td>&ndash;</td>
+        <td></td>
+      </tr>
+      {% endif %}
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
   {% endif %}
 
-</div>
+  {% if recruit.dreamsheet %}
+  <section class="ck-sec" aria-labelledby="dream-h">
+    <header>
+      <h2 id="dream-h">Dreamsheet</h2>
+      <p class="vb-meta">Schools this recruit dreams of. They may or may not match the real offers.</p>
+    </header>
+    <div class="rp-dream">
+      {% for school in recruit.dreamsheet %}
+      <span class="{% if school in recruit.offers %}offered{% elif school in (recruit.top_schools or []) %}top{% endif %}"><b>{{ school }}</b>
+        <small>{% if school in recruit.offers %}Offered{% elif school in recruit.get('school_interest', {}) %}Interested{% else %}Dream{% endif %}</small></span>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
 
-{# ═══════════════════════════════════════════════
-   COLLEGE LIST — 247-style offer table
-   ═══════════════════════════════════════════════ #}
-{% if recruit.offers or recruit.top_schools %}
-<div style="margin-bottom:16px;">
-  <div style="display:flex;align-items:center;gap:16px;margin-bottom:8px;">
-    <h2 style="margin:0;">College List</h2>
-    <span style="font-size:11px;color:var(--fg-dim);">{{ recruit.offers | length }} Offers</span>
-  </div>
-
-  <table>
-    <thead>
-      <tr>
-        <th>School</th>
-        <th>Offer</th>
-        <th>Interest</th>
-        <th>StrikePrediction</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
-    {# Show top schools first, then remaining offers #}
-    {% set shown = [] %}
-    {% for school in recruit.top_schools %}
-    {% set interest = recruit.school_interest.get(school, "cool") %}
-    {% set cb_pct = recruit.crystal_ball.get(school, 0) %}
-    {% set is_finalist = school in recruit.finalist_schools %}
-    {% set is_committed = recruit.committed_to == school %}
-    {% if shown.append(school) %}{% endif %}
-    <tr{% if is_committed %} style="background:rgba(0,128,0,0.06);"{% endif %}>
-      <td style="font-weight:bold;">{{ school }}</td>
-      <td>{% if school in recruit.offers %}<span style="color:var(--green);">&#10003;</span>{% endif %}</td>
-      <td>
-        {% if interest == "hot" %}
-          <span style="color:var(--red);">Hot</span>
-        {% elif interest == "warm" %}
-          <span style="color:#cc7700;">Warm</span>
-        {% else %}
-          <span style="color:var(--fg-dim);">Cool</span>
-        {% endif %}
-      </td>
-      <td>
-        {% if cb_pct > 0 %}
-        <div style="display:flex;align-items:center;gap:6px;">
-          <div style="flex:1;background:var(--border);height:6px;overflow:hidden;max-width:80px;">
-            <div style="width:{{ cb_pct }}%;background:{% if cb_pct >= 60 %}var(--green){% elif cb_pct >= 30 %}var(--accent){% else %}var(--fg-dim){% endif %};height:100%;"></div>
-          </div>
-          <span style="font-size:11px;font-variant-numeric:tabular-nums;">{{ "%.0f"|format(cb_pct) }}%</span>
-        </div>
-        {% else %}&mdash;{% endif %}
-      </td>
-      <td>
-        {% if is_committed %}
-          <span class="tag" style="background:var(--green);color:#000;border-color:var(--green);font-size:9px;padding:1px 6px;">COMMITTED</span>
-        {% elif is_finalist %}
-          <span class="tag" style="background:var(--accent);color:#000;border-color:var(--accent);font-size:9px;padding:1px 6px;">FINALIST</span>
-        {% elif school in recruit.top_schools %}
-          <span class="tag" style="font-size:9px;padding:1px 6px;">TOP SCHOOL</span>
-        {% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-    {# Remaining offers not in top schools #}
-    {% for school in recruit.offers %}
-    {% if school not in shown %}
-    <tr>
-      <td>{{ school }}</td>
-      <td><span style="color:var(--green);">&#10003;</span></td>
-      <td>
-        {% set interest = recruit.school_interest.get(school, "cool") %}
-        {% if interest == "hot" %}
-          <span style="color:var(--red);">Hot</span>
-        {% elif interest == "warm" %}
-          <span style="color:#cc7700;">Warm</span>
-        {% else %}
-          <span style="color:var(--fg-dim);">Cool</span>
-        {% endif %}
-      </td>
-      <td>&mdash;</td>
-      <td></td>
-    </tr>
+  {% if recruit.timeline or (recruit.true_speed is defined and recruit.true_speed) %}
+  <div class="ck-two">
+    <div>
+    {% if recruit.timeline %}
+    <section class="ck-sec" aria-labelledby="tl-h">
+      <h2 id="tl-h">Recruiting timeline</h2>
+      <ol class="rp-timeline">
+        {% for event in recruit.timeline %}
+        <li><span>{{ event.event }}</span><span class="vb-meta">{% if event.phase %}<span class="ck-pill">{{ event.phase|replace('_', ' ') }}</span> {% endif %}Week {{ event.week }}</span></li>
+        {% endfor %}
+      </ol>
+    </section>
     {% endif %}
-    {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endif %}
-
-{# ── Dreamsheet (aspirational schools) ── #}
-{% if recruit.dreamsheet %}
-<div style="margin-bottom:16px;">
-  <h2>Dreamsheet</h2>
-  <div style="font-size:10px;color:var(--fg-dim);margin-bottom:8px;">Schools this recruit dreams of attending — may or may not overlap with actual offers</div>
-  <div style="display:flex;flex-wrap:wrap;gap:6px;">
-    {% for school in recruit.dreamsheet %}
-    <div style="background:var(--bg-alt);border:1px solid {% if school in recruit.offers %}var(--green){% elif school in (recruit.top_schools or []) %}var(--accent){% else %}var(--border){% endif %};padding:6px 12px;font-size:12px;">
-      <span style="{% if school in recruit.offers %}color:var(--green);font-weight:bold;{% elif school in (recruit.top_schools or []) %}color:var(--accent);{% else %}color:var(--fg);{% endif %}">{{ school }}</span>
-      {% if school in recruit.offers %}
-        <span style="font-size:9px;color:var(--green);margin-left:4px;">OFFERED</span>
-      {% elif school in recruit.get('school_interest', {}) %}
-        <span style="font-size:9px;color:var(--fg-dim);margin-left:4px;">INTERESTED</span>
-      {% else %}
-        <span style="font-size:9px;color:var(--fg-dim);margin-left:4px;">DREAM</span>
-      {% endif %}
     </div>
-    {% endfor %}
-  </div>
-</div>
-{% endif %}
 
-{# ═══════════════════════════════════════════════
-   BOTTOM ROW — Timeline + Scouting Report side by side
-   ═══════════════════════════════════════════════ #}
-<div class="grid-2">
-
-{# ── Recruiting Timeline ── #}
-<div>
-{% if recruit.timeline %}
-<h2>Recruiting Timeline</h2>
-<div style="position:relative;padding-left:20px;margin-bottom:16px;">
-  <div style="position:absolute;left:5px;top:4px;bottom:4px;width:1px;background:var(--border);"></div>
-
-  {% for event in recruit.timeline %}
-  <div style="position:relative;margin-bottom:8px;">
-    <div style="position:absolute;left:-18px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--accent);border:1px solid var(--bg-alt);"></div>
-
-    <div style="background:var(--bg-alt);border:1px solid var(--border);padding:6px 10px;">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span style="font-size:11px;color:var(--fg-bright);">{{ event.event }}</span>
-        <span style="font-size:10px;color:var(--fg-dim);margin-left:auto;">
-          {% if event.phase %}<span class="tag" style="font-size:9px;">{{ event.phase }}</span>{% endif %}
-          Wk {{ event.week }}
-        </span>
-      </div>
+    <div>
+    {% if recruit.true_speed is defined and recruit.true_speed %}
+    <section class="ck-sec" aria-labelledby="scout-h">
+      <h2 id="scout-h">ViperScout report</h2>
+      <dl class="ck-tiles">
+        <div><dt>Overall</dt><dd class="{% if recruit.true_overall >= 90 %}stat-elite{% elif recruit.true_overall >= 80 %}stat-good{% elif recruit.true_overall < 60 %}stat-bad{% endif %}">{{ recruit.true_overall }}</dd></div>
+        <div><dt>Potential</dt><dd>{{ stars(recruit.true_potential) }}</dd></div>
+      </dl>
+      <table class="vb-table">
+        <thead><tr><th>Attribute</th><th class="num">Rating</th><th><span class="sr-only">Bar</span></th></tr></thead>
+        <tbody>
+        {% set attrs = [
+          ('Speed', recruit.true_speed), ('Power', recruit.true_power), ('Agility', recruit.true_agility),
+          ('Hands', recruit.true_hands), ('Awareness', recruit.true_awareness), ('Stamina', recruit.true_stamina),
+          ('Kicking', recruit.true_kicking), ('Kick power', recruit.true_kick_power),
+          ('Kick accuracy', recruit.true_kick_accuracy), ('Lateral skill', recruit.true_lateral_skill),
+          ('Tackling', recruit.true_tackling),
+        ] %}
+        {% for name, val in attrs %}
+        <tr>
+          <td>{{ name }}</td>
+          <td class="num {% if val >= 85 %}stat-elite{% elif val >= 70 %}stat-good{% elif val < 50 %}stat-bad{% endif %}">{{ val }}</td>
+          <td><span class="ck-bar"><i class="{% if val >= 85 %}hi{% elif val < 50 %}lo{% endif %}" style="width:{{ val }}%"></i></span></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+    {% endif %}
     </div>
   </div>
-  {% endfor %}
+  {% endif %}
 </div>
-{% endif %}
-</div>
-
-{# ── ViperScout Scouting Report ── #}
-<div>
-{% if recruit.true_speed is defined and recruit.true_speed %}
-<h2>ViperScout Scouting Report</h2>
-<div style="display:flex;gap:8px;margin-bottom:12px;">
-  <div class="metric-card" style="flex:1;">
-    <div class="metric-label">Overall</div>
-    <div class="metric-value
-      {% if recruit.true_overall >= 90 %} stat-elite
-      {% elif recruit.true_overall >= 80 %} stat-good
-      {% elif recruit.true_overall < 60 %} stat-bad
-      {% endif %}">{{ recruit.true_overall }}</div>
-  </div>
-  <div class="metric-card" style="flex:1;">
-    <div class="metric-label">Potential</div>
-    <div class="metric-value">
-      {% for i in range(recruit.true_potential) %}&#9733;{% endfor %}{% for i in range(5 - recruit.true_potential) %}&#9734;{% endfor %}
-    </div>
-  </div>
-</div>
-
-<table>
-  <thead><tr><th>Attribute</th><th class="num">Rating</th><th>Bar</th></tr></thead>
-  <tbody>
-  {% set attrs = [
-    ('Speed', recruit.true_speed), ('Power', recruit.true_power), ('Agility', recruit.true_agility),
-    ('Hands', recruit.true_hands), ('Awareness', recruit.true_awareness), ('Stamina', recruit.true_stamina),
-    ('Kicking', recruit.true_kicking), ('Kick Power', recruit.true_kick_power),
-    ('Kick Accuracy', recruit.true_kick_accuracy), ('Lateral Skill', recruit.true_lateral_skill),
-    ('Tackling', recruit.true_tackling),
-  ] %}
-  {% for name, val in attrs %}
-  <tr>
-    <td>{{ name }}</td>
-    <td class="num {% if val >= 85 %}stat-elite{% elif val >= 70 %}stat-good{% elif val < 50 %}stat-bad{% endif %}">{{ val }}</td>
-    <td>
-      <div style="background:var(--border);height:8px;width:100px;display:inline-block;vertical-align:middle">
-        <div style="background:{% if val >= 85 %}var(--yellow){% elif val >= 70 %}var(--green){% elif val < 50 %}var(--red){% else %}var(--fg-dim){% endif %};height:100%;width:{{ val }}%"></div>
-      </div>
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-</div>
-
-</div>{# /grid-2 #}
-
 {% endblock %}

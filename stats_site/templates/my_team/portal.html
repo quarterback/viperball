@@ -1,166 +1,162 @@
 {% extends "base.html" %}
-{% block title %}Transfer Portal — {{ team_name }} — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/my-team/">My Team</a><span class="sep">/</span>Portal
-</div></div>
+{% from "_career_kit.html" import kit_css, my_team_nav %}
+{% block title %}Transfer portal · {{ team_name }} · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.mp-status { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: center; }
+.mp-status .ck-tiles { flex: 999 1 560px; }
+.mp-status .ck-actions { flex: 1 1 auto; justify-content: flex-end; }
+.mp-rounds { display: flex; flex-direction: column; gap: 10px; }
+.mp-round p { margin: 0; }
+.mp-round ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.mp-round li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 16px; }
+.mp-round li.mine .vb-name, .mp-round li.mine .mp-dest { color: var(--green); }
+.mp-dest { font-weight: 600; color: var(--fg-mid); }
+.mp-avail { min-width: 1240px; }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/my-team/">My team</a> / Transfer portal</div></div>
+{% endblock %}
 {% block content %}
-<div class="page-header">
-  <h1>Transfer Portal</h1>
-  <div class="subtitle">{{ team_name }} &middot; Round {{ portal_round }} / {{ portal_max_rounds }} &middot; {{ transfers_remaining }} transfer slots remaining</div>
-</div>
-
-<div class="tabs">
-  <a href="/stats/my-team/">Dashboard</a>
-  <a href="/stats/my-team/retention">Retention</a>
-  <a href="/stats/my-team/portal" class="active">Portal</a>
-  <a href="/stats/my-team/finalize">Finalize &amp; Sim</a>
-</div>
-
-{# ── Portal Status Bar ── #}
-<div style="background:var(--bg-alt);border:1px solid var(--border);padding:12px;margin-bottom:16px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;">
-  <div>
-    <span style="font-size:12px;color:var(--fg-dim);text-transform:none;letter-spacing:0;">Round</span><br>
-    <span style="font-size:22px;font-weight:bold;color:{% if portal_round >= portal_max_rounds %}var(--red){% else %}var(--fg-bright){% endif %};">{{ portal_round }} / {{ portal_max_rounds }}</span>
-  </div>
-  <div>
-    <span style="font-size:12px;color:var(--fg-dim);text-transform:none;letter-spacing:0;">Transfer Slots</span><br>
-    <span style="font-size:22px;font-weight:bold;color:{% if transfers_remaining == 0 %}var(--red){% else %}var(--green){% endif %};">{{ transfers_remaining }} / {{ transfer_cap }}</span>
-  </div>
-  <div>
-    <span style="font-size:12px;color:var(--fg-dim);text-transform:none;letter-spacing:0;">Portal Budget</span><br>
-    <span style="font-size:22px;font-weight:bold;color:var(--fg-bright);">${{ "{:,.0f}".format(nil.portal_remaining) if nil else 0 }}</span>
-  </div>
-  <div>
-    <span style="font-size:12px;color:var(--fg-dim);text-transform:none;letter-spacing:0;">Available Players</span><br>
-    <span style="font-size:22px;font-weight:bold;color:var(--fg-bright);">{{ available|length }}</span>
-  </div>
-  <div style="margin-left:auto;">
-    {% if portal_round < portal_max_rounds %}
-    <form method="POST" action="/stats/my-team/portal/advance" style="display:inline;">
-      <input type="hidden" name="session_id" value="{{ session_id }}">
-      <button class="btn-run" type="submit" style="padding:10px 24px;cursor:pointer;font-size:13px;font-family:inherit;font-weight:bold;text-transform:none;letter-spacing:0;">
-        {% if portal_round == 0 %}Start Round 1{% else %}Advance to Round {{ portal_round + 1 }}{% endif %}
-      </button>
-    </form>
-    {% else %}
-    <span style="color:var(--fg-dim);font-size:12px;">Portal closed</span>
-    {% endif %}
+<div class="ck-head">
+  <div class="page-header">
+    <h1>Transfer portal</h1>
+    <p class="subtitle">{{ team_name }}. Round {{ portal_round }} of {{ portal_max_rounds }}, {{ transfers_remaining }} transfer slots left.</p>
   </div>
 </div>
 
-{# ── Round Results ── #}
-{% if portal_results %}
-<h2>Round Results</h2>
-<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:16px;">
-  {% for round in portal_results|reverse %}
-  <div style="background:var(--bg-alt);border:1px solid var(--border);padding:8px 12px;">
-    <div style="font-size:12px;color:var(--fg-dim);text-transform:none;letter-spacing:0;margin-bottom:4px;">Round {{ round.round }}</div>
-    {% if round.signings %}
-      {% for s in round.signings %}
-      <div style="display:flex;align-items:center;gap:8px;padding:2px 0;font-size:12px;">
-        <span style="font-weight:bold;{% if s.is_human %}color:var(--green);{% else %}color:var(--fg);{% endif %}">{{ s.player_name }}</span>
-        <span class="tag tag-pos" style="font-size:12px;padding:1px 4px;">{{ s.position }}</span>
-        <span style="color:var(--fg-dim);">OVR {{ s.overall }}</span>
-        <span style="color:var(--fg-dim);">&rarr;</span>
-        <span style="{% if s.is_human %}color:var(--green);font-weight:bold;{% else %}color:var(--fg-dim);{% endif %}">{{ s.destination }}</span>
-        {% if s.nil_spent is defined and s.nil_spent %}<span style="color:var(--fg-dim);font-size:12px;">(NIL: ${{ "{:,.0f}".format(s.nil_spent) }})</span>{% endif %}
+<div class="vb-page">
+  {{ my_team_nav('portal') }}
+
+  <section class="vb-dark mp-status" aria-label="Portal status">
+    <dl class="ck-tiles">
+      <div><dt>Round</dt><dd>{{ portal_round }}<small> of {{ portal_max_rounds }}</small></dd></div>
+      <div><dt>Transfer slots</dt><dd>{{ transfers_remaining }}<small> of {{ transfer_cap }}</small></dd></div>
+      <div><dt>Portal budget</dt><dd>${{ "{:,.0f}".format(nil.portal_remaining) if nil else 0 }}</dd></div>
+      <div><dt>Players available</dt><dd>{{ available|length }}</dd></div>
+    </dl>
+    <div class="ck-actions">
+      {% if portal_round < portal_max_rounds %}
+      <form method="POST" action="/stats/my-team/portal/advance">
+        <input type="hidden" name="session_id" value="{{ session_id }}">
+        <button class="vb-btn vb-btn-brand" type="submit">{% if portal_round == 0 %}Start round 1{% else %}Advance to round {{ portal_round + 1 }}{% endif %}</button>
+      </form>
+      {% else %}
+      <span class="vb-meta" style="font-size:16px">Portal closed</span>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if portal_results %}
+  <section class="ck-sec" aria-labelledby="res-h">
+    <h2 id="res-h">Round results</h2>
+    <div class="mp-rounds">
+      {% for round in portal_results|reverse %}
+      <div class="vb-card vb-card-tight mp-round">
+        <p class="vb-label">Round {{ round.round }}</p>
+        {% if round.signings %}
+        <ul>
+          {% for s in round.signings %}
+          <li{% if s.is_human %} class="mine"{% endif %}>
+            <span class="vb-name">{{ s.player_name }}</span>
+            <span class="ck-pos">{{ s.position }}</span>
+            <span class="ck-dim">OVR {{ s.overall }}</span>
+            <span class="ck-dim">to</span>
+            <span class="mp-dest">{{ s.destination }}</span>
+            {% if s.nil_spent is defined and s.nil_spent %}<span class="ck-dim">NIL ${{ "{:,.0f}".format(s.nil_spent) }}</span>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="vb-meta">No signings this round.</p>
+        {% endif %}
       </div>
       {% endfor %}
-    {% else %}
-      <div style="font-size:12px;color:var(--fg-dim);">No signings this round</div>
-    {% endif %}
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
+    </div>
+  </section>
+  {% endif %}
 
-{# ── My Commitments ── #}
-{% if committed %}
-<h2>My Transfers ({{ committed|length }})</h2>
-<table>
-  <thead><tr><th>Player</th><th>Pos</th><th class="num">OVR</th><th>Year</th><th>Origin</th></tr></thead>
-  <tbody>
-  {% for p in committed %}
-  <tr>
-    <td style="color:var(--green);font-weight:bold;">{{ p.player_name }}</td>
-    <td><span class="tag tag-pos" style="font-size:12px;padding:1px 5px;">{{ p.position }}</span></td>
-    <td class="num {% if p.overall >= 55 %}stat-elite{% elif p.overall >= 40 %}stat-good{% endif %}">{{ p.overall }}</td>
-    <td style="font-size:12px;">{{ p.year }}</td>
-    <td style="font-size:12px;color:var(--fg-dim);">{{ p.origin_team }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% endif %}
+  {% if committed %}
+  <section class="ck-sec" aria-labelledby="mine-h">
+    <h2 id="mine-h">My transfers <span class="vb-meta" style="display:inline;font-size:18px">{{ committed|length }}</span></h2>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th>Player</th><th>Pos</th><th class="num">OVR</th><th>Year</th><th>From</th></tr></thead>
+      <tbody>
+      {% for p in committed %}
+      <tr class="vb-hover">
+        <td class="vb-name ck-ok">{{ p.player_name }}</td>
+        <td><span class="ck-pos">{{ p.position }}</span></td>
+        <td class="num {% if p.overall >= 55 %}stat-elite{% elif p.overall >= 40 %}stat-good{% endif %}">{{ p.overall }}</td>
+        <td>{{ p.year }}</td>
+        <td class="ck-dim">{{ p.origin_team }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
 
-{# ── Available Players ── #}
-{% if available and portal_round < portal_max_rounds %}
-<h2>Available Players ({{ available|length }})</h2>
-<div style="font-size:12px;color:var(--fg-dim);margin-bottom:8px;">Place your bids, then click "Advance" to resolve the round. CPU teams also submit bids.</div>
-<table>
-  <thead>
-    <tr>
-      <th>Player</th><th>Pos</th>
-      <th class="num">OVR</th><th class="num">POT</th>
-      <th>Year</th><th>Origin</th>
-      <th class="num">SPD</th><th class="num">PWR</th><th class="num">AGI</th>
-      <th class="num">AWR</th><th class="num">HND</th><th class="num">KCK</th>
-      <th class="num">LAT</th><th class="num">TKL</th>
-      <th class="num">GPA</th><th class="num">VAT</th>
-      <th>My Bid</th>
-      <th>Action</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for p in available|sort(attribute='overall', reverse=true) %}
-  <tr>
-    <td style="font-weight:bold;">{{ p.player_name }}</td>
-    <td><span class="tag tag-pos" style="font-size:12px;padding:1px 5px;">{{ p.position }}</span></td>
-    <td class="num {% if p.overall >= 55 %}stat-elite{% elif p.overall >= 40 %}stat-good{% elif p.overall < 15 %}stat-bad{% endif %}">{{ p.overall }}</td>
-    <td class="num">{{ p.get("potential", "?") }}</td>
-    <td style="font-size:12px;">{{ p.year }}</td>
-    <td style="font-size:12px;color:var(--fg-dim);">{{ p.origin_team }}</td>
-    <td class="num {% if p.get('speed', 0) >= 80 %}stat-elite{% elif p.get('speed', 0) >= 65 %}stat-good{% elif p.get('speed', 0) < 45 %}stat-bad{% endif %}">{{ p.get("speed", "?") }}</td>
-    <td class="num {% if p.get('power', 0) >= 80 %}stat-elite{% elif p.get('power', 0) >= 65 %}stat-good{% endif %}">{{ p.get("power", "?") }}</td>
-    <td class="num {% if p.get('agility', 0) >= 80 %}stat-elite{% elif p.get('agility', 0) >= 65 %}stat-good{% endif %}">{{ p.get("agility", "?") }}</td>
-    <td class="num">{{ p.get("awareness", "?") }}</td>
-    <td class="num">{{ p.get("hands", "?") }}</td>
-    <td class="num">{{ p.get("kicking", "?") }}</td>
-    <td class="num">{{ p.get("lateral_skill", "?") }}</td>
-    <td class="num">{{ p.get("tackling", "?") }}</td>
-    <td class="num {% if p.get('gpa', 0) >= 3.5 %}stat-good{% elif p.get('gpa', 0) < 2.5 %}stat-bad{% endif %}">{{ "%.2f"|format(p.gpa) if p.gpa else "—" }}</td>
-    <td class="num {% if p.get('sat_score', 0) >= 1300 %}stat-good{% elif p.get('sat_score', 0) < 900 %}stat-bad{% endif %}">{{ p.sat_score if p.sat_score else "—" }}</td>
-    <td class="num">
-      {% if p.my_bid is not none %}
-        <span style="color:var(--green);">${{ "{:,.0f}".format(p.my_bid) }}</span>
-      {% else %}
-        <span style="color:var(--fg-dim);">&mdash;</span>
-      {% endif %}
-    </td>
-    <td>
-      {% if transfers_remaining > 0 %}
-      <form method="POST" action="/stats/my-team/portal/bid" style="display:inline;">
-        <input type="hidden" name="session_id" value="{{ session_id }}">
-        <input type="hidden" name="entry_index" value="{{ p.global_index }}">
-        <input type="number" name="nil_amount" value="{{ p.my_bid|default(10000)|int }}" min="0" step="5000"
-               style="width:70px;background:var(--bg);color:var(--fg);border:1px solid var(--border);padding:2px 4px;font-size:12px;">
-        <button class="btn-small" type="submit">Bid</button>
-      </form>
-      {% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% elif portal_round >= portal_max_rounds %}
-<div class="notice">Portal is closed. All rounds completed.</div>
-{% endif %}
+  {% if available and portal_round < portal_max_rounds %}
+  <section class="ck-sec" aria-labelledby="av-h">
+    <header>
+      <h2 id="av-h">Available players <span class="vb-meta" style="display:inline;font-size:18px">{{ available|length }}</span></h2>
+      <p class="vb-meta">Place your bids, then advance to settle the round. Computer teams bid too.</p>
+    </header>
+    <div class="table-scroll"><table class="vb-table mp-avail">
+      <thead>
+        <tr>
+          <th>Player</th><th>Pos</th>
+          <th class="num">OVR</th><th class="num">POT</th>
+          <th>Year</th><th>From</th>
+          <th class="num" title="Speed">SPD</th><th class="num" title="Power">PWR</th><th class="num" title="Agility">AGI</th>
+          <th class="num" title="Awareness">AWR</th><th class="num" title="Hands">HND</th><th class="num" title="Kicking">KCK</th>
+          <th class="num" title="Lateral skill">LAT</th><th class="num" title="Tackling">TKL</th>
+          <th class="num">GPA</th><th class="num" title="Test score">VAT</th>
+          <th class="num">My bid</th>
+          <th>Bid</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in available|sort(attribute='overall', reverse=true) %}
+      <tr class="vb-hover">
+        <td class="vb-name">{{ p.player_name }}</td>
+        <td><span class="ck-pos">{{ p.position }}</span></td>
+        <td class="num {% if p.overall >= 55 %}stat-elite{% elif p.overall >= 40 %}stat-good{% elif p.overall < 15 %}stat-bad{% endif %}">{{ p.overall }}</td>
+        <td class="num">{{ p.get("potential", "?") }}</td>
+        <td>{{ p.year }}</td>
+        <td class="ck-dim">{{ p.origin_team }}</td>
+        <td class="num {% if p.get('speed', 0) >= 80 %}stat-elite{% elif p.get('speed', 0) >= 65 %}stat-good{% elif p.get('speed', 0) < 45 %}stat-bad{% endif %}">{{ p.get("speed", "?") }}</td>
+        <td class="num {% if p.get('power', 0) >= 80 %}stat-elite{% elif p.get('power', 0) >= 65 %}stat-good{% endif %}">{{ p.get("power", "?") }}</td>
+        <td class="num {% if p.get('agility', 0) >= 80 %}stat-elite{% elif p.get('agility', 0) >= 65 %}stat-good{% endif %}">{{ p.get("agility", "?") }}</td>
+        <td class="num">{{ p.get("awareness", "?") }}</td>
+        <td class="num">{{ p.get("hands", "?") }}</td>
+        <td class="num">{{ p.get("kicking", "?") }}</td>
+        <td class="num">{{ p.get("lateral_skill", "?") }}</td>
+        <td class="num">{{ p.get("tackling", "?") }}</td>
+        <td class="num {% if p.get('gpa', 0) >= 3.5 %}stat-good{% elif p.get('gpa', 0) < 2.5 %}stat-bad{% endif %}">{{ "%.2f"|format(p.gpa) if p.gpa else "&ndash;"|safe }}</td>
+        <td class="num {% if p.get('sat_score', 0) >= 1300 %}stat-good{% elif p.get('sat_score', 0) < 900 %}stat-bad{% endif %}">{{ p.sat_score if p.sat_score else "&ndash;"|safe }}</td>
+        <td class="num">{% if p.my_bid is not none %}<span class="ck-ok">${{ "{:,.0f}".format(p.my_bid) }}</span>{% else %}<span class="ck-dim">&ndash;</span>{% endif %}</td>
+        <td>
+          {% if transfers_remaining > 0 %}
+          <form class="ck-inline" method="POST" action="/stats/my-team/portal/bid">
+            <input type="hidden" name="session_id" value="{{ session_id }}">
+            <input type="hidden" name="entry_index" value="{{ p.global_index }}">
+            <input type="number" name="nil_amount" value="{{ p.my_bid|default(10000)|int }}" min="0" step="5000" aria-label="Bid for {{ p.player_name }}">
+            <button class="vb-btn vb-btn-xs vb-btn-ink" type="submit">Bid</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% elif portal_round >= portal_max_rounds %}
+  <p class="ck-note">The portal is closed. Every round is done.</p>
+  {% endif %}
 
-<div style="margin-top:16px;">
-  <a class="action-link primary" href="/stats/my-team/finalize">Continue to finalize</a>
+  <div class="ck-actions"><a class="vb-btn vb-btn-primary" href="/stats/my-team/finalize">Continue to finalize</a></div>
 </div>
 {% endblock %}

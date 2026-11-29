@@ -1,141 +1,106 @@
 {% extends "base.html" %}
-{% block title %}HS Rankings — {{ grade }} Grade — Viperball Stats{% endblock %}
-
-{% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/recruiting/">Recruiting</a><span class="sep">/</span>HS Rankings
-</div></div>
+{% from "_career_kit.html" import kit_css, recruiting_nav, stars %}
+{% macro rank_url(pos=none, st=none, sta=none, qq=none) -%}
+{%- set pos = position if pos is none else pos -%}
+{%- set st = stars_filter if st is none else st -%}
+{%- set sta = state_filter if sta is none else sta -%}
+{%- set qq = search_q if qq is none else qq -%}
+/stats/recruiting/hs-rankings?grade={{ grade }}{% if pos %}&position={{ pos|urlencode }}{% endif %}{% if st %}&stars={{ st }}{% endif %}{% if sta %}&state={{ sta|urlencode }}{% endif %}{% if qq %}&q={{ qq|urlencode }}{% endif %}
+{%- endmacro %}
+{% block title %}High school rankings, {{ grade }} grade · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.hs-filters { display: flex; flex-direction: column; gap: 18px; }
+.hs-filters .ck-search { max-width: 640px; }
+.hs-state select { min-height: 40px; padding: 0 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); }
+.hs-board { min-width: 1080px; }
+</style>
 {% endblock %}
-
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/recruiting/">Recruiting</a> / High school rankings</div></div>
+{% endblock %}
 {% block content %}
 <div class="page-header">
   <h1>High school rankings</h1>
-  <div class="subtitle">{{ grade }} Grade{% if position %} &middot; {{ position }}{% endif %}{% if state_filter %} &middot; {{ state_filter }}{% endif %}</div>
+  <p class="subtitle">{{ grade }} grade{% if position %}, {{ position }}{% endif %}{% if state_filter %}, {{ state_filter }}{% endif %}.</p>
 </div>
+{{ recruiting_nav('hs') }}
 
-<div class="tabs">
-  <a href="/stats/recruiting/">Overview</a>
-  <a href="/stats/recruiting/hs-rankings" class="active">HS Rankings</a>
-  <a href="/stats/recruiting/draft-classes">Draft Classes</a>
-  <a href="/stats/recruiting/pro-pipeline">Pro Pipeline</a>
-  <a href="/stats/recruiting/signing-tracker">Signing Tracker</a>
-  <a href="/stats/recruiting/commissioner" style="color:#cc7700;">Commissioner</a>
-</div>
-
-{# ── Grade Tabs ── #}
-<div class="tabs" style="margin-top:8px;">
-  {% for g in ["12th", "11th", "10th", "9th"] %}
-  <a href="/stats/recruiting/hs-rankings?grade={{ g }}" {% if g == grade %}class="active"{% endif %}>{{ g }} Grade</a>
-  {% endfor %}
-</div>
-
-{# ── Filter Bar (247-style) ── #}
-<div style="margin:12px 0;padding:12px;background:var(--bg-alt);border:1px solid var(--border);display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-
-  {# Search #}
-  <form method="get" action="/stats/recruiting/hs-rankings" style="display:flex;gap:6px;align-items:center;flex:1;min-width:180px;">
-    <input type="hidden" name="grade" value="{{ grade }}">
-    {% if position %}<input type="hidden" name="position" value="{{ position }}">{% endif %}
-    {% if stars_filter %}<input type="hidden" name="stars" value="{{ stars_filter }}">{% endif %}
-    {% if state_filter %}<input type="hidden" name="state" value="{{ state_filter }}">{% endif %}
-    <input type="text" name="q" value="{{ search_q }}" placeholder="Search name, school, city..." style="flex:1;padding:4px 8px;font-size:12px;background:var(--bg);border:1px solid var(--border);color:var(--fg);font-family:inherit;">
-    <button type="submit" style="padding:4px 10px;font-size:11px;background:var(--accent);color:#000;border:1px solid var(--accent);cursor:pointer;font-family:inherit;">Search</button>
-    {% if search_q %}<a href="/stats/recruiting/hs-rankings?grade={{ grade }}{% if position %}&position={{ position }}{% endif %}{% if stars_filter %}&stars={{ stars_filter }}{% endif %}{% if state_filter %}&state={{ state_filter }}{% endif %}" style="font-size:10px;">Clear</a>{% endif %}
-  </form>
-
-  {# Position filter #}
-  <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-    <span style="color:var(--fg-dim);font-size:10px;text-transform:uppercase;letter-spacing:0.5px;">Pos:</span>
-    <a href="/stats/recruiting/hs-rankings?grade={{ grade }}{% if stars_filter %}&stars={{ stars_filter }}{% endif %}{% if state_filter %}&state={{ state_filter }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}" style="font-size:11px;padding:2px 6px;{% if not position %}background:var(--accent);color:#000;{% endif %}">All</a>
-    {% for pos in positions %}
-    <a href="/stats/recruiting/hs-rankings?grade={{ grade }}&position={{ pos }}{% if stars_filter %}&stars={{ stars_filter }}{% endif %}{% if state_filter %}&state={{ state_filter }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}" style="font-size:11px;padding:2px 6px;{% if pos == position %}background:var(--accent);color:#000;{% endif %}">{{ pos }}</a>
-    {% endfor %}
-  </div>
-
-  {# Stars filter #}
-  <div style="display:flex;gap:4px;align-items:center;">
-    <span style="color:var(--fg-dim);font-size:10px;text-transform:uppercase;letter-spacing:0.5px;">Stars:</span>
-    <a href="/stats/recruiting/hs-rankings?grade={{ grade }}{% if position %}&position={{ position }}{% endif %}{% if state_filter %}&state={{ state_filter }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}" style="font-size:11px;padding:2px 6px;{% if not stars_filter %}background:var(--accent);color:#000;{% endif %}">All</a>
-    {% for s in [5, 4, 3, 2, 1] %}
-    <a href="/stats/recruiting/hs-rankings?grade={{ grade }}&stars={{ s }}{% if position %}&position={{ position }}{% endif %}{% if state_filter %}&state={{ state_filter }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}" style="font-size:11px;padding:2px 6px;{% if stars_filter == s|string %}background:var(--accent);color:#000;{% endif %}">{{ s }}&#9733;</a>
-    {% endfor %}
-  </div>
-
-  {# State/Region filter #}
-  <div style="display:flex;gap:4px;align-items:center;">
-    <span style="color:var(--fg-dim);font-size:10px;text-transform:uppercase;letter-spacing:0.5px;">State:</span>
-    <select onchange="if(this.value){location.href='/stats/recruiting/hs-rankings?grade={{ grade }}{% if position %}&position={{ position }}{% endif %}{% if stars_filter %}&stars={{ stars_filter }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}&state='+encodeURIComponent(this.value)}else{location.href='/stats/recruiting/hs-rankings?grade={{ grade }}{% if position %}&position={{ position }}{% endif %}{% if stars_filter %}&stars={{ stars_filter }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}'}" style="padding:3px 6px;font-size:11px;background:var(--bg);border:1px solid var(--border);color:var(--fg);font-family:inherit;">
-      <option value="">All States</option>
-      {% for st in all_states %}
-      <option value="{{ st }}" {% if st == state_filter %}selected{% endif %}>{{ st }}</option>
+<div class="vb-page">
+  <section class="vb-card hs-filters" aria-label="Filters">
+    <nav class="ck-pills" aria-label="Grade">
+      {% for g in ["12th", "11th", "10th", "9th"] %}
+      <a href="/stats/recruiting/hs-rankings?grade={{ g }}"{% if g == grade %} class="on" aria-current="page"{% endif %}>{{ g }} grade</a>
       {% endfor %}
-    </select>
-  </div>
-</div>
-
-{# ── Rankings Board ── #}
-{% if board %}
-<table>
-  <thead>
-    <tr>
-      <th class="num" style="width:40px;">#</th>
-      <th>Player</th>
-      <th>Pos</th>
-      <th class="num">Stars</th>
-      <th>Hometown</th>
-      <th>Status</th>
-      <th class="num">Offers</th>
-      <th class="num">GPA</th>
-      <th class="num">VAT</th>
-      <th class="num">FIQ</th>
-      <th class="num">COACH</th>
-      <th class="num">Pos Rk</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for p in board %}
-  <tr>
-    <td class="num rank">{{ p.display_rank }}</td>
-    <td>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <div>
-          <a href="/stats/recruiting/recruit/{{ p.recruit_id }}" style="font-weight:bold;{% if p.is_alpha %}color:var(--yellow);{% endif %}">{{ p.name }}</a>
-          <div style="font-size:10px;color:var(--fg-dim);">{{ p.high_school }} &middot; {{ p.state }}</div>
+    </nav>
+    <form class="ck-search" method="get" action="/stats/recruiting/hs-rankings" role="search">
+      <input type="hidden" name="grade" value="{{ grade }}">
+      {% if position %}<input type="hidden" name="position" value="{{ position }}">{% endif %}
+      {% if stars_filter %}<input type="hidden" name="stars" value="{{ stars_filter }}">{% endif %}
+      {% if state_filter %}<input type="hidden" name="state" value="{{ state_filter }}">{% endif %}
+      <input type="search" name="q" value="{{ search_q }}" placeholder="Search name, school or city" aria-label="Search prospects">
+      <button class="vb-btn vb-btn-ink" type="submit">Search</button>
+      {% if search_q %}<a href="{{ rank_url(qq='') }}">Clear</a>{% endif %}
+    </form>
+    <div class="ck-filters">
+      <div>
+        <span class="vb-label">Position</span>
+        <div class="ck-pills">
+          <a href="{{ rank_url(pos='') }}"{% if not position %} class="on"{% endif %}>All</a>
+          {% for pos in positions %}<a href="{{ rank_url(pos=pos) }}"{% if pos == position %} class="on"{% endif %}>{{ pos }}</a>{% endfor %}
         </div>
       </div>
-    </td>
-    <td><span class="tag tag-pos" style="font-size:10px;padding:1px 5px;">{{ p.position }}</span></td>
-    <td class="num" style="white-space:nowrap;">
-      <span class="{% if p.scouted_stars >= 5 %}stat-elite{% elif p.scouted_stars >= 4 %}stat-good{% elif p.scouted_stars <= 2 %}stat-bad{% endif %}">
-        {{ ("&#9733;" * p.scouted_stars)|safe }}{{ ("&#9734;" * (5 - p.scouted_stars))|safe }}
-      </span>
-    </td>
-    <td style="font-size:11px;">{{ p.hometown }}</td>
-    <td style="font-size:11px;">
-      {% if p.committed_to %}
-        <span style="color:var(--green);font-weight:bold;">{{ p.committed_to }}</span>
-      {% elif p.top_schools %}
-        <span style="color:var(--fg-dim);">{{ p.top_schools | join(", ") }}</span>
-      {% else %}
-        <span style="color:var(--fg-dim);">&mdash;</span>
-      {% endif %}
-    </td>
-    <td class="num">{{ p.num_offers }}</td>
-    <td class="num {% if p.gpa >= 3.5 %}stat-good{% elif p.gpa < 2.5 %}stat-bad{% endif %}">{{ "%.2f"|format(p.gpa) if p.gpa else "—" }}{% if p.academic_risk == "ineligible" %} <span style="color:var(--red);font-size:9px;">X</span>{% endif %}</td>
-    <td class="num {% if p.sat_score >= 1300 %}stat-good{% elif p.sat_score < 900 %}stat-bad{% endif %}">{{ p.sat_score if p.sat_score else "—" }}</td>
-    <td class="num {% if p.field_intelligence >= 80 %}stat-good{% elif p.field_intelligence < 40 %}stat-bad{% endif %}">{{ p.field_intelligence if p.field_intelligence else "—" }}</td>
-    <td class="num {% if p.coachability >= 80 %}stat-good{% elif p.coachability < 40 %}stat-bad{% endif %}">{{ p.coachability if p.coachability else "—" }}</td>
-    <td class="num">{{ p.position_rank }}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+      <div>
+        <span class="vb-label">Stars</span>
+        <div class="ck-pills">
+          <a href="{{ rank_url(st='') }}"{% if not stars_filter %} class="on"{% endif %}>All</a>
+          {% for s in [5, 4, 3, 2, 1] %}<a href="{{ rank_url(st=s) }}"{% if stars_filter == s|string %} class="on"{% endif %} aria-label="{{ s }} stars">{{ s }}&#9733;</a>{% endfor %}
+        </div>
+      </div>
+      <div class="hs-state">
+        <label class="vb-label" for="hs-state">State</label>
+        <select id="hs-state" data-base="{{ rank_url(sta='') }}" onchange="location.href=this.dataset.base + (this.value ? '&state=' + encodeURIComponent(this.value) : '')">
+          <option value="">All states</option>
+          {% for st in all_states %}<option value="{{ st }}" {% if st == state_filter %}selected{% endif %}>{{ st }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </section>
 
-<div style="margin-top:8px;color:var(--fg-dim);font-size:11px;">
-  Showing {{ board|length }} prospects &middot;
-  <span style="color:var(--yellow)">Gold names</span> = Alpha prospects (4-5&#9733; or elite talent)
+  <section class="ck-sec" aria-labelledby="board-h">
+    <h2 id="board-h" class="sr-only">Rankings</h2>
+    {% if board %}
+    <div class="table-scroll"><table class="vb-table hs-board">
+      <thead>
+        <tr>
+          <th class="num">Rank</th><th>Player</th><th>Pos</th><th>Stars</th><th>Hometown</th><th>Status</th>
+          <th class="num">Offers</th><th class="num">GPA</th><th class="num" title="Test score">VAT</th><th class="num" title="Field intelligence">FIQ</th><th class="num" title="Coachability">Coach</th><th class="num">Pos rank</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in board %}
+      <tr class="vb-hover">
+        <td class="num">{{ p.display_rank }}</td>
+        <td><a class="vb-name{% if p.is_alpha %} ck-gold{% endif %}" href="/stats/recruiting/recruit/{{ p.recruit_id }}">{{ p.name }}</a><span class="ck-sub">{{ p.high_school }}, {{ p.state }}</span></td>
+        <td><span class="ck-pos">{{ p.position }}</span></td>
+        <td>{{ stars(p.scouted_stars) }}</td>
+        <td>{{ p.hometown }}</td>
+        <td>{% if p.committed_to %}<span class="ck-ok">{{ p.committed_to }}</span>{% elif p.top_schools %}<span class="ck-dim">{{ p.top_schools | join(", ") }}</span>{% else %}<span class="ck-dim">&ndash;</span>{% endif %}</td>
+        <td class="num">{{ p.num_offers }}</td>
+        <td class="num {% if p.gpa >= 3.5 %}stat-good{% elif p.gpa < 2.5 %}stat-bad{% endif %}">{{ "%.2f"|format(p.gpa) if p.gpa else "&ndash;"|safe }}{% if p.academic_risk == "ineligible" %} <span class="ck-bad" title="Academically ineligible">X</span>{% endif %}</td>
+        <td class="num {% if p.sat_score >= 1300 %}stat-good{% elif p.sat_score < 900 %}stat-bad{% endif %}">{{ p.sat_score if p.sat_score else "&ndash;"|safe }}</td>
+        <td class="num {% if p.field_intelligence >= 80 %}stat-good{% elif p.field_intelligence < 40 %}stat-bad{% endif %}">{{ p.field_intelligence if p.field_intelligence else "&ndash;"|safe }}</td>
+        <td class="num {% if p.coachability >= 80 %}stat-good{% elif p.coachability < 40 %}stat-bad{% endif %}">{{ p.coachability if p.coachability else "&ndash;"|safe }}</td>
+        <td class="num">{{ p.position_rank }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="vb-meta">Showing {{ board|length }} prospects. Gold names are alpha prospects: four or five stars, or elite talent. An X after the GPA means academically ineligible.</p>
+    {% else %}
+    <p class="ck-note">No pipeline data yet. Start a season or a dynasty to build the high school classes.</p>
+    {% endif %}
+  </section>
 </div>
-{% else %}
-<div class="notice">No pipeline data available. Start a season or dynasty to generate HS recruiting classes.</div>
-{% endif %}
 {% endblock %}

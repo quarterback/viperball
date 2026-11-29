@@ -1,5 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Ratings — {{ season_name }} — Viperball Stats{% endblock %}
+{% import "college/_season_kit.html" as kit %}
+{% block title %}Ratings · {{ season_name }} · Viperball Stats{% endblock %}
+
+{% block head %}
+{{ kit.css() }}
+<style>
+.rt-grid { font-size: 14px; white-space: nowrap; }
+.sk .rt-grid td.num { font-size: 14px; padding: 8px 7px; }
+.sk .rt-grid thead th { padding: 6px 7px; font-size: 12px; }
+.sk thead th a { color: inherit; text-decoration: none; }
+.sk thead th a:hover { color: var(--fg-bright); text-decoration: underline; }
+.sk thead th a.on { color: var(--accent); font-weight: 700; }
+.sk td.rt-on { font-weight: 700; }
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
@@ -9,11 +23,11 @@
 
 {% block content %}
 
-{# Helper macro for sort links — clicking same column toggles asc/desc #}
+{# Helper macro for sort links. Clicking the same column again flips the order. #}
 {% macro sort_link(key, label, cls="num") %}
 {% set next_dir = "asc" if sort == key and sort_dir == "desc" else "desc" %}
 {% set arrow = " ▲" if sort == key and sort_dir == "asc" else (" ▼" if sort == key else "") %}
-<th class="{{ cls }}"><a href="/stats/college/{{ session_id }}/ratings?sort={{ key }}&dir={{ next_dir }}&top={{ top }}" style="{% if sort == key %}color:var(--accent);font-weight:bold{% endif %}">{{ label }}{{ arrow }}</a></th>
+<th class="{{ cls }}"><a href="/stats/college/{{ session_id }}/ratings?sort={{ key }}&dir={{ next_dir }}&top={{ top }}" {% if sort == key %} class="on"{% endif %}>{{ label }}{{ arrow }}</a></th>
 {% endmacro %}
 
 <div class="page-header">
@@ -21,47 +35,31 @@
   <div class="subtitle">{{ season_name }} &middot; <a href="/stats/college/ratings-glossary">How each system works</a></div>
 </div>
 
-<div class="tabs">
-  <a href="/stats/college/{{ session_id }}/">Overview</a>
-  <a href="/stats/college/{{ session_id }}/standings">Standings</a>
-  <a href="/stats/college/{{ session_id }}/schedule">Schedule</a>
-  <a href="/stats/college/{{ session_id }}/polls">Polls</a>
-  <a href="/stats/college/{{ session_id }}/players">Players</a>
-  <a href="/stats/college/{{ session_id }}/team-stats">Team Stats</a>
-  <a href="/stats/college/{{ session_id }}/kenpom">KenPom</a>
-  <a href="/stats/college/{{ session_id }}/luck">Luck</a>
-  <a href="/stats/college/{{ session_id }}/referees">Referees</a>
-  <a href="/stats/college/{{ session_id }}/analytics">Analytics</a>
-  <a href="/stats/college/{{ session_id }}/ratings" class="active">Ratings</a>
-  <a href="/stats/college/{{ session_id }}/injuries">Injuries</a>
-  <a href="/stats/college/{{ session_id }}/bracketology">Bracketology</a>
-  <a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>
-  <a href="/stats/college/{{ session_id }}/awards">Awards</a>
-  <a href="/stats/college/{{ session_id }}/alumni">Alumni</a>
-  <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
-  <a href="/stats/college/{{ session_id }}/data">Data</a>
-</div>
+{{ kit.tabs(session_id, 'ratings') }}
+
+<div class="sk">
 
 {% if composites %}
 
-<p style="font-size: 11px; color: var(--dim); margin-bottom: 8px;">
-  Each column is an independent ranking system. Click any column header to sort by that system.
-  <strong>σ</strong> measures disagreement — high σ = controversial team.
-  <br>
-  <a href="/stats/college/{{ session_id }}/ratings?sort={{ sort }}&dir={{ sort_dir }}&top=25">Top 25</a> &middot;
-  <a href="/stats/college/{{ session_id }}/ratings?sort={{ sort }}&dir={{ sort_dir }}&top=50">Top 50</a> &middot;
-  <a href="/stats/college/{{ session_id }}/ratings?sort={{ sort }}&dir={{ sort_dir }}&top=100">Top 100</a> &middot;
-  <a href="/stats/college/{{ session_id }}/ratings?sort={{ sort }}&dir={{ sort_dir }}&top={{ total_teams }}">All {{ total_teams }}</a>
-  &middot; <a href="/stats/college/ratings-glossary">Glossary</a>
-</p>
+<p class="sk-note">Each column is its own ranking system. Pick a column heading to sort by that system. The σ column measures disagreement: a high σ means the systems argue about that team.</p>
+{{ kit.pills('Show', [
+  ('/stats/college/' ~ session_id ~ '/ratings?sort=' ~ sort ~ '&dir=' ~ sort_dir ~ '&top=25', 'Top 25', top == 25),
+  ('/stats/college/' ~ session_id ~ '/ratings?sort=' ~ sort ~ '&dir=' ~ sort_dir ~ '&top=50', 'Top 50', top == 50),
+  ('/stats/college/' ~ session_id ~ '/ratings?sort=' ~ sort ~ '&dir=' ~ sort_dir ~ '&top=100', 'Top 100', top == 100),
+  ('/stats/college/' ~ session_id ~ '/ratings?sort=' ~ sort ~ '&dir=' ~ sort_dir ~ '&top=' ~ total_teams, 'All ' ~ total_teams, top == total_teams),
+  ('/stats/college/ratings-glossary', 'Glossary', false),
+], 'How many teams') }}
+<div class="sk-tools">{{ kit.finder() }}</div>
+<p class="vb-meta sk-none" id="sk-none" hidden>No teams match.</p>
 
 {# ── Summary table: Composite + metadata ── #}
-<h2>Composite Rankings (Top {{ top }})</h2>
+<h2 class="sk-first">Composite rankings, top {{ top }}</h2>
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
       <th class="num">#</th>
-      <th style="width:160px;">Team</th>
+      <th class="sk-team">Team</th>
       {{ sort_link("record", "Record") }}
       <th>Conf</th>
       {{ sort_link("mean", "Mean") }}
@@ -74,10 +72,10 @@
   </thead>
   <tbody>
   {% for c in composites %}
-  <tr>
+  <tr data-sk-row="{{ c.team }}">
     <td class="num rank">{{ loop.index }}</td>
-    <td><a href="/stats/college/{{ session_id }}/team/{{ c.team }}">{{ c.team }}</a></td>
-    <td class="record">{{ c.wins }}-{{ c.losses }}</td>
+    <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ c.team }}">{{ c.team }}</a></td>
+    <td class="num record">{{ c.wins }}-{{ c.losses }}</td>
     <td>{{ conf_abbrev(c.conference) }}</td>
     <td class="num">{{ "%.1f"|format(c.mean_rank) }}</td>
     <td class="num">{{ "%.1f"|format(c.median_rank) }}</td>
@@ -89,11 +87,12 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 
 {# ── Full comparison grid: one column per ranking system ── #}
-<h2 style="margin-top: 20px;">System-by-System Ranks</h2>
-<p style="font-size: 10px; color: var(--dim); margin-bottom: 6px;">
-  Click any system header to re-sort the table by that system. Color: <span class="stat-elite">top 5</span>, <span class="stat-good">top 25</span>, <span class="stat-bad">below 50</span>.
+<h2>Rank in each system</h2>
+<p class="sk-note">
+  Pick a system heading to sort the table by it. Colors: <span class="stat-elite">top 5</span>, <span class="stat-good">top 25</span>, <span class="stat-bad">below 50</span>.
 </p>
 
 {% set short_names = {
@@ -110,41 +109,41 @@
 } %}
 
 {% set categories = [
-  ("Core Math", ["elo", "colley", "massey", "bt", "sor", "srs"]),
+  ("Core math", ["elo", "colley", "massey", "bt", "sor", "srs"]),
   ("Simple", ["win_pct", "point_diff", "pythag", "sos_win_pct"]),
-  ("Elo Var.", ["elo_recent", "round_robin"]),
+  ("Elo variants", ["elo_recent", "round_robin"]),
   ("Resume", ["isov", "resume"]),
-  ("Effic.", ["off_eff", "def_eff", "fpi"]),
+  ("Efficiency", ["off_eff", "def_eff", "fpi"]),
   ("Viperball", ["dye_index", "comeback", "margin_comp"]),
   ("Opaque", ["billingsley", "entropy", "pagerank"]),
   ("Sagarin", ["sagarin_pred", "sagarin_recent"]),
   ("Meta", ["cfqi", "game_control", "cvl_official"]),
 ] %}
 
-<div style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
-<table style="font-size: 10px; white-space: nowrap;">
+<div class="table-scroll">
+<table class="rt-grid">
   <thead>
     {# Category row #}
-    <tr style="border-bottom: none;">
-      <th colspan="4" style="border-bottom: none;"></th>
+    <tr class="sk-band">
+      <th colspan="4"></th>
       {% for cat_name, cat_keys in categories %}
-      <th colspan="{{ cat_keys|length }}" style="text-align: center; font-size: 9px; color: var(--dim); border-bottom: none; border-left: 1px solid var(--border);">{{ cat_name }}</th>
+      <th colspan="{{ cat_keys|length }}" class="sk-gap">{{ cat_name }}</th>
       {% endfor %}
     </tr>
-    {# System name row — each header is a clickable sort link #}
+    {# System name row. Each heading is a sort link. #}
     <tr>
       <th class="num">#</th>
       <th>Team</th>
       <th>Rec</th>
       {% set avg_next = "asc" if (sort == 'composite' or sort == 'mean') and sort_dir == "desc" else "desc" %}
       {% set avg_arrow = " ▲" if (sort == 'composite' or sort == 'mean') and sort_dir == "asc" else (" ▼" if (sort == 'composite' or sort == 'mean') else "") %}
-      <th class="num"><a href="/stats/college/{{ session_id }}/ratings?sort=composite&dir={{ avg_next }}&top={{ top }}" style="{% if sort == 'composite' or sort == 'mean' %}color:var(--accent);font-weight:bold{% endif %}">Avg{{ avg_arrow }}</a></th>
+      <th class="num"><a href="/stats/college/{{ session_id }}/ratings?sort=composite&dir={{ avg_next }}&top={{ top }}"{% if sort == 'composite' or sort == 'mean' %} class="on"{% endif %}>Avg{{ avg_arrow }}</a></th>
       {% for cat_name, cat_keys in categories %}
       {% for key in cat_keys %}
       {% set k_next = "asc" if sort == key and sort_dir == "desc" else "desc" %}
       {% set k_arrow = " ▲" if sort == key and sort_dir == "asc" else (" ▼" if sort == key else "") %}
-      <th class="num" style="font-size: 9px;{% if loop.first %} border-left: 1px solid var(--border);{% endif %}">
-        <a href="/stats/college/{{ session_id }}/ratings?sort={{ key }}&dir={{ k_next }}&top={{ top }}" title="{{ key }}" style="{% if sort == key %}color:var(--accent);font-weight:bold{% endif %}">{{ short_names.get(key, key) }}{{ k_arrow }}</a>
+      <th class="num{% if loop.first %} sk-gap{% endif %}">
+        <a href="/stats/college/{{ session_id }}/ratings?sort={{ key }}&dir={{ k_next }}&top={{ top }}" title="{{ key }}"{% if sort == key %} class="on"{% endif %}>{{ short_names.get(key, key) }}{{ k_arrow }}</a>
       </th>
       {% endfor %}
       {% endfor %}
@@ -152,15 +151,15 @@
   </thead>
   <tbody>
   {% for c in composites %}
-  <tr>
+  <tr data-sk-row="{{ c.team }}">
     <td class="num rank">{{ loop.index }}</td>
-    <td><a href="/stats/college/{{ session_id }}/team/{{ c.team }}">{{ c.team }}</a></td>
-    <td class="record">{{ c.wins }}-{{ c.losses }}</td>
-    <td class="num" style="font-weight: bold;">{{ "%.1f"|format(c.mean_rank) }}</td>
+    <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ c.team }}">{{ c.team }}</a></td>
+    <td class="num record">{{ c.wins }}-{{ c.losses }}</td>
+    <td class="num sk-strong">{{ "%.1f"|format(c.mean_rank) }}</td>
     {% for cat_name, cat_keys in categories %}
     {% for key in cat_keys %}
     {% set r = c.method_ranks.get(key) %}
-    <td class="num {% if r and r <= 5 %}stat-elite{% elif r and r <= 25 %}stat-good{% elif r and r > 50 %}stat-bad{% endif %}" style="{% if loop.first %}border-left: 1px solid var(--border);{% endif %}{% if sort == key %} font-weight:bold;{% endif %}">{{ r if r else '—' }}</td>
+    <td class="num {% if r and r <= 5 %}stat-elite{% elif r and r <= 25 %}stat-good{% elif r and r > 50 %}stat-bad{% endif %}{% if loop.first %} sk-gap{% endif %}{% if sort == key %} rt-on{% endif %}">{{ r if r else '—' }}</td>
     {% endfor %}
     {% endfor %}
   </tr>
@@ -172,10 +171,9 @@
 {# ── Most controversial teams ── #}
 {% set controversial = composites|sort(attribute='std_dev', reverse=true) %}
 {% if controversial|length > 5 %}
-<h2 style="margin-top: 20px;">Most Controversial Teams</h2>
-<p style="font-size: 11px; color: var(--dim); margin-bottom: 6px;">
-  Highest standard deviation across ranking systems — methods disagree most about these teams.
-</p>
+<h2>Most argued about teams</h2>
+<p class="sk-note">The highest spread across ranking systems. The systems disagree most about these teams.</p>
+<div class="table-scroll">
 <table>
   <thead>
     <tr>
@@ -196,8 +194,8 @@
   {% set worst = ranks|max %}
   <tr>
     <td class="num rank">{{ c.composite_rank }}</td>
-    <td><a href="/stats/college/{{ session_id }}/team/{{ c.team }}">{{ c.team }}</a></td>
-    <td class="record">{{ c.wins }}-{{ c.losses }}</td>
+    <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ c.team }}">{{ c.team }}</a></td>
+    <td class="num record">{{ c.wins }}-{{ c.losses }}</td>
     <td class="num">{{ "%.1f"|format(c.mean_rank) }}</td>
     <td class="num stat-bad">{{ "%.1f"|format(c.std_dev) }}</td>
     <td class="num stat-good">{{ best }}</td>
@@ -207,25 +205,26 @@
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endif %}
 
 {# ── Conference Rankings (Massey-style) ── #}
 {% if conference_rankings and conference_rankings|length > 1 %}
-<h2 style="margin-top: 20px;">Conference Rankings</h2>
-<p style="font-size: 11px; color: var(--dim); margin-bottom: 6px;">
+<h2>Conference rankings</h2>
+<p class="sk-note">
   Each method ranks conferences by averaging team ranks within the conference. The composite is the average conference rank across all methods.
 </p>
-<div class="table-scroll-wrap">
-<table>
+<div class="table-scroll">
+<table class="rt-grid">
   <thead>
     <tr>
       <th class="num">#</th>
       <th>Conference</th>
       <th class="num">Teams</th>
-      <th class="num" style="font-weight: bold;">Avg</th>
+      <th class="num">Avg</th>
       {% for cat_name, cat_keys in categories %}
       {% for key in cat_keys %}
-      <th class="num" style="font-size: 9px;{% if loop.first %} border-left: 1px solid var(--border);{% endif %}" title="{{ key }}">{{ short_names.get(key, key) }}</th>
+      <th class="num{% if loop.first %} sk-gap{% endif %}" title="{{ key }}">{{ short_names.get(key, key) }}</th>
       {% endfor %}
       {% endfor %}
     </tr>
@@ -236,11 +235,11 @@
     <td class="num rank">{{ cr.composite_rank }}</td>
     <td>{{ cr.conference }}</td>
     <td class="num">{{ cr.n_teams }}</td>
-    <td class="num" style="font-weight: bold;">{{ "%.1f"|format(cr.mean_rank) }}</td>
+    <td class="num sk-strong">{{ "%.1f"|format(cr.mean_rank) }}</td>
     {% for cat_name, cat_keys in categories %}
     {% for key in cat_keys %}
     {% set r = cr.method_ranks.get(key) %}
-    <td class="num {% if r and r == 1 %}stat-elite{% elif r and r <= 3 %}stat-good{% endif %}" style="{% if loop.first %}border-left: 1px solid var(--border);{% endif %}">{{ r if r else '—' }}</td>
+    <td class="num {% if r and r == 1 %}stat-elite{% elif r and r <= 3 %}stat-good{% endif %}{% if loop.first %} sk-gap{% endif %}">{{ r if r else '—' }}</td>
     {% endfor %}
     {% endfor %}
   </tr>
@@ -251,7 +250,9 @@
 {% endif %}
 
 {% else %}
-<div class="empty">Not enough games played to generate composite ratings. Play at least 4 games.</div>
+<div class="empty">Not enough games yet for composite ratings. Play at least 4 games.</div>
 {% endif %}
+</div>
+{{ kit.filter_js() }}
 
 {% endblock %}

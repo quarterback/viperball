@@ -1,0 +1,13 @@
+{# A list of FIV matches as scoreboard rows. Expects matches, and optional stage_key. #}
+{% from "_league_macros.html" import game_card, stage as stage_words %}
+<ul class="lg-sb-grid">
+{% for m in matches %}
+{% set h = m.get('home_code', m.get('home', m.get('team1', '?'))) %}
+{% set a = m.get('away_code', m.get('away', m.get('team2', '?'))) %}
+{% set done = m.get('home_score') is not none %}
+{% set stage = (m.get('stage', m.get('competition', m.get('round', ''))) or '')|string %}
+{{ game_card(h, '/stats/international/team/' ~ h, m.get('home_score'), a, '/stats/international/team/' ~ a, m.get('away_score'),
+             done, ('/stats/international/game/' ~ m.match_id) if m.get('match_id') else none,
+             stage_words(stage)|trim if show_stage else (((m.winner|string) ~ ' goes through') if (m.get('winner') and done and m.get('home_score') == m.get('away_score')) else none)) }}
+{% endfor %}
+</ul>
