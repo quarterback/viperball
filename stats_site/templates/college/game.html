@@ -1,15 +1,148 @@
 {% extends "base.html" %}
 {% from "_tactics.html" import call_detail %}
-{% block title %}{{ game.away_team }} @ {{ game.home_team }} — Viperball Stats{% endblock %}
+{% from "_game_tape.html" import mini_field, field_lines, possessions %}
+{% set tp = tape or {} %}
+{% macro sc(v) %}{{ '%g'|format(v) if v is not none else '' }}{% endmacro %}
+{% set done = game.home_score is not none and game.away_score is not none and (game.completed or game.full_result) %}
+{% set home_won = done and game.home_score > game.away_score %}
+{% block title %}{% if done %}{% if home_won %}{{ game.home_team }} {{ sc(game.home_score) }}, {{ game.away_team }} {{ sc(game.away_score) }}{% else %}{{ game.away_team }} {{ sc(game.away_score) }}, {{ game.home_team }} {{ sc(game.home_score) }}{% endif %}{% else %}{{ game.away_team }} at {{ game.home_team }}{% endif %} · Viperball Stats{% endblock %}
+
+{% block head %}
+<style>
+.gm-page { gap: 40px; padding-top: 8px; }
+.gm-hero { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-end; justify-content: space-between; }
+.gm-hero-main { flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.gm-hero-main h1 { margin: 0; }
+.gm-hero-main h2 { margin: 0; font-size: 30px; font-weight: 600; }
+.gm-hero-side { flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+.gm-line { border-collapse: collapse; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 17px; }
+.gm-line th, .gm-line td { padding: 8px 0 8px 24px; text-align: right; }
+.gm-line th:first-child { text-align: left; padding-left: 0; padding-right: 20px; }
+.gm-line tbody th { font-family: var(--font-ui); font-weight: 700; color: var(--fg-bright); font-size: 17px; }
+.gm-line tbody th a { color: inherit; text-decoration: none; }
+.gm-line tbody th a:hover { text-decoration: underline; }
+.gm-line td.fin { font-weight: 600; color: var(--fg-bright); }
+.gm-line tr.won td.fin { color: var(--accent); }
+.gm-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.gm-tabs { display: flex; flex-wrap: wrap; gap: 4px; background: var(--chip); padding: 4px; border-radius: 10px; align-self: flex-start; max-width: 100%; }
+.gm-tabs [role=tab] { min-height: 44px; padding: 0 18px; border: 0; border-radius: 7px; background: transparent; font: 500 16px var(--font-ui); color: var(--fg-mid); cursor: pointer; }
+.gm-tabs [role=tab][aria-selected=true] { background: var(--bg-alt); color: var(--fg-bright); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.gm-tabs [role=tab]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gm-panel { display: flex; flex-direction: column; gap: 40px; min-width: 0; }
+.gm-panel > section > h2:first-child, .gm-panel > h2:first-child { margin-top: 0; }
+.gm-panel h2 { margin: 8px 0 0; }
+.gm-panel section { min-width: 0; }
+.gm-scroll { overflow-x: auto; max-width: 100%; }
+.gm-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 28px; }
+.gm-key { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.gm-key svg { display: block; width: 100%; height: auto; border-radius: 8px; }
+.gm-key .vb-state { font-size: 15px; color: var(--fg-dim); margin: 0; }
+.gm-key h3 { margin: 0; font-size: 21px; font-weight: 600; }
+.gm-key .vb-body { font-size: 16px; }
+.gm-key .vb-btn { align-self: flex-start; }
+.gm-leaders { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 28px; }
+.gm-leaders h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; color: var(--fg-mid); }
+.gm-leaders ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.gm-leaders li { display: flex; gap: 12px; align-items: center; }
+.gm-leaders li img { width: 36px; height: 36px; border-radius: 6px; image-rendering: pixelated; flex-shrink: 0; }
+.gm-leaders .who { display: flex; flex-direction: column; min-width: 0; }
+.gm-leaders .who a { font-size: 17px; font-weight: 600; color: var(--fg-bright); text-decoration: none; }
+.gm-leaders .who a:hover { text-decoration: underline; }
+.gm-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+.gm-dot.home { background: var(--tp-home); } .gm-dot.away { background: var(--tp-away); }
+.gm-stats th[scope=col] { text-align: right; }
+.gm-stats tbody th[scope=row] { font-size: 16px; font-weight: 500; color: var(--fg); }
+.gm-next { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.gm-next p { margin: 0; font-size: 19px; font-weight: 600; color: var(--fg-bright); }
+.gm-tools { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 15px; }
+/* The tape */
+:root { --tp-home: #c74400; --tp-away: #2b3038; --tp-grass: #4d9450; --tp-grass2: #55a058; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tp { display: flex; flex-direction: column; gap: 22px; }
+.tp-board { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; }
+.tp-team { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.tp-team .tp-name { font-size: 22px; font-weight: 700; color: var(--fg-bright); display: block; }
+.tp-team .tp-score { font-size: 56px; margin-left: auto; color: var(--fg-bright); }
+.tp-team.away { flex-direction: row-reverse; text-align: right; }
+.tp-team.away .tp-score { margin-left: 0; margin-right: auto; }
+.tp-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.tp-mid .vb-state { font-size: 22px; }
+.tp-mid .tp-dd { font-size: 16px; font-weight: 600; color: var(--fg); }
+.tp-field { position: relative; border-radius: 12px; overflow: hidden; background: var(--tp-grass); }
+.tp-field svg { display: block; width: 100%; height: auto; }
+.tp-badge { position: absolute; top: 12px; padding: 6px 14px; border-radius: 6px; font-weight: 700; font-size: 15px; }
+.tp-badge[hidden] { display: none; }
+.tp-flag { left: 50%; transform: translateX(-50%); background: #f2c94c; color: #1d1a10; }
+.tp-scored { right: 12%; background: var(--tp-home); color: #fff; font-family: var(--font-pixel); font-weight: 400; font-size: 20px; }
+.tp-scored.away { background: var(--tp-away); }
+.tp-play { display: flex; flex-direction: column; gap: 16px; }
+.tp-play .tp-head { margin: 0; font-size: 36px; line-height: 1.1; font-weight: 400; }
+.tp-play .vb-call { max-width: 46ch; font-size: 21px; font-weight: 400; line-height: 1.45; }
+.tp-controls, .tp-jump { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tp-controls .vb-btn { min-height: 44px; }
+.tp-speed { display: flex; gap: 4px; }
+.tp-speed button { min-width: 48px; padding: 0 10px; }
+.tp-speed button[aria-pressed=true] { background: var(--fg-bright); color: var(--bg-alt); border-color: var(--fg-bright); }
+.tp-jump button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg); font: 500 15px var(--font-ui); cursor: pointer; }
+.tp-jump button:hover { border-color: var(--fg-dim); }
+.tp-drive-head { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: baseline; }
+.tp-drive-head h3 { margin: 0; font-size: 20px; }
+.tp-drive { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 520px; overflow-y: auto; }
+.tp-drive button { width: 100%; text-align: left; display: grid; grid-template-columns: 48px 1fr 96px; gap: 12px; align-items: center; min-height: 44px; padding: 6px 10px; border-radius: 8px; border: 1px solid transparent; background: transparent; cursor: pointer; font: 400 15px var(--font-ui); color: var(--fg); }
+.tp-drive button:hover { background: var(--row-hover); }
+.tp-drive button[aria-current=true] { border-color: var(--accent); background: rgba(199, 68, 0, .08); }
+.tp-drive .c { font-family: var(--font-pixel); font-size: 14px; color: var(--fg-dim); }
+.tp-drive .h { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tp-drive .h b { font-weight: 600; }
+.tp-drive .h span { font-size: 13px; color: var(--fg-dim); }
+.tp-drive .bar { position: relative; height: 10px; background: var(--chip); border-radius: 3px; overflow: hidden; }
+.tp-drive .bar i { position: absolute; top: 0; bottom: 0; }
+.tp-flow-wrap { overflow-x: auto; }
+.tp-flow { display: grid; grid-template-rows: 20px 44px 44px; gap: 4px; font-size: 12px; font-weight: 600; }
+.tp-flow .t { align-self: center; font-size: 14px; color: var(--fg-bright); padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-flow .q { font-family: var(--font-pixel); font-weight: 400; color: var(--fg-dim); }
+.tp-cell { display: flex; align-items: center; justify-content: center; border-radius: 5px; text-align: center; line-height: 1.1; border: 0; padding: 2px; font: 600 12px var(--font-ui); background: var(--chip); color: var(--fg-mid); }
+button.tp-cell { cursor: pointer; }
+button.tp-cell:hover { filter: brightness(.95); }
+.tp-cell.tone-td { background: var(--tp-home); color: #fff; }
+.tp-cell.tone-kick { background: #2a62c9; color: #fff; }
+.tp-cell.tone-def { background: var(--bg-alt); color: #a33800; outline: 1.5px solid #c74400; outline-offset: -1.5px; }
+.tp-cell.on { outline: 2px solid var(--fg-bright); outline-offset: 2px; }
+.tp-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--fg-mid); }
+.tp-legend span { display: flex; align-items: center; gap: 6px; }
+.tp-legend i { width: 12px; height: 12px; border-radius: 2px; background: var(--chip); }
+.tp-legend i.td { background: var(--tp-home); } .tp-legend i.kick { background: #2a62c9; }
+.tp-legend i.def { background: transparent; border: 1.5px solid #c74400; }
+.tp-flow-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tp-flow-head h3 { margin: 0; font-size: 20px; }
+@media (max-width: 768px) {
+  .gm-hero-main h2 { font-size: 24px; }
+  .gm-line th, .gm-line td { padding-left: 14px; font-size: 15px; }
+  .tp-board { gap: 8px; }
+  .tp-team { gap: 6px; }
+  .tp-team .tp-name { font-size: 16px; }
+  .tp-team .tp-score { font-size: 32px; }
+  .tp-team .vb-meta { display: none; }
+  .tp-mid .vb-state { font-size: 16px; }
+  .tp-mid .tp-dd { font-size: 13px; }
+  .tp-play .tp-head { font-size: 28px; }
+  .tp-play .vb-call { font-size: 18px; }
+  .tp-badge { top: 6px; font-size: 12px; padding: 3px 8px; }
+  .tp-scored { font-size: 14px; right: 6%; }
+  .tp-drive button { grid-template-columns: 44px 1fr 64px; }
+  .gm-tabs [role=tab] { padding: 0 12px; font-size: 15px; }
+}
+</style>
+{% endblock %}
 
 {% block breadcrumb %}
 {% if oneoff %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/game-sim">Game Sim</a><span class="sep">/</span>Box Score
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/game-sim">Game sim</a><span class="sep">/</span>Final
 </div></div>
 {% else %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">Season</a><span class="sep">/</span>{% if bowl_name %}{{ bowl_name }}{% elif is_playoff %}<a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>{% else %}<a href="/stats/college/{{ session_id }}/schedule?week={{ week }}">Week {{ week }}</a>{% endif %}<span class="sep">/</span>Box Score
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">Season</a><span class="sep">/</span>{% if bowl_name %}{{ bowl_name }}{% elif is_playoff %}<a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>{% else %}<a href="/stats/college/{{ session_id }}/schedule?week={{ week }}">Week {{ week }}</a>{% endif %}<span class="sep">/</span>{% if done %}Final{% else %}Game{% endif %}
 </div></div>
 {% endif %}
 {% endblock %}
@@ -21,30 +154,43 @@
 <div class="stadium-bg"><img src="{{ stadium_url }}" alt=""></div>
 {% endif %}
 
-{# ── Scoreboard ── #}
-<div class="box-score-header">
-  <div class="box-team">
-    <div class="name"><a href="/stats/college/{{ session_id }}/team/{{ game.away_team }}">{{ game.away_team }}</a></div>
-    <div class="record">Away</div>
-    <div class="box-score-final {% if game.away_score > game.home_score %}score-win{% elif game.away_score == game.home_score %}score-tie{% else %}score-loss{% endif %}">{{ game.away_score }}</div>
+<div class="vb-page gm-page">
+<div class="gm-hero">
+  <div class="gm-hero-main">
+    <h1 class="vb-h1">{% if done %}{% if home_won %}{{ game.home_team }} {{ sc(game.home_score) }}, {{ game.away_team }} {{ sc(game.away_score) }}{% else %}{{ game.away_team }} {{ sc(game.away_score) }}, {{ game.home_team }} {{ sc(game.home_score) }}{% endif %}{% else %}{{ game.away_team }} at {{ game.home_team }}{% endif %}</h1>
+    {% if tp.recap and tp.recap.head %}<h2>{{ tp.recap.head }}</h2>{% endif %}
+    {% if tp.recap and tp.recap.stand %}<p class="vb-standfirst">{{ tp.recap.stand }}</p>{% endif %}
+    <div class="vb-chips">
+      <span class="vb-chip">{% if done %}Final{% else %}Not played yet{% endif %}</span>
+      <span class="vb-chip">{% if oneoff %}One off game{% elif bowl_name %}{{ bowl_name }}{% elif is_playoff %}Playoff{% else %}Week {{ week }}{% endif %}</span>
+      <span class="vb-chip">{{ game.away_team }} at {{ game.home_team }}</span>
+      {% if game.is_conference_game %}<span class="vb-chip">Conference game</span>{% endif %}
+      {% if game.is_rivalry_game %}<span class="vb-chip">Rivalry</span>{% endif %}
+      {% if tp.weather %}<span class="vb-chip">{{ tp.weather }}</span>{% endif %}
+    </div>
   </div>
-  <div class="box-score-vs">
-    <div>FINAL</div>
-    <div>{% if oneoff %}One-off game{% elif bowl_name %}{{ bowl_name }}{% elif is_playoff %}Playoff{% else %}Week {{ week }}{% endif %}</div>
-    {% if bowl_name %}<span class="tag" style="border-color:var(--yellow);color:var(--yellow)">BOWL</span>{% endif %}
-    {% if is_playoff %}<span class="tag" style="border-color:var(--yellow);color:var(--yellow)">PLAYOFF</span>{% endif %}
-    {% if game.is_conference_game %}<span class="tag tag-conf">CONF</span>{% endif %}
-    {% if game.is_rivalry_game %}<span class="tag tag-rivalry">RIV</span>{% endif %}
+  {% if done %}
+  <div class="gm-hero-side">
+    <table class="gm-line" aria-label="Score by quarter">
+      <thead><tr><th scope="col">Team</th>{% for q in tp.line or [] %}<th scope="col">{{ q[0] }}</th>{% endfor %}<th scope="col">Final</th></tr></thead>
+      <tbody>
+        {% for side, name, score, col in [('away', game.away_team, game.away_score, 1), ('home', game.home_team, game.home_score, 2)] %}
+        <tr class="{% if (side == 'home' and home_won) or (side == 'away' and done and game.away_score > game.home_score) %}won{% endif %}">
+          <th scope="row"><a href="/stats/college/{{ session_id }}/team/{{ name }}">{{ name }}</a></th>
+          {% for q in tp.line or [] %}<td>{{ sc(q[col]) }}</td>{% endfor %}
+          <td class="fin">{{ sc(score) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if game.full_result %}
+    <div class="gm-actions">
+      {% if tp.full %}<a class="vb-btn vb-btn-primary" href="#field">Watch it on the field</a>{% endif %}
+      <a class="vb-btn" href="#box">Full box score</a>
+    </div>
+    {% endif %}
   </div>
-  <div class="box-team">
-    <div class="name"><a href="/stats/college/{{ session_id }}/team/{{ game.home_team }}">{{ game.home_team }}</a></div>
-    <div class="record">Home</div>
-    <div class="box-score-final {% if game.home_score > game.away_score %}score-win{% elif game.home_score == game.away_score %}score-tie{% else %}score-loss{% endif %}">{{ game.home_score }}</div>
-  </div>
-</div>
-<div style="text-align:right;margin:-8px 0 8px;">
-  <button class="copy-boxscore-btn" onclick="copyBoxScore(this)">Copy Box Score</button>
-  {% if not oneoff %}<a class="action-link" href="/stats/college/{{ session_id }}/analytics?view=plays&group=raw&week={{ week }}&match={{ game_idx }}">Explore game plays</a> · <a href="/stats/college/{{ session_id }}/analytics?view=drives&group=raw&week={{ week }}&match={{ game_idx }}">Drives</a> · <a href="/stats/college/{{ session_id }}/analytics">Analytics portal</a>{% endif %}
+  {% endif %}
 </div>
 
 {% if game.full_result %}
@@ -54,389 +200,160 @@
 {% set as_ = stats.get('away', {}) %}
 {% set hm = hs.get('viperball_metrics', {}) %}
 {% set am = as_.get('viperball_metrics', {}) %}
+{% set pbp = fr.get('play_by_play', []) %}
 
-{# ══════════════════════════════════════════════════════════
-   GAME CONTEXT — Weather, Styles, Coaching Matchup
-   ══════════════════════════════════════════════════════════ #}
-
-{% set weather_label = fr.get('weather_label', '') %}
-{% set weather_desc = fr.get('weather_description', '') %}
-{% set h_off = fr.get('home_style', '') %}
-{% set a_off = fr.get('away_style', '') %}
-{% set h_def = fr.get('home_defense_style', '') %}
-{% set a_def = fr.get('away_defense_style', '') %}
-{% set h_st = fr.get('home_st_scheme', '') %}
-{% set a_st = fr.get('away_st_scheme', '') %}
-{% set h_coach = fr.get('home_coaching_snapshot', {}) %}
-{% set a_coach = fr.get('away_coaching_snapshot', {}) %}
-
-{% if weather_label or h_off or a_off or h_coach or a_coach %}
-<h2>Game Context</h2>
-
-{% if weather_label and weather_label|lower not in ('clear', 'none', '') %}
-<div style="margin-bottom:10px;">
-  <span style="color:var(--cyan);">Weather:</span>
-  <span style="color:var(--fg-bright);">{{ weather_label }}</span>
-  {% if weather_desc and weather_desc|lower not in ('clear', '') %}<span style="color:var(--fg-dim);"> · {{ weather_desc }}</span>{% endif %}
+<div class="gm-tabs" role="tablist" aria-label="Game views">
+  <button type="button" role="tab" id="tab-recap" aria-controls="panel-recap" aria-selected="true">Recap</button>
+  {% if tp.full %}<button type="button" role="tab" id="tab-field" aria-controls="panel-field" aria-selected="false" tabindex="-1">Field</button>{% endif %}
+  <button type="button" role="tab" id="tab-box" aria-controls="panel-box" aria-selected="false" tabindex="-1">Box score</button>
+  <button type="button" role="tab" id="tab-plays" aria-controls="panel-plays" aria-selected="false" tabindex="-1">Play by play</button>
+  <button type="button" role="tab" id="tab-charts" aria-controls="panel-charts" aria-selected="false" tabindex="-1">Charts</button>
 </div>
-{% endif %}
 
-{% if a_off or h_off or a_def or h_def %}
-<table>
-  <thead>
-    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Scheme</th><th class="num">{{ game.home_team[:20] }}</th></tr>
-  </thead>
-  <tbody>
-    {% if a_off or h_off %}
-    <tr>
-      <td class="num"><span class="tag" style="border-color:var(--accent);color:var(--accent);">{{ a_off | replace('_', ' ') | title if a_off else '—' }}</span></td>
-      <td>Offense</td>
-      <td class="num"><span class="tag" style="border-color:var(--accent);color:var(--accent);">{{ h_off | replace('_', ' ') | title if h_off else '—' }}</span></td>
-    </tr>
-    {% endif %}
-    {% if a_def or h_def %}
-    <tr>
-      <td class="num"><span class="tag" style="border-color:var(--blue);color:var(--blue);">{{ a_def | replace('_', ' ') | title if a_def else '—' }}</span></td>
-      <td>Defense</td>
-      <td class="num"><span class="tag" style="border-color:var(--blue);color:var(--blue);">{{ h_def | replace('_', ' ') | title if h_def else '—' }}</span></td>
-    </tr>
-    {% endif %}
-    {% if a_st or h_st %}
-    <tr>
-      <td class="num"><span class="tag">{{ a_st | replace('_', ' ') | title if a_st else '—' }}</span></td>
-      <td>Special Teams</td>
-      <td class="num"><span class="tag">{{ h_st | replace('_', ' ') | title if h_st else '—' }}</span></td>
-    </tr>
-    {% endif %}
-  </tbody>
-</table>
-{% endif %}
-
-{% if a_coach or h_coach %}
-<table>
-  <thead>
-    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Coaching Staff</th><th class="num">{{ game.home_team[:20] }}</th></tr>
-  </thead>
-  <tbody>
-    {% for role_key, role_label in [('head_coach', 'Head Coach'), ('oc', 'Off. Coordinator'), ('dc', 'Def. Coordinator'), ('stc', 'ST Coordinator')] %}
-    {% set ac = a_coach.get(role_key, {}) %}
-    {% set hc = h_coach.get(role_key, {}) %}
-    {% if ac or hc %}
-    <tr>
-      <td class="num" style="white-space:normal;">
-        {% if ac %}
-          {{ ac.get('name', '—') }}
-          {% if ac.get('classification') %}<span class="tag" style="border-color:var(--fg-dim);color:var(--fg-dim);margin-left:4px;">{{ ac.classification }}</span>{% endif %}
-          {% if ac.get('composure') %}<span style="color:var(--fg-dim);font-size:12px;"> {{ ac.composure }}</span>{% endif %}
-        {% else %}&mdash;{% endif %}
-      </td>
-      <td>{{ role_label }}</td>
-      <td class="num" style="white-space:normal;">
-        {% if hc %}
-          {{ hc.get('name', '—') }}
-          {% if hc.get('classification') %}<span class="tag" style="border-color:var(--fg-dim);color:var(--fg-dim);margin-left:4px;">{{ hc.classification }}</span>{% endif %}
-          {% if hc.get('composure') %}<span style="color:var(--fg-dim);font-size:12px;"> {{ hc.composure }}</span>{% endif %}
-        {% else %}&mdash;{% endif %}
-      </td>
-    </tr>
-    {% endif %}
-    {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
-{% endif %}
-
-{# ══════════════════════════════════════════════════════════
-   VIPERBALL METRICS — Top-Line Ratings
-   ══════════════════════════════════════════════════════════ #}
-
-{% if hm or am %}
-{# Build dynamic benchmark tips and thresholds from season data #}
-{% set bm = benchmarks if benchmarks is defined else {} %}
-<h2>Game Ratings</h2>
-<div class="grid-4" style="margin-bottom:16px;">
-  {% for label, key, src, fmt, desc in [
-    ('Team Rating', 'team_rating', 'vm', '%.1f', 'Overall team grade 0-100.'),
-    ('PPD', 'ppd', 'vm', '%.2f', 'Points Per Drive. Avg points scored each possession.'),
-    ('EPA', 'epa', 'ts', '%.1f', 'Modeled field-position EPA from the existing 6-down lookup, not a reconstruction of final-score points. Return TDs, bonus possessions, Delta restarts and bells are not fully reconciled in this model.'),
-    ('Explosive Plays', 'explosive_plays', 'vm', '%d', 'Plays gaining 20+ yards.'),
-  ] %}
-  {% set b = bm.get(key) if bm else none %}
-  {% set elite_thresh = b.p90 if b else 0 %}
-  {% set good_thresh = b.p75 if b else 0 %}
-  {% set tip = desc ~ (' League median: ' ~ b.med ~ ', top 25%: ' ~ b.p75 ~ ', top 10%: ' ~ b.p90 if b else '') %}
-  <div class="metric">
-    <div class="label stat-tip" data-tip="{{ tip }}">{{ label }}</div>
-    <div class="value" style="font-size:17px;">
-      {% if src == 'ts' %}
-        {% set av = as_.get(key) %}
-        {% set hv = hs.get(key) %}
-      {% else %}
-        {% set av = am.get(key) %}
-        {% set hv = hm.get(key) %}
-      {% endif %}
-      <span class="{% if av is not none and av >= elite_thresh %}stat-elite{% elif av is not none and av >= good_thresh %}stat-good{% elif av is not none and key == 'epa' and b and av < b.p25 %}stat-bad{% endif %}">{{ fmt|format(av) if av is not none else '—' }}</span>
-      <span style="color:var(--fg-dim)">&nbsp;/&nbsp;</span>
-      <span class="{% if hv is not none and hv >= elite_thresh %}stat-elite{% elif hv is not none and hv >= good_thresh %}stat-good{% elif hv is not none and key == 'epa' and b and hv < b.p25 %}stat-bad{% endif %}">{{ fmt|format(hv) if hv is not none else '—' }}</span>
-    </div>
-  </div>
+{# ══════════ RECAP ══════════ #}
+<div class="gm-panel" id="panel-recap" role="tabpanel" aria-labelledby="tab-recap" tabindex="0">
+{% if tp.key_plays %}
+<section aria-labelledby="key-h">
+  <h2 id="key-h">Plays that decided it</h2>
+  <div class="gm-keys">
+  {% for k in tp.key_plays %}
+  <article class="gm-key">
+    <svg viewBox="0 0 120 53.3" role="img" aria-label="Field sketch of the play, {{ k.title|lower }}">{{ mini_field(game.home_team, game.away_team) }}<path d="{{ k.path.d }}" fill="none" stroke="#ffd166" stroke-width="1.3" stroke-linecap="round"/><ellipse cx="{{ k.path.bx }}" cy="{{ k.path.by }}" rx="2" ry="1.4" fill="#8a4b1e" stroke="#fff" stroke-width=".4"/></svg>
+    <p class="vb-state">{{ k.when }}</p>
+    <h3>{{ k.title }}</h3>
+    <p class="vb-body">{{ k.text }}</p>
+    <p class="vb-meta vb-num">{{ k.line }}</p>
+    <a class="vb-btn vb-btn-sm" href="#field-{{ k.i }}">Watch it</a>
+  </article>
   {% endfor %}
-</div>
-
-<div class="grid-4" style="margin-bottom:16px;">
-  {% for label, key, fmt, suffix, desc in [
-    ('Conversion %', 'conversion_pct', '%.1f', '%', 'Rate of converting on 4th-6th down attempts.'),
-    ('Lateral %', 'lateral_pct', '%.1f', '%', 'Successful lateral completion rate. Failed laterals = turnovers.'),
-    ('TO Margin', 'to_margin', '%+d', '', 'Turnover margin. Positive = more takeaways than giveaways.'),
-    ('Avg Start', 'avg_start', '%.1f', '', 'Average starting field position (yard line). Higher = better.'),
-  ] %}
-  <div class="metric">
-    <div class="label stat-tip" data-tip="{{ desc }}">{{ label }}</div>
-    <div class="value" style="font-size:17px;">
-      {% set av = am.get(key) %}
-      {% set hv = hm.get(key) %}
-      <span class="{% if av is not none and key == 'to_margin' and av > 0 %}stat-good{% elif av is not none and key == 'to_margin' and av < 0 %}stat-bad{% endif %}">{{ (fmt|format(av) ~ suffix) if av is not none else '—' }}</span>
-      <span style="color:var(--fg-dim)">&nbsp;/&nbsp;</span>
-      <span class="{% if hv is not none and key == 'to_margin' and hv > 0 %}stat-good{% elif hv is not none and key == 'to_margin' and hv < 0 %}stat-bad{% endif %}">{{ (fmt|format(hv) ~ suffix) if hv is not none else '—' }}</span>
-    </div>
   </div>
-  {% endfor %}
-</div>
+</section>
 {% endif %}
 
-{# ══════════════════════════════════════════════════════════
-   DESERVE TO WIN (DTW) — Delta-Adjusted Performance Quality
-   ══════════════════════════════════════════════════════════ #}
-
-{% if game.home_dtw is defined and game.home_dtw is not none %}
-{% set hdtw = game.home_dtw %}
-{% set adtw = game.away_dtw %}
-{% set dtw = game.get('dtw_result', {}) if game.get is defined else {} %}
-{% set dye = dtw.get('dye_breakdown', {}) if dtw else {} %}
-{% set hdye = dye.get('home', {}) %}
-{% set adye = dye.get('away', {}) %}
-<h2>Deserve to Win</h2>
-<p style="color:var(--fg-dim);font-size:12px;margin-bottom:12px;">
-  Weighted model of performance, including Delta penalty-kill and power-play outcomes. This is a descriptive adjusted edge, not a calibrated win probability or proof that the result was undeserved.
-</p>
-
-{# DTW Headline bar #}
-<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:16px;margin-bottom:16px;">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;">
-    <div style="text-align:center;flex:1;">
-      <div style="font-size:12px;color:var(--fg-dim);">{{ game.away_team }}</div>
-      <div style="font-size:28px;font-weight:bold;{% if adtw > hdtw %}color:var(--green){% elif adtw < hdtw %}color:var(--fg-dim){% endif %}">{{ '%.1f'|format(adtw * 100) }}%</div>
-    </div>
-    <div style="text-align:center;flex:0 0 auto;">
-      <div style="font-size:12px;color:var(--fg-dim);">DTW</div>
-      {% if dtw.get('upset') and ((hdtw > 0.55) or (adtw > 0.55)) %}
-      <div style="font-size:12px;color:var(--yellow);font-weight:bold;">DTW UPSET</div>
-      {% elif dtw.get('deserved_winner') == 'toss-up' or (hdtw >= 0.45 and hdtw <= 0.55) %}
-      <div style="font-size:12px;color:var(--fg-dim);">TOO CLOSE</div>
-      {% endif %}
-    </div>
-    <div style="text-align:center;flex:1;">
-      <div style="font-size:12px;color:var(--fg-dim);">{{ game.home_team }}</div>
-      <div style="font-size:28px;font-weight:bold;{% if hdtw > adtw %}color:var(--green){% elif hdtw < adtw %}color:var(--fg-dim){% endif %}">{{ '%.1f'|format(hdtw * 100) }}%</div>
-    </div>
-  </div>
-
-  {# DTW bar visualization #}
-  <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:12px;">
-    <div style="width:{{ '%.1f'|format(adtw * 100) }}%;background:var(--blue);"></div>
-    <div style="width:{{ '%.1f'|format(hdtw * 100) }}%;background:var(--cyan);"></div>
-  </div>
-</div>
-
-{# Model components are signed contributions to the actual composite
-   (home minus away); not independent probability percentage points. #}
-{% set parts = dtw.get('component_edges', {}) if dtw else {} %}
-{% if parts %}
-<div style="margin-bottom:16px;padding:12px;border:1px solid var(--border);border-radius:6px;">
-  <div style="font-weight:600;margin-bottom:6px;">DTW model components — home minus away</div>
-  <p style="color:var(--fg-dim);font-size:12px;margin:0 0 10px;">
-    Signed weighted edges before conversion to 0–100. Positive favors {{ game.home_team }}; negative favors {{ game.away_team }}. A direct turnover-margin adjustment is not part of the model.
-  </p>
-  <div class="grid-4">
-    {% for label, key in [('Raw performance', 'raw_performance'), ('Delta context', 'delta_context'), ('Bonus-possession conversion', 'turnover_bonus_conversion'), ('Final adjusted edge', 'final_edge')] %}
-    <div class="metric">
-      <div class="label">{{ label }}</div>
-      <div class="value">{{ '%+.3f'|format(parts.get(key, 0)) }}</div>
-    </div>
-    {% endfor %}
-  </div>
-</div>
-{% endif %}
-
-{# DYE Breakdown — Penalty Kill / Power Play #}
-{% if hdye or adye %}
-<div class="grid-4" style="margin-bottom:16px;">
-  {% for label, key, desc, fmt, invert in [
-    ('PK Efficiency', 'pk_efficiency', 'Performance when delta-penalized for leading. >1.0 = elite under pressure.', '%.2f', false),
-    ('PK Score Rate', 'pk_score_rate', 'Scoring % on penalty-kill drives (leading, worse field position).', '%.1f%%', false),
-    ('PP Score Rate', 'pp_score_rate', 'Incidence of a TD or successful kick on power-play drives; different score types have different point value.', '%.1f%%', false),
-    ('Mess Rate', 'mess_rate', 'Gap between PP and PK scoring. Lower = more consistent across delta contexts.', '%.1f', true),
-  ] %}
-  <div class="metric">
-    <div class="label stat-tip" data-tip="{{ desc }}">{{ label }}</div>
-    <div class="value">
-      <span style="margin-right:8px;{% if not invert %}{% if (adye.get(key, 0)|float) > (hdye.get(key, 0)|float) %}color:var(--green){% endif %}{% else %}{% if (adye.get(key, 0)|float) < (hdye.get(key, 0)|float) %}color:var(--green){% endif %}{% endif %}">{{ fmt|format(adye.get(key, 0)) }}</span>
-      <span style="{% if not invert %}{% if (hdye.get(key, 0)|float) > (adye.get(key, 0)|float) %}color:var(--green){% endif %}{% else %}{% if (hdye.get(key, 0)|float) < (adye.get(key, 0)|float) %}color:var(--green){% endif %}{% endif %}">{{ fmt|format(hdye.get(key, 0)) }}</span>
-    </div>
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
-
-<p style="font-size:12px;color:var(--fg-dim);margin-bottom:12px;">
-  EPA scope: the existing play model compares field position and down using a fixed lookup table. It contains some scoring-play adjustments but does not fully account for defensive or return touchdowns, every bell or pindown, bonus-possession value, or Delta restart effects. Negative EPA can coexist with a win driven by those channels. The points/drive and scoring totals above use the actual game scoreboard instead.
-</p>
-
-{# Quarter Scoring — Tennis Set Analysis #}
-{% set hqs = hm.get('quarter_scoring', {}) %}
-{% set aqs = am.get('quarter_scoring', {}) %}
-{% if hqs.get('quarters') or aqs.get('quarters') %}
-<div style="margin-bottom:16px;">
-  <div class="grid-4">
-    {% for q in [1, 2, 3, 4] %}
-    {% set hq = (hqs.get('quarters', {}).get(q, {}) ) %}
-    {% set aq = (aqs.get('quarters', {}).get(q, {}) ) %}
-    <div class="metric">
-      <div class="label">Q{{ q }}</div>
-      <div class="value">
-        <span style="margin-right:8px;{% if (aq.get('diff', 0)|float) > 0 %}color:var(--green){% elif (aq.get('diff', 0)|float) < 0 %}color:var(--red){% endif %}">{{ '%.1f'|format(aq.get('team_pts', 0)) }}</span>
-        <span style="{% if (hq.get('diff', 0)|float) > 0 %}color:var(--green){% elif (hq.get('diff', 0)|float) < 0 %}color:var(--red){% endif %}">{{ '%.1f'|format(hq.get('team_pts', 0)) }}</span>
+{% if tp.leaders or tp.team_stats %}
+<div class="vb-row" style="gap:56px">
+  {% if tp.leaders %}
+  <section class="vb-grow" aria-labelledby="lead-h" style="flex-basis:460px">
+    <h2 id="lead-h">Leaders</h2>
+    <div class="gm-leaders" style="margin-top:20px">
+    {% for c in tp.leaders %}
+      <div>
+        <h3>{{ c.title }}</h3>
+        <ul>
+        {% for r in c.rows %}
+          <li>{% if r.face %}<img src="{{ r.face }}" alt="">{% else %}<span class="gm-dot {{ r.side }}" aria-hidden="true"></span>{% endif %}<span class="who"><a href="/stats/college/{{ session_id }}/player/{{ r.team }}/{{ r.name }}">{{ r.name }}</a><span class="vb-meta" style="font-size:15px">{{ r.team }} · {{ r.line }}</span></span></li>
+        {% endfor %}
+        </ul>
       </div>
-    </div>
     {% endfor %}
-  </div>
-  <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--fg-dim);margin-top:4px;">
-    <span>{{ game.away_team }}: {{ aqs.get('quarters_won', 0) }}/4 Qs won</span>
-    <span>{{ game.home_team }}: {{ hqs.get('quarters_won', 0) }}/4 Qs won</span>
-  </div>
+    </div>
+  </section>
+  {% endif %}
+  {% if tp.team_stats %}
+  <section class="vb-side" aria-labelledby="team-h" style="flex-basis:420px">
+    <h2 id="team-h">Team stats</h2>
+    <table class="vb-table gm-stats" style="margin-top:12px">
+      <thead><tr><th scope="col"><span class="sr-only">Stat</span></th><th scope="col" class="num">{{ game.away_team }}</th><th scope="col" class="num">{{ game.home_team }}</th></tr></thead>
+      <tbody>{% for label, a, h in tp.team_stats %}<tr><th scope="row">{{ label }}</th><td class="num">{{ a }}</td><td class="num">{{ h }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
+  {% endif %}
 </div>
 {% endif %}
+
+{% if tp.officials %}
+<section aria-labelledby="ref-h" style="max-width:760px">
+  <h2 id="ref-h" class="vb-h3" style="font-size:24px">The officials</h2>
+  <p class="vb-body" style="margin-top:10px">{{ tp.officials.text }}</p>
+  <p class="vb-meta" style="margin-top:8px">Crew: {% for rname in tp.officials.crew %}{% if not loop.first %}, {% endif %}<a href="/stats/college/{{ session_id }}/referee/{{ rname }}">{{ rname }}</a>{% endfor %}</p>
+</section>
 {% endif %}
 
-{# ══════════════════════════════════════════════════════════
-   SCORING PROFILE
-   ══════════════════════════════════════════════════════════ #}
-
-{% set asp = am.get('scoring_profile', {}) %}
-{% set hsp = hm.get('scoring_profile', {}) %}
-{% if asp or hsp %}
-<h2>Scoring Profile</h2>
-<table>
-  <thead>
-    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Scoring Method</th><th class="num">{{ game.home_team[:20] }}</th></tr>
-  </thead>
-  <tbody>
-    {% set rk_labels = {'int_return_td': 'Interception return TDs', 'kick_return_td': 'Kick return TDs', 'punt_return_td': 'Punt return TDs', 'missed_dk_return_td': 'Missed kick return TDs', 'blocked_kick': 'Blocked kick return TDs', 'defensive_td': 'Fumble return TDs'} %}
-    {% set split_returns = asp.get('return_kinds') is not none and hsp.get('return_kinds') is not none %}
-    {% macro sp_cell(sp, n, pts) %}<td class="num">{{ n }}{% if n %} <span style="color:var(--fg-dim);font-size:12px;">· {{ pts|stat(1) }} pts ({{ '%.0f'|format(pts / sp.total_pts * 100 if sp.get('total_pts') else 0) }}%)</span>{% endif %}</td>{% endmacro %}
-    {% for label, count_key, pts_key in [
-      ('Rush TDs', 'rush_tds', 'rush_td_pts'),
-      ('Lateral TDs', 'lateral_tds', 'lateral_td_pts'),
-      ('Kick-Pass TDs', 'kp_tds', 'kp_td_pts'),
-      ('Drop Kicks', 'dk_made', 'dk_pts'),
-      ('Place Kicks', 'pk_made', 'pk_pts'),
-      ('Return TDs', 'return_tds', 'return_td_pts'),
-      ('Safeties', 'safeties', 'safety_pts'),
-      ('Pindowns', 'pindowns', 'pindown_pts'),
-      ('Bells', 'bells', 'bell_pts'),
-      ('Other / unclassified', 'other_scores', 'other_pts'),
-    ] %}
-    {% if count_key == 'return_tds' and split_returns %}
-      {% for kind, kind_label in rk_labels.items() %}
-      {% set an = asp.return_kinds.get(kind, 0) %}{% set hn = hsp.return_kinds.get(kind, 0) %}
-      {% if an or hn %}
-      <tr>{{ sp_cell(asp, an, an * 9) }}<td>{{ kind_label }}</td>{{ sp_cell(hsp, hn, hn * 9) }}</tr>
-      {% endif %}
-      {% endfor %}
-    {% elif asp.get(count_key, 0) > 0 or hsp.get(count_key, 0) > 0 %}
-    <tr>{{ sp_cell(asp, asp.get(count_key, 0), asp.get(pts_key, 0)) }}<td>{{ label }}</td>{{ sp_cell(hsp, hsp.get(count_key, 0), hsp.get(pts_key, 0)) }}</tr>
-    {% endif %}
-    {% endfor %}
-  </tbody>
-</table>
-{% if asp.get('bonus_scores', 0) or hsp.get('bonus_scores', 0) %}
-<p class="hint">Bonus possessions converted (already included above): {{ game.away_team }} {{ asp.get('bonus_scores', 0) }}, {{ game.home_team }} {{ hsp.get('bonus_scores', 0) }}.</p>
-{% endif %}
-{% if asp.get('score_consistent') == false or hsp.get('score_consistent') == false %}
-<p class="hint">Score audit warning: the finalized play log does not fully reconcile with the official final score. Check the game event ledger.</p>
-{% endif %}
+{% if not tp.full and fr.get('trimmed') %}
+<p class="vb-meta">Full play by play is kept for your teams' games, so there is no field view for this one. To keep it for every game, turn on Keep play by play for every game on the season page.</p>
 {% endif %}
 
-{# ══════════════════════════════════════════════════════════
-   DEFENSIVE IMPACT
-   ══════════════════════════════════════════════════════════ #}
+<nav aria-label="Up next" class="vb-card vb-card-tight gm-next">
+  {% if oneoff %}
+  <p>Up next: another one off game</p>
+  <a class="vb-btn" href="/stats/game-sim">Sim another game</a>
+  {% elif is_playoff %}
+  <p>Up next: the rest of the playoffs</p>
+  <a class="vb-btn" href="/stats/college/{{ session_id }}/playoffs">See the bracket</a>
+  {% else %}
+  <p>Up next: the rest of {% if bowl_name %}bowl week{% else %}week {{ week }}{% endif %}</p>
+  <a class="vb-btn" href="/stats/college/{{ session_id }}/schedule?week={{ week }}">See every result</a>
+  {% endif %}
+</nav>
+</div>
 
-{% set adi = am.get('defensive_impact', {}) %}
-{% set hdi = hm.get('defensive_impact', {}) %}
-{% if adi or hdi %}
-<h2>Defensive Impact</h2>
-<table>
-  <thead>
-    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Stat</th><th class="num">{{ game.home_team[:20] }}</th></tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td class="num {% if adi.get('bonus_possessions', 0) >= 3 %}stat-elite{% elif adi.get('bonus_possessions', 0) >= 1 %}stat-good{% endif %}">{{ adi.get('bonus_possessions', 0) }}</td>
-      <td>Bonus Possessions Earned</td>
-      <td class="num {% if hdi.get('bonus_possessions', 0) >= 3 %}stat-elite{% elif hdi.get('bonus_possessions', 0) >= 1 %}stat-good{% endif %}">{{ hdi.get('bonus_possessions', 0) }}</td>
-    </tr>
-    {% if adi.get('bonus_possessions', 0) > 0 or hdi.get('bonus_possessions', 0) > 0 %}
-    <tr>
-      <td class="num">{{ '%.1f'|format(adi.get('bonus_conv_rate', 0)) }}%</td>
-      <td>Bonus Conversion Rate</td>
-      <td class="num">{{ '%.1f'|format(hdi.get('bonus_conv_rate', 0)) }}%</td>
-    </tr>
-    {% endif %}
-    <tr>
-      <td class="num {% if adi.get('turnovers_forced', 0) >= 3 %}stat-elite{% elif adi.get('turnovers_forced', 0) >= 2 %}stat-good{% endif %}">{{ adi.get('turnovers_forced', 0) }}</td>
-      <td>Turnovers Forced</td>
-      <td class="num {% if hdi.get('turnovers_forced', 0) >= 3 %}stat-elite{% elif hdi.get('turnovers_forced', 0) >= 2 %}stat-good{% endif %}">{{ hdi.get('turnovers_forced', 0) }}</td>
-    </tr>
-    {% if adi.get('fumbles_forced', 0) > 0 or hdi.get('fumbles_forced', 0) > 0 %}
-    <tr>
-      <td class="num">{{ adi.get('fumbles_forced', 0) }}</td>
-      <td style="padding-left:20px;color:var(--fg-dim);">Fumbles Forced</td>
-      <td class="num">{{ hdi.get('fumbles_forced', 0) }}</td>
-    </tr>
-    {% endif %}
-    {% if adi.get('ints_forced', 0) > 0 or hdi.get('ints_forced', 0) > 0 %}
-    <tr>
-      <td class="num">{{ adi.get('ints_forced', 0) }}</td>
-      <td style="padding-left:20px;color:var(--fg-dim);">INTs Forced</td>
-      <td class="num">{{ hdi.get('ints_forced', 0) }}</td>
-    </tr>
-    {% endif %}
-    {% if adi.get('tod_forced', 0) > 0 or hdi.get('tod_forced', 0) > 0 %}
-    <tr>
-      <td class="num">{{ adi.get('tod_forced', 0) }}</td>
-      <td style="padding-left:20px;color:var(--fg-dim);">TOD Forced</td>
-      <td class="num">{{ hdi.get('tod_forced', 0) }}</td>
-    </tr>
-    {% endif %}
-    <tr>
-      <td class="num">{{ adi.get('defensive_stops', 0) }}</td>
-      <td>Defensive Stops</td>
-      <td class="num">{{ hdi.get('defensive_stops', 0) }}</td>
-    </tr>
-    <tr>
-      <td class="num {% if adi.get('stop_rate', 0) >= 70 %}stat-good{% endif %}">{{ '%.1f'|format(adi.get('stop_rate', 0)) }}%</td>
-      <td>Stop Rate</td>
-      <td class="num {% if hdi.get('stop_rate', 0) >= 70 %}stat-good{% endif %}">{{ '%.1f'|format(hdi.get('stop_rate', 0)) }}%</td>
-    </tr>
-  </tbody>
-</table>
+{# ══════════ FIELD ══════════ #}
+{% if tp.full %}
+<div class="gm-panel" id="panel-field" role="tabpanel" aria-labelledby="tab-field" tabindex="0">
+<div class="tp" id="tape">
+  <section aria-label="Scoreboard" class="vb-card vb-card-tight tp-board">
+    <div class="tp-team home"><div><span class="tp-name">{{ game.home_team }}</span><span class="vb-meta">{% if tp.mascots.home %}{{ tp.mascots.home }} · {% endif %}home</span></div><span class="vb-state tp-score" id="tp-hs">0</span></div>
+    <div class="tp-mid"><span class="vb-state" id="tp-clock">Q1</span><span class="tp-dd" id="tp-dd"></span>{% if tp.weather %}<span class="vb-meta">{{ tp.weather }}</span>{% endif %}</div>
+    <div class="tp-team away"><div><span class="tp-name">{{ game.away_team }}</span><span class="vb-meta">{% if tp.mascots.away %}{{ tp.mascots.away }} · {% endif %}away</span></div><span class="vb-state tp-score" id="tp-as">0</span></div>
+  </section>
+  <div class="tp-field">
+    <svg id="tp-svg" viewBox="0 0 120 53.333" role="img" aria-labelledby="tp-svg-label">
+      <title id="tp-svg-label">The field for the selected play</title>
+      {{ field_lines(game.home_team, game.away_team) }}
+      <g id="tp-layer"></g>
+    </svg>
+    <div class="tp-badge tp-flag" id="tp-flag" hidden>Flag on the play</div>
+    <div class="tp-badge tp-scored" id="tp-scored" hidden></div>
+  </div>
+  <noscript><p class="vb-meta">The field view needs JavaScript. Every play is also in the Play by play tab.</p></noscript>
+  <div class="vb-row" style="gap:28px">
+    <section aria-label="This play" class="vb-grow tp-play">
+      <div aria-live="polite" class="vb-stack" style="gap:8px">
+        <p class="vb-label" id="tp-num" style="margin:0"></p>
+        <h3 class="vb-state tp-head" id="tp-head"></h3>
+        <p class="vb-call" id="tp-text"></p>
+        <div class="vb-chips" id="tp-meta"></div>
+        <p class="vb-meta vb-num" id="tp-change"></p>
+      </div>
+      <div class="tp-controls">
+        <button type="button" class="vb-btn vb-btn-sm" id="tp-prev">Previous</button>
+        <button type="button" class="vb-btn vb-btn-sm vb-btn-primary" id="tp-play" style="min-width:132px">Play drive</button>
+        <button type="button" class="vb-btn vb-btn-sm" id="tp-next">Next</button>
+        <div class="tp-speed" role="group" aria-label="Speed">
+          <button type="button" class="vb-btn vb-btn-sm" data-speed="1" aria-pressed="true">1x</button>
+          <button type="button" class="vb-btn vb-btn-sm" data-speed="2" aria-pressed="false">2x</button>
+          <button type="button" class="vb-btn vb-btn-sm" data-speed="4" aria-pressed="false">4x</button>
+        </div>
+      </div>
+      <div class="tp-jump" role="group" aria-label="Jump to the next">
+        <span class="vb-meta">Jump to the next</span>
+        <button type="button" data-jump="score">Score</button>
+        <button type="button" data-jump="kick">Kick pass</button>
+        <button type="button" data-jump="run">Run</button>
+        <button type="button" data-jump="flag">Flag</button>
+      </div>
+    </section>
+    <section class="vb-side" aria-labelledby="tp-drive-h">
+      <div class="tp-drive-head"><h3 id="tp-drive-h">This drive</h3><span class="vb-meta" id="tp-drive-from"></span></div>
+      <ol class="tp-drive" id="tp-drive"></ol>
+    </section>
+  </div>
+  <section aria-labelledby="flow-h" class="vb-card vb-stack">
+    <div class="tp-flow-head"><h3 id="flow-h">Every possession</h3><div class="tp-legend"><span><i class="td"></i>Touchdown</span><span><i class="kick"></i>Kick score</span><span><i></i>No score</span><span><i class="def"></i>Defense scored</span></div></div>
+    {{ possessions(tp, game, true) }}
+    <p class="vb-meta">Final: {{ game.away_team }} {{ sc(game.away_score) }}, {{ game.home_team }} {{ sc(game.home_score) }}. The outlined block is the drive on the field. Pick any block to watch that drive.</p>
+  </section>
+</div>
+<script id="tape-data" type="application/json">{{ {'names': tp.names, 'abbr': tp.abbr, 'plays': tp.plays, 'drives': tp.drives}|tojson }}</script>
+</div>
 {% endif %}
 
-{# ══════════════════════════════════════════════════════════
-   TEAM STATS — Grouped Sections (Away | Stat | Home format)
-   ══════════════════════════════════════════════════════════ #}
-
+{# ══════════ BOX SCORE ══════════ #}
+<div class="gm-panel" id="panel-box" role="tabpanel" aria-labelledby="tab-box" tabindex="0">
+<div class="gm-tools">
+  <button type="button" class="vb-btn vb-btn-sm copy-boxscore-btn" onclick="copyGameBox(this)">Copy box score</button>
+  {% if not oneoff %}<a class="action-link" href="/stats/college/{{ session_id }}/analytics?view=plays&group=raw&week={{ week }}&match={{ game_idx }}">Explore game plays</a> <a href="/stats/college/{{ session_id }}/analytics?view=drives&group=raw&week={{ week }}&match={{ game_idx }}">Drives</a> <a href="/stats/college/{{ session_id }}/analytics">Analytics portal</a>{% endif %}
+</div>
 {# ── Helper macro for a stat comparison row ── #}
 {% macro stat_row(label, key, fmt='d', suffix='', made_key=none) %}
 {% if as_.get(key) is not none or hs.get(key) is not none %}
@@ -456,74 +373,9 @@
 {% macro section_header(title) %}
 <tr style="border-top:2px solid var(--border)"><td colspan="3" style="color:var(--accent);font-weight:bold;font-size:12px;letter-spacing:0;padding-top:8px">{{ title }}</td></tr>
 {% endmacro %}
-
-{% if tactics %}
-{% macro tac_bar(label, n, share) %}
-<div class="tac-bar"><span>{{ label }}</span><span class="tac-track"><span style="width:{{ (share * 100) | round | int }}%"></span></span><span class="tac-n">{{ n }}</span></div>
-{% endmacro %}
-<style>
-.tac-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 32px; }
-.tac-grid h3 { margin: 4px 0 6px; }
-.tac-grid h4 { margin: 18px 0 6px; font-size: 14px; text-transform:none; letter-spacing:0; color: var(--fg-dim); }
-.tac-bar { display: grid; grid-template-columns: 150px 1fr 40px; gap: 10px; align-items: center; font-size: 14px; margin: 4px 0; }
-.tac-track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
-.tac-track span { display: block; height: 100%; background: var(--accent); }
-.tac-n { text-align: right; font-variant-numeric: tabular-nums; color: var(--fg-dim); }
-.tac-who { font-size: 14px; margin: 0 0 8px; }
-.tac-grid table { margin-top: 6px; }
-</style>
-<h2>Game Plans</h2>
-{% if not oneoff %}<p style="font-size:14px">Defensive call log: <a href="/stats/college/{{ session_id }}/game/{{ week }}/{{ game_idx }}/calls?side=away">{{ game.away_team }}</a> &middot; <a href="/stats/college/{{ session_id }}/game/{{ week }}/{{ game_idx }}/calls?side=home">{{ game.home_team }}</a></p>{% endif %}
-<div class="tac-grid">
-{% for t in tactics %}
-<div>
-  <h3>{{ t.team }}</h3>
-
-  {% if t.oc %}
-  <h4>Offense</h4>
-  <p class="tac-who">{% if t.oc.name %}{{ t.oc.name }}, {% endif %}{{ t.oc.signature }}{% if t.oc.featured %}. Featured: {{ t.oc.featured }}{% endif %}</p>
-  {% for label, n, share in t.formations %}{{ tac_bar(label, n, share) }}{% endfor %}
-  {% if t.families %}<div style="height:8px"></div>{% for label, n, share in t.families %}{{ tac_bar(label, n, share) }}{% endfor %}{% endif %}
-  {% if t.off_packages %}<p class="tac-who" style="margin-top:8px">Packages: {% for name, n in t.off_packages %}{{ name }} ({{ n }}){% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-  {% endif %}
-
-  {% if t.dc %}
-  <h4>Defense</h4>
-  <p class="tac-who">{% if t.dc.name %}{{ t.dc.name }}, {% endif %}{{ t.dc.signature }}{% if t.dc.coverage %}, {{ t.dc.coverage | lower }} coverage{% endif %}{% if t.dc.read_focus %}, reading {{ t.dc.read_focus | lower }}{% endif %}</p>
-  <p class="tac-who">{{ t.calls }} calls, {{ t.blitz_calls }} blitzes{% if t.read_total.attempts %}, {{ t.read_total.reads }} of {{ t.read_total.attempts }} plays read{% endif %}</p>
-  {% for label, n, share in t.alignments %}{{ tac_bar(label, n, share) }}{% endfor %}
-  {% if t.def_packages %}<p class="tac-who" style="margin-top:8px">Packages: {% for name, n, elig in t.def_packages %}{{ name }} called {{ n }} of {{ elig }} eligible snaps{% if not loop.last %}; {% endif %}{% endfor %}</p>
-  {% elif t.def_eligible %}<p class="tac-who" style="margin-top:8px">No package called on {{ t.def_eligible }} eligible snaps</p>{% endif %}
-  {% if t.reads %}
-  <table>
-    <thead><tr><th>Read</th><th class="num">Correct</th><th class="num">Tried</th><th class="num">Rate</th></tr></thead>
-    <tbody>{% for label, ok, n in t.reads %}<tr><td>{{ label }}</td><td class="num">{{ ok }}</td><td class="num">{{ n }}</td><td class="num">{{ '%.0f' | format(100 * ok / n) if n else '0' }}%</td></tr>{% endfor %}</tbody>
-  </table>
-  {% endif %}
-  {% endif %}
-
-  {% if t.rush.attempts %}
-  {% set r = t.rush %}
-  <h4>Pass rush</h4>
-  <p class="tac-who">{{ r.attempts }} kick-pass attempts faced, {{ r.pressures }} pressures ({{ '%.0f' | format(100 * r.pressures / r.attempts) }}%), {{ r.hurries }} hurries, {{ r.sacks }} sacks, {{ '%.1f' | format(r.avg_rushers) }} rushers per attempt</p>
-  <table>
-    <thead><tr><th class="num">Rushers</th><th class="num">Att</th><th class="num">Press</th><th class="num">Hurry</th><th class="num">Sack</th><th class="num">Comp</th></tr></thead>
-    <tbody>{% for k, b in r.by_count %}<tr><td class="num">{{ k }}</td><td class="num">{{ b.attempts }}</td><td class="num">{{ b.pressures }}</td><td class="num">{{ b.hurries }}</td><td class="num">{{ b.sacks }}</td><td class="num">{{ b.completions }}</td></tr>{% endfor %}</tbody>
-  </table>
-  {% if r.players %}
-  <table>
-    <thead><tr><th>Rusher</th><th class="num">Snaps</th><th class="num">Hurries</th><th class="num">Sacks</th></tr></thead>
-    <tbody>{% for p in r.players %}<tr><td><span style="color:var(--fg-dim)">{{ p.tag }}</span> <a href="/stats/college/{{ session_id }}/player/{{ t.team }}/{{ p.name }}">{{ p.name }}</a></td><td class="num">{{ p.rush_snaps }}</td><td class="num">{{ p.lead_hurries }}</td><td class="num {% if p.sacks %}stat-good{% endif %}">{{ p.sacks }}</td></tr>{% endfor %}</tbody>
-  </table>
-  {% endif %}
-  {% endif %}
-  {{ call_detail(t.calls_detail) }}
-</div>
-{% endfor %}
-</div>
-{% endif %}
-
-<h2>Team Stats</h2>
+<section aria-labelledby="box-team-h">
+<h2 id="box-team-h">All team stats</h2>
+<div class="gm-scroll">
 <table>
   <thead>
     <tr><th class="num">{{ game.away_team[:20] }}</th><th>Stat</th><th class="num">{{ game.home_team[:20] }}</th></tr>
@@ -811,79 +663,8 @@
 
   </tbody>
 </table>
-
-{# ── Modifier Stack (defensive matchup narrative) ── #}
-{% set mods = fr.get('modifier_stack', {}) %}
-{% if mods %}
-{% for side_key, side_label in [('home_defense', game.home_team), ('away_defense', game.away_team)] %}
-{% set m = mods.get(side_key, {}) %}
-{% if m.get('stack_label') %}
-<div style="margin:8px 0;padding:6px 10px;border:1px solid var(--border);border-radius:4px;font-size:12px;">
-  <strong style="color:var(--accent)">{{ side_label }} DEF:</strong> <span style="color:var(--yellow)">{{ m.stack_label }}</span>
 </div>
-{% endif %}
-{% endfor %}
-{% endif %}
-
-{# ── Play Distribution ── #}
-{% set a_pfb = as_.get('play_family_breakdown', {}) %}
-{% set h_pfb = hs.get('play_family_breakdown', {}) %}
-{% if a_pfb or h_pfb %}
-<h2>Play Distribution</h2>
-<table>
-  <thead>
-    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Play Type</th><th class="num">{{ game.home_team[:20] }}</th></tr>
-  </thead>
-  <tbody>
-    {% set all_families = [] %}
-    {% for k in a_pfb %}{% if k not in all_families %}{% if all_families.append(k) %}{% endif %}{% endif %}{% endfor %}
-    {% for k in h_pfb %}{% if k not in all_families %}{% if all_families.append(k) %}{% endif %}{% endif %}{% endfor %}
-    {% for fam in all_families|sort %}
-    <tr>
-      <td class="num">{{ a_pfb.get(fam, 0) }}</td>
-      <td>{{ fam | replace('_', ' ') | title }}</td>
-      <td class="num">{{ h_pfb.get(fam, 0) }}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
-{# ── Plays Per Quarter ── #}
-{% set a_ppq = as_.get('plays_per_quarter', {}) %}
-{% set h_ppq = hs.get('plays_per_quarter', {}) %}
-{% if a_ppq or h_ppq %}
-<h2>Plays Per Quarter</h2>
-<table>
-  <thead>
-    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Quarter</th><th class="num">{{ game.home_team[:20] }}</th></tr>
-  </thead>
-  <tbody>
-    {% set all_qs = [] %}
-    {% for k in a_ppq %}{% if k not in all_qs %}{% if all_qs.append(k) %}{% endif %}{% endif %}{% endfor %}
-    {% for k in h_ppq %}{% if k not in all_qs %}{% if all_qs.append(k) %}{% endif %}{% endif %}{% endfor %}
-    {% for q in all_qs|sort %}
-    <tr>
-      <td class="num">{{ a_ppq.get(q, 0) }}</td>
-      <td>Q{{ q }}</td>
-      <td class="num">{{ h_ppq.get(q, 0) }}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
-{% include "_game_discipline.html" %}
-
-{% include "_game_seagulls.html" %}
-
-{% include "_game_cross_code.html" %}
-
-{% include "_game_personnel.html" %}
-
-{% set fw_names = {"home": game.home_team, "away": game.away_team} %}
-{% include "_field_width.html" %}
-
+</section>
 {# ══════════════════════════════════════════════════════════
    PLAYER STATS — Offense, Defense, Special Teams
    ══════════════════════════════════════════════════════════ #}
@@ -899,7 +680,7 @@
 {% if off_players.append(p) %}{% endif %}
 {% endfor %}
 {% if off_players %}
-<h2>{{ team_name_display }} — Offense</h2>
+<h2>{{ team_name_display }} offense</h2>
 <div style="overflow-x:auto;">
 <table>
   <thead>
@@ -940,7 +721,7 @@
 {% if kp_throwers.append(p) %}{% endif %}
 {% endfor %}
 {% if kp_throwers %}
-<h3 style="margin-top:12px;">{{ team_name_display }} — Kick-Pass Detail</h3>
+<h3 style="margin-top:12px;">{{ team_name_display }} kick passing</h3>
 <table>
   <thead>
     <tr><th>Name</th><th class="num">ATT</th><th class="num">CMP</th><th class="num">%</th><th class="num">YDS</th><th class="num">TD</th><th class="num">INT</th></tr>
@@ -967,7 +748,7 @@
 {% if kp_receivers.append(p) %}{% endif %}
 {% endfor %}
 {% if kp_receivers %}
-<h3 style="margin-top:12px;">{{ team_name_display }} — Kick-Pass Receiving</h3>
+<h3 style="margin-top:12px;">{{ team_name_display }} receiving</h3>
 <table>
   <thead>
     <tr><th>Name</th><th class="num">REC</th><th class="num">YDS</th><th class="num">AVG</th><th class="num">TD</th></tr>
@@ -992,7 +773,7 @@
 {% if def_players.append(p) %}{% endif %}
 {% endfor %}
 {% if def_players %}
-<h3 style="margin-top:12px;">{{ team_name_display }} — Defense</h3>
+<h3 style="margin-top:12px;">{{ team_name_display }} defense</h3>
 <div style="overflow-x:auto;">
 <table>
   <thead>
@@ -1034,7 +815,7 @@
 {% if st_players.append(p) %}{% endif %}
 {% endfor %}
 {% if st_players %}
-<h3 style="margin-top:12px;">{{ team_name_display }} — Special Teams</h3>
+<h3 style="margin-top:12px;">{{ team_name_display }} special teams</h3>
 <div style="overflow-x:auto;">
 <table>
   <thead>
@@ -1069,45 +850,207 @@
 
 {% endif %}
 {% endfor %}
-
 {# ══════════════════════════════════════════════════════════
-   DRIVE SUMMARY — Unchanged from original
+   GAME CONTEXT — Weather, Styles, Coaching Matchup
    ══════════════════════════════════════════════════════════ #}
-{% set drives = fr.get('drive_summary', []) %}
-{% if drives %}
-<h2>Drive Summary</h2>
+
+{% set weather_label = fr.get('weather_label', '') %}
+{% set weather_desc = fr.get('weather_description', '') %}
+{% set h_off = fr.get('home_style', '') %}
+{% set a_off = fr.get('away_style', '') %}
+{% set h_def = fr.get('home_defense_style', '') %}
+{% set a_def = fr.get('away_defense_style', '') %}
+{% set h_st = fr.get('home_st_scheme', '') %}
+{% set a_st = fr.get('away_st_scheme', '') %}
+{% set h_coach = fr.get('home_coaching_snapshot', {}) %}
+{% set a_coach = fr.get('away_coaching_snapshot', {}) %}
+
+{% if weather_label or h_off or a_off or h_coach or a_coach %}
+<h2>Game context</h2>
+
+{% if weather_label and weather_label|lower not in ('clear', 'none', '') %}
+<div style="margin-bottom:10px;">
+  <span style="color:var(--cyan);">Weather:</span>
+  <span style="color:var(--fg-bright);">{{ weather_label }}</span>
+  {% if weather_desc and weather_desc|lower not in ('clear', '') %}<span style="color:var(--fg-dim);"> · {{ weather_desc }}</span>{% endif %}
+</div>
+{% endif %}
+
+{% if a_off or h_off or a_def or h_def %}
 <table>
   <thead>
-    <tr>
-      <th class="num">#</th><th class="num">Qtr</th><th>Team</th>
-      <th class="num">Start</th><th class="num">Plays</th><th class="num">Yards</th>
-      <th>Result</th>
-    </tr>
+    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Scheme</th><th class="num">{{ game.home_team[:20] }}</th></tr>
   </thead>
   <tbody>
-  {% for d in drives %}
-  {% set is_score = d.result in ('touchdown', 'successful_kick', 'punt_return_td', 'int_return_td', 'missed_dk_return_td', 'safety') if d.result else false %}
-  <tr>
-    <td class="num rank">{{ loop.index }}</td>
-    <td class="num">Q{{ d.quarter }}</td>
-    <td>{% if d.team == 'home' %}{{ game.home_team[:20] }}{% else %}{{ game.away_team[:20] }}{% endif %}</td>
-    <td class="num">{{ d.start_yard_line }}</td>
-    <td class="num">{{ d.plays }}</td>
-    <td class="num {% if d.yards >= 40 %}stat-good{% endif %}">{{ d.yards }}</td>
-    <td>
-      <span class="{% if is_score %}stat-elite{% elif d.result == 'punt' %}{% else %}stat-bad{% endif %}">
-        {{ d.result | replace('_', ' ') | title if d.result else '—' }}
-      </span>
-      {% if d.get('bonus_drive') %}<span class="tag" style="border-color:var(--cyan);color:var(--cyan)">BONUS</span>{% endif %}
-      {% if d.get('delta_drive') %}<span class="tag" style="border-color:var(--yellow);color:var(--yellow)">DELTA</span>{% endif %}
-      {% if d.get('delta_cost') %}<span style="font-size:12px;color:var(--fg-dim)"> ({{ "%+d"|format(d.delta_cost) }}yd)</span>{% endif %}
-    </td>
-  </tr>
-  {% endfor %}
+    {% if a_off or h_off %}
+    <tr>
+      <td class="num"><span class="tag" style="border-color:var(--accent);color:var(--accent);">{{ a_off | replace('_', ' ') | title if a_off else '—' }}</span></td>
+      <td>Offense</td>
+      <td class="num"><span class="tag" style="border-color:var(--accent);color:var(--accent);">{{ h_off | replace('_', ' ') | title if h_off else '—' }}</span></td>
+    </tr>
+    {% endif %}
+    {% if a_def or h_def %}
+    <tr>
+      <td class="num"><span class="tag" style="border-color:var(--blue);color:var(--blue);">{{ a_def | replace('_', ' ') | title if a_def else '—' }}</span></td>
+      <td>Defense</td>
+      <td class="num"><span class="tag" style="border-color:var(--blue);color:var(--blue);">{{ h_def | replace('_', ' ') | title if h_def else '—' }}</span></td>
+    </tr>
+    {% endif %}
+    {% if a_st or h_st %}
+    <tr>
+      <td class="num"><span class="tag">{{ a_st | replace('_', ' ') | title if a_st else '—' }}</span></td>
+      <td>Special Teams</td>
+      <td class="num"><span class="tag">{{ h_st | replace('_', ' ') | title if h_st else '—' }}</span></td>
+    </tr>
+    {% endif %}
   </tbody>
 </table>
 {% endif %}
 
+{% if a_coach or h_coach %}
+<table>
+  <thead>
+    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Coaching Staff</th><th class="num">{{ game.home_team[:20] }}</th></tr>
+  </thead>
+  <tbody>
+    {% for role_key, role_label in [('head_coach', 'Head Coach'), ('oc', 'Off. Coordinator'), ('dc', 'Def. Coordinator'), ('stc', 'ST Coordinator')] %}
+    {% set ac = a_coach.get(role_key, {}) %}
+    {% set hc = h_coach.get(role_key, {}) %}
+    {% if ac or hc %}
+    <tr>
+      <td class="num" style="white-space:normal;">
+        {% if ac %}
+          {{ ac.get('name', '—') }}
+          {% if ac.get('classification') %}<span class="tag" style="border-color:var(--fg-dim);color:var(--fg-dim);margin-left:4px;">{{ ac.classification }}</span>{% endif %}
+          {% if ac.get('composure') %}<span style="color:var(--fg-dim);font-size:12px;"> {{ ac.composure }}</span>{% endif %}
+        {% else %}&mdash;{% endif %}
+      </td>
+      <td>{{ role_label }}</td>
+      <td class="num" style="white-space:normal;">
+        {% if hc %}
+          {{ hc.get('name', '—') }}
+          {% if hc.get('classification') %}<span class="tag" style="border-color:var(--fg-dim);color:var(--fg-dim);margin-left:4px;">{{ hc.classification }}</span>{% endif %}
+          {% if hc.get('composure') %}<span style="color:var(--fg-dim);font-size:12px;"> {{ hc.composure }}</span>{% endif %}
+        {% else %}&mdash;{% endif %}
+      </td>
+    </tr>
+    {% endif %}
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% endif %}
+{% if tactics %}
+{% macro tac_bar(label, n, share) %}
+<div class="tac-bar"><span>{{ label }}</span><span class="tac-track"><span style="width:{{ (share * 100) | round | int }}%"></span></span><span class="tac-n">{{ n }}</span></div>
+{% endmacro %}
+<style>
+.tac-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 32px; }
+.tac-grid h3 { margin: 4px 0 6px; }
+.tac-grid h4 { margin: 18px 0 6px; font-size: 14px; text-transform:none; letter-spacing:0; color: var(--fg-dim); }
+.tac-bar { display: grid; grid-template-columns: 150px 1fr 40px; gap: 10px; align-items: center; font-size: 14px; margin: 4px 0; }
+.tac-track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.tac-track span { display: block; height: 100%; background: var(--accent); }
+.tac-n { text-align: right; font-variant-numeric: tabular-nums; color: var(--fg-dim); }
+.tac-who { font-size: 14px; margin: 0 0 8px; }
+.tac-grid table { margin-top: 6px; }
+</style>
+<h2>Game plans</h2>
+{% if not oneoff %}<p style="font-size:14px">Defensive call log: <a href="/stats/college/{{ session_id }}/game/{{ week }}/{{ game_idx }}/calls?side=away">{{ game.away_team }}</a> &middot; <a href="/stats/college/{{ session_id }}/game/{{ week }}/{{ game_idx }}/calls?side=home">{{ game.home_team }}</a></p>{% endif %}
+<div class="tac-grid">
+{% for t in tactics %}
+<div>
+  <h3>{{ t.team }}</h3>
+
+  {% if t.oc %}
+  <h4>Offense</h4>
+  <p class="tac-who">{% if t.oc.name %}{{ t.oc.name }}, {% endif %}{{ t.oc.signature }}{% if t.oc.featured %}. Featured: {{ t.oc.featured }}{% endif %}</p>
+  {% for label, n, share in t.formations %}{{ tac_bar(label, n, share) }}{% endfor %}
+  {% if t.families %}<div style="height:8px"></div>{% for label, n, share in t.families %}{{ tac_bar(label, n, share) }}{% endfor %}{% endif %}
+  {% if t.off_packages %}<p class="tac-who" style="margin-top:8px">Packages: {% for name, n in t.off_packages %}{{ name }} ({{ n }}){% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  {% endif %}
+
+  {% if t.dc %}
+  <h4>Defense</h4>
+  <p class="tac-who">{% if t.dc.name %}{{ t.dc.name }}, {% endif %}{{ t.dc.signature }}{% if t.dc.coverage %}, {{ t.dc.coverage | lower }} coverage{% endif %}{% if t.dc.read_focus %}, reading {{ t.dc.read_focus | lower }}{% endif %}</p>
+  <p class="tac-who">{{ t.calls }} calls, {{ t.blitz_calls }} blitzes{% if t.read_total.attempts %}, {{ t.read_total.reads }} of {{ t.read_total.attempts }} plays read{% endif %}</p>
+  {% for label, n, share in t.alignments %}{{ tac_bar(label, n, share) }}{% endfor %}
+  {% if t.def_packages %}<p class="tac-who" style="margin-top:8px">Packages: {% for name, n, elig in t.def_packages %}{{ name }} called {{ n }} of {{ elig }} eligible snaps{% if not loop.last %}; {% endif %}{% endfor %}</p>
+  {% elif t.def_eligible %}<p class="tac-who" style="margin-top:8px">No package called on {{ t.def_eligible }} eligible snaps</p>{% endif %}
+  {% if t.reads %}
+  <table>
+    <thead><tr><th>Read</th><th class="num">Correct</th><th class="num">Tried</th><th class="num">Rate</th></tr></thead>
+    <tbody>{% for label, ok, n in t.reads %}<tr><td>{{ label }}</td><td class="num">{{ ok }}</td><td class="num">{{ n }}</td><td class="num">{{ '%.0f' | format(100 * ok / n) if n else '0' }}%</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  {% endif %}
+
+  {% if t.rush.attempts %}
+  {% set r = t.rush %}
+  <h4>Pass rush</h4>
+  <p class="tac-who">{{ r.attempts }} kick-pass attempts faced, {{ r.pressures }} pressures ({{ '%.0f' | format(100 * r.pressures / r.attempts) }}%), {{ r.hurries }} hurries, {{ r.sacks }} sacks, {{ '%.1f' | format(r.avg_rushers) }} rushers per attempt</p>
+  <table>
+    <thead><tr><th class="num">Rushers</th><th class="num">Att</th><th class="num">Press</th><th class="num">Hurry</th><th class="num">Sack</th><th class="num">Comp</th></tr></thead>
+    <tbody>{% for k, b in r.by_count %}<tr><td class="num">{{ k }}</td><td class="num">{{ b.attempts }}</td><td class="num">{{ b.pressures }}</td><td class="num">{{ b.hurries }}</td><td class="num">{{ b.sacks }}</td><td class="num">{{ b.completions }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% if r.players %}
+  <table>
+    <thead><tr><th>Rusher</th><th class="num">Snaps</th><th class="num">Hurries</th><th class="num">Sacks</th></tr></thead>
+    <tbody>{% for p in r.players %}<tr><td><span style="color:var(--fg-dim)">{{ p.tag }}</span> <a href="/stats/college/{{ session_id }}/player/{{ t.team }}/{{ p.name }}">{{ p.name }}</a></td><td class="num">{{ p.rush_snaps }}</td><td class="num">{{ p.lead_hurries }}</td><td class="num {% if p.sacks %}stat-good{% endif %}">{{ p.sacks }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  {% endif %}
+  {{ call_detail(t.calls_detail) }}
+</div>
+{% endfor %}
+</div>
+{% endif %}
+{% include "_game_discipline.html" %}
+
+{% include "_game_seagulls.html" %}
+
+{% include "_game_cross_code.html" %}
+
+{% include "_game_personnel.html" %}
+{# ── Modifier Stack (defensive matchup narrative) ── #}
+{% set mods = fr.get('modifier_stack', {}) %}
+{% if mods %}
+{% for side_key, side_label in [('home_defense', game.home_team), ('away_defense', game.away_team)] %}
+{% set m = mods.get(side_key, {}) %}
+{% if m.get('stack_label') %}
+<div style="margin:8px 0;padding:6px 10px;border:1px solid var(--border);border-radius:4px;font-size:12px;">
+  <strong style="color:var(--accent)">{{ side_label }} DEF:</strong> <span style="color:var(--yellow)">{{ m.stack_label }}</span>
+</div>
+{% endif %}
+{% endfor %}
+{% endif %}
+{# ── Officials ── #}
+{% set ref = fr.get('referee', {}) if fr else {} %}
+{% if ref and ref.get('name') %}
+<div style="margin:16px 0 8px;font-size:12px;color:var(--fg-dim)">
+  <strong>Officials:</strong>
+  {% for rname in ref.name.split(', ') %}
+  {% if not loop.first %}&middot;{% endif %}
+  <a href="/stats/college/{{ session_id }}/referee/{{ rname }}">{{ rname }}</a>
+  {% endfor %}
+  {% set bc_log = ref.get('blown_call_log', []) %}
+  {% if ref.get('infractions') is not none %}
+  &middot; {{ ref.get('flags_thrown', 0) }} flag{{ 's' if ref.get('flags_thrown', 0) != 1 }}
+  &middot; {{ ref.get('no_calls', 0) }} let go
+  {% if ref.get('missed_calls', 0) %}&middot; <span style="color:var(--red)">{{ ref.missed_calls }} missed call{{ 's' if ref.missed_calls != 1 }}</span>{% endif %}
+  {% if ref.get('phantom_flags', 0) %}&middot; <span style="color:var(--red)">{{ ref.phantom_flags }} bad flag{{ 's' if ref.phantom_flags != 1 }}</span>{% endif %}
+  {% elif bc_log %}
+  &middot; <span style="color:var(--red)">{{ bc_log|length }} questionable call{{ 's' if bc_log|length != 1 }}</span>
+  {% endif %}
+  {% if ref.get('challenged_calls', 0) %}
+  &middot; {{ ref.challenged_calls }} challenge{{ 's' if ref.challenged_calls != 1 }} ({{ ref.get('overturned_calls', 0) }} overturned)
+  {% endif %}
+</div>
+{% endif %}
+</div>
+{# ══════════ PLAY BY PLAY ══════════ #}
+<div class="gm-panel" id="panel-plays" role="tabpanel" aria-labelledby="tab-plays" tabindex="0">
 {# ══════════════════════════════════════════════════════════
    PLAY-BY-PLAY — Unchanged from original
    ══════════════════════════════════════════════════════════ #}
@@ -1187,14 +1130,13 @@
 </table>
 <p class="hint">Between series, the coach who is not calling the offense suggests the play family that has gained the most so far. A taken suggestion is the first call of the next drive.</p>
 {% endif %}
-
 {% set pbp = fr.get('play_by_play', []) %}
 {% if fr.get('trimmed') %}
-<h2>Play-by-Play</h2>
+<h2>Play by play</h2>
 <p class="hint">Full play by play is kept for your teams' games. To keep it for every game, turn on Keep play by play for every game on the season page.</p>
 {% endif %}
 {% if pbp and not fr.get('trimmed') %}
-<h2>Play-by-Play ({{ pbp|length }} plays)</h2>
+<h2>Play by play ({{ pbp|length }} plays)</h2>
 
 {# Quarter filter tabs #}
 {% set quarters = [] %}
@@ -1226,7 +1168,7 @@
   <tr id="play-snap-{{ loop.index }}" class="pbp-row{% if is_score %} game-event-score{% elif is_turnover %} game-event-turnover{% elif is_penalty %} game-event-penalty{% endif %}" data-q="{{ p.quarter }}">
     <td class="num">{{ p.quarter }}</td>
     <td class="num" style="font-variant-numeric:tabular-nums">{{ '%d:%02d'|format(p.time_remaining // 60, p.time_remaining % 60) if p.time_remaining is defined and p.time_remaining is not none else '—' }}</td>
-    <td>{% if p.possession == 'home' %}{{ game.home_team }}{% else %}{{ game.away_team }}{% endif %}</td>
+    <td>{% if (p.get('snap_possession') or p.possession) == 'home' %}{{ game.home_team }}{% else %}{{ game.away_team }}{% endif %}</td>
     <td class="num">{% if p.field_position is defined %}{% set fp = p.field_position|round(0)|int %}{% if fp < 50 %}OWN {{ fp }}{% elif fp == 50 %}50{% else %}OPP {{ 100 - fp }}{% endif %}{% else %}&mdash;{% endif %}</td>
     <td>{% if p.down and p.yards_to_go %}{{ p.down }}&amp;{{ p.yards_to_go|round(0)|int }}{% else %}&mdash;{% endif %}</td>
     <td>
@@ -1255,39 +1197,390 @@
   </tbody>
 </table>
 {% endif %}
+</div>
+{# ══════════ CHARTS ══════════ #}
+<div class="gm-panel" id="panel-charts" role="tabpanel" aria-labelledby="tab-charts" tabindex="0">
+{% if tp.drives %}
+<section aria-labelledby="charts-flow-h" class="vb-stack">
+<div class="tp-flow-head"><h2 id="charts-flow-h">Every possession</h2><div class="tp-legend"><span><i class="td"></i>Touchdown</span><span><i class="kick"></i>Kick score</span><span><i></i>No score</span><span><i class="def"></i>Defense scored</span></div></div>
+{{ possessions(tp, game, false) }}
+</section>
+{% endif %}
+{# ══════════════════════════════════════════════════════════
+   VIPERBALL METRICS — Top-Line Ratings
+   ══════════════════════════════════════════════════════════ #}
 
-{# ── Officials ── #}
-{% set ref = fr.get('referee', {}) if fr else {} %}
-{% if ref and ref.get('name') %}
-<div style="margin:16px 0 8px;font-size:12px;color:var(--fg-dim)">
-  <strong>Officials:</strong>
-  {% for rname in ref.name.split(', ') %}
-  {% if not loop.first %}&middot;{% endif %}
-  <a href="/stats/college/{{ session_id }}/referee/{{ rname }}">{{ rname }}</a>
+{% if hm or am %}
+{# Build dynamic benchmark tips and thresholds from season data #}
+{% set bm = benchmarks if benchmarks is defined else {} %}
+<h2>Game ratings</h2>
+<div class="grid-4" style="margin-bottom:16px;">
+  {% for label, key, src, fmt, desc in [
+    ('Team Rating', 'team_rating', 'vm', '%.1f', 'Overall team grade 0-100.'),
+    ('PPD', 'ppd', 'vm', '%.2f', 'Points Per Drive. Avg points scored each possession.'),
+    ('EPA', 'epa', 'ts', '%.1f', 'Modeled field-position EPA from the existing 6-down lookup, not a reconstruction of final-score points. Return TDs, bonus possessions, Delta restarts and bells are not fully reconciled in this model.'),
+    ('Explosive Plays', 'explosive_plays', 'vm', '%d', 'Plays gaining 20+ yards.'),
+  ] %}
+  {% set b = bm.get(key) if bm else none %}
+  {% set elite_thresh = b.p90 if b else 0 %}
+  {% set good_thresh = b.p75 if b else 0 %}
+  {% set tip = desc ~ (' League median: ' ~ b.med ~ ', top 25%: ' ~ b.p75 ~ ', top 10%: ' ~ b.p90 if b else '') %}
+  <div class="metric">
+    <div class="label stat-tip" data-tip="{{ tip }}">{{ label }}</div>
+    <div class="value" style="font-size:17px;">
+      {% if src == 'ts' %}
+        {% set av = as_.get(key) %}
+        {% set hv = hs.get(key) %}
+      {% else %}
+        {% set av = am.get(key) %}
+        {% set hv = hm.get(key) %}
+      {% endif %}
+      <span class="{% if av is not none and av >= elite_thresh %}stat-elite{% elif av is not none and av >= good_thresh %}stat-good{% elif av is not none and key == 'epa' and b and av < b.p25 %}stat-bad{% endif %}">{{ fmt|format(av) if av is not none else '—' }}</span>
+      <span style="color:var(--fg-dim)">&nbsp;/&nbsp;</span>
+      <span class="{% if hv is not none and hv >= elite_thresh %}stat-elite{% elif hv is not none and hv >= good_thresh %}stat-good{% elif hv is not none and key == 'epa' and b and hv < b.p25 %}stat-bad{% endif %}">{{ fmt|format(hv) if hv is not none else '—' }}</span>
+    </div>
+  </div>
   {% endfor %}
-  {% set bc_log = ref.get('blown_call_log', []) %}
-  {% if ref.get('infractions') is not none %}
-  &middot; {{ ref.get('flags_thrown', 0) }} flag{{ 's' if ref.get('flags_thrown', 0) != 1 }}
-  &middot; {{ ref.get('no_calls', 0) }} let go
-  {% if ref.get('missed_calls', 0) %}&middot; <span style="color:var(--red)">{{ ref.missed_calls }} missed call{{ 's' if ref.missed_calls != 1 }}</span>{% endif %}
-  {% if ref.get('phantom_flags', 0) %}&middot; <span style="color:var(--red)">{{ ref.phantom_flags }} bad flag{{ 's' if ref.phantom_flags != 1 }}</span>{% endif %}
-  {% elif bc_log %}
-  &middot; <span style="color:var(--red)">{{ bc_log|length }} questionable call{{ 's' if bc_log|length != 1 }}</span>
-  {% endif %}
-  {% if ref.get('challenged_calls', 0) %}
-  &middot; {{ ref.challenged_calls }} challenge{{ 's' if ref.challenged_calls != 1 }} ({{ ref.get('overturned_calls', 0) }} overturned)
-  {% endif %}
+</div>
+
+<div class="grid-4" style="margin-bottom:16px;">
+  {% for label, key, fmt, suffix, desc in [
+    ('Conversion %', 'conversion_pct', '%.1f', '%', 'Rate of converting on 4th-6th down attempts.'),
+    ('Lateral %', 'lateral_pct', '%.1f', '%', 'Successful lateral completion rate. Failed laterals = turnovers.'),
+    ('TO Margin', 'to_margin', '%+d', '', 'Turnover margin. Positive = more takeaways than giveaways.'),
+    ('Avg Start', 'avg_start', '%.1f', '', 'Average starting field position (yard line). Higher = better.'),
+  ] %}
+  <div class="metric">
+    <div class="label stat-tip" data-tip="{{ desc }}">{{ label }}</div>
+    <div class="value" style="font-size:17px;">
+      {% set av = am.get(key) %}
+      {% set hv = hm.get(key) %}
+      <span class="{% if av is not none and key == 'to_margin' and av > 0 %}stat-good{% elif av is not none and key == 'to_margin' and av < 0 %}stat-bad{% endif %}">{{ (fmt|format(av) ~ suffix) if av is not none else '—' }}</span>
+      <span style="color:var(--fg-dim)">&nbsp;/&nbsp;</span>
+      <span class="{% if hv is not none and key == 'to_margin' and hv > 0 %}stat-good{% elif hv is not none and key == 'to_margin' and hv < 0 %}stat-bad{% endif %}">{{ (fmt|format(hv) ~ suffix) if hv is not none else '—' }}</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{# ══════════════════════════════════════════════════════════
+   DESERVE TO WIN (DTW) — Delta-Adjusted Performance Quality
+   ══════════════════════════════════════════════════════════ #}
+
+{% if game.home_dtw is defined and game.home_dtw is not none %}
+{% set hdtw = game.home_dtw %}
+{% set adtw = game.away_dtw %}
+{% set dtw = game.get('dtw_result', {}) if game.get is defined else {} %}
+{% set dye = dtw.get('dye_breakdown', {}) if dtw else {} %}
+{% set hdye = dye.get('home', {}) %}
+{% set adye = dye.get('away', {}) %}
+<h2>Deserve to win</h2>
+<p style="color:var(--fg-dim);font-size:12px;margin-bottom:12px;">
+  Weighted model of performance, including Delta penalty-kill and power-play outcomes. This is a descriptive adjusted edge, not a calibrated win probability or proof that the result was undeserved.
+</p>
+
+{# DTW Headline bar #}
+<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:16px;margin-bottom:16px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;">
+    <div style="text-align:center;flex:1;">
+      <div style="font-size:12px;color:var(--fg-dim);">{{ game.away_team }}</div>
+      <div style="font-size:28px;font-weight:bold;{% if adtw > hdtw %}color:var(--green){% elif adtw < hdtw %}color:var(--fg-dim){% endif %}">{{ '%.1f'|format(adtw * 100) }}%</div>
+    </div>
+    <div style="text-align:center;flex:0 0 auto;">
+      <div style="font-size:12px;color:var(--fg-dim);">DTW</div>
+      {% if dtw.get('upset') and ((hdtw > 0.55) or (adtw > 0.55)) %}
+      <div style="font-size:12px;color:var(--yellow);font-weight:bold;">DTW UPSET</div>
+      {% elif dtw.get('deserved_winner') == 'toss-up' or (hdtw >= 0.45 and hdtw <= 0.55) %}
+      <div style="font-size:12px;color:var(--fg-dim);">TOO CLOSE</div>
+      {% endif %}
+    </div>
+    <div style="text-align:center;flex:1;">
+      <div style="font-size:12px;color:var(--fg-dim);">{{ game.home_team }}</div>
+      <div style="font-size:28px;font-weight:bold;{% if hdtw > adtw %}color:var(--green){% elif hdtw < adtw %}color:var(--fg-dim){% endif %}">{{ '%.1f'|format(hdtw * 100) }}%</div>
+    </div>
+  </div>
+
+  {# DTW bar visualization #}
+  <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:12px;">
+    <div style="width:{{ '%.1f'|format(adtw * 100) }}%;background:var(--blue);"></div>
+    <div style="width:{{ '%.1f'|format(hdtw * 100) }}%;background:var(--cyan);"></div>
+  </div>
+</div>
+
+{# Model components are signed contributions to the actual composite
+   (home minus away); not independent probability percentage points. #}
+{% set parts = dtw.get('component_edges', {}) if dtw else {} %}
+{% if parts %}
+<div style="margin-bottom:16px;padding:12px;border:1px solid var(--border);border-radius:6px;">
+  <div style="font-weight:600;margin-bottom:6px;">DTW model components, home minus away</div>
+  <p style="color:var(--fg-dim);font-size:12px;margin:0 0 10px;">
+    Signed weighted edges before conversion to a 0 to 100 scale. Positive favors {{ game.home_team }}; negative favors {{ game.away_team }}. A direct turnover-margin adjustment is not part of the model.
+  </p>
+  <div class="grid-4">
+    {% for label, key in [('Raw performance', 'raw_performance'), ('Delta context', 'delta_context'), ('Bonus-possession conversion', 'turnover_bonus_conversion'), ('Final adjusted edge', 'final_edge')] %}
+    <div class="metric">
+      <div class="label">{{ label }}</div>
+      <div class="value">{{ '%+.3f'|format(parts.get(key, 0)) }}</div>
+    </div>
+    {% endfor %}
+  </div>
 </div>
 {% endif %}
 
+{# DYE Breakdown — Penalty Kill / Power Play #}
+{% if hdye or adye %}
+<div class="grid-4" style="margin-bottom:16px;">
+  {% for label, key, desc, fmt, invert in [
+    ('PK Efficiency', 'pk_efficiency', 'Performance when delta-penalized for leading. >1.0 = elite under pressure.', '%.2f', false),
+    ('PK Score Rate', 'pk_score_rate', 'Scoring % on penalty-kill drives (leading, worse field position).', '%.1f%%', false),
+    ('PP Score Rate', 'pp_score_rate', 'Incidence of a TD or successful kick on power-play drives; different score types have different point value.', '%.1f%%', false),
+    ('Mess Rate', 'mess_rate', 'Gap between PP and PK scoring. Lower = more consistent across delta contexts.', '%.1f', true),
+  ] %}
+  <div class="metric">
+    <div class="label stat-tip" data-tip="{{ desc }}">{{ label }}</div>
+    <div class="value">
+      <span style="margin-right:8px;{% if not invert %}{% if (adye.get(key, 0)|float) > (hdye.get(key, 0)|float) %}color:var(--green){% endif %}{% else %}{% if (adye.get(key, 0)|float) < (hdye.get(key, 0)|float) %}color:var(--green){% endif %}{% endif %}">{{ fmt|format(adye.get(key, 0)) }}</span>
+      <span style="{% if not invert %}{% if (hdye.get(key, 0)|float) > (adye.get(key, 0)|float) %}color:var(--green){% endif %}{% else %}{% if (hdye.get(key, 0)|float) < (adye.get(key, 0)|float) %}color:var(--green){% endif %}{% endif %}">{{ fmt|format(hdye.get(key, 0)) }}</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<p style="font-size:12px;color:var(--fg-dim);margin-bottom:12px;">
+  EPA scope: the existing play model compares field position and down using a fixed lookup table. It contains some scoring-play adjustments but does not fully account for defensive or return touchdowns, every bell or pindown, bonus-possession value, or Delta restart effects. Negative EPA can coexist with a win driven by those channels. The points/drive and scoring totals above use the actual game scoreboard instead.
+</p>
+
+{# Quarter Scoring — Tennis Set Analysis #}
+{% set hqs = hm.get('quarter_scoring', {}) %}
+{% set aqs = am.get('quarter_scoring', {}) %}
+{% if hqs.get('quarters') or aqs.get('quarters') %}
+<div style="margin-bottom:16px;">
+  <div class="grid-4">
+    {% for q in [1, 2, 3, 4] %}
+    {% set hq = (hqs.get('quarters', {}).get(q, {}) ) %}
+    {% set aq = (aqs.get('quarters', {}).get(q, {}) ) %}
+    <div class="metric">
+      <div class="label">Q{{ q }}</div>
+      <div class="value">
+        <span style="margin-right:8px;{% if (aq.get('diff', 0)|float) > 0 %}color:var(--green){% elif (aq.get('diff', 0)|float) < 0 %}color:var(--red){% endif %}">{{ '%.1f'|format(aq.get('team_pts', 0)) }}</span>
+        <span style="{% if (hq.get('diff', 0)|float) > 0 %}color:var(--green){% elif (hq.get('diff', 0)|float) < 0 %}color:var(--red){% endif %}">{{ '%.1f'|format(hq.get('team_pts', 0)) }}</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--fg-dim);margin-top:4px;">
+    <span>{{ game.away_team }}: {{ aqs.get('quarters_won', 0) }}/4 Qs won</span>
+    <span>{{ game.home_team }}: {{ hqs.get('quarters_won', 0) }}/4 Qs won</span>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{# ══════════════════════════════════════════════════════════
+   SCORING PROFILE
+   ══════════════════════════════════════════════════════════ #}
+
+{% set asp = am.get('scoring_profile', {}) %}
+{% set hsp = hm.get('scoring_profile', {}) %}
+{% if asp or hsp %}
+<h2>Scoring profile</h2>
+<table>
+  <thead>
+    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Scoring Method</th><th class="num">{{ game.home_team[:20] }}</th></tr>
+  </thead>
+  <tbody>
+    {% set rk_labels = {'int_return_td': 'Interception return TDs', 'kick_return_td': 'Kick return TDs', 'punt_return_td': 'Punt return TDs', 'missed_dk_return_td': 'Missed kick return TDs', 'blocked_kick': 'Blocked kick return TDs', 'defensive_td': 'Fumble return TDs'} %}
+    {% set split_returns = asp.get('return_kinds') is not none and hsp.get('return_kinds') is not none %}
+    {% macro sp_cell(sp, n, pts) %}<td class="num">{{ n }}{% if n %} <span style="color:var(--fg-dim);font-size:12px;">· {{ pts|stat(1) }} pts ({{ '%.0f'|format(pts / sp.total_pts * 100 if sp.get('total_pts') else 0) }}%)</span>{% endif %}</td>{% endmacro %}
+    {% for label, count_key, pts_key in [
+      ('Rush TDs', 'rush_tds', 'rush_td_pts'),
+      ('Lateral TDs', 'lateral_tds', 'lateral_td_pts'),
+      ('Kick-Pass TDs', 'kp_tds', 'kp_td_pts'),
+      ('Drop Kicks', 'dk_made', 'dk_pts'),
+      ('Place Kicks', 'pk_made', 'pk_pts'),
+      ('Return TDs', 'return_tds', 'return_td_pts'),
+      ('Safeties', 'safeties', 'safety_pts'),
+      ('Pindowns', 'pindowns', 'pindown_pts'),
+      ('Bells', 'bells', 'bell_pts'),
+      ('Other / unclassified', 'other_scores', 'other_pts'),
+    ] %}
+    {% if count_key == 'return_tds' and split_returns %}
+      {% for kind, kind_label in rk_labels.items() %}
+      {% set an = asp.return_kinds.get(kind, 0) %}{% set hn = hsp.return_kinds.get(kind, 0) %}
+      {% if an or hn %}
+      <tr>{{ sp_cell(asp, an, an * 9) }}<td>{{ kind_label }}</td>{{ sp_cell(hsp, hn, hn * 9) }}</tr>
+      {% endif %}
+      {% endfor %}
+    {% elif asp.get(count_key, 0) > 0 or hsp.get(count_key, 0) > 0 %}
+    <tr>{{ sp_cell(asp, asp.get(count_key, 0), asp.get(pts_key, 0)) }}<td>{{ label }}</td>{{ sp_cell(hsp, hsp.get(count_key, 0), hsp.get(pts_key, 0)) }}</tr>
+    {% endif %}
+    {% endfor %}
+  </tbody>
+</table>
+{% if asp.get('bonus_scores', 0) or hsp.get('bonus_scores', 0) %}
+<p class="hint">Bonus possessions converted (already included above): {{ game.away_team }} {{ asp.get('bonus_scores', 0) }}, {{ game.home_team }} {{ hsp.get('bonus_scores', 0) }}.</p>
+{% endif %}
+{% if asp.get('score_consistent') == false or hsp.get('score_consistent') == false %}
+<p class="hint">Score audit warning: the finalized play log does not fully reconcile with the official final score. Check the game event ledger.</p>
+{% endif %}
+{% endif %}
+{# ══════════════════════════════════════════════════════════
+   DEFENSIVE IMPACT
+   ══════════════════════════════════════════════════════════ #}
+
+{% set adi = am.get('defensive_impact', {}) %}
+{% set hdi = hm.get('defensive_impact', {}) %}
+{% if adi or hdi %}
+<h2>Defensive impact</h2>
+<table>
+  <thead>
+    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Stat</th><th class="num">{{ game.home_team[:20] }}</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="num {% if adi.get('bonus_possessions', 0) >= 3 %}stat-elite{% elif adi.get('bonus_possessions', 0) >= 1 %}stat-good{% endif %}">{{ adi.get('bonus_possessions', 0) }}</td>
+      <td>Bonus Possessions Earned</td>
+      <td class="num {% if hdi.get('bonus_possessions', 0) >= 3 %}stat-elite{% elif hdi.get('bonus_possessions', 0) >= 1 %}stat-good{% endif %}">{{ hdi.get('bonus_possessions', 0) }}</td>
+    </tr>
+    {% if adi.get('bonus_possessions', 0) > 0 or hdi.get('bonus_possessions', 0) > 0 %}
+    <tr>
+      <td class="num">{{ '%.1f'|format(adi.get('bonus_conv_rate', 0)) }}%</td>
+      <td>Bonus Conversion Rate</td>
+      <td class="num">{{ '%.1f'|format(hdi.get('bonus_conv_rate', 0)) }}%</td>
+    </tr>
+    {% endif %}
+    <tr>
+      <td class="num {% if adi.get('turnovers_forced', 0) >= 3 %}stat-elite{% elif adi.get('turnovers_forced', 0) >= 2 %}stat-good{% endif %}">{{ adi.get('turnovers_forced', 0) }}</td>
+      <td>Turnovers Forced</td>
+      <td class="num {% if hdi.get('turnovers_forced', 0) >= 3 %}stat-elite{% elif hdi.get('turnovers_forced', 0) >= 2 %}stat-good{% endif %}">{{ hdi.get('turnovers_forced', 0) }}</td>
+    </tr>
+    {% if adi.get('fumbles_forced', 0) > 0 or hdi.get('fumbles_forced', 0) > 0 %}
+    <tr>
+      <td class="num">{{ adi.get('fumbles_forced', 0) }}</td>
+      <td style="padding-left:20px;color:var(--fg-dim);">Fumbles Forced</td>
+      <td class="num">{{ hdi.get('fumbles_forced', 0) }}</td>
+    </tr>
+    {% endif %}
+    {% if adi.get('ints_forced', 0) > 0 or hdi.get('ints_forced', 0) > 0 %}
+    <tr>
+      <td class="num">{{ adi.get('ints_forced', 0) }}</td>
+      <td style="padding-left:20px;color:var(--fg-dim);">INTs Forced</td>
+      <td class="num">{{ hdi.get('ints_forced', 0) }}</td>
+    </tr>
+    {% endif %}
+    {% if adi.get('tod_forced', 0) > 0 or hdi.get('tod_forced', 0) > 0 %}
+    <tr>
+      <td class="num">{{ adi.get('tod_forced', 0) }}</td>
+      <td style="padding-left:20px;color:var(--fg-dim);">TOD Forced</td>
+      <td class="num">{{ hdi.get('tod_forced', 0) }}</td>
+    </tr>
+    {% endif %}
+    <tr>
+      <td class="num">{{ adi.get('defensive_stops', 0) }}</td>
+      <td>Defensive Stops</td>
+      <td class="num">{{ hdi.get('defensive_stops', 0) }}</td>
+    </tr>
+    <tr>
+      <td class="num {% if adi.get('stop_rate', 0) >= 70 %}stat-good{% endif %}">{{ '%.1f'|format(adi.get('stop_rate', 0)) }}%</td>
+      <td>Stop Rate</td>
+      <td class="num {% if hdi.get('stop_rate', 0) >= 70 %}stat-good{% endif %}">{{ '%.1f'|format(hdi.get('stop_rate', 0)) }}%</td>
+    </tr>
+  </tbody>
+</table>
+{% endif %}
+{# ── Play Distribution ── #}
+{% set a_pfb = as_.get('play_family_breakdown', {}) %}
+{% set h_pfb = hs.get('play_family_breakdown', {}) %}
+{% if a_pfb or h_pfb %}
+<h2>Play distribution</h2>
+<table>
+  <thead>
+    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Play Type</th><th class="num">{{ game.home_team[:20] }}</th></tr>
+  </thead>
+  <tbody>
+    {% set all_families = [] %}
+    {% for k in a_pfb %}{% if k not in all_families %}{% if all_families.append(k) %}{% endif %}{% endif %}{% endfor %}
+    {% for k in h_pfb %}{% if k not in all_families %}{% if all_families.append(k) %}{% endif %}{% endif %}{% endfor %}
+    {% for fam in all_families|sort %}
+    <tr>
+      <td class="num">{{ a_pfb.get(fam, 0) }}</td>
+      <td>{{ fam | replace('_', ' ') | title }}</td>
+      <td class="num">{{ h_pfb.get(fam, 0) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{# ── Plays Per Quarter ── #}
+{% set a_ppq = as_.get('plays_per_quarter', {}) %}
+{% set h_ppq = hs.get('plays_per_quarter', {}) %}
+{% if a_ppq or h_ppq %}
+<h2>Plays per quarter</h2>
+<table>
+  <thead>
+    <tr><th class="num">{{ game.away_team[:20] }}</th><th>Quarter</th><th class="num">{{ game.home_team[:20] }}</th></tr>
+  </thead>
+  <tbody>
+    {% set all_qs = [] %}
+    {% for k in a_ppq %}{% if k not in all_qs %}{% if all_qs.append(k) %}{% endif %}{% endif %}{% endfor %}
+    {% for k in h_ppq %}{% if k not in all_qs %}{% if all_qs.append(k) %}{% endif %}{% endif %}{% endfor %}
+    {% for q in all_qs|sort %}
+    <tr>
+      <td class="num">{{ a_ppq.get(q, 0) }}</td>
+      <td>Q{{ q }}</td>
+      <td class="num">{{ h_ppq.get(q, 0) }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% set fw_names = {"home": game.home_team, "away": game.away_team} %}
+{% include "_field_width.html" %}
+{# ══════════════════════════════════════════════════════════
+   DRIVE SUMMARY — Unchanged from original
+   ══════════════════════════════════════════════════════════ #}
+{% set drives = fr.get('drive_summary', []) %}
+{% if drives %}
+<h2>Drive summary</h2>
+<table>
+  <thead>
+    <tr>
+      <th class="num">#</th><th class="num">Qtr</th><th>Team</th>
+      <th class="num">Start</th><th class="num">Plays</th><th class="num">Yards</th>
+      <th>Result</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for d in drives %}
+  {% set is_score = d.result in ('touchdown', 'successful_kick', 'punt_return_td', 'int_return_td', 'missed_dk_return_td', 'safety') if d.result else false %}
+  <tr>
+    <td class="num rank">{{ loop.index }}</td>
+    <td class="num">Q{{ d.quarter }}</td>
+    <td>{% if d.team == 'home' %}{{ game.home_team[:20] }}{% else %}{{ game.away_team[:20] }}{% endif %}</td>
+    <td class="num">{{ d.start_yard_line }}</td>
+    <td class="num">{{ d.plays }}</td>
+    <td class="num {% if d.yards >= 40 %}stat-good{% endif %}">{{ d.yards }}</td>
+    <td>
+      <span class="{% if is_score %}stat-elite{% elif d.result == 'punt' %}{% else %}stat-bad{% endif %}">
+        {{ d.result | replace('_', ' ') | title if d.result else '—' }}
+      </span>
+      {% if d.get('bonus_drive') %}<span class="tag" style="border-color:var(--cyan);color:var(--cyan)">BONUS</span>{% endif %}
+      {% if d.get('delta_drive') %}<span class="tag" style="border-color:var(--yellow);color:var(--yellow)">DELTA</span>{% endif %}
+      {% if d.get('delta_cost') %}<span style="font-size:12px;color:var(--fg-dim)"> ({{ "%+d"|format(d.delta_cost) }}yd)</span>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
 {% if analysis_text %}
-<h2>Game Analysis</h2>
+<h2>Game analysis</h2>
 <details>
-  <summary>Full analytical report (click to expand)</summary>
+  <summary>Full analytical report</summary>
   <pre style="background:var(--bg-card);border:1px solid var(--border);border-radius:4px;padding:12px;overflow-x:auto;font-size:12px;line-height:1.5;color:var(--fg);white-space:pre-wrap;">{{ analysis_text }}</pre>
 </details>
 {% endif %}
-
+</div>
 {% else %}
 <div class="empty">
   {% if game.completed %}
@@ -1297,6 +1590,8 @@
   {% endif %}
 </div>
 {% endif %}
+</div>
 
 {% if oneoff %}</div>{% endif %}
+<script src="/stats/static/tape.js" defer></script>
 {% endblock %}

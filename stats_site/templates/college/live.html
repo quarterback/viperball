@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% set home = game.home_team %}{% set away = game.away_team %}
+{% block title %}{{ home }} vs {{ away }} live · Viperball Stats{% endblock %}
+{% block head %}
+<style>
+.gd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lv { --home: var(--accent); --away: #3a3f4a; display: flex; flex-direction: column; gap: 18px; padding-bottom: 72px; }
+[data-theme="bloomberg"] .lv, [data-theme="ocean"] .lv, [data-theme="amber"] .lv, [data-theme="solarized"] .lv,
+[data-theme="jmbi"] .lv, [data-theme="navy-ivory"] .lv, [data-theme="arizona"] .lv { --away: #9aa1ab; }
+.lv .page-header { margin-bottom: 0; }
+.lv .page-header h1 { font-size: 40px; }
+.lv-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; padding: 18px 28px; }
+.lv-side { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.lv-side.away { flex-direction: row-reverse; }
+.lv-abbr { display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 52px; padding: 0 6px; border-radius: 10px; color: #fff; font: 400 18px var(--font-pixel); }
+.home .lv-abbr, .lv-tm.home { background: var(--home); }
+.away .lv-abbr, .lv-tm.away { background: var(--away); }
+.lv-team { font-size: 22px; font-weight: 700; color: var(--fg-bright); overflow-wrap: anywhere; }
+.lv-pts { font-size: 56px; }
+.home .lv-pts { margin-left: auto; color: var(--home); }
+.away .lv-pts { margin-right: auto; }
+.lv-mid { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.lv-mid .vb-state { font-size: 22px; }
+.lv-mid #lv-sit { font-size: 16px; font-weight: 600; color: var(--fg-bright); }
+.lv-field { border-radius: 10px; overflow: hidden; }
+.lv-field svg { display: block; width: 100%; height: auto; }
+.lv-legend { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.lv-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lv-legend i { display: inline-block; width: 14px; height: 3px; }
+.lv-legend a { margin-left: auto; font-size: 15px; font-weight: 600; }
+.lv-main { margin-top: 10px; gap: 32px; }
+.lv-feed-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.lv-feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lv-feed li { display: grid; grid-template-columns: 76px 36px 1fr; gap: 14px; padding: 16px; border-radius: 10px; }
+.lv-feed li.k-score { background: #fff1e6; }
+.lv-feed li.k-turnover { background: #eef2fb; }
+.lv-feed li.k-big, .lv-feed li.k-flag { background: var(--chip); }
+[data-theme="bloomberg"] .lv-feed li.k-score, [data-theme="ocean"] .lv-feed li.k-score, [data-theme="amber"] .lv-feed li.k-score,
+[data-theme="solarized"] .lv-feed li.k-score, [data-theme="jmbi"] .lv-feed li.k-score, [data-theme="navy-ivory"] .lv-feed li.k-score,
+[data-theme="arizona"] .lv-feed li.k-score, [data-theme="bloomberg"] .lv-feed li.k-turnover, [data-theme="ocean"] .lv-feed li.k-turnover,
+[data-theme="amber"] .lv-feed li.k-turnover, [data-theme="solarized"] .lv-feed li.k-turnover, [data-theme="jmbi"] .lv-feed li.k-turnover,
+[data-theme="navy-ivory"] .lv-feed li.k-turnover, [data-theme="arizona"] .lv-feed li.k-turnover { background: var(--row-hover); }
+.lv-clock { font: 400 15px var(--font-pixel); color: var(--fg-dim); padding-top: 2px; }
+.lv-tm { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 24px; border-radius: 5px; color: #fff; font: 400 11px var(--font-pixel); }
+.lv-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lv-body h4 { margin: 0; font-size: 22px; }
+.lv-body .k-score-h { color: var(--accent); }
+.lv-body .k-turnover-h { color: var(--blue); }
+.lv-empty { padding: 16px 0; }
+.lv-ctl { display: flex; flex-direction: column; gap: 14px; }
+.lv-ctl h3, .lv-stats h3 { margin: 0; }
+.lv-ctl h4 { margin: 6px 0 0; font-size: 16px; color: var(--fg-mid); }
+.lv-two { display: flex; gap: 8px; }
+.lv-two .vb-btn { flex: 1; }
+.lv-pace { display: flex; gap: 6px; }
+.lv-pace button { flex: 1; min-height: 44px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg); font: 600 15px var(--font-ui); cursor: pointer; }
+.lv-pace button[aria-pressed="true"] { background: var(--fg-bright); color: var(--bg-alt); border-color: var(--fg-bright); }
+.lv-skip { display: flex; flex-wrap: wrap; gap: 8px; }
+.lv-link { background: none; border: 0; padding: 0; align-self: flex-start; min-height: 44px; font: 600 15px var(--font-ui); color: var(--accent); text-decoration: underline; cursor: pointer; }
+.lv-dl { margin: 0; display: grid; grid-template-columns: 1fr auto auto; gap: 8px 18px; font-size: 16px; }
+.lv-dl dd { margin: 0; text-align: right; }
+.lv-break { display: flex; flex-direction: column; gap: 24px; }
+.lv-break h2 { margin: 0; }
+.lv-break .lv-score { padding: 18px 0; background: none; }
+.lv-num-row { display: grid; grid-template-columns: 48px 1fr 150px 1fr 48px; gap: 14px; align-items: center; min-height: 40px; }
+.lv-num-row .vb-num { font-size: 17px; color: var(--fg-bright); }
+.lv-num-row .lab { font-size: 15px; font-weight: 600; text-align: center; color: var(--fg-mid); }
+.lv-bar { display: flex; height: 14px; background: var(--chip); border-radius: 3px; }
+.lv-bar.h { justify-content: flex-end; }
+.lv-bar i { display: block; border-radius: 3px; }
+.lv-bar.h i { background: var(--home); }
+.lv-bar.a i { background: var(--away); }
+.lv-scoring td .vb-meta { display: block; }
+.lv-scoring td, .lv-scoring th { white-space: normal; }
+.lv-scoring td.num { white-space: nowrap; }
+.lv-break .vb-row > section { flex: 1 1 420px; min-width: 0; }
+.lv-team { overflow-wrap: normal; word-break: normal; hyphens: none; }
+.lv-scoring td.who { width: 60px; }
+[hidden] { display: none !important; }
+@media (max-width: 768px) {
+  .lv .page-header h1 { font-size: clamp(26px, 8vw, 34px); }
+  .lv-score { gap: 8px; padding: 14px 12px; grid-template-columns: 1fr auto 1fr; }
+  .lv-side { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .lv-side.away { flex-direction: column; align-items: flex-end; }
+  .lv-abbr { display: none; }
+  .lv-team { font-size: 15px; }
+  .lv-mid { max-width: 132px; }
+  .lv-mid .vb-meta { font-size: 12px; }
+  .lv-main > aside { order: -1; }
+  .lv-feed li { grid-template-columns: 1fr; }
+  .lv-pts, .home .lv-pts, .away .lv-pts { font-size: 36px; margin: 0; }
+  .lv-mid .vb-state { font-size: 17px; }
+  .lv-mid #lv-sit { font-size: 14px; }
+  .lv-legend a { margin-left: 0; }
+  .lv-feed li { grid-template-columns: 1fr; gap: 6px; padding: 12px; }
+  .lv-feed li .lv-meta-row { display: flex; gap: 10px; align-items: center; }
+  .lv-body h4 { font-size: 19px; }
+  .lv-num-row { grid-template-columns: 34px 1fr 84px 1fr 34px; gap: 8px; }
+  .lv-num-row .lab { font-size: 13px; }
+}
+@media (min-width: 769px) { .lv-feed li .lv-meta-row { display: contents; } }
+</style>
+{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide">
+  <a href="/stats/college/{{ session_id }}/">{{ season.name }}</a><span class="sep">/</span>{% if week < 900 %}Week {{ week }}{% else %}Postseason{% endif %}<span class="sep">/</span>{{ home }} vs {{ away }}
+</div></div>
+{% endblock %}
+
+{% block content %}
+<div class="lv" id="lv">
+  <div class="page-header">
+    <h1>{{ home }} vs {{ away }}</h1>
+    <p class="vb-meta" style="margin-top:8px">A replay of the game as it was played. {{ home }} attacks to the right.</p>
+  </div>
+
+  <section aria-label="Score" class="vb-card lv-score">
+    <div class="lv-side home"><span class="lv-abbr" aria-hidden="true">{{ payload.home_abbr }}</span><span class="lv-team">{{ home }}</span><span class="vb-state lv-pts" id="lv-hs">0</span></div>
+    <div class="lv-mid" aria-live="off"><span class="vb-state" id="lv-clock">Q1 10:00</span><span id="lv-sit">Kickoff</span><span class="vb-meta" id="lv-poss">Press Next play to start</span></div>
+    <div class="lv-side away"><span class="lv-abbr" aria-hidden="true">{{ payload.away_abbr }}</span><span class="lv-team">{{ away }}</span><span class="vb-state lv-pts" id="lv-as">0</span></div>
+  </section>
+
+  <section aria-label="Field" class="lv-field">
+    <svg viewBox="0 0 120 24" role="img" aria-label="The field before kickoff" id="lv-svg">
+      {% for i in range(20) %}<rect x="{{ 10 + i * 5 }}" y="0" width="5" height="24" fill="{{ '#4d9450' if i % 2 == 0 else '#55a058' }}"></rect>{% endfor %}
+      <rect x="0" y="0" width="10" height="24" style="fill:var(--home)"></rect><rect x="110" y="0" width="10" height="24" style="fill:var(--away)"></rect>
+      {% for i in range(11) %}<line x1="{{ 10 + i * 10 }}" y1="0" x2="{{ 10 + i * 10 }}" y2="24" stroke="#ffffff" stroke-opacity="0.8" stroke-width="{{ '0.4' if i in (0, 10) else '0.18' }}"></line>{% endfor %}
+      {% for i in range(1, 10) %}<text x="{{ 10 + i * 10 }}" y="22" text-anchor="middle" font-family="Departure Mono, monospace" font-size="2.6" fill="#ffffff" fill-opacity="0.85">{{ (i * 10) if i <= 5 else (100 - i * 10) }}</text>{% endfor %}
+      <text x="5" y="13" text-anchor="middle" font-family="Departure Mono, monospace" font-size="2.6" fill="#ffffff" transform="rotate(-90 5 12)">{{ payload.home_abbr }}</text>
+      <text x="115" y="13" text-anchor="middle" font-family="Departure Mono, monospace" font-size="2.6" fill="#ffffff" transform="rotate(90 115 12)">{{ payload.away_abbr }}</text>
+      <g id="lv-trail"></g>
+      <line id="lv-los" x1="60" y1="0" x2="60" y2="24" stroke="#3b82f6" stroke-width="0.5" visibility="hidden"></line>
+      <line id="lv-gain" x1="60" y1="0" x2="60" y2="24" stroke="#f2c94c" stroke-width="0.5" visibility="hidden"></line>
+      <ellipse id="lv-ball" cx="60" cy="12" rx="1.3" ry="0.9" fill="#8a4b1e" stroke="#ffffff" stroke-width="0.25"></ellipse>
+    </svg>
+  </section>
+  <div class="lv-legend vb-meta">
+    <span><i style="background:#3b82f6"></i>Line of scrimmage</span>
+    <span><i style="background:#f2c94c"></i>Line to gain</span>
+    <span><i style="background:#9aa1ab"></i>This drive</span>
+    <a href="{{ payload.game_url }}">Box score and full recap</a>
+  </div>
+  <p class="gd-sr" role="status" id="lv-status"></p>
+
+  <section aria-labelledby="half-h" class="vb-card lv-break" id="lv-half" hidden>
+    <div class="vb-stack">
+      <h2 id="half-h" tabindex="-1">Halftime</h2>
+      <div class="lv-score" aria-label="Halftime score">
+        <div class="lv-side home"><span class="lv-abbr" aria-hidden="true">{{ payload.home_abbr }}</span><span class="lv-team">{{ home }}</span><span class="vb-state lv-pts">{{ halftime.home_score }}</span></div>
+        <div class="lv-mid"><span class="vb-state">Half</span>{% if halftime.receiver %}<span class="vb-meta">{{ halftime.receiver }} receives to start the third</span>{% endif %}</div>
+        <div class="lv-side away"><span class="lv-abbr" aria-hidden="true">{{ payload.away_abbr }}</span><span class="lv-team">{{ away }}</span><span class="vb-state lv-pts">{{ halftime.away_score }}</span></div>
+      </div>
+      <p class="vb-standfirst">{{ halftime.summary }}</p>
+    </div>
+    <div class="vb-row">
+      <section aria-labelledby="hnum-h" class="vb-grow vb-stack">
+        <h3 id="hnum-h">First half numbers</h3>
+        <div class="lv-num-row" aria-hidden="true"><span></span><span class="vb-label" style="text-align:right">{{ home }}</span><span></span><span class="vb-label">{{ away }}</span><span></span></div>
+        {% for r in halftime.numbers %}
+        <div class="lv-num-row">
+          <span class="vb-num" style="text-align:right"><span class="gd-sr">{{ home }} </span>{{ r.home }}</span>
+          <span class="lv-bar h" aria-hidden="true"><i style="width:{{ r.hw }}%"></i></span>
+          <span class="lab">{{ r.label }}</span>
+          <span class="lv-bar a" aria-hidden="true"><i style="width:{{ r.aw }}%"></i></span>
+          <span class="vb-num"><span class="gd-sr">{{ away }} </span>{{ r.away }}</span>
+        </div>
+        {% endfor %}
+        <p class="vb-meta">Counted from the plays. Kick passes: {{ home }} {{ halftime.kp.home }}, {{ away }} {{ halftime.kp.away }}.</p>
+      </section>
+      <section aria-labelledby="hsc-h" class="vb-side vb-stack">
+        <h3 id="hsc-h">Scoring</h3>
+        {% if halftime.scoring %}
+        <table class="vb-table lv-scoring">
+          <thead><tr><th scope="col">Qtr</th><th scope="col"><span class="gd-sr">Team</span></th><th scope="col">Play</th><th scope="col" class="num">{{ payload.home_abbr }} · {{ payload.away_abbr }}</th></tr></thead>
+          <tbody>
+          {% for s in halftime.scoring %}
+          <tr>
+            <td>Q{{ s.q }}</td>
+            <td class="who"><span class="lv-tm {{ s.side }}">{{ payload.home_abbr if s.side == 'home' else payload.away_abbr }}</span></td>
+            <td><span class="vb-name">{{ s.head }}</span><span class="vb-meta">{{ s.call }}</span></td>
+            <td class="num">{{ s.hs }} · {{ s.as }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="vb-body">No points in the first half.</p>{% endif %}
+      </section>
+    </div>
+    <div><button type="button" class="vb-btn vb-btn-primary" id="lv-resume">Start the second half</button></div>
+  </section>
+
+  <section aria-labelledby="final-h" class="vb-dark vb-stack" id="lv-final" hidden>
+    <h2 id="final-h" tabindex="-1" style="margin:0;color:#fff">Final</h2>
+    <p class="vb-state" style="font-size:32px">{{ home }} {{ final_home }}, {{ away }} {{ final_away }}</p>
+    <div class="lv-two" style="flex-wrap:wrap">
+      <a class="vb-btn vb-btn-brand" href="{{ payload.game_url }}">Go to the box score and recap</a>
+      <a class="vb-btn" href="/stats/college/{{ session_id }}/">Back to the season</a>
+    </div>
+  </section>
+
+  <div class="vb-row lv-main">
+    <section aria-labelledby="feed-h" class="vb-grow">
+      <div class="lv-feed-head"><h2 id="feed-h" style="margin:0">Play by play</h2><p class="vb-meta">Newest first</p></div>
+      <p class="vb-body lv-empty" id="lv-empty">The teams are lined up for the opening snap. Press Next play to start.</p>
+      <ol class="lv-feed" id="lv-feed" aria-live="polite" aria-relevant="additions"></ol>
+      <noscript><p class="vb-body">The replay needs JavaScript. <a href="{{ payload.game_url }}">Open the box score</a> for every play.</p></noscript>
+    </section>
+
+    <aside aria-label="Replay controls" class="vb-side vb-stack" style="gap:22px">
+      <section aria-labelledby="ctl-h" class="vb-card lv-ctl">
+        <h3 id="ctl-h">Watching</h3>
+        <div class="lv-two">
+          <button type="button" class="vb-btn vb-btn-primary" id="lv-play">Play</button>
+          <button type="button" class="vb-btn" id="lv-next">Next play</button>
+        </div>
+        <div role="group" aria-label="Pace" class="lv-pace">
+          <button type="button" data-pace="3000" aria-pressed="false">Slow</button>
+          <button type="button" data-pace="1800" aria-pressed="true">Normal</button>
+          <button type="button" data-pace="800" aria-pressed="false">Fast</button>
+        </div>
+        <h4>Skip ahead</h4>
+        <div class="lv-skip">
+          <button type="button" class="vb-btn vb-btn-sm" id="lv-score-next">Next score</button>
+          <button type="button" class="vb-btn vb-btn-sm" id="lv-to-half">Halftime</button>
+          <button type="button" class="vb-btn vb-btn-sm" id="lv-to-end">Final</button>
+        </div>
+        <button type="button" class="lv-link" id="lv-restart">Start over</button>
+      </section>
+
+      <section aria-labelledby="lv-stats-h" class="lv-stats vb-stack" style="gap:10px">
+        <h3 id="lv-stats-h">First half so far</h3>
+        <dl class="lv-dl">
+          <dt></dt><dd class="vb-label">{{ payload.home_abbr }}</dd><dd class="vb-label">{{ payload.away_abbr }}</dd>
+          <dt>Yards</dt><dd class="vb-num" id="lv-yd-h">0</dd><dd class="vb-num" id="lv-yd-a">0</dd>
+          <dt>Rushing</dt><dd class="vb-num" id="lv-ru-h">0</dd><dd class="vb-num" id="lv-ru-a">0</dd>
+          <dt>Kick passes</dt><dd class="vb-num" id="lv-kp-h">0/0</dd><dd class="vb-num" id="lv-kp-a">0/0</dd>
+          <dt>Turnovers</dt><dd class="vb-num" id="lv-to-h">0</dd><dd class="vb-num" id="lv-to-a">0</dd>
+        </dl>
+        <p class="vb-meta" id="lv-through">Before kickoff.</p>
+      </section>
+    </aside>
+  </div>
+</div>
+<script type="application/json" id="live-data">{{ payload|tojson }}</script>
+<script src="/stats/static/live.js" defer></script>
+{% endblock %}

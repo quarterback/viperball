@@ -1578,6 +1578,13 @@ def college_season(request: Request, session_id: str):
 
     last_updated = f"Through Week {current_week} ({games_played} games)" if games_played > 0 else None
 
+    phase = sess.get("phase")
+    season_portal = _season_portal(session_id) if phase == "portal" else None
+    homes = _season_home_teams(season, standings, latest_poll, season_portal)
+    played = [g.week for g in _all_college_games(season) if g.completed]
+    latest_report = _week_report(season, max(played)) if played else None
+    banner_team = homes[0]["team"] if homes else (season.champion or getattr(season, "name", "season"))
+
     return templates.TemplateResponse("college/season.html", _ctx(
         request,
         section="college",
@@ -1593,9 +1600,14 @@ def college_season(request: Request, session_id: str):
         champion=season.champion,
         recent_games=recent_games,
         last_updated=last_updated,
-        phase=sess.get("phase"),
-        season_portal=_season_portal(session_id) if sess.get("phase") == "portal" else None,
+        phase=phase,
+        season_portal=season_portal,
         job=_job_for_page(session_id),
+        homes=homes,
+        conference=_season_home_conference(season, homes, standings),
+        latest_report=latest_report,
+        standfirst=_season_standfirst(season, phase, current_week, season.champion),
+        banner_url=_banner_url_for(banner_team),
     ))
 
 
@@ -1614,6 +1626,326 @@ def _job_for_page(session_id):
         return info
     sim_jobs.clear(session_id)
     return None
+
+
+# ── Season home and week results helpers ────────────────────────────────────
+
+# School colors are stored as names in data/teams (team_info.colors). These
+# are the shades the week page uses for the small two color team chips.
+_COLOR_HEX = {
+    "white": "#ffffff", "blue": "#1d4fa0", "gold": "#d4a72c", "black": "#1a1a1a",
+    "red": "#c8102e", "green": "#1f6b3a", "maroon": "#6d1a2c", "orange": "#e3611c",
+    "purple": "#4e2a84", "gray": "#8c9198", "crimson": "#9e1b32", "scarlet": "#bb0000",
+    "navy": "#13294b", "cardinal": "#9d1c2b", "silver": "#a9adb3", "old gold": "#b0975d",
+    "garnet": "#73000a", "brown": "#5c3a21", "royal blue": "#2350a8", "cream": "#efe6cf",
+    "burnt orange": "#bf5700", "columbia blue": "#75b2dd", "yellow": "#f2c230",
+    "carnelian": "#b31b1b", "true blue": "#0057b8", "vermillion": "#e34234",
+    "dandelion": "#f0c419", "maize": "#ffcb05", "midnight blue": "#191970",
+    "cherry": "#b5122e", "olive green": "#556b2f", "sky blue": "#87ceeb",
+    "carolina blue": "#7bafd4", "steel blue": "#4682b4", "dartmouth green": "#00693e",
+    "yale blue": "#00356b",
+}
+_team_color_cache: dict = {}
+
+
+def _team_colors(team_name: str) -> list:
+    """Up to two hex colors for a school, from its team file. Empty when the
+    file or its colors are missing (fill in schools, for example)."""
+    if team_name in _team_color_cache:
+        return _team_color_cache[team_name]
+    out = []
+    try:
+        import json as _json
+        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "teams",
+                            team_name.lower().replace(" ", "_").replace("-", "_") + ".json")
+        if os.path.exists(path):
+            with open(path) as f:
+                names = (_json.load(f).get("team_info") or {}).get("colors") or []
+            out = [_COLOR_HEX[n.lower()] for n in names if n and n.lower() in _COLOR_HEX][:2]
+    except Exception:
+        out = []
+    _team_color_cache[team_name] = out
+    return out
+
+
+_ROUND_LABELS = {
+    995: "Play in round", 996: "First round", 997: "Octofinals",
+    998: "Quarterfinals", 999: "National semifinals", 1000: "National championship",
+}
+
+
+def _week_games(season, week):
+    """The games of one week in the order the box score route numbers them,
+    with a label for postseason weeks (same lookup as college_game)."""
+    games = [g for g in season.schedule if g.week == week]
+    label = f"Week {week}"
+    names = {}
+    if not games:
+        playoff = [g for g in (season.playoff_bracket or []) if g.week == week]
+        bowls = [bg for bg in (season.bowl_games or []) if bg.game.week == week]
+        if playoff:
+            games = playoff
+            label = _ROUND_LABELS.get(week, "Playoffs")
+        elif bowls:
+            games = [bg.game for bg in bowls]
+            names = {id(bg.game): bg.name for bg in bowls}
+            label = "Bowl games"
+    return games, label, names
+
+
+def _ordinal(n: int) -> str:
+    if 10 <= n % 100 <= 20:
+        return f"{n}th"
+    return f"{n}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th') }"
+
+
+def _join_names(names: list) -> str:
+    names = list(names)
+    if len(names) <= 1:
+        return "".join(names)
+    return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _week_report(season, week):
+    """Everything the week results page says about one week, from the games
+    the engine played. Returns None when the week has no games."""
+    games, label, bowl_names = _week_games(season, week)
+    if not games:
+        return None
+    humans = set(season.human_teams or [])
+    rows = []
+    for idx, g in enumerate(games):
+        done = g.completed and g.home_score is not None and g.away_score is not None
+        stats = ((g.full_result or {}).get("stats") or {}) if done else {}
+        row = {
+            "idx": idx, "away": g.away_team, "home": g.home_team, "completed": done,
+            "away_score": g.away_score, "home_score": g.home_score,
+            "away_colors": _team_colors(g.away_team), "home_colors": _team_colors(g.home_team),
+            "neutral": g.neutral_site_location, "conference": g.is_conference_game,
+            "rivalry": getattr(g, "is_rivalry_game", False), "bowl_name": bowl_names.get(id(g)),
+            "human": g.home_team in humans or g.away_team in humans,
+            "trimmed": bool((g.full_result or {}).get("trimmed")),
+            "weather": (g.full_result or {}).get("weather_label") if done else None,
+            "away_stats": stats.get("away") or {}, "home_stats": stats.get("home") or {},
+            "winner": None, "loser": None, "margin": 0, "note": None,
+        }
+        if done and g.home_score != g.away_score:
+            home_won = g.home_score > g.away_score
+            row["winner"] = g.home_team if home_won else g.away_team
+            row["loser"] = g.away_team if home_won else g.home_team
+            row["margin"] = abs(g.home_score - g.away_score)
+            row["road_win"] = not home_won and not g.neutral_site_location
+        rows.append(row)
+
+    decided = [r for r in rows if r["winner"]]
+    league = [r for r in decided if not r["human"]] or decided
+    closest = min(league, key=lambda r: r["margin"]) if league else None
+    widest = max(league, key=lambda r: r["margin"]) if len(league) > 1 else None
+    if widest is closest:
+        widest = None
+    for r in decided:
+        if r is closest:
+            r["note"] = "Closest game of the week"
+        elif r is widest:
+            r["note"] = "Biggest margin"
+        elif r.get("road_win"):
+            r["note"] = f"{r['winner']} wins on the road"
+        elif r["rivalry"]:
+            r["note"] = "Rivalry game"
+
+    # Your games, then one line about the rest of the league.
+    sentences, yours = [], []
+    for r in rows:
+        if not r["human"] or not r["completed"]:
+            continue
+        me = r["home"] if r["home"] in humans else r["away"]
+        opp = r["away"] if me == r["home"] else r["home"]
+        where = (f"in {r['neutral']}" if r["neutral"] else
+                 "at home" if me == r["home"] else "on the road")
+        if r["winner"] == me:
+            sentences.append(f"{me} beat {opp} {where}.")
+        elif r["winner"]:
+            sentences.append(f"{me} lost to {opp} {where}.")
+        else:
+            sentences.append(f"{me} tied {opp} {where}.")
+        side = "home" if me == r["home"] else "away"
+        other = "away" if side == "home" else "home"
+        ms, os_ = r[f"{side}_stats"], r[f"{other}_stats"]
+        recap = []
+        if ms.get("touchdowns") is not None and os_.get("touchdowns") is not None:
+            recap.append(f"{me} scored {_stat(ms['touchdowns'])} touchdown{'' if ms['touchdowns'] == 1 else 's'} to {_stat(os_['touchdowns'])}")
+        if ms.get("total_yards") is not None and os_.get("total_yards") is not None:
+            recap.append(f"gained {_stat(ms['total_yards'])} yards to {_stat(os_['total_yards'])}")
+        if ms.get("drop_kicks_made"):
+            recap.append(f"made {_stat(ms['drop_kicks_made'])} snap kick{'s' if ms['drop_kicks_made'] != 1 else ''}")
+        yours.append({**r, "me": me, "opp": opp, "side": side,
+                      "recap": (_join_names(recap) + ".") if recap else None})
+    for team in sorted(humans):
+        if team in season.teams and not any(team in (r["home"], r["away"]) for r in rows):
+            sentences.append(f"{team} did not play this week.")
+    if closest:
+        if closest.get("road_win"):
+            sentences.append(f"{closest['winner']} held on at {closest['loser']} by {_stat(closest['margin'])}.")
+        else:
+            sentences.append(f"{closest['winner']} beat {closest['loser']} by {_stat(closest['margin'])} in the closest game.")
+    if widest:
+        sentences.append(f"{widest['winner']} beat {widest['loser']} by {_stat(widest['margin'])}, the biggest margin.")
+
+    # Worth a look: notes drawn from the box scores.
+    notes = []
+    teams_kicks = []
+    for r in rows:
+        if not r["completed"]:
+            continue
+        for side in ("away", "home"):
+            teams_kicks.append((r[side], r[f"{side}_stats"].get("drop_kicks_made") or 0, r))
+    best = max((k for _, k, _ in teams_kicks), default=0)
+    leaders = [(t, r) for t, k, r in teams_kicks if k == best]
+    if best and len(leaders) <= 3:
+        text = f"{_join_names([t for t, _ in leaders])} made {_stat(best)}{' each' if len(leaders) > 1 else ''}."
+        losers = [t for t, r in leaders if r["loser"] == t]
+        if losers:
+            text += f" {_join_names(losers)} still lost."
+        notes.append(("Most snap kicks", text))
+    for r in decided:
+        w = "home" if r["winner"] == r["home"] else "away"
+        l = "away" if w == "home" else "home"
+        wt, lt = r[f"{w}_stats"].get("touchdowns"), r[f"{l}_stats"].get("touchdowns")
+        if wt is not None and lt is not None and wt < lt:
+            gap = lt - wt
+            notes.append(("Kicked their way in",
+                          f"{r['winner']} scored {_stat(gap)} fewer touchdown{'s' if gap != 1 else ''} than {r['loser']} and still won."))
+            break
+    yards = [(r[s], r[f"{s}_stats"].get("total_yards")) for r in rows if r["completed"] for s in ("away", "home")]
+    yards = [(t, y) for t, y in yards if y is not None]
+    if yards:
+        t, y = max(yards, key=lambda x: x[1])
+        notes.append(("Most yards", f"{t} gained {_stat(y)} yards, the most this week."))
+
+    return {
+        "week": week, "label": label, "rows": rows, "yours": yours,
+        "others": [r for r in rows if not r["human"]] if yours else rows,
+        "headline": " ".join(sentences), "notes": notes,
+        "played": any(r["completed"] for r in rows),
+    }
+
+
+def _season_standfirst(season, phase, current_week, champion):
+    """One plain sentence under the season title."""
+    if champion:
+        return f"Season complete. {champion} won the title."
+    if phase == "portal":
+        return "Preseason. The transfer portal is open."
+    if phase == "bowls_pending":
+        return "The regular season is over. The bowls are next."
+    if phase == "playoffs_pending":
+        return "The regular season is over. The playoffs are next."
+    if phase == "regular":
+        nxt = season.get_next_unplayed_week()
+        if not current_week:
+            return f"Preseason. Week {nxt or 1} is next."
+        if nxt:
+            return f"Week {current_week} is done. Week {nxt} is next."
+        return f"Week {current_week} is done."
+    if current_week:
+        return f"Week {current_week} is done."
+    return None
+
+
+def _season_home_teams(season, standings, latest_poll, portal):
+    """A card for each team you coach: record, place, last and next game."""
+    out = []
+    by_team = {s["team_name"]: s for s in standings}
+    ranks = {r["team_name"]: r["rank"] for r in (latest_poll or {}).get("rankings", [])}
+    games = _all_college_games(season)
+    for team in season.human_teams or []:
+        if team not in season.teams:
+            continue
+        rec = by_team.get(team) or {}
+        conf = next((c for c, members in season.conferences.items() if team in members), None)
+        place = None
+        if conf and rec.get("games_played"):
+            order = [r.team_name for r in season.get_conference_standings(conf)]
+            if team in order:
+                place = order.index(team) + 1
+        mine = [g for g in games if team in (g.home_team, g.away_team)]
+        nxt = min((g for g in mine if not g.completed), key=lambda g: g.week, default=None)
+        last = max((g for g in mine if g.completed), key=lambda g: g.week, default=None)
+
+        def game_info(g):
+            if g is None:
+                return None
+            home = g.home_team == team
+            opp = g.away_team if home else g.home_team
+            info = {"week": g.week, "opp": opp, "home": home, "neutral": g.neutral_site_location,
+                    "conference": g.is_conference_game, "rivalry": getattr(g, "is_rivalry_game", False),
+                    "label": _week_games(season, g.week)[1]}
+            if g.completed and g.home_score is not None:
+                mine_s, opp_s = (g.home_score, g.away_score) if home else (g.away_score, g.home_score)
+                info.update(score=_stat(mine_s), opp_score=_stat(opp_s),
+                            result="beat" if mine_s > opp_s else "lost to" if mine_s < opp_s else "tied")
+                idx = next((i for i, x in enumerate(_week_games(season, g.week)[0]) if x is g), None)
+                if idx is not None:
+                    info["idx"] = idx
+            return info
+
+        out.append({
+            "team": team, "mascot": getattr(season.teams[team], "mascot", "") or "",
+            "stadium_url": _stadium_url_for(team), "record": rec, "conference": conf,
+            "place": _ordinal(place) if place else None, "rank": ranks.get(team),
+            "next": game_info(nxt), "last": game_info(last),
+            "portal": portal if portal and portal.get("human_team") == team else None,
+        })
+    return out
+
+
+def _season_home_conference(season, homes, standings):
+    """The conference block: your conference, or the leader's in an all
+    computer season."""
+    conf = next((h["conference"] for h in homes if h["conference"]), None)
+    if conf is None and standings:
+        lead = standings[0]["team_name"]
+        conf = next((c for c, members in season.conferences.items() if lead in members), None)
+    if conf is None:
+        return None
+    played = any(r.games_played for r in season.get_conference_standings(conf))
+    if played:
+        teams = [{"name": r.team_name, "wins": r.wins, "losses": r.losses,
+                  "points_for": _stat(round(r.points_for, 1))}
+                 for r in season.get_conference_standings(conf)]
+    else:
+        teams = [{"name": t} for t in sorted(season.conferences.get(conf, []))]
+    return {"name": conf, "teams": teams, "played": played}
+
+
+@router.get("/college/{session_id}/week/{week}", response_class=HTMLResponse)
+def college_week(request: Request, session_id: str, week: int):
+    api = _get_api()
+    try:
+        sess = api["get_session"](session_id)
+    except HTTPException:
+        raise HTTPException(404, "Session not found")
+    season = sess.get("season")
+    if not season:
+        raise HTTPException(404, "No active season")
+    report = _week_report(season, week)
+    if report is None:
+        raise HTTPException(404, "No games that week")
+    played_weeks = sorted({g.week for g in _all_college_games(season) if g.completed})
+    weeks = [{"week": w, "label": _week_games(season, w)[1]} for w in played_weeks]
+    pos = played_weeks.index(week) if week in played_weeks else None
+    phase = sess.get("phase")
+    job = _job_for_page(session_id)
+    latest = played_weeks[-1] if played_weeks else None
+    return templates.TemplateResponse("college/week.html", _ctx(
+        request, section="college", session_id=session_id, season=season,
+        report=report, weeks=weeks,
+        prev_week=played_weeks[pos - 1] if pos else None,
+        next_week=played_weeks[pos + 1] if pos is not None and pos + 1 < len(played_weeks) else None,
+        is_latest=(week == latest), phase=phase, job=job,
+        current_week=season.get_last_completed_week(),
+        next_unplayed=season.get_next_unplayed_week(),
+    ))
 
 
 @router.get("/college/{session_id}/standings", response_class=HTMLResponse)
@@ -2805,6 +3137,182 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
     ))
 
 
+# ── Game day: the preview before the human coach's next game and the live
+# replay of a finished one (stats_site/game_day.py builds the parts) ──
+
+def _next_human_game(season):
+    """The human coach's next unplayed game, or None.
+
+    Returns {"week", "game_idx", "home", "away", "team"}. The season page
+    links it as /stats/college/{session_id}/preview/{week}/{game_idx}."""
+    from stats_site import game_day
+    return game_day.next_human_game(season)
+
+
+_GAME_DAY_JOBS = {"regular": "week", "bowls_pending": "bowls", "playoffs_pending": "playoffs"}
+
+
+def _game_day_target(session_id, week, game_idx, then):
+    base = f"/stats/college/{session_id}"
+    if then == "live":
+        return f"{base}/live/{week}/{game_idx}"
+    if then == "half":
+        return f"{base}/live/{week}/{game_idx}?start=half"
+    return f"{base}/game/{week}/{game_idx}"
+
+
+def _game_day_result(session_id, week, game):
+    """The finished result with its play log, from memory or the box score store."""
+    fr = getattr(game, "full_result", None)
+    if not fr and game.completed:
+        try:
+            from engine.db import load_box_score
+            fr = load_box_score(session_id, week, game.home_team, game.away_team)
+        except Exception:
+            fr = None
+    return fr
+
+
+@router.get("/college/{session_id}/preview/{week}/{game_idx}", response_class=HTMLResponse)
+def college_game_preview(request: Request, session_id: str, week: int, game_idx: int, then: str = ""):
+    from stats_site import game_day
+    from engine.weather import venue_for
+    api = _get_api()
+    try:
+        sess = api["get_session"](session_id)
+    except HTTPException:
+        raise HTTPException(404, "Session not found")
+    season = api["require_season"](sess)
+    game = game_day.find_game(season, week, game_idx)
+    if game is None:
+        raise HTTPException(404, "Game not found")
+    then = then if then in ("live", "half", "final") else ""
+    job = _job_for_page(session_id)
+    if then and game.completed and not (job and job.running):
+        target = _game_day_target(session_id, week, game_idx, then)
+        if then != "final" and not game_day.has_play_by_play(_game_day_result(session_id, week, game)):
+            target = _game_day_target(session_id, week, game_idx, "final")
+        return RedirectResponse(target, status_code=303)
+
+    home_t, away_t = season.teams.get(game.home_team), season.teams.get(game.away_team)
+    tape, standfirst = ([], "")
+    if home_t is not None and away_t is not None:
+        tape, standfirst = game_day.tale_of_the_tape(home_t, away_t)
+
+    def record(name):
+        rec = season.standings.get(name)
+        if rec is None or not getattr(rec, "games_played", 0):
+            return ""
+        w, l, t = rec.wins, rec.losses, getattr(rec, "ties", 0)
+        return f"{w} and {l}" + (f" and {t}" if t else "")
+
+    coaches = []
+    for side, name in (("home", game.home_team), ("away", game.away_team)):
+        card = (season.coaching_staffs.get(name) or {}).get("head_coach")
+        if card is None:
+            continue
+        years = getattr(card, "seasons_coached", 0) or 0
+        coaches.append({
+            "side": side, "team": name,
+            "name": f"{card.first_name} {card.last_name}".strip(),
+            "face": _coach_face_url_for(card.coach_id, getattr(card, "gender", "")),
+            "philosophy": game_day.plain(getattr(card, "philosophy", "")),
+            "background": game_day.plain(getattr(card, "background", "")),
+            "years": years,
+            "record": f"{getattr(card, 'career_wins', 0)} and {getattr(card, 'career_losses', 0)}",
+        })
+
+    fm = _face_map(season)
+    watch = []
+    for side, name, team in (("home", game.home_team, home_t), ("away", game.away_team, away_t)):
+        if team is None:
+            continue
+        watch.append({"side": side, "team": name, "players": [
+            {"name": p.name, "tag": game_day.player_tag(p), "line": game_day.player_line(p),
+             "face": fm.get((name, p.name))}
+            for p in game_day.players_to_watch(team)]})
+
+    field = None
+    if home_t is not None and not (game.neutral_site_location or week >= 900):
+        v = venue_for(home_t.name, season.team_states.get(game.home_team) or getattr(home_t, "state", ""),
+                      getattr(home_t, "city", ""), "college")
+        roof = {"open": "open air", "dome": "under a dome", "retractable": "retractable roof"}.get(v.roof, v.roof)
+        field = f"{v.surface.capitalize()}, {roof}"
+        if v.altitude_ft and v.altitude_ft >= 3000:
+            field += f", {v.altitude_ft:,} feet up"
+    phase = sess.get("phase")
+    can_sim = (not game.completed) and phase in _GAME_DAY_JOBS
+    next_week = season.get_last_completed_week() + 1 if phase == "regular" else None
+    fr = _game_day_result(session_id, week, game) if game.completed else None
+    return templates.TemplateResponse("college/preview.html", _ctx(
+        request, section="college", session_id=session_id, season=season, game=game,
+        week=week, game_idx=game_idx, tape=tape, standfirst=standfirst,
+        home_record=record(game.home_team), away_record=record(game.away_team),
+        coaches=coaches, watch=watch, field=field, phase=phase, can_sim=can_sim,
+        weeks_first=(next_week is not None and next_week < week), next_week=next_week,
+        job=job, then=then, has_pbp=game_day.has_play_by_play(fr),
+        human=set(getattr(season, "human_teams", None) or ()),
+        stadium_url=_stadium_url_for(game.home_team),
+    ))
+
+
+@router.post("/college/{session_id}/preview/{week}/{game_idx}")
+async def college_game_preview_go(request: Request, session_id: str, week: int, game_idx: int):
+    """A game day choice: simulate the week through the same sim job the
+    season page starts, then land on the live replay or the final."""
+    from urllib.parse import quote
+    import api.main as A
+    from api import sim_jobs
+    from stats_site import game_day
+    form = await request.form()
+    then = form.get("then") if form.get("then") in ("live", "half", "final") else "final"
+    back = f"/stats/college/{session_id}/preview/{week}/{game_idx}"
+    sess = await run_in_threadpool(A._get_session, session_id)
+    season = A._require_season(sess)
+    game = game_day.find_game(season, week, game_idx)
+    if game is None:
+        raise HTTPException(404, "Game not found")
+    if game.completed:
+        return RedirectResponse(f"{back}?then={then}", status_code=303)
+    what = _GAME_DAY_JOBS.get(sess.get("phase"))
+    if what is None:
+        return RedirectResponse(f"{back}?err={quote('This game cannot be played from here yet. Go back to the season page.')}", status_code=303)
+    if not sim_jobs.running(session_id):
+        sim_jobs.clear(session_id)
+        sim_jobs.start(session_id, what)
+    return RedirectResponse(f"{back}?then={then}", status_code=303)
+
+
+@router.get("/college/{session_id}/live/{week}/{game_idx}", response_class=HTMLResponse)
+def college_game_live(request: Request, session_id: str, week: int, game_idx: int, start: str = ""):
+    from stats_site import game_day
+    api = _get_api()
+    try:
+        sess = api["get_session"](session_id)
+    except HTTPException:
+        raise HTTPException(404, "Session not found")
+    season = api["require_season"](sess)
+    game = game_day.find_game(season, week, game_idx)
+    if game is None:
+        raise HTTPException(404, "Game not found")
+    if not game.completed:
+        return RedirectResponse(f"/stats/college/{session_id}/preview/{week}/{game_idx}", status_code=303)
+    fr = _game_day_result(session_id, week, game)
+    if not game_day.has_play_by_play(fr):
+        return RedirectResponse(f"/stats/college/{session_id}/game/{week}/{game_idx}", status_code=303)
+    ht, at = season.teams.get(game.home_team), season.teams.get(game.away_team)
+    payload = game_day.live_payload(fr, game.home_team, game.away_team,
+                                    getattr(ht, "abbreviation", ""), getattr(at, "abbreviation", ""))
+    payload["start"] = "half" if start == "half" else ""
+    payload["game_url"] = f"/stats/college/{session_id}/game/{week}/{game_idx}"
+    return templates.TemplateResponse("college/live.html", _ctx(
+        request, section="college", session_id=session_id, season=season, game=game,
+        week=week, game_idx=game_idx, payload=payload,
+        halftime=game_day.halftime_report(payload),
+        final_home=game_day.fmt_score(game.home_score), final_away=game_day.fmt_score(game.away_score),
+    ))
+
+
 _PACKAGE_NAMES = None
 
 
@@ -3474,7 +3982,72 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
         stadium_url=_stadium_url_for(team_name),
         intl_data=intl_data,
         player_obj=player, all_teams=sorted(season.teams.keys()),
+        game_index=_college_game_index(season),
+        tape=_player_tape(season, team_name, player_name),
     ))
+
+
+def _college_game_index(season):
+    """{(week, home, away): index within its week}, the numbering game page links use."""
+    idx, counters = {}, {}
+    games = list(season.schedule) + list(season.playoff_bracket or []) + [bg.game for bg in (season.bowl_games or [])]
+    for g in games:
+        n = counters.get(g.week, 0)
+        idx[(g.week, g.home_team, g.away_team)] = n
+        counters[g.week] = n + 1
+    return idx
+
+
+_TAPE_SCORES = ("touchdown", "successful_kick", "punt_return_td", "int_return_td", "missed_dk_return_td")
+
+
+def _player_tape(season, team_name, player_name, limit=40):
+    """Plays that name this player, from games that kept their full play by play.
+
+    Only games a human controlled team played in keep every play (engine/play_log.py),
+    so for most players this is empty and the page leaves the section out."""
+    idx = _college_game_index(season)
+    plays = []
+    for game in _all_college_games(season):
+        fr = getattr(game, "full_result", None)
+        if not game.completed or not fr or fr.get("trimmed"):
+            continue
+        if team_name not in (game.home_team, game.away_team):
+            continue
+        side = "home" if game.home_team == team_name else "away"
+        opp = game.away_team if side == "home" else game.home_team
+        gi = idx.get((game.week, game.home_team, game.away_team), 0)
+        for n, p in enumerate(fr.get("play_by_play") or [], 1):
+            desc = p.get("description") or ""
+            if player_name not in desc:
+                continue
+            ptype, result = p.get("play_type") or "", p.get("result") or ""
+            offense = (p.get("snap_possession") or p.get("possession")) == side
+            if result in _TAPE_SCORES and (offense or result in ("int_return_td", "punt_return_td")):
+                kind = "scores"
+            elif not offense:
+                kind = "defense"
+            elif ptype in ("run", "trick_play"):
+                kind = "carries"
+            elif ptype == "kick_pass":
+                kind = "kick_passes"
+            elif ptype in ("lateral_chain", "lateral"):
+                kind = "laterals"
+            elif ptype in ("drop_kick", "place_kick", "punt", "fake_punt"):
+                kind = "kicks"
+            else:
+                kind = "other"
+            t = p.get("time_remaining")
+            yards = p.get("yards")
+            plays.append({
+                "kind": kind, "week": game.week, "opponent": opp, "game_idx": gi, "n": n,
+                "quarter": p.get("quarter"),
+                "clock": f"{int(t) // 60}:{int(t) % 60:02d}" if isinstance(t, (int, float)) else "",
+                "title": (result or ptype).replace("_", " ").capitalize(),
+                "yards": round(yards) if isinstance(yards, (int, float)) else None,
+                "description": desc,
+            })
+    return plays[-limit:] if len(plays) > limit else plays
 
 
 def _face_map(season):
@@ -6031,11 +6604,16 @@ def face_pool_page(request: Request):
     from engine.face_generator import get_pool_size
     n = get_pool_size(_FACES_DIR)
     has_key = bool(os.environ.get("PIXELLAB_API_KEY", ""))
-    # Show a random-ish preview of existing faces (up to 24)
-    preview = list(range(min(n, 24)))
+    # A sample of each pool: players, coaches (both pools), officials.
+    preview = list(range(min(n, 72)))
+    coach_files = _get_coach_face_pool_files()
+    coach_preview = [f for pair in zip(coach_files.get("f", [])[:6], coach_files.get("m", [])[:6]) for f in pair]
+    ref_n = _get_ref_pool_size()
     return templates.TemplateResponse("faces.html", _ctx(
         request, section="faces", pool_size=n, has_key=has_key,
-        preview_indices=preview,
+        preview_indices=preview, coach_preview=coach_preview,
+        coach_pool_f=len(coach_files.get("f", [])), coach_pool_m=len(coach_files.get("m", [])),
+        ref_pool_size=ref_n, ref_preview=list(range(min(ref_n, 6))),
     ))
 
 
