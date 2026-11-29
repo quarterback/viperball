@@ -75,7 +75,9 @@ position.
 
 - Four 10 minute quarters, a 40 minute game.
 - Halftime between the 2nd and 3rd quarters.
-- The away team receives to start the 3rd quarter.
+- The team that did not have the opening possession receives to start the 3rd quarter, at its
+  own 20. Whatever was happening when the half ended, including a drive in progress or a
+  restart owed after a late score, ends with the half.
 
 ### Running clock
 
@@ -107,7 +109,9 @@ end on a defensive foul that would give the offense an untimed down.
 ### Coin toss
 
 The visiting team calls the toss. The winner chooses to receive, kick or defer to the
-second half. The loser picks the end to defend.
+second half. The loser picks the end to defend. In the simulation the winner always defers,
+so the loser receives the opening possession, and the loser takes the end that puts the
+first quarter wind at her back.
 
 ---
 
@@ -195,15 +199,32 @@ defense that recovers a blocked kick and returns it for a touchdown scores 9.5.
 
 ## 7. Restarts and Delta Yards
 
-There is no kickoff. After every score the team that did not score receives the ball.
+There is no traditional kickoff. After a touchdown, successful scoring kick or return
+touchdown, the team that did not score receives the ball under Delta Yards.
 
-- **Delta Yards.** The receiving team starts at its own 20, moved back one yard for every
-  point it leads by and forward one yard for every point it trails by. A team down 14 starts
-  at its own 34; a team up 10 starts at its own 10. A drive never starts behind the 1 or
-  past the opponent's 20.
-- **After a safety,** the team that conceded it restarts from its own 20.
-- **After a pindown,** the receiving team starts at its own 25.
-- **Opening and second half possessions** start at the receiving team's own 20.
+- **Delta Yards.** Let the receiving team's margin be its score minus its opponent's score
+  immediately after the scoring play. The engine starts the receiving team at
+  `clamp(int(20 - margin), 1, 80)`. A team down 14 starts at its own 34; a team up 10
+  starts at its own 10. A drive never starts behind the 1 or past the opponent's 20.
+- **Half-point margins.** Bells can make the margin fractional. The current engine converts
+  the calculated yardline with integer truncation: a team up 0.5 starts at its own 19,
+  while a team down 0.5 starts at its own 20.
+- **After a safety,** the team that conceded it restarts from its own 20. The safety does
+  not use Delta Yards on that restart, but the 2 points count toward later Delta margins.
+- **After a pindown,** the receiving team starts at its own 25. The pindown does not use
+  Delta Yards on that restart, but the point counts toward later Delta margins.
+- **After a bell,** play continues. A bell does not restart play by itself; it affects only
+  later Delta calculations.
+- **Opening and second half possessions** start at the receiving team's own 20. The coin
+  toss loser receives first and the winner receives the second half. A Delta restart owed
+  after a score on the last play of the half is not played; the second half starts fresh.
+- **Bonus possession.** When a bonus possession comes due right after a score, it replaces
+  the Delta restart the other team was owed. That restart is not played and its yards do not
+  count toward either team's Delta Yards.
+- **Overtime.** Each overtime period starts at the receiving team's own 20; Delta Yards
+  does not apply to the opening possession of an overtime period.
+
+See [Delta Yards mechanics](docs/DELTA_YARDS.md) for the full engine-derived reference.
 
 ---
 
@@ -888,6 +909,17 @@ starter.
 ---
 
 ## 20. Version History
+
+### v2.2.2, November 28, 2026
+
+- The coin toss decides the opening possession. The winner defers and receives the second
+  half; the loser receives first and picks the end, taking the first quarter wind.
+- The second half starts with a fresh possession at the receiving team's own 20. A drive
+  or a Delta restart still pending when the half ends does not carry over.
+- A bonus possession that comes due right after a score replaces the Delta restart the
+  other team was owed, and that restart's yards no longer count.
+- Restart exceptions (safety, pindown, bell, overtime) and half point margins written out.
+  The full reference is docs/DELTA_YARDS.md.
 
 ### v2.2.1, November 28, 2026
 

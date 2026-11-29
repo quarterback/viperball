@@ -7678,7 +7678,8 @@ class ViperballEngine:
         # V2: Apply pregame composure modifiers
         self._apply_pregame_composure()
 
-        self.kickoff("away")
+        self._opening_receiver = self._coin_toss()
+        self.kickoff(self._opening_receiver)
 
         for quarter in range(1, 5):
             self.state.quarter = quarter
@@ -7688,6 +7689,7 @@ class ViperballEngine:
                 self._roll_half_form(0 if quarter == 1 else 1)
 
             if quarter == 3:
+                self._second_half_restart()
                 self._halftime_caller_change()
                 self._apply_halftime_coaching_adjustments()
                 self.recover_energy_halftime()
@@ -7713,6 +7715,7 @@ class ViperballEngine:
                     self._bonus_drives_remaining = -1
                     # Force the bonus possession from the baseline yard line
                     _bonus_baseline = V2_ENGINE_CONFIG.get("starting_yard_line", 20)
+                    self._discard_pending_restart()
                     self.state.possession = bonus_team
                     self.state.field_position = _bonus_baseline
                     self.state.ball_x = FW.MIDDLE
@@ -7862,7 +7865,7 @@ class ViperballEngine:
             self.state.away_timeouts = 4
             self.state.three_min_warning_triggered = False
 
-            # Alternate possession each OT (first OT: away starts, like Q3)
+            # Alternate possession each OT (the visitors start the first one)
             if ot_number % 2 == 1:
                 self.state.possession = "away"
             else:
@@ -8068,6 +8071,74 @@ class ViperballEngine:
         self.state.down = 1
         self.state.yards_to_go = 20
 
+    def _coin_toss(self) -> str:
+        """Run the pregame toss and return the team that receives first.
+
+        The visiting team calls it. The winner defers, so she receives to
+        start the second half and the loser receives the opening
+        possession. The loser then picks the end to defend, taking the
+        first quarter wind at her back when there is one. The toss draws
+        from its own seeded stream so it does not move any other roll.
+        """
+        rng = (random.Random(f"coin-toss:{self.seed}") if self.seed is not None
+               else random.Random())
+        winner = rng.choice(("home", "away"))
+        loser = "away" if winner == "home" else "home"
+        wind = self.game_weather.effects(1).get("wind_along", 0.0)
+        if wind:
+            # Positive wind blows toward the north end.
+            loser_north = wind > 0
+            self._home_north_odd = loser_north if loser == "home" else not loser_north
+        else:
+            self._home_north_odd = True
+        self.coin_toss = {"winner": winner, "choice": "defer", "opening_receiver": loser,
+                          "second_half_receiver": winner,
+                          "home_attacks_north_q1": self._home_north_odd}
+        return loser
+
+    def _discard_pending_restart(self):
+        """Drop a Delta Yards restart that was scheduled but never snapped.
+
+        A restart is calculated as soon as a team scores. When something
+        else takes the next possession first (the start of the second half,
+        or a bonus possession after an interception), that restart is never
+        played. Its yards come off the receiving team's Delta Yards totals
+        and its cost is not handed to the drive that replaces it.
+        """
+        pending = getattr(self, "_restart_pending", None)
+        if pending:
+            cost = self._current_drive_delta_cost
+            if pending == "home":
+                self.state.home_delta_yards -= cost
+                if cost > 0:
+                    self.state.home_delta_drives -= 1
+            else:
+                self.state.away_delta_yards -= cost
+                if cost > 0:
+                    self.state.away_delta_drives -= 1
+        self._current_drive_delta = False
+        self._current_drive_delta_cost = 0
+        self._restart_pending = None
+
+    def _second_half_restart(self):
+        """Start the second half with a fresh possession at the baseline.
+
+        The team that did not receive the opening possession gets the ball
+        at its own 20, first and 20, whatever happened late in the second
+        quarter. A Delta Yards restart that was calculated after a late
+        second quarter score but never snapped is discarded, so its yards
+        do not count in the Delta Yards totals.
+        """
+        self._discard_pending_restart()
+        opening = getattr(self, "_opening_receiver", "away")
+        self.state.possession = "home" if opening == "away" else "away"
+        self.state.field_position = V2_ENGINE_CONFIG.get("starting_yard_line", 20)
+        self.state.ball_x = FW.MIDDLE
+        self.state.down = 1
+        self.state.yards_to_go = 20
+        self.state.kick_mode = False
+        self._next_drive_origin = "second_half"
+
     def kickoff(self, receiving_team: str):
         """Dynamic field position system — no traditional kickoff.
 
@@ -8115,6 +8186,8 @@ class ViperballEngine:
         # Flag for the upcoming drive — did it start under delta penalty?
         self._current_drive_delta = delta_cost > 0
         self._current_drive_delta_cost = delta_cost
+        # Until a drive snaps from it, this restart can still be replaced.
+        self._restart_pending = receiving_team
 
         self.state.field_position = start_position
         self.state.ball_x = FW.MIDDLE
@@ -8169,6 +8242,7 @@ class ViperballEngine:
         drive_quarter = self.state.quarter
         drive_delta = self._current_drive_delta
         drive_delta_cost = self._current_drive_delta_cost
+        self._restart_pending = None
         self._current_drive_delta = False  # Reset for next drive
         self._current_drive_delta_cost = 0
         drive_plays = 0
@@ -8982,12 +9056,12 @@ class ViperballEngine:
         return " · ".join(parts)
 
     def _attack_sign(self, side: Optional[str] = None) -> int:
-        """+1 if this side heads for the north end this period. The home team
-        heads north in the first and third quarters (and odd overtimes); the
-        teams switch ends every quarter."""
+        """+1 if this side heads for the north end this period. The coin toss
+        sets which end the home team attacks in the first and third quarters
+        (and odd overtimes); the teams switch ends every quarter."""
         side = side or self.state.possession
         q = self.state.quarter
-        home_north = (q % 2 == 1)
+        home_north = (q % 2 == 1) == getattr(self, "_home_north_odd", True)
         north = home_north if side == "home" else not home_north
         return 1 if north else -1
 
@@ -19393,6 +19467,7 @@ class ViperballEngine:
             "defensive_reads": self._defense_read_counts,
             "defensive_rush": {side: self._rush_summary(side) for side in ("home", "away")},
             "special_teams_tactics": {side: {"profile": self._st_tactics[side], "calls": self._st_calls[side]} for side in ("home", "away")},
+            "coin_toss": getattr(self, "coin_toss", None),
             "weather": self.game_weather.label(1),
             "weather_label": self.game_weather.describe(1),
             "weather_description": self._weather_story(),

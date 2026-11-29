@@ -16,6 +16,7 @@ Open [http://localhost:5000/stats/](http://localhost:5000/stats/). Use College o
 - [Quick start](QUICKSTART.md) — installation, first season, saves and analytics.
 - [Game modes and features](FEATURES.md) — the college, high-school, professional, WVL and international systems.
 - [Full rulebook](RULES.md) and [CVL competition rules](COLLEGE_RULES.md) — the sport and league regulations.
+- [Delta Yards mechanics](docs/DELTA_YARDS.md) — the current engine-derived restart rule, exceptions and edge cases.
 - [Analytics](ANALYTICS.md) — the portal, formulas, scoring and model limitations.
 - [Coaching](COACHING_SPEC.md) and [tactical schools](docs/OFFENSE_SCHEMAS.md) — game plans, staff and careers.
 - [Engine](ENGINE_README.md), [application architecture](ARCHITECTURE_STATS_SITE_AND_RECRUITING.md) and [stats-site guide](docs/stats-site.md) — for developers.
@@ -189,7 +190,7 @@ Each team has 3 challenges per game. A coach may challenge the spot of the ball,
 
 ### Coin Toss
 
-The visiting team calls the coin toss. The winner chooses to receive, kick, or defer to the second half. The loser selects which end of the field to defend.
+The visiting team calls the coin toss. The winner chooses to receive, kick, or defer to the second half. The loser selects which end of the field to defend. In the simulation the winner always defers, so the loser gets the ball first and the winner gets it to start the third quarter; the loser takes the end that puts the first quarter wind at her back.
 
 ---
 
@@ -598,9 +599,9 @@ A player who exhibits signs of a concussion is immediately removed from the game
 
 ### Restarts After Scoring
 
-Viperball does not use traditional kickoffs. After every score, the non-scoring team receives the ball and begins its possession under **Delta Yards**: the starting spot is its own 20-yard line, moved back one yard for every point it leads by and forward one yard for every point it trails by. A team down 14 starts at its own 34; a team up 10 starts at its own 10. A drive never starts behind the 1-yard line or past the opponent's 20. The elimination of the kickoff removes the most dangerous collision play in gridiron sports while maintaining the flow of the game, and Delta Yards keeps trailing teams within reach.
+Viperball does not use traditional kickoffs. After touchdowns, successful scoring kicks and return touchdowns, the non-scoring team receives the ball under **Delta Yards**: the starting spot is its own 20-yard line, moved back one yard for every point it leads by and forward one yard for every point it trails by. A team down 14 starts at its own 34; a team up 10 starts at its own 10. A drive never starts behind the 1-yard line or past the opponent's 20. The elimination of the kickoff removes the most dangerous collision play in gridiron sports while maintaining the flow of the game, and Delta Yards keeps trailing teams within reach.
 
-After a safety, the team that conceded it restarts from its own 20-yard line.
+Safeties and pindowns use fixed restarts instead of Delta Yards. Bells are live-ball scores and do not restart play. The opening possession and the start of the second half begin at the receiving team's own 20, and overtime possessions start at the 20. See [Delta Yards mechanics](docs/DELTA_YARDS.md) for the engine-accurate formula, half-point behavior and edge cases.
 
 ### Punt Returns
 
@@ -674,7 +675,7 @@ Games are played in the weather at the home venue, or at the neutral site, for t
 
 **The field.** Rain soaks the field, and it stays wet after the rain stops. Grass turns to mud and holds water longer than turf, which drains. Snow builds up on the field and melts off when it warms above freezing. A wet field below 28°F freezes.
 
-**Ends and the wind.** The home team attacks the north end in the first and third quarters and in odd overtime periods; the teams switch ends every quarter. A wind at the kicker's back adds range to snap kicks and field goals and length to punts. A headwind takes them away. A crosswind costs accuracy.
+**Ends and the wind.** The coin toss loser picks the end to defend, taking the first quarter wind at her back when there is wind, and attacks that way in the first and third quarters and in odd overtime periods; the teams switch ends every quarter. A wind at the kicker's back adds range to snap kicks and field goals and length to punts. A headwind takes them away. A crosswind costs accuracy.
 
 **What the conditions do.**
 
