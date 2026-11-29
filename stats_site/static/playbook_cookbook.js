@@ -33,6 +33,11 @@
     cf_pivot_turn: [["pivot", "Edge takes the Zeroback: pitch"], ["keep", "Edge stays home: Zeroback keeps"]],
     cf_double_clear: [["seam", "A decoy draws his man: Viper through the seam"], ["kick", "Nobody bites: kick to the Viper"]],
     cf_same_look_reverse: [["look", "The look"], ["reverse", "The reverse from the same look"]],
+    // The Twist (engine/twist_hitop.py).
+    tw_dive_cut: [["cut", "Defense moves with the show: cut back"], ["dive", "Defense holds: planted dive"], ["push", "Stacked box, short yardage: power push"]],
+    tw_kick_pass: [["grass", "Coverage turns: kick to the open grass"], ["outlet", "Blitz: quick kick outlet"], ["held", "Coverage holds: inside run"]],
+    tw_snap_kick: [["shot", "Show a carry, then the snap kick"], ["cut", "Rush chases the show: cut back"], ["offload", "Blitz: one lateral away"]],
+    tw_offload: [["offload", "Tackler commits: offload to support"], ["keep", "Tackler waits: Zeroback keeps"]],
   };
 
   const width = 640;
@@ -307,6 +312,27 @@
     cf_same_look_reverse: (v, p) => v === "reverse"
       ? [[p.Z.x, p.Z.y, 335, 128, color.run], [335, 128, 470, 250, color.run], [470, 250, 520, 262, color.run]]
       : [[p.Z.x, p.Z.y, 362, 82, color.run], [362, 82, 500, 60, color.run]],
+    // The Twist: the show goes toward the bottom (wide) side.
+    tw_dive_cut: (v, p) => {
+      if (v === "push") return [[p.Z.x, p.Z.y, 400, 160, color.run]];
+      if (v === "dive") return [[p.W.x, p.W.y, 330, 250, color.move], [p.Z.x, p.Z.y, 431, 165, color.run]];
+      return [[p.Z.x, p.Z.y, 322, 225, color.move], [p.H.x, p.H.y, 360, 150, color.run], [360, 150, 490, 80, color.run]];
+    },
+    tw_kick_pass: (v, p) => {
+      if (v === "outlet") return [[p.S.x, p.S.y, 380, 200, color.move], [p.Z.x, p.Z.y, 380, 200, color.kick]];
+      if (v === "held") return [[p.W.x, p.W.y, 330, 250, color.move], [p.Z.x, p.Z.y, 431, 165, color.run]];
+      return [[p.W.x, p.W.y, 330, 250, color.move], [p.V.x, p.V.y, 470, 50, color.move], [p.Z.x, p.Z.y, 520, 60, color.kick]];
+    },
+    tw_snap_kick: (v, p) => {
+      if (v === "cut") return [[p.Z.x, p.Z.y, 322, 225, color.move], [p.H.x, p.H.y, 360, 150, color.run], [360, 150, 480, 120, color.run]];
+      if (v === "offload") return [[p.H.x, p.H.y, 300, 120, color.move], [p.Z.x, p.Z.y, 320, 200, color.run],
+                                   [320, 200, 300, 120, color.lateral], [300, 120, 470, 90, color.run]];
+      return [[p.Z.x, p.Z.y, 322, 185, color.run], [322, 185, 616, 160, color.kick]];
+    },
+    tw_offload: (v, p) => v === "keep"
+      ? [[p.Z.x, p.Z.y, 425, 165, color.run]]
+      : [[p.H.x, p.H.y, 370, 195, color.move], [p.Z.x, p.Z.y, 375, 165, color.run],
+         [375, 165, 370, 195, color.lateral], [370, 195, 480, 210, color.run]],
   };
 
   // Cross code defense: which real defenders move, and where.
@@ -326,6 +352,11 @@
     ds_monster: ({ back, bx }) => [[bx, back[4], 475, 288]],
     ds_triangle_two: ({ back, bx }) => [[bx, back[1], 390, 68], [bx, back[2], 388, 160]],
     ds_blanket: ({ back, bx }) => [[bx, back[0], 400, 128], [bx, back[4], 400, 190], [bx, back[5], 405, 170]],
+    // Hi-Top Fade (engine/twist_hitop.py): the high layer stands up, the edges hold.
+    ht_hitop_fade: ({ back, bx, x }) => [[bx, back[1], 520, back[1]], [bx, back[4], 520, back[4]],
+                                         [x, 118, 392, 62], [x, 202, 392, 258]],
+    ht_hitop_lid: ({ back, bx }) => [[bx, back[2], 560, 140], [bx, back[3], 560, 180],
+                                     [bx, back[0], 520, back[0]], [bx, back[5], 520, back[5]]],
   };
 
   function diagram() {
