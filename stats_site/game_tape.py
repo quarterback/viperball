@@ -657,7 +657,7 @@ def _key_plays(plays_out, game, names):
     top = [c for c in top if c["score"] > 0] or top[:2]
     top.sort(key=lambda c: plays_out.index(c["p"]))
     return [{"i": c["p"]["i"], "title": c["title"], "when": f"Q{c['p']['q']} {c['p']['clock']}".strip(),
-             "text": c["p"]["text"], "line": c["p"]["scoreLine"], "path": c["p"]["mini"]} for c in top]
+             "text": c["p"].get("textFull") or c["p"]["text"], "line": c["p"]["scoreLine"], "path": c["p"]["mini"]} for c in top]
 
 
 def _mini_path(side, fp, yards, y0, y1, result, kind):
@@ -736,6 +736,9 @@ def build(fr, game, abbr=None, mascots=None):
             "labels": {_split(x)[0]: short(x) for x in players[:2] if _split(x)[0]},
             "drive": drive_of.get(i),
         }
+        if full and o["score"]:
+            again = _describe(p, side, names, Namer())
+            o["textFull"] = again[1] if again else text
         o["mini"] = _mini_path(side, fp, o["gain"], y0, y1, o["result"], kind)
         plays_out.append(o)
     # Plays outside any drive (bonus possession notices) join the next drive.

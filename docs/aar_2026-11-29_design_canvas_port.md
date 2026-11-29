@@ -1,0 +1,51 @@
+# AAR: the "Viperball" design canvas, ported to the stats site
+
+This is the session record. Each page group has its own AAR, listed under the steps.
+
+## What was asked
+Build the design canvas "Viperball" (twelve artboards on four pages: Game day, Season,
+Teams and players, Type and text) in the stats site, using the site's own parts.
+
+## Steps
+1. **Shared base** (`stats_site/templates/base.html`, "2026 redesign layer").
+   - The top bar now matches the design. The pixel wordmark goes home. The leagues
+     sit on the left, and Archives, Search, Saves, Tools and My Team (in green) sit
+     on the right. Nav icons are hidden because the design has none.
+   - The type scale from the Type and text artboard applies to every page. H1 is
+     Departure Mono 56. H2 to H6 are Geist 32, 24, 19, 16 and 14. Standfirst, body,
+     play text and meta text each have a style, and numbers use Geist Mono.
+   - Shared classes (`vb-*`) cover cards, dark panels, buttons, form fields,
+     segmented pickers, tables with group rows, rating meters, chips and link lists.
+     They use the theme variables, so every theme still works.
+   - The page width is 1360 like the design. The external font service is gone, so
+     every font now comes from the site itself.
+   - A `head` block was added so a page can carry its own styles.
+2. **Season home, new season form, week results.** The week results page is new, at
+   `/college/{sid}/week/{week}`. See `aar_2026-11-29_season_home_new_season_week_page.md`.
+3. **Team, player and faces pages.** Every section the old pages had is kept, in the
+   new style. The faces page copy says how faces are really made (picked from a
+   drawn pool by player id), not what the mockup claimed.
+4. **Finished game page.** It opens on a recap, with Recap, Field, Box score, Play by
+   play and Charts tabs. The Field tab is the tape viewer from the "Tape" artboard.
+   See `aar_2026-11-29_completed_game_page.md`.
+5. **Game day.** The preview, live replay and halftime report pages are new. The
+   season home's next game card links to the preview ("Go to the game"). The week
+   page links your own game to the live replay. See
+   `aar_2026-11-29_game_day_preview_and_live.md`.
+
+## Left out on purpose
+- **"Call the plays yourself" and the halftime adjustments.** The engine plays a
+  whole week at once and cannot stop at the half or take a call. A choice that
+  changes nothing would mislead, so those controls are not shown. "Watch it live"
+  and "Sim to halftime" replay the finished game. Both need engine work first.
+- **Mockup details the engine does not record.** These are the coin toss and
+  weather before kickoff, team logos and team color values, depth chart and
+  recruiting tabs, and exact player spots on the field. The field shows the
+  design's formation set around the recorded line of scrimmage.
+
+## Checked
+- Each page group was screenshotted at 1440 and 390 wide.
+- The Field tab and the live replay were clicked through in Playwright, with no
+  console errors and no sideways scroll.
+- The full test suite was run, and `tests/test_game_day_pages.py` was added.
+- The NiceGUI app was not touched.
