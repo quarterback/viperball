@@ -55,9 +55,19 @@ def test_polished_pages_render(tmp_path, monkeypatch):
     result=client.post(base+"/season/simulate-week",json={})
     assert result.status_code==200,result.text
     week=result.json()["week"]
+    # Full play by play is kept for the human team's games (engine/play_log.py).
+    season=api.sessions[sid]["season"]
+    def human_game():
+        return next((g for g in season.schedule if g.completed
+            and names[0] in (g.home_team,g.away_team)),None)
+    while human_game() is None:
+        client.post(base+"/season/simulate-week",json={}).raise_for_status()
+    hg=human_game()
+    week=season.get_last_completed_week()
+    human_url=prefix+"/game/"+str(hg.week)+"/"+str([g for g in season.schedule if g.week==hg.week].index(hg))
     pages={"/stats/":"home-leagues",prefix+"/":"UI verification season",
         prefix+"/team/"+quote(names[0],safe=""):"Coaching Staff",
-        prefix+"/game/"+str(week)+"/0":"pbp-row",
+        human_url:"pbp-row",
         prefix+"/luck":"Actual wins minus expected wins",
         prefix+"/schedule":"matchup-list",
         prefix+"/schedule?week="+str(week):"matchup-list",

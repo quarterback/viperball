@@ -58,3 +58,7 @@ Focused scripts against the real engine, not the full test suite:
 - **Engine changes.** A save made before a deploy that renames or removes an engine class can fail to open. It fails with a plain message and nothing is half loaded.
 - **Reopen time.** A finished season reads its box scores back when it reopens, a few seconds for a trimmed season.
 - The first save after this deploy happens on the next sim. Seasons that were only in memory before the deploy are gone.
+
+## Follow up: tests
+
+The PR's interface check failed because `tests/test_ui_unslop.py` opened the first game of the week and expected play by play rows, and that game was a simmed game that no longer keeps them. The test now opens a game the human team played. `tests/test_field_width.py` checks detailed width data on a season with no human team, so its season now turns on Keep play by play for every game. `tests/test_ui_unslop.py`, `tests/test_data_export.py`, the field width site test and `tests/test_custom_playbooks.py` pass.

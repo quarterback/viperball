@@ -82,7 +82,8 @@ def test_stats_site_shows_field_width(tmp_path, monkeypatch):
     import api.main as api
     client = TestClient(api.app)
     sid = client.post("/sessions", json={}).json()["session_id"]
-    client.post(f"/sessions/{sid}/season", json={}).raise_for_status()
+    # No human team here, so keep full play by play for every game.
+    client.post(f"/sessions/{sid}/season", json={"keep_play_by_play": True}).raise_for_status()
     client.post(f"/sessions/{sid}/season/simulate-week", json={}).raise_for_status()
     base = f"/stats/data/college/{sid}"
     games = client.get(base + "/games.json").json()
