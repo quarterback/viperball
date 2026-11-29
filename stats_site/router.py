@@ -1307,8 +1307,22 @@ def _game_tape_parts(season, fr, game_data):
         if t is not None:
             abbr[side] = getattr(t, "abbreviation", "") or ""
             mascots[side] = getattr(t, "mascot", "") or ""
+    faces, coaches = {"home": {}, "away": {}}, {}
+    if season is not None:
+        try:
+            fm = _face_map(season)
+            staffs = getattr(season, "coaching_staffs", None) or {}
+            for side in ("home", "away"):
+                tname = game_data.get(f"{side}_team")
+                faces[side] = {pname: url for (t, pname), url in fm.items() if t == tname and url}
+                card = (staffs.get(tname) or {}).get("head_coach")
+                if card is not None:
+                    coaches[side] = {"name": f"{card.first_name} {card.last_name}".strip(),
+                                     "face": _coach_face_url_for(card.coach_id, getattr(card, "gender", ""))}
+        except Exception:
+            logging.getLogger(__name__).exception("tape faces failed")
     try:
-        return game_tape.build(fr, game_data, abbr=abbr, mascots=mascots)
+        return game_tape.build(fr, game_data, abbr=abbr, mascots=mascots, faces=faces, coaches=coaches)
     except Exception:
         logging.getLogger(__name__).exception("game tape failed")
         return {}

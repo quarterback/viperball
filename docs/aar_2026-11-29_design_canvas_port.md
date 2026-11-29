@@ -33,6 +33,11 @@ Teams and players, Type and text) in the stats site, using the site's own parts.
    page links your own game to the live replay. See
    `aar_2026-11-29_game_day_preview_and_live.md`.
 
+6. **The tape moves and shows faces.** Plays animate on the Field tab, players are
+   drawn as their own sprites, and the faces of the players in each play (and the
+   head coach on a score) sit above the call. See
+   `aar_2026-11-29_tape_movement_and_faces.md`.
+
 ## Left out on purpose
 - **"Call the plays yourself" and the halftime adjustments.** The engine plays a
   whole week at once and cannot stop at the half or take a call. A choice that

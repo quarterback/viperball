@@ -80,6 +80,12 @@
 .tp-scored.away { background: var(--tp-away); }
 .tp-play { display: flex; flex-direction: column; gap: 16px; }
 .tp-play .tp-head { margin: 0; font-size: 36px; line-height: 1.1; font-weight: 400; }
+.tp-faces { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-bottom: 6px; }
+.tp-face { display: flex; gap: 12px; align-items: center; }
+.tp-face img { width: 56px; height: 56px; image-rendering: pixelated; border-radius: 10px; background: var(--bg-alt); }
+.tp-face > span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: var(--fg-dim); }
+.tp-face b { font-size: 17px; font-weight: 600; color: var(--fg-bright); }
+.tp-face.tp-coach { margin-left: auto; padding: 6px 14px 6px 6px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .tp-play .vb-call { max-width: 46ch; font-size: 21px; font-weight: 400; line-height: 1.45; }
 .tp-controls, .tp-jump { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .tp-controls .vb-btn { min-height: 44px; }
@@ -312,6 +318,7 @@ button.tp-cell:hover { filter: brightness(.95); }
   <div class="vb-row" style="gap:28px">
     <section aria-label="This play" class="vb-grow tp-play">
       <div aria-live="polite" class="vb-stack" style="gap:8px">
+        <div class="tp-faces" id="tp-faces" hidden></div>
         <p class="vb-label" id="tp-num" style="margin:0"></p>
         <h3 class="vb-state tp-head" id="tp-head"></h3>
         <p class="vb-call" id="tp-text"></p>
@@ -347,7 +354,7 @@ button.tp-cell:hover { filter: brightness(.95); }
     <p class="vb-meta">Final: {{ game.away_team }} {{ sc(game.away_score) }}, {{ game.home_team }} {{ sc(game.home_score) }}. The outlined block is the drive on the field.</p>
   </section>
 </div>
-<script id="tape-data" type="application/json">{{ {'names': tp.names, 'abbr': tp.abbr, 'plays': tp.plays, 'drives': tp.drives}|tojson }}</script>
+<script id="tape-data" type="application/json">{{ {'names': tp.names, 'abbr': tp.abbr, 'plays': tp.plays, 'drives': tp.drives, 'faces': tp.faces or {}, 'coaches': tp.coaches or {}}|tojson }}</script>
 </div>
 {% endif %}
 
