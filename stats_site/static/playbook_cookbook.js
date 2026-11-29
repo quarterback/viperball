@@ -122,7 +122,8 @@
     const crossCode = new Set(["gaelic_kick_and_follow", "afl_boundary_switch",
       "rugby_carry_release", "ball_protect_bonus", "cfl_corner_chase"]);
     // The clinic's cross code books each get their own group (engine/cross_code.py).
-    const books = { fm: "free", ph: "phase", rl: "relay", cf: "crossfire", dx: "crossdefense", ds: "schemes" };
+    const books = { fm: "free", ph: "phase", rl: "relay", cf: "crossfire", dx: "crossdefense", ds: "schemes",
+                    tw: "twist", ht: "hitop" };
     const groupOf = (id) => id.startsWith("cape_cod_") ? "cape"
       : crossCode.has(id) ? "cross"
       : books[id.split("_")[0]] || (id.startsWith("clinic_") ? "clinic"
@@ -137,12 +138,14 @@
       crossfire: "Crossfire",
       crossdefense: "Cross code answers",
       schemes: "Pack Line, Monster, Triangle and Two, Blanket",
+      twist: "The Twist",
+      hitop: "Hi-Top Fade",
       clinic: "Clinic concepts",
       delta: side.value === "defense" ? "Delta penalty kill" : "Delta power play and penalty kill exits",
     };
     const grouped = [];
     for (const group of ["cape", "cross", "free", "phase", "relay", "crossfire", "crossdefense", "schemes",
-                         "base", "clinic", "delta"]) {
+                         "twist", "hitop", "base", "clinic", "delta"]) {
       const members = rows.filter((row, i) => groupOf(ids[i]) === group);
       if (!members.length) continue;
       const heading = document.createElement("h4");
