@@ -260,6 +260,10 @@ linked AARs. All work is on branch `claude/fix-league-hub-null-status`, PR #323.
     single high and prevent as dead ball calls, plus Pack Line, Monster, Triangle and Two and
     Blanket. Scoring fell 8 points a game with personnel on. → `aar_2026-11-28_defensive_personnel.md`
 
+63. **Blog takeaways report** (November 29). Source material for a Sideline Engineering post
+    on the November 26 to 28 run. → `report_2026_11_29_blog_takeaways.md`,
+    `aar_2026-11-29_blog_takeaways_report.md`
+
 37. **Whole numbers without decimals** (November 27). Stat tables printed whole point totals
     as `261.000` or `293.0`. A `stat` filter drops the trailing zeros on Analytics, standings,
     season, team stats and game pages. → `aar_2026-11-27_whole_numbers.md`
