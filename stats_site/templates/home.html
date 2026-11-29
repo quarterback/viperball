@@ -1,10 +1,148 @@
 {% extends "base.html" %}
 {% block title %}Viperball Stats{% endblock %}
 
+{% block head %}
+<style>
+/* Title screen: black field of stars, the wordmark, press start. Shown once a
+   visit when scripts run; without scripts the main menu is the first thing. */
+.ts { display: none; }
+html.ts-on .ts { display: flex; }
+html.ts-on body { overflow: hidden; }
+.ts { position: fixed; inset: 0; z-index: 100; background: #05060a; color: #e9ebef; flex-direction: column;
+  align-items: center; justify-content: center; gap: 28px; text-align: center; padding: 24px; cursor: pointer; overflow: hidden; }
+.ts-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; opacity: .32; filter: saturate(.7) brightness(.6); }
+.ts-field { position: absolute; left: 0; right: 0; bottom: 0; height: 22vh; image-rendering: pixelated;
+  background: repeating-linear-gradient(90deg, #2f6b33 0 48px, #367a3a 48px 96px); border-top: 4px solid #e9ebef; }
+.ts-field::before { content: ""; position: absolute; left: 0; right: 0; top: 30%; border-top: 4px dashed rgba(233,235,239,.45); }
+.ts-ball { position: absolute; width: 14px; height: 10px; background: #8a4a1f; border-radius: 50%; box-shadow: 0 0 0 2px #e9ebef inset;
+  left: 18%; bottom: 20vh; animation: ts-kick 3.2s steps(24) infinite; }
+@keyframes ts-kick { 0% { transform: translate(0, 0); } 50% { transform: translate(32vw, -34vh); } 100% { transform: translate(64vw, 0); } }
+.ts-light { position: absolute; top: 6vh; width: 10px; height: 10px; background: #fff7d6; box-shadow: 0 0 24px 8px rgba(255,247,214,.5); animation: ts-flick 3s steps(2) infinite; }
+@keyframes ts-flick { 92% { opacity: 1; } 96% { opacity: .4; } }
+.ts-mark { position: relative; margin: 0; font-family: var(--font-pixel); font-weight: 400; color: var(--bar-brand);
+  font-size: clamp(52px, 13vw, 168px); line-height: 1; letter-spacing: .04em; text-shadow: 6px 6px 0 #7a2900; }
+.ts-sub { position: relative; margin: 0; font-family: var(--font-pixel); font-size: clamp(14px, 2.2vw, 22px); color: #9aa1ab; letter-spacing: .2em; }
+.ts-start { position: relative; margin-top: 28px; background: none; border: 0; color: #fff; cursor: pointer;
+  font-family: var(--font-pixel); font-size: clamp(20px, 3.4vw, 34px); letter-spacing: .12em; min-height: 56px; padding: 0 12px; }
+.ts-start .blink { animation: ts-blink 1.1s steps(1) infinite; }
+@keyframes ts-blink { 50% { opacity: 0; } }
+.ts-foot { position: absolute; bottom: 28px; left: 0; right: 0; margin: 0; font-family: var(--font-pixel); font-size: 15px; color: #6b727d; letter-spacing: .14em; }
+.ts.out { animation: ts-out .35s steps(4) forwards; }
+@keyframes ts-out { to { opacity: 0; visibility: hidden; } }
+
+/* Main menu: stadium backdrop, big tiles */
+.mm { position: relative; margin: 24px 0 8px; border-radius: var(--card-radius); overflow: hidden; background: #16181d; color: #e9ebef; }
+.mm-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; opacity: .5; }
+.mm-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,11,14,.92) 0%, rgba(10,11,14,.55) 55%, rgba(10,11,14,.85) 100%); }
+.mm-in { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 32px; padding: 40px; align-items: start; }
+.mm-title { display: flex; flex-direction: column; gap: 14px; align-self: center; }
+.mm-title h1 { margin: 0; font-family: var(--font-pixel); font-weight: 400; color: var(--bar-brand); font-size: clamp(44px, 7vw, 96px); line-height: 1; text-shadow: 4px 4px 0 #7a2900; }
+.mm-title p { margin: 0; font-size: 19px; line-height: 1.5; color: #d4d8de; max-width: 40ch; }
+.mm-cont { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; padding: 18px 20px; border: 2px solid var(--bar-brand); border-radius: 10px;
+  background: rgba(22,24,29,.85); color: #fff; text-decoration: none; max-width: 460px; }
+.mm-cont:hover { color: #fff; text-decoration: none; background: rgba(255,122,46,.15); }
+.mm-cont small { font-family: var(--font-pixel); font-size: 14px; color: var(--bar-brand); letter-spacing: .1em; }
+.mm-cont b { font-size: 22px; }
+.mm-cont span { font-size: 15px; color: #b9bec7; }
+.mm-head { margin: 0 0 10px; font-family: var(--font-pixel); font-weight: 400; font-size: 20px; letter-spacing: .14em; color: #fff;
+  background: #c74400; padding: 8px 14px; border-radius: 6px 6px 0 0; }
+.mm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mm-list a, .mm-list button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 8px 14px;
+  border: 2px solid #3a3f48; border-radius: 8px; background: rgba(22,24,29,.88); color: #fff; text-decoration: none; text-align: left;
+  font: 600 17px/1.2 var(--font-ui); cursor: pointer; }
+.mm-list a:hover, .mm-list button:hover, .mm-list a:focus-visible, .mm-list button:focus-visible { border-color: var(--bar-brand); color: #fff; text-decoration: none; background: rgba(40,30,24,.95); }
+.mm-list .px-icon { width: 28px; height: 28px; color: var(--bar-brand); }
+.mm-list small { display: block; font-weight: 400; font-size: 14px; color: #9aa1ab; margin-top: 2px; }
+.mm-list a::after, .mm-list button::after { content: "\25B6"; margin-left: auto; font-size: 12px; color: #6b727d; }
+.mm-list a:hover::after, .mm-list button:hover::after { color: var(--bar-brand); }
+@media (max-width: 860px) {
+  .mm-in { grid-template-columns: minmax(0, 1fr); padding: 24px 18px; gap: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-ball, .ts-light, .ts-start .blink, .ts.out { animation: none; }
+}
+</style>
+<script>
+(function () {
+  try { if (!sessionStorage.getItem('vb-title-seen')) document.documentElement.classList.add('ts-on'); } catch (e) {}
+})();
+</script>
+{% endblock %}
+
 {% block content %}
-<div class="page-header">
-  <h1>Viperball</h1>
+{% set latest = college_sessions[-1] if college_sessions else None %}
+<div class="ts" id="ts" role="dialog" aria-modal="true" aria-labelledby="ts-mark">
+  <img class="ts-bg" src="/stats/static/stadiums/stadium_{{ '%03d' % ((college_sessions|length * 11 + 5) % 250) }}.png" alt="" aria-hidden="true">
+  <i class="ts-light" aria-hidden="true" style="left:12%"></i><i class="ts-light" aria-hidden="true" style="left:38%;animation-delay:1.1s"></i>
+  <i class="ts-light" aria-hidden="true" style="left:62%;animation-delay:.4s"></i><i class="ts-light" aria-hidden="true" style="left:88%;animation-delay:2s"></i>
+  <div class="ts-field" aria-hidden="true"></div>
+  <i class="ts-ball" aria-hidden="true"></i>
+  <p class="ts-sub">The women's game</p>
+  <h1 class="ts-mark" id="ts-mark">VIPERBALL</h1>
+  <button type="button" class="ts-start" id="ts-start"><span class="blink">PRESS START</span></button>
+  <p class="ts-foot">&copy; 2026 VIPERBALL</p>
 </div>
+
+<section class="mm" id="menu" aria-labelledby="mm-h">
+  <img class="mm-bg" src="/stats/static/stadiums/stadium_{{ '%03d' % ((college_sessions|length * 7 + 3) % 250) }}.png" alt="">
+  <div class="mm-shade"></div>
+  <div class="mm-in">
+    <div class="mm-title">
+      <h1 id="mm-h">VIPERBALL</h1>
+      <p>Coach a college program, build a dynasty, or run a pro league. Every game is simulated snap by snap.</p>
+      {% if latest %}
+      <a class="mm-cont" href="{% if latest.is_dynasty %}/stats/dynasty/{{ latest.session_id }}/{% else %}/stats/college/{{ latest.session_id }}/{% endif %}">
+        <small>CONTINUE</small>
+        <b>{% if latest.is_dynasty %}{{ latest.dynasty_name }}, year {{ latest.dynasty_year }}{% else %}{{ latest.name }}{% endif %}</b>
+        <span>{% if latest.champion %}{{ latest.champion }} won the title.{% elif latest.games_played %}{{ latest.games_played }} of {{ latest.total_games }} games played.{% else %}Not started yet.{% endif %}</span>
+      </a>
+      {% endif %}
+    </div>
+    <nav aria-label="Main menu">
+      <h2 class="mm-head">MAIN MENU</h2>
+      <ul class="mm-list">
+        <li><a href="/stats/game-sim">{{ icon("play", 16) }}<span>Quick game<small>Pick two teams and play one game</small></span></a></li>
+        <li><a href="/stats/college/new">{{ icon("ball", 16) }}<span>New college season<small>Coach up to four schools</small></span></a></li>
+        <li><a href="/stats/dynasty/">{{ icon("crown", 16) }}<span>Dynasty<small>Years of recruiting and seasons</small></span></a></li>
+        <li><a href="/stats/pro/">{{ icon("trophy", 16) }}<span>Pro leagues</span></a></li>
+        <li><a href="/stats/wvl/">{{ icon("planet", 16) }}<span>WVL career league</span></a></li>
+        <li><a href="/stats/high-school/">{{ icon("school", 16) }}<span>High school</span></a></li>
+        <li><a href="/stats/international/">{{ icon("globe", 16) }}<span>International</span></a></li>
+        <li><a href="/stats/saves">{{ icon("floppy", 16) }}<span>Load a save</span></a></li>
+        <li><button type="button" id="mm-options">{{ icon("wrench", 16) }}<span>Options<small>Colors and theme</small></span></button></li>
+      </ul>
+    </nav>
+  </div>
+</section>
+<script>
+(function () {
+  var ts = document.getElementById('ts');
+  function start() {
+    if (!document.documentElement.classList.contains('ts-on')) return;
+    try { sessionStorage.setItem('vb-title-seen', '1'); } catch (e) {}
+    ts.classList.add('out');
+    setTimeout(function () {
+      document.documentElement.classList.remove('ts-on');
+      var first = document.querySelector('.mm-cont') || document.querySelector('.mm-list a');
+      if (first) first.focus();
+    }, 360);
+    document.removeEventListener('keydown', onKey);
+  }
+  function onKey(e) { if (e.key === 'Tab') return; e.preventDefault(); start(); }
+  if (document.documentElement.classList.contains('ts-on')) {
+    ts.addEventListener('click', start);
+    document.addEventListener('keydown', onKey);
+    document.getElementById('ts-start').focus();
+  }
+  document.getElementById('mm-options').addEventListener('click', function () {
+    var m = document.querySelector('.theme-menu');
+    if (m) { m.classList.add('open'); var b = m.querySelector('button'); if (b) b.focus(); }
+    window.scrollTo(0, 0);
+  });
+})();
+</script>
+
+<h2>Your leagues</h2>
 
 {% if college_sessions %}
 <a class="promo" href="/stats/college/{{ college_sessions[-1].session_id }}/draftyqueenz">
