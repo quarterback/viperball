@@ -7,9 +7,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#15171c">
-<title>{% block title %}Viperball Stats{% endblock %}</title>
+<title>{% block title %}Viperball{% endblock %}</title>
+{% if false %}{% block description %}{% endblock %}{% endif %}
 {% set social_title = self.title()|striptags|trim %}
-{% set social_description = "Simulate Viperball games, manage college and professional dynasties, explore league results, rosters, recruiting and detailed game statistics." %}
+{% set social_description = self.description()|striptags|trim or "Football from the future. Coach a college program, build a dynasty or run a pro league in Viperball, where every game is played out snap by snap." %}
 {% set social_origin = "https://viperball.xyz" %}
 <meta name="description" content="{{ social_description }}">
 <meta name="application-name" content="Viperball">
@@ -26,15 +27,17 @@
 <meta property="og:description" content="{{ social_description }}">
 <meta property="og:url" content="{{ social_origin }}{{ request.url.path if request else '/stats/' }}">
 <meta property="og:image" content="{{ social_origin }}/stats/pwa/social.png">
+<meta property="og:image:secure_url" content="{{ social_origin }}/stats/pwa/social.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Viperball — Leagues, Dynasties, Stats, Game Simulation">
+<meta property="og:image:alt" content="The Viperball title screen: a pixel art stadium at night and the words Football from the future">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="{{ social_origin }}{{ request.url.path if request else '/stats/' }}">
 <meta name="twitter:title" content="{{ social_title }}">
 <meta name="twitter:description" content="{{ social_description }}">
 <meta name="twitter:image" content="{{ social_origin }}/stats/pwa/social.png">
-<meta name="twitter:image:alt" content="Viperball — Leagues, Dynasties, Stats, Game Simulation">
+<meta name="twitter:image:alt" content="The Viperball title screen: a pixel art stadium at night and the words Football from the future">
 <style>
 /* Viperball (default, light). The dark Bloomberg look is kept as a theme. */
 :root, [data-theme="viperball"] {
