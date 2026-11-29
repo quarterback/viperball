@@ -19,94 +19,55 @@
 {% endblock %}
 
 {% block content %}
+{% set pc = face_parts %}
 <div class="vb-page" style="padding-top:36px">
 <div class="vb-stack">
   <h1 class="vb-h1" style="margin:0">Generated faces</h1>
-  <p class="vb-standfirst">Pixel art faces for every player, coach and official.</p>
+  <p class="vb-standfirst">Every face on this page was built in code from layered parts, in the team's own colors, the moment it was needed. The same player always gets the same face.</p>
 </div>
 
 <section class="fc-sec vb-stack" aria-labelledby="p-h">
   <h2 id="p-h">Players</h2>
-  <p class="vb-meta">{% if pool_size %}{{ preview_indices|length }} of the {{ pool_size }} faces in the player pool{% else %}The player pool is empty{% endif %}</p>
-  {% if pool_size %}
-  <ul class="fc-grid" aria-label="Player faces">
-    {% for i in preview_indices %}<li><img src="/stats/static/faces/face_{{ '%03d'|format(i) }}.png" alt="Player face {{ i + 1 }}" width="64" height="64" loading="lazy"></li>{% endfor %}
-  </ul>
-  {% endif %}
+  <p class="vb-meta">Six teams, twelve players each, {% if face_source == "season" %}from the season running now{% else %}from the school team files{% endif %}</p>
+  {% for t in face_teams %}
+  <div class="vb-stack" style="gap:6px">
+    <p class="vb-meta" style="margin:0">{{ t.name }}</p>
+    <ul class="fc-grid" aria-label="{{ t.name }} players">
+      {% for f in t.faces %}<li><img src="{{ f.url }}" alt="{{ f.name }}" title="{{ f.name }}" width="64" height="64" loading="lazy"></li>{% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
 </section>
 
 <div class="fc-row">
   <section class="vb-stack" aria-labelledby="c-h">
     <h2 id="c-h">Coaches</h2>
-    <p class="vb-meta">Separate pools for women and men coaches: {{ coach_pool_f }} and {{ coach_pool_m }} faces</p>
-    {% if coach_preview %}
+    <p class="vb-meta">Head coaches in their schools' colors. Headsets, caps and visors; hair grays with age</p>
     <ul class="fc-grid fc-big" aria-label="Coach faces">
-      {% for f in coach_preview %}<li><img src="/stats/static/coach_faces/{{ f }}" alt="Coach face {{ loop.index }}" width="96" height="96" loading="lazy"></li>{% endfor %}
+      {% for c in face_coaches %}<li><img src="{{ c.url }}" alt="{{ c.name }}, {{ c.team }}" title="{{ c.name }}, {{ c.team }}" width="96" height="96" loading="lazy"></li>{% endfor %}
     </ul>
-    {% endif %}
   </section>
   <section class="vb-stack" aria-labelledby="r-h">
     <h2 id="r-h">Officials</h2>
-    <p class="vb-meta">{{ ref_pool_size }} faces in the referee pool</p>
-    {% if ref_preview %}
-    <ul class="fc-grid fc-big" aria-label="Referee faces">
-      {% for i in ref_preview %}<li><img src="/stats/static/referees/ref_{{ '%03d'|format(i) }}.png" alt="Referee face {{ i + 1 }}" width="96" height="96" loading="lazy"></li>{% endfor %}
+    <p class="vb-meta">Stripes and a black cap</p>
+    <ul class="fc-grid fc-big" aria-label="Official faces">
+      {% for r in face_refs %}<li><img src="{{ r.url }}" alt="{{ r.name }}" title="{{ r.name }}" width="96" height="96" loading="lazy"></li>{% endfor %}
     </ul>
-    {% endif %}
   </section>
 </div>
 
 <section class="fc-sec vb-stack" aria-labelledby="how-h" style="max-width:760px">
   <h2 id="how-h" class="vb-h3">How a face is made</h2>
   <ul class="vb-body">
-    <li>Each slot number sets a skin tone, hair color, hairstyle and helmet color.</li>
-    <li>A player's ID picks her slot in the pool, so she keeps her face when she transfers.</li>
-    <li>Coaches draw from a women's or a men's pool to match the coach. Referees have their own pool.</li>
+    <li>A face is a 32 by 32 pixel picture drawn in layers: hair behind the head, the head, hair on top, brows, eyes, nose and mouth, then the shirt and a dark outline around it all.</li>
+    <li>The parts: {{ pc.skins }} skin tones, {{ pc.hair_colors }} hair colors, {{ pc.player_styles }} hairstyles for players, {{ pc.shapes }} head shapes, {{ pc.eyes }} kinds of eyes, {{ pc.brows }} of brows and {{ pc.mouths }} mouths. A face can look left or right.</li>
+    <li>Players wear the team jersey with stripes and a collar in the second school color. Some wear a headband in white or a team color, and some wear eye black.</li>
+    <li>Coaches wear a team polo or quarter zip and may wear a headset, a cap or a visor, or glasses. Their hair grays with age, and men may have a beard or a mustache.</li>
+    <li>Officials wear the striped shirt and the black cap. Coaches are women or men as their cards say; for an official, the first name decides when the name lists know it.</li>
+    <li>The person's id picks every part, so the same id always draws the same face. The colors come from the team, so a player who transfers keeps her face and wears her new jersey.</li>
+    <li>No two players on one roster share skin, hair color, hairstyle and headband. When two would, the later one draws again.</li>
+    <li>Before team colors there are {{ "{:,}".format(face_counts.player) }} different player faces, {{ "{:,}".format(face_counts.coach) }} coach faces and {{ "{:,}".format(face_counts.referee) }} official faces.</li>
   </ul>
 </section>
-
-<section class="fc-sec" aria-labelledby="gen-h">
-  <details>
-    <summary class="vb-summary" id="gen-h">Grow the player pool</summary>
-    <div class="vb-stack" style="max-width:600px;margin-top:12px">
-      <p class="vb-meta">A large pool takes a few minutes.{% if not has_key %} The service key is missing: set PIXELLAB_API_KEY in the Fly.io secrets first.{% endif %}</p>
-      <p class="vb-body">Faces in the pool now: <strong id="pool-count" class="vb-num">{{ pool_size }}</strong></p>
-      <label class="vb-field" for="face-count" style="max-width:240px">Pool size
-        <input type="number" id="face-count" value="{{ [pool_size, 200]|max }}" min="10" max="500">
-      </label>
-      <div><button id="gen-btn" type="button" class="vb-btn vb-btn-primary" onclick="generatePool()" {% if not has_key %}disabled{% endif %}>Generate faces</button></div>
-      <div id="gen-status" class="vb-meta" role="status" style="white-space:pre-line"></div>
-    </div>
-  </details>
-</section>
 </div>
-
-<script>
-async function generatePool() {
-  var btn = document.getElementById('gen-btn');
-  var status = document.getElementById('gen-status');
-  var count = document.getElementById('face-count').value || 200;
-  btn.disabled = true;
-  btn.textContent = 'Generating';
-  status.textContent = 'Asking PixelLab for faces. This can take a few minutes for a large pool.';
-  try {
-    var resp = await fetch('/generate-face-pool?count=' + count, {method: 'POST'});
-    var data = await resp.json();
-    if (!resp.ok) {
-      status.textContent = 'Error: ' + (data.detail || JSON.stringify(data));
-    } else {
-      status.textContent = 'Done.\nNew faces: ' + data.generated + '\nAlready there: ' + data.skipped + '\nFailed: ' + data.failed;
-      if (data.errors && data.errors.length) {
-        status.textContent += '\n\nFirst errors:\n' + data.errors.map(function(e){ return 'Face ' + e.index + ': ' + e.error; }).join('\n');
-      }
-      document.getElementById('pool-count').textContent = data.generated + data.skipped;
-      if (data.generated > 0) setTimeout(function(){ location.reload(); }, 1500);
-    }
-  } catch (e) {
-    status.textContent = 'Network error: ' + e.message;
-  }
-  btn.disabled = false;
-  btn.textContent = 'Generate faces';
-}
-</script>
 {% endblock %}

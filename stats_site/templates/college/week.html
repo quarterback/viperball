@@ -96,8 +96,8 @@
     {% if y.weather or y.neutral %}<span class="vb-meta">{% if y.neutral %}Played in {{ y.neutral }}.{% elif y.side == 'home' %}At home.{% else %}On the road.{% endif %}{% if y.weather %} {{ y.weather }}.{% endif %}</span>{% endif %}
   </p>
   <div class="week-go">
-    {% if not y.trimmed %}<a class="vb-btn vb-btn-brand" href="/stats/college/{{ session_id }}/live/{{ report.week }}/{{ y.idx }}">Watch it on the field</a>{% endif %}
-    <a class="vb-btn{% if y.trimmed %} vb-btn-brand{% endif %}" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ y.idx }}">{% if y.trimmed %}Read the box score{% else %}Box score and play by play{% endif %}</a>
+    {% if y.watch %}<a class="vb-btn vb-btn-brand" href="/stats/college/{{ session_id }}/live/{{ report.week }}/{{ y.idx }}">Watch it on the field</a>{% endif %}
+    <a class="vb-btn{% if not y.watch %} vb-btn-brand{% endif %}" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ y.idx }}">{% if y.trimmed %}Read the box score{% else %}Box score and play by play{% endif %}</a>
     <a class="vb-btn vb-btn-ghost" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ y.idx }}/calls">Play calls</a>
   </div>
 </section>
@@ -122,7 +122,7 @@
         </div>
         <div class="week-side">
           {% if g.bowl_name %}<span class="note">{{ g.bowl_name }}</span>{% elif g.note %}<span class="note">{{ g.note }}</span>{% endif %}
-          {% if g.completed %}<a href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ g.idx }}" aria-label="Box score: {{ g.away }} at {{ g.home }}">Box score</a>{% else %}<span class="vb-meta">Not played yet</span>{% endif %}
+          {% if g.completed %}{% if g.watch %}<a href="/stats/college/{{ session_id }}/live/{{ report.week }}/{{ g.idx }}" aria-label="Watch it on the field: {{ g.away }} at {{ g.home }}">Watch it on the field</a>{% endif %}<a href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ g.idx }}" aria-label="Box score: {{ g.away }} at {{ g.home }}">Box score</a>{% else %}<span class="vb-meta">Not played yet</span>{% endif %}
         </div>
       </li>
       {% else %}

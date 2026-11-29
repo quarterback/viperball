@@ -179,7 +179,7 @@
 </section>
 </div>
 
-{# ── Her tape: plays from games that kept full play by play ── #}
+{# ── Her tape: plays from every game's play by play or compact tape ── #}
 {% if tape %}
 {% set kind_names = {'carries': 'Carries', 'kick_passes': 'Kick passes', 'laterals': 'Laterals', 'kicks': 'Kicks', 'defense': 'Defense', 'scores': 'Scores', 'other': 'Other'} %}
 {% set kinds = [] %}{% for k in ['carries', 'kick_passes', 'laterals', 'kicks', 'defense', 'scores', 'other'] %}{% if tape|selectattr('kind', 'equalto', k)|list %}{% set _ = kinds.append(k) %}{% endif %}{% endfor %}
@@ -203,7 +203,7 @@
         <h3>{{ t.title }}{% if t.yards %}, {{ t.yards }} yard{{ '' if t.yards in (1, -1) else 's' }}{% endif %}</h3>
         <p class="vb-body">{{ t.description }}</p>
       </div>
-      <a class="vb-btn" href="/stats/college/{{ session_id }}/game/{{ t.week }}/{{ t.game_idx }}#play-snap-{{ t.n }}" aria-label="See this play in the week {{ t.week }} play by play">See the play</a>
+      <a class="vb-btn" href="/stats/college/{{ session_id }}/game/{{ t.week }}/{{ t.game_idx }}#field-{{ t.n - 1 }}" aria-label="See this play on the field, week {{ t.week }}">See the play</a>
     </li>
     {% endfor %}
   </ul>

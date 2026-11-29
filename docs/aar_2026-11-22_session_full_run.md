@@ -264,6 +264,15 @@ linked AARs. All work is on branch `claude/fix-league-hub-null-status`, PR #323.
     on the November 26 to 28 run. → `report_2026_11_29_blog_takeaways.md`,
     `aar_2026-11-29_blog_takeaways_report.md`
 
+64. **Faces built in code** (November 29). Players, coaches and officials get pixel faces drawn
+    from layered parts, in their team's colors, the same face for the same id. The PixelLab
+    pools are no longer used. → `aar_2026-11-29_faces_built_in_code.md`
+
+65. **One play sentence and a tape for every game** (November 29). The game page, the live
+    replay and the player page read their play text from one builder. Every game keeps a
+    compact tape of about 9 KB, so any game can be watched on the field.
+    → `aar_2026-11-29_play_text_and_compact_tape.md`
+
 37. **Whole numbers without decimals** (November 27). Stat tables printed whole point totals
     as `261.000` or `293.0`. A `stat` filter drops the trailing zeros on Analytics, standings,
     season, team stats and game pages. → `aar_2026-11-27_whole_numbers.md`

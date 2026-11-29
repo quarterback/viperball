@@ -300,7 +300,7 @@
     <form class="season-pbp" method="post" action="/stats/college/{{ session_id }}/play-by-play" id="pbp-form">
       <label class="vb-check">
         <input type="checkbox" name="keep" value="1" {% if season.keep_play_by_play %}checked{% endif %} onchange="this.form.submit()">
-        <span><strong>Keep play by play for every game</strong><span>From now on. Saves get much larger. Your games always keep it.</span></span>
+        <span><strong>Keep play by play for every game</strong><span>Adds the full play by play table to every game from now on. Saves get much larger.</span></span>
       </label>
       <noscript><button class="vb-btn vb-btn-sm" type="submit" style="margin-top:10px">Save</button></noscript>
     </form>

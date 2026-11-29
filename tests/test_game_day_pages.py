@@ -94,9 +94,10 @@ def test_game_day_flow(tmp_path, monkeypatch):
     first = data["plays"][0]
     for key in ("q", "c", "o", "sit", "call", "det", "hs", "as", "at", "to", "gain", "st"):
         assert key in first
-    # Codes like ZB13 and HEAVY go in the chips, never in the sentence.
+    # Codes like ZB13 and HEAVY go in the chips, never in the sentence. A
+    # position tag only comes before a surname, after a full first mention.
     for pl in data["plays"]:
-        assert not re.search(r"\b[A-Z]{2}\d+\b", pl["call"]), pl["call"]
+        assert not re.search(r"\b[A-Z]{2}\d+\b(?! [A-Z])", pl["call"]), pl["call"]
         assert "—" not in pl["call"] and "HEAVY" not in pl["call"]
     assert "Halftime" in live.text and "First half numbers" in live.text
 
@@ -106,7 +107,8 @@ def test_game_day_flow(tmp_path, monkeypatch):
     r = client.get(preview + "?then=final", follow_redirects=False)
     assert r.headers["location"].endswith(f"/game/{w}/{i}")
 
-    # A finished game with no kept play by play goes to the game page.
+    # Every finished game can be replayed from its compact tape, even one
+    # that did not keep its full play by play.
     other = None
     for wk in sorted({g.week for g in season.schedule}):
         games = [g for g in season.schedule if g.week == wk]
@@ -118,7 +120,20 @@ def test_game_day_flow(tmp_path, monkeypatch):
             break
     assert other
     r = client.get(prefix + f"/live/{other[0]}/{other[1]}", follow_redirects=False)
+    assert r.status_code == 200
+    raw = re.search(r'<script type="application/json" id="live-data">(.*?)</script>', r.text, re.S).group(1)
+    assert json.loads(raw)["plays"]
+    page = client.get(prefix + f"/game/{other[0]}/{other[1]}")
+    assert 'id="tab-field"' in page.text and 'id="tape-data"' in page.text
+
+    # A game from an older save, with neither the full log nor the tape,
+    # still goes to the game page.
+    g = [x for x in season.schedule if x.week == other[0]][other[1]]
+    g.full_result = {k: v for k, v in g.full_result.items() if k != "tape"}
+    r = client.get(prefix + f"/live/{other[0]}/{other[1]}", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].endswith(f"/game/{other[0]}/{other[1]}")
+    page = client.get(prefix + f"/game/{other[0]}/{other[1]}")
+    assert page.status_code == 200 and 'id="tab-field"' not in page.text
 
 
 def test_final_choice_lands_on_game_page(tmp_path, monkeypatch):

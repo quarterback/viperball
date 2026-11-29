@@ -1,394 +1,30 @@
 """The completed game page: recap, line score and the play by play tape.
 
 Everything here is read from what the engine records for a finished game
-(play_by_play entries, drive_summary, team and player stats, the referee
-record). Nothing is invented: when a field is missing, the part that needs
-it is left out.
+(play_by_play entries or the compact tape, drive_summary, team and player
+stats, the referee record). Nothing is invented: when a field is missing,
+the part that needs it is left out.
 
-Each play's engine string mixes formation codes, system tags and the story.
-`build` splits it into parts for the page: clock, situation, headline, the
-play in plain words, detail chips and the score change. Codes (HEAVY, ZB,
-SB...) go in the details, never in the sentence. A player gets a full name
-the first time they appear, then jersey tag and surname.
+The words for each play come from stats_site/play_text.py, the same builder
+the live replay and the player page use. This module adds what only the game
+page shows: the recap, key plays, drives, leaders and the field tape's
+lineups and ball paths.
 """
 
 from __future__ import annotations
 
 import re
 
-SCORE_RESULTS = {"touchdown", "successful_kick", "punt_return_td", "int_return_td", "missed_dk_return_td"}
-DEFENSE_TD = {"int_return_td", "punt_return_td", "missed_dk_return_td"}
-WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
-
-
-def pts(v) -> str:
-    """69.0 -> '69', 58.5 -> '58.5'."""
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return "0"
-    return str(int(f)) if f == int(f) else f"{f:g}"
-
-
-def word(n: int, cap: bool = False) -> str:
-    w = WORDS[n] if 0 <= n < len(WORDS) else str(n)
-    return w[:1].upper() + w[1:] if cap else w
-
-
-def ordinal(n) -> str:
-    n = int(n or 0)
-    return {1: "1st", 2: "2nd", 3: "3rd"}.get(n, f"{n}th")
-
-
-def plural(n, one, many=None):
-    return f"{n} {one if n == 1 else (many or one + 's')}"
-
-
-def clock(sec) -> str:
-    if sec is None:
-        return ""
-    sec = int(sec)
-    return f"{sec // 60}:{sec % 60:02d}"
-
-
-def _split(tagged: str):
-    """'SB25 Miranda Mitchell' -> ('SB25', 'Miranda Mitchell')."""
-    parts = (tagged or "").split(" ", 1)
-    if len(parts) == 2 and re.match(r"^[A-Z]{2}\d+$", parts[0]):
-        return parts[0], parts[1]
-    return "", tagged or ""
-
-
-class Namer:
-    """Full name the first time a player appears, then jersey tag and surname."""
-
-    def __init__(self):
-        self.seen = set()
-
-    def __call__(self, tagged: str) -> str:
-        tag, name = _split(tagged)
-        if not name:
-            return tag or "A player"
-        key = (tag, name)
-        if key in self.seen and tag:
-            return f"{tag} {name.split()[-1]}"
-        self.seen.add(key)
-        return name
-
-
-def short(tagged: str) -> str:
-    tag, name = _split(tagged)
-    return f"{tag} {name.split()[-1]}" if tag and name else (name or tag)
-
-
-def plain(tagged: str) -> str:
-    return _split(tagged)[1] or tagged
-
-
-RUN_VERB = {"dive": "takes the dive", "sweep": "sweeps", "pitch": "takes the pitch", "power": "runs power",
-            "counter": "runs a counter", "draw": "runs a draw", "jet": "takes the jet sweep",
-            "keeper": "keeps it", "option": "runs the option"}
-KICK_TO = {"quick_kick": ("quick kicks to", "Quick kick"), "territory": ("kicks to open space for", "Kick to space"),
-           "bomb": ("kicks deep for", "Deep kick"), "kick_lateral": ("kicks a lateral to", "Kick lateral")}
-CODE_SKIP = re.compile(r"(pursuit|pulls D|^VP |^VP$|^ZB|\b[A-Z]{2}\d+\b)")
-
-
-def _chips_from_brackets(desc: str):
-    out = []
-    for group in re.findall(r"\[([^\]]+)\]", desc or ""):
-        if group.lower().startswith("option read"):
-            continue
-        m = re.match(r"Seagull (.+?) on the line sliding", group)
-        if m:
-            out.append(f"Seagull {m.group(1)} sliding on the line")
-            continue
-        for item in [s.strip() for s in group.split(",")]:
-            if not item or CODE_SKIP.search(item):
-                continue
-            m = re.match(r"(?:vs (\w+) D|DEF (\w+))$", item)
-            if m:
-                out.append(f"Against a {(m.group(1) or m.group(2)).replace('_', ' ')} defense")
-            elif item == "DEFENSE READ":
-                out.append("The defense read it")
-            elif item.lower().startswith("missed:"):
-                out.append("Missed " + item.split(":", 1)[1].strip())
-            elif re.search(r"[A-Z]{3,}", item):
-                continue
-            else:
-                out.append(item[:1].upper() + item[1:])
-    return out
-
-
-def _segments(desc: str, names: dict):
-    """Chips from the ' | ' tail of an engine string: challenges and timeouts."""
-    out = []
-    for seg in (desc or "").split(" | ")[1:]:
-        m = re.match(r"CHALLENGE (.+?) — call (\w+)", seg)
-        if m:
-            out.append(f"{m.group(1)} challenged, the call {m.group(2)}")
-            continue
-        m = re.match(r"TIMEOUT (.+?) \(", seg)
-        if m:
-            out.append(f"Timeout, {m.group(1)}")
-    return out
-
-
-def _num(pattern, desc, default=None):
-    m = re.search(pattern, desc or "")
-    return int(m.group(1)) if m else default
-
-
-def _team(side, names):
-    return names.get(side) or side
-
-
-def _other(side):
-    return "away" if side == "home" else "home"
-
-
-def _a(w):
-    return "an" if (w or "x")[0].lower() in "aeiou" else "a"
-
-
-def _ret(ret):
-    if ret is None:
-        return ""
-    return " There is no return." if ret == 0 else f" The return goes {_yards(ret)}."
+from stats_site.play_text import (DEFENSE_TD, SCORE_RESULTS, full_log, lines, one, other as _other,
+                                  plays_of, plain, plural, pts, short, side_of as _side, tag, word)
 
 
 def _yards(n):
     return plural(abs(n), "yard")
 
 
-def _describe(p, side, names, say):
-    """(headline, sentence) for one play from its recorded fields."""
-    pt = p.get("play_type") or ""
-    res = p.get("result") or ""
-    desc = (p.get("description") or "").split(" | ")[0]
-    y = int(round(p.get("yards") or 0))
-    players = p.get("players") or []
-    defenders = p.get("defenders") or []
-    D = say(defenders[0]) if defenders else "the defense"
-    team = _team(side, names)
-    def_team = _team(_other(side), names)
-    ret = _num(r"Returned (\d+)", desc)
-    tail = ""
-    if res == "turnover_on_downs":
-        tail = " That is a turnover on downs."
-
-    if pt == "penalty" or (res == "penalty" and p.get("penalty")):
-        pen = p.get("penalty") or {}
-        name = (pen.get("name") or "A foul").replace("-", " ")
-        name = name[:1].upper() + name[1:].lower()
-        on = pen.get("on_team")
-        who = say(f"{pen.get('player') or ''} {pen.get('player_name')}".strip()) if pen.get("player_name") else ""
-        unit = "offense" if on == side else "defense"
-        yds = pen.get("yards")
-        if res == "penalty" and pt != "penalty":
-            text = f"A flag wipes out the play. {name} on {_team(on, names)}{', ' + who if who else ''}."
-            return "Flag, play wiped out", text + (f" {_yards(yds)}." if yds else "")
-        text = f"{name} on {_team(on, names)}{', ' + who if who else ''}." + (f" {_yards(yds).capitalize()}." if yds else "")
-        return f"Flag on the {unit}", text
-
-    if pt == "bonus_possession":
-        return "Bonus possession", (desc.split("— ", 1)[1] if "— " in desc else desc).rstrip(".") + "."
-    if pt == "kneel":
-        if "takes a knee" in desc and players:
-            return "Kneel", f"{say(players[0])} takes a knee and {team} runs out the clock."
-        if "play clock" in desc:
-            return "Kneel", f"{team} lets the play clock expire. Game over."
-        return "Kneel", f"{team} runs out the clock."
-
-    if pt in ("place_kick", "drop_kick"):
-        what = "field goal" if pt == "place_kick" else "snap kick"
-        K = say(players[0]) if players else team
-        d = _num(r"(\d+)yd", desc)
-        dist = f"{d} yard " if d else ""
-        if res == "successful_kick":
-            return f"{what.capitalize()}, {team}", f"{K} makes a {dist}{what}."
-        if res == "blocked_kick":
-            rec = "The defense recovers." if "Defense recovers" in desc else "The kicking team recovers."
-            return "Kick blocked", f"{K}'s {what} is blocked. {rec}"
-        if res == "snap_kick_recovery":
-            return f"{what.capitalize()} no good", f"{K}'s {dist}{what} is no good, but {team} keeps the ball."
-        return f"{what.capitalize()} no good", f"{K}'s {dist}{what} is no good."
-
-    if pt == "punt":
-        K = say(players[0]) if players else team
-        d = _num(r"punt → (\d+) yards", desc)
-        m = re.search(r"(\w+) returns (-?\d+) yards", desc)
-        text = f"{K} punts{' ' + _yards(d) if d else ''}."
-        if m and len(players) > 1:
-            text = f"{K} punts{' ' + _yards(d) if d else ''}, and {say(players[1])} returns it {_yards(int(m.group(2)))}."
-        return (f"Punt, {_yards(d)}" if d else "Punt"), text
-
-    if pt in ("run", "trick_play"):
-        if not players:
-            return None
-        C = say(players[0])
-        tag = _split(players[0])[0]
-        m = re.search(re.escape(tag) + r" ([A-Za-z][a-zA-Z ]*?) (?:→|via)", desc) if tag else None
-        kind = (re.sub(r"\bhb\b", "halfback", re.sub(r"\bvp\b", "viper", m.group(1).lower())) if m else (p.get("play_family") or "run").replace("_option", "").replace("_", " ")).strip()
-        if pt == "trick_play":
-            via = f" through {say(players[1])}" if len(players) > 1 else ""
-            verb = f"runs a {kind}{via}"
-        else:
-            verb = RUN_VERB.get(kind, f"runs a {kind}")
-        head = kind[:1].upper() + kind[1:]
-        if res == "touchdown":
-            return f"Touchdown, {team}", (f"{C} {verb} and goes {_yards(y)} for a touchdown." if y > 0 else f"{C} {verb} and scores.")
-        if res == "fumble":
-            return "Fumble", f"{C} {verb} and fumbles. The defense recovers."
-        if y > 0:
-            text = f"{C} {verb} for {_yards(y)}"
-            text += " and a first down." if res == "first_down" else "."
-            h = f"{head} for {y}" + (", first down" if res == "first_down" else "")
-        elif y == 0:
-            text, h = f"{C} {verb} and is stopped for no gain.", f"{head}, no gain"
-        else:
-            text, h = f"{C} {verb} and loses {_yards(y)}.", f"{head}, loss of {abs(y)}"
-        if res == "turnover_on_downs":
-            h = "Turnover on downs"
-        return h, text + tail
-
-    if pt == "kick_pass":
-        if not players:
-            return None
-        K = say(players[0])
-        sub = p.get("kick_pass_subfamily") or ""
-        verb_to, head = KICK_TO.get(sub, ("kicks to", "Kick pass"))
-        sack = re.search(r"SACKED by (\w+) for (-?\d+)", desc)
-        if sack:
-            return f"Sacked, loss of {abs(y)}", f"{K} is sacked by {D} for a loss of {_yards(y)}."
-        R = say(players[1]) if len(players) > 1 else ""
-        aim = f" {verb_to} {R}" if R else f" {verb_to.rsplit(' ', 1)[0]}"
-        if res == "kick_pass_incomplete":
-            return f"{head}, incomplete", f"{K}{aim}. It falls incomplete."
-        if res == "kick_pass_intercepted":
-            return "Intercepted", f"{K}{aim} and {D} intercepts it." + _ret(ret)
-        if res == "lateral_intercepted":
-            return "Lateral picked off", f"{K}{aim}, and {D} picks off a lateral in the chain." + _ret(ret)
-        if res == "int_return_td":
-            return f"Pick six, {def_team}", f"{K}{aim}, and {D} picks it off and takes it back for a touchdown."
-        if res == "fumble":
-            return "Fumble", f"{K}{aim}, and the ball is fumbled. The defense recovers."
-        hands = ""
-        if sub == "kick_lateral":
-            chain = re.search(r"kick lateral: (.+?)(?: →\s*-?\d+\b| — |$)", desc)
-            n = len(chain.group(1).split("→")) if chain else 0
-            hands = f" The ball goes through {word(n)} hands" if n > 1 else ""
-        if res == "touchdown":
-            if hands:
-                return f"Touchdown, {team}", f"{K}{aim}.{hands} for a {y} yard touchdown."
-            return f"Touchdown, {team}", f"{K}{aim}, who takes it {_yards(y)} for a touchdown."
-        if hands:
-            text = f"{K}{aim}.{hands} for {_yards(y)}" + (" and a first down." if res == "first_down" else ".")
-        elif y > 0:
-            text = f"{K}{aim}, who gains {_yards(y)}" + (" and a first down." if res == "first_down" else ".")
-        elif y == 0:
-            text = f"{K}{aim}, who is stopped for no gain."
-        else:
-            text = f"{K}{aim}, who loses {_yards(y)}."
-        h = f"{head}, {_yards(y)}" if y else f"{head}, no gain"
-        if res == "first_down":
-            h += ", first down"
-        if res == "turnover_on_downs":
-            h = "Turnover on downs"
-        return h, text + tail
-
-    if pt == "lateral_chain":
-        if not players:
-            return None
-        P0 = say(players[0])
-        n = len(players)
-        start = f"{P0} starts a lateral chain"
-        if res == "int_return_td":
-            return f"Pick six, {def_team}", f"{D} steps in front of {_a(team)} {team} lateral and runs it back" + (f" {_yards(ret)}" if ret else "") + " for a touchdown."
-        if res == "lateral_intercepted":
-            return "Lateral picked off", f"{start}, and {D} picks off a lateral." + _ret(ret)
-        if res == "fumble":
-            ft = re.search(r"FUMBLE by (\w+)", desc)
-            who = next((say(x) for x in players if ft and _split(x)[0] == ft.group(1)), "the ball carrier")
-            return "Fumble", f"{start}, and {who} fumbles it. The defense recovers."
-        through = f" through {word(n)} hands" if n > 1 else ""
-        if res == "touchdown":
-            return f"Touchdown, {team}", f"{start} that goes{through} for a {y} yard touchdown."
-        if "recovered by offense" in desc:
-            return "Fumble, offense recovers", f"{start}. The ball comes loose and {team} falls on it."
-        if y > 0:
-            text = f"{start} that goes{through} for {_yards(y)}" + (" and a first down." if res == "first_down" else ".")
-            h = f"Lateral chain for {y}" + (", first down" if res == "first_down" else "")
-        else:
-            text = f"{start} that goes{through} for no gain." if y == 0 else f"{start} that loses {_yards(y)}."
-            h = "Lateral chain, no gain" if y == 0 else f"Lateral chain, loss of {abs(y)}"
-        if res == "turnover_on_downs":
-            h = "Turnover on downs"
-        return h, text + tail
-    return None
-
-
-def _fallback(p):
-    desc = (p.get("description") or "").split(" | ")[0]
-    desc = re.sub(r"\[[^\]]*\]", "", desc)
-    desc = re.sub(r"^[A-Z ]+ — ", "", desc).replace("—", ",").replace("→", "for")
-    desc = re.sub(r"\s+", " ", desc).strip(" ,")
-    return (p.get("play_type") or "Play").replace("_", " ").capitalize(), (desc + ".") if desc and not desc.endswith(".") else desc
-
-
-def _meta(p, side, names):
-    chips = []
-    desc = p.get("description") or ""
-    m = re.match(r"(.+?) reports as the Viper\.", desc)
-    if m:
-        chips.append(f"{m.group(1)} reports as the Viper")
-    form = (p.get("formation") or "").strip()
-    if form:
-        chips.append(f"{form.replace('_', ' ').capitalize()} formation")
-    o = p.get("option_read") or {}
-    if o.get("read_defender"):
-        chips.append(f"Option read: {plain(o['read_defender'])} took the {(o.get('defender_took') or 'runner').replace('_', ' ').replace('zeroback', 'Zeroback')}")
-        if o.get("correct") is False:
-            chips.append("Wrong read")
-    chips += _chips_from_brackets(desc.split(" | ")[0])
-    pen = p.get("penalty")
-    if isinstance(pen, dict) and p.get("play_type") != "penalty" and p.get("result") != "penalty":
-        name = (pen.get("name") or "Foul").replace("-", " ")
-        bit = f"Flag: {name.lower()} on {_team(pen.get('on_team'), names)}"
-        if pen.get("yards"):
-            bit += f", {_yards(pen['yards'])}"
-        if pen.get("declined"):
-            bit += ", declined"
-        chips.append(bit)
-    elif isinstance(pen, dict) and p.get("result") == "penalty" and p.get("play_type") != "penalty":
-        chips.append("Play wiped out by a flag")
-    chips += _segments(desc, names)
-    if "BELL" in desc:
-        chips.append("Bell, half a point to the defense")
-    seen, out = set(), []
-    for c in chips:
-        if c.lower() not in seen:
-            seen.add(c.lower())
-            out.append(c)
-    return out
-
-
-def _spot(fp, side, abbr):
-    fp = int(round(fp or 0))
-    if fp == 50:
-        return "midfield"
-    return f"{abbr.get(side, side)} {fp}" if fp < 50 else f"{abbr.get(_other(side), '')} {100 - fp}"
-
-
-def _spot_long(fp, side, names):
-    fp = int(round(fp or 0))
-    if fp == 50:
-        return "midfield"
-    return f"the {_team(side, names)} {fp}" if fp < 50 else f"the {_team(_other(side), names)} {100 - fp}"
-
-
-def _side(p):
-    return p.get("snap_possession") or (p.get("analytics_before") or {}).get("possession") or p.get("possession") or "home"
-
+def _team(side, names):
+    return names.get(side) or side
 
 def _drive_label(d):
     r = d.get("result") or ""
@@ -678,69 +314,54 @@ def _mini_path(side, fp, yards, y0, y1, result, kind):
 
 
 def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
-    """Everything the game page needs beyond the raw full_result."""
+    """Everything the game page needs beyond the raw full_result.
+
+    "full" is True when the game has plays to show on the field: its full
+    play by play or the compact tape every game keeps (engine/play_log.py)."""
     if not fr:
         return {}
     names = {"home": game.get("home_team") or "Home", "away": game.get("away_team") or "Away"}
     abbr = dict(abbr or {})
     for s in ("home", "away"):
         abbr[s] = abbr.get(s) or re.sub(r"[^A-Za-z]", "", names[s])[:3].upper()
-    raw = fr.get("play_by_play") or []
-    full = bool(raw) and not fr.get("trimmed")
-    say = Namer()
+    raw = plays_of(fr)
+    full = bool(raw)
     drives = fr.get("drive_summary") or []
     drive_of = {}
     for di, d in enumerate(drives):
         for k in range(int(d.get("play_log_start") or 0), int(d.get("play_log_end") or 0)):
             drive_of.setdefault(k, di)
     plays_out = []
-    prev = (0.0, 0.0)
-    for i, p in enumerate(raw):
-        side = _side(p)
-        fp = int(round(p.get("field_position") or 0))
-        hs_, as_ = float(p.get("home_score") or 0), float(p.get("away_score") or 0)
-        d_h, d_a = hs_ - prev[0], as_ - prev[1]
-        prev = (hs_, as_)
-        built = _describe(p, side, names, say) if full else None
-        head, text = built if built else (_fallback(p) if full else (_drive_head(p, side, names), ""))
-        pt = p.get("play_type") or ""
-        kind = {"run": "run", "trick_play": "run", "kick_pass": "kick", "lateral_chain": "lateral",
-                "penalty": "flag", "place_kick": "fg", "drop_kick": "fg", "punt": "punt"}.get(pt, "other")
-        change = ""
-        if d_h or d_a:
-            who = "home" if d_h > d_a else "away"
-            change = f"+{pts(max(d_h, d_a))} {names[who]}"
+    for p, ln in zip(raw, lines(raw, names, abbr)):
+        i, side, kind = ln["i"], ln["side"], ln["kind"]
+        change = f"+{pts(ln['delta'])} {names[ln['by']]}" if ln["by"] else ""
         width = p.get("width") or {}
         y0 = float(width.get("snap_x") or 26.67)
         y1 = float(width.get("end_x") if width.get("end_x") is not None else y0)
         lineup = p.get("snap_lineup") or {}
-        down, togo = p.get("down"), p.get("yards_to_go")
-        dd = f"{ordinal(down)} & {int(round(togo))}" if down and togo else ""
-        players = p.get("players") or []
+        players = ln["players"]
         o = {
-            "i": i, "q": int(p.get("quarter") or 0), "clock": clock(p.get("time_remaining")),
-            "side": side, "fp": fp, "togo": int(round(togo or 0)), "dd": dd,
-            "sit": (f"{ordinal(down)} and {int(round(togo))} at {_spot_long(fp, side, names)}" if dd else ""),
-            "spot": _spot(fp, side, abbr), "hy": round(y0, 2), "ey": round(y1, 2),
-            "kind": kind, "result": p.get("result") or "", "gain": int(round(p.get("yards") or 0)),
-            "complete": p.get("result") not in ("kick_pass_incomplete", "kick_pass_intercepted"),
-            "head": head, "text": text, "meta": _meta(p, side, names) if full else [],
-            "hs": hs_, "as": as_, "score": bool(max(d_h, d_a) >= 1), "change": change,
-            "scoreLine": f"{names['home']} {pts(hs_)}, {names['away']} {pts(as_)}",
-            "flag": bool(p.get("penalty")) or pt == "penalty",
-            "off": list(lineup.get("offense") or [])[:11] if full else [],
-            "def": list(lineup.get("defense") or [])[:11] if full else [],
-            "carrier": _split(players[0])[0] if players and kind in ("run", "lateral", "punt", "fg") else "",
-            "kicker": _split(players[0])[0] if players and kind == "kick" else "",
-            "target": _split(players[1])[0] if len(players) > 1 and kind == "kick" else "",
-            "labels": {_split(x)[0]: short(x) for x in players[:2] if _split(x)[0]},
-            "who": [plain(x) for x in players[:2] if plain(x)] if full else [],
+            "i": i, "q": ln["q"], "clock": ln["clock"],
+            "side": side, "fp": ln["fp"], "togo": ln["togo"], "dd": ln["dd"], "sit": ln["sit"],
+            "spot": ln["spot"], "hy": round(y0, 2), "ey": round(y1, 2),
+            "kind": kind, "result": ln["result"], "gain": ln["gain"],
+            "complete": ln["result"] not in ("kick_pass_incomplete", "kick_pass_intercepted"),
+            "head": ln["head"], "text": ln["text"], "meta": ln["chips"],
+            "hs": ln["hs"], "as": ln["as"], "score": bool(ln["delta"] >= 1), "change": change,
+            "scoreLine": f"{names['home']} {pts(ln['hs'])}, {names['away']} {pts(ln['as'])}",
+            "flag": ln["flag"],
+            "off": list(lineup.get("offense") or [])[:11],
+            "def": list(lineup.get("defense") or [])[:11],
+            "carrier": tag(players[0]) if players and kind in ("run", "lateral", "punt", "fg") else "",
+            "kicker": tag(players[0]) if players and kind == "kick" else "",
+            "target": tag(players[1]) if len(players) > 1 and kind == "kick" else "",
+            "labels": {tag(x): short(x) for x in players[:2] if tag(x)},
+            "who": [plain(x) for x in players[:2] if plain(x)],
             "drive": drive_of.get(i),
         }
-        if full and o["score"]:
-            again = _describe(p, side, names, Namer())
-            o["textFull"] = again[1] if again else text
-        o["mini"] = _mini_path(side, fp, o["gain"], y0, y1, o["result"], kind)
+        if o["score"]:
+            o["textFull"] = one(p, names)[1]
+        o["mini"] = _mini_path(side, ln["fp"], o["gain"], y0, y1, o["result"], kind)
         plays_out.append(o)
     # Plays outside any drive (bonus possession notices) join the next drive.
     nxt = None
@@ -779,15 +400,10 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
     return {
         "faces": tape_faces, "coaches": coaches or {},
         "names": names, "abbr": abbr, "mascots": mascots or {},
-        "full": full, "plays": plays_out if full else [],
+        "full": full, "detail": full_log(fr), "plays": plays_out,
         "drives": drive_rows, "quarters": [{"col": c, "q": ("Q" + str(q)) if q <= 4 else "OT"} for c, q in quarters],
         "line": line_score(fr, game), "leaders": leaders, "team_stats": _team_stats(fr),
-        "officials": _officials(fr, names), "recap": _recap(game, fr, names, raw, leaders),
-        "key_plays": _key_plays(plays_out, game, names) if full else [],
+        "officials": _officials(fr, names), "recap": _recap(game, fr, names, raw or (fr.get("play_by_play") or []), leaders),
+        "key_plays": _key_plays(plays_out, game, names),
         "weather": fr.get("weather_label") or "",
     }
-
-
-def _drive_head(p, side, names):
-    r = p.get("result") or ""
-    return r.replace("_", " ").capitalize()

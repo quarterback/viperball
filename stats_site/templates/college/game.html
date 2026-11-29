@@ -278,8 +278,8 @@ button.tp-cell:hover { filter: brightness(.95); }
 </section>
 {% endif %}
 
-{% if not tp.full and fr.get('trimmed') %}
-<p class="vb-meta">No play by play was kept for this game.</p>
+{% if not tp.full %}
+<p class="vb-meta">This game is from an older save, so it has no plays to show on the field.</p>
 {% endif %}
 
 <nav aria-label="Up next" class="vb-card vb-card-tight gm-next">
@@ -1143,7 +1143,7 @@ button.tp-cell:hover { filter: brightness(.95); }
 {% set pbp = fr.get('play_by_play', []) %}
 {% if fr.get('trimmed') %}
 <h2>Play by play</h2>
-<p class="hint">Full play by play is kept for your teams' games. To keep it for every game, turn on Keep play by play for every game on the season page.</p>
+<p class="hint">Every play is on the Field tab. This table, with expected points for each play, is kept for your games, or for every game when the season keeps play by play.</p>
 {% endif %}
 {% if pbp and not fr.get('trimmed') %}
 <h2>Play by play ({{ pbp|length }} plays)</h2>

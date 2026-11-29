@@ -167,29 +167,36 @@ def _stat(v, places: int = 3) -> str:
 
 templates.env.filters["stat"] = _stat
 
-# ── Pixel-art face pool ──
-_FACES_DIR = os.path.join(os.path.dirname(__file__), "static", "faces")
-_face_pool_size: int | None = None
+# ── Pixel faces, built in code (stats_site/face_gen.py) ──
+# A face is drawn from the person's id; the shirt takes the team's colors.
+# The URLs below point at the /stats/face route, which draws and caches.
+from stats_site import face_gen as _face_gen
 
-def _get_face_pool_size() -> int:
-    global _face_pool_size
-    if _face_pool_size is None:
-        from engine.face_generator import get_pool_size
-        _face_pool_size = get_pool_size(_FACES_DIR)
-    return _face_pool_size
 
-def _face_url_for(player_id: str) -> str | None:
-    n = _get_face_pool_size()
-    if n == 0:
+def _face_colors(team) -> list:
+    """Two hex colors for a team, nation or school ([] when unknown)."""
+    return _face_gen.team_hex(team, _COLOR_HEX) if team else []
+
+
+def _roster_ids(roster) -> list:
+    out = []
+    for p in roster or []:
+        if isinstance(p, str):
+            out.append(p)
+        elif isinstance(p, dict):
+            out.append(p.get("player_id", ""))
+        else:
+            out.append(getattr(p, "player_id", ""))
+    return [i for i in out if i]
+
+
+def _face_url_for(player_id: str, team: str = "", roster=None) -> str | None:
+    """A player's face in her team's colors. Pass the roster (players or
+    ids) so teammates never share a look."""
+    if not player_id:
         return None
-    from engine.face_generator import get_face_url
-    return get_face_url(player_id, pool_size=n, faces_dir=_FACES_DIR)
-
-
-def _ref_face_url_for(referee_id: str) -> str | None:
-    """Return face URL for a referee — uses ref pool if available, falls back to player pool."""
-    from engine.face_generator import get_ref_face_url
-    return get_ref_face_url(referee_id)
+    salt = _face_gen.roster_salts(_roster_ids(roster)).get(str(player_id), 0) if roster else 0
+    return _face_gen.player_url(player_id, _face_colors(team), salt)
 
 # ── Pixel-art stadium pool ──
 _STADIUMS_DIR = os.path.join(os.path.dirname(__file__), "static", "stadiums")
@@ -227,41 +234,27 @@ def _banner_url_for(team_id: str) -> str | None:
     from engine.banner_generator import get_banner_url
     return get_banner_url(team_id, pool_size=n, banners_dir=_BANNERS_DIR)
 
-# ── Pixel-art coach face pool (male + female) ──
+# Old PixelLab pool folders. Only the /sprites admin page still counts them;
+# no page shows these files any more.
+_FACES_DIR = os.path.join(os.path.dirname(__file__), "static", "faces")
 _COACH_FACES_DIR = os.path.join(os.path.dirname(__file__), "static", "coach_faces")
-_coach_face_pool_files: dict | None = None
-
-def _get_coach_face_pool_files() -> dict:
-    global _coach_face_pool_files
-    if _coach_face_pool_files is None:
-        from engine.coach_face_generator import get_pool_files
-        _coach_face_pool_files = get_pool_files(_COACH_FACES_DIR)
-    return _coach_face_pool_files
-
-def _coach_face_url_for(coach_id: str, gender: str) -> str | None:
-    pool = _get_coach_face_pool_files()
-    if not pool.get("m") and not pool.get("f"):
-        return None
-    from engine.coach_face_generator import get_coach_face_url
-    return get_coach_face_url(coach_id, gender, pool, _COACH_FACES_DIR)
-
-# ── Pixel-art referee face pool ──
 _REFS_DIR = os.path.join(os.path.dirname(__file__), "static", "referees")
-_ref_pool_size: int | None = None
 
-def _get_ref_pool_size() -> int:
-    global _ref_pool_size
-    if _ref_pool_size is None:
-        from engine.referee_generator import get_pool_size
-        _ref_pool_size = get_pool_size(_REFS_DIR)
-    return _ref_pool_size
 
-def _ref_face_url_for(referee_id: str) -> str | None:
-    n = _get_ref_pool_size()
-    if n == 0:
+def _coach_face_url_for(coach_id: str, gender: str, team: str = "", age: int = 0) -> str | None:
+    """A coach's face in the team's colors; hair grays with age."""
+    if not coach_id:
         return None
-    from engine.referee_generator import get_ref_url
-    return get_ref_url(referee_id, pool_size=n, refs_dir=_REFS_DIR)
+    return _face_gen.coach_url(coach_id, _face_colors(team), gender, age)
+
+
+def _ref_face_url_for(referee_id: str, first_name: str = "", years: int = 0) -> str | None:
+    """An official's face. The card has no gender, so the first name picks
+    it from the name pools; years on the job stand in for age."""
+    if not referee_id:
+        return None
+    return _face_gen.referee_url(referee_id, _face_gen.gender_from_first_name(first_name),
+                                 30 + int(years or 0))
 
 # Conference abbreviation mapping — auto-generates from first letters if not listed
 CONF_ABBREVS = {
@@ -1318,7 +1311,8 @@ def _game_tape_parts(season, fr, game_data):
                 card = (staffs.get(tname) or {}).get("head_coach")
                 if card is not None:
                     coaches[side] = {"name": f"{card.first_name} {card.last_name}".strip(),
-                                     "face": _coach_face_url_for(card.coach_id, getattr(card, "gender", ""))}
+                                     "face": _coach_face_url_for(card.coach_id, getattr(card, "gender", ""),
+                                                                 tname, getattr(card, "age", 0))}
         except Exception:
             logging.getLogger(__name__).exception("tape faces failed")
     try:
@@ -1677,6 +1671,11 @@ _COLOR_HEX = {
     "cherry": "#b5122e", "olive green": "#556b2f", "sky blue": "#87ceeb",
     "carolina blue": "#7bafd4", "steel blue": "#4682b4", "dartmouth green": "#00693e",
     "yale blue": "#00356b",
+    # names used by the pro, WVL and other league team files
+    "claret": "#7a263a", "copper": "#b87333", "forest green": "#1f5130",
+    "ice blue": "#a5d8ea", "light blue": "#8fc1e3", "sand": "#d8c39a",
+    "slate": "#5a6470", "steel gray": "#71797e", "teal": "#00797c",
+    "turquoise": "#30b5b0",
 }
 _team_color_cache: dict = {}
 
@@ -1758,6 +1757,7 @@ def _week_report(season, week):
             "rivalry": getattr(g, "is_rivalry_game", False), "bowl_name": bowl_names.get(id(g)),
             "human": g.home_team in humans or g.away_team in humans,
             "trimmed": bool((g.full_result or {}).get("trimmed")),
+            "watch": done and _watchable(g.full_result),
             "weather": (g.full_result or {}).get("weather_label") if done else None,
             "away_stats": stats.get("away") or {}, "home_stats": stats.get("home") or {},
             "winner": None, "loser": None, "margin": 0, "note": None,
@@ -2466,7 +2466,7 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
         ps = player_season_stats.get(p_ser["name"], {})
         entry = {**p_ser, **ps}
         _pid = _pids.get(p_ser["name"])
-        entry["face_src"] = _face_url_for(_pid) if _pid else None
+        entry["face_src"] = _face_url_for(_pid, team.name, team.players) if _pid else None
         entry.setdefault("games_played", 0)
         entry.setdefault("yards", 0)
         entry.setdefault("touches", 0)
@@ -2604,7 +2604,7 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
                 "championships": card.championships,
                 "philosophy": card.philosophy,
                 "coaching_style": card.coaching_style,
-                "face_src": _coach_face_url_for(card.coach_id, card.gender),
+                "face_src": _coach_face_url_for(card.coach_id, card.gender, team_name, card.age),
             })
 
     # ── Postseason history ──
@@ -2936,7 +2936,7 @@ def college_coach(request: Request, session_id: str, team_name: str, coach_role:
         sliders=sliders, fingerprint=fingerprint,
         offense_school=offense_school, defense_school=defense_school,
         postseason_apps=postseason_apps, postseason_wins=postseason_wins,
-        face_src=_coach_face_url_for(card.coach_id, card.gender),
+        face_src=_coach_face_url_for(card.coach_id, card.gender, team_name, card.age),
     ))
 
 
@@ -3249,7 +3249,7 @@ def college_game_preview(request: Request, session_id: str, week: int, game_idx:
         coaches.append({
             "side": side, "team": name,
             "name": f"{card.first_name} {card.last_name}".strip(),
-            "face": _coach_face_url_for(card.coach_id, getattr(card, "gender", "")),
+            "face": _coach_face_url_for(card.coach_id, getattr(card, "gender", ""), name, getattr(card, "age", 0)),
             "philosophy": game_day.plain(getattr(card, "philosophy", "")),
             "background": game_day.plain(getattr(card, "background", "")),
             "years": years,
@@ -3987,7 +3987,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
 
     # Pool-based pixel-art face
     _pid = getattr(player, "player_id", "")
-    _face_src = _face_url_for(_pid) if _pid else None
+    _face_src = _face_url_for(_pid, team_name, team.players) if _pid else None
 
     # International career data from career tracker (if available)
     intl_data = None
@@ -4034,28 +4034,39 @@ def _college_game_index(season):
 _TAPE_SCORES = ("touchdown", "successful_kick", "punt_return_td", "int_return_td", "missed_dk_return_td")
 
 
-def _player_tape(season, team_name, player_name, session_id=None, limit=40):
-    """Plays that name this player, from games that kept their full play by play.
+def _watchable(fr):
+    """True when a finished game has plays to show on the field: its full
+    play by play or the compact tape (engine/play_log.py). Cheap: no decode."""
+    from stats_site.play_text import full_log
+    return bool(fr and (fr.get("tape") or full_log(fr)))
 
-    Only games a human controlled team played in keep every play (engine/play_log.py),
-    so for most players this is empty and the page leaves the section out."""
+
+def _player_tape(season, team_name, player_name, session_id=None, limit=40):
+    """Plays that name this player, from every game's play by play or compact
+    tape. The words come from stats_site/play_text.py, the same builder the
+    game page and the live replay use. Games from older saves that kept
+    neither are skipped."""
+    from stats_site import play_text
     idx = _college_game_index(season)
     plays = []
     for game in _all_college_games(season):
         if not game.completed or team_name not in (game.home_team, game.away_team):
             continue
         fr = _game_day_result(session_id, game.week, game) if session_id else getattr(game, "full_result", None)
-        if not fr or fr.get("trimmed"):
+        game_plays = play_text.plays_of(fr)
+        if not game_plays:
             continue
         side = "home" if game.home_team == team_name else "away"
         opp = game.away_team if side == "home" else game.home_team
         gi = idx.get((game.week, game.home_team, game.away_team), 0)
-        for n, p in enumerate(fr.get("play_by_play") or [], 1):
-            desc = p.get("description") or ""
-            if player_name not in desc:
+        names = {"home": game.home_team, "away": game.away_team}
+        for n, p in enumerate(game_plays, 1):
+            offense = play_text.side_of(p) == side
+            pen = p.get("penalty") if isinstance(p.get("penalty"), dict) else {}
+            mine = [play_text.plain(x) for x in (p.get("players") if offense else p.get("defenders")) or ()]
+            if player_name not in mine and not (pen.get("on_team") == side and pen.get("player_name") == player_name):
                 continue
             ptype, result = p.get("play_type") or "", p.get("result") or ""
-            offense = (p.get("snap_possession") or p.get("possession")) == side
             if result in _TAPE_SCORES and (offense or result in ("int_return_td", "punt_return_td")):
                 kind = "scores"
             elif not offense:
@@ -4070,24 +4081,11 @@ def _player_tape(season, team_name, player_name, session_id=None, limit=40):
                 kind = "kicks"
             else:
                 kind = "other"
-            t = p.get("time_remaining")
-            yards = p.get("yards")
-            title, text = (result or ptype).replace("_", " ").capitalize(), desc
-            try:
-                from stats_site import game_tape
-                names = {"home": game.home_team, "away": game.away_team}
-                built = game_tape._describe(p, game_tape._side(p), names, game_tape.Namer())
-                if built:
-                    title, text = built
-                    yards = None  # the headline already says it
-            except Exception:
-                pass
+            title, text = play_text.one(p, names)
             plays.append({
                 "kind": kind, "week": game.week, "opponent": opp, "game_idx": gi, "n": n,
-                "quarter": p.get("quarter"),
-                "clock": f"{int(t) // 60}:{int(t) % 60:02d}" if isinstance(t, (int, float)) else "",
-                "title": title,
-                "yards": round(yards) if isinstance(yards, (int, float)) else None,
+                "quarter": p.get("quarter"), "clock": play_text.clock(p.get("time_remaining")),
+                "title": title, "yards": None,  # the headline already says it
                 "description": text,
             })
     return plays[-limit:] if len(plays) > limit else plays
@@ -4099,12 +4097,11 @@ def _face_map(season):
     if cached is not None:
         return cached
     fm = {}
-    if _get_face_pool_size():
-        for tname, team in season.teams.items():
-            for pl in team.players:
-                pid = getattr(pl, "player_id", "")
-                if pid:
-                    fm[(tname, pl.name)] = _face_url_for(pid)
+    for tname, team in season.teams.items():
+        for pl in team.players:
+            pid = getattr(pl, "player_id", "")
+            if pid:
+                fm[(tname, pl.name)] = _face_url_for(pid, tname, team.players)
     _cache_set(season, "face_map", fm)
     return fm
 
@@ -4241,7 +4238,7 @@ def college_referees(request: Request, session_id: str, sort: str = "games"):
             "blown_calls": card.career_blown_calls,
             "blown_calls_per_game": card.career_blown_calls_per_game,
             "playoff_games": card.career_playoff_games,
-            "face_src": _ref_face_url_for(card.referee_id),
+            "face_src": _ref_face_url_for(card.referee_id, card.first_name, card.years_experience),
         })
 
     sort_map = {
@@ -4278,7 +4275,7 @@ def college_referee_profile(request: Request, session_id: str, referee_name: str
         raise HTTPException(404, f"Referee '{referee_name}' not found")
 
     ref_data = card.to_dict()
-    face_src = _ref_face_url_for(card.referee_id)
+    face_src = _ref_face_url_for(card.referee_id, card.first_name, card.years_experience)
 
     return templates.TemplateResponse("college/referee.html", _ctx(
         request, section="college", session_id=session_id,
@@ -4462,7 +4459,7 @@ def college_alumni_profile(request: Request, session_id: str, player_name: str):
     face_src = None
     pid = profile.get("player_id", "")
     if pid:
-        face_src = _face_url_for(pid)
+        face_src = _face_url_for(pid, profile.get("college_team", ""))
 
     return templates.TemplateResponse("college/alumni_profile.html", _ctx(
         request, section="college", session_id=session_id,
@@ -6215,7 +6212,7 @@ def pro_player(request: Request, league: str, session_id: str, team_key: str, pl
     division = season._get_division_for_key(team_key)
 
     _pid = getattr(player, "player_id", "")
-    _face_src = _face_url_for(_pid) if _pid else None
+    _face_src = _face_url_for(_pid, team_name or team_key, getattr(team, "players", [])) if _pid else None
 
     return templates.TemplateResponse("pro/player.html", _ctx(
         request, section="pro", league=league, session_id=session_id,
@@ -6588,7 +6585,7 @@ def intl_player(request: Request, nation_code: str, player_name: str):
     # Pool-based pixel-art face
     _pl = player.get("player", player) if isinstance(player, dict) else player
     _pid = _pl.get("player_id", "") if isinstance(_pl, dict) else getattr(_pl, "player_id", "")
-    _face_src = _face_url_for(_pid) if _pid else None
+    _face_src = _face_url_for(_pid, nation_code, [(r.get("player", r) if isinstance(r, dict) else r) for r in roster]) if _pid else None
 
     # Aggregate per-game stats for this player from all match results
     game_log = []
@@ -6642,21 +6639,124 @@ def intl_player(request: Request, nation_code: str, player_name: str):
 
 # ── FACE POOL ────────────────────────────────────────────────────────────
 
+def _faces_showcase():
+    """Six teams of twelve players, twelve head coaches and six officials,
+    from the first running season, or from the team files when none runs."""
+    season = None
+    try:
+        for sess in _get_api()["sessions"].values():
+            if sess.get("season") is not None:
+                season = sess["season"]
+                break
+    except Exception:
+        season = None
+
+    def distinct(names, colors_of):
+        picked, mains = [], []
+        for n in names:
+            cols = colors_of(n)
+            if not cols:
+                continue
+            main = _face_gen._team_pair(cols)[0]
+            if all(_face_gen._dist(main, m) > 90 for m in mains):
+                picked.append(n)
+                mains.append(main)
+            if len(picked) == 6:
+                break
+        return picked
+
+    teams, coaches, refs, source = [], [], [], "files"
+    if season is not None and getattr(season, "teams", None):
+        source = "season"
+        for tname in distinct(sorted(season.teams, key=_face_gen.stable_hash), _face_colors):
+            team = season.teams[tname]
+            teams.append({"name": tname, "faces": [
+                {"name": p.name, "url": _face_url_for(p.player_id, tname, team.players)}
+                for p in team.players[:12] if getattr(p, "player_id", "")]})
+        staffs = getattr(season, "coaching_staffs", None) or {}
+        for tname in sorted(staffs):
+            card = (staffs.get(tname) or {}).get("head_coach")
+            if card is not None and not isinstance(card, dict):
+                coaches.append({"name": card.full_name, "team": tname,
+                                "url": _coach_face_url_for(card.coach_id, card.gender, tname, card.age)})
+        pool = getattr(season, "referee_pool", None)
+        for card in list(getattr(pool, "cards", {}).values())[:6]:
+            refs.append({"name": card.full_name,
+                         "url": _ref_face_url_for(card.referee_id, card.first_name, card.years_experience)})
+    else:
+        import glob as _glob
+        files = {}
+        for path in sorted(_glob.glob(os.path.join(os.path.dirname(os.path.dirname(__file__)),
+                                                   "data", "teams", "*.json"))):
+            try:
+                with open(path) as f:
+                    files[os.path.basename(path)[:-5]] = json.load(f)
+            except Exception:
+                continue
+        names = {k: (d.get("team_info") or {}).get("school_name", k) for k, d in files.items()}
+        for key in distinct(sorted(files, key=_face_gen.stable_hash), lambda k: _face_colors(names[k])):
+            players = ((files[key].get("roster") or {}).get("players") or [])[:12]
+            ids = [f"{key}-{p.get('number', i)}" for i, p in enumerate(players)]
+            teams.append({"name": names[key], "faces": [
+                {"name": p.get("name", ""), "url": _face_url_for(pid, names[key], ids)}
+                for p, pid in zip(players, ids)]})
+        for key in sorted(files, key=lambda k: names[k]):
+            hc = (files[key].get("coaching_staff") or {}).get("head_coach") or {}
+            if hc.get("coach_id"):
+                coaches.append({"name": f"{hc.get('first_name', '')} {hc.get('last_name', '')}".strip(),
+                                "team": names[key],
+                                "url": _coach_face_url_for(hc["coach_id"], hc.get("gender", ""),
+                                                           names[key], hc.get("age", 0))})
+    # Twelve coaches spread across the league, not just the first schools.
+    if len(coaches) > 12:
+        step = len(coaches) / 12
+        coaches = [coaches[int(i * step)] for i in range(12)]
+    if not refs:
+        refs = _sample_refs()
+    return teams, coaches, refs, source
+
+
+_sample_ref_cache: list = []
+
+
+def _sample_refs():
+    """Six officials for the faces page when no season runs, made once."""
+    if not _sample_ref_cache:
+        try:
+            from engine.referee_card import RefereePool
+            pool = RefereePool(seed=7)
+            pool.generate(count=6)
+            _sample_ref_cache.extend(
+                {"name": c.full_name,
+                 "url": _ref_face_url_for(c.referee_id, c.first_name, c.years_experience)}
+                for c in list(pool.cards.values())[:6])
+        except Exception:
+            _sample_ref_cache.extend({"name": f"Official {i + 1}", "url": _ref_face_url_for(f"ref-sample-{i}")}
+                                     for i in range(6))
+    return list(_sample_ref_cache)
+
+
+@router.get("/face/{kind}/{fid}.png")
+def face_png(kind: str, fid: str, k: str = "", s: int = 0, g: str = "", a: int = 0, v: str = ""):
+    """One generated face as a PNG. The URL holds everything the picture
+    depends on (id, team colors, version), so browsers may keep it for good."""
+    from fastapi.responses import Response
+    if kind not in ("p", "c", "r") or not fid or len(fid) > 160:
+        raise HTTPException(404, "No such face")
+    png = _face_gen.face_png(kind, fid, k[:13], max(0, min(int(s), 15)), (g or "")[:1],
+                             max(0, min(int(a), 99)))
+    return Response(png, media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
 @router.get("/faces", response_class=HTMLResponse)
 def face_pool_page(request: Request):
-    from engine.face_generator import get_pool_size
-    n = get_pool_size(_FACES_DIR)
-    has_key = bool(os.environ.get("PIXELLAB_API_KEY", ""))
-    # A sample of each pool: players, coaches (both pools), officials.
-    preview = list(range(min(n, 72)))
-    coach_files = _get_coach_face_pool_files()
-    coach_preview = [f for pair in zip(coach_files.get("f", [])[:6], coach_files.get("m", [])[:6]) for f in pair]
-    ref_n = _get_ref_pool_size()
+    teams, coaches, refs, source = _faces_showcase()
+    counts = _face_gen.combination_counts()
     return templates.TemplateResponse("faces.html", _ctx(
-        request, section="faces", pool_size=n, has_key=has_key,
-        preview_indices=preview, coach_preview=coach_preview,
-        coach_pool_f=len(coach_files.get("f", [])), coach_pool_m=len(coach_files.get("m", [])),
-        ref_pool_size=ref_n, ref_preview=list(range(min(ref_n, 6))),
+        request, section="faces", face_teams=teams, face_coaches=coaches,
+        face_refs=refs, face_source=source, face_counts=counts,
+        face_parts=_face_gen.part_counts(),
     ))
 
 
@@ -7891,7 +7991,7 @@ def recruiting_recruit_profile(request: Request, recruit_id: str):
 
     # Generate face photo from recruit_id (same ID becomes player_id on signing)
     _rid = recruit_data.get("recruit_id", "")
-    face_src = _face_url_for(_rid) if _rid else None
+    face_src = _face_url_for(_rid, recruit_data.get("committed_to") or recruit_data.get("high_school") or "") if _rid else None
 
     return templates.TemplateResponse("recruiting/recruit_profile.html", _ctx(
         request,

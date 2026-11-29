@@ -1,5 +1,5 @@
 """Game day pages: the preview before the human coach's next game, and the
-live replay of a finished game that kept its play by play.
+live replay of any finished game.
 
 The engine simulates a whole week at once, so "live" here is a replay of the
 stored plays in the browser. Everything shown is built from what the engine
@@ -7,10 +7,8 @@ recorded: the team ratings and coaches before the game, and each play's
 quarter, clock, down, distance, spot, play type, result, yards, players,
 formation, side of the field and penalty after it.
 
-The engine writes one string per play that mixes formation codes and system
-tags into the story. These helpers split a play into parts instead: clock,
-situation, headline, a plain sentence with names, and detail chips. Codes
-like HEAVY, ZB and SB go in the chips, never in the sentence.
+The words for each play come from stats_site/play_text.py, the same builder
+the finished game page and the player page use.
 """
 
 from __future__ import annotations
@@ -75,18 +73,13 @@ def next_human_game(season) -> dict | None:
 
 
 def has_play_by_play(fr) -> bool:
-    """True when a finished game kept its full play log (engine/play_log.py)."""
-    if not fr or fr.get("trimmed"):
-        return False
-    plays = fr.get("play_by_play") or []
-    return any(p.get("description") for p in plays)
+    """True when a finished game has plays to replay: its full play by play
+    or the compact tape every game keeps (engine/play_log.py)."""
+    from stats_site.play_text import has_plays
+    return has_plays(fr)
 
 
 # ── Small text helpers ───────────────────────────────────────────────────
-
-_ORD = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "5th", 6: "6th"}
-_TAG = re.compile(r"^([A-Z]{2}\d+)\s+(.*)$")
-
 
 def plain(text) -> str:
     """Prose without dashes: hyphens between words become spaces."""
@@ -103,393 +96,49 @@ def fmt_score(v) -> str:
     return str(int(v)) if v == int(v) else f"{v:g}"
 
 
-def clock(secs) -> str:
-    try:
-        secs = int(secs)
-    except (TypeError, ValueError):
-        return ""
-    return f"{secs // 60}:{secs % 60:02d}"
-
-
-def _split_tag(label: str):
-    """'ZB69 Kennedy Madu' -> ('ZB69', 'Kennedy Madu'). A bare tag has no name."""
-    if not label:
-        return "", ""
-    m = _TAG.match(str(label).strip())
-    if m:
-        return m.group(1), m.group(2)
-    s = str(label).strip()
-    if re.fullmatch(r"[A-Z]{2}\d+", s):
-        return s, ""
-    return "", s
-
-
-def spot(fp, off_team: str, def_team: str) -> str:
-    """'the Indiana 20' from the offense's yards from its own goal line."""
-    try:
-        fp = int(round(float(fp)))
-    except (TypeError, ValueError):
-        return ""
-    if fp == 50:
-        return "midfield"
-    if fp < 50:
-        return f"the {off_team} {max(fp, 0)}"
-    return f"the {def_team} {max(100 - fp, 0)}"
-
-
-# ── Plays ────────────────────────────────────────────────────────────────
-
-_RUN_WORDS = {
-    "dive_option": "dive", "sweep_option": "sweep", "power": "power run",
-    "counter": "counter", "viper_jet": "jet sweep", "speed_option": "pitch",
-    "draw": "draw", "zeroback_keep": "keeper", "triple_option": "option",
-}
-_KICK_WORDS = {
-    "quick_kick": ("quick kicks to", "quick kick", "Quick kick"),
-    "territory": ("kicks to space for", "kick to space", "Kick to space"),
-    "bomb": ("goes deep for", "deep kick", "Bomb"),
-    "kick_lateral": ("kicks to", "kick lateral", "Kick lateral"),
-}
-_SIDE = {"boundary": "Short side", "field": "Wide side"}
-_SCRIMMAGE = ("run", "lateral_chain", "trick_play", "kick_pass")
-_RUSH = ("run", "lateral_chain", "trick_play")
-_TURNOVER_RESULTS = ("fumble", "kick_pass_intercepted", "lateral_intercepted", "int_return_td")
-
-
-class _Names:
-    """Full name the first time a player appears in the feed, then surname."""
-
-    def __init__(self, plays):
-        self.by_tag: dict = {}
-        for p in plays:
-            for lab in list(p.get("players") or []) + list(p.get("defenders") or []):
-                if isinstance(lab, str):
-                    tag, name = _split_tag(lab)
-                    if tag and name:
-                        self.by_tag.setdefault(tag, name)
-        self.seen: set = set()
-
-    def name(self, label) -> str:
-        tag, name = _split_tag(label) if isinstance(label, str) else ("", "")
-        if not name and tag:
-            name = self.by_tag.get(tag, "")
-        if not name:
-            return "a teammate"
-        if name in self.seen:
-            return name.split()[-1]
-        self.seen.add(name)
-        return name
-
-
-def _yards_phrase(y) -> str:
-    y = int(y or 0)
-    if y > 0:
-        return f"{y} yard{'s' if y != 1 else ''}"
-    if y < 0:
-        return f"a loss of {-y}"
-    return "no gain"
-
-
-def _returned(desc: str) -> str:
-    m = re.search(r"Returned (\d+)", desc or "")
-    return m.group(1) if m else ""
-
-
-def _intercepted_by(p: dict, names: _Names, dfn: str) -> str:
-    m = re.search(r"INTERCEPTED by ([A-Z]{2}\d+)", p.get("description") or "")
-    if m:
-        return names.name(m.group(1))
-    for lab in p.get("defenders") or []:
-        if isinstance(lab, str) and _split_tag(lab)[1]:
-            return names.name(lab)
-    return dfn
-
-
-def _kick_distance(desc: str) -> str:
-    m = re.search(r"(\d+)\s*yd", desc or "")
-    return m.group(1) if m else ""
-
-
-def _sentence(p: dict, names: _Names, off: str, dfn: str) -> str:
-    """One plain sentence (or two) for a play, from the recorded fields."""
-    pt = p.get("play_type") or ""
-    res = p.get("result") or ""
-    desc = p.get("description") or ""
-    players = [x for x in (p.get("players") or []) if isinstance(x, str)]
-    y = p.get("yards") or 0
-    pen = p.get("penalty") if isinstance(p.get("penalty"), dict) else None
-    nullified = bool(pen and (pen.get("nullified") or "play nullified" in desc))
-
-    if pt == "penalty" or (res == "penalty" and not players):
-        if pen:
-            who = off if pen.get("on_team") == p.get("_off_side") else dfn
-            what = plain(pen.get("name", "a penalty")).lower()
-            yds = pen.get("yards")
-            s = f"Flag on {who} for {what}"
-            if pen.get("player_name"):
-                s += f", {pen['player_name']}"
-            return s + (f". {yds} yards." if yds else ".")
-        return "A flag stops the play."
-    if pt == "bonus_possession":
-        m = re.search(r"BONUS POSSESSION\s*[—\-]\s*(.*)", desc)
-        return plain(m.group(1)).rstrip(".") + "." if m else f"{off} gets a bonus possession."
-    if pt == "kneel":
-        return f"{off} lets the clock run out."
-    if pt in ("place_kick", "drop_kick"):
-        who = names.name(players[0]) if players else off
-        dist = _kick_distance(desc)
-        kind = "field goal" if pt == "place_kick" else "snap kick"
-        d = f"{dist} yard " if dist else ""
-        if res == "successful_kick":
-            return f"{who} puts the {d}{kind} through."
-        if res == "snap_kick_recovery":
-            return f"{who} misses the {d}{kind}, and {off} keeps the ball."
-        if res == "missed_kick":
-            m = re.search(r"returned[^,\]|]*?to (\d+)", desc)
-            tail = f" {dfn} takes it out to the {m.group(1)}." if m else ""
-            return f"{who} misses the {d}{kind}.{tail}"
-        return f"{who} tries a {d}{kind}."
-
-    a = names.name(players[0]) if players else off
-    if pt == "kick_pass":
-        sub = p.get("kick_pass_subfamily") or ""
-        verb = _KICK_WORDS.get(sub, ("kicks to",))[0]
-        b = names.name(players[1]) if len(players) > 1 else "a teammate"
-        if res == "kick_pass_incomplete":
-            s = f"{a} {verb.replace(' to', ' for') if verb.endswith(' to') else verb} {b}. Incomplete."
-        elif res in ("kick_pass_intercepted", "lateral_intercepted"):
-            r = _returned(desc)
-            s = f"{a} {verb} {b}, and {_intercepted_by(p, names, dfn)} picks it off" + (f", back {r} yards." if r else ".")
-        elif res == "int_return_td":
-            r = _returned(desc)
-            s = f"{a} {verb} {b}. {_intercepted_by(p, names, dfn)} picks it off and takes it back" + (f" {r} yards" if r else "") + " for a touchdown."
-        elif res == "touchdown":
-            s = f"{a} {verb} {b}, {_yards_phrase(y)} and into the end zone."
-        elif res == "fumble":
-            s = f"{a} {verb} {b} for {_yards_phrase(y)}, then the ball comes loose and {dfn} falls on it."
-        else:
-            s = f"{a} {verb} {b}. {_yards_phrase(y).capitalize()}."
-    elif pt == "lateral_chain":
-        chain = [names.name(x) for x in players]
-        if len(chain) > 1:
-            lead = f"{chain[0]} starts the lateral chain, on to {', '.join(chain[1:-1]) + ' and ' if len(chain) > 2 else ''}{chain[-1]}"
-        else:
-            lead = f"{a} runs the lateral chain"
-        if res in ("lateral_intercepted", "int_return_td"):
-            r = _returned(desc)
-            s = f"{lead}. {_intercepted_by(p, names, dfn)} steps in front of a pitch"
-            s += (f" and goes {r} yards for a touchdown." if res == "int_return_td" and r else
-                  " and scores." if res == "int_return_td" else f", back {r} yards." if r else ".")
-        elif res == "fumble":
-            s = f"{lead}. The ball hits the ground and {dfn} recovers."
-        elif res == "touchdown":
-            s = f"{lead}. {_yards_phrase(y).capitalize()} and a touchdown."
-        else:
-            s = f"{lead}. {_yards_phrase(y).capitalize()}."
-    elif pt == "trick_play":
-        m = re.search(r"[A-Z]{2}\d+\s+([a-z][a-z ]+?) via", desc)
-        trick = plain(m.group(1)) if m else "trick play"
-        trick = trick.replace("hb kick", "halfback kick").replace("HB kick", "halfback kick")
-        b = names.name(players[1]) if len(players) > 1 else ""
-        s = f"{a} runs the {trick}" + (f" through {b}" if b else "") + f". {_yards_phrase(y).capitalize()}."
-        if res == "touchdown":
-            s = s[:-1] + ", touchdown."
-        elif res == "fumble":
-            s += f" The ball comes loose and {dfn} recovers."
-    else:  # run
-        word = _RUN_WORDS.get(p.get("play_family") or "", "run")
-        if res == "touchdown":
-            s = f"{a} takes the {word} {_yards_phrase(y)} for the touchdown."
-        elif res == "fumble":
-            s = f"{a} takes the {word}, and the ball comes loose. {dfn} recovers."
-        elif y > 0:
-            s = f"{a} takes the {word} for {_yards_phrase(y)}."
-        elif y < 0:
-            s = f"{a} is caught behind the line on the {word}, {_yards_phrase(y)}."
-        else:
-            s = f"{a} on the {word}. No gain."
-        if res == "turnover_on_downs":
-            s += f" {dfn} takes over on downs."
-    if nullified:
-        s += " A flag wipes it out."
-    return s
-
-
-def _chips(p: dict, names_by_tag: dict, off: str, dfn: str) -> list:
-    out = []
-    form = p.get("formation") or ""
-    if form:
-        out.append(f"{plain(form).capitalize()} formation")
-    sub = p.get("kick_pass_subfamily") or ""
-    if sub in _KICK_WORDS:
-        out.append(_KICK_WORDS[sub][2])
-    if p.get("laterals"):
-        n = int(p["laterals"])
-        out.append(f"{n} lateral{'s' if n != 1 else ''}")
-    w = p.get("width") if isinstance(p.get("width"), dict) else {}
-    side = _SIDE.get(w.get("side_label") or "")
-    if side:
-        out.append(side)
-    if (p.get("play_type") in ("place_kick", "drop_kick")) and w.get("hash") in ("left_hash", "right_hash"):
-        out.append("From the " + w["hash"].replace("_", " "))
-    orr = p.get("option_read") if isinstance(p.get("option_read"), dict) else None
-    if orr and orr.get("read_defender"):
-        _t, nm = _split_tag(orr["read_defender"])
-        took = (orr.get("defender_took") or "").replace("_", " ")
-        took = {"zeroback": "the Zeroback", "carrier": "the runner"}.get(orr.get("defender_took"), f"the {took}" if took else "")
-        out.append(f"Option read: {nm or 'the end'} took {took}".strip())
-    pen = p.get("penalty") if isinstance(p.get("penalty"), dict) else None
-    if pen and p.get("play_type") != "penalty":
-        bits = [plain(pen.get("name", "")).lower() or "flag"]
-        if pen.get("yards"):
-            bits.append(f"{pen['yards']} yards")
-        if pen.get("declined"):
-            bits.append("declined")
-        elif pen.get("nullified") or "play nullified" in (p.get("description") or ""):
-            bits.append("play wiped out")
-        out.append("Penalty: " + ", ".join(bits))
-    desc = p.get("description") or ""
-    m = re.search(r"\| TIMEOUT ([^(|]+?) \(", desc)
-    if m:
-        out.append(f"Timeout, {m.group(1).strip()}")
-    m = re.search(r"\| CHALLENGE ([^—|]+?) — ([^(|]+)", desc)
-    if m:
-        out.append(f"Challenge, {m.group(1).strip()}: {m.group(2).strip()}")
-    m = re.search(r"([A-Z][\w'. ]+?) reports as the Viper", desc)
-    if m:
-        out.append(f"Viper: {m.group(1).strip()}")
-    if "FAST BREAK" in desc:
-        out.append("Fast break")
-    return out
-
-
-def _headline(p: dict, off: str, dfn: str, scorer: str, delta: float, y: int, names_last: str):
-    pt = p.get("play_type") or ""
-    res = p.get("result") or ""
-    desc = p.get("description") or ""
-    pen = p.get("penalty") if isinstance(p.get("penalty"), dict) else None
-    if pen and (pen.get("nullified") or "play nullified" in desc):
-        return "Called back", "flag"
-    if res == "touchdown":
-        return f"Touchdown, {scorer or off}", "score"
-    if res == "int_return_td":
-        return f"Pick six, {scorer or dfn}", "score"
-    if res == "successful_kick":
-        return (f"Field goal, {off}" if pt == "place_kick" else f"Snap kick, {off}"), "score"
-    if res == "fumble":
-        if delta and scorer == dfn:
-            return f"Fumble, and a bell for {dfn}", "turnover"
-        return "Fumble", "turnover"
-    if res in ("kick_pass_intercepted", "lateral_intercepted"):
-        return "Intercepted", "turnover"
-    if res == "turnover_on_downs":
-        return "Turnover on downs", "turnover"
-    if res == "missed_kick":
-        return "No good", "turnover"
-    if res == "snap_kick_recovery":
-        return "No good, but they keep it", ""
-    if pt == "bonus_possession":
-        return f"Bonus possession, {off}", "big"
-    if delta and scorer:
-        return f"Points, {scorer}", "score"
-    if pt in _SCRIMMAGE and y >= 20:
-        return f"{names_last} breaks loose" if names_last else "Big play", "big"
-    if res == "first_down":
-        return "First down", ""
-    return "", ""
-
-
 def live_payload(fr: dict, home: str, away: str, home_abbr: str = "", away_abbr: str = "") -> dict:
     """Everything the replay needs, one compact dict per play.
 
-    Field positions are on a home view of the field: 0 is the home goal line
-    and 100 the away goal line, so home always attacks to the right."""
-    raw = [p for p in (fr.get("play_by_play") or []) if isinstance(p, dict)]
-    names = _Names(raw)
+    The words come from stats_site/play_text.py, the same builder the game
+    page uses. Field positions are on a home view of the field: 0 is the home
+    goal line and 100 the away goal line, so home always attacks to the right."""
+    from stats_site import play_text as T
+    raw = T.plays_of(fr)
     team = {"home": home, "away": away}
+    abbr = {"home": home_abbr or home[:3].upper(), "away": away_abbr or away[:3].upper()}
     plays = []
-    prev_h = prev_a = 0.0
     drive = 0
     last_off = None
-    for i, p in enumerate(raw):
-        before = p.get("analytics_before") if isinstance(p.get("analytics_before"), dict) else {}
-        off_side = p.get("snap_possession") or before.get("possession") or p.get("possession") or "home"
-        def_side = "away" if off_side == "home" else "home"
-        off, dfn = team[off_side], team[def_side]
-        fp = before.get("field_position", p.get("field_position"))
-        down = before.get("down", p.get("down"))
-        ytg = before.get("yards_to_go", p.get("yards_to_go"))
-        try:
-            fp = int(round(float(fp)))
-        except (TypeError, ValueError):
-            fp = 50
-        try:
-            ytg = int(round(float(ytg)))
-        except (TypeError, ValueError):
-            ytg = 0
-        hs = float(p.get("home_score") or 0)
-        as_ = float(p.get("away_score") or 0)
-        dh, da = hs - prev_h, as_ - prev_a
-        scorer = home if dh > 0 else (away if da > 0 else "")
-        delta = dh if dh > 0 else da if da > 0 else 0
-        pp = dict(p)
-        pp["_off_side"] = off_side
-        y = int(p.get("yards") or 0)
-        players = [x for x in (p.get("players") or []) if isinstance(x, str)]
-        last_name = ""
-        if players:
-            pt0 = p.get("play_type")
-            star = players[1] if pt0 == "kick_pass" and len(players) > 1 else (
-                players[-1] if pt0 == "lateral_chain" else players[0])
-            _t, nm = _split_tag(star)
-            nm = nm or names.by_tag.get(_t, "")
-            last_name = nm.split()[-1] if nm else ""
-        call = _sentence(pp, names, off, dfn)
-        head, kind = _headline(pp, off, dfn, scorer, delta, y, last_name)
-        chips = _chips(pp, names.by_tag, off, dfn)
-
-        if off_side != last_off or (plays and plays[-1]["sc"]) or (plays and plays[-1]["q"] <= 2 < int(p.get("quarter") or 1)):
+    for i, (p, ln) in enumerate(zip(raw, T.lines(raw, team, abbr))):
+        off_side = ln["side"]
+        fp, ytg, y, pt, res = ln["fp"], ln["togo"], ln["gain"], ln["pt"], ln["result"]
+        delta = ln["delta"]
+        if off_side != last_off or (plays and plays[-1]["sc"]) or (plays and plays[-1]["q"] <= 2 < ln["q"]):
             drive += 1
         last_off = off_side
-
         sign = 1 if off_side == "home" else -1
         at = fp if off_side == "home" else 100 - fp
         goal = min(100, fp + ytg) if ytg else fp
-        gain = goal if off_side == "home" else 100 - goal
-        pt = p.get("play_type") or ""
-        res = p.get("result") or ""
-        nullified = bool(isinstance(p.get("penalty"), dict) and (p["penalty"].get("nullified") or "play nullified" in (p.get("description") or "")))
-        counts = pt in _SCRIMMAGE and res != "penalty" and not nullified
-        turnover = res in _TURNOVER_RESULTS
+        counts = pt in T.SCRIMMAGE and res != "penalty" and not ln["nullified"]
+        turnover = res in ("fumble", "kick_pass_intercepted", "lateral_intercepted", "int_return_td")
         if res == "fumble" and i + 1 < len(raw):
-            nxt = raw[i + 1].get("snap_possession")
-            turnover = (nxt != off_side) or (delta > 0 and scorer == dfn)
+            turnover = (T.side_of(raw[i + 1]) != off_side) or (delta > 0 and ln["by"] != off_side)
         st = {"s": off_side, "pl": 1 if counts else 0, "yd": y if counts else 0,
-              "ru": y if counts and pt in _RUSH else 0,
+              "ru": y if counts and pt in ("run", "lateral_chain", "trick_play") else 0,
               "ka": 1 if counts and pt == "kick_pass" else 0,
               "kc": 1 if counts and pt == "kick_pass" and res not in ("kick_pass_incomplete", "kick_pass_intercepted", "lateral_intercepted", "int_return_td") else 0,
               "ky": y if counts and pt == "kick_pass" else 0,
               "to": 1 if turnover else 0}
-        q = int(p.get("quarter") or 1)
-        d_txt = _ORD.get(int(down), f"{down}th") if down else ""
-        if ytg and fp + ytg >= 100:
-            sit = f"{d_txt} and goal at {spot(fp, off, dfn)}"
-        elif d_txt:
-            sit = f"{d_txt} and {ytg} at {spot(fp, off, dfn)}"
-        else:
-            sit = f"At {spot(fp, off, dfn)}"
-        if pt in ("bonus_possession",):
-            sit = f"{off} ball"
+        sit = ln["sit"] or (f"{team[off_side]} ball" if pt == "bonus_possession"
+                            else f"At {T.spot_long(fp, off_side, team)}")
         plays.append({
-            "q": q, "c": clock(p.get("time_remaining")), "o": off_side, "sit": sit,
-            "head": head, "k": kind, "call": call, "det": chips,
-            "hs": fmt_score(hs), "as": fmt_score(as_), "hsv": hs, "asv": as_,
+            "q": ln["q"], "c": ln["clock"], "o": off_side, "sit": sit,
+            "head": ln["head"], "k": ln["tone"], "call": ln["text"], "det": ln["chips"],
+            "hs": fmt_score(ln["hs"]), "as": fmt_score(ln["as"]), "hsv": ln["hs"], "asv": ln["as"],
             "sc": 1 if delta > 0 else 0, "pts": fmt_score(delta) if delta > 0 else "",
-            "by": "home" if dh > 0 else ("away" if da > 0 else ""),
-            "at": at, "gain": gain, "dr": drive, "sign": sign, "y": y,
-            "td": 1 if res in ("touchdown",) else 0, "st": st,
+            "by": ln["by"], "at": at, "gain": goal if off_side == "home" else 100 - goal,
+            "dr": drive, "sign": sign, "y": y, "td": 1 if res == "touchdown" else 0, "st": st,
         })
-        prev_h, prev_a = hs, as_
     # Where the ball ends: the next snap of the same drive, or the yards run.
     for i, pl in enumerate(plays):
         nxt = plays[i + 1] if i + 1 < len(plays) else None
@@ -505,8 +154,7 @@ def live_payload(fr: dict, home: str, away: str, home_abbr: str = "", away_abbr:
     toss = fr.get("coin_toss") or {}
     second = toss.get("second_half_receiver")
     return {
-        "home": home, "away": away,
-        "home_abbr": home_abbr or home[:3].upper(), "away_abbr": away_abbr or away[:3].upper(),
+        "home": home, "away": away, "home_abbr": abbr["home"], "away_abbr": abbr["away"],
         "plays": plays, "half": half,
         "second_half_receiver": team.get(second, "") if second else "",
     }
