@@ -352,3 +352,51 @@ def test_the_fade_saves_tacklers_legs():
     plain = drain(None)
     fade = drain({"defending_side": defending, "package_id": TW.HT_FADE, "package_strength": 1.0})
     assert fade == pytest.approx(plain * (1 - TW.FADE_SAVE))
+
+
+# ── Editor and computer coaches ──
+
+def test_editor_lists_and_groups_the_calls(tmp_path, monkeypatch):
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from api import main
+    from engine import db
+    monkeypatch.setattr(main, "sessions", {})
+    monkeypatch.setattr(db, "_db_path", tmp_path / "editor.db")
+    db.init_db()
+    page = TestClient(main.app).get("/stats/playbooks")
+    assert page.status_code == 200
+    for pid in TW.OFFENSE | TW.DEFENSE:
+        assert f'"{pid}"' in page.text, pid
+    js = Path("stats_site/static/playbook_cookbook.js").read_text()
+    # Each set reads under its own heading instead of the base packages.
+    assert 'tw: "twist", ht: "hitop"' in js
+    assert 'twist: "The Twist"' in js and 'hitop: "Hi-Top Fade"' in js
+    assert '"twist", "hitop", "base"' in js
+    for pid in TW.OFFENSE | TW.DEFENSE:
+        assert f"    {pid}: (" in js, pid
+    for pid in TW.OFFENSE:
+        assert f"    {pid}: [[" in js, pid
+
+
+def test_the_shot_appeals_to_kicking_schools():
+    assert TW.install_bonus(TW.TW_SNAP_KICK, "six_shooter") > TW.install_bonus(TW.TW_SNAP_KICK, "ball_control") \
+        > TW.install_bonus(TW.TW_SNAP_KICK, "ground_control") > 0
+    assert TW.install_bonus(TW.TW_DIVE_CUT, "six_shooter") == 0.0
+
+
+def test_computer_coaches_install_the_twist_and_the_hitop():
+    from engine.team_installation import sync_installation
+    from tests.test_team_installation import STATS, card, staff
+    installed = {}
+    for school, defense in (("six_shooter", "lockdown"), ("ground_control", "drift"),
+                            ("slick_n_slide", "rotation"), ("stampede", "keeper_hunt")):
+        for i in range(40):
+            recs = {}
+            s = staff(card(f"oc-{school}-{i}", "oc"), dc=card(f"dc-{school}-{i}", "dc"))
+            rec = sync_installation(recs, f"T{i}", s, school, defense, team_stats=STATS.copy(), year=2026)
+            for side in ("offense", "defense"):
+                for p in rec[side]["packages"]:
+                    installed[p["package_id"]] = installed.get(p["package_id"], 0) + 1
+    for pid in TW.OFFENSE | TW.DEFENSE:
+        assert installed.get(pid, 0) > 0, (pid, {k: v for k, v in installed.items() if k[:3] in ("tw_", "ht_")})

@@ -320,6 +320,18 @@ def snap_kick_shift(tactics: Dict, context: Dict, kicker_archetype: Optional[str
     return 0.0
 
 
+def install_bonus(pid: str, family: str) -> float:
+    """Extra installation preference for the Twist Shot. Its normal snaps
+    are planted runs, so its play family tags alone rank it below the Twist
+    Dive for every coach; what it is for is the snap kick. A school that
+    goes to kick mode readily (Six Shooter, Boot Raid) wants it most, a
+    touchdown first school (Ground Control) least."""
+    if pid != TW_SNAP_KICK:
+        return 0.0
+    from .game_engine import OFFENSE_STYLES
+    return round(0.30 * float(OFFENSE_STYLES.get(family, {}).get("kick_mode_aggression", 0.5)), 3)
+
+
 # ── Defensive triggers and tables ──
 
 def eligibility(package_id: str, tags, context: Dict) -> Optional[float]:

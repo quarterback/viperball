@@ -326,6 +326,10 @@ def _package_preference_score(side: str, family: str, card: Any):
             s += sum(bias.get(key, {}).get(t, 0.0) for t in pkg.get(tag_field, []))
         if pkg["origin_family"] == family:
             s += 0.01
+        # A call built around the snap kick has no play family tag for
+        # the kick itself; its appeal follows the school's kick appetite.
+        from .twist_hitop import install_bonus
+        s += install_bonus(pid, family)
         return s
 
     return score
