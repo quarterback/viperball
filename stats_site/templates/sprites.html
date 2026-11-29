@@ -67,7 +67,8 @@
   </section>
 
   <section class="ck-sec sp-sec" aria-labelledby="banner-h">
-    <h2 id="banner-h">Team banners <span class="vb-meta">320 by 128, panoramic</span></h2>
+    <h2 id="banner-h">League banners <span class="vb-meta">320 by 128, panoramic</span></h2>
+    <p class="vb-body">Shown on the season home and on any school's page until that school has its own banner below. Each slot mixes a stadium type, camera spot, time of day, weather and crowd, and asks for no lettering. A sample prompt: <em>{{ banner_prompt_sample }}</em></p>
     <dl class="ck-tiles">
       <div><dt>In pool</dt><dd id="banner-count">{{ banner_pool }}</dd></div>
       <div><dt>Size</dt><dd>320x128</dd></div>
@@ -79,6 +80,20 @@
     </div>
     {% endif %}
     {{ generator('banner', 'Generate banners', 100, 10, 200) }}
+  </section>
+
+  <section class="ck-sec sp-sec" aria-labelledby="school-banner-h">
+    <h2 id="school-banner-h">School banners <span class="vb-meta">one per school, in its colors</span></h2>
+    <p class="vb-body">Each school gets its own stadium banner in its colors, used at the top of that school's team page and on the season home when you coach it. Schools without one fall back to a league banner. Credits run out fast, so this makes a few at a time and skips schools that already have one.</p>
+    <dl class="ck-tiles">
+      <div><dt>Made so far</dt><dd id="teambanner-count">{{ school_banners|length }}</dd></div>
+    </dl>
+    {% if school_banners %}
+    <div class="sp-thumbs">
+      {% for f in school_banners[:8] %}<img class="wide" src="/stats/static/banners/{{ f }}" alt="{{ f[5:-4]|replace('_', ' ')|title }} banner">{% endfor %}
+    </div>
+    {% endif %}
+    {{ generator('teambanner', 'Make school banners', 20, 1, 400, 'How many schools this run') }}
   </section>
 
   <section class="ck-sec sp-sec" aria-labelledby="coach-h">

@@ -45,73 +45,95 @@ _DEFAULT_BANNERS_DIR = os.path.join(
 )
 
 # ── Banner trait pools ──
+# Each banner picks one of every list from a hash of its slot (or school), so
+# the set covers many looks: big and small stadiums, day and night, snow and
+# sun, and different camera spots.
 
-BANNER_SCENES = [
-    "football stadium exterior at game time",
-    "football field from the sideline",
-    "football locker room with jerseys hanging",
-    "football team tunnel entrance with light",
-    "football scoreboard and stadium lights",
-    "football trophy case with championship trophies",
-    "football tailgate scene outside stadium",
-    "football press box overlooking the field",
-    "football end zone with painted letters",
-    "football team bench area with helmets",
-    "football stadium concourse with banners",
-    "football practice field with training equipment",
+STADIUM_TYPES = [
+    "a huge horseshoe college football stadium",
+    "a small hillside college bowl with grass banks",
+    "a steep two deck urban stadium downtown",
+    "a high school field with metal bleachers",
+    "a lakeside stadium with water behind the stands",
+    "a mountain stadium with peaks behind the end zone",
+    "a desert stadium with red rock and cactus beyond",
+    "a coastal stadium with ocean and palm trees",
+    "a historic brick stadium with ivy on the walls",
+    "a modern glass and steel stadium",
+    "a snowy northern stadium with pine trees around it",
+    "a stadium in farm country with fields beyond",
 ]
 
-BANNER_MOODS = [
-    "triumphant golden light",
-    "intense dramatic lighting",
-    "warm nostalgic afternoon glow",
-    "electric night game atmosphere",
-    "crisp autumn day feel",
-    "epic cinematic lighting",
-    "vibrant energetic atmosphere",
-    "classic vintage sports feel",
-    "modern sleek professional look",
-    "misty morning practice vibe",
+VIEWS = [
+    "seen from high in the stands",
+    "seen from the field at the 50",
+    "seen from behind the end zone",
+    "seen from the players tunnel",
+    "seen from the sideline bench",
+    "wide aerial view",
+]
+
+TIMES = [
+    "bright noon sun", "golden late afternoon", "orange sunset sky",
+    "dusk with lights coming on", "night game under bright lights", "grey overcast day",
+]
+
+WEATHER = [
+    "clear sky", "light snow falling", "steady rain", "morning fog",
+    "autumn leaves blowing", "summer heat haze", "windy with flags flying",
+]
+
+CROWDS = [
+    "packed crowd", "half full crowd", "student section jumping",
+    "fans holding plain colored cards", "marching band in the stands", "empty seats before the game",
 ]
 
 BANNER_COLORS = [
-    "red and white accents", "blue and gold accents", "green and white accents",
-    "purple and yellow accents", "orange and black accents", "navy and silver accents",
-    "crimson and cream accents", "teal and white accents", "maroon and gold accents",
-    "black and gold accents", "royal blue and white accents", "scarlet and gray accents",
-    "forest green and gold accents", "cardinal red and navy accents",
-    "burnt orange and white accents", "kelly green and silver accents",
+    "red and white", "blue and gold", "green and white", "purple and yellow",
+    "orange and black", "navy and silver", "crimson and cream", "teal and white",
+    "maroon and gold", "black and gold", "royal blue and white", "scarlet and gray",
+    "forest green and gold", "cardinal red and navy", "burnt orange and white",
+    "kelly green and silver",
 ]
 
-BANNER_DETAILS = [
-    "with pennants and flags",
-    "with confetti in the air",
-    "with dramatic shadows",
-    "with lens flare from lights",
-    "with team banners on walls",
-    "with scoreboard glowing",
-    "with crowd silhouettes",
-    "with smoke effects",
-]
+# Image models cannot spell; any lettering comes out as made up words. Ask
+# for none, and keep every sign, scoreboard and banner blank.
+NO_TEXT = ("absolutely no text, no letters, no numbers, no words, no logos, "
+           "blank signs, blank scoreboard, plain unlettered banners")
 
 
 def _pick(options: list, h: int, shift: int) -> str:
     return options[(h >> shift) % len(options)]
 
 
-def build_banner_prompt(index: int) -> str:
-    """Build a unique PixelLab prompt for banner slot `index`."""
-    h = int(hashlib.sha256(f"viperball-banner-{index}".encode()).hexdigest(), 16)
+def _hash(key: str) -> int:
+    return int(hashlib.sha256(key.encode()).hexdigest(), 16)
 
-    scene = _pick(BANNER_SCENES, h, 0)
-    mood = _pick(BANNER_MOODS, h, 8)
-    colors = _pick(BANNER_COLORS, h, 16)
-    detail = _pick(BANNER_DETAILS, h, 24)
 
+def build_banner_prompt(index: int, colors: str = "") -> str:
+    """Build a PixelLab prompt for banner slot `index` (or a school, when
+    `colors` names its colors)."""
+    h = _hash(f"viperball-banner-{index}")
+    color_text = colors or _pick(BANNER_COLORS, h, 40)
     return (
-        f"16-bit pixel art wide panoramic scene, {scene}, "
-        f"{mood}, {colors}, {detail}, cinematic composition"
+        f"16-bit pixel art wide panoramic scene of {_pick(STADIUM_TYPES, h, 0)}, "
+        f"{_pick(VIEWS, h, 8)}, {_pick(TIMES, h, 16)}, {_pick(WEATHER, h, 24)}, "
+        f"{_pick(CROWDS, h, 32)}, stands and field trim in {color_text}, "
+        f"cinematic composition, {NO_TEXT}"
     )
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", (name or "").lower()).strip("_")
+
+
+def team_banner_path(team: str, banners_dir: str = _DEFAULT_BANNERS_DIR) -> Path:
+    """Each school's own banner, in its colors."""
+    return Path(banners_dir) / f"team_{_slug(team)}.png"
+
+
+def build_team_prompt(team: str, colors: str) -> str:
+    return build_banner_prompt(_hash(f"team-{_slug(team)}") % 100000, colors=colors)
 
 
 def pool_banner_path(index: int, banners_dir: str = _DEFAULT_BANNERS_DIR) -> Path:
@@ -136,6 +158,10 @@ def get_banner_index(team_id: str, pool_size: int = 0,
 
 def get_banner_url(team_id: str, pool_size: int = 0,
                    banners_dir: str = _DEFAULT_BANNERS_DIR) -> Optional[str]:
+    """The school's own banner when one has been made, else one from the pool."""
+    own = team_banner_path(team_id, banners_dir)
+    if own.is_file():
+        return f"/stats/static/banners/{own.name}"
     idx = get_banner_index(team_id, pool_size, banners_dir)
     if idx is None:
         return None
@@ -154,6 +180,7 @@ def _call_pixellab(prompt: str, seed: int, api_key: str) -> bytes:
         "no_background": False,
         "direction": "east",
         "seed": seed,
+        "text_guidance_scale": 10,
     }
 
     for attempt in range(PIXELLAB_MAX_RETRIES):
@@ -222,6 +249,43 @@ def generate_pool_banner(
     png_bytes = _call_pixellab(prompt, seed, api_key)
     out_path.write_bytes(png_bytes)
     return out_path
+
+
+def generate_team_banner(team: str, colors: str, banners_dir: str = _DEFAULT_BANNERS_DIR,
+                         api_key: Optional[str] = None, force: bool = False) -> Path:
+    api_key = api_key or os.environ.get("PIXELLAB_API_KEY", "")
+    if not api_key:
+        raise ValueError("PIXELLAB_API_KEY not set")
+    out_path = team_banner_path(team, banners_dir)
+    if not force and out_path.is_file():
+        return out_path
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    seed = _hash(f"team-{_slug(team)}") % (2**31)
+    out_path.write_bytes(_call_pixellab(build_team_prompt(team, colors), seed, api_key))
+    return out_path
+
+
+async def generate_team_banners(teams: list, banners_dir: str = _DEFAULT_BANNERS_DIR,
+                                api_key: Optional[str] = None, force: bool = False,
+                                concurrency: int = 4) -> dict:
+    """One banner per school. `teams` is a list of (name, colors) pairs."""
+    api_key = api_key or os.environ.get("PIXELLAB_API_KEY", "")
+    sem = asyncio.Semaphore(concurrency)
+    results: dict = {"generated": [], "skipped": [], "failed": []}
+
+    async def _gen(name: str, colors: str):
+        if not force and team_banner_path(name, banners_dir).is_file():
+            results["skipped"].append(name)
+            return
+        async with sem:
+            try:
+                await asyncio.to_thread(generate_team_banner, name, colors, banners_dir, api_key, force)
+                results["generated"].append(name)
+            except Exception as e:
+                results["failed"].append({"team": name, "error": str(e)})
+
+    await asyncio.gather(*[_gen(n, c) for n, c in teams])
+    return results
 
 
 async def generate_pool(

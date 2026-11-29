@@ -6345,6 +6345,38 @@ async def generate_banner_pool(count: int = 100, force: bool = False):
     }
 
 
+@app.get("/generate-teambanner-pool")
+@app.post("/generate-teambanner-pool")
+async def generate_school_banners(count: int = 20, force: bool = False):
+    """One PixelLab banner per school, in the school's own colors, with no
+    lettering. `count` caps how many new ones this run makes, to spend
+    credits a few at a time. Schools that already have one are skipped."""
+    import glob
+    import json as _json
+    from engine.banner_generator import generate_team_banners, team_banner_path
+    api_key = _load_pixellab_key()
+    if not api_key:
+        raise HTTPException(400, "No PixelLab API key found. Set PIXELLAB_API_KEY first.")
+    banner_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "stats_site", "static", "banners")
+    teams = []
+    for path in sorted(glob.glob(os.path.join(TEAMS_DIR, "*.json"))):
+        try:
+            info = _json.load(open(path)).get("team_info", {})
+        except Exception:
+            continue
+        name = info.get("school") or info.get("school_name")
+        if not name or (not force and team_banner_path(name, banner_dir).is_file()):
+            continue
+        colors = [c for c in (info.get("colors") or []) if isinstance(c, str)]
+        teams.append((name, " and ".join(colors[:2]) or "school colors"))
+        if len(teams) >= max(1, count):
+            break
+    results = await generate_team_banners(teams, banners_dir=banner_dir, api_key=api_key, force=force)
+    return {"generated": len(results["generated"]), "skipped": len(results["skipped"]),
+            "failed": len(results["failed"]),
+            "errors": [{"index": e["team"], "error": e["error"]} for e in results["failed"][:10]]}
+
+
 @app.get("/banner-pool-status")
 def banner_pool_status():
     """Check how many banners are in the pool."""

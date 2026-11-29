@@ -6976,6 +6976,8 @@ def sprite_pools_page(request: Request):
         face_pool=face_count(_FACES_DIR),
         stadium_pool=stadium_count(_STADIUMS_DIR),
         banner_pool=banner_count(_BANNERS_DIR),
+        school_banners=sorted(p.name for p in __import__("pathlib").Path(_BANNERS_DIR).glob("team_*.png")),
+        banner_prompt_sample=__import__("engine.banner_generator", fromlist=["x"]).build_banner_prompt(7),
         coach_face_pool_m=coach_sizes.get("m", 0),
         coach_face_pool_f=coach_sizes.get("f", 0),
         ref_pool=ref_count(_REFS_DIR),

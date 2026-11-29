@@ -138,3 +138,9 @@ The owner flagged copy the agents wrote that breaks the house style guide and th
 - The season home shows the latest week as a grid of score cards (your games first, then ranked games) instead of one sentence and a button.
 - The stadium banner on the season home is no longer covered by the title panel; the title sits under it.
 - The banners are AI generated pixel art from the old PixelLab pool, and the lettering on their stands (for example "OLUMEN", "TERAS SPRITIE") is made up text from the image model, not real words.
+
+## Banners: no lettering, more looks, one per school (same day)
+- The PixelLab banners had made up lettering on their stands. Every banner prompt now ends with a firm request for no text and blank signs, scoreboards and banners (PixelLab's negative prompt field is deprecated, so it lives in the prompt), and asks the model to follow the text more closely.
+- Prompts now mix five things per image: stadium type (12, from a horseshoe to high school bleachers, lakeside, mountain, desert, coastal, snowy north), camera spot (6), time of day (6), weather (7) and crowd (6), plus colors.
+- Each school can have its own banner in its colors (`team_<school>.png`), used on its team page and on the season home when you coach it; schools without one fall back to a league banner. The Sprites page explains where each kind shows, shows a sample prompt, and has a "Make school banners" button that makes a few at a time (`/generate-teambanner-pool?count=`).
+- A PixelLab key was added to this cloud environment through the secure credential form. The first test call failed: the account has used 40 of 40 generations and has 0 credits, so no new banners were made yet.
