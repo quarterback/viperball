@@ -24,6 +24,41 @@
 .week-yours .week-go .vb-btn-ghost { background: transparent; color: #fff; border-color: #4a4f58; }
 .week-yours .week-go .vb-btn-ghost:hover { color: #fff; border-color: #9aa1ab; }
 
+.sb { display: flex; flex-direction: column; gap: 20px; }
+.sb-head { display: flex; flex-direction: column; gap: 12px; }
+.sb-head h2 { margin: 0; }
+.sb-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: end; }
+.sb-tools .vb-field span { font-size: 14px; }
+.sb-group { display: flex; flex-direction: column; gap: 12px; }
+.sb-group[hidden], .sb-card[hidden] { display: none; }
+.sb-group-h { margin: 12px 0 0; font-size: 19px; font-weight: 600; padding-bottom: 8px; border-bottom: 2px solid var(--fg-bright); }
+.sb-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.sb-card { background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sb-card.mine { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.sb-status { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; color: var(--fg-dim); letter-spacing: .02em; }
+.sb-note { color: var(--accent); text-align: right; }
+.sb-team { display: grid; grid-template-columns: 22px 18px minmax(0, 1fr) auto 56px 14px; gap: 8px; align-items: center; min-height: 34px; }
+.sb-rank { font-family: var(--font-num); font-size: 13px; color: var(--fg-dim); text-align: right; }
+.sb-name { font-size: 17px; color: var(--fg-mid); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-name:hover { text-decoration: underline; color: var(--fg-bright); }
+.sb-rec { font-size: 13px; color: var(--fg-dim); }
+.sb-score { font-size: 22px; text-align: right; color: var(--fg-dim); }
+.sb-mark { font-size: 11px; color: var(--fg-bright); }
+.sb-team.won .sb-name { font-weight: 700; color: var(--fg-bright); }
+.sb-team.won .sb-score { color: var(--fg-bright); }
+.sb-team.lost .sb-name { color: var(--fg-dim); }
+.sb-leaders { margin: 4px 0 0; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.sb-leaders div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
+.sb-leaders dt { color: var(--fg-dim); }
+.sb-leaders dd { margin: 0; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-leaders dd span { color: var(--fg-dim); }
+.sb-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-top: 6px; }
+.sb-links a { font-size: 14px; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center; }
+.sb-where { margin-left: auto; font-size: 13px; color: var(--fg-dim); }
+.week-notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px; }
+.week-other { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+@media (max-width: 900px) { .sb-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .sb-tools { gap: 10px; } .sb-tools .sb-search { grid-column: 1 / -1; order: -1; } .sb-grid { grid-template-columns: minmax(0, 1fr); } }
 .week-games { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); column-gap: 48px; }
 .week-game { display: grid; grid-template-columns: 1fr 200px; gap: 28px; align-items: center; padding: 16px 0; border-top: 1px solid var(--border); }
 .week-line { display: flex; align-items: center; gap: 12px; min-height: 36px; }
@@ -103,49 +138,159 @@
 </section>
 {% endfor %}
 
-<div class="vb-row" style="gap:56px;align-items:flex-start">
-  <section class="vb-grow" aria-labelledby="res-h" style="display:flex;flex-direction:column;gap:6px">
-    <h2 id="res-h" style="margin:0">{% if report.yours %}Around the league{% else %}Results{% endif %}</h2>
-    <p class="vb-meta">Away team on top.</p>
-    <ul class="week-games">
-      {% for g in report.others %}
-      <li class="week-game">
-        <div>
-          <div class="week-line{% if g.winner == g.away %} won{% endif %}">
-            {{ chip(g.away_colors) }}<a class="team" href="/stats/college/{{ session_id }}/team/{{ g.away|urlencode }}">{{ g.away }}</a>
-            <span class="score vb-state">{% if g.completed %}{{ g.away_score|stat }}{% endif %}</span>
-          </div>
-          <div class="week-line{% if g.winner == g.home %} won{% endif %}">
-            {{ chip(g.home_colors) }}<a class="team" href="/stats/college/{{ session_id }}/team/{{ g.home|urlencode }}">{{ g.home }}</a>
-            <span class="score vb-state">{% if g.completed %}{{ g.home_score|stat }}{% endif %}</span>
-          </div>
+<section aria-labelledby="res-h" class="sb">
+  <div class="sb-head">
+    <h2 id="res-h">Scores</h2>
+    <form class="sb-tools" id="sb-tools" role="search" onsubmit="return false">
+      <label class="vb-field"><span>Week</span>
+        <select id="sb-week" onchange="if (this.value) location.href = this.value">
+          {% for w in weeks %}<option value="/stats/college/{{ session_id }}/week/{{ w.week }}"{% if w.week == report.week %} selected{% endif %}>{{ w.label }}</option>{% endfor %}
+          {% if not report.played %}<option selected>{{ report.label }}</option>{% endif %}
+        </select>
+      </label>
+      <label class="vb-field"><span>Show</span>
+        <select id="sb-show">
+          <option value="">Every conference</option>
+          <option value="top25">Top 25</option>
+          {% if report.yours %}<option value="yours">Your teams</option>{% endif %}
+          {% for c in report.conferences %}<option value="c:{{ c }}">{{ c }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="vb-field sb-search"><span>Find a team</span>
+        <input type="search" id="sb-q" placeholder="School name" autocomplete="off">
+      </label>
+      <label class="vb-field"><span>Sort</span>
+        <select id="sb-sort">
+          <option value="conf">By conference</option>
+          <option value="close">Closest first</option>
+          <option value="margin">Biggest margin</option>
+          <option value="points">Most points</option>
+          <option value="rank">Ranked teams first</option>
+        </select>
+      </label>
+    </form>
+    <p class="vb-meta" id="sb-count" aria-live="polite"></p>
+  </div>
+
+  {% set groups = {} %}
+  {% for g in report.rows %}{% set key = g.away_conf if g.same_conf else 'Non-conference' %}{% if g.bowl_name %}{% set key = 'Bowls and playoffs' %}{% endif %}{% set _ = groups.setdefault(key, []).append(g) %}{% endfor %}
+  <div id="sb-list">
+  {% set order = (groups|dictsort|map('first')|reject('in', ['Non-conference', 'Bowls and playoffs'])|list) + (['Bowls and playoffs'] if 'Bowls and playoffs' in groups else []) + (['Non-conference'] if 'Non-conference' in groups else []) %}
+  {% for key in order %}
+  <section class="sb-group" data-group="{{ key }}" aria-label="{{ key }}">
+    <h3 class="sb-group-h">{{ key }}</h3>
+    <ul class="sb-grid">
+      {% for g in groups[key] %}
+      <li class="sb-card{% if g.human %} mine{% endif %}" data-teams="{{ (g.away ~ '|' ~ g.home)|lower }}" data-confs="{{ g.away_conf }}|{{ g.home_conf }}"
+          data-group="{{ key }}" data-margin="{{ g.margin or 0 }}" data-total="{{ g.total }}" data-rank="{{ g.best_rank }}"
+          data-ranked="{{ 1 if g.best_rank < 99 else 0 }}" data-mine="{{ 1 if g.human else 0 }}" data-done="{{ 1 if g.completed else 0 }}">
+        <div class="sb-status">
+          <span>{% if g.completed %}Final{% else %}Not played yet{% endif %}</span>
+          {% if g.bowl_name %}<span class="sb-note">{{ g.bowl_name }}</span>{% elif g.note %}<span class="sb-note">{{ g.note }}</span>{% elif g.rivalry %}<span class="sb-note">Rivalry</span>{% endif %}
         </div>
-        <div class="week-side">
-          {% if g.bowl_name %}<span class="note">{{ g.bowl_name }}</span>{% elif g.note %}<span class="note">{{ g.note }}</span>{% endif %}
-          {% if g.completed %}{% if g.watch %}<a href="/stats/college/{{ session_id }}/live/{{ report.week }}/{{ g.idx }}" aria-label="Watch it on the field: {{ g.away }} at {{ g.home }}">Watch it on the field</a>{% endif %}<a href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ g.idx }}" aria-label="Box score: {{ g.away }} at {{ g.home }}">Box score</a>{% else %}<span class="vb-meta">Not played yet</span>{% endif %}
+        {% for side in ['away', 'home'] %}
+        {% set team = g[side] %}
+        <div class="sb-team{% if g.winner == team %} won{% elif g.winner %} lost{% endif %}">
+          <span class="sb-rank">{{ g[side ~ '_rank'] or '' }}</span>
+          {{ chip(g[side ~ '_colors']) }}
+          <a class="sb-name" href="/stats/college/{{ session_id }}/team/{{ team|urlencode }}">{{ team }}</a>
+          <span class="sb-rec vb-num">{{ g[side ~ '_rec'] }}</span>
+          <span class="sb-score vb-state">{% if g.completed %}{{ g[side ~ '_score']|stat }}{% endif %}</span>
+          <span class="sb-mark" aria-hidden="true">{% if g.winner == team %}&#9664;{% endif %}</span>
+        </div>
+        {% endfor %}
+        {% if g.leaders %}
+        <dl class="sb-leaders">
+          {% for l in g.leaders %}<div><dt>{{ l.title }}</dt><dd><b>{{ l.name }}</b> <span>{{ l.team }}, {{ l.line }}</span></dd></div>{% endfor %}
+        </dl>
+        {% endif %}
+        <div class="sb-links">
+          {% if g.completed %}
+          {% if g.watch %}<a href="/stats/college/{{ session_id }}/live/{{ report.week }}/{{ g.idx }}" aria-label="Watch {{ g.away }} at {{ g.home }} on the field">Watch</a>{% endif %}
+          <a href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ g.idx }}" aria-label="Box score, {{ g.away }} at {{ g.home }}">Box score</a>
+          {% elif g.human %}<a href="/stats/college/{{ session_id }}/preview/{{ report.week }}/{{ g.idx }}">Go to the game</a>{% endif %}
+          <span class="sb-where">{% if g.neutral %}{{ g.neutral }}{% else %}at {{ g.home }}{% endif %}</span>
         </div>
       </li>
-      {% else %}
-      <li class="vb-meta">No other games this week.</li>
       {% endfor %}
     </ul>
   </section>
-  <aside class="vb-side week-notes" aria-labelledby="notes-h">
-    <h2 id="notes-h">Worth a look</h2>
-    {% for title, text in report.notes %}
-    <div class="vb-stack" style="gap:6px"><h3 class="vb-h5">{{ title }}</h3><p class="vb-body">{{ text }}</p></div>
-    {% endfor %}
-    {% if weeks|length > 1 %}
-    <div class="vb-stack" style="gap:10px">
-      <h3 class="vb-h5">Other weeks</h3>
-      <nav class="week-other" aria-label="Other weeks">
-        {% if prev_week %}<a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/week/{{ prev_week }}">Previous week</a>{% endif %}
-        {% if next_week %}<a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/week/{{ next_week }}">Next week</a>{% endif %}
-        <a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/schedule?week={{ report.week }}">Schedule</a>
-      </nav>
-    </div>
-    {% endif %}
-  </aside>
-</div>
+  {% endfor %}
+  </div>
+  <p class="vb-body" id="sb-none" hidden>No games match.</p>
+</section>
+
+{% if report.notes or weeks|length > 1 %}
+<aside class="week-notes" aria-labelledby="notes-h">
+  {% if report.notes %}
+  <h2 id="notes-h">Worth a look</h2>
+  <div class="week-notes-grid">
+  {% for title, text in report.notes %}
+  <div class="vb-stack" style="gap:6px"><h3 class="vb-h5">{{ title }}</h3><p class="vb-body">{{ text }}</p></div>
+  {% endfor %}
+  </div>
+  {% endif %}
+  {% if weeks|length > 1 %}
+  <nav class="week-other" aria-label="Other weeks">
+    {% if prev_week %}<a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/week/{{ prev_week }}">Previous week</a>{% endif %}
+    {% if next_week %}<a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/week/{{ next_week }}">Next week</a>{% endif %}
+    <a class="vb-btn vb-btn-sm" href="/stats/college/{{ session_id }}/schedule?week={{ report.week }}">Schedule</a>
+  </nav>
+  {% endif %}
+</aside>
+{% endif %}
+
+<script>
+(function () {
+  var list = document.getElementById('sb-list');
+  if (!list) return;
+  var cards = Array.prototype.slice.call(list.querySelectorAll('.sb-card'));
+  var groups = Array.prototype.slice.call(list.querySelectorAll('.sb-group'));
+  var show = document.getElementById('sb-show'), q = document.getElementById('sb-q'), sort = document.getElementById('sb-sort');
+  var count = document.getElementById('sb-count'), none = document.getElementById('sb-none');
+  var flat = document.createElement('ul'); flat.className = 'sb-grid sb-flat';
+  var params = new URLSearchParams(location.search);
+  if (params.get('show')) show.value = params.get('show');
+  if (params.get('q')) q.value = params.get('q');
+  if (params.get('sort')) sort.value = params.get('sort');
+  function keep(c) {
+    var s = show.value, text = q.value.trim().toLowerCase();
+    if (s === 'top25' && c.dataset.ranked !== '1') return false;
+    if (s === 'yours' && c.dataset.mine !== '1') return false;
+    if (s.indexOf('c:') === 0 && c.dataset.confs.split('|').indexOf(s.slice(2)) < 0) return false;
+    if (text && c.dataset.teams.indexOf(text) < 0) return false;
+    return true;
+  }
+  var by = {
+    close: function (a, b) { return (b.dataset.done - a.dataset.done) || (a.dataset.margin - b.dataset.margin); },
+    margin: function (a, b) { return b.dataset.margin - a.dataset.margin; },
+    points: function (a, b) { return b.dataset.total - a.dataset.total; },
+    rank: function (a, b) { return a.dataset.rank - b.dataset.rank; }
+  };
+  function apply() {
+    var shown = 0;
+    cards.forEach(function (c) { var k = keep(c); c.hidden = !k; if (k) shown++; });
+    if (sort.value === 'conf') {
+      if (flat.parentNode) flat.remove();
+      cards.forEach(function (c) { list.querySelector('.sb-group[data-group="' + CSS.escape(c.dataset.group) + '"] .sb-grid').appendChild(c); });
+      groups.forEach(function (g) { g.hidden = !g.querySelector('.sb-card:not([hidden])'); });
+    } else {
+      groups.forEach(function (g) { g.hidden = true; });
+      cards.slice().sort(by[sort.value]).forEach(function (c) { flat.appendChild(c); });
+      list.appendChild(flat);
+    }
+    count.textContent = shown === cards.length ? '' : shown + ' of ' + cards.length + ' games';
+    none.hidden = shown > 0;
+    var p = new URLSearchParams();
+    if (show.value) p.set('show', show.value);
+    if (q.value.trim()) p.set('q', q.value.trim());
+    if (sort.value !== 'conf') p.set('sort', sort.value);
+    history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
+  }
+  [show, sort].forEach(function (el) { el.addEventListener('change', apply); });
+  q.addEventListener('input', apply);
+  apply();
+})();
+</script>
 </div>
 {% endblock %}
