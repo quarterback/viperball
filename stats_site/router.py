@@ -2066,6 +2066,24 @@ def college_standings(request: Request, session_id: str):
     ))
 
 
+def _game_ladders(season, game_data):
+    """The conference standings for each team in a game, for its Standings tab."""
+    api = _get_api()
+    teams = [game_data.get("away_team"), game_data.get("home_team")]
+    out, seen = [], set()
+    for team in teams:
+        conf = next((c for c, members in (season.conferences or {}).items() if team in members), None)
+        if not conf or conf in seen:
+            continue
+        seen.add(conf)
+        try:
+            rows = [api["serialize_team_record"](r) for r in season.get_conference_standings(conf)]
+        except Exception:
+            continue
+        out.append({"conf": conf, "rows": rows})
+    return out
+
+
 def _standings_extra(season):
     """Home and away records, current streak, poll rank and colors per team,
     for the conference standings tables."""
@@ -3271,6 +3289,7 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
         week_strip=_week_strip(season, week, game_idx),
         team_colors={s_: (_team_colors(game_data.get(s_ + "_team", "")) or [])
                      for s_ in ("home", "away")} if isinstance(game_data, dict) else {},
+        ladders=_game_ladders(season, game_data) if isinstance(game_data, dict) else [],
     ))
 
 

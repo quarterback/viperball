@@ -41,6 +41,13 @@
 .gm-bar-track .a { background: var(--away); margin-left: auto; } .gm-bar-track .h { background: var(--home); }
 .gm-bar-track { justify-content: center; }
 @media (max-width: 768px) { .gm-band { padding: 14px 16px 18px; } .gm-band-score { font-size: 40px; } .gm-band-name { font-size: 17px; } .gm-band-team { flex-direction: column; align-items: flex-start; gap: 4px; } .gm-band-team.home { flex-direction: column-reverse; align-items: flex-end; } .gm-title { font-size: 30px !important; } }
+.ld { margin-bottom: 28px; } .ld h2 { margin: 0 0 8px; }
+.ld-table { width: 100%; border-collapse: collapse; }
+.ld-table th, .ld-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ld-table td.num, .ld-table th.num { text-align: right; font-family: var(--font-num); }
+.ld-table td a { font-weight: 600; color: var(--fg-bright); text-decoration: none; }
+.ld-table tr.here td { background: rgba(199,68,0,.08); font-weight: 700; }
+.ld-table tr.here td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .lu { display: flex; flex-direction: column; gap: 8px; }
 .lu-head { display: flex; justify-content: space-between; margin: 0 4px 4px; font-size: 18px; font-weight: 700; color: var(--fg-bright); }
 .lu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -292,6 +299,7 @@ button.tp-cell:hover { filter: brightness(.95); }
   {% if tp.full %}<button type="button" role="tab" id="tab-field" aria-controls="panel-field" aria-selected="false" tabindex="-1">Field</button>{% endif %}
   <button type="button" role="tab" id="tab-box" aria-controls="panel-box" aria-selected="false" tabindex="-1">Box score</button>
   {% if tp.lineups %}<button type="button" role="tab" id="tab-lineups" aria-controls="panel-lineups" aria-selected="false" tabindex="-1">Line-ups</button>{% endif %}
+  {% if ladders %}<button type="button" role="tab" id="tab-ladder" aria-controls="panel-ladder" aria-selected="false" tabindex="-1">Standings</button>{% endif %}
   <button type="button" role="tab" id="tab-plays" aria-controls="panel-plays" aria-selected="false" tabindex="-1">Play by play</button>
   <button type="button" role="tab" id="tab-charts" aria-controls="panel-charts" aria-selected="false" tabindex="-1">Charts</button>
 </div>
@@ -477,6 +485,32 @@ button.tp-cell:hover { filter: brightness(.95); }
     </div>
     {% endfor %}
   </div>
+</div>
+{% endif %}
+{% if ladders %}
+<div class="gm-panel" id="panel-ladder" role="tabpanel" aria-labelledby="tab-ladder" tabindex="0">
+  {% for l in ladders %}
+  <section class="ld" aria-labelledby="ld-{{ loop.index }}">
+    <h2 id="ld-{{ loop.index }}" class="vb-h3">{{ l.conf }}</h2>
+    <div class="table-scroll"><table class="ld-table">
+      <thead><tr><th class="num">#</th><th>Team</th><th class="num">Conf</th><th class="num">Overall</th><th class="num">PF</th><th class="num">PA</th><th class="num">Diff</th></tr></thead>
+      <tbody>
+      {% for r in l.rows %}
+      <tr{% if r.team_name in (game.home_team, game.away_team) %} class="here"{% endif %}>
+        <td class="num">{{ loop.index }}</td>
+        <td><a href="/stats/college/{{ session_id }}/team/{{ r.team_name|urlencode }}">{{ r.team_name }}</a></td>
+        <td class="num">{{ r.conf_wins }}-{{ r.conf_losses }}{% if r.conf_ties %}-{{ r.conf_ties }}{% endif %}</td>
+        <td class="num">{{ r.wins }}-{{ r.losses }}{% if r.ties %}-{{ r.ties }}{% endif %}</td>
+        <td class="num">{{ r.points_for|stat }}</td>
+        <td class="num">{{ r.points_against|stat }}</td>
+        <td class="num">{{ '%+.1f'|format(r.point_differential) }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endfor %}
+  <p class="vb-meta"><a href="/stats/college/{{ session_id }}/standings">Every conference</a></p>
 </div>
 {% endif %}
 <div class="gm-panel" id="panel-box" role="tabpanel" aria-labelledby="tab-box" tabindex="0">
