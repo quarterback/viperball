@@ -1136,6 +1136,43 @@ def _book_choices(form, prefix=""):
             for side in ("offense", "defense") if form.get(f"{prefix}{side}_book")}
 
 
+_TEAM_CARDS = None
+
+
+def _team_cards():
+    """Every school as a card for the team pickers: name, file key, mascot,
+    conference, colors and a few team ratings. Built once per server."""
+    global _TEAM_CARDS
+    if _TEAM_CARDS is not None:
+        return _TEAM_CARDS
+    from api.main import get_available_teams
+    cards = []
+    try:
+        from engine.game_engine import load_team_from_json
+    except Exception:  # pragma: no cover
+        load_team_from_json = None
+    for t in sorted(get_available_teams(), key=lambda t: t.get("name", "")):
+        ratings = []
+        if load_team_from_json and t.get("file"):
+            try:
+                team = load_team_from_json(t["file"])
+                for label, attr in (("Speed", "avg_speed"), ("Kicking", "kicking_strength"),
+                                    ("Laterals", "lateral_proficiency"), ("Defense", "defensive_strength"),
+                                    ("Stamina", "avg_stamina")):
+                    v = getattr(team, attr, None)
+                    if v is not None:
+                        ratings.append([label, int(round(float(v)))])
+            except Exception:
+                ratings = []
+        cards.append({"key": t.get("key"), "name": t.get("name"), "abbr": t.get("abbreviation") or "",
+                      "mascot": t.get("mascot") or "", "conf": t.get("conference") or "",
+                      "town": ", ".join(x for x in (t.get("city"), t.get("state")) if x),
+                      "colors": _team_colors(t.get("name", "")) or ["#3a3f48", "#e9ebef"],
+                      "ratings": ratings})
+    _TEAM_CARDS = cards
+    return cards
+
+
 def _setup_data():
     """Defaults every setup form needs: conference alignment, styles, archetypes."""
     from api.main import conference_defaults, list_styles, program_archetypes
@@ -1171,6 +1208,7 @@ def _form_int(form, key, default):
 def college_new_form(request: Request):
     return templates.TemplateResponse("college/new.html", _ctx(
         request, section="college", playoff_sizes=[4, 8, 12, 16, 24, 32], **_setup_data(),
+        team_cards=_team_cards(),
     ))
 
 
@@ -1231,8 +1269,11 @@ def game_sim_page(request: Request):
          "home_score": g["home_score"], "away_score": g["away_score"]}
         for gid, g in reversed(list(_ONEOFF_GAMES.items()))
     ]
+    import random as _r
     return templates.TemplateResponse("game_sim.html", _ctx(
         request, section="tools", teams=teams, weather=weather, recent=recent,
+        team_cards=_team_cards(), stadium=f"/stats/static/stadiums/stadium_{_r.randrange(250):03d}.png",
+        picks=_r.sample([t["key"] for t in teams], 2) if len(teams) > 1 else ["", ""],
     ))
 
 
