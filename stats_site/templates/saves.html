@@ -16,6 +16,16 @@
   </div>
 </div>
 
+<form class="open-save" method="post" action="/stats/saves/open" enctype="multipart/form-data">
+  <label for="save-file">Open a save file</label>
+  <input id="save-file" type="file" name="file" accept=".viperball,.gz">
+  <button class="btn-small" type="submit">Open</button>
+</form>
+<style>
+.open-save { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:0 0 20px; }
+.open-save label { font-weight:600; }
+</style>
+
 {% if saves %}
 <div class="table-scroll">
 <table>
@@ -46,7 +56,10 @@
     <td>{% for t in sv.tags %}<span class="tag">{{ t }}</span> {% endfor %}</td>
     <td>{{ sv.lastSimmedAt[:16]|replace('T', ' ') }}</td>
     <td style="white-space:nowrap">
-      {% if sv.type == 'season_archive' %}
+      {% if sv.type == 'college_live' %}
+        <a href="/stats/{{ 'dynasty' if sv.mode == 'dynasty' else 'college' }}/{{ sv.key }}/">Open</a>
+        <a href="/stats/college/{{ sv.key }}/data/download">Download</a>
+      {% elif sv.type == 'season_archive' %}
         <a href="/stats/archives/{{ sv.key }}/">Open</a>
       {% elif sv.type == 'dynasty' %}
         <form class="inline-form" method="post" action="/stats/do">

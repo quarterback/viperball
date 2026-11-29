@@ -1,19 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Dynasty Data — Viperball Stats{% endblock %}
+{% block title %}Save file — Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span>{% if has_season %}<a href="/stats/college/{{ session_id }}/">{{ season_name }}</a><span class="sep">/</span>{% endif %}Data
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">{{ season_name }}</a><span class="sep">/</span>Save file
 </div></div>
 {% endblock %}
 
 {% block content %}
 <div class="page-header">
-  <h1>Dynasty Data</h1>
-  <div class="subtitle">{{ dynasty_name }} &mdash; Year {{ year }}</div>
+  <h1>Save file</h1>
+  <div class="subtitle">{% if dynasty_name %}{{ dynasty_name }} ({{ year }}){% else %}{{ season_name }}{% endif %}</div>
 </div>
 
-{% if has_season %}
 <div class="tabs">
   <a href="/stats/college/{{ session_id }}/">Overview</a>
   <a href="/stats/college/{{ session_id }}/standings">Standings</a>
@@ -34,90 +33,8 @@
   <a href="/stats/college/{{ session_id }}/draftyqueenz">DraftyQueenz</a>
   <a href="/stats/college/{{ session_id }}/data" class="active">Data</a>
 </div>
-{% endif %}
 
-<div style="margin-top: 24px;">
-
-  <div class="card" style="padding: 20px; margin-bottom: 20px;">
-    <h2 style="margin-top: 0;">Download Dynasty Save</h2>
-    <p style="font-size: 13px; color: var(--fg-dim); margin-bottom: 16px;">
-      Download your dynasty progress as a JSON file. This captures coaching staff, team histories,
-      awards, record book, prestige, rivalries, and all other dynasty metadata.
-      {% if has_season %}The current season's full stats (standings, schedule, game results, rosters)
-      are also included, so you can re-import this file later to view the data.{% endif %}
-    </p>
-    <p style="font-size: 12px; color: var(--fg-dim); margin-bottom: 16px;">
-      Dynasty: <strong>{{ dynasty_name }}</strong> &middot;
-      Year: <strong>{{ year }}</strong> &middot;
-      Teams: <strong>{{ team_count }}</strong> &middot;
-      Conferences: <strong>{{ conf_count }}</strong>
-    </p>
-    <a href="/stats/college/{{ session_id }}/data/download"
-       style="display: inline-block; background: var(--accent); color: var(--bg); border: none; padding: 8px 20px; font-family: inherit; font-size: 13px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px; font-weight: bold; text-decoration: none;">
-      Download Save File
-    </a>
-  </div>
-
-  <div class="card" style="padding: 20px;">
-    <h2 style="margin-top: 0;">Upload Dynasty Save</h2>
-    <p style="font-size: 13px; color: var(--fg-dim); margin-bottom: 16px;">
-      Upload a previously downloaded dynasty save file to view the season stats
-      (standings, schedule, players, playoffs, awards). The save is imported into
-      the <a href="/stats/archives/" style="color: var(--accent);">season archives</a>
-      for browsing.
-    </p>
-    <form id="upload-form" style="display: flex; align-items: center; gap: 12px;">
-      <input type="file" id="dynasty-file" accept=".json"
-             style="font-family: inherit; font-size: 12px; color: var(--fg);" />
-      <button type="submit"
-              style="background: var(--surface); color: var(--fg); border: 1px solid var(--border); padding: 8px 20px; font-family: inherit; font-size: 13px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px; font-weight: bold;">
-        Upload
-      </button>
-    </form>
-    <div id="upload-status" style="margin-top: 8px; font-size: 12px;"></div>
-  </div>
-
-</div>
-
-<script>
-document.getElementById('upload-form').addEventListener('submit', async function(e) {
-  e.preventDefault();
-  const fileInput = document.getElementById('dynasty-file');
-  const status = document.getElementById('upload-status');
-
-  if (!fileInput.files.length) {
-    status.style.color = 'var(--red)';
-    status.textContent = 'Please select a file.';
-    return;
-  }
-
-  const file = fileInput.files[0];
-  const formData = new FormData();
-  formData.append('file', file);
-
-  status.style.color = 'var(--fg-dim)';
-  status.textContent = 'Importing season data...';
-
-  try {
-    const resp = await fetch('/stats/college/{{ session_id }}/data/upload', {
-      method: 'POST',
-      body: formData,
-    });
-    const data = await resp.json();
-    if (resp.ok) {
-      status.style.color = 'var(--green)';
-      status.textContent = data.message || 'Season imported successfully.';
-      if (data.redirect) {
-        setTimeout(function() { window.location.href = data.redirect; }, 800);
-      }
-    } else {
-      status.style.color = 'var(--red)';
-      status.textContent = data.detail || 'Upload failed.';
-    }
-  } catch (err) {
-    status.style.color = 'var(--red)';
-    status.textContent = 'Network error: ' + err.message;
-  }
-});
-</script>
+<p style="max-width:640px">The season saves itself after every sim, and it's listed on the <a href="/stats/saves">Saves</a> page on every device that opens this site. Download a file when you want a copy to keep or to open somewhere else. It holds everything, including every box score, so you can keep playing from where you left off.</p>
+<p><a class="action-link primary" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save file</a></p>
+<p style="color:var(--fg-dim);font-size:13px;max-width:640px">To open a file, use Open a save file on the Saves page. A full season's file is large, so download it on Wi-Fi.</p>
 {% endblock %}

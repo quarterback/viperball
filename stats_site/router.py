@@ -5,6 +5,7 @@ Mounts as a sub-application on the main FastAPI app under /stats/.
 All data comes from the in-memory sessions/pro_sessions/FIV state — no extra HTTP calls.
 """
 
+import re
 import json
 import logging
 import os
@@ -570,6 +571,27 @@ def _find_all_sessions():
                 "dynasty_name": dynasty.dynasty_name if dynasty else None,
                 "dynasty_year": dynasty.current_year if dynasty else None,
             })
+    # Saved seasons that aren't in memory (after a restart, or idle for a
+    # while). Opening one reopens it from its save.
+    try:
+        from engine import live_saves
+        live = {r["session_id"] for r in result}
+        for meta in sorted(live_saves.list_all(), key=lambda m: m.get("updated_at") or 0):
+            if meta["session_id"] in live:
+                continue
+            result.append({
+                "session_id": meta["session_id"],
+                "name": meta.get("name") or "Season",
+                "team_count": meta.get("team_count", 0),
+                "games_played": meta.get("games_played", 0),
+                "total_games": meta.get("total_games", 0),
+                "champion": meta.get("champion"),
+                "is_dynasty": bool(meta.get("is_dynasty")),
+                "dynasty_name": meta.get("dynasty_name"),
+                "dynasty_year": meta.get("dynasty_year"),
+            })
+    except Exception:
+        pass
     return result
 
 
@@ -884,45 +906,6 @@ def college_index(request: Request):
     ))
 
 
-@router.post("/college/import")
-async def college_import_dynasty(request: Request):
-    """Import a dynasty save file. If it contains a season snapshot, save it
-    as a season archive and redirect to the archive viewer for immediate stats access."""
-    import json as _json
-    from starlette.responses import RedirectResponse
-    from engine.db import save_season_archive
-
-    form = await request.form()
-    file = form.get("file")
-    if not file:
-        raise HTTPException(400, "No file provided")
-
-    try:
-        contents = await file.read()
-        data = _json.loads(contents)
-    except Exception as e:
-        raise HTTPException(400, f"Failed to parse file: {e}")
-
-    dynasty_name = data.get("dynasty_name", "Dynasty")
-    year = data.get("current_year", "?")
-    snapshot = data.get("season_snapshot")
-
-    if snapshot:
-        import uuid
-        archive_key = f"import_{uuid.uuid4().hex[:8]}_{year}"
-        snapshot["label"] = f"{dynasty_name} ({year})"
-        save_season_archive(archive_key, snapshot)
-        return RedirectResponse(f"/stats/archives/{archive_key}/", status_code=303)
-
-    # No season snapshot — show an error page
-    raise HTTPException(
-        400,
-        f"No season data found in this save file. The dynasty metadata for "
-        f"'{dynasty_name}' (Year {year}) was found, but there are no game results "
-        f"to display. Re-download the save from an active season to include stats."
-    )
-
-
 # ── Generic action route ─────────────────────────────────────────────────
 # Every control that used to live in the /app React workbench posts here.
 # The form names the API endpoint it wants (_path, optional _method) and the
@@ -1020,6 +1003,10 @@ async def stats_do(request: Request):
             msg = "; ".join(str(m.get("msg", m)) for m in msg)
         target = back
         return RedirectResponse(f"{target}{'&' if '?' in target else '?'}err={quote(str(msg or f'Error {code}'))}", status_code=303)
+    m = re.match(r"/sessions/([0-9a-f-]{36})(/|$)", path)
+    if m and method != "DELETE":
+        from starlette.concurrency import run_in_threadpool
+        await run_in_threadpool(_save_session, m.group(1))
     nxt = form.get("_next")
     target = nxt.format(**{k: quote(str(v), safe='') for k, v in fill.items()}) if nxt else back
     ok = form.get("_ok")
@@ -1223,6 +1210,7 @@ async def college_new_submit(request: Request):
         human_configs=configs,
         playbooks=playbooks,
         computer_playbooks=form.get("computer_playbooks") == "1",
+        keep_play_by_play=form.get("keep_play_by_play") == "1",
         conferences=confs,
         num_conferences=len(confs) if confs else 10,
     )
@@ -1417,6 +1405,8 @@ async def dynasty_new_submit(request: Request):
     code, data = await _api_call("POST", f"/sessions/{sid}/dynasty", body)
     if code >= 400:
         return RedirectResponse(f"/stats/dynasty/new?err={quote(str(data.get('detail', code)))}", status_code=303)
+    from starlette.concurrency import run_in_threadpool
+    await run_in_threadpool(_save_session, sid)
     return RedirectResponse(f"/stats/dynasty/{sid}/", status_code=303)
 
 
@@ -1427,7 +1417,8 @@ async def dynasty_hub(request: Request, session_id: str):
         raise HTTPException(404, "No dynasty in this session")
     api = _get_api()
     sess = api["sessions"].get(session_id, {})
-    ctx = {"session_id": session_id, "status": status, "phase": sess.get("phase")}
+    ctx = {"session_id": session_id, "status": status, "phase": sess.get("phase"),
+           "can_download": sess.get("season") is not None}
     oc, off = await _api_call("GET", f"/sessions/{session_id}/offseason/status")
     ctx["offseason"] = off if oc < 400 else None
     season = sess.get("season")
@@ -1472,23 +1463,77 @@ async def dynasty_hub(request: Request, session_id: str):
 
 @router.post("/college/{session_id}/advance")
 async def college_advance(request: Request, session_id: str):
-    """One button, the right action for the phase: sim a week, sim the rest,
-    run the playoffs, run the bowls."""
+    """One button, the right action for the phase. Sims run as background
+    jobs (api/sim_jobs.py): this starts one and sends the browser straight
+    back to the season page, which follows the job until it ends."""
+    from starlette.concurrency import run_in_threadpool
+    from starlette.responses import RedirectResponse
+    from urllib.parse import quote
+    import api.main as A
+    from api import sim_jobs
+    form = await request.form()
+    what = form.get("what", "week")
+    back = f"/stats/college/{session_id}/"
+    # Reopening a saved season reads its box scores, so keep it off the loop.
+    await run_in_threadpool(A._get_session, session_id)
+    if what == "skip_portal":
+        try:
+            A.season_portal_skip(session_id)
+        except HTTPException as exc:
+            return RedirectResponse(f"{back}?err={quote(str(exc.detail))}", status_code=303)
+        await run_in_threadpool(_save_session, session_id)
+    elif what in sim_jobs.LABELS:
+        sim_jobs.clear(session_id)
+        sim_jobs.start(session_id, what)
+    return RedirectResponse(back, status_code=303)
+
+
+@router.get("/college/{session_id}/advance", include_in_schema=False)
+def college_advance_get(session_id: str):
+    # A dropped form post can leave this address in the browser. Opening it
+    # goes back to the season instead of an error.
+    from starlette.responses import RedirectResponse
+    return RedirectResponse(f"/stats/college/{session_id}/", status_code=303)
+
+
+@router.post("/college/{session_id}/play-by-play")
+async def college_play_by_play(request: Request, session_id: str):
+    """Turn full play by play for every game on or off. Applies to games
+    simulated from now on; games already played keep what they have."""
     from starlette.responses import RedirectResponse
     import api.main as A
     form = await request.form()
-    what = form.get("what", "week")
-    if what == "week":
-        await A.simulate_week(session_id, A.SimulateWeekRequest())
-    elif what == "rest":
-        await A.simulate_rest(session_id, A.SimulateRestRequest())
-    elif what == "playoffs":
-        await A.run_playoffs(session_id)
-    elif what == "bowls":
-        await A.run_bowls(session_id)
-    elif what == "skip_portal":
-        A.season_portal_skip(session_id)
-    return RedirectResponse(form.get("back") or f"/stats/college/{session_id}/", status_code=303)
+    sess = await run_in_threadpool(A._get_session, session_id)
+    season = A._require_season(sess)
+    season.keep_play_by_play = form.get("keep") == "1"
+    await run_in_threadpool(_save_session, session_id)
+    return RedirectResponse(f"/stats/college/{session_id}/", status_code=303)
+
+
+@router.get("/college/{session_id}/job.json", include_in_schema=False)
+def college_job(session_id: str):
+    from fastapi.responses import JSONResponse
+    from api import sim_jobs
+    job = sim_jobs.get(session_id)
+    return JSONResponse(job.to_dict() if job else {"running": False},
+                        headers={"Cache-Control": "no-store"})
+
+
+def _live_career(card, sess, team_name):
+    from api.main import _live_career as live
+    return live(card, sess, team_name)
+
+
+def _save_session(session_id: str):
+    """Write the live save for a session after a change made outside a sim
+    job. Skipped while a job runs; the job saves when it ends."""
+    from api import sim_jobs
+    from engine import live_saves
+    api = _get_api()
+    sess = api["sessions"].get(session_id)
+    if sess is None or sim_jobs.running(session_id):
+        return
+    live_saves.save(session_id, sess)
 
 
 @router.get("/college/{session_id}/", response_class=HTMLResponse)
@@ -1550,7 +1595,25 @@ def college_season(request: Request, session_id: str):
         last_updated=last_updated,
         phase=sess.get("phase"),
         season_portal=_season_portal(session_id) if sess.get("phase") == "portal" else None,
+        job=_job_for_page(session_id),
     ))
+
+
+def _job_for_page(session_id):
+    """The running sim job, or a finished one that ended in an error. A job
+    that finished cleanly needs no notice: the page already shows its games."""
+    from api import sim_jobs
+    job = sim_jobs.get(session_id)
+    if job is None:
+        return None
+    if job.running:
+        return job.to_dict()
+    if job.error:
+        info = job.to_dict()
+        sim_jobs.clear(session_id)
+        return info
+    sim_jobs.clear(session_id)
+    return None
 
 
 @router.get("/college/{session_id}/standings", response_class=HTMLResponse)
@@ -2170,8 +2233,9 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
                 "reputation": round(coach_career(card)["reputation"]),
                 "former_hc": coach_career(card)["ever_head_coach"] and role!="head_coach",
                 "calls": [k.upper() for k,c in callers.items() if c and c.coach_id==card.coach_id],
-                "career_wins": card.career_wins, "career_losses": card.career_losses,
-                "win_pct": round(card.win_percentage, 3),
+                "career_wins": _live_career(card, sess, team_name)["wins"],
+                "career_losses": _live_career(card, sess, team_name)["losses"],
+                "win_pct": round(_live_career(card, sess, team_name)["pct"], 3),
                 "championships": card.championships,
                 "philosophy": card.philosophy,
                 "coaching_style": card.coaching_style,
@@ -2494,7 +2558,8 @@ def college_coach(request: Request, session_id: str, team_name: str, coach_role:
 
     return templates.TemplateResponse("college/coach.html", _ctx(
         request, section="college", session_id=session_id,
-        coach=card, team_name=team_name, role=coach_role, role_label=role_label,
+        coach=card, record=_live_career(card, sess, team_name),
+        team_name=team_name, role=coach_role, role_label=role_label,
         punt_philosophy=(_punt_label(card) if coach_role == "head_coach" else None),
         career_history=career_history, coaching_tree=coaching_tree,
         career_evidence=list(reversed(career.get("history",[]))),
@@ -4902,93 +4967,65 @@ def college_draftyqueenz(request: Request, session_id: str):
 def college_data(request: Request, session_id: str):
     api = _get_api()
     sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
     dynasty = sess.get("dynasty")
-    if not dynasty:
-        raise HTTPException(404, "No dynasty active in this session")
-    season = sess.get("season")
-
     return templates.TemplateResponse("college/data.html", _ctx(
         request, section="college", session_id=session_id,
-        dynasty_name=dynasty.dynasty_name,
-        year=dynasty.current_year,
-        team_count=len(dynasty.team_histories),
-        conf_count=len(dynasty.conferences),
-        season_name=getattr(season, "name", "Season") if season else f"{dynasty.current_year} CVL Season",
-        has_season=season is not None,
+        season_name=getattr(season, "name", "Season"),
+        dynasty_name=dynasty.dynasty_name if dynasty else None,
+        year=dynasty.current_year if dynasty else None,
     ))
 
 
 @router.get("/college/{session_id}/data/download")
-def college_data_download(request: Request, session_id: str):
-    import json as _json
-    from fastapi.responses import Response
-    from engine.db import serialize_dynasty
-    from api.main import _build_college_archive
-
+async def college_data_download(request: Request, session_id: str):
+    """Download the whole season as a save file that opens on the Saves page."""
+    from starlette.background import BackgroundTask
+    from starlette.responses import FileResponse
+    from api import sim_jobs
+    from engine import live_saves
     api = _get_api()
-    sess = api["get_session"](session_id)
-    dynasty = sess.get("dynasty")
-    if not dynasty:
-        raise HTTPException(404, "No dynasty active in this session")
-
-    data = serialize_dynasty(dynasty)
-
-    # Include full season snapshot so importing the save lets you view stats
-    season = sess.get("season")
-    if season:
-        try:
-            data["season_snapshot"] = _build_college_archive(sess, session_id)
-        except Exception:
-            pass
-
-    content = _json.dumps(data, indent=2, default=str)
-    filename = f"{dynasty.dynasty_name.replace(' ', '_')}_Y{dynasty.current_year}.json"
-    return Response(
-        content=content,
-        media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-@router.post("/college/{session_id}/data/upload")
-async def college_data_upload(request: Request, session_id: str):
-    """Upload a dynasty save file. If it contains a season snapshot, save it
-    as a season archive so the user can view full stats immediately."""
-    import json as _json
-    from fastapi.responses import JSONResponse
-    from engine.db import save_season_archive
-
-    form = await request.form()
-    file = form.get("file")
-    if not file:
-        raise HTTPException(400, "No file provided")
-
+    sess = await run_in_threadpool(api["get_session"], session_id)
+    if sim_jobs.running(session_id):
+        raise HTTPException(409, "A sim is running for this season. Download it when the games finish.")
     try:
-        contents = await file.read()
-        data = _json.loads(contents)
-    except Exception as e:
-        raise HTTPException(400, f"Failed to parse file: {e}")
+        path, filename = await run_in_threadpool(live_saves.write_file, session_id, sess)
+    except live_saves.SaveError as exc:
+        raise HTTPException(400, str(exc))
+    return FileResponse(path, media_type="application/octet-stream", filename=filename,
+                        background=BackgroundTask(os.unlink, path))
 
-    dynasty_name = data.get("dynasty_name", "Dynasty")
-    year = data.get("current_year", "?")
-    snapshot = data.get("season_snapshot")
 
-    if snapshot:
-        # Save as a season archive so it's viewable through the archive pages
-        archive_key = f"import_{session_id}_{year}"
-        snapshot["label"] = f"{dynasty_name} ({year})"
-        save_season_archive(archive_key, snapshot)
-        return JSONResponse({
-            "message": f"Season loaded: {dynasty_name} Year {year}.",
-            "redirect": f"/stats/archives/{archive_key}/",
-        })
-
-    return JSONResponse({
-        "message": f"No season data found in save file. "
-                   f"Dynasty metadata loaded for {dynasty_name} (Year {year}), "
-                   f"but no game results to display. "
-                   f"Re-download the save from an active season to include stats.",
-    }, status_code=400)
+@router.post("/saves/open")
+async def saves_open_file(request: Request):
+    """Open a downloaded save file as a new playable season."""
+    import shutil
+    import tempfile
+    import uuid
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import live_saves
+    form = await request.form()
+    upload = form.get("file")
+    if upload is None or not getattr(upload, "filename", ""):
+        return RedirectResponse("/stats/saves?err=" + quote("Choose a save file first."), status_code=303)
+    fd, path = tempfile.mkstemp(prefix="viperball_open_", suffix=".gz")
+    try:
+        with os.fdopen(fd, "wb") as out:
+            await run_in_threadpool(shutil.copyfileobj, upload.file, out)
+        sid = str(uuid.uuid4())
+        try:
+            session = await run_in_threadpool(live_saves.read_file, path, sid)
+        except live_saves.SaveError as exc:
+            return RedirectResponse("/stats/saves?err=" + quote(str(exc)), status_code=303)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    _get_api()["sessions"][sid] = session
+    dest = f"/stats/dynasty/{sid}/" if session.get("dynasty") is not None else f"/stats/college/{sid}/"
+    return RedirectResponse(dest + "?ok=" + quote("Save opened"), status_code=303)
 
 
 # ── PRO LEAGUES ──────────────────────────────────────────────────────────

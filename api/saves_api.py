@@ -25,6 +25,7 @@ router = APIRouter(prefix="/api/saves", tags=["saves"])
 
 # save_type → frontend mode label. Only these surface in the library.
 _TYPE_TO_MODE = {
+    "college_live": "college",  # a playable season (engine/live_saves.py)
     "college": "college",
     "dynasty": "dynasty",
     "pro_league": "pro",
@@ -75,6 +76,14 @@ def _to_summary(save_type: str, meta_row: dict) -> SaveSummary:
     mode = _TYPE_TO_MODE.get(save_type, save_type)
     teams = extra.get("teams", "")
     progress = extra.get("progress", "")
+    if save_type == "college_live":
+        lm = vdb.load_blob("college_live_meta", save_key) or {}
+        mode = "dynasty" if lm.get("is_dynasty") else "college"
+        if not teams and lm.get("team_count"):
+            teams = f"{lm['team_count']} teams"
+        if not progress:
+            champ = lm.get("champion")
+            progress = f"🏆 {champ}" if champ else (lm.get("phase") or "").replace("_", " ").capitalize()
     # Season archives carry their own type/champion/counts in a sidecar meta blob.
     if save_type == "season_archive":
         am = vdb.load_season_archive_meta(save_key) or {}
@@ -103,8 +112,13 @@ def _to_summary(save_type: str, meta_row: dict) -> SaveSummary:
 def list_all_saves():
     """Every experiment across every mode, newest first."""
     out: list[SaveSummary] = []
+    live = {r["save_key"] for r in vdb.list_saves(save_type="college_live")}
     for save_type in _TYPE_TO_MODE:
         for row in vdb.list_saves(save_type=save_type):
+            # The stats autosave of a playable season would list it twice.
+            if save_type == "season_archive" and row["save_key"].startswith("college_") \
+                    and row["save_key"][len("college_"):] in live:
+                continue
             out.append(_to_summary(save_type, row))
     out.sort(key=lambda s: s.lastSimmedAt, reverse=True)
     return out
@@ -124,7 +138,11 @@ def patch_save(save_id: str, patch: PatchSave):
         raise HTTPException(status_code=404, detail="save not found")
 
     if patch.name is not None:
-        vdb.update_save_label(save_type, save_key, patch.name)
+        if save_type == "college_live":
+            from engine import live_saves
+            live_saves.rename(save_key, patch.name)
+        else:
+            vdb.update_save_label(save_type, save_key, patch.name)
 
     if patch.tags is not None or patch.notes is not None:
         meta = _meta_for(save_id)
@@ -142,6 +160,13 @@ def patch_save(save_id: str, patch: PatchSave):
 @router.post("/{save_id:path}/fork", response_model=SaveSummary)
 def fork(save_id: str):
     save_type, save_key = _split_id(save_id)
+    if save_type == "college_live":
+        from engine import live_saves
+        new_key = str(uuid.uuid4())
+        if not live_saves.fork(save_key, new_key):
+            raise HTTPException(status_code=404, detail="save not found")
+        row = next(r for r in vdb.list_saves(save_type=save_type) if r["save_key"] == new_key)
+        return _to_summary(save_type, row)
     new_key = uuid.uuid4().hex
     if not vdb.fork_save(save_type, save_key, new_key):
         raise HTTPException(status_code=404, detail="save not found")
@@ -161,9 +186,19 @@ def fork(save_id: str):
 @router.delete("/{save_id:path}", status_code=204)
 def delete(save_id: str):
     save_type, save_key = _split_id(save_id)
+    from api import sim_jobs
+    if save_type == "college_live" and sim_jobs.running(save_key):
+        raise HTTPException(status_code=409, detail="A sim is running for this season.")
     vdb.delete_blob(save_type, save_key)
     vdb.delete_blob(_META_TYPE, save_id)
-    if save_type == "college":
+    if save_type == "college_live":
+        from engine import live_saves
+        from api.main import sessions
+        live_saves.delete(save_key)
+        sessions.pop(save_key, None)
+        vdb.delete_box_scores_for_session(save_key)
+        vdb.delete_season_archive(f"college_{save_key}")
+    elif save_type == "college":
         # Clear the league's box scores and archive summary too.
         vdb.delete_box_scores_for_session(save_key)
         try:

@@ -64,3 +64,6 @@ config.json
 # governed by web/.gitignore, so this only un-ignores real source under web/src/.
 !web/src/
 !web/src/**
+
+# Key that signs live saves and save files (engine/live_saves.py)
+.save_secret

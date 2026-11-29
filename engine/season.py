@@ -1261,6 +1261,9 @@ class Season:
     # Human-controlled teams
     human_teams: List[str] = field(default_factory=list)
 
+    # Keep full play by play for every game, not only human teams' games.
+    keep_play_by_play: bool = False
+
     # Live prestige — updated after every game via adjust_prestige_postgame.
     # Set by Dynasty at season start; None means prestige tracking is off.
     team_prestige: Optional[Dict[str, int]] = None
@@ -2125,7 +2128,10 @@ class Season:
 
         game.home_metrics = home_metrics
         game.away_metrics = away_metrics
-        game.full_result = result
+        # Full play by play only for human teams' games, unless the season
+        # keeps it for every game (engine/play_log.py).
+        from engine.play_log import keeps_full, trim
+        game.full_result = result if keeps_full(self, game) else trim(result)
 
         # Compute DTW (Deserve to Win)
         dtw = calculate_game_dtw(result, home_metrics, away_metrics)

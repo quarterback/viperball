@@ -11,6 +11,7 @@ import time
 import random
 import asyncio
 import logging
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Optional
 from dataclasses import asdict
@@ -289,8 +290,12 @@ async def _session_cleanup_loop():
         await asyncio.sleep(SESSION_CLEANUP_INTERVAL)
         now = time.time()
         # CVL sessions
+        # Evicting only frees memory: a season with a live save reopens
+        # from it on its next visit. A session with a sim running stays.
+        from api import sim_jobs
         expired = [sid for sid, s in sessions.items()
-                   if now - s.get("last_accessed", s.get("created_at", 0)) > SESSION_TTL_SECONDS]
+                   if now - s.get("last_accessed", s.get("created_at", 0)) > SESSION_TTL_SECONDS
+                   and not sim_jobs.running(sid)]
         for sid in expired:
             del sessions[sid]
         # Pro sessions
@@ -340,6 +345,7 @@ class DebugPlayRequest(BaseModel):
 
 
 class CreateSeasonRequest(BaseModel):
+    keep_play_by_play: bool = False
     name: str = "2026 CVL Season"
     games_per_team: int = 12
     playoff_size: int = 8
@@ -386,6 +392,7 @@ class SimulateThroughRequest(BaseModel):
 
 
 class DynastyStartSeasonRequest(BaseModel):
+    keep_play_by_play: bool = False
     games_per_team: int = 12
     playoff_size: int = 8
     bowl_count: int = 4
@@ -503,8 +510,32 @@ def _load_team(key: str):
     return load_team_from_json(filepath)
 
 
+_restore_locks: dict = {}
+_restore_guard = threading.Lock()
+
+
+def _restore_session(session_id: str) -> Optional[dict]:
+    """Reopen a session from its live save (after a restart, an eviction,
+    or on another device). Returns None if there is no save."""
+    from engine import live_saves
+    with _restore_guard:
+        lock = _restore_locks.setdefault(session_id, threading.Lock())
+    with lock:
+        if session_id in sessions:
+            return sessions[session_id]
+        try:
+            state = live_saves.load(session_id)
+        except live_saves.SaveError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if state is None:
+            return None
+        sessions[session_id] = state
+        logger.info("Reopened session %s from its live save", session_id)
+        return state
+
+
 def _get_session(session_id: str) -> dict:
-    if session_id not in sessions:
+    if session_id not in sessions and _restore_session(session_id) is None:
         raise HTTPException(status_code=404, detail="Session not found")
     sessions[session_id]["last_accessed"] = time.time()
     return sessions[session_id]
@@ -668,6 +699,31 @@ def _serialize_season_status(session: dict) -> dict:
     }
 
 
+def _unbanked_record(session: dict, team_name: str) -> tuple:
+    """Wins and losses a team has this season that aren't in its coaches'
+    career totals yet. Careers are only added up when a dynasty season is
+    advanced, so pages add this to show a record that moves as games are
+    played. A season already folded into the dynasty adds nothing."""
+    season = session.get("season")
+    if season is None:
+        return 0, 0
+    dynasty = session.get("dynasty")
+    if dynasty is not None and any(s is season for s in dynasty.seasons.values()):
+        return 0, 0
+    rec = season.standings.get(team_name)
+    if rec is None:
+        return 0, 0
+    return rec.wins, rec.losses
+
+
+def _live_career(card_or_coach, session: dict, team_name: str) -> dict:
+    w, l = _unbanked_record(session, team_name)
+    wins = card_or_coach.career_wins + w
+    losses = card_or_coach.career_losses + l
+    return {"wins": wins, "losses": losses,
+            "pct": wins / (wins + losses) if wins + losses else 0.0}
+
+
 def _serialize_dynasty_status(session: dict) -> dict:
     dynasty = session.get("dynasty")
     if dynasty is None:
@@ -705,9 +761,9 @@ def _serialize_dynasty_status(session: dict) -> dict:
         "coach": {
             "name": coach.name,
             "team": coach.team_name,
-            "career_wins": coach.career_wins,
-            "career_losses": coach.career_losses,
-            "win_percentage": round(coach.win_percentage, 4),
+            "career_wins": _live_career(coach, session, coach.team_name)["wins"],
+            "career_losses": _live_career(coach, session, coach.team_name)["losses"],
+            "win_percentage": round(_live_career(coach, session, coach.team_name)["pct"], 4),
             "championships": coach.championships,
             "playoff_appearances": coach.playoff_appearances,
             "playoff_wins": getattr(coach, "playoff_wins", 0),
@@ -1229,15 +1285,13 @@ def _persist_box_scores(session_id: str, games):
 @app.post("/sessions")
 def create_session():
     # Evict oldest session if at capacity
-    if len(sessions) >= MAX_SESSIONS:
-        oldest_sid = min(sessions, key=lambda s: sessions[s].get("last_accessed", sessions[s].get("created_at", 0)))
+    from api import sim_jobs
+    idle = [sid for sid in sessions if not sim_jobs.running(sid)]
+    if len(sessions) >= MAX_SESSIONS and idle:
+        oldest_sid = min(idle, key=lambda s: sessions[s].get("last_accessed", sessions[s].get("created_at", 0)))
         del sessions[oldest_sid]
-        try:
-            from engine.db import delete_box_scores_for_session
-            delete_box_scores_for_session(oldest_sid)
-        except Exception:
-            pass
-        logger.info("Evicted oldest session %s (cap=%d)", oldest_sid, MAX_SESSIONS)
+        # The live save and its box scores stay, so the season can reopen.
+        logger.info("Evicted oldest session %s from memory (cap=%d)", oldest_sid, MAX_SESSIONS)
 
     session_id = str(uuid.uuid4())
     now = time.time()
@@ -1266,10 +1320,12 @@ def delete_session(session_id: str):
     if session_id not in sessions:
         raise HTTPException(status_code=404, detail="Session not found")
     del sessions[session_id]
-    # Clean up persisted box scores for this session
+    # Clean up persisted box scores and the live save for this session
     try:
         from engine.db import delete_box_scores_for_session
+        from engine import live_saves
         delete_box_scores_for_session(session_id)
+        live_saves.delete(session_id)
     except Exception:
         pass
     return {"deleted": True}
@@ -1369,6 +1425,7 @@ def create_season_endpoint(session_id: str, req: CreateSeasonRequest):
     )
 
     season.playbook_assignments = assignments
+    season.keep_play_by_play = req.keep_play_by_play
 
     history_results = []
     history_years = max(0, min(100, req.history_years))
@@ -1424,6 +1481,9 @@ def create_season_endpoint(session_id: str, req: CreateSeasonRequest):
     # Store a session reference so the human can browse/swap via the coaching
     # portal endpoints before starting the season.
     session["coaching_staffs"] = season.coaching_staffs
+
+    from engine import live_saves
+    live_saves.save(session_id, session)
 
     result = _serialize_season_status(session)
     if history_results:
@@ -2999,6 +3059,7 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
     dynasty.pending_computer_books = []
     session["season"] = season
     season.human_teams = list(session.get("human_teams", []))
+    season.keep_play_by_play = req.keep_play_by_play
     # Attach live prestige tracking so it updates after every game
     dynasty.attach_prestige_to_season(season)
     dynasty.attach_installations_to_season(season)

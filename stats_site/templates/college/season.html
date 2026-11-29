@@ -14,10 +14,49 @@
   {% if champion %}<div class="subtitle stat-elite">Champion: {{ champion }}</div>{% endif %}
   {# Run controls: these replace the /app workbench's Sim Week / Sim Rest /
      postseason buttons. One form, the action rides on the button pressed. #}
+  {% if not (job and job.running) %}
+  <div class="run-bar">
+    <a class="action-link" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save</a>
+    <form class="inline-form" method="post" action="/stats/college/{{ session_id }}/play-by-play">
+      <input type="hidden" name="keep" value="{{ '0' if season.keep_play_by_play else '1' }}">
+      <button class="btn-small" type="submit">{{ 'Keep play by play only for your teams' if season.keep_play_by_play else 'Keep play by play for every game' }}</button>
+    </form>
+  </div>
+  {% endif %}
   {% if dynasty and phase == 'complete' %}
   <div class="run-bar"><a class="action-link primary" href="/stats/dynasty/{{ session_id }}/">{{ icon("crown") }}Back to the dynasty</a></div>
   {% endif %}
-  {% if phase and phase != 'complete' %}
+  {% if job and job.running %}
+  <div class="flash sim-job" role="status" id="sim-job" data-session="{{ session_id }}">
+    <strong>{{ job.label }}</strong><span id="sim-job-progress">{% if job.progress %} &middot; {{ job.progress }}{% endif %}</span>
+    <div class="sim-job-note">You can leave this page or lock your phone. The games keep running, and this page updates when they finish.</div>
+    <noscript><meta http-equiv="refresh" content="10"></noscript>
+  </div>
+  <script>
+  (function () {
+    var box = document.getElementById('sim-job');
+    var url = '/stats/college/' + box.dataset.session + '/job.json';
+    var progress = document.getElementById('sim-job-progress');
+    var timer = null;
+    function later(ms) { clearTimeout(timer); timer = setTimeout(check, ms); }
+    function check() {
+      fetch(url, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
+        if (!job.running) { window.location.replace(window.location.pathname); return; }
+        progress.textContent = job.progress ? ' \u00b7 ' + job.progress : '';
+        later(3000);
+      }).catch(function () { later(5000); });
+    }
+    later(3000);
+    // A phone that slept missed the timers; check as soon as it wakes.
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') later(0);
+    });
+  })();
+  </script>
+  {% elif job and job.error %}
+  <div class="flash flash-err" role="alert">{{ job.error }}</div>
+  {% endif %}
+  {% if phase and phase != 'complete' and not (job and job.running) %}
   <form class="run-bar season-actions" method="post" action="/stats/college/{{ session_id }}/advance">
     {% if phase not in ('regular','bowls_pending','playoffs_pending') %}
     <span class="run-phase">{% if phase == 'portal' %}Transfer portal is open{% else %}{{ phase|replace('_', ' ') }}{% endif %}</span>

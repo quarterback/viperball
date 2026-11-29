@@ -1,6 +1,6 @@
 /* Viperball: installable shell, never cache simulation or session data. */
 const CACHE_PREFIX = 'viperball-pwa-';
-const CACHE = CACHE_PREFIX + 'v1';
+const CACHE = CACHE_PREFIX + 'v2';
 const OFFLINE = '/stats/static/pwa/offline.html';
 const SHELL = [OFFLINE, '/stats/pwa/icon-192.png', '/stats/pwa/icon-512.png'];
 self.addEventListener('install', event => {

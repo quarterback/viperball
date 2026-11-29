@@ -11,6 +11,7 @@
 <div class="page-header">
   <h1>{{ status.dynasty_name }}</h1>
   <div class="subtitle">{{ c.name }} at {{ c.team }} · {{ status.current_year }}</div>
+  {% if can_download %}<div class="run-bar"><a class="action-link" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save</a></div>{% endif %}
 </div>
 
 <div class="grid-4" style="margin-bottom:8px">
@@ -166,6 +167,10 @@
       <div>
         <label style="text-transform:none"><input type="checkbox" name="computer_playbooks:bool" value="1" checked> Let computer teams use playbooks</label>
         <div class="hint">Computer programs without a playbook take a ready made or saved one that fits their roster. Programs that already have one keep it.</div>
+      </div>
+      <div>
+        <label style="text-transform:none"><input type="checkbox" name="keep_play_by_play:bool" value="1"> Keep play by play for every game</label>
+        <div class="hint">Off: only {{ c.team }} games keep their full play by play. Every other game keeps its score, box score and stats.</div>
       </div>
       <div style="max-width:240px"><label for="seed">AI seed</label><input type="number" id="seed" name="ai_seed:int" value="" min="1" placeholder="Random"></div>
       <div><button class="btn-run" type="submit">{{ icon("flag") }}Start season</button></div>

@@ -196,9 +196,9 @@
 
 <h2>Career Record</h2>
 <div class="grid-4" style="margin-bottom:12px">
-  <div class="metric"><div class="label">Wins</div><div class="value accent">{{ coach.career_wins }}</div></div>
-  <div class="metric"><div class="label">Losses</div><div class="value">{{ coach.career_losses }}</div></div>
-  <div class="metric"><div class="label">Win %</div><div class="value {% if coach.win_percentage >= 0.600 %}stat-elite{% elif coach.win_percentage >= 0.500 %}stat-good{% endif %}">{{ '%.3f'|format(coach.win_percentage) }}</div></div>
+  <div class="metric"><div class="label">Wins</div><div class="value accent">{{ record.wins }}</div></div>
+  <div class="metric"><div class="label">Losses</div><div class="value">{{ record.losses }}</div></div>
+  <div class="metric"><div class="label">Win %</div><div class="value {% if record.pct >= 0.600 %}stat-elite{% elif record.pct >= 0.500 %}stat-good{% endif %}">{{ '%.3f'|format(record.pct) }}</div></div>
   <div class="metric"><div class="label">Championships</div><div class="value {% if coach.championships > 0 %}stat-elite{% endif %}">{{ coach.championships }}</div></div>
 </div>
 <div class="grid-4" style="margin-bottom:12px">
