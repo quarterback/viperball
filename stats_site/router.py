@@ -1156,12 +1156,8 @@ def _team_cards():
         if load_team_from_json and t.get("file"):
             try:
                 team = load_team_from_json(t["file"])
-                for label, attr in (("Speed", "avg_speed"), ("Kicking", "kicking_strength"),
-                                    ("Laterals", "lateral_proficiency"), ("Defense", "defensive_strength"),
-                                    ("Stamina", "avg_stamina")):
-                    v = getattr(team, attr, None)
-                    if v is not None:
-                        ratings.append([label, int(round(float(v)))])
+                from stats_site.team_ratings import card_ratings
+                ratings = card_ratings(team)
             except Exception:
                 ratings = []
         cards.append({"key": t.get("key"), "name": t.get("name"), "abbr": t.get("abbreviation") or "",
