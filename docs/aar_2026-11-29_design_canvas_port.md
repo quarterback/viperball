@@ -76,3 +76,7 @@ The owner flagged copy the agents wrote that breaks the house style guide and th
 - The share image (`/stats/pwa/social.png`, 1200 by 630) is now a capture of the 3D title screen with the wordmark and "Football from the future". The old drawn card stays as the fallback if the file is missing.
 - The meta description, Open Graph and Twitter descriptions now read: "Football from the future. Coach a college program, build a dynasty or run a pro league in Viperball, where every game is played out snap by snap."
 - The home page title is "Viperball: football from the future". The image alt text no longer uses a dash. Added `og:image:secure_url` and a canonical link. A page can set its own description with a `description` block.
+
+## Broken faces on the server (same day)
+- Faces showed as broken images on the deployed site. `stats_site/face_gen.py` draws them with Pillow, which was installed in the build container by other tools but was never in `requirements.txt`, so the server's face route failed.
+- Pillow is now in `requirements.txt` (pinned 12.3.0), `pyproject.toml` and `uv.lock`. A test fails if it drops out of either file.

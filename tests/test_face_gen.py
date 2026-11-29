@@ -115,3 +115,13 @@ def test_faces_page_shows_generated_faces_only():
     assert r.status_code == 200
     assert "/stats/face/p/" in r.text and "/stats/face/c/" in r.text and "/stats/face/r/" in r.text
     assert "static/faces/" not in r.text and "PIXELLAB" not in r.text
+
+
+
+def test_server_installs_pillow():
+    """Faces are drawn with Pillow; the server image installs requirements.txt only."""
+    from pathlib import Path
+    req = (Path(__file__).resolve().parents[1] / "requirements.txt").read_text().lower()
+    assert "pillow" in req
+    proj = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text().lower()
+    assert "pillow" in proj
