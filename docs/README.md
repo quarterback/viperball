@@ -6,7 +6,7 @@ This index identifies the current references after the November 25, 2026 integra
 |---|---|
 | Start the game | [README](../README.md), [Quick start](../QUICKSTART.md), [Browser UI](../GUI_README.md) |
 | What the game offers | [Features and competitions](../FEATURES.md) |
-| Playing and competition rules | [Rulebook](../RULES.md), [College rules](../COLLEGE_RULES.md) |
+| Playing and competition rules | [Rulebook](../RULES.md), [College rules](../COLLEGE_RULES.md), [Delta Yards mechanics](DELTA_YARDS.md) |
 | Engine and testing | [Engine](../ENGINE_README.md) |
 | Coaching, careers and staff | [Coaching specification](../COACHING_SPEC.md) |
 | Tactical identities | [Offensive, defensive and special-teams schools](OFFENSE_SCHEMAS.md) |
