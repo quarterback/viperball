@@ -14592,7 +14592,7 @@ class ViperballEngine:
 
         # ── V2: Defensive keying penalty ──
         key_mod = self._apply_defensive_keying(player, team_side)
-        if key_mod < 1.0:
+        if key_mod < 1.0 and yards_gained > 0:
             yards_gained = int(yards_gained * key_mod)
 
         keeper_detail = ""
@@ -15427,14 +15427,13 @@ class ViperballEngine:
                                          * self._defense_read_yard_multiplier(family)
                                          * (1.0 + self._called_run_delta(family))))
 
-        if yards_gained <= 0:
-            lat_tackler.game_tfl += 1
-
         # Breakaway check on lateral chains
         yards_gained = self._breakaway_check(yards_gained, team)
 
         # V2.9: Late-down defensive intensity clamp
         yards_gained = self._late_down_defensive_clamp(yards_gained)
+        if yards_gained < 0:
+            lat_tackler.game_tfl += 1
         new_position = min(100, self.state.field_position + yards_gained)
 
         for p in players_involved:
@@ -15780,7 +15779,7 @@ class ViperballEngine:
                     play_type="kick_pass", play_family=family.value, kick_pass_subfamily=subfamily.value,
                     players_involved=[kicker_lbl], yards_gained=-start_fp,
                     result=PlayResult.SAFETY.value,
-                    description=f"{kicker_tag} SACKED by {player_tag(sacker)} for -{sack_yards} — SAFETY!",
+                    description=f"{kicker_tag} SACKED by {player_tag(sacker)} for -{start_fp} — SAFETY!",
                     fatigue=round(stamina_s, 1),
                 )
 
@@ -15791,7 +15790,7 @@ class ViperballEngine:
             # the yards lost behind the line.
             self.state.yards_to_go += sack_loss
             sack_result = PlayResult.GAIN
-            sack_desc = f"{kicker_tag} SACKED by {player_tag(sacker)} for -{sack_yards}"
+            sack_desc = f"{kicker_tag} SACKED by {player_tag(sacker)} for -{sack_loss}"
             if self.state.down > 6:
                 sack_result = PlayResult.TURNOVER_ON_DOWNS
                 self.change_possession()
