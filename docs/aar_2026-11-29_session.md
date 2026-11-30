@@ -22,3 +22,13 @@
    sacks 2.30 to 2.38, completion 55.1 to 55.9 percent, points 40.1 to 38.9. Full suite: 526
    pass. Record:
    [aar_2026-11-30_defensive_pressure_and_run_stops.md](aar_2026-11-30_defensive_pressure_and_run_stops.md).
+4. **Line play ratings.** Players now have pass rush technique, pass rush strength, run stop,
+   pass block and run block, derived for old saves and team files and grown in development,
+   with line archetypes. The sack and run stop contests use them, so sacks and stops come
+   from the teams with the players. Over two full seasons: sacks 2.38 to 3.74 a game, tackles
+   for loss with sacks 8.2 to 10.1, stuffs 22.3 to 24.7 percent, points 38.9 to 36.8; top
+   quartile pass rush teams 4.65 sacks a game against 2.56 for the bottom. The site shows a
+   Defensive player of the game with a pass defense and pressure table, week standouts,
+   season disruption leaders, team line grades and the new ratings. Full suite not rerun at
+   the owner's request. Record:
+   [aar_2026-11-30_line_play_ratings.md](aar_2026-11-30_line_play_ratings.md).

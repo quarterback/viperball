@@ -13487,7 +13487,7 @@ class ViperballEngine:
         par = V2_ENGINE_CONFIG.get("front_rush_par", 1.0)
         sack_base = (0.12 * (rush_skill / max(20.0, block_skill) / par) ** k
                      * count_factor * protection_factor)
-        sack_base = max(0.02, min(0.30 + .025*max(0,len(rushers)-4), sack_base)) if rushers else 0.0
+        sack_base = max(0.02, min(0.25 + .025*max(0,len(rushers)-4), sack_base)) if rushers else 0.0
         blitz = plan["blitz"]
 
         # ── Sub-family release time modifier ──
@@ -13511,7 +13511,7 @@ class ViperballEngine:
         if dc_instincts > 0.7:
             sack_base *= 1.0 + (dc_instincts - 0.7) * 0.15  # Up to +4.5% at max instincts
 
-        sack_base = max(0.02, min(0.32 + .035*max(0,len(rushers)-4), sack_base)) if rushers else 0.0
+        sack_base = max(0.02, min(0.27 + .035*max(0,len(rushers)-4), sack_base)) if rushers else 0.0
         self._rush_event = {
             "defending_side": "away" if self.state.possession == "home" else "home",
             "blitz": bool(blitz), "rush_skill": round(rush_skill, 2),
@@ -16027,7 +16027,7 @@ class ViperballEngine:
         if style_name == "shock_and_awe":
             sack_vuln = style.get("sack_vulnerability", 0.0)
             sack_base_rate += sack_vuln
-        sack_base_rate = max(0.02, min(0.32 + .035*max(0,len(rush_plan["rushers"])-4), sack_base_rate)) if rush_plan["rushers"] else 0.0
+        sack_base_rate = max(0.02, min(0.27 + .035*max(0,len(rush_plan["rushers"])-4), sack_base_rate)) if rush_plan["rushers"] else 0.0
 
         # One rush contest: sack, non-sack hurry, or clean release. The
         # hurry band shares the same protection/release probability as sacks.
