@@ -3408,12 +3408,21 @@ def dynasty_advance(session_id: str):
     # Graduates have exhausted college eligibility; do not sell a transfer
     # that will disappear at finalization.
     from engine.position_staff import retention_bonus as position_retention_bonus
+    coaching_retention = {t:position_retention_bonus(s,year) for t,s in dynasty._coaching_staffs.items()}
+    # One decision to leave, with its reasons (engine/motivation.py): money
+    # comes from the whisperer above, the rest from what each player cares
+    # about. The general manager can only answer the money.
+    from engine import motivation
+    _, leave = motivation.offseason_decisions(
+        dynasty, offseason_player_cards, year, last_season,
+        team_records=team_records, retention=coaching_retention)
     populate_portal(portal, {t:[c for c in cards if c.year != "Graduate"]
                              for t,cards in offseason_player_cards.items()},
                     team_records, rng=rng, team_prestige=dynasty.team_prestige,
-                    coaching_retention={t:position_retention_bonus(s,year) for t,s in dynasty._coaching_staffs.items()},
+                    coaching_retention=coaching_retention,
                     money_seekers=front["money_seekers"],
-                    player_retention=front["player_retention"])
+                    player_retention=front["player_retention"],
+                    decisions=leave)
     nil_economy.tag_portal(portal, offseason_player_cards)
 
     # The same actual HS seniors shown on the scouting board enter college.
@@ -4041,14 +4050,21 @@ def offseason_portal_resolve(session_id: str):
     team_regions = dynasty._estimate_team_regions()
 
     retired = set(getattr(dynasty, "retired_programs", []) or [])
-    from engine import nil_economy
+    from engine import nil_economy, motivation
+    from engine.transfer_portal import later_portal_rounds
     pricer = nil_economy.portal_pricer(dynasty, dynasty.current_year)
-    for team_name in dynasty.team_histories:
-        if team_name == human_team or team_name in retired:
-            continue
+    # What every school looks like to a portal player: where it is, its
+    # scheme, its depth chart (engine/motivation.py).
+    year = dynasty.current_year
+    world = motivation.portal_world(dynasty, offseason.get("player_cards") or {}, year,
+                                    dynasty.seasons.get(year - 1))
+    ai_teams = [t for t in dynasty.team_histories if t != human_team and t not in retired]
+    portal_budgets = {}
+    for team_name in ai_teams:
         prestige = dynasty.team_prestige.get(team_name, 50)
         nil_prog = dynasty._nil_programs.get(team_name)
         portal_budget = nil_prog.portal_pool if nil_prog else 150_000
+        portal_budgets[team_name] = portal_budget
         auto_portal_offers(
             portal=portal,
             team_name=team_name,
@@ -4057,12 +4073,16 @@ def offseason_portal_resolve(session_id: str):
             nil_budget=portal_budget,
             max_targets=4,
             rng=rng,
+            coaching_staff=(dynasty._coaching_staffs or {}).get(team_name),
             pricer=pricer,
+            world=world,
         )
 
     # GMs with money left go after players who left their school for money.
     nil_economy.gm_money_offers(dynasty, portal, offseason.get("player_cards") or {},
                                 dynasty.current_year, skip={human_team} | retired)
+    # Boosters at the smaller programs go after one franchise player each.
+    nil_economy.franchise_portal_offers(dynasty, portal, year, world, human=human_team)
 
     # Discard stale offers from programs frozen since the board was created.
     for entry in portal.entries:
@@ -4072,8 +4092,16 @@ def offseason_portal_resolve(session_id: str):
         team_prestige=dynasty.team_prestige,
         team_regions=team_regions,
         rng=rng,
+        world=world,
     )
-    nil_economy.record_portal(dynasty, portal, dynasty.current_year)
+    # Programs that missed offer again to the players still looking.
+    later_portal_rounds(portal, ai_teams, world, dynasty.team_prestige, team_regions, year,
+                        pricer=pricer, staffs=dynasty._coaching_staffs, budgets=portal_budgets)
+    portal_result = {}
+    for e in portal.entries:
+        if e.committed_to and e.committed_to != e.origin_team:
+            portal_result.setdefault(e.committed_to, []).append(e)
+    nil_economy.record_portal(dynasty, portal, dynasty.current_year, world=world)
 
     offseason["phase"] = "recruiting"
 
@@ -4265,13 +4293,20 @@ def offseason_recruiting_resolve(session_id: str):
     recruit_board.scholarships_available = max(0, COLLEGE_ROSTER_TARGET-len(player_cards.get(human_team, [])))
     team_rosters: Dict[str, list] = {}
     for tn, cards in player_cards.items():
-        team_rosters[tn] = [{"position": getattr(c, "position", "")} for c in cards]
+        team_rosters[tn] = [{"position": getattr(c, "position", ""), "overall": c.overall,
+                             "year": getattr(c, "year", "")} for c in cards]
 
     previous_season = dynasty.seasons.get(year - 1)
     from engine.coach_school_continuity import planned_schools
     team_style_configs = {**(getattr(previous_season, "style_configs", {}) or {}),
                           **planned_schools(dynasty, year)}
     retired = set(getattr(dynasty, "retired_programs", []) or [])
+    # What every school looks like to a recruit: distance from home, scheme
+    # fit and the depth chart she would join (engine/motivation.py).
+    from engine import motivation
+    world = motivation.World.build(
+        dynasty, {t: r for t, r in team_rosters.items() if t not in retired}, year,
+        previous_season, style_configs=team_style_configs)
     for team_name in player_cards:
         if team_name == human_team or team_name in retired:
             continue
@@ -4294,6 +4329,7 @@ def offseason_recruiting_resolve(session_id: str):
             current_roster=team_rosters.get(team_name),
             coaching_staff=(dynasty._coaching_staffs or {}).get(team_name),
             style_config=team_style_configs.get(team_name),
+            world=world,
         )
         boards[team_name] = board
         all_nil[team_name] = nil
@@ -4311,6 +4347,9 @@ def offseason_recruiting_resolve(session_id: str):
         if human_nil_prog:
             human_nil_prog.recruiting_pool += int(recruit_nil_boost * 0.3)
 
+    # Boosters at the smaller programs raise one offer each for a franchise player.
+    nil_economy.franchise_recruit_offers(dynasty, boards, all_nil, recruit_pool, year, world)
+
     # Phased signing so the Signing Day Tracker has early/regular/post-bowl data.
     phased = simulate_phased_signing(
         pool=recruit_pool,
@@ -4320,6 +4359,7 @@ def offseason_recruiting_resolve(session_id: str):
         nil_offers=all_nil,
         rng=rng,
         team_rosters=team_rosters if team_rosters else None,
+        world=world,
     )
     signed = phased["signed_by_team"]
     nil_economy.record_signings(dynasty, signed, all_nil, year)

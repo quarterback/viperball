@@ -134,7 +134,7 @@
     <h2 id="ev-h">Front office moves</h2>
     <ul class="vb-stack" style="gap:6px;padding-left:20px;margin:0">
       {% for y, e in events %}
-      <li class="vb-body">{{ y }}: {% if e.kind == 'fired' %}{{ e.team }} fired general manager {{ e.gm }} ({{ e.why }}).{% elif e.kind == 'hired' %}{{ e.team }} hired general manager {{ e.gm }}.{% elif e.kind == 'retired' %}{{ e.team }} general manager {{ e.gm }} retired.{% elif e.kind == 'sc' %}{{ e.team }} replaced strength coach {{ e.out }} with {{ e.into }} ({{ e.why }}).{% endif %}</li>
+      <li class="vb-body">{{ y }}: {% if e.kind == 'fired' %}{{ e.team }} fired general manager {{ e.gm }} ({{ e.why }}).{% elif e.kind == 'moved' %}{{ e.gm }} moved up from {{ e.old }} to be general manager at {{ e.team }}.{% elif e.kind == 'hired' %}{{ e.team }} hired general manager {{ e.gm }}{% if e.how and 'away' in e.how %} ({{ e.how }}){% endif %}.{% elif e.kind == 'retired' %}{{ e.team }} general manager {{ e.gm }} retired.{% elif e.kind == 'sc' %}{{ e.team }} replaced strength coach {{ e.out }} with {{ e.into }} ({{ e.why }}).{% endif %}</li>
       {% endfor %}
     </ul>
   </section>

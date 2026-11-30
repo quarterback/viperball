@@ -1686,11 +1686,17 @@ class Dynasty:
                 coaching_retention[tn] += retention
 
         portal = TransferPortal(year=year)
+        # One decision to leave, with its reasons (engine/motivation.py).
+        from engine import motivation
+        world, leave = motivation.offseason_decisions(
+            self, player_cards, year, season,
+            team_records=team_records, retention=coaching_retention)
         populate_portal(portal, player_cards, team_records, rng=rng,
                        coaching_retention=coaching_retention,
                        team_prestige=self.team_prestige,
                        money_seekers=front["money_seekers"],
-                       player_retention=front["player_retention"])
+                       player_retention=front["player_retention"],
+                       decisions=leave)
         nil_economy.tag_portal(portal, player_cards)
         pricer = nil_economy.portal_pricer(self, year)
 
@@ -1742,10 +1748,13 @@ class Dynasty:
                 style_config=self.coaching_history.get(year, {}).get("planned_schools", {}).get(team_name, season.style_configs.get(team_name, {})),
                 current_roster=roster,
                 pricer=pricer,
+                world=world,
             )
 
         # GMs with money left go after players who left their school for money.
         nil_economy.gm_money_offers(self, portal, player_cards, year, skip={human_team})
+        # Boosters at the smaller programs go after one franchise player each.
+        nil_economy.franchise_portal_offers(self, portal, year, world, human=human_team)
 
         # Human portal picks (instant commit)
         if human_portal_picks:
@@ -1760,8 +1769,21 @@ class Dynasty:
             team_prestige=self.team_prestige,
             team_regions=team_regions,
             rng=rng,
+            world=world,
         )
-        nil_economy.record_portal(self, portal, year)
+        # Programs that missed offer again to the players still looking.
+        from engine.transfer_portal import later_portal_rounds
+        _planned = self.coaching_history.get(year, {}).get("planned_schools", {})
+        later_portal_rounds(
+            portal, [t for t in self.team_histories if t != human_team and t in player_cards],
+            world, self.team_prestige, team_regions, year, pricer=pricer,
+            staffs=self._coaching_staffs, styles={**season.style_configs, **_planned},
+            budgets={t: p.portal_pool for t, p in self._nil_programs.items()})
+        portal_result = {}
+        for _e in portal.entries:
+            if _e.committed_to and _e.committed_to != _e.origin_team:
+                portal_result.setdefault(_e.committed_to, []).append(_e)
+        nil_economy.record_portal(self, portal, year, world=world)
         self.portal_history[prev_year] = {
             "transfers": portal.get_class_summary(),
             "total_entries": len(portal.entries),
@@ -1822,9 +1844,16 @@ class Dynasty:
                 _team_infra[tn] = self._team_infrastructure[tn]
             # Roster: use player_cards if available
             if player_cards and tn in player_cards:
+                _moved_out = {id(e.player_card) for e in portal.entries
+                              if e.origin_team == tn and e.committed_to and e.committed_to != tn}
                 _team_rosters_for_recruit[tn] = [
-                    {"position": getattr(c, "position", ""), "year": getattr(c, "year", "")}
-                    for c in player_cards[tn] if getattr(c, "year", "") != "Graduate"
+                    {"position": getattr(c, "position", ""), "year": getattr(c, "year", ""),
+                     "overall": c.overall}
+                    for c in player_cards[tn]
+                    if getattr(c, "year", "") != "Graduate" and id(c) not in _moved_out
+                ] + [
+                    {"position": e.position, "year": e.player_card.year, "overall": e.overall}
+                    for e in portal_result.get(tn, [])
                 ]
 
         # Compute portal losses/gains per team for walk-on assignment
@@ -1844,6 +1873,10 @@ class Dynasty:
                                               list(season.teams), pool_size)
         result["hs_league"] = league_summary(self._hs_league)
 
+        _recruit_world = motivation.World.build(
+            self, _team_rosters_for_recruit, year, season,
+            style_configs={**season.style_configs,
+                           **self.coaching_history.get(year, {}).get("planned_schools", {})})
         recruit_result = run_full_recruiting_cycle(
             year=year,
             team_names=list(self.team_histories.keys()),
@@ -1866,7 +1899,12 @@ class Dynasty:
             team_coaching_staffs=self._coaching_staffs,
             team_style_configs={**season.style_configs, **self.coaching_history.get(year, {}).get("planned_schools", {})},
             team_position_staffs=self._coaching_staffs,
+            world=_recruit_world,
+            before_signing=lambda boards, all_nil, pool: nil_economy.franchise_recruit_offers(
+                self, boards, all_nil, pool, year, _recruit_world),
         )
+        nil_economy.record_signings(self, recruit_result["signed"],
+                                    {t: {} for t in recruit_result["signed"]}, year)
 
         # Store signed recruits for roster maintenance in advance_season()
         self._pending_signed_recruits = recruit_result["signed"]
@@ -1912,11 +1950,17 @@ class Dynasty:
             "Skyline Conference": "west_coast",
             "Pacific Rim": "west_coast",
         }
+        # A program's own state decides first; the conference names above
+        # are from an older league and match almost nothing now, which left
+        # every program in the midwest.
+        from engine.transfer_portal import _REGION_FROM_STATE
+        from engine.nil_economy import home_state
         result = {}
         for conf_name, conf in self.conferences.items():
             region = conf_region_map.get(conf_name, "midwest")
             for team in conf.teams:
-                result[team] = region
+                by_state = _REGION_FROM_STATE.get(home_state(team, self))
+                result[team] = by_state[0] if by_state else region
         return result
 
     def get_recruiting_history(self, year: int) -> Optional[dict]:

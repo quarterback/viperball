@@ -586,6 +586,9 @@ class PlayerCard:
     loyalty: float = 0.5             # 0.0 = will transfer at any excuse, 1.0 = ride-or-die
     original_stars: int = 0          # star rating at recruitment (for bust/gem detection)
     work_rate: int = 0               # 0 = derive from stamina (older saves)
+    # What she cares about besides money (engine/motivation.py). Empty on
+    # older players: derived from her id the same way every time.
+    motivation: Dict = field(default_factory=dict)
 
     # ── Line play ratings (engine/front_ratings.py; 0 = derive) ──
     pass_rush_technique: int = 0
@@ -721,6 +724,7 @@ class PlayerCard:
             "transfer_count": self.transfer_count,
             "loyalty": self.loyalty,
             "original_stars": self.original_stars,
+            "motivation": dict(getattr(self, "motivation", None) or {}),
             "career_totals": {
                 "games": self.career_games,
                 "yards": self.career_yards,
@@ -792,6 +796,7 @@ class PlayerCard:
             transfer_count=d.get("transfer_count", 0),
             loyalty=d.get("loyalty", 0.5),
             original_stars=d.get("original_stars", 0),
+            motivation=dict(d.get("motivation") or {}),
         )
 
     def summary_line(self) -> str:
@@ -857,6 +862,7 @@ def player_to_card(player, team_name: str = "") -> PlayerCard:
         transfer_count=getattr(player, "transfer_count", 0),
         loyalty=getattr(player, "loyalty", 0.5),
         original_stars=getattr(player, "original_stars", 0),
+        motivation=dict(getattr(player, "motivation", None) or {}),
         career_seasons=[SeasonStats.from_dict(x) if isinstance(x, dict) else x
                         for x in getattr(player, "career_seasons", [])],
         career_awards=list(getattr(player, "career_awards", [])),
@@ -903,6 +909,7 @@ def card_to_player(card: PlayerCard) -> "Player":
     for key in ("field_intelligence", "coachability", "gpa", "sat_score", "academic_risk",
                 "transfer_count", "loyalty", "original_stars"):
         setattr(player, key, getattr(card, key))
+    player.motivation = dict(getattr(card, "motivation", None) or {})
     player.career_seasons = [s.to_dict() for s in card.career_seasons]
     player.career_awards = list(card.career_awards)
     return player

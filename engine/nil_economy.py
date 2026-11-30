@@ -72,6 +72,27 @@ GM_ACCEPT = 0.75        # a GM meets a demand up to 1/0.75 of what she thinks a 
 MARKET_BINS = 40
 MARKET_PCT = 0.75        # the market a player sees: this percentile of pay
 
+# The franchise player. A program at or under this place in the league's
+# prestige order (0 lowest, 1 highest) may add one each offseason: a booster
+# pays the gap between what the general manager can pay and what one player
+# costs, to keep her or to land her from the portal or the recruiting class.
+# The booster's money is not budget: it is tracked on its own, never counts
+# against the budget and never carries over. Programs above the line never
+# get one. Checked again every offseason from current prestige.
+FRANCHISE_CUTOFF = 2.0 / 3.0
+FRANCHISE_MIN_Q = 0.80       # keep or transfer: better than this share of the league at her position
+FRANCHISE_MIN_STARS = 4      # recruit: at least this many stars
+FRANCHISE_MIN_FIT = 45.0     # she must fit the scheme (engine/motivation.py, 50 is neutral)
+FRANCHISE_OVER = 1.10        # the booster's offer beats the best other offer by this much
+FRANCHISE_CROWD = 2          # most boosters chasing one player
+FRANCHISE_REACH = 4.0        # a booster only bids on a player this close to choosing the program
+
+# Moving up. A general manager with a good name at a smaller program can be
+# hired away by a bigger one that has an opening.
+GM_MOVE_UP_REP = 58.0        # reputation a working GM needs to be noticed
+GM_MOVE_UP_SEASONS = 2       # seasons at her program before she is noticed
+GM_MOVE_UP_GAP = 0.15        # how much higher in the prestige order the new program must be
+
 
 def fmt(amount, short: bool = False) -> str:
     """₳1,234,567, or ₳1.2M and ₳450K when short."""
@@ -102,14 +123,16 @@ def state(dynasty) -> dict:
     if not isinstance(st, dict) or not st:
         st = {"v": 1, "gms": {}, "scs": {}, "gm_pool": [], "identity": {},
               "books": {}, "pending": {}, "open": {}, "money_moves": {},
-              "kept": {}, "events": {}, "user_fired": {}}
+              "kept": {}, "events": {}, "user_fired": {},
+              "franchise": {}, "franchise_deals": {}, "portal_log": {}}
         try:
             dynasty.nil_state = st
         except Exception:
             pass
     for k, v in (("gms", {}), ("scs", {}), ("gm_pool", []), ("identity", {}), ("books", {}),
                  ("pending", {}), ("open", {}), ("money_moves", {}), ("kept", {}),
-                 ("events", {}), ("user_fired", {})):
+                 ("events", {}), ("user_fired", {}), ("franchise", {}),
+                 ("franchise_deals", {}), ("portal_log", {})):
         st.setdefault(k, v)
     return st
 
@@ -325,8 +348,11 @@ def _round_pay(a: float) -> int:
 
 
 def build_sheet(team: str, players: list, q_of: Dict[int, float], budget: int, gm: dict,
-                year: int, commitments: Dict[str, dict], seed: str) -> dict:
-    """The GM's pay sheet for one season."""
+                year: int, commitments: Dict[str, dict], seed: str,
+                franchise: Optional[Dict[str, dict]] = None) -> dict:
+    """The GM's pay sheet for one season. `franchise` holds the program's
+    booster deals (pay key -> {"booster", "since"}): a booster's money sits
+    beside the pay and is not part of the budget or what was spent."""
     rng = fo.srng("sheet", seed, team, year)
     bu = fo.unit(gm.get("budgeting", 50))
     rate = _clamp(SPEND_PLAN + rng.gauss(0.0, 0.015 + 0.07 * (1 - bu)), 0.80, 1.12)
@@ -353,9 +379,14 @@ def build_sheet(team: str, players: list, q_of: Dict[int, float], budget: int, g
         row.update({"name": _pname(p), "pos": getattr(p, "position", ""),
                     "ovr": int(getattr(p, "overall", 0)), "year": getattr(p, "year", ""),
                     "q": round(q_of.get(id(p), 0.5), 3)})
+    for key, deal in (franchise or {}).items():
+        if key in pay and deal.get("booster", 0) > 0:
+            pay[key].update({"franchise": True, "booster": _round_pay(deal["booster"]),
+                             "since": deal.get("since")})
     spent = sum(r["amount"] for r in pay.values())
     return {"budget": int(budget), "spent": int(spent), "pay": pay, "gm": gm.get("id"),
-            "rate": round(rate, 4)}
+            "rate": round(rate, 4),
+            "booster": int(sum(r.get("booster", 0) for r in pay.values()))}
 
 
 # --- making sure every program is staffed and paid ---------------------------------
@@ -408,7 +439,14 @@ def ensure(dynasty, rosters: Dict[str, list], year: Optional[int] = None, season
             budget, market = plan["budget"], plan["market"]
         else:
             budget, market = next_budget(dynasty, team, year, season)
-        b = build_sheet(team, rosters[team], q_of, budget, gm, year, pending.get(team, {}), seed)
+        # Booster deals last while the player stays; one for a player who
+        # has left or graduated ends here.
+        deals = st["franchise_deals"].get(team) or {}
+        here = {pkey(p) for p in rosters[team]}
+        for key in [k for k in deals if k not in here]:
+            del deals[key]
+        b = build_sheet(team, rosters[team], q_of, budget, gm, year, pending.get(team, {}), seed,
+                        franchise=deals)
         b.update({"market": market, "prestige": prestige.get(team, 50),
                   "sc": st["scs"][team]["id"], "hc": _hc_id(dynasty, team),
                   "gm_name": fo.gm_name(gm)})
@@ -573,8 +611,13 @@ def _book_seasons(dynasty, prev_year: int) -> None:
             fo.record_sc_season(sc, prev_year)
 
 
-def _fill_vacancies(dynasty, vacancies: List[str], year: int) -> List[dict]:
-    """The GM market: stable matching between open seats and free GMs."""
+def _fill_vacancies(dynasty, vacancies: List[str], year: int, move_up: bool = False) -> List[dict]:
+    """The GM market: stable matching between open seats and free GMs.
+
+    With `move_up`, general managers who have done well at a smaller
+    program are candidates too, for openings at programs well above their
+    own. One who is hired away leaves an opening behind her, filled from
+    the free market in a second pass."""
     from .coaching_portal import _gale_shapley
     st = state(dynasty)
     seed = _seed(dynasty)
@@ -583,13 +626,28 @@ def _fill_vacancies(dynasty, vacancies: List[str], year: int) -> List[dict]:
     st["gen"] = gen = st.get("gen", 0) + 1
     for i in range(max(6, len(vacancies) + 4)):
         pool.append(fo.new_gm(f"{seed}:pool:{year}:{gen}:{i}", 30 + (i * 37) % 60, year))
+    working: Dict[str, str] = {}     # GM id -> the program she works for now
+    place: Dict[str, float] = {}
+    if move_up:
+        human = _human(dynasty)
+        for team, g in sorted(st["gms"].items()):
+            if team in vacancies or team == human or g.get("age", 45) >= 62:
+                continue
+            if (g.get("reputation", 50) >= GM_MOVE_UP_REP
+                    and year - g.get("since", year) >= GM_MOVE_UP_SEASONS):
+                working[g["id"]] = team
+                place[team] = prestige_rank(dynasty, team)
+                pool.append(g)
     by_id = {g["id"]: g for g in pool}
     rng = fo.srng("market", seed, year)
     team_prefs = {}
     gm_prefs: Dict[str, dict] = {g["id"]: {} for g in pool}
     for team in sorted(vacancies):
         p = prestige.get(team, 50)
-        ranked = sorted(pool, key=lambda g: -fo.gm_team_score(g, p, rng))
+        here = prestige_rank(dynasty, team) if working else 0.0
+        ranked = sorted((g for g in pool if g["id"] not in working
+                         or here - place[working[g["id"]]] >= GM_MOVE_UP_GAP),
+                        key=lambda g: -fo.gm_team_score(g, p, rng))
         team_prefs[(team, "gm")] = [g["id"] for g in ranked[:10]]
         budget = (book(dynasty, year - 1).get(team) or {}).get("budget", 1_000_000)
         for g in ranked[:10]:
@@ -598,12 +656,21 @@ def _fill_vacancies(dynasty, vacancies: List[str], year: int) -> List[dict]:
             gm_prefs[g["id"]][(team, "gm")] = fo.gm_job_score(g, p, budget, rng)
     matches = _gale_shapley(team_prefs, gm_prefs)
     hires = []
+    opened = []
     for team in sorted(vacancies):
         gid = matches.get((team, "gm"))
         if gid:
             gm = by_id[gid]
             pool = [g for g in pool if g["id"] != gid]
             how = "hired from the market"
+            if gid in working:
+                # She moves up, and her old program needs a general manager.
+                old = working[gid]
+                fo.close_stint(gm, year, "moved up")
+                del st["gms"][old]
+                opened.append(old)
+                how = f"hired away from {old}"
+                _event(st, year, kind="moved", team=team, gm=fo.gm_name(gm), id=gm["id"], old=old)
         else:
             gm = fo.new_gm(f"{seed}:{team}:{year}:{gen}:fill", prestige.get(team, 50), year)
             how = "hired"
@@ -612,8 +679,11 @@ def _fill_vacancies(dynasty, vacancies: List[str], year: int) -> List[dict]:
         hires.append({"team": team, "gm": fo.gm_name(gm), "id": gm["id"], "overall": fo.gm_overall(gm)})
         _event(st, year, kind="hired", team=team, gm=fo.gm_name(gm), id=gm["id"], how=how)
     # Keep a modest market: the best by reputation, newest generated last.
+    pool = [g for g in pool if g["id"] not in working]
     pool.sort(key=lambda g: (-g.get("reputation", 50), g["id"]))
     st["gm_pool"] = pool[:40]
+    if opened:
+        hires += _fill_vacancies(dynasty, opened, year)
     return hires
 
 
@@ -706,7 +776,7 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
                    by="head coach")
             vacancies.append(team)
     if vacancies:
-        _fill_vacancies(dynasty, vacancies, year)
+        _fill_vacancies(dynasty, vacancies, year, move_up=True)
     _sc_turnover(dynasty, teams, year)
     _staff_up(dynasty, teams, year)
 
@@ -733,6 +803,9 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
     retention: Dict[int, float] = {}
     kept_log, asked = [], 0
     pending = st["pending"].setdefault(str(year), {})
+    fr_ok = franchise_programs(dynasty, teams, season)
+    fr_used: Dict[str, str] = {}
+    st["franchise"][str(year)] = []
     for team in sorted(teams):
         gm = st["gms"][team]
         sheet = (prev_book.get(team) or {}).get("pay") or {}
@@ -741,7 +814,9 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
         for c in live[team]:
             if getattr(c, "transfer_count", 0) >= 1:
                 continue
-            pay = (sheet.get(pkey(c)) or {}).get("amount", 0)
+            row = sheet.get(pkey(c)) or {}
+            # A franchise player counts what the booster pays her too.
+            pay = row.get("amount", 0) + row.get("booster", 0)
             q = q_of.get(id(c), 0.5)
             r = fo.srng("whisper", seed, team, pkey(c), year)
             ask = market_value(curve, standing(c, q, prev)) * r.uniform(*GREED)
@@ -766,6 +841,24 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
                 programs[team].make_deal("retention", c.player_id, c.full_name, raise_, year)
                 kept_log.append({"team": team, "player": c.full_name, "pos": c.position,
                                  "ovr": c.overall, "was": pay, "now": ask})
+            elif (team in fr_ok and team not in fr_used and wanted and raise_ > left
+                  and q >= FRANCHISE_MIN_Q):
+                # The general manager cannot find the money. A booster steps
+                # in and pays the gap: she is this year's franchise player.
+                # The GM goes on paying what she makes now, the booster pays
+                # the whole raise, and the money held to keep players stays
+                # for the others.
+                gm_part = 0.0
+                booster = raise_
+                retention[id(c)] = KEPT_RETENTION
+                pending.setdefault(team, {})[pkey(c)] = {"amount": pay, "kind": "kept"}
+                kept_log.append({"team": team, "player": c.full_name, "pos": c.position,
+                                 "ovr": c.overall, "was": pay, "now": ask, "franchise": True,
+                                 "booster": int(booster)})
+                fr_used[team] = "kept"
+                _franchise_add(st, year, team, pkey(c), how="kept", player=c.full_name,
+                               pos=c.position, ovr=int(c.overall), q=round(q, 3),
+                               price=int(ask), gm=int(pay + gm_part), booster=int(booster))
             else:
                 seekers[id(c)] = {"asking": ask, "pay": pay,
                                   "why": "not wanted" if not wanted else
@@ -774,7 +867,9 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
     st["open"][str(year)] = {"plans": plans, "curve": [round(x, 1) for x in curve],
                              "portal_left": {t: plans[t]["pools"]["portal"] * stretch(st["gms"][t])
                                              for t in teams},
-                             "asked": asked, "kept": len(kept_log), "left": len(seekers)}
+                             "asked": asked, "kept": len(kept_log), "left": len(seekers),
+                             "franchise_ok": sorted(fr_ok), "franchise_used": fr_used,
+                             "franchise_bids": {}}
     dynasty._nil_programs = programs
     return {"programs": programs, "money_seekers": seekers, "player_retention": retention,
             "kept": kept_log, "asked": asked}
@@ -888,10 +983,31 @@ def tag_portal(portal, cards: Dict[str, list]) -> None:
         e.quality = q_of.get(id(e.player_card), 0.5)
 
 
-def record_portal(dynasty, portal, year: int) -> None:
-    """Book transfers as commitments on their new program's next pay sheet
-    and log every player who went into the portal for money."""
+def record_portal(dynasty, portal, year: int, world=None) -> None:
+    """Book transfers as commitments on their new program's next pay sheet,
+    log every player who went into the portal for money, and log why every
+    portal player left and where she landed."""
     st = state(dynasty)
+    log = []
+    for e in getattr(portal, "entries", []):
+        dst = e.committed_to if e.committed_to != e.origin_team else None
+        row = {"player": e.player_name, "pid": getattr(e.player_card, "player_id", ""),
+               "pos": e.position, "ovr": e.overall, "year": getattr(e.player_card, "year", ""),
+               "from": e.origin_team, "to": dst, "reason": e.reason,
+               "why": getattr(e, "reason_text", e.reason),
+               "also": list(getattr(e, "also", []) or [])}
+        if world is not None and dst:
+            # She has already been added to her new depth chart.
+            row["starts"] = bool(world.starts(e.overall, e.position, dst))
+            d_old, d_new = world.miles(e.player_card, e.origin_team), world.miles(e.player_card, dst)
+            if d_old is not None and d_new is not None:
+                row["miles_was"], row["miles_now"] = int(round(d_old)), int(round(d_new))
+        log.append(row)
+    log.sort(key=lambda r: -r["ovr"])
+    st.setdefault("portal_log", {})[str(year)] = log
+    for y in list(st["portal_log"]):
+        if int(y) < year - 3:
+            del st["portal_log"][y]
     pending = st["pending"].setdefault(str(year), {})
     moves = []
     for e in getattr(portal, "entries", []):
@@ -899,6 +1015,14 @@ def record_portal(dynasty, portal, year: int) -> None:
         if dst and dst != e.origin_team:
             offer = (e.nil_offers or {}).get(dst, 0.0)
             gm = st["gms"].get(dst) or {}
+            bid = getattr(e, "franchise_bids", {}).get(dst)
+            if bid:
+                # A booster paid the gap: only the GM's part is pay.
+                offer = bid["gm"]
+                _franchise_use(st, year, dst, pkey(e.player_card), how="transfer",
+                               player=e.player_name, pos=e.position, ovr=int(e.overall),
+                               q=round(getattr(e, "quality", 0.5) or 0.5, 3), price=int(bid["price"]),
+                               gm=int(bid["gm"]), booster=int(bid["booster"]), origin=e.origin_team)
             if offer > 0:
                 pending.setdefault(dst, {})[pkey(e.player_card)] = {
                     "amount": offer * close_factor(gm), "kind": "transfer"}
@@ -916,13 +1040,200 @@ def record_signings(dynasty, signed: Dict[str, list], nil_offers: Dict[str, Dict
                     year: int) -> None:
     st = state(dynasty)
     pending = st["pending"].setdefault(str(year), {})
+    bids = (st["open"].get(str(year)) or {}).get("franchise_bids") or {}
     for team, recruits in (signed or {}).items():
         gm = st["gms"].get(team) or {}
+        bid = bids.get(team) or {}
         for r in recruits:
             amt = (nil_offers.get(team) or {}).get(getattr(r, "recruit_id", ""), 0.0)
+            key = f"{r.recruit_id}|{r.first_name} {r.last_name}"
+            if bid.get("recruit") == r.recruit_id:
+                # A booster paid the gap: only the GM's part is pay.
+                amt = bid["gm"]
+                _franchise_use(st, year, team, key, how="recruit", player=f"{r.first_name} {r.last_name}",
+                               pos=r.position, ovr=int(r.true_overall), stars=int(r.stars),
+                               price=int(bid["price"]), gm=int(bid["gm"]), booster=int(bid["booster"]))
             if amt > 0:
-                key = f"{r.recruit_id}|{r.first_name} {r.last_name}"
                 pending.setdefault(team, {})[key] = {"amount": amt * close_factor(gm), "kind": "recruit"}
+
+
+# --- the franchise player ---------------------------------------------------------
+
+def franchise_programs(dynasty, teams: Iterable[str], season=None) -> set:
+    """Programs that may add a franchise player this offseason: those at or
+    under FRANCHISE_CUTOFF in the league's prestige order right now."""
+    if FRANCHISE_CUTOFF <= 0:
+        return set()
+    return {t for t in teams if prestige_rank(dynasty, t, season) <= FRANCHISE_CUTOFF}
+
+
+def _franchise_add(st: dict, year: int, team: str, key: str, **row) -> None:
+    row.update({"team": team, "key": key, "year": year})
+    st["franchise"].setdefault(str(year), []).append(row)
+    st["franchise_deals"].setdefault(team, {})[key] = {
+        "booster": row.get("booster", 0), "since": year, "how": row.get("how"),
+        "player": row.get("player"), "pos": row.get("pos")}
+
+
+def _franchise_use(st: dict, year: int, team: str, key: str, **row) -> None:
+    """A booster's offer landed its player: the program's one for this year."""
+    ctx = st["open"].get(str(year)) or {}
+    used = ctx.setdefault("franchise_used", {})
+    if team in used:
+        return
+    used[team] = row.get("how")
+    _franchise_add(st, year, team, key, **row)
+
+
+def _franchise_open(st: dict, year: int) -> List[str]:
+    """Programs that still have this offseason's franchise player to use."""
+    ctx = st["open"].get(str(year)) or {}
+    used = ctx.get("franchise_used") or {}
+    return [t for t in ctx.get("franchise_ok") or [] if t not in used]
+
+
+def franchise_portal_offers(dynasty, portal, year: int, world, human: str = "") -> int:
+    """Boosters at the smaller programs go after one portal player each.
+
+    Run after the first round of offers and before the players choose. A
+    program picks the best player in the portal who would be the best it
+    has at her position, who fits its scheme, and whose price (what she is
+    asking, or a little over the best offer she holds) is more than its
+    general manager can pay. The GM pays what the portal money allows and
+    the booster pays the rest. The user's program only does this for a
+    player the head coach already offered. Returns offers made."""
+    st = state(dynasty)
+    ctx = st["open"].get(str(year)) or {}
+    curve = ctx.get("curve") or []
+    left = ctx.setdefault("portal_left", {})
+    teams = _franchise_open(st, year)
+    if not teams or not curve or world is None:
+        return 0
+    from .motivation import portal_score, recruit_core
+    order = sorted(teams)
+    fo.srng("franchise-portal", _seed(dynasty), year).shuffle(order)
+    chased: Dict[int, int] = {}
+    made = 0
+    for team in order:
+        best = None
+        tops = {}
+        for pos, rows in world.depth.get(team, {}).items():
+            tops[pos] = max((o for o, _ in rows), default=0.0)
+        for e in portal.get_available():
+            if e.origin_team == team or chased.get(id(e), 0) >= FRANCHISE_CROWD:
+                continue
+            if team == human and team not in e.offers:
+                continue
+            q = getattr(e, "quality", 0.5) or 0.5
+            if q < FRANCHISE_MIN_Q or e.overall <= tops.get(e.position, 0.0):
+                continue
+            if world.scheme(e.player_card, team) < FRANCHISE_MIN_FIT:
+                continue
+            others = [a for t, a in (e.nil_offers or {}).items() if t != team]
+            price = max(e.asking or 0.0, FRANCHISE_OVER * max(others, default=0.0))
+            have = max(0.0, left.get(team, 0.0)) + (e.nil_offers or {}).get(team, 0.0)
+            if price <= have or price <= 0:
+                continue          # the general manager can afford her without help
+            if best is not None and (e.overall, e.player_name) <= (best[0].overall, best[0].player_name):
+                continue
+            # A booster does not bid on a player who would not come anyway.
+            top = max(max(others, default=0.0), price)
+            rivals = [portal_score(e, t, world, a, top, 0.0)
+                      for t, a in (e.nil_offers or {}).items() if t != team]
+            if rivals and portal_score(e, team, world, price, top, 0.0) < max(rivals) - FRANCHISE_REACH:
+                continue
+            best = (e, price, have)
+        if best is None:
+            continue
+        e, price, have = best
+        price = float(_round_pay(price))
+        if team not in e.offers:
+            portal.make_offer(team, e, nil_amount=price)
+        e.nil_offers[team] = price
+        left[team] = 0.0
+        if not hasattr(e, "franchise_bids") or e.franchise_bids is None:
+            e.franchise_bids = {}
+        e.franchise_bids[team] = {"price": price, "gm": float(have), "booster": price - have}
+        chased[id(e)] = chased.get(id(e), 0) + 1
+        made += 1
+    return made
+
+
+def franchise_recruit_offers(dynasty, boards: dict, nil_offers: Dict[str, Dict[str, float]],
+                             pool: list, year: int, world) -> int:
+    """Boosters at the smaller programs go after one recruit each.
+
+    Run after every program has made its offers and before signing. A
+    program that has not used this offseason's franchise player picks the
+    best recruit on its own board with FRANCHISE_MIN_STARS or more who fits
+    its scheme and whose best offer elsewhere is more than its own general
+    manager offered. The booster raises the offer to a little over that.
+    Changes `nil_offers` in place. Returns offers made."""
+    st = state(dynasty)
+    ctx = st["open"].get(str(year)) or {}
+    teams = [t for t in _franchise_open(st, year) if t in boards]
+    if not teams or world is None:
+        return 0
+    bids = ctx.setdefault("franchise_bids", {})
+    by_id = {r.recruit_id: r for r in pool}
+    top_offer: Dict[str, float] = {}
+    for team, offers in nil_offers.items():
+        for rid, amt in (offers or {}).items():
+            if amt > top_offer.get(rid, 0.0):
+                top_offer[rid] = amt
+    from .motivation import recruit_core
+    max_nil = max(top_offer.values(), default=1.0) * FRANCHISE_OVER
+    order = sorted(teams)
+    fo.srng("franchise-recruit", _seed(dynasty), year).shuffle(order)
+    chased: Dict[str, int] = {}
+    made = 0
+    for team in order:
+        mine = nil_offers.setdefault(team, {})
+        best = None
+        for rid in getattr(boards[team], "offered", []) or []:
+            r = by_id.get(rid)
+            if r is None or r.signed or r.committed_to or r.stars < FRANCHISE_MIN_STARS:
+                continue
+            if chased.get(rid, 0) >= FRANCHISE_CROWD:
+                continue
+            if world.scheme(r, team) < FRANCHISE_MIN_FIT:
+                continue
+            own = mine.get(rid, 0.0)
+            price = FRANCHISE_OVER * top_offer.get(rid, 0.0)
+            if price <= own or top_offer.get(rid, 0.0) <= own:
+                continue          # nobody is outbidding the general manager
+            rank = (r.stars, r.true_overall, rid)
+            if best is not None and rank <= best[0]:
+                continue
+            # A booster does not bid on a recruit who would not come anyway.
+            rivals = [recruit_core(r, t, world, (nil_offers.get(t) or {}).get(rid, 0.0), max_nil)
+                      for t in r.offers if t != team]
+            if rivals and recruit_core(r, team, world, price, max_nil) < max(rivals) - FRANCHISE_REACH:
+                continue
+            best = (rank, r, price, own)
+        if best is None:
+            continue
+        _, r, price, own = best
+        price = float(_round_pay(price))
+        mine[r.recruit_id] = price
+        bids[team] = {"recruit": r.recruit_id, "price": price, "gm": float(own),
+                      "booster": price - own}
+        chased[r.recruit_id] = chased.get(r.recruit_id, 0) + 1
+        made += 1
+    return made
+
+
+def franchise_rows(dynasty, year: Optional[int] = None) -> List[dict]:
+    """Franchise players added in one offseason, or every one still on a
+    booster deal when no year is given."""
+    st = state(dynasty)
+    if year is not None:
+        rows = [dict(r) for r in st["franchise"].get(str(year), [])]
+    else:
+        rows = [dict(d, team=team, key=key) for team, deals in st["franchise_deals"].items()
+                for key, d in deals.items()]
+    rows.sort(key=lambda r: (-r.get("booster", 0), r.get("team", "")))
+    return rows
 
 
 # --- the user's one lever ------------------------------------------------------------
