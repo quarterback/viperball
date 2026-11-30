@@ -282,6 +282,8 @@ class Dynasty:
 
     # Development history: year -> list of notable development event dicts
     development_history: Dict[int, List[dict]] = field(default_factory=dict)
+    # Staff development stock ledger: player_id -> entry (engine/dev_stock.py)
+    dev_stock_ledger: Dict[str, dict] = field(default_factory=dict)
 
     # Recruiting history: year -> recruiting cycle results (class rankings, signed recruits)
     recruiting_history: Dict[int, dict] = field(default_factory=dict)
@@ -983,8 +985,10 @@ class Dynasty:
 
                 team_dev_boost = 0.0
                 unit_staff = {}
+                mentor_mult = 1.0
                 if dq_team_boosts and team_name in dq_team_boosts:
                     team_dev_boost = dq_team_boosts[team_name].get("development", 0.0)
+                dq_boost = team_dev_boost
                 # Coaching: HC development attribute adds to dev_boost
                 if hasattr(self, '_coaching_staffs') and team_name in self._coaching_staffs:
                     from engine.coaching import compute_dev_boost, get_sub_archetype_effects
@@ -994,13 +998,21 @@ class Dynasty:
                     hc = self._coaching_staffs[team_name].get("head_coach")
                     if hc:
                         sub_fx = get_sub_archetype_effects(hc)
-                        team_dev_boost *= sub_fx.get("development_bonus_multiplier", 1.0)
-                from engine.coach_career import position_boost
-                from engine.position_staff import instruction
-                report = apply_team_development(cards, rng=dev_rng, dev_boost=team_dev_boost,
-                    position_boosts={p.position:position_boost(unit_staff,p.position) for p in cards},
-                    position_instructions={p.position:instruction(unit_staff,p.position,
-                        getattr(season,"style_configs",{}).get(team_name,{})) for p in cards})
+                        mentor_mult = sub_fx.get("development_bonus_multiplier", 1.0)
+                        team_dev_boost *= mentor_mult
+                from engine import dev_stock
+                if dev_stock.ENABLED:
+                    # Staff teaching from a finite stock (engine/dev_stock.py).
+                    report = dev_stock.develop_team(cards, unit_staff, season=year,
+                        ledger=self.dev_ledger(), rng=dev_rng, dq_boost=dq_boost,
+                        team=team_name, hc_multiplier=mentor_mult)
+                else:
+                    from engine.coach_career import position_boost
+                    from engine.position_staff import instruction
+                    report = apply_team_development(cards, rng=dev_rng, dev_boost=team_dev_boost,
+                        position_boosts={p.position:position_boost(unit_staff,p.position) for p in cards},
+                        position_instructions={p.position:instruction(unit_staff,p.position,
+                            getattr(season,"style_configs",{}).get(team_name,{})) for p in cards})
                 for ev in report.notable_events:
                     dev_events.append({
                         "team": team_name,
@@ -1043,6 +1055,9 @@ class Dynasty:
                             if hasattr(card, '_was_redshirted'):
                                 del card._was_redshirted
 
+            from engine.dev_stock import prune_ledger
+            prune_ledger(self.dev_ledger(), (c.player_id or c.full_name
+                                             for cs in player_cards.values() for c in cs))
             self.development_history[year] = dev_events
             if redshirt_events:
                 self.development_history[f"{year}_redshirts"] = redshirt_events
@@ -2097,6 +2112,15 @@ class Dynasty:
         """Return the injury report for a given year."""
         return self.injury_history.get(year)
 
+    def dev_ledger(self) -> Dict[str, dict]:
+        """Staff development ledger by player id (engine/dev_stock.py).
+
+        Older saves have none; it starts empty and fills next offseason."""
+        ledger = getattr(self, "dev_stock_ledger", None)
+        if ledger is None:
+            ledger = self.dev_stock_ledger = {}
+        return ledger
+
     def get_development_events(self, year: int) -> List[dict]:
         """Return notable development events for a given offseason year."""
         return self.development_history.get(year, [])
@@ -2384,6 +2408,7 @@ class Dynasty:
             "team_installations": dict(getattr(self, "_team_installations", {}) or {}),
             "playbook_assignments": self.playbook_assignments,
             "pending_computer_books": self.pending_computer_books,
+            "dev_stock_ledger": self.dev_ledger(),
         }
 
         if self._hs_league is not None:
@@ -2440,6 +2465,7 @@ class Dynasty:
         from engine.team_installation import ensure_installation
         dynasty.playbook_assignments = data.get("playbook_assignments") or {}
         dynasty.pending_computer_books = data.get("pending_computer_books") or []
+        dynasty.dev_stock_ledger = data.get("dev_stock_ledger") or {}
         dynasty._team_installations = {
             name: ensure_installation(rec, name)
             for name, rec in (data.get("team_installations") or {}).items() if rec
