@@ -96,7 +96,7 @@
       <tr class="vb-hover">
         <th scope="row">{% if has_season %}<a class="vb-name" href="/stats/college/{{ session_id }}/player/{{ r.team }}/{{ r.player }}">{{ r.player }}</a>{% else %}<span class="vb-name">{{ r.player }}</span>{% endif %}</th>
         <td><a href="/stats/nil/{{ session_id }}/team/{{ r.team|urlencode }}">{{ r.team }}</a></td><td>{{ r.pos }}</td><td>{{ r.since }}</td>
-        <td>{{ {'kept': 'Kept from leaving', 'transfer': 'Signed from the portal', 'recruit': 'Signed as a recruit'}.get(r.how, r.how) }}</td>
+        <td>{{ {'kept': 'Kept from leaving', 'star kept': 'Star kept by a booster', 'transfer': 'Signed from the portal', 'recruit': 'Signed as a recruit'}.get(r.how, r.how) }}</td>
         <td class="num" data-sort="{{ r.booster }}">{{ r.booster|bucks }}</td>
       </tr>
       {% endfor %}

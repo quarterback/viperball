@@ -1780,6 +1780,9 @@ class Dynasty:
             world, self.team_prestige, team_regions, year, pricer=pricer,
             staffs=self._coaching_staffs, styles={**season.style_configs, **_planned},
             budgets={t: p.portal_pool for t, p in self._nil_programs.items()})
+        # Players nobody offered: back to school, or to a program where she is first choice.
+        from engine.transfer_portal import place_unoffered
+        place_unoffered(portal, [t for t in self.team_histories if t in player_cards], world, skip={human_team})
         portal_result = {}
         for _e in portal.entries:
             if _e.committed_to and _e.committed_to != _e.origin_team:

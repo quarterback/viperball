@@ -83,6 +83,9 @@ MARKET_PCT = 0.75        # the market a player sees: this percentile of pay
 # would slip under the line: a program must also be at or under the same
 # place in the league's order of budgets.
 FRANCHISE_CUTOFF = 2.0 / 3.0
+#: Programs above the line get no franchise player, but once a season a booster
+#: pays the raise that keeps one of their stars who asked for more.
+STAR_KEEP = True
 FRANCHISE_MIN_Q = 0.80       # keep or transfer: better than this share of the league at her position
 FRANCHISE_MIN_STARS = 4      # recruit: at least this many stars
 FRANCHISE_MIN_FIT = 45.0     # she must fit the scheme (engine/motivation.py, 50 is neutral)
@@ -839,7 +842,23 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
             raise_ = ask - pay
             wanted = id(c) in starters or q >= 0.55
             worth = gm_price(gm, curve, q, team, pkey(c), year, young=c.year in YOUNG)
-            if wanted and worth >= GM_ACCEPT * ask and raise_ <= left:
+            star_keep = (STAR_KEEP and team not in fr_ok and team not in fr_used
+                         and wanted and q >= FRANCHISE_MIN_Q)
+            if star_keep:
+                # A program above the franchise line cannot land a franchise
+                # player, but once a season a booster will pay the raise that
+                # keeps one of its stars. The GM's money stays for the others.
+                retention[id(c)] = KEPT_RETENTION
+                pending.setdefault(team, {})[pkey(c)] = {"amount": pay, "kind": "kept"}
+                kept_log.append({"team": team, "player": c.full_name, "pos": c.position,
+                                 "ovr": c.overall, "was": pay, "now": ask, "franchise": True,
+                                 "booster": int(raise_), "star_keep": True})
+                fr_used[team] = "star kept"
+                fr_kept.add(id(c))
+                _franchise_add(st, year, team, pkey(c), how="star kept", player=c.full_name,
+                               pos=c.position, ovr=int(c.overall), q=round(q, 3),
+                               price=int(ask), gm=int(pay), booster=int(raise_))
+            elif wanted and worth >= GM_ACCEPT * ask and raise_ <= left:
                 left -= raise_
                 retention[id(c)] = KEPT_RETENTION
                 pending.setdefault(team, {})[pkey(c)] = {"amount": ask, "kind": "kept"}

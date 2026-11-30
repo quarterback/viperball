@@ -118,7 +118,7 @@
     <h2 id="fr-h">Franchise players</h2>
     <p class="vb-body">A booster pays these players more than the general manager could. The booster's money is not part of the NIL budget and lasts while the player stays.</p>
     <ul class="vb-stack" style="gap:4px;padding-left:20px;margin:0">
-      {% for r in franchise %}<li class="vb-body">{{ r.player }}{% if r.pos %} ({{ r.pos }}){% endif %}, since {{ r.since }}: {{ {'kept': 'kept from leaving', 'transfer': 'signed from the portal', 'recruit': 'signed as a recruit'}.get(r.how, r.how) }}, the booster pays {{ r.booster|bucks }} a season.</li>{% endfor %}
+      {% for r in franchise %}<li class="vb-body">{{ r.player }}{% if r.pos %} ({{ r.pos }}){% endif %}, since {{ r.since }}: {{ {'kept': 'kept from leaving', 'star kept': 'a star kept by a booster', 'transfer': 'signed from the portal', 'recruit': 'signed as a recruit'}.get(r.how, r.how) }}, the booster pays {{ r.booster|bucks }} a season.</li>{% endfor %}
     </ul>
   </section>
   {% endif %}

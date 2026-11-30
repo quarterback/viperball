@@ -1267,6 +1267,48 @@ def later_portal_rounds(portal, teams, world, team_prestige, team_regions, year,
     return made
 
 
+def place_unoffered(portal, teams, world, skip=()) -> Dict[str, int]:
+    """Players still in the portal after every round of offers.
+
+    A player whose school did not bring in a transfer at her position goes
+    back to her school: her place is still there. A player whose school
+    replaced her goes to the program where she would be the best player at
+    her position, choosing among those by her own motivations. If no such
+    program exists she goes where she would at least start, and failing that
+    she returns. No money changes hands. Draws nothing random.
+    Returns counts: {"placed": n, "returned": n}.
+    """
+    from engine.motivation import portal_score
+    replaced = {(e.committed_to, e.position) for e in portal.entries
+                if e.committed_to and e.committed_to != e.origin_team}
+    open_teams = [t for t in sorted(teams) if t not in skip]
+    out = {"placed": 0, "returned": 0}
+    for entry in sorted(portal.get_available(), key=lambda e: (-e.overall, e.player_name)):
+        if (entry.origin_team, entry.position) not in replaced:
+            out["returned"] += 1
+            continue
+        pool = [t for t in open_teams if t != entry.origin_team]
+        first = [t for t in pool
+                 if world._ahead(t, entry.position, entry.overall) == 0]
+        if not first:
+            first = [t for t in pool if world.starts(entry.overall, entry.position, t)]
+        if not first:
+            out["returned"] += 1
+            continue
+        best = max(first, key=lambda t: (portal_score(entry, t, world, 0.0, 0.0), t))
+        entry.committed_to = best
+        entry.offers = [best]
+        entry.placed_unoffered = True
+        world.remove(entry.origin_team, entry.position, entry.overall)
+        world.add(best, entry.position, entry.overall,
+                  young=entry.player_card.year in ("Freshman", "Sophomore"))
+        portal.transfers_completed.append({
+            "player": entry.player_name, "from": entry.origin_team, "to": best,
+            "overall": entry.overall, "position": entry.position})
+        out["placed"] += 1
+    return out
+
+
 def auto_portal_offers(
     portal: TransferPortal,
     team_name: str,
