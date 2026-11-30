@@ -41,3 +41,10 @@
    the old path after four or five offseasons, and the best staffs develop about 2 to 2.5
    overall more than the worst over a career. Record:
    [aar_2026-11-30_scouting_fog_and_dev_stock.md](aar_2026-11-30_scouting_fog_and_dev_stock.md).
+6. **Merge, direct checks and an NIL study.** Joined the line ratings and the scouting and
+   development port into one branch, renaming the port's guessed rating names. At the
+   owner's request no tests were run; instead one offseason ran directly with and without
+   staffs (with staffs, 178 of 180 players taught, overall 2.5 a player against 3.2 before)
+   and the merged pages rendered on a fresh season. A design study for NIL with a general
+   manager seat was written and not built. Record:
+   [aar_2026-11-30_ratings_scouting_merge_and_nil_study.md](aar_2026-11-30_ratings_scouting_merge_and_nil_study.md).
