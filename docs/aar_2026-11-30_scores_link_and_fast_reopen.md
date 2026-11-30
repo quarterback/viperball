@@ -48,7 +48,9 @@ On the full test season:
 
 Every marker sits on its game; none ended up anywhere else in the session. New test
 `tests/test_lazy_box_scores.py` covers reopening, reading once, saving again without reading,
-and the save file. The full suite was run file by file; results are in the session AAR.
+and the save file. The full suite was run file by file: 525 tests in 73 files pass and 1 fails,
+`test_offensive_concepts.py::test_paired_drive_changes_calls_against_observed_fronts`. It
+fails the same way on main without this change.
 
 ## Open
 

@@ -10,5 +10,6 @@
 2. **Scores link and faster reopening.** The slow season page came from reopening the save,
    which read every box score before the first page. Box scores now load per game when a
    page asks. Reopening a full season went from 4.0s to 0.68s, and the season page reads one
-   box score instead of 1,224. Added a Scores link to the latest week. Record:
+   box score instead of 1,224. Added a Scores link to the latest week. Full suite: 525 pass,
+   1 fails, and that one fails on main too. Record:
    [aar_2026-11-30_scores_link_and_fast_reopen.md](aar_2026-11-30_scores_link_and_fast_reopen.md).
