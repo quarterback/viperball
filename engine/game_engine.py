@@ -261,9 +261,10 @@ V2_ENGINE_CONFIG = {
     # with (rush composite / pass block composite) to this power, so an
     # elite rusher against a weak line gets home far more often.
     "front_rush_exponent": 2.6,
-    # The rush to protection ratio of an even matchup (the rush side is the
-    # best rusher blended with the group, so it runs above the line's mean).
-    "front_rush_par": 1.15,
+    # The rush to protection ratio of an even matchup. Both sides are judged
+    # the same way (best player blended with the players in the matchup), so
+    # an even matchup sits near 1.
+    "front_rush_par": 0.95,
     # How much a run stop composite edge over the run block composite moves
     # the backfield stop chance (defensive_losses.penetration_probability).
     "front_run_edge": 0.50,
@@ -13409,6 +13410,15 @@ class ViperballEngine:
         # even when the others are ordinary.
         rush_skill = (0.6 * max(score(p) for p in rushers)
                       + 0.4 * sum(score(p) for p in rushers) / len(rushers)) if rushers else 0.0
+        # Protection is judged the same way as the rush. The best blockers
+        # take the rushers who come, one each, and the best blocker matters
+        # most. Blockers left over help by their number (protection_factor
+        # in compute_sack_probability), not by pulling the average down.
+        if blockers:
+            facing = [protection(p) for p in blockers[:max(1, len(rushers))]]
+            protection_skill = 0.6 * max(facing) + 0.4 * sum(facing) / len(facing)
+        else:
+            protection_skill = 30.0
         cross_rush = None
         if call and call.get("package_id") == _XC.D_CROSS_RUSH and len(rushers) >= 2:
             # Two rushers trade lanes at the snap. A clean pass off by the
@@ -13424,7 +13434,7 @@ class ViperballEngine:
                            "rush_skill": rush_skill,
                            "cross_rush": ({"clean": cross_rush["clean"], "p": cross_rush["p"]}
                                           if cross_rush else None),
-                           "protection_skill": sum(protection(p) for p in blockers) / len(blockers) if blockers else 30.0,
+                           "protection_skill": protection_skill,
                            # Any committed rusher can win the individual
                            # contest. Stronger/fresher players are favored,
                            # but the highest-rated player is not guaranteed
