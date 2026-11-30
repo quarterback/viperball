@@ -46,7 +46,7 @@ INDIFFERENT_SHARE = 0.27
 #: Lower rated recruits care more about getting on the field.
 STAR_PT = {5: 0.80, 4: 0.90, 3: 1.00, 2: 1.15, 1: 1.25}
 #: Higher rated recruits care more about the size of the program.
-STAR_PRESTIGE = {5: 1.50, 4: 1.20, 3: 1.00, 2: 0.90, 1: 0.80}
+STAR_PRESTIGE = {5: 1.25, 4: 1.10, 3: 1.00, 2: 0.90, 1: 0.80}
 
 LABEL = {
     "money": "the money",
