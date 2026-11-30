@@ -1476,6 +1476,34 @@ async def dynasty_new_submit(request: Request):
     return RedirectResponse(f"/stats/dynasty/{sid}/", status_code=303)
 
 
+def _scouted_offseason_rows(sess, ctx):
+    """Portal and recruiting board rows as your staff sees them (engine/scouting.py)."""
+    try:
+        from engine.scouting import apply_estimates
+        dyn = sess.get("dynasty")
+        off = sess.get("offseason") or {}
+        portal = off.get("portal")
+        if portal is not None and isinstance(ctx.get("portal"), dict):
+            for row in ctx["portal"].get("entries", []):
+                gi = row.get("global_index", -1)
+                if 0 <= gi < len(portal.entries):
+                    e = portal.entries[gi]
+                    apply_estimates(row, e.player_card, dynasty=dyn, owner_team=e.committed_to)
+            # Order by what you can see, not by the true overall.
+            ctx["portal"]["entries"] = sorted(ctx["portal"].get("entries", []),
+                                              key=lambda r: -(r.get("overall") or 0))
+        pool =off.get("recruit_pool") or []
+        if isinstance(ctx.get("recruiting"), dict):
+            for row in ctx["recruiting"].get("recruits", []):
+                i = row.get("pool_index", -1)
+                if 0 <= i < len(pool):
+                    r = pool[i]
+                    apply_estimates(row, r, dynasty=dyn, scout_level=r.scout_level,
+                                    owner_team=r.committed_to if r.signed else None)
+    except Exception:
+        pass
+
+
 @router.get("/dynasty/{session_id}/", response_class=HTMLResponse)
 async def dynasty_hub(request: Request, session_id: str):
     code, status = await _api_call("GET", f"/sessions/{session_id}/dynasty/status")
@@ -1506,6 +1534,7 @@ async def dynasty_hub(request: Request, session_id: str):
                                                   key=lambda e: -(e.get("overall") or 0))
         elif ph == "recruiting":
             _, ctx["recruiting"] = await _api_call("GET", f"/sessions/{session_id}/offseason/recruiting")
+        _scouted_offseason_rows(sess, ctx)
     _, progs = await _api_call("GET", f"/sessions/{session_id}/dynasty/programs")
     _, hist = await _api_call("GET", f"/sessions/{session_id}/dynasty/team-histories")
     _, awards = await _api_call("GET", f"/sessions/{session_id}/dynasty/awards")
@@ -4226,6 +4255,10 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
     if dynasty and hasattr(dynasty, "team_prestige"):
         prestige = dynasty.team_prestige.get(team_name)
 
+    # Players you do not coach show as your staff's estimates (engine/scouting.py).
+    from engine.scouting import site_view
+    scout = site_view(player, dynasty=dynasty, season=season, owner_team=team_name)
+
     cross_links = _find_cross_league_links(player_name, exclude_college_session=session_id)
 
     # ── Collect awards for this player ──
@@ -4296,7 +4329,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
 
     return templates.TemplateResponse("college/player.html", _ctx(
         request, section="college", session_id=session_id,
-        player=player_data, card=card, team_name=team_name,
+        player=player_data, card=card, team_name=team_name, scout=scout,
         team=team, game_log=game_log, season_totals=season_totals,
         record=team_record, prestige=prestige, cross_links=cross_links,
         player_awards=player_awards, face_src=_face_src,
@@ -8316,11 +8349,20 @@ def recruiting_recruit_profile(request: Request, recruit_id: str):
     _rid = recruit_data.get("recruit_id", "")
     face_src = _face_url_for(_rid, recruit_data.get("committed_to") or recruit_data.get("high_school") or "") if _rid else None
 
+    # Your staff's estimates, not the true ratings (engine/scouting.py).
+    scout = None
+    if recruit_obj is not None:
+        from engine.scouting import site_view
+        scout = site_view(recruit_obj, dynasty=dynasty,
+                          owner_team=recruit_obj.committed_to if recruit_obj.signed else None,
+                          scout_level=recruit_obj.scout_level)
+
     return templates.TemplateResponse("recruiting/recruit_profile.html", _ctx(
         request,
         section="recruiting",
         recruit=recruit_data,
         face_src=face_src,
+        scout=scout,
     ))
 
 
@@ -8594,6 +8636,9 @@ def my_team_portal(request: Request):
                     committed.append(d)
                 continue
             d = _serialize_portal_entry(e)
+            # Your staff's estimates, not the true ratings (engine/scouting.py).
+            from engine.scouting import apply_estimates
+            apply_estimates(d, e.player_card, dynasty=(sess or {}).get("dynasty"), season=season)
             d["global_index"] = i
             bid = builder["portal_bids"].get(i)
             d["my_bid"] = bid["amount"] if bid else None

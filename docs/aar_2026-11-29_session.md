@@ -32,3 +32,12 @@
    season disruption leaders, team line grades and the new ratings. Full suite not rerun at
    the owner's request. Record:
    [aar_2026-11-30_line_play_ratings.md](aar_2026-11-30_line_play_ratings.md).
+5. **Scouting fog and staff driven development.** Ported the baseball game's two report
+   scouting fog and the tennis game's development stock. Players you do not coach, portal
+   players and recruits now show your staff's and ViperScout's estimates, with potential as
+   a star range; your own players are exact and show what the staff taught last offseason.
+   Each offseason the natural arc runs, then every coach teaches from a finite stock under
+   caps. Calibration over generated rosters: league average overall ends 0.6 to 1.5 below
+   the old path after four or five offseasons, and the best staffs develop about 2 to 2.5
+   overall more than the worst over a career. Record:
+   [aar_2026-11-30_scouting_fog_and_dev_stock.md](aar_2026-11-30_scouting_fog_and_dev_stock.md).
