@@ -197,7 +197,7 @@ def test_generated_staffs_teach_and_development_line_reads_plainly():
         assert all("-" not in t for t in l["taught"])
 
 
-def test_player_page_shows_estimates_for_other_teams_and_dev_line_for_own(tmp_path, monkeypatch):
+def test_player_page_shows_real_ratings_with_a_scout_toggle_and_dev_line_for_own(tmp_path, monkeypatch):
     monkeypatch.setenv("VIPERBALL_DB_PATH", str(tmp_path / "scout.db"))
     from urllib.parse import quote
     from fastapi.testclient import TestClient
@@ -211,7 +211,12 @@ def test_player_page_shows_estimates_for_other_teams_and_dev_line_for_own(tmp_pa
     season, dynasty = sess["season"], sess["dynasty"]
     other = next(t for t in sorted(season.teams) if t != "Gonzaga")
     p = season.teams[other].players[0]
-    page = client.get(f"/stats/college/{sid}/player/{quote(other)}/{quote(p.name)}")
+    url = f"/stats/college/{sid}/player/{quote(other)}/{quote(p.name)}"
+    # Real ratings are the default; the toggle shows the scouting estimates.
+    plain = client.get(url)
+    assert plain.status_code == 200
+    assert "Scouted ratings" not in plain.text and "Show scout ratings" in plain.text
+    page = client.get(url + "?ratings=scout")
     assert page.status_code == 200
     assert "Scouted ratings" in page.text and "ViperScout" in page.text and "of 5" in page.text
     mine = season.teams["Gonzaga"].players[0]

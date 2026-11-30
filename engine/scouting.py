@@ -159,8 +159,12 @@ def subject_id(subject) -> str:
 
 def overall_from(ratings: Dict[str, int], position: str) -> int:
     """The position weighted overall, same formula as PlayerCard.overall."""
-    from .player_card import _get_position_weights
-    w = _get_position_weights(position)
+    from .player_card import _get_position_weights, _FRONT_WEIGHTS
+    w = dict(_get_position_weights(position))
+    # The line play ratings count toward a lineman's overall, as on her card.
+    for a, x in _FRONT_WEIGHTS.get(position, {}).items():
+        if a in ratings:
+            w[a] = x
     total = sum(w.values())
     raw = sum(ratings.get(a, 0) * w[a] for a in w) / total
     return min(99, max(10, int(raw)))
