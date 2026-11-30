@@ -80,3 +80,26 @@
    player left, who may leave and who is a franchise player. The test suite was not run, at
    the owner's request; one new fast test file was. Record:
    [aar_2026-11-30_player_motivations_and_franchise_players.md](aar_2026-11-30_player_motivations_and_franchise_players.md).
+9. **Follow ups to the portal and pay, and a mechanics record.** After step 8 the owner
+   changed four rules. A portal player nobody offered now goes into a draft: programs pick
+   lowest prestige first for two rounds, each taking the best player left who would start
+   for it, at pay slotted by pick number and capped at an eighth of the program's budget
+   (the return rule, and a placement rule that briefly replaced it, are gone). Pay follows
+   position: a base value per position, a swing for the whole market each year, and each
+   program's own view from its depth chart need, its scheme and its head coach's taste.
+   Boosters at programs above the franchise line keep three, two or one stars an offseason
+   by prestige tier. Every move is written on the player's card with the year, both
+   schools, why, how, the pick and the pay. One four game season and offseason through the
+   app, 204 programs: 654 portal entries, 640 moved, 310 drafted and all start, 14 went
+   back to school; slots from ₳16,880 for pick 1 (under pick 2's ₳22,500 because of the
+   budget cap, which the owner accepted as like baseball) to ₳957 for pick 310; 13 top
+   programs used booster keeps; middle pay of top quarter players from ₳91,250 for
+   Zerobacks to ₳44,820 for Keepers; all 640 movers carry the move on their card. The owner
+   accepted the portal volume as realistic. Then the five topic records were audited
+   against the code and given their formulas, constants and stream keys, with superseded
+   rules marked, and one consolidated record was written for every system built today:
+   what it solves, where the idea came from, how it works step by step, what is
+   deterministic, what the site shows, the measured results, the limits, how to reuse it in
+   another game, a table of every constant and the open questions. No code changed and no
+   tests were run. Record:
+   [mechanics_record_2026-11-30.md](mechanics_record_2026-11-30.md).

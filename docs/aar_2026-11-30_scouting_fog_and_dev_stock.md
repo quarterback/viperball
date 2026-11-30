@@ -2,6 +2,8 @@
 
 November 30, 2026
 
+**Changed later the same day.** The owner ruled that scouting estimates are internal to the game. Pages now show real ratings by default, and a "Real ratings" and "Show scout ratings" toggle (`?ratings=scout`) swaps in the staff and ViperScout estimates for players you do not coach. Where this record says a page "shows" estimates, read "shows them when the toggle is on". The model itself is unchanged. See the follow up in [aar_2026-11-30_ratings_scouting_merge_and_nil_study.md](aar_2026-11-30_ratings_scouting_merge_and_nil_study.md). The formulas and constants are under "The mechanics in numbers" below, and the consolidated record is [mechanics_record_2026-11-30.md](mechanics_record_2026-11-30.md).
+
 ## What was asked
 
 Ron: "you can use the same models in my baseball and tennis games around how scouting and
@@ -59,8 +61,10 @@ From the tennis game (`app/jhsaa_develop.py`, `app/coaches.py`):
   streams.
 * Adapted: seven categories over Viperball's ratings: speed and agility, strength and
   conditioning, ball skills, reading the game, kicking, tackling and defense, blocking.
-  Front ratings (strength, pass rush, run stop, pass block, run block) join their category
-  for any player who has them; they do not exist on this branch yet.
+  The line play ratings join their category: pass rush strength with strength and
+  conditioning, pass rush technique and run stop with tackling and defense, pass block and
+  run block with blocking. (When this was first written the names were guesses; they were
+  renamed to the real ones at the merge.)
 * Adapted: tennis stores natural targets. Viperball's natural path is a random arc, so the
   trainable ceiling is headroom above the natural path, pinned in the ledger the first time
   the player is seen.
@@ -76,8 +80,8 @@ From the tennis game (`app/jhsaa_develop.py`, `app/coaches.py`):
 * Dropped: the tennis research export (every attempt as a row). The ledger keeps the last
   offseason's summary, which the player page shows.
 * Who teaches whom: the head coach everyone; a coordinator their side of the ball fully and
-  the other side at half; the special teams coach everyone at 0.6 reach; a position coach
-  their own group; the kicking coach Zerobacks and Keepers, as the old instruction did.
+  the other side at half; the special teams coach everyone at 0.6 of a coordinator's reach
+  (0.48 in all); a position coach their own group; the kicking coach Zerobacks and Keepers, as the old instruction did.
 * `dev_stock.ENABLED = False` restores the old path exactly.
 
 ### Wiring (small, local edits)
@@ -88,7 +92,8 @@ From the tennis game (`app/jhsaa_develop.py`, `app/coaches.py`):
   and is written to and read from the JSON save.
 * `stats_site/router.py`: the player page, recruit profile, my team portal page and the
   dynasty hub's portal and recruiting board use the estimates. The hub's portal list is
-  ordered by the estimate, not the true overall.
+  ordered by the estimate, not the true overall. (Superseded: these pages now show real
+  ratings unless the scout toggle is on. See the note at the top.)
 * Templates: `college/player.html` shows "Scouted ratings" with your staff and ViperScout
   side by side and potential as a range for players you do not coach, and a development
   line ("Last offseason your staff taught reading the game (+2), ball skills (+1).
@@ -96,6 +101,102 @@ From the tennis game (`app/jhsaa_develop.py`, `app/coaches.py`):
   shows both reports. `my_team/portal.html` shows estimates, a ViperScout overall column
   and a note.
 * README: Scouting and Player development paragraphs in the coaching section.
+
+## The mechanics in numbers
+
+Added in the evening audit of 30 November, read from the code as it stands.
+
+### Scouting fog (`engine/scouting.py`)
+
+1. **Fog.** `player_fog` draws a whole number from `FOG_RANGE` (4 to 16 rating points) once per
+   player, from a stream keyed `vb-fog-v1:fog:{player id}`.
+2. **Staff quality**, 0 to 1. A coach rating of 25 to 95 becomes `unit = (rating - 25) / 70`.
+   `quality = HEAD_WEIGHT * unit(head coach recruiting) + (1 - HEAD_WEIGHT) * pos`, with
+   `HEAD_WEIGHT` 0.6. `pos` is the mean of the position coach's recruiting and development
+   units, times 0.8 when a coordinator is covering the group. A missing head coach or
+   position coach counts as 0.3.
+3. **Error scale.** `scale = 1 - (1 - SCALE_BEST) * quality` with `SCALE_BEST` 0.30, so quality
+   1 leaves 30 percent of the fog and quality 0 leaves all of it. ViperScout is a fixed
+   `SERVICE_QUALITY` of 0.45, which is a scale of 0.685. Your own staff's scale is then
+   multiplied by `SCOUT_LEVEL_SCALE` for a recruit: none 1.0, basic 0.8, full 0.5.
+4. **Report.** `err = fog * scale`. A stream keyed `vb-fog-v1:report:{season}:{source}:{player id}`
+   draws one lean for the whole player from `-0.4` to `0.4`, then for each rating a draw from
+   `-0.6` to `0.6`. The shown rating is `true + u * err`, where `u` is the lean plus the draw
+   held to `-1` to 1, rounded and held to 10 to 99. So no shown rating is ever further from
+   the truth than `err`. The source is `service` or `team:{your program}`.
+5. **Overall** on a report is the ordinary position weighted overall worked out from the
+   blurred ratings.
+6. **Potential.** `center = true stars + draw(-1, 1) * err / 10`; `half = 0.5 + err / 14`; the
+   range runs from `floor(center - half + 0.5)` to `ceil(center + half - 0.5)`, held to 1 to 5.
+7. **Exact views.** Your own roster, and any view with no human program, get the true numbers.
+
+Worked sizes: the worst case for your own staff is 16 points (highest fog, quality 0). An
+elite staff on the same player is 4.8, and 2.4 after a full visit on a recruit. ViperScout on
+that player is about 11.
+
+Nothing is stored and nothing draws from the game's dice. The same season, source and
+player always give the same report. The accuracy of reports was not measured on a league.
+
+### Development stock (`engine/dev_stock.py`)
+
+**The player's hidden profile** (`latent_profile`, stream `vb-devstock-v1:profile:{player id}`):
+
+* Work ethic: `ETHIC_DRAW_W` (0.55) times a Beta(2.2, 2.0) draw, plus 0.45 times her
+  coachability rating as a unit.
+* Trainability per category: a uniform draw raised to `TRAIN_SKEW` (1.6), so most players
+  are modest and a few are very trainable.
+* Coachability per category: half her work ethic, half a Beta(2, 2) draw.
+* `rho`, the share of headroom the stock can fund: uniform inside `STOCK_REALISE`, 0.60 to 1.00.
+* A jitter per rating, standard deviation `TRAIN_JITTER` (1.0).
+
+**Ceilings and the stock** (`headroom`, `new_ledger`):
+
+* Trainable headroom on one rating:
+  `trainability * TRAIN_SPAN * sqrt((99 - natural value) / 89) + jitter`, never below zero,
+  with `TRAIN_SPAN` 44. It is pinned the first time the player is seen.
+* Stock total: `NATURAL_PER_YEAR * 4 + rho * sum of the headrooms`, with `NATURAL_PER_YEAR` 15.
+* A player first seen part way through college starts with `15 * years already played` spent.
+* Each offseason the raw points natural growth added are charged to the stock first.
+
+**One coach's offer in one category** (`season_offers`):
+
+`offer = TEACH_RATE * reach * d * intensity * fit * coachability * ethic_term * reps * bond`
+
+| Term | Value |
+|---|---|
+| `TEACH_RATE` | 85 raw points |
+| `reach` | head coach 1.0 (`HEAD_W`); coordinator 0.8 (`COORD_W`) on her side of the ball, 0.4 on the other (`OFF_SIDE` 0.5); special teams coach 0.48 (`COORD_W` times `STC_REACH` 0.6); position coach 0.8 (`POS_W`) for her own group; kicking coach 0.8 for Zerobacks and Keepers |
+| `d` | teaching quality: `q` is the coach's governing ratings as a weighted unit (`GOVERNING`), `d = ((q - 0.20) / 0.70) ** 1.3` held to 0 to 1 (`D_FLOOR`, `D_SPAN`, `D_CURVE`). A program changer head coach teaches at no less than 0.75 (`PROGRAM_CHANGER_D`) |
+| `intensity` | the coach's portfolio weight for the category (`PORTFOLIO`), 0.3 to 1.0. A head coach adds 0.4 in ball skills, defense or kicking by her affinity, or 0.3 in movement when balanced (`HC_LEAN`) |
+| `fit` | a fixed draw per player, coach and category inside `FIT_BAND`, 0.6 to 1.3 |
+| `ethic_term` | `ETHIC_FLOOR + (1 - ETHIC_FLOOR) * ethic`, with `ETHIC_FLOOR` 0.3 |
+| `reps` | `REPS_FLOOR + (1 - REPS_FLOOR) * min(1, games / GAMES_FULL)`, with `REPS_FLOOR` 0.25 and `GAMES_FULL` 8 |
+| `bond` | `0.85 + 0.30 * unit(head coach leadership)`, plus a fixed jitter of up to 0.04 either way per player and coach, times the mentor multiplier, held inside `BOND_BAND` 0.85 to 1.15 |
+
+The offer only exists if a seeded check says the teaching took: chance
+`SUCCESS[0] + SUCCESS[1] * coachability * ethic_term`, which is 0.35 to 0.90. Offers in the
+same category are sorted largest first and weighted by `OVERLAP`: 1.0, 0.25, 0.10, 0.05.
+
+**Spending the offers** (`allocate`, `coach_player`). Categories are served largest offer
+first. Inside a category the points are shared by the room each rating has. Limits:
+
+* `ATTR_RATE`: 5 coached points on one rating in a season.
+* `SEASON_RAW_CAP`: 24 coached raw points in a season.
+* `SEASON_OVR_CAP`: 3.0 coached overall points in a season (raw points times the rating's
+  share of her position overall).
+* The pinned ceiling for the rating, the stock left, and 99.
+* Fractions are rounded up or down by a seeded draw, so only whole points land.
+
+**Streams.** All keyed on `vb-devstock-v1`: `profile:{player}`, `took:{player}:{coach}:{category}:{season}`,
+`fit:{player}:{coach}:{category}`, `bond:{player}:{head coach}`, `round:{player}:{season}`. The
+natural growth step still uses the offseason generator it always used.
+
+**The word on the player page** (`stock_word`): plenty with half or more of the stock left,
+some with a fifth or more, little above 2 percent, none below that.
+
+The strength and conditioning coach was added to this module later the same day as a
+separate pass with its own limits. See
+[aar_2026-11-30_nil_general_manager_and_sc.md](aar_2026-11-30_nil_general_manager_and_sc.md).
 
 ## Calibration
 
@@ -146,11 +247,12 @@ with the replay script before any tuning.
 
 * Other pages that show ratings for other teams (team rosters, the players list, compare,
   ratings tables, the edit player form) still show true ratings. The player page,
-  recruiting and portal pages are fogged as asked.
+  recruiting and portal pages are fogged as asked. (Superseded: real ratings are now the
+  default everywhere, and only the player, recruit and portal pages have the scout toggle.)
 * The season only "run it back" path in `api/main.py` has no staff and still uses natural
   growth only.
-* Front ratings are mapped by name (strength, pass_rush, run_stop, pass_block, run_block).
-  If the front ratings work lands with other names, update `CATEGORIES` in
-  `engine/dev_stock.py` and `FRONT_ATTRS` in `engine/scouting.py`.
+* Done at the merge: the line play ratings are mapped by their real names
+  (`pass_rush_technique`, `pass_rush_strength`, `run_stop`, `pass_block`, `run_block`) in
+  `CATEGORIES` in `engine/dev_stock.py` and `FRONT_ATTRS` in `engine/scouting.py`.
 * The calibration uses generated rosters without turnover. A long national save should
   confirm the numbers.

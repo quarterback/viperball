@@ -2,6 +2,8 @@
 
 30 November 2026. This run gave every player motivations besides money and carried them from recruiting through the portal, made the offseason decision to leave one decision with several reasons, added a booster paid franchise player for the smaller programs, and let general managers move up. It builds on the NIL economy from earlier the same day ([aar_2026-11-30_nil_general_manager_and_sc.md](aar_2026-11-30_nil_general_manager_and_sc.md)).
 
+**Read the follow ups first.** Four rules in this record changed before the day ended, and the sections that describe the old rule are marked superseded where they stand: a portal player nobody offered now goes into a draft (the return rule and the placement rule that briefly followed it are gone); booster star keeps at top programs are tiered three, two, one by prestige; position value went from fixed, to a seeded roll, to the depth chart and the head coach; and every move is written on the player's card. The formulas and constants are under "The mechanics in numbers" below, and the consolidated record is [mechanics_record_2026-11-30.md](mechanics_record_2026-11-30.md).
+
 ## What was asked
 
 1. Players must be moved by things other than money, and those things must keep mattering after signing.
@@ -52,6 +54,74 @@ Read before building, and measured on the starting code with four game seasons o
 * **Franchise players.** `FRANCHISE_CUTOFF` is two thirds. A program must be at or under it by prestige and also by budget, because prestige drops after one bad year and a rich program would otherwise slip under the line. One new franchise player an offseason, in the order the offseason runs: keep a star who asked for a raise the program had no money for, then the best portal player who would be the program's best at her position, then the best four or five star recruit on its board. She must fit the scheme, be out of the general manager's reach on price, and be within reach of choosing the program; a booster does not bid on a player who would not come. The booster pays the whole raise for a kept player, so the money held to keep other players is untouched. Booster money is stored beside the pay, never counted in budget or spending, and lasts while she stays. A kept franchise player does not leave that offseason for another reason.
 * **General managers moving up.** A working general manager with reputation 58 or more and two seasons at her program is a candidate for an opening at a program at least 15 points higher in the prestige order. Her old seat is filled from the free market. The user's general manager is left alone.
 * **Money never reaches the field, and neither do motivations.** Nothing here writes a rating or anything the game reads.
+
+## The mechanics in numbers
+
+Added in the evening audit of 30 November, read from the code as it stands. Values are in `engine/motivation.py` unless another file is named.
+
+### The profile (`_build`, `profile_from_recruit`, `derive`)
+
+1. For each of the five drivers she has an interest `u` from 0 to 1. A recruit's come from the preference fields she already had: money `(prefers_nil - 0.01) / 0.07`; playing time `prefers_playing_time / base - 0.5`, where the base is 0.05 for four and five stars, 0.15 for three stars and 0.25 below; home `(prefers_geography - 0.10) / 0.30`; program size the mean of `(prefers_prestige - 0.20) / 0.40` and `(prefers_program_success - 0.15) / 0.30`. Scheme interest is a new draw. A player with no stored profile draws all five from a stream seeded `motivation-u:{id}:{name}`.
+2. `weight = BASE * e ** (SHARP * (u - 0.5))`, with `SHARP` 2.4, so a weight runs from 0.30 to 3.3 times its base. `BASE`: program size 0.30, home 0.21, playing time 0.20, scheme 0.17, money 0.12.
+3. Home mode, from her own stream (`motivation:{id}:{name}`): `AWAY_SHARE` 0.08 would rather get away (home weight times 0.7, and distance scores the other way round); `INDIFFERENT_SHARE` 0.27 do not mind (home weight times 0.2); a player from abroad has home weight times 0.15.
+4. Stars: playing time weight times `STAR_PT` (five stars 0.80, four 0.90, three 1.00, two 1.15, one 1.25); program size weight times `STAR_PRESTIGE` (1.25, 1.10, 1.00, 0.90, 0.80).
+5. The five weights are divided by their sum so they add to one.
+
+### What a school scores, 0 to 100 on each driver (`World`)
+
+* **Home.** Miles are between the middles of the two states (`engine/home_miles.py`); the same state counts as 60. Score `100 * (1 - (miles - NEAR_FULL) / (NEAR_ZERO - NEAR_FULL))`, held to 0 to 100, with `NEAR_FULL` 100 and `NEAR_ZERO` 1,300. For a player who wants to get away, `100 * miles / AWAY_FULL` (900), capped at 100. A player from abroad scores every school `FAR_SCORE` (30).
+* **Scheme.** `50 + 50 * fit / FIT_FULL`, held to 0 to 100, where `fit` is `coach_recruiting_fit.recruiting_fit` and `FIT_FULL` is 0.045. A school that asks nothing special of her position scores 50.
+* **Playing time, recruit.** Starters at a position are half the position group, rounded (2 at most positions, 4 on each line). 100 if she would start now. If the players ahead of her are older and will be gone by her third year, `75 - 8` for each extra player ahead now (at most three). Otherwise `42 - 14` for each player of her own age in the way, never under 5.
+* **Playing time, transfer.** 100 if she would start now; otherwise `50 - 18` for each better player beyond the starting places, never under 5.
+* **Program size.** `0.30 * prestige + 0.30 * place by prestige + 0.40 * place by budget`, places on a 0 to 100 scale.
+* **Money.** Log scale: `100 * (log10(offer) - 3) / (log10(largest offer) - 3)`, zero at ₳1,000 or less. A portal player who left for money scores an offer as `100 * offer / ask`, capped at 100.
+
+### Table stakes (`_stakes`)
+
+Points taken off whatever her weights are: `STAKES_PT * (30 - playing time score) / 30` when that score is under 30, plus `STAKES_SCHEME * (30 - scheme score) / 30` when that score is under 30. `STAKES_PT` is 14, `STAKES_SCHEME` is 10, `STAKES_BELOW` is 30.
+
+### Choosing a school
+
+* **Recruit** (`recruit_score`): `0.86 * core + 0.07 * coach score + 0.07 * facilities score - stakes + noise`, where `core` is the sum of weight times score over the five drivers and `CORE_SHARE` is 0.86.
+* **Portal player** (`portal_score`): `core - stakes + noise`, with noise from `-6` to 6. Her weight on the reason she left is multiplied by `REASON_TILT` (2.0) and the weights are made to add to one again. The best players choose first, and each choice moves the depth charts the next player sees.
+* **How programs build boards** (`engine/recruiting.py`): the lean to nearby recruits is times 1.5 within 150 miles, 1.3 within 500 and 1.1 within 900, shrinking for bigger programs; need is counted against the size of the position group (times 0.6 when full, 0.75 one short, 0.9 two short, 1.1 beyond); the scheme fit term is multiplied by `BOARD_FIT_PULL` (2.5); and a program holds its last places for recruits with `HOLD_FOR_STARS` (5) stars.
+
+### The decision to leave (`pressures`, `leave_decisions`)
+
+Each reason gives a yearly chance. `care` is her weight over the base weight.
+
+| Reason | Chance |
+|---|---|
+| Playing time (only if she is not a starter) | `PT_RATE` 0.70 `* care ** 1.3 * expect * path * year * played` |
+| Scheme | `SCHEME_RATE` 0.27 `* care ** 1.3 * misfit`, times `SCHEME_NEW_COACH` 1.8 after a coaching change |
+| Home (not for a player who wants to be away) | `HOME_RATE` 0.16 `* care ** 1.3 * far * year` |
+| The program | `PROGRAM_RATE` 0.10 `* care ** 1.3 * losing * (quality - 0.3) / 0.5`, only for quality 0.5 or better |
+
+* `expect = (quality - 0.20) / 0.35`, held to 0 to 1, and at least 0.6 for a former four or five star. `path` is 1.0 when the starters ahead of her are staying and 0.55 when they are seniors. `played` is 1.2 when she appeared in under half the team's games. Playing time `year`: freshman 0.6, sophomore 0.85, junior 1.0, senior 0.8.
+* `misfit = (45 - scheme score) / 35`, held to 0 to 1.
+* `far = (miles - HOMESICK_FROM) / (HOMESICK_FULL - HOMESICK_FROM)`, held to 0 to 1, with 350 and 1,250 miles. Home `year`: freshman 1.3, sophomore 1.2, junior 0.7, senior 0.35.
+* `losing = (loss rate - 0.5) / 0.4`, held to 0 to 1.
+* A reason under 0.004 is dropped.
+
+Then one decision: `damp = max(0.25, 1 - LOYALTY_DAMP * loyalty)` with `LOYALTY_DAMP` 0.6, times `max(0.3, 1 - coaching retention)`. Each reason's chance times `damp` is capped at `LEAVE_CAP` (0.60). `chance = 1 - product of (1 - each)`, capped at 0.60 again. One draw from a stream seeded `leave:{dynasty}:{year}:{team}:{id}:{name}` decides. The largest reason is the main one, and any reason at least half as large is listed with it. A player who has already transferred never leaves again. Money is decided first by the whisperer and is not in this draw.
+
+### The portal rounds (`engine/transfer_portal.py`)
+
+1. Round one: every computer program makes up to 4 offers. It only offers a player who would start for it or who plays a position where it is short of a full group. Targets are ranked by overall plus 20 if she would start (`PORTAL_START_BONUS`), plus `0.15 * (scheme score - 50)`, plus 5 if she lives within 400 miles, with the coach's own policy and a draw of plus or minus 5. Then general managers chase money movers, boosters make franchise bids, and the players choose.
+2. Rounds two to four (`PORTAL_ROUNDS` 4): a program that has landed fewer than `PORTAL_INTAKE` (2) transfers offers again, up to that many, and never to a player already holding `PORTAL_CROWD` (3) offers. Programs act in a shuffled order from a stream seeded `portal-round:{year}:{round}`. The rounds stop early when every player left holds an offer.
+3. The draft: see the follow up below.
+
+### Franchise players (`engine/nil_economy.py`)
+
+* Eligible: at or under `FRANCHISE_CUTOFF` (two thirds) in the prestige order and also in the order of budgets. One new franchise player an offseason.
+* Keep: a wanted player of quality `FRANCHISE_MIN_Q` (0.80) or better who asked for a raise the retention money could not cover. The general manager keeps paying her current deal; the booster pays the whole raise.
+* Portal: the best player in the portal with quality 0.80 or better, who would be the program's best at her position, with scheme score `FRANCHISE_MIN_FIT` (45) or better, whose price is more than the portal money left. The price is her ask, or `FRANCHISE_OVER` (1.10) times the best other offer if that is more. At most `FRANCHISE_CROWD` (2) boosters chase one player. No bid if her score for the program would still be more than `FRANCHISE_REACH` (4.0) points under her best rival's.
+* Recruit: the best recruit on the program's own board with `FRANCHISE_MIN_STARS` (4) or more, the same fit and reach tests, at 1.10 times the best offer she holds elsewhere.
+* The general manager's part goes on the pay sheet. The booster's part is stored beside it for as long as she stays and is never in the budget.
+
+### General managers moving up (`_fill_vacancies` in `engine/nil_economy.py`)
+
+A working general manager is a candidate for an opening when her reputation is `GM_MOVE_UP_REP` (58) or more, she has had `GM_MOVE_UP_SEASONS` (2) at her program, she is under 62, she does not work for the user, and the opening is at least `GM_MOVE_UP_GAP` (0.15) higher in the prestige order. Her old seat is then filled from the free market.
 
 ## Measurements
 
@@ -134,7 +204,7 @@ The franchise player gives a smaller program one player well above its usual bes
 * The measured seasons are four games long. Prestige in the app follows the record closely, so a short season makes it noisy. A long replay with full seasons would show whether location and franchise players keep talent spread over many years.
 * Head coaches change at 97 of 204 programs after a four game season, so scheme reasons are common. That churn is older than this work and was not touched.
 * The bust rule in the portal (a four star under 65 overall at a program with prestige 60 or more) uses numbers from the old rating scale and catches many players at strong programs once prestige runs higher. Left as it was.
-* A portal player nobody offers still returns to her school with her one transfer used.
+* A portal player nobody offers still returns to her school with her one transfer used. (Superseded: she now goes into the portal draft, and only a player nobody drafts returns. See the follow ups.)
 * The recruit profile page under `/stats/recruiting/` now shows what a recruit cares about, but that whole tree redirects to the dynasty hub, so only the hub rows are seen.
 * The one season My Team builder has no motivations in its portal.
 * No named region preference, as the owner doubted it was worth it.
@@ -145,22 +215,42 @@ The franchise player gives a smaller program one player well above its usual bes
 
 Two rules from the owner after the first build.
 
-* **Unoffered portal players.** A player nobody offers used to return to her school. Now she returns only if her school did not sign a transfer at her position. If it replaced her, she goes to the program where she would be the best player at her position, chosen by her own motivations, or failing that where she would start (`transfer_portal.place_unoffered`, called after the last round of offers in both offseason paths). No money changes hands and nothing random is drawn.
-* **Booster keep at top programs.** A program above the franchise line cannot land a franchise player, but once a season a booster pays the raise that keeps its best star who asked for more (`nil_economy.STAR_KEEP`). The general manager goes on paying her current deal and keeps the retention money for others. The site labels her "Star kept by a booster".
+* **Unoffered portal players. Superseded by the portal draft in the next follow up; `place_unoffered` is no longer in the code.** A player nobody offers used to return to her school. Now she returns only if her school did not sign a transfer at her position. If it replaced her, she goes to the program where she would be the best player at her position, chosen by her own motivations, or failing that where she would start (`transfer_portal.place_unoffered`, called after the last round of offers in both offseason paths). No money changes hands and nothing random is drawn.
+* **Booster keep at top programs. The "once a season" limit was replaced by the tiers at the end of this section.** A program above the franchise line cannot land a franchise player, but once a season a booster pays the raise that keeps its best star who asked for more (`nil_economy.STAR_KEEP`). The general manager goes on paying her current deal and keeps the retention money for others. The site labels her "Star kept by a booster".
 
 Checked by playing one four game season and offseason through the app, 204 programs. Of 627 portal entries, 410 moved. Of the players left without an offer, 68 were placed where they are first choice and 217 went back to school. Boosters: 26 franchise keeps, 12 franchise transfers and 6 franchise recruits at the lower programs, and 15 stars kept at top programs. The test suite was not run.
 
-The owner then tiered the booster keep by prestige: the top tenth of programs can keep three stars an offseason, the next tenth two, and the rest of the programs above the franchise line one (`nil_economy.STAR_KEEP_TIERS`). The owner also confirmed that a player returns to her school when it did not sign someone at her position.
+The owner then tiered the booster keep by prestige: the top tenth of programs can keep three stars an offseason, the next tenth two, and the rest of the programs above the franchise line one (`nil_economy.STAR_KEEP_TIERS`). The owner also confirmed that a player returns to her school when it did not sign someone at her position. (That rule was then replaced by the portal draft below.)
+
+How the booster keep works in the code (`offseason_open` in `engine/nil_economy.py`): when a player at a program above the franchise line asks for a raise, and the coach wants her (a starter, or quality 0.55 or better), and her quality is 0.80 or better (`FRANCHISE_MIN_Q`), and the program has a keep left, the booster pays the whole raise. This is checked before the general manager's own answer, so the first such stars at a top program are always kept by the booster and the general manager's retention money is left for the rest. `STAR_KEEP_TIERS` is `((0.90, 3), (0.80, 2), (0.0, 1))`: place in the prestige order of 0.90 or higher keeps three, 0.80 or higher keeps two, any other program above the line keeps one.
 
 ## Follow up: portal draft and pay by position
 
 * **Portal draft.** The owner asked for unoffered portal players to be handed out like a draft, slotted like the MLB draft, in place of the return rule above. `transfer_portal.portal_draft` runs after the last round of offers: programs pick lowest prestige first for two rounds, each taking the best player left who would start for it. Pay is the slot for the pick number (`nil_economy.draft_slot`), capped at an eighth of the program's budget, paid from the NIL budget as a commitment. One four game season and offseason through the app: 655 portal entries, 297 drafted (194 in round one), all 297 start at their new program, 22 went back to school, 633 moved in all. Slots ran from ₳30,120 for pick one to ₳856 for the last. The players drafted first were rated 37 to 40, so the top slots are generous for who is left; `DRAFT_SLOT_TOP` and `DRAFT_ROUNDS` turn that down.
-* **Pay by position.** Market value, asks and pay shares are multiplied by a position value that is a range: a base per position, moved each year for the whole market and again per program (`nil_economy.position_value`). It is a seeded roll, not yet tied to a program's depth chart.
+* **Pay by position.** Market value, asks and pay shares are multiplied by a position value that is a range: a base per position, moved each year for the whole market and again per program (`nil_economy.position_value`). It is a seeded roll, not yet tied to a program's depth chart. (The program part was replaced the same evening by the depth chart and the head coach; see the next follow up. The roll remains only as the fallback when a program has no stored view.)
 * **Booster keep tiers** in the same run: 17 top programs used it, 16 once and one twice.
+
+The draft and the position value in numbers (`engine/transfer_portal.py`, `engine/nil_economy.py`):
+
+* Draft order: programs sorted by prestige, lowest first, the same order in each of `DRAFT_ROUNDS` (2) rounds. The user's program does not draft.
+* The pick: among players still in the portal who would start for the program, the one with the highest `overall + 0.08 * (scheme score - 50)`. A program with no such player passes. Nothing random is drawn.
+* The slot (`draft_slot`): `u = (pick - 1) / (picks - 1)`; the slot is what the market pays a player of quality `DRAFT_SLOT_TOP + (DRAFT_SLOT_LOW - DRAFT_SLOT_TOP) * u`, which slides from 0.70 for the first pick to 0.20 for the last; then capped at `DRAFT_SLOT_CAP` (0.125) of the drafting program's budget. It is booked as a commitment of kind "draft" on next season's pay sheet with no negotiation discount.
+* `POSITION_VALUE`: Zeroback 1.5, Viper 1.3, Halfback 1.1, Wingback 1.1, Slotback 1.1, Defensive Line 1.0, Offensive Line 0.9, Keeper 0.7.
+* `POSITION_YEAR`: each year every position is multiplied by a draw inside 0.88 to 1.14, the same for the whole market (stream `position-year`, year, position).
+* `POSITION_PROGRAM`: 0.75 to 1.35, the per program roll (stream `position-program`, team, year, position), now only a fallback.
 
 ## Follow up: position value from need and coach, moves on cards
 
 * **Program view of positions.** The owner asked for the program's view to come from the depth chart and the head coach, not a roll. `nil_economy.position_views` sets a factor per program and position each year: need (starters against the league's starters, 0.80 to 1.35), scheme (9 percent per source that asks something of the position) and the head coach's own taste (0.92 to 1.12, seeded on the coach so it travels with her). Kept in the NIL state so pay sheets, raises and portal prices agree.
 * **Moves on cards.** The owner accepted the portal volume as realistic and asked that movement be tracked on cards. `PlayerCard.moves` records each transfer (year, from, to, why, how, pick, pay), saved and loaded with the card and carried to season players; the player page lists them.
 
-Checked with one four game season and offseason through the app, then the next season's start. 654 portal entries, 640 moved, 310 drafted and all start, 14 went back to school. All 640 movers carry the move on the next season's roster and a sample player page shows it. Middle pay of top quarter players by position on the next pay sheets: Zeroback ₳91,250, Viper ₳76,375, Halfback ₳70,940, Slotback ₳61,170, Wingback ₳59,355, Offensive Line ₳50,855, Defensive Line ₳49,705, Keeper ₳44,820. Program views ran from about 0.75 to 1.77 at every position. Pick one's slot (₳16,880) was under pick two's (₳22,500) because of the budget cap on slots. The test suite was not run.
+Checked with one four game season and offseason through the app, then the next season's start. 654 portal entries, 640 moved, 310 drafted and all start, 14 went back to school. All 640 movers carry the move on the next season's roster and a sample player page shows it. Middle pay of top quarter players by position on the next pay sheets: Zeroback ₳91,250, Viper ₳76,375, Halfback ₳70,940, Slotback ₳61,170, Wingback ₳59,355, Offensive Line ₳50,855, Defensive Line ₳49,705, Keeper ₳44,820. Program views ran from about 0.75 to 1.77 at every position. Pick one's slot (₳16,880) was under pick two's (₳22,500) because of the budget cap on slots; the owner accepted that as like baseball. Pick 156 was slotted ₳8,600 and pick 310, the last, ₳957. Booster star keeps in this run: 13 top programs used them, 12 once and 1 twice. The test suite was not run.
+
+The program view in numbers (`position_views` in `engine/nil_economy.py`):
+
+* `need = 1 + NEED_SLOPE * (league average starter overall at the position - this program's)`, held inside `NEED_BAND`, with `NEED_SLOPE` 0.025 and the band 0.80 to 1.35. Starters are counted as everywhere else (2 at most positions, 4 on each line); an empty starting place counts as a 20.
+* `coach = (1 + COACH_SCHEME * sources) * taste`. `COACH_SCHEME` is 0.09, `sources` is how many of the school and the play caller ask something special of the position (at most 2), and `taste` is a draw inside `COACH_TASTE`, 0.92 to 1.12, seeded on the head coach and the position (stream `coach-position`) so it goes with her when she moves.
+* `view = need * coach`, which can run from about 0.74 to 1.78. It is stored in the NIL state by year so the pay sheet, the raises and the portal prices all read the same number.
+* Who uses which value: a player's ask uses the base times the year's market swing. The general manager's price for her and her share of the pay sheet use the base times the year's swing times the program's view. Draft slots use the pick number alone.
+
+A move on the card (`PlayerCard.moves`, written in `nil_economy.record_portal`) holds: `year`, `from`, `to`, `why` (the plain reason), `how` (`offer`, `draft` or `franchise`), `pick` (the draft pick number, or 0) and `pay` (the amount booked for her at the new program, or 0).

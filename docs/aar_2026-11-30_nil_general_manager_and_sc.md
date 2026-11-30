@@ -2,6 +2,8 @@
 
 30 November 2026. This run built the NIL economy, a general manager seat and a strength and conditioning coach for every program, on the owner's decisions after the design study ([design_nil_and_general_manager.md](design_nil_and_general_manager.md)). The study was input; the owner's decisions were the rules.
 
+**Changed later the same day.** Three things in this record were extended by later runs, recorded in [aar_2026-11-30_player_motivations_and_franchise_players.md](aar_2026-11-30_player_motivations_and_franchise_players.md): pay shares, asking prices and what a general manager thinks a player is worth are now multiplied by a position value; boosters can pay to keep or land a player outside the budget; and general managers can be hired away by bigger programs ("GMs do not poach each other yet" under Left open is superseded). The formulas and constants are under "The mechanics in numbers" below, and the consolidated record is [mechanics_record_2026-11-30.md](mechanics_record_2026-11-30.md).
+
 ## What was asked
 
 * Money never reaches the field.
@@ -48,6 +50,75 @@ From general knowledge of the game's staff model, not its names, text or screens
 * The GM works like a director of football: acts on their own within a budget, handles transfers and contracts, and is rated for judging ability, judging potential, negotiating and working with young players. Budgeting and booster relations were kept for the college money side. Judging potential sets how true the GM's price is on freshmen and sophomores, judging ability on everyone else, and working with young players raises what the GM will pay to keep or land them.
 * As with a director of football, the manager does not run the money but can see what was done and why.
 
+## The mechanics in numbers
+
+Added in the evening audit of 30 November, read from the code as it stands. A rating of 25 to 95 becomes a unit of 0 to 1 by `(rating - 25) / 70` (`front_office.unit`).
+
+### Budgets (`engine/nil_economy.py`)
+
+* `score = W_PRESTIGE * rank + W_MARKET * market + W_SUCCESS * success + W_BOOSTERS * boosters * (0.5 + 0.5 * success) + identity`, held to 0 to 1, with weights 0.58, 0.14, 0.14 and 0.08.
+  * `rank` is the program's place in the league's prestige order, 0 to 1.
+  * `market` is `MARKET_SCORE`: small 0, medium 0.4, large 0.7, major 1.0.
+  * `success` is `0.75 * win rate + 0.15 if it made the playoff + 0.10 if it won the title`. Before a first season it is `0.3 + 0.4 * (prestige - 10) / 85`.
+  * `boosters` is the general manager's booster relations rating as a unit.
+  * `identity` is fixed per program per world, inside plus or minus `IDENTITY` (0.06).
+* `budget = BUDGET_MIN * (BUDGET_MAX / BUDGET_MIN) ** score`, which is `50,000 * 400 ** score`.
+* With a budget last year, the new one is the geometric mean of last year's and the target (`SMOOTH` 0.5 on a log scale), less last year's overspend up to `OVERSPEND_CARRY` (a tenth of the target). Rounded to the nearest ₳1,000 and held inside ₳50,000 to ₳20,000,000.
+* The general manager's persona splits money off for the offseason (`front_office.PERSONAS`): pays for stars 15 percent to keep players, 15 to the portal, 12 to recruiting; balanced 12, 12, 14; spreads the money 10, 10, 16.
+
+### The pay sheet (`build_sheet`)
+
+1. Planned payroll is `budget * rate`, where `rate = SPEND_PLAN + noise`, `SPEND_PLAN` is 0.95, the noise has standard deviation `0.015 + 0.07 * (1 - budgeting unit)`, and the result is held to 0.80 to 1.12.
+2. Offseason commitments are paid first at their agreed amount.
+3. Every other player gets a weight of `(PAY_FLOOR_W + quality ** k) * position value`. `quality` is the share of players at her position, league wide, she rates above. `PAY_FLOOR_W` is 0.003. `k` is the persona's exponent: 5.5 pays for stars, 4.5 balanced, 3.2 spreads the money. Position value was added later the same day.
+4. The rest of the payroll is split by weight, with no player over `PLAYER_CAP` (0.20) of the budget. Money over the cap flows back to the others.
+5. Booster money, when a player has any, is stored beside her pay and is not in the budget or the spending.
+
+### What the market pays (`market_curve`, `market_value`, `standing`)
+
+* Players are sorted into `MARKET_BINS` (40) bands of quality. The market for a band is the `MARKET_PCT` (0.75) point of league pay in that band and the two beside it. A better band is never worth less than a worse one.
+* How good a player thinks she is: her quality, plus 0.05 for a national honor last season, 0.025 for an all conference honor or 0.03 for any other, plus 0.02 for 8 or more games played, less 0.05 for 2 or fewer.
+
+### The whisperer (`offseason_open`)
+
+1. `ask = market value at her standing * greed * position value for the year`, with greed drawn inside `GREED`, 0.95 to 1.20.
+2. She is content if `ask <= CONTENT_RATIO * pay` (1.35) or `ask - pay < CONTENT_GAP` (₳2,500).
+3. Otherwise the chance she asks is `min(SEEK_CAP, SEEK_BASE + SEEK_SLOPE * log2(ask / max(500, pay)))`, which is `min(0.35, 0.02 + 0.07 * log2(...))`, times `1 - LOYALTY_DAMP * loyalty` (0.8), times 0.7 for a senior and 0.8 for a freshman. A player who has already transferred never asks.
+4. The general manager answers the best players first. She meets the demand when the coach wants the player (a starter, or quality 0.55 or better), the general manager's own price is at least `GM_ACCEPT` (0.75) of the ask, and the raise fits in what is left of the retention money. The retention money is the persona's share of the budget times `stretch`.
+5. Everyone else enters the portal asking that amount, with one of three recorded reasons: not wanted, the general manager valued her less, or no money left.
+
+### The general manager's judgment
+
+* Price (`gm_price`): `market value * exp(error) * lift`. The error is a fixed draw per general manager and player with standard deviation `0.30 * (1 - judging unit)`, using judging potential for freshmen and sophomores and judging ability for everyone else. `lift = 1 + 0.12 * (youngsters unit - 0.5)` for freshmen and sophomores.
+* `stretch = 1 + 0.25 * (1 - budgeting unit)`: how far past a pool a careless budgeter goes.
+* `close_factor = 1 - 0.12 * negotiation unit`: the share of an agreed offer a transfer or recruit ends up costing.
+* Portal offers (`portal_pricer`): if a player has an asking price the program can afford and the general manager's price is at least 0.75 of it, the offer is the ask. Otherwise it is the smallest of the coach's base share, 1.1 times the general manager's price, and the portal money left.
+* Chasing money movers (`gm_money_offers`): up to 2 per program, only a player rated above the program's last starter at her position.
+* Recruits (`gm_recruit_offers`): the best recruit on the coach's list is offered 30 percent of the recruiting pool, the next 15 percent, then 15 percent divided by her place in the list.
+
+### General managers as people (`engine/front_office.py`)
+
+* Six ratings, each drawn around `42 + 0.25 * prestige` with standard deviation 11, held to 25 to 95: judging ability, judging potential, negotiation, working with young players, budgeting, booster relations. Persona drawn 3 to 5 to 3 (stars, balanced, depth). Age 31 to 58. Starting reputation `40 + 0.2 * prestige`, plus or minus 6.
+* Each season: `expected = 0.25 + 0.5 * (prestige - 10) / 85`; `target = 50 + 45 * (win rate - expected) + 20 * (win rate - 0.5) - 60 * overspend`; `reputation = 0.8 * old + 0.2 * target`. Each rating has a 30 percent chance to gain a point under age 50 and 15 percent after; from 62 each has a 30 percent chance to lose one.
+* Retirement: none before 62, then `0.04 * (age - 61)` a year up to 0.6, certain at 78.
+* An AI head coach fires on one seeded roll per program and year (`fire_reasons`): overspent by more than 8 percent (roll under 0.55); overspent by more than 3 percent in two of the last three years (0.60); two years in the seat or more, more than 0.18 short of the expected win rate this year and more than 0.12 short last year (0.40); budget down more than 30 percent and more than 0.10 short (0.25); a new head coach (0.08). A general manager whose contract is up and whose reputation is under 42 is let go 60 percent of the time.
+* The market (`_fill_vacancies`): the free pool (under 70 years old) plus at least 6 newly generated candidates. A program scores a candidate `overall + 0.35 * reputation - 3 * times fired`, plus or minus 4. A candidate scores a job `(0.4 + ambition) * prestige + 6 * log10(budget)`, plus or minus 6. Each program lists its best 10 and the stable matching from the coaching market pairs them. A program does not rehire the one it just fired. The pool keeps its best 40 by reputation.
+* The user can fire the general manager once a year.
+
+### The strength and conditioning coach (`engine/front_office.py`, `sc_player` in `engine/dev_stock.py`, `engine/injuries.py`)
+
+* Three ratings, each drawn around `42 + 0.25 * prestige` with standard deviation 15, held to 25 to 95: fitness, speed and physio. A new dynasty's coach has already been in place 0 to 3 years.
+* Tenure: `sc_tenure_factor = min(1.0, 0.55 + 0.15 * full seasons with the program)`, so full effect comes in the fourth season.
+* Injuries: `sc_injury_mult = 1 - SC_INJURY_CUT * physio unit ** 1.3 * (0.7 + 0.3 * tenure)`, with `SC_INJURY_CUT` 0.18, never under 0.82 and never over 1.
+* Recovery: `sc_recovery_mult = 1 - SC_RECOVERY_CUT * physio unit ** 1.3`, with `SC_RECOVERY_CUT` 0.20. An injury of more than one week lasts `max(1, round(weeks * multiplier))`.
+* Growth: a pass after the staff's teaching. Fitness teaches the strength and conditioning category (power, stamina, pass rush strength) at intensity 1.0; speed work teaches speed and agility at 0.6 (`SC_PORTFOLIO`). The offer is `85 * d * intensity * fit * coachability * ethic_term * reps * tenure`, with the same `d`, fit, success check and playing time terms as a coach. Because `d` is zero at a unit of 0.20 or less, a rating of 39 or lower teaches nothing.
+* Its own limits: `SC_SEASON_RAW_CAP` 8 raw points and `SC_SEASON_OVR_CAP` 1.0 overall point a season, 5 on one rating, the pinned ceiling and the stock left. It only ever adds.
+* Turnover: retirement on the same curve as a general manager. When a contract ends it is renewed 80 percent of the time if the coach's overall is 50 or more. A coach under 52 has a 25 percent chance a year to gain a point in each rating.
+
+### Streams
+
+Every draw is `sha256` seeded on `vb-frontoffice-v1` plus a purpose and its keys: `identity`, dynasty, team; `sheet`, dynasty, team, year; `whisper`, dynasty, team, player, year; `eval`, general manager, team, player, year; `fire`, team, general manager, year; `market`, dynasty, year; `retire`, card, year; `gm`, key and `sc`, key for new people. The S&C growth pass uses `vb-devstock-v1:sc-took`, `sc-fit` and `sc-round`.
+
 ## Checks (no test suite, at the owner's request)
 
 * Modules import; the stats site pages render on a fresh dynasty: the NIL index and league pages, the team money page, the college team page for your program (Front office, Pay, Fire GM) and another program (no Fire GM), and the dynasty hub. Fire GM replaces the GM through `/stats/do`; a second firing the same year is refused.
@@ -71,5 +142,5 @@ From general knowledge of the game's staff model, not its names, text or screens
 * The site's My Team builder (one season mode) still lets the user set NIL amounts and lock players with retention money. It has no GM; it was left alone because another change is editing its portal page at the same time.
 * A save loaded mid season gets its S&C injury multipliers at the next season start.
 * Budgets were checked for one offseason. Whether money concentrates talent over many seasons (money buys players, players win, winning raises budgets) needs a long replay; prestige regression and the one fifth cap are the brakes today.
-* GMs do not poach each other yet, and the head coach's satisfaction does not yet react to refused wants.
+* GMs do not poach each other yet, and the head coach's satisfaction does not yet react to refused wants. (Superseded the same day: a general manager with a good name can now be hired away by a bigger program. The owner did not want coaches upset with general managers, so that part was not built.)
 * The database save does not carry the development ledger (an older gap, left alone).
