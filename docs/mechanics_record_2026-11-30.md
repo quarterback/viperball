@@ -1339,4 +1339,14 @@ Measured results with the fix: one full season, 1,230 games, 205 programs, `scri
 
 Defenses still separate by the quality of their rush: the top quarter by pass rush get 3.66 sacks a game (14.9 percent) and the bottom quarter 1.89 (8.2 percent). At the start of the day the league was at 2.30 sacks a game.
 
-Whether a good offensive line now protects its passer better is measured separately: `pressure_report.py` gained a table of sacks allowed by quarter of teams ranked on pass block. Those numbers are added below when that run finishes.
+Whether a good offensive line now protects its passer better is measured separately: `pressure_report.py` gained a table of sacks allowed by quarter of teams ranked on pass block. The numbers follow.
+
+Sacks allowed by the quality of the offensive line, same season:
+
+| Teams ranked on pass block | Sacks allowed a game | Sack rate allowed |
+|---|---|---|
+| Bottom quarter | 3.78 | 15.5% |
+| Middle half | 2.86 | 11.8% |
+| Top quarter | 1.88 | 7.9% |
+
+A top quarter line gives up half the sacks of a bottom quarter line. That is the same size of gap as between the best and worst pass rushes (3.66 against 1.89), so the two sides of the line now matter equally. No before figure exists for this table: it was added to the report after the fix.
