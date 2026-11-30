@@ -1282,3 +1282,23 @@ This record came from an audit of the five topic records against the code, asked
 * Any league rate with the current sack caps.
 * The comment above `STAR_KEEP` in `engine/nil_economy.py` still says "once a season"; the tiers below it are what the code does. The comment was left alone because no code was to be changed.
 * The site's letter grades for team lines were read from `letter_grade` only; the page that calls it was not opened.
+
+## Added after the record: league rates with the current sack caps
+
+Measured after the record above was written, with the code as it stands (per snap sack caps 0.25 and 0.27). `scripts/pressure_report.py --seasons 2`, seed 2026, 2,460 games, 204 programs, full regular seasons.
+
+| Per team per game | Start of the day | With the higher caps | Now |
+|---|---|---|---|
+| Sacks | 2.30 | 3.74 | 3.48 |
+| Tackles for loss, sacks included | 7.3 | 10.1 | 9.87 |
+| Runs stopped for no gain or a loss | 19.4% | 24.7% | 24.7% |
+| Points | 40.1 | 36.8 | 37.1 |
+| Sack rate on kick passes | not recorded here | 15.5% | 14.4% |
+
+Other rates now: yards per play 4.45, completion 56.0 percent, hurry rate 18.0 percent, yards per carry 4.17, run tackles for loss 5.15 a team game, middle margin 20 points, games decided by 30 or more 21.8 percent.
+
+Teams by the quality of their front, now: the top quarter by pass rush get 4.39 sacks a game and the bottom quarter 2.35. The top quarter by run stop stop 27.6 percent of runs and the bottom quarter 21.7 percent.
+
+The biggest single games still reach 10 to 12 sacks for one player.
+
+A test also found that the scouting view worked out a lineman's overall without her line play ratings, so it read lower than her card. `scouting.overall_from` now uses the same weights as the card.
