@@ -135,6 +135,12 @@ with the replay script before any tuning.
   career, program policy, dynasty roster continuity, dynasty program count, coaching pages,
   high school pages, career continuity, reconciliation, the root level dynasty and
   recruiting tests, the NiceGUI freeze and root redirect tests. All pass.
+* Direct checks: the changed recruit profile and portal templates render with estimates,
+  and a generated 36 player roster with a generated staff develops through
+  `develop_team` with every player getting a plain development line.
+* A full dynasty season followed by the offseason advance was started as a smoke run and
+  stopped on Ron's instruction not to run long checks. The dynasty offseason path itself
+  has not been run end to end; that is the first thing to watch on the next real save.
 
 ## Left open
 
