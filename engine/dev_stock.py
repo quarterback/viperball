@@ -448,11 +448,93 @@ def coach_player(card, staff: dict, ledger: dict, season: int, *,
     return entry
 
 
+# --- strength and conditioning --------------------------------------------------
+# The S&C coach (engine/front_office.py) teaches two categories to every
+# player on the roster, in a pass of its own after the staff: fitness drives
+# strength and conditioning, speed work drives speed and agility. It has its
+# own small season limits, so it never takes room from the coaches, and it
+# only ever adds. Its effect grows with seasons in the program.
+SC_PORTFOLIO = {"physical": ("fitness", 1.0), "movement": ("speed", 0.6)}
+SC_SEASON_RAW_CAP = 8.0
+SC_SEASON_OVR_CAP = 1.0
+
+
+def sc_player(card, sc: dict, ledger: dict, season: int, tenure: float = 1.0) -> Dict[str, int]:
+    """One offseason of S&C work on one card. Returns points landed by
+    category. A poor S&C coach (rating near the bottom) teaches nothing."""
+    from .front_office import unit
+    pid = getattr(card, "player_id", "") or card.full_name
+    entry = ledger.get(pid)
+    if not entry or not sc:
+        return {}
+    profile = latent_profile(pid, getattr(card, "coachability", 50))
+    have = set(player_attrs(card))
+    ethic_term = ETHIC_FLOOR + (1 - ETHIC_FLOOR) * profile["ethic"]
+    reps = reps_term(getattr(card, "season_games_played", GAMES_FULL))
+    sid = sc.get("id", "sc")
+    offers = {}
+    for k, (rating, intensity) in SC_PORTFOLIO.items():
+        if not any(a in have for a in CATEGORIES[k]):
+            continue
+        d = d_of(unit(sc.get(rating, 50)))
+        if d <= 0:
+            continue
+        c_k = profile["coach"][k]
+        p_took = SUCCESS[0] + SUCCESS[1] * c_k * ethic_term
+        if stable_rng(f"{VERSION}:sc-took:{pid}:{sid}:{k}:{season}").random() >= p_took:
+            continue
+        fit = stable_rng(f"{VERSION}:sc-fit:{pid}:{sid}:{k}").uniform(*FIT_BAND)
+        offers[k] = TEACH_RATE * d * intensity * fit * c_k * ethic_term * reps * tenure
+    if not offers:
+        return {}
+    w = _weights(card)
+    coached = entry.setdefault("coached", {})
+    raw_left = min(SC_SEASON_RAW_CAP, max(0.0, entry["stock_total"] - entry["spent"]))
+    ovr_left = SC_SEASON_OVR_CAP
+    rr = stable_rng(f"{VERSION}:sc-round:{pid}:{season}")
+    landed: Dict[str, int] = {}
+    for k, total in sorted(offers.items(), key=lambda kv: (-kv[1], kv[0])):
+        attrs = [a for a in CATEGORIES[k] if a in have]
+        head = {}
+        for a in attrs:
+            room = trainable_cap(entry, profile, card, a) - coached.get(a, 0)
+            head[a] = max(0.0, min(room, RATING_MAX - float(getattr(card, a))))
+        room = sum(head.values())
+        if room <= 0:
+            continue
+        want = min(total, room)
+        for a in attrs:
+            if head[a] <= 0 or raw_left < 1:
+                continue
+            g = min(want * head[a] / room, head[a], ATTR_RATE, raw_left)
+            if w.get(a, 0) > 0:
+                g = min(g, ovr_left / w[a])
+            n = int(g) + (1 if rr.random() < g - int(g) else 0)
+            n = max(0, min(n, int(math.floor(head[a] + 1e-9)), int(raw_left)))
+            if n <= 0:
+                continue
+            setattr(card, a, int(getattr(card, a)) + n)
+            coached[a] = coached.get(a, 0) + n
+            raw_left -= n
+            ovr_left -= n * w.get(a, 0)
+            landed[k] = landed.get(k, 0) + n
+    entry["spent"] = round(min(entry["stock_total"], entry["spent"] + sum(landed.values())), 3)
+    last = entry.get("last") or {}
+    if landed:
+        taught = last.setdefault("taught", {})
+        for k, n in landed.items():
+            taught[k] = taught.get(k, 0) + n
+        last["sc"] = dict(landed)
+    entry["last"] = last
+    return landed
+
+
 # --- the team offseason ---------------------------------------------------------
 
 def develop_team(cards: list, staff: dict, *, season: int, ledger: dict,
                  rng: Optional[random.Random] = None, dq_boost: float = 0.0,
-                 team: str = "", hc_multiplier: float = 1.0):
+                 team: str = "", hc_multiplier: float = 1.0,
+                 sc: Optional[dict] = None, sc_tenure: float = 1.0):
     """Natural growth then staff teaching for one program's offseason.
 
     Returns the natural path's DevelopmentReport, so callers keep the same
@@ -466,6 +548,8 @@ def develop_team(cards: list, staff: dict, *, season: int, ledger: dict,
         natural = sum(max(0, getattr(c, a) - v) for a, v in vals.items())
         coach_player(c, staff, ledger, season, natural_raw=natural, year_before=year,
                      team=team, hc_multiplier=hc_multiplier)
+        if sc:
+            sc_player(c, sc, ledger, season, sc_tenure)
     return report
 
 

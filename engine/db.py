@@ -1179,7 +1179,9 @@ def _serialize_injury_tracker(tracker) -> dict:
     for team_name, injuries in tracker.active_injuries.items():
         active[team_name] = [inj.to_dict() for inj in injuries]
     season_log = [inj.to_dict() for inj in tracker.season_log]
-    return {"active_injuries": active, "season_log": season_log}
+    return {"active_injuries": active, "season_log": season_log,
+            "team_injury_mult": dict(getattr(tracker, "team_injury_mult", None) or {}),
+            "team_recovery_mult": dict(getattr(tracker, "team_recovery_mult", None) or {})}
 
 
 def _deserialize_injury_tracker(data: dict):
@@ -1189,6 +1191,8 @@ def _deserialize_injury_tracker(data: dict):
 
     tracker = InjuryTracker()
     tracker.rng = random.Random()
+    tracker.team_injury_mult = dict(data.get("team_injury_mult") or {})
+    tracker.team_recovery_mult = dict(data.get("team_recovery_mult") or {})
 
     for team_name, inj_list in data.get("active_injuries", {}).items():
         tracker.active_injuries[team_name] = [
@@ -1353,6 +1357,8 @@ def serialize_dynasty(dynasty) -> dict:
         "portal_history": {str(k): v for k, v in dynasty.portal_history.items()} if dynasty.portal_history else {},
         "nil_history": {str(k): v for k, v in dynasty.nil_history.items()} if dynasty.nil_history else {},
         "coaching_history": {str(k): v for k, v in dynasty.coaching_history.items()} if dynasty.coaching_history else {},
+        # NIL economy and front office (engine/nil_economy.py); plain JSON.
+        "nil_state": getattr(dynasty, "nil_state", None) or {},
     }
 
     # Coaching staffs — CoachCard objects need .to_dict()
@@ -1458,6 +1464,7 @@ def deserialize_dynasty(data: dict):
     dynasty.portal_history = {int(k): v for k, v in data.get("portal_history", {}).items()}
     dynasty.nil_history = {int(k): v for k, v in data.get("nil_history", {}).items()}
     dynasty.coaching_history = {int(k): v for k, v in data.get("coaching_history", {}).items()}
+    dynasty.nil_state = data.get("nil_state") or {}
 
     # Player career stats
     for name, ps_data in data.get("player_stats", {}).items():

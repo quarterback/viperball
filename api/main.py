@@ -442,9 +442,11 @@ class QuickGameRequest(BaseModel):
 
 
 class NILAllocateRequest(BaseModel):
-    recruiting_pool: float
-    portal_pool: float
-    retention_pool: float
+    # The general manager sets the pools (engine/nil_economy.py); these are
+    # kept for old clients and ignored in a dynasty with a front office.
+    recruiting_pool: float = 0.0
+    portal_pool: float = 0.0
+    retention_pool: float = 0.0
 
 class NILDealRequest(BaseModel):
     pool: str
@@ -3101,6 +3103,14 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
     session["injury_tracker"] = InjuryTracker()
     session["injury_tracker"].seed(stable_hash(f"{dynasty.dynasty_name}_{dynasty.current_year}_inj") % 999999)
     season.injury_tracker = session["injury_tracker"]
+    # Front office: every program's GM sets this season's pay sheet, and the
+    # strength and conditioning coach sets the injury rate and recovery.
+    from engine import nil_economy
+    from engine.front_office import sc_recovery_mult
+    nil_economy.ensure(dynasty, nil_economy.rosters_from_season(season), dynasty.current_year, season)
+    session["injury_tracker"].team_injury_mult = nil_economy.injury_mults(dynasty, season.teams, dynasty.current_year)
+    session["injury_tracker"].team_recovery_mult = {
+        t: sc_recovery_mult(nil_economy.sc_for(dynasty, t)) for t in season.teams}
 
     existing_dq = session.get("dq_manager")
     if existing_dq:
@@ -3344,45 +3354,25 @@ def dynasty_advance(session_id: str):
                 dynasty.team_prestige[human_team] + int(facilities_boost)
             )
 
-    dynasty._nil_programs = {}
-    for team_name in dynasty.team_histories:
-        if team_name in (getattr(dynasty, "retired_programs", []) or []):
-            continue
-        prestige = dynasty.team_prestige.get(team_name, 50)
-        state = ""
-        for conf in dynasty.conferences.values():
-            if team_name in conf.teams:
-                break
-        market = estimate_market_tier(state) if state else "medium"
-        prev_wins = 5
-        champ = False
-        if prev_year in dynasty.awards_history:
-            awards = dynasty.awards_history[prev_year]
-            if team_name == awards.champion:
-                champ = True
-        sr = dynasty.team_histories[team_name].season_records.get(prev_year, {})
-        prev_wins = sr.get("wins", 5)
-
-        if team_name == human_team:
-            budget = generate_nil_budget(
-                prestige=prestige, market=market,
-                previous_season_wins=prev_wins, championship=champ, rng=rng,
-            )
-            nil_topup = dq_boosts.get("nil_topup", 0)
-            if nil_topup > 0:
-                budget += int(nil_topup)
-            program = NILProgram(team_name=team_name, annual_budget=budget)
-        else:
-            program = auto_nil_program(
-                team_name=team_name, prestige=prestige, market=market,
-                previous_wins=prev_wins, championship=champ, rng=rng,
-            )
-        dynasty._nil_programs[team_name] = program
-
     last_season = dynasty.seasons.get(prev_year, season)
     offseason_player_cards = {}
     for t_name, t_obj in last_season.teams.items():
         offseason_player_cards[t_name] = [player_to_card(p, t_name) for p in t_obj.players]
+
+    # Front office (engine/nil_economy.py): GMs booked, fired and hired,
+    # budgets set (the home market now comes from the program's state), and
+    # the whisperer: players who want more money ask their GM.
+    from engine import nil_economy
+    retired_now = set(getattr(dynasty, "retired_programs", []) or [])
+    # The old budget roll took two draws per program from the offseason rng.
+    # Take them still, so the portal and everything after it are unchanged.
+    for team_name in dynasty.team_histories:
+        if team_name not in retired_now:
+            rng.randint(500_000, 1_000_000)
+            rng.uniform(0.90, 1.10)
+    front = nil_economy.offseason_open(
+        dynasty, {t: c for t, c in offseason_player_cards.items() if t not in retired_now},
+        year, last_season)
 
     retention_risks = []
     if human_team in offseason_player_cards:
@@ -3421,7 +3411,10 @@ def dynasty_advance(session_id: str):
     populate_portal(portal, {t:[c for c in cards if c.year != "Graduate"]
                              for t,cards in offseason_player_cards.items()},
                     team_records, rng=rng, team_prestige=dynasty.team_prestige,
-                    coaching_retention={t:position_retention_bonus(s,year) for t,s in dynasty._coaching_staffs.items()})
+                    coaching_retention={t:position_retention_bonus(s,year) for t,s in dynasty._coaching_staffs.items()},
+                    money_seekers=front["money_seekers"],
+                    player_retention=front["player_retention"])
+    nil_economy.tag_portal(portal, offseason_player_cards)
 
     # The same actual HS seniors shown on the scouting board enter college.
     from engine.college_feeder import advance_college_feeder
@@ -3478,6 +3471,27 @@ def dynasty_advance(session_id: str):
         "portal_entries": len(portal.entries),
         "recruit_pool_size": len(recruit_pool),
     }
+
+
+@app.post("/sessions/{session_id}/dynasty/front-office/fire-gm")
+def dynasty_fire_gm(session_id: str):
+    """The head coach fires the general manager. That is the user's only
+    say over the front office: the GM's money decisions are their own. A
+    replacement comes from the GM market at once."""
+    from engine import nil_economy
+    from engine.db import save_dynasty as db_save_dynasty
+    session = _get_session(session_id)
+    dynasty = _require_dynasty(session)
+    team = dynasty.coach.team_name
+    season = session.get("season")
+    if nil_economy.gm_for(dynasty, team) is None and season is not None:
+        nil_economy.ensure(dynasty, nil_economy.rosters_from_season(season), dynasty.current_year, season)
+    try:
+        result = nil_economy.fire_gm(dynasty, team, dynasty.current_year)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    db_save_dynasty(dynasty, save_key=session_id)
+    return result
 
 
 @app.get("/sessions/{session_id}/dynasty/status")
@@ -3862,13 +3876,17 @@ def offseason_nil_allocate(session_id: str, req: NILAllocateRequest):
     if nil_prog is None:
         raise HTTPException(status_code=400, detail="No NIL program found")
 
-    total = req.recruiting_pool + req.portal_pool + req.retention_pool
-    if total > nil_prog.annual_budget:
-        raise HTTPException(status_code=400, detail=f"Total allocation ${total:,.0f} exceeds budget ${nil_prog.annual_budget:,.0f}")
-
-    nil_prog.recruiting_pool = req.recruiting_pool
-    nil_prog.portal_pool = req.portal_pool
-    nil_prog.retention_pool = req.retention_pool
+    # The general manager already split the budget (engine/nil_economy.py).
+    # The head coach has no say over the money; this step only moves on.
+    dynasty = session.get("dynasty")
+    from engine.nil_economy import gm_for
+    if dynasty is None or gm_for(dynasty, dynasty.coach.team_name) is None:
+        total = req.recruiting_pool + req.portal_pool + req.retention_pool
+        if total > nil_prog.annual_budget:
+            raise HTTPException(status_code=400, detail=f"Total allocation {total:,.0f} exceeds budget {nil_prog.annual_budget:,.0f}")
+        nil_prog.recruiting_pool = req.recruiting_pool
+        nil_prog.portal_pool = req.portal_pool
+        nil_prog.retention_pool = req.retention_pool
 
     offseason["phase"] = "portal"
 
@@ -3931,33 +3949,35 @@ def offseason_portal_offer(session_id: str, req: PortalOfferRequest):
     if req.entry_index < 0 or req.entry_index >= len(portal.entries):
         raise HTTPException(status_code=400, detail="Invalid entry index")
 
-    # Validate NIL offer against portal budget
     nil_prog = offseason.get("nil_program")
-    if nil_prog and req.nil_amount > 0:
-        if req.nil_amount > nil_prog.portal_remaining:
-            raise HTTPException(
-                status_code=400,
-                detail=f"NIL offer ${req.nil_amount:,.0f} exceeds remaining portal budget ${nil_prog.portal_remaining:,.0f}",
-            )
-
     entry = portal.entries[req.entry_index]
     human_team = dynasty.coach.team_name
-    success = portal.make_offer(human_team, entry, nil_amount=req.nil_amount)
+    # The head coach picks the player; the general manager decides the money.
+    from engine import nil_economy
+    nil_amount = req.nil_amount
+    if nil_economy.gm_for(dynasty, human_team) is not None:
+        made = sum(1 for e in portal.entries if human_team in (e.offers or []))
+        base = (nil_prog.portal_pool if nil_prog else 0.0) * (0.35 if made == 0 else 0.15 / made)
+        nil_amount = nil_economy.portal_pricer(dynasty, dynasty.current_year)(human_team, entry, made, base)
+    elif nil_prog and nil_amount > nil_prog.portal_remaining:
+        raise HTTPException(status_code=400, detail="NIL offer exceeds remaining portal budget")
+    success = portal.make_offer(human_team, entry, nil_amount=nil_amount)
     if not success:
         raise HTTPException(status_code=400, detail="Cannot make offer to this player")
 
     # Track NIL spend in the budget
-    if nil_prog and req.nil_amount > 0:
+    if nil_prog and nil_amount > 0:
         nil_prog.make_deal(
             pool="portal",
             player_id=getattr(entry, "player_id", entry.player_name),
             player_name=entry.player_name,
-            amount=req.nil_amount,
+            amount=nil_amount,
             year=dynasty.current_year,
         )
 
     return {
         "offered": True,
+        "nil_amount": nil_amount,
         "player": _serialize_portal_entry(entry),
         "portal_remaining": nil_prog.portal_remaining if nil_prog else 0,
     }
@@ -3984,6 +4004,15 @@ def offseason_portal_commit(session_id: str, req: PortalCommitRequest):
     remaining = portal.transfers_remaining(human_team)
     if remaining == 0:
         raise HTTPException(status_code=400, detail="You have reached your transfer cap")
+    if getattr(entry, "money_move", False):
+        # He left his school for money. He signs only if your GM pays it.
+        from engine import nil_economy
+        paid = nil_economy.gm_will_pay(dynasty, human_team, entry, dynasty.current_year)
+        if paid is None:
+            raise HTTPException(status_code=400, detail=(
+                f"Your general manager will not pay the {nil_economy.fmt(entry.asking)} "
+                f"{entry.player_name} is asking."))
+        entry.nil_offers[human_team] = paid
 
     success = portal.instant_commit(human_team, entry)
     if not success:
@@ -4012,6 +4041,8 @@ def offseason_portal_resolve(session_id: str):
     team_regions = dynasty._estimate_team_regions()
 
     retired = set(getattr(dynasty, "retired_programs", []) or [])
+    from engine import nil_economy
+    pricer = nil_economy.portal_pricer(dynasty, dynasty.current_year)
     for team_name in dynasty.team_histories:
         if team_name == human_team or team_name in retired:
             continue
@@ -4026,7 +4057,12 @@ def offseason_portal_resolve(session_id: str):
             nil_budget=portal_budget,
             max_targets=4,
             rng=rng,
+            pricer=pricer,
         )
+
+    # GMs with money left go after players who left their school for money.
+    nil_economy.gm_money_offers(dynasty, portal, offseason.get("player_cards") or {},
+                                dynasty.current_year, skip={human_team} | retired)
 
     # Discard stale offers from programs frozen since the board was created.
     for entry in portal.entries:
@@ -4037,6 +4073,7 @@ def offseason_portal_resolve(session_id: str):
         team_regions=team_regions,
         rng=rng,
     )
+    nil_economy.record_portal(dynasty, portal, dynasty.current_year)
 
     offseason["phase"] = "recruiting"
 
@@ -4208,6 +4245,14 @@ def offseason_recruiting_resolve(session_id: str):
 
     boards = {human_team: recruit_board}
     all_nil = {human_team: offseason.get("nil_offers", {})}
+    from engine import nil_economy
+    if not all_nil[human_team] and nil_economy.gm_for(dynasty, human_team) is not None:
+        # The head coach chose the recruits; the general manager prices them.
+        human_prog = dynasty._nil_programs.get(human_team)
+        offered = set(recruit_board.offered)
+        all_nil[human_team] = nil_economy.gm_recruit_offers(
+            dynasty, human_team, [r for r in recruit_pool if r.recruit_id in offered],
+            recruit_board.scholarships_available, human_prog.recruiting_pool if human_prog else 0.0)
 
     graduating = offseason.get("graduating", {})
     portal = offseason.get("portal")
@@ -4277,6 +4322,7 @@ def offseason_recruiting_resolve(session_id: str):
         team_rosters=team_rosters if team_rosters else None,
     )
     signed = phased["signed_by_team"]
+    nil_economy.record_signings(dynasty, signed, all_nil, year)
 
     rankings_tuples = []
     for team, recruits in signed.items():

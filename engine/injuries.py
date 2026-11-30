@@ -636,6 +636,19 @@ class InjuryTracker:
     active_injuries: Dict[str, List[Injury]] = field(default_factory=dict)
     season_log: List[Injury] = field(default_factory=list)
     rng: random.Random = field(default_factory=random.Random)
+    # Strength and conditioning (engine/front_office.py): per team, at most
+    # 1.0. Fewer injuries, and quicker returns from the ones that happen.
+    team_injury_mult: Dict[str, float] = field(default_factory=dict)
+    team_recovery_mult: Dict[str, float] = field(default_factory=dict)
+
+    def _sc_mult(self, team_name: str) -> float:
+        return min(1.0, (getattr(self, "team_injury_mult", None) or {}).get(team_name, 1.0))
+
+    def _sc_recovery(self, team_name: str, weeks: int) -> int:
+        m = min(1.0, (getattr(self, "team_recovery_mult", None) or {}).get(team_name, 1.0))
+        if m >= 1.0 or weeks <= 1:
+            return weeks
+        return max(1, int(round(weeks * m)))
 
     def seed(self, s: int):
         self.rng.seed(s)
@@ -706,7 +719,7 @@ class InjuryTracker:
             weeks_out = self.rng.choice([0, 1])
             week_return = week + weeks_out
         else:
-            weeks_out = self.rng.randint(min_wks, max_wks)
+            weeks_out = self._sc_recovery(team_name, self.rng.randint(min_wks, max_wks))
             week_return = week + weeks_out
 
         # Check re-injury: if player had same body part injury before,
@@ -783,7 +796,7 @@ class InjuryTracker:
 
                 base_prob = self._base_prob_for_position(player.position)
                 stamina_mod = max(0.5, (100 - player.stamina) / 100.0) * 0.5
-                prob = base_prob * (1.0 + stamina_mod) * fatigue_mult
+                prob = base_prob * (1.0 + stamina_mod) * fatigue_mult * self._sc_mult(team_name)
 
                 if self.rng.random() < prob:
                     injury = self._make_injury(player, team_name, week)
@@ -910,6 +923,7 @@ class InjuryTracker:
         elif base_stamina > 85:
             rate *= 0.8
 
+        rate *= self._sc_mult(team_name)
         if self.rng.random() < rate:
             injury = self._make_injury(player, team_name, week, in_game=True)
             self.active_injuries.setdefault(team_name, []).append(injury)
