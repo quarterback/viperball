@@ -1324,4 +1324,19 @@ The fix, in `game_engine._plan_kick_pass_rush`:
 
 The owner's ruling: a bigger defensive presence with a lot of sacks is welcome as a counterweight to high scoring, but only once blockers are judged fairly. The sack level is a separate dial (`front_rush_par`, `sack_rate_scale`) to set after seeing where a fair contest lands.
 
-Measured results with the fix: one full season is being simulated; the numbers will be added here.
+Measured results with the fix: one full season, 1,230 games, 205 programs, `scripts/pressure_report.py --seasons 1`, seed 2026.
+
+| Per team per game | Before the fix (two seasons) | After the fix (one season) |
+|---|---|---|
+| Sacks | 3.48 | 2.84 |
+| Sack rate on kick passes | 14.4% | 11.8% |
+| Hurry rate | 18.0% | 14.8% |
+| Tackles for loss, sacks included | 9.87 | 9.23 |
+| Runs stopped for no gain or a loss | 24.7% | 24.9% |
+| Completion | 56.0% | 57.8% |
+| Yards per play | 4.45 | 4.64 |
+| Points | 37.1 | 37.7 |
+
+Defenses still separate by the quality of their rush: the top quarter by pass rush get 3.66 sacks a game (14.9 percent) and the bottom quarter 1.89 (8.2 percent). At the start of the day the league was at 2.30 sacks a game.
+
+Whether a good offensive line now protects its passer better is measured separately: `pressure_report.py` gained a table of sacks allowed by quarter of teams ranked on pass block. Those numbers are added below when that run finishes.

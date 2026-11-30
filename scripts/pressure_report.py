@@ -62,6 +62,7 @@ class Collector:
         self.front = defaultdict(Counter)
         self.reasons = Counter()
         self.team_def = defaultdict(Counter)   # (season, team) -> defensive counts
+        self.team_off = defaultdict(Counter)   # (season, team) -> offensive counts
         self.grades = {}                       # (season, team) -> front grades
         self.disruption = []                   # (score, name, team, note)
 
@@ -159,6 +160,11 @@ class Collector:
             if dside in tdef:
                 tdef[dside]["kp"] += 1
                 tdef[dside]["sacks"] += sack
+            if names:
+                # The same play from the offense's side: sacks its line allowed.
+                o = self.team_off[(season_key, names[off])]
+                o["kp"] += 1
+                o["sacks_allowed"] += sack
             n = call.get("intended_rushers")
             if n is None:
                 recent_kp[dside].append(completed)
@@ -293,6 +299,23 @@ class Collector:
             rows[f"{grade} middle 50%"] = rates(ranked[q:-q])
             rows[f"{grade} top 25%"] = rates(ranked[-q:])
         rows["all teams"] = rates(keys)
+        # The offense's side: sacks allowed by the quality of the pass blocking.
+        okeys = [k for k in self.team_off if k in self.grades and self.team_off[k]["kp"]]
+        ranked = sorted(okeys, key=lambda k: self.grades[k]["pass_block"])
+        q = max(1, len(ranked) // 4)
+
+        def allowed(group):
+            c = Counter()
+            for k in group:
+                c.update(self.team_off[k])
+            games = sum(self.team_def[k]["games"] for k in group) or 1
+            return {"teams": len(group),
+                    "sacks_per_game": round(c["sacks_allowed"] / games, 2),
+                    "sack_pct": round(pct(c["sacks_allowed"], c["kp"]), 1)}
+        if len(ranked) >= 8:
+            rows["pass_block bottom 25% (sacks allowed)"] = allowed(ranked[:q])
+            rows["pass_block middle 50% (sacks allowed)"] = allowed(ranked[q:-q])
+            rows["pass_block top 25% (sacks allowed)"] = allowed(ranked[-q:])
         return rows
 
 
