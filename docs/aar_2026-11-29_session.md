@@ -61,3 +61,22 @@
    an NIL page in the menu, pay and front office sections on team pages, and asking prices in
    the portal. No tests run, at the owner's request. Record:
    [aar_2026-11-30_nil_general_manager_and_sc.md](aar_2026-11-30_nil_general_manager_and_sc.md).
+8. **Player motivations beyond money, and franchise players.** Every player now has a
+   motivation profile of five weights (money, playing time, scheme fit, staying close to
+   home, a big program), built from the preferences recruits already had and carried onto
+   the player card, into the portal and into one yearly decision to leave that names its
+   main reason. Recruits and portal players weigh each school's money, depth chart, scheme
+   fit, distance from home and size; a school where she would never play or does not fit
+   loses points whatever she cares about. Location did nothing before (every program was
+   filed under one region): recruits now sign an average of about 840 miles from home
+   against about 1,100, and 14 to 15 percent in their home state against 3. Five stars sign
+   outside the top fifth of programs 19 to 27 percent of the time, mostly for home, against
+   37 to 63 percent by accident of signing order before. The portal now lands players: about
+   335 of 600 entries find a new school against about 45 of 700, and nearly every player who
+   leaves for playing time and moves starts at her new school. Programs in the lower two
+   thirds of the league may add one franchise player an offseason, paid by a booster outside
+   the NIL budget (38 to 50 programs used it). General managers with a good name can be hired
+   away by bigger programs. The site says what each player cares about, why each portal
+   player left, who may leave and who is a franchise player. The test suite was not run, at
+   the owner's request; one new fast test file was. Record:
+   [aar_2026-11-30_player_motivations_and_franchise_players.md](aar_2026-11-30_player_motivations_and_franchise_players.md).
