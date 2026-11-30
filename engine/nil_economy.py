@@ -83,8 +83,8 @@ MARKET_PCT = 0.75        # the market a player sees: this percentile of pay
 # would slip under the line: a program must also be at or under the same
 # place in the league's order of budgets.
 FRANCHISE_CUTOFF = 2.0 / 3.0
-#: Programs above the line get no franchise player, but once a season a booster
-#: pays the raise that keeps one of their stars who asked for more.
+#: Programs above the line get no franchise player, but boosters pay the raises
+#: that keep their stars who asked for more, as many a season as STAR_KEEP_TIERS allows.
 STAR_KEEP = True
 #: How many stars a booster keeps each offseason, by place in the league's
 #: prestige order (0 lowest, 1 highest): the biggest programs keep the most.
