@@ -149,3 +149,5 @@ Two rules from the owner after the first build.
 * **Booster keep at top programs.** A program above the franchise line cannot land a franchise player, but once a season a booster pays the raise that keeps its best star who asked for more (`nil_economy.STAR_KEEP`). The general manager goes on paying her current deal and keeps the retention money for others. The site labels her "Star kept by a booster".
 
 Checked by playing one four game season and offseason through the app, 204 programs. Of 627 portal entries, 410 moved. Of the players left without an offer, 68 were placed where they are first choice and 217 went back to school. Boosters: 26 franchise keeps, 12 franchise transfers and 6 franchise recruits at the lower programs, and 15 stars kept at top programs. The test suite was not run.
+
+The owner then tiered the booster keep by prestige: the top tenth of programs can keep three stars an offseason, the next tenth two, and the rest of the programs above the franchise line one (`nil_economy.STAR_KEEP_TIERS`). The owner also confirmed that a player returns to her school when it did not sign someone at her position.

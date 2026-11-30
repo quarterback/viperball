@@ -86,6 +86,17 @@ FRANCHISE_CUTOFF = 2.0 / 3.0
 #: Programs above the line get no franchise player, but once a season a booster
 #: pays the raise that keeps one of their stars who asked for more.
 STAR_KEEP = True
+#: How many stars a booster keeps each offseason, by place in the league's
+#: prestige order (0 lowest, 1 highest): the biggest programs keep the most.
+STAR_KEEP_TIERS = ((0.90, 3), (0.80, 2), (0.0, 1))
+
+
+def star_keeps(dynasty, team: str, season=None) -> int:
+    rank = prestige_rank(dynasty, team, season)
+    for floor, n in STAR_KEEP_TIERS:
+        if rank >= floor:
+            return n
+    return 1
 FRANCHISE_MIN_Q = 0.80       # keep or transfer: better than this share of the league at her position
 FRANCHISE_MIN_STARS = 4      # recruit: at least this many stars
 FRANCHISE_MIN_FIT = 45.0     # she must fit the scheme (engine/motivation.py, 50 is neutral)
@@ -812,6 +823,8 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
     fr_ok = franchise_programs(dynasty, teams, season,
                                budgets={t: plans[t]["budget"] for t in teams})
     fr_used: Dict[str, str] = {}
+    star_used: Dict[str, int] = {}
+    star_cap = {t: star_keeps(dynasty, t, season) for t in teams}
     fr_kept: set = set()
     st["franchise"][str(year)] = []
     for team in sorted(teams):
@@ -842,7 +855,8 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
             raise_ = ask - pay
             wanted = id(c) in starters or q >= 0.55
             worth = gm_price(gm, curve, q, team, pkey(c), year, young=c.year in YOUNG)
-            star_keep = (STAR_KEEP and team not in fr_ok and team not in fr_used
+            star_keep = (STAR_KEEP and team not in fr_ok
+                         and star_used.get(team, 0) < star_cap[team]
                          and wanted and q >= FRANCHISE_MIN_Q)
             if star_keep:
                 # A program above the franchise line cannot land a franchise
@@ -854,6 +868,7 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
                                  "ovr": c.overall, "was": pay, "now": ask, "franchise": True,
                                  "booster": int(raise_), "star_keep": True})
                 fr_used[team] = "star kept"
+                star_used[team] = star_used.get(team, 0) + 1
                 fr_kept.add(id(c))
                 _franchise_add(st, year, team, pkey(c), how="star kept", player=c.full_name,
                                pos=c.position, ovr=int(c.overall), q=round(q, 3),
