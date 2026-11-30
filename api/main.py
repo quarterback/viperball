@@ -4060,6 +4060,10 @@ def offseason_portal_resolve(session_id: str):
             pricer=pricer,
         )
 
+    # GMs with money left go after players who left their school for money.
+    nil_economy.gm_money_offers(dynasty, portal, offseason.get("player_cards") or {},
+                                dynasty.current_year, skip={human_team} | retired)
+
     # Discard stale offers from programs frozen since the board was created.
     for entry in portal.entries:
         entry.offers = [t for t in entry.offers if t not in retired]

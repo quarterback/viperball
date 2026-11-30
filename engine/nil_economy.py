@@ -808,6 +808,58 @@ def portal_pricer(dynasty, year: int) -> Callable:
     return price
 
 
+def gm_money_offers(dynasty, portal, cards: Dict[str, list], year: int,
+                    skip: Iterable[str] = (), per_team: int = 2) -> int:
+    """GMs with portal money go after players who left their school for
+    money. Only a player the coach would start (better than the program's
+    last starter at his position) and only at his asking price, which the
+    GM must think he is worth and be able to pay. Returns offers made."""
+    st = state(dynasty)
+    movers = [e for e in getattr(portal, "entries", []) if getattr(e, "money_move", False)
+              and e.committed_to is None and not e.withdrawn]
+    if not movers:
+        return 0
+    from .roster_continuity import COLLEGE_DEPTH
+    price = portal_pricer(dynasty, year)
+    ctx = st["open"].get(str(year)) or {}
+    curve = ctx.get("curve") or []
+    left = ctx.get("portal_left") or {}
+    if not curve:
+        return 0
+    skip = set(skip)
+    made = 0
+    for team in sorted(cards):
+        if team in skip or team not in st["gms"]:
+            continue
+        by_pos: Dict[str, List[int]] = {}
+        for c in cards[team]:
+            if getattr(c, "year", "") != "Graduate":
+                by_pos.setdefault(c.position, []).append(c.overall)
+        bar = {}
+        for pos, vals in by_pos.items():
+            vals.sort(reverse=True)
+            n = max(1, round(COLLEGE_DEPTH.get(pos, 4) * 0.5))
+            bar[pos] = vals[n - 1] if len(vals) >= n else 0
+        wants = sorted((e for e in movers if e.origin_team != team and team not in e.offers
+                        and e.overall > bar.get(e.position, 0)),
+                       key=lambda e: (-e.overall, e.player_name))
+        n = 0
+        for e in wants:
+            if n >= per_team:
+                break
+            gm = st["gms"][team]
+            have = left.get(team, 0.0)
+            worth = gm_price(gm, curve, getattr(e, "quality", 0.5) or 0.5, team, pkey(e.player_card), year,
+                             "portal", young=getattr(e.player_card, "year", "") in YOUNG)
+            if e.asking > have or worth < GM_ACCEPT * e.asking:
+                continue
+            amount = price(team, e, 0, e.asking)
+            if amount >= e.asking and portal.make_offer(team, e, nil_amount=amount):
+                n += 1
+                made += 1
+    return made
+
+
 def gm_will_pay(dynasty, team: str, entry, year: int) -> Optional[float]:
     """For an instant signing: the GM pays a money mover's asking, or says no."""
     asking = getattr(entry, "asking", 0.0) or 0.0

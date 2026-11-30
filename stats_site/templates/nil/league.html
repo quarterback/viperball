@@ -99,7 +99,7 @@
         <td><a href="/stats/nil/{{ session_id }}/team/{{ m['from']|urlencode }}">{{ m['from'] }}</a></td>
         <td class="num" data-sort="{{ m.was }}">{{ m.was|bucks }}</td>
         <td class="num" data-sort="{{ m.asking }}">{{ m.asking|bucks }}</td>
-        <td>{% if m.to %}<a href="/stats/nil/{{ session_id }}/team/{{ m.to|urlencode }}">{{ m.to }}</a>{% else %}<span class="vb-meta">Stayed, no offer</span>{% endif %}</td>
+        <td>{% if m.to %}<a href="/stats/nil/{{ session_id }}/team/{{ m.to|urlencode }}">{{ m.to }}</a>{% elif portal_open %}<span class="vb-meta">In the portal, {{ m.offers }} {{ 'offer' if m.offers == 1 else 'offers' }}</span>{% else %}<span class="vb-meta">Stayed, no offer</span>{% endif %}</td>
         <td class="num" data-sort="{{ m.signed_for }}">{% if m.to %}{{ m.signed_for|bucks }}{% endif %}</td>
       </tr>
       {% endfor %}
@@ -107,7 +107,7 @@
     </table>
     </div>
     {% else %}
-    <p class="vb-meta">The portal for this offseason has not closed yet.</p>
+    <p class="vb-meta">Nobody left for money this offseason.</p>
     {% endif %}
   </section>
   {% endif %}

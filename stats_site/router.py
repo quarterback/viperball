@@ -9252,6 +9252,22 @@ def _nil_dynasty(session_id: str):
     return sess, dyn
 
 
+def _live_money_moves(sess):
+    """Players in this offseason's open portal who left for money, or None
+    when no portal is open."""
+    portal = (sess.get("offseason") or {}).get("portal")
+    if portal is None or getattr(portal, "resolved", False):
+        return None
+    out = [{"player": e.player_name, "pos": e.position, "ovr": e.overall, "from": e.origin_team,
+            "was": e.previous_pay, "asking": e.asking,
+            "to": e.committed_to if e.committed_to != e.origin_team else None,
+            "signed_for": (e.nil_offers or {}).get(e.committed_to, 0.0) if e.committed_to else 0.0,
+            "offers": len(e.offers or [])}
+           for e in portal.entries if getattr(e, "money_move", False)]
+    out.sort(key=lambda m: -m["asking"])
+    return out
+
+
 def _nil_year(dyn, year):
     from engine import nil_economy as ne
     ys = ne.years(dyn)
@@ -9301,6 +9317,11 @@ def nil_league(request: Request, session_id: str, year: str = ""):
     budgets = sorted(r["budget"] for r in rows)
     move_year = max((int(k) for k in st["money_moves"]), default=None)
     off_year = max((int(k) for k in st["open"] if st["open"][k].get("plans")), default=None)
+    live_moves = _live_money_moves(sess)
+    if live_moves is not None and off_year and (move_year is None or move_year < off_year):
+        st_moves, move_year = live_moves, off_year
+    else:
+        st_moves = st["money_moves"].get(str(move_year), []) if move_year else []
     return templates.TemplateResponse("nil/league.html", _ctx(
         request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
         my_team=dyn.coach.team_name, year=y, years=ys, rows=rows,
@@ -9308,7 +9329,7 @@ def nil_league(request: Request, session_id: str, year: str = ""):
         budget_low=budgets[0] if budgets else 0, budget_high=budgets[-1] if budgets else 0,
         budget_mid=budgets[len(budgets) // 2] if budgets else 0,
         deals=ne.biggest_deals(dyn, y, 25) if y else [],
-        moves=st["money_moves"].get(str(move_year), []) if move_year else [], move_year=move_year,
+        moves=st_moves, move_year=move_year, portal_open=live_moves is not None,
         kept=st["kept"].get(str(off_year), []) if off_year else [], off_year=off_year,
         off=st["open"].get(str(off_year), {}) if off_year else {},
         events=sorted(((int(k), e) for k, evs in st["events"].items() for e in evs),

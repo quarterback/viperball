@@ -245,9 +245,9 @@ def fire_reasons(gm: dict, team: str, year: int, *, wins: int, losses: int,
     if (tenure >= 2 and shortfall > 0.18 and prev_shortfall is not None
             and prev_shortfall > 0.12 and roll < 0.40):
         return "losing seasons"
-    if budget_drop > 0.25 and tenure >= 1 and roll < 0.25:
+    if budget_drop > 0.30 and shortfall > 0.10 and tenure >= 1 and roll < 0.25:
         return "boosters stopped giving"
-    if new_head_coach and roll < 0.15:
+    if new_head_coach and roll < 0.08:
         return "the new head coach wanted their own GM"
     return None
 

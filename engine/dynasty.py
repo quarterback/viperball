@@ -1744,6 +1744,9 @@ class Dynasty:
                 pricer=pricer,
             )
 
+        # GMs with money left go after players who left their school for money.
+        nil_economy.gm_money_offers(self, portal, player_cards, year, skip={human_team})
+
         # Human portal picks (instant commit)
         if human_portal_picks:
             for pname in human_portal_picks:

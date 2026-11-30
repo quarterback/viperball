@@ -48,3 +48,16 @@
    and the merged pages rendered on a fresh season. A design study for NIL with a general
    manager seat was written and not built. Record:
    [aar_2026-11-30_ratings_scouting_merge_and_nil_study.md](aar_2026-11-30_ratings_scouting_merge_and_nil_study.md).
+7. **NIL, a general manager and a strength and conditioning coach.** Built on the owner's
+   decisions after the NIL study. Every program has a GM who runs all NIL and portal money in
+   bucks (₳) and an S&C coach. Budgets run from ₳50,000 to ₳20,000,000 by prestige order,
+   home market (now read from the program's state), results and boosters. Every player has a
+   pay deal set by the GM. After each season underpaid players ask for more; the GM meets the
+   demand or the player enters the portal asking it (about 90 to 150 a season, none before).
+   AI head coaches fire GMs and a GM market fills the seats; the user can only fire their GM.
+   A good S&C coach adds about 0.4 overall a season in speed, agility, power and stamina and
+   cuts injuries about 14 percent and time out about 18 percent; a poor one adds nothing.
+   Modeled on Football Manager's director of football, physio and fitness staff. The site has
+   an NIL page in the menu, pay and front office sections on team pages, and asking prices in
+   the portal. No tests run, at the owner's request. Record:
+   [aar_2026-11-30_nil_general_manager_and_sc.md](aar_2026-11-30_nil_general_manager_and_sc.md).
