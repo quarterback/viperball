@@ -1302,3 +1302,26 @@ Teams by the quality of their front, now: the top quarter by pass rush get 4.39 
 The biggest single games still reach 10 to 12 sacks for one player.
 
 A test also found that the scouting view worked out a lineman's overall without her line play ratings, so it read lower than her card. `scouting.overall_from` now uses the same weights as the card.
+
+## Follow up: the sack contest judged blockers unfairly
+
+The owner looked at the league sack rate (14.4 percent of kick pass attempts) and said offensive linemen do not have comparable skills to stop rushers. A check of 125 team files showed the ratings are comparable, but the contest did not use them the same way.
+
+| Across 125 teams | Rushers | Blockers |
+|---|---|---|
+| Average lineman's composite | 41.1 (pass rush) | 41.4 (pass block) |
+| Best player on the team | 66.8 | 70.8 |
+| What the contest used | 64.3 | 51.9 |
+
+The rush side was the two best rushers, with the best one weighted 60 percent. The protection side was the plain average of all five linemen. So the rush began every play about 29 percent ahead (ratio 1.293), whatever the quality of the offensive line, and a great blocker was pulled down by her weakest teammates. The old balance point `front_rush_par` of 1.15 absorbed only part of that.
+
+The fix, in `game_engine._plan_kick_pass_rush`:
+
+* Blockers are sorted best first. The best blockers take the rushers who come, one each: `facing` is the top N blockers, where N is the number of rushers.
+* `protection_skill = 0.6 * best of facing + 0.4 * average of facing`, the same shape as `rush_skill`.
+* Blockers left over still help through their number (`protection_factor = (5 / blockers) ** 0.30` in `compute_sack_probability`), not by lowering the average.
+* `front_rush_par` goes from 1.15 to 0.95, because an even matchup now sits near 1.
+
+The owner's ruling: a bigger defensive presence with a lot of sacks is welcome as a counterweight to high scoring, but only once blockers are judged fairly. The sack level is a separate dial (`front_rush_par`, `sack_rate_scale`) to set after seeing where a fair contest lands.
+
+Measured results with the fix: one full season is being simulated; the numbers will be added here.
