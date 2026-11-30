@@ -38,14 +38,17 @@ def scheme_run_fit(scheme, family):
 
 
 def penetration_probability(off_skill, def_skill, tactical_delta=0.,
-                            lane_advantage=0., family="power", read=False, fit=0.):
-    # Ratings are the actual fatigue-adjusted contest ratings on the same scale.
-    # Negative tactical/lane values favor defense.
+                            lane_advantage=0., family="power", read=False, fit=0.,
+                            edge_weight=.18, base=.075):
+    # Ratings are the actual fatigue-adjusted contest ratings on the same scale:
+    # since November 30 2026 the run stop composite of the front and the man
+    # at the ball against the run block composite of the line and the runner
+    # (engine/front_ratings.py). Negative tactical/lane values favor defense.
     edge = (def_skill-off_skill)/max(30.,(def_skill+off_skill)/2)
     family_offset = {"power":-.015,"dive_option":-.01,"draw":.015,
                      "counter":.025,"sweep_option":.035,"speed_option":.035,
                      "viper_jet":.045}.get(family,0.)
-    p = .075 + .18*edge - .15*tactical_delta - .12*lane_advantage + family_offset
+    p = base + edge_weight*edge - .15*tactical_delta - .12*lane_advantage + family_offset
     p = max(.015,min(.25,p))
     # The read and the school's run fit add on top of the matchup.
     return max(.015,min(.30,p + READ_PENETRATION*bool(read) + fit))

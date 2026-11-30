@@ -8725,6 +8725,7 @@ async def my_team_portal_advance_post(request: Request):
             if winner == team_name and human_bid:
                 nil.make_deal("portal", card.player_id, card.full_name, human_bid["amount"])
                 from engine.game_engine import Player, assign_archetype
+                from engine.front_ratings import front_kwargs as _front_kwargs
                 new_player = Player(
                     number=max((p.number for p in season.teams[team_name].players), default=0) + 1,
                     name=card.full_name, position=card.position,
@@ -8734,6 +8735,7 @@ async def my_team_portal_advance_post(request: Request):
                     hands=card.hands, kick_power=card.kick_power, kick_accuracy=card.kick_accuracy,
                     player_id=card.player_id, year=card.year,
                     potential=card.potential, development=card.development,
+                    **_front_kwargs(card),
                 )
                 new_player.archetype = assign_archetype(new_player)
                 season.teams[team_name].players.append(new_player)

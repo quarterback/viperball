@@ -1,13 +1,16 @@
-"""Line play ratings: pass rush, run stop, pass block and run block.
+"""Line play ratings: pass rush technique, pass rush strength, run stop,
+pass block and run block.
 
 Before November 30 2026 a player had no rating for winning at the line, so
 the sack contest and the run backfield stop blended power, speed and
 tackling and could not tell a great rusher from a strong, fast athlete.
 
-Four ratings on the current rating scale (a median player is 35, stars
-reach the 60s to 80s):
+Five ratings on the current rating scale (a median player is 35, stars
+reach the 60s to 80s). Pass rush is split in two, as Front Office Football
+does, so there are technique rushers and power rushers:
 
-* pass_rush: beating a blocker to the kicker (hands, moves, bend)
+* pass_rush_technique: beating a blocker with hands, moves and bend
+* pass_rush_strength: driving a blocker back into the kicker
 * run_stop: holding a gap, shedding a block and getting into the backfield
 * pass_block: keeping a rusher off the kicker
 * run_block: moving a defender off the ball on a run
@@ -29,18 +32,21 @@ from __future__ import annotations
 import random
 import zlib
 
-FRONT_ATTRS = ("pass_rush", "run_stop", "pass_block", "run_block")
+FRONT_ATTRS = ("pass_rush_technique", "pass_rush_strength", "run_stop",
+               "pass_block", "run_block")
 
 FRONT_LABELS = {
-    "pass_rush": "Pass rush",
+    "pass_rush_technique": "Pass rush technique",
+    "pass_rush_strength": "Pass rush strength",
     "run_stop": "Run stop",
     "pass_block": "Pass block",
     "run_block": "Run block",
 }
 
 # Position offsets on the current scale, added to the base blend.
+# "pass_rush" applies to both pass rush ratings.
 _POSITION_OFFSETS = {
-    "Defensive Line": {"pass_rush": 6, "run_stop": 7, "pass_block": -16, "run_block": -16},
+    "Defensive Line": {"pass_rush_technique": 12, "pass_rush_strength": 0, "run_stop": 7, "pass_block": -16, "run_block": -16},
     "Offensive Line": {"pass_rush": -16, "run_stop": -12, "pass_block": 7, "run_block": 7},
     "Keeper":         {"pass_rush": -14, "run_stop": -3, "pass_block": -12, "run_block": -12},
     "Zeroback":       {"pass_rush": -16, "run_stop": -12, "pass_block": -8, "run_block": -12},
@@ -57,13 +63,15 @@ _ARCHETYPE_OFFSETS = {
     "power_viper": {"run_block": 6, "pass_block": 4},
     "power_flanker": {"run_block": 5, "pass_block": 4},
     "reliable_flanker": {"pass_block": 3},
-    "tackle_keeper": {"run_stop": 5, "pass_rush": 2},
-    "return_keeper": {"run_stop": -2},
+    "tackle_keeper": {"run_stop": 5, "pass_rush_strength": 2},
+    "return_keeper": {"run_stop": -2, "pass_rush_technique": 2},
 }
 
 LINE_ARCHETYPES = {
     "edge_rusher": {"label": "Edge Rusher",
-                    "description": "Wins around the corner to the kicker; lighter against the run"},
+                    "description": "Technique rusher: wins around the corner with hands and bend"},
+    "power_rusher": {"label": "Power Rusher",
+                     "description": "Drives the blocker straight back into the kicker"},
     "run_stuffer": {"label": "Run Stuffer",
                     "description": "Holds the gap and meets runners in the backfield"},
     "two_way_dl": {"label": "Two-Way Lineman",
@@ -96,33 +104,41 @@ def _name_of(p):
 
 
 def derive_front_ratings(p) -> dict:
-    """The four line ratings for a player-like object that has none stored.
+    """The five line ratings for a player-like object that has none stored.
 
     Deterministic per player (seeded by name). Built from the ratings the
     player already has, a position offset, an archetype lean, a personal
-    technique roll (standard deviation 8) and, for linemen, a lean between
-    the two skills of the side they play, so one lineman is a rusher and
-    another a run stuffer.
+    technique roll (standard deviation 8) and, for linemen, leans between
+    the skills of the side they play: rusher or run stuffer, technique or
+    power rusher, pass protector or road grader.
     """
     power, speed, agility = _g(p, "power"), _g(p, "speed"), _g(p, "agility")
     tackling, awareness = _g(p, "tackling"), _g(p, "awareness")
     base = {
-        "pass_rush": 0.40 * power + 0.35 * speed + 0.25 * agility,
+        "pass_rush_technique": 0.45 * speed + 0.35 * agility + 0.20 * awareness,
+        "pass_rush_strength": 0.70 * power + 0.30 * tackling,
         "run_stop": 0.40 * power + 0.35 * tackling + 0.25 * awareness,
         "pass_block": 0.50 * power + 0.30 * awareness + 0.20 * agility,
         "run_block": 0.60 * power + 0.25 * agility + 0.15 * awareness,
     }
     pos = getattr(p, "position", "") or ""
-    offs = _POSITION_OFFSETS.get(pos, {})
+    offs = dict(_POSITION_OFFSETS.get(pos, {}))
+    if "pass_rush" in offs:
+        offs.setdefault("pass_rush_technique", offs["pass_rush"])
+        offs.setdefault("pass_rush_strength", offs["pass_rush"])
     arch = _ARCHETYPE_OFFSETS.get(getattr(p, "archetype", "") or "", {})
     rng = random.Random(zlib.crc32(("front:" + _name_of(p)).encode("utf-8")))
     technique = rng.gauss(0, 8)
-    lean = rng.gauss(0, 7)
+    lean = rng.gauss(0, 7)       # rusher (+) or run stuffer (-); OL: pass (+) or run (-)
+    style = rng.gauss(0, 7)      # technique rusher (+) or power rusher (-)
     out = {}
     for a in FRONT_ATTRS:
         v = base[a] + offs.get(a, 0) + arch.get(a, 0) + technique + rng.gauss(0, 4)
         if pos == "Defensive Line":
-            v += lean if a == "pass_rush" else -lean if a == "run_stop" else 0
+            if a.startswith("pass_rush"):
+                v += lean + (style if a == "pass_rush_technique" else -style)
+            elif a == "run_stop":
+                v -= lean
         elif pos == "Offensive Line":
             v += lean if a == "pass_block" else -lean if a == "run_block" else 0
         out[a] = _clamp(v)
@@ -152,11 +168,28 @@ def rating(p, attr) -> int:
     return getattr(p, attr, 0) or derive_front_ratings(p)[attr]
 
 
+def front_kwargs(p) -> dict:
+    """The line ratings of p as keyword arguments, for building a Player or
+    PlayerCard from another player object."""
+    return {a: rating(p, a) for a in FRONT_ATTRS}
+
+
+def display_rating(value) -> int:
+    """A current scale rating on a 0 to 100 staff view feel (0 is the
+    lowest competent player, 100 elite): 10 shows as 0, 35 (a median
+    player) as 50 and 60 or more as 100. Display only."""
+    return int(max(0, min(100, round((value - 10) * 2))))
+
+
 # ── Composites the contests use (current scale) ──
 
 def pass_rush_composite(p) -> float:
-    return (0.55 * rating(p, "pass_rush") + 0.20 * _g(p, "power")
-            + 0.15 * _g(p, "speed") + 0.10 * _g(p, "agility"))
+    """The better of the two rush styles carries most of the weight, so a
+    pure technique rusher or a pure power rusher can both be elite."""
+    tech = (0.60 * rating(p, "pass_rush_technique") + 0.25 * _g(p, "speed")
+            + 0.15 * _g(p, "agility"))
+    strength = 0.60 * rating(p, "pass_rush_strength") + 0.40 * _g(p, "power")
+    return 0.70 * max(tech, strength) + 0.30 * min(tech, strength)
 
 
 def run_stop_composite(p) -> float:
@@ -174,13 +207,22 @@ def run_block_composite(p) -> float:
             + 0.15 * _g(p, "agility"))
 
 
+def rush_style(p) -> str:
+    """"technique" or "power", whichever of her two rush ratings is higher."""
+    return ("technique" if rating(p, "pass_rush_technique") >= rating(p, "pass_rush_strength")
+            else "power")
+
+
 def assign_line_archetype(p) -> str:
-    """Edge Rusher, Run Stuffer or Two-Way for the defensive line; Pass
-    Protector, Road Grader or Balanced for the offensive line."""
+    """Edge Rusher, Power Rusher, Run Stuffer or Two-Way for the defensive
+    line; Pass Protector, Road Grader or Balanced for the offensive line."""
     pos = getattr(p, "position", "")
     if pos == "Defensive Line":
-        d = rating(p, "pass_rush") - rating(p, "run_stop")
-        return "edge_rusher" if d >= 6 else "run_stuffer" if d <= -6 else "two_way_dl"
+        tech, stren = rating(p, "pass_rush_technique"), rating(p, "pass_rush_strength")
+        d = max(tech, stren) - rating(p, "run_stop")
+        if d >= 6:
+            return "edge_rusher" if tech >= stren else "power_rusher"
+        return "run_stuffer" if d <= -6 else "two_way_dl"
     if pos == "Offensive Line":
         d = rating(p, "pass_block") - rating(p, "run_block")
         return "pass_protector" if d >= 6 else "road_grader" if d <= -6 else "balanced_ol"

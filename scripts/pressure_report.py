@@ -284,7 +284,7 @@ class Collector:
                     "sacks_per_game": round(c["sacks"] / g, 2),
                     "sack_pct": round(pct(c["sacks"], c["kp"]), 1),
                     "tfl_per_game_incl_sacks": round((c["tfl"] + c["sacks"]) / g, 2),
-                    "run_tfl_per_game": round(c["tfl"] / g, 2),
+                    "tfl_no_sacks_per_game": round(c["tfl"] / g, 2),
                     "stuff_pct": round(pct(c["stuffs"], c["carries"]), 1)}
         for grade in ("pass_rush", "run_stop"):
             ranked = sorted(keys, key=lambda k: self.grades[k][grade])
@@ -365,7 +365,7 @@ def main():
     for k, v in s["front_after_runs"].items():
         print(f"  {k:8} {v}")
     print_table("Defense by front grade (quartiles of teams by pass rush and by run stop)", s["by_front"],
-                ["teams", "sacks_per_game", "sack_pct", "tfl_per_game_incl_sacks", "run_tfl_per_game",
+                ["teams", "sacks_per_game", "sack_pct", "tfl_per_game_incl_sacks", "tfl_no_sacks_per_game",
                  "stuff_pct"])
     if s["top_disruption"]:
         print("\nTop single game disruption scores")

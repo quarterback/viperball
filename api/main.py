@@ -4473,6 +4473,7 @@ def season_portal_commit(session_id: str, req: SeasonPortalCommitRequest):
         raise HTTPException(status_code=400, detail="Cannot commit this player (already committed or withdrawn)")
 
     if team_name in season.teams:
+        from engine.front_ratings import front_kwargs
         card = entry.player_card
         new_player = Player(
             number=max((p.number for p in season.teams[team_name].players), default=0) + 1,
@@ -4500,6 +4501,7 @@ def season_portal_commit(session_id: str, req: SeasonPortalCommitRequest):
             year=card.year,
             potential=card.potential,
             development=card.development,
+            **front_kwargs(card),
         )
         new_player.archetype = assign_archetype(new_player)
         season.teams[team_name].players.append(new_player)
@@ -7021,6 +7023,7 @@ def my_team_portal_advance(session_id: str):
                     hands=card.hands, kick_power=card.kick_power, kick_accuracy=card.kick_accuracy,
                     player_id=card.player_id, year=card.year,
                     potential=card.potential, development=card.development,
+                    **_front_kwargs(card),
                 )
                 new_player.archetype = assign_archetype(new_player)
                 season.teams[team_name].players.append(new_player)

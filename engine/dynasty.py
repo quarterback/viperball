@@ -1025,7 +1025,9 @@ class Dynasty:
                             # Copy developed ratings back before that round trip.
                             for attr in ("speed", "stamina", "agility", "power",
                                          "awareness", "hands", "kicking", "kick_power",
-                                         "kick_accuracy", "lateral_skill", "tackling"):
+                                         "kick_accuracy", "lateral_skill", "tackling",
+                                         "pass_rush_technique", "pass_rush_strength",
+                                         "run_stop", "pass_block", "run_block"):
                                 setattr(player, attr, getattr(card, attr))
                             player.year = card.year
                             player.redshirt = card.redshirt

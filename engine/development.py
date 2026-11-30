@@ -187,6 +187,31 @@ def _clamp(val: int, lo: int = 10, hi: int = 99) -> int:
     return max(lo, min(hi, val))
 
 
+_FRONT_FOCUS = {
+    "Defensive Line": ("pass_rush_technique", "pass_rush_strength", "run_stop"),
+    "Offensive Line": ("pass_block", "run_block"),
+    "Keeper": ("run_stop",),
+}
+
+
+def _develop_front_ratings(card, rng, gains, ceilings, attr_changes):
+    from engine.front_ratings import FRONT_ATTRS, ensure_front_ratings
+    ensure_front_ratings(card)
+    lo, _hi = gains["power"]
+    top = ceilings["power"]
+    focus = _FRONT_FOCUS.get(getattr(card, "position", ""), ())
+    for attr in FRONT_ATTRS:
+        rate = 1.0 if attr in focus else 0.5
+        hi = max(float(lo), top * rate)
+        raw = rng.uniform(lo, hi) if hi > lo else float(lo)
+        delta = int(raw // 1) + (1 if rng.random() < raw - (raw // 1) else 0)
+        old_val = getattr(card, attr)
+        new_val = _clamp(old_val + delta, hi=96)
+        setattr(card, attr, new_val)
+        if new_val != old_val:
+            attr_changes[attr] = new_val - old_val
+
+
 # ──────────────────────────────────────────────
 # MAIN FUNCTION
 # ──────────────────────────────────────────────
@@ -308,6 +333,12 @@ def apply_offseason_development(
         if actual_delta != 0:
             attr_changes[attr] = actual_delta
         total_gain += actual_delta
+
+    # Line play ratings grow with the same profile and ceiling as power, at
+    # full rate for the skills of the player's own position and half rate
+    # otherwise. Kept out of total_gain so breakout and decline calls read
+    # the same ratings as before.
+    _develop_front_ratings(card, rng, gains, ceilings, attr_changes)
 
     # Senior/Graduate physical decline for normal/slow
     event_type = None

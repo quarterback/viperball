@@ -6,6 +6,7 @@ Hierarchy: Conference → Division (State) → Region → National
 
 from __future__ import annotations
 
+from engine import front_ratings as _FR
 import random
 import math
 from dataclasses import dataclass, field, asdict
@@ -426,6 +427,7 @@ def _hs_engine_team(team: HSTeam):
             kick_power=p.kick_power, kick_accuracy=p.kick_accuracy,
             year=p.year, potential=p.potential, development=p.development,
             work_rate=getattr(p, "work_rate", 0) or 0,
+            **_FR.front_kwargs(p),
         ))
     n = max(1, len(players))
     avg = lambda attr: int(round(sum(getattr(p, attr) for p in players) / n))
