@@ -12,6 +12,9 @@ reports, from the full play by play of every game:
 - sack, hurry and completion rates by rusher count
 - run stuffs (0 or less), tackles for loss and explosive plays by scheme
 - how the front moves after the opponent's running success
+- sacks, tackles for loss and run stuffs by the defense's front grade
+  (top and bottom quartile pass rush and run stop teams, from
+  engine/front_ratings.py), and the top defenders by disruption
 
     PYTHONHASHSEED=0 python scripts/pressure_report.py --seasons 2
     python scripts/pressure_report.py --seasons 1 --json out.json
@@ -58,8 +61,16 @@ class Collector:
         self.adapt = Counter()
         self.front = defaultdict(Counter)
         self.reasons = Counter()
+        self.team_def = defaultdict(Counter)   # (season, team) -> defensive counts
+        self.grades = {}                       # (season, team) -> front grades
+        self.disruption = []                   # (score, name, team, note)
 
-    def add(self, result):
+    def set_grades(self, season_key, teams):
+        from engine.front_ratings import front_grades
+        for name, team in teams.items():
+            self.grades[(season_key, name)] = front_grades(team.players)
+
+    def add(self, result, season_key=None, names=None):
         self.games += 1
         self.team_games += 2
         fs = result["final_score"]
@@ -69,6 +80,19 @@ class Collector:
         recent_run = {"home": deque(maxlen=6), "away": deque(maxlen=6)}
         last_call = {"home": None, "away": None}
         prev_score = (0, 0)
+        tdef = {}
+        if names:
+            for side in ("home", "away"):
+                key = (season_key, names[side])
+                tdef[side] = self.team_def[key]
+                tdef[side]["games"] += 1
+            from engine.front_ratings import disruption_score, disruption_note
+            for side in ("home", "away"):
+                for ps in (result.get("player_stats") or {}).get(side) or ():
+                    sc = disruption_score(ps)
+                    if sc >= 8:
+                        self.disruption.append((sc, ps.get("name"), names[side],
+                                                disruption_note(ps.get("name"), ps)))
         for p in result.get("play_by_play") or ():
             pt = p.get("play_type")
             off = p.get("snap_possession") or p.get("possession")
@@ -97,6 +121,10 @@ class Collector:
                 self.runs["stuffs"] += yards <= 0
                 self.runs["tfl"] += yards < 0
                 self.runs["yards"] += yards
+                if dside in tdef:
+                    tdef[dside]["carries"] += 1
+                    tdef[dside]["stuffs"] += yards <= 0
+                    tdef[dside]["tfl"] += yards < 0
                 r = sorted(recent_run[dside])
                 # Trim the longest carry so one breakaway does not decide it.
                 hot = len(r) >= 4 and statistics.mean(r[:-1]) >= 5.0
@@ -110,6 +138,8 @@ class Collector:
                 recent_run[dside].append(yards)
             elif pt in ("lateral_chain", "trick_play"):
                 self.other_tfl += yards < 0
+                if dside in tdef:
+                    tdef[dside]["tfl"] += yards < 0
                 sc["run_explosive_other"] += yards >= 15
             if pt != "kick_pass":
                 continue
@@ -126,6 +156,9 @@ class Collector:
             self.kp["completions"] += completed
             self.kp["sacks"] += sack
             self.kp["hurries"] += outcome == "hurry"
+            if dside in tdef:
+                tdef[dside]["kp"] += 1
+                tdef[dside]["sacks"] += sack
             n = call.get("intended_rushers")
             if n is None:
                 recent_kp[dside].append(completed)
@@ -229,7 +262,38 @@ class Collector:
         for k, c in sorted(self.front.items()):
             total = sum(c.values())
             out["front_after_runs"][k] = {a: round(pct(v, total), 1) for a, v in sorted(c.items())}
+        out["by_front"] = self.front_split()
+        out["top_disruption"] = [
+            {"score": s, "name": n, "team": t, "note": note}
+            for s, n, t, note in sorted(self.disruption, key=lambda x: -x[0])[:8]]
         return out
+
+    def front_split(self):
+        """Defensive rates for the top and bottom quartile of teams by front grade."""
+        rows = {}
+        keys = [k for k in self.team_def if k in self.grades and self.team_def[k]["games"]]
+        if len(keys) < 8:
+            return rows
+
+        def rates(group):
+            c = Counter()
+            for k in group:
+                c.update(self.team_def[k])
+            g = max(1, c["games"])
+            return {"teams": len(group),
+                    "sacks_per_game": round(c["sacks"] / g, 2),
+                    "sack_pct": round(pct(c["sacks"], c["kp"]), 1),
+                    "tfl_per_game_incl_sacks": round((c["tfl"] + c["sacks"]) / g, 2),
+                    "run_tfl_per_game": round(c["tfl"] / g, 2),
+                    "stuff_pct": round(pct(c["stuffs"], c["carries"]), 1)}
+        for grade in ("pass_rush", "run_stop"):
+            ranked = sorted(keys, key=lambda k: self.grades[k][grade])
+            q = max(1, len(ranked) // 4)
+            rows[f"{grade} bottom 25%"] = rates(ranked[:q])
+            rows[f"{grade} middle 50%"] = rates(ranked[q:-q])
+            rows[f"{grade} top 25%"] = rates(ranked[-q:])
+        rows["all teams"] = rates(keys)
+        return rows
 
 
 def run_seasons(n, seed, collector, weeks=0):
@@ -238,13 +302,20 @@ def run_seasons(n, seed, collector, weeks=0):
     original = PL.keep
 
     def keep(season, game, result):
-        collector.add(result)
+        key = state["season"]
+        if key not in seen:
+            seen.add(key)
+            collector.set_grades(key, season.teams)
+        collector.add(result, key, {"home": game.home_team, "away": game.away_team})
         return original(season, game, result)
+    seen = set()
+    state = {"season": 0}
     PL.keep = keep
     from fastapi.testclient import TestClient
     import api.main as api
     client = TestClient(api.app)
     for i in range(n):
+        state["season"] = i
         random.seed(seed + i)
         sid = client.post("/sessions", json={}).json()["session_id"]
         client.post(f"/sessions/{sid}/season", json={"name": f"Pressure {i}"}).raise_for_status()
@@ -293,6 +364,13 @@ def main():
           " and by the coordinator's recorded front adjustment")
     for k, v in s["front_after_runs"].items():
         print(f"  {k:8} {v}")
+    print_table("Defense by front grade (quartiles of teams by pass rush and by run stop)", s["by_front"],
+                ["teams", "sacks_per_game", "sack_pct", "tfl_per_game_incl_sacks", "run_tfl_per_game",
+                 "stuff_pct"])
+    if s["top_disruption"]:
+        print("\nTop single game disruption scores")
+        for r in s["top_disruption"]:
+            print(f"  {r['score']:5.1f}  {r['team'][:22]:22} {r['note']}")
     if s["pressure_reasons"]:
         print("\nRecorded pressure reasons (most common)")
         for k, v in s["pressure_reasons"].items():
