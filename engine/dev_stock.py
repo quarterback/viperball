@@ -67,15 +67,15 @@ VERSION = "vb-devstock-v1"
 ENABLED = True
 
 # --- categories -------------------------------------------------------------
-# Front ratings (strength, pass_rush, run_stop, pass_block, run_block) join a
+# Front ratings (pass rush technique and strength, run stop, pass block, run block) join a
 # category only for players who carry them.
 CATEGORIES: Dict[str, Tuple[str, ...]] = {
     "movement":    ("speed", "agility"),
-    "physical":    ("power", "stamina", "strength"),
+    "physical":    ("power", "stamina", "pass_rush_strength"),
     "ball_skills": ("hands", "lateral_skill"),
     "reading":     ("awareness",),
     "kicking":     ("kicking", "kick_power", "kick_accuracy"),
-    "defense":     ("tackling", "pass_rush", "run_stop"),
+    "defense":     ("tackling", "pass_rush_technique", "run_stop"),
     "blocking":    ("pass_block", "run_block"),
 }
 CATEGORY_LABEL = {

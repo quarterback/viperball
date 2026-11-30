@@ -54,7 +54,7 @@ BASE_ATTRS = ("speed", "stamina", "agility", "power", "awareness", "hands",
               "kicking", "kick_power", "kick_accuracy", "lateral_skill",
               "tackling")
 # Front ratings, when the player has them (added by the front ratings work).
-FRONT_ATTRS = ("pass_rush", "strength", "run_stop", "pass_block", "run_block")
+FRONT_ATTRS = ("pass_rush_technique", "pass_rush_strength", "run_stop", "pass_block", "run_block")
 # Other ratings the site shows, when the player has them (zero means unset).
 EXTRA_ATTRS = ("work_rate", "punting", "punt_distance", "punt_placement")
 
@@ -266,7 +266,7 @@ LABELS = {
     "kicking": "Kicking", "kick_power": "Kick power", "kick_accuracy": "Kick accuracy",
     "punting": "Punting", "punt_distance": "Punt distance", "punt_placement": "Punt placement",
     "tackling": "Tackling", "work_rate": "Work rate",
-    "pass_rush": "Pass rush", "strength": "Strength", "run_stop": "Run stop",
+    "pass_rush_technique": "Rush technique", "pass_rush_strength": "Rush strength", "run_stop": "Run stop",
     "pass_block": "Pass block", "run_block": "Run block",
 }
 
