@@ -148,3 +148,4 @@ The owner flagged copy the agents wrote that breaks the house style guide and th
 ## Bowl games on one page (Nov 30)
 - The engine gives each bowl its own week number (1001, 1002 and up). The week scores page treated each one as its own week, so the week picker listed "Bowl games" once per bowl and each page showed a single bowl.
 - Every bowl now shares one scores page (`/week/1001`, and any bowl week opens it). Each card still links to its own box score at its own week. The picker lists "Bowl games" once, the game page's scores strip shows every bowl, and a bowl game's breadcrumb and "See every result" lead back to the bowl page. Finishing the bowls lands on that page.
+- On phones the scores rows cut school names short ("Johns H…") because the status column took a third of the width. On phones the status, note, Box score and Watch now sit in one row under the teams, names get the full width and wrap instead of cutting off.
