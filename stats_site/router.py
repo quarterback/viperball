@@ -1596,7 +1596,7 @@ def _job_landing(session_id, job):
         played = [g.week for g in _all_college_games(season) if g.completed]
         if not played:
             return None
-        last = max(played)
+        last = _page_week(max(played))
         url = f"/stats/college/{session_id}/week/{last}"
         if job.what == "rest" and job.start_week and job.start_week < last:
             url += f"?from={job.start_week}"
@@ -1668,7 +1668,7 @@ def college_season(request: Request, session_id: str):
     season_portal = _season_portal(session_id) if phase == "portal" else None
     homes = _season_home_teams(season, standings, latest_poll, season_portal)
     played = [g.week for g in _all_college_games(season) if g.completed]
-    latest_report = _week_report(season, max(played)) if played else None
+    latest_report = _week_report(season, _page_week(max(played))) if played else None
     banner_team = homes[0]["team"] if homes else (season.champion or getattr(season, "name", "season"))
 
     return templates.TemplateResponse("college/season.html", _ctx(
@@ -1797,23 +1797,48 @@ def _join_names(names: list) -> str:
     return ", ".join(names[:-1]) + " and " + names[-1]
 
 
+BOWL_WEEK = 1001  # the engine gives each bowl its own week, 1001 and up
+
+
+def _page_week(week):
+    """The scores page a week belongs to: every bowl shares one page."""
+    return BOWL_WEEK if week and week >= BOWL_WEEK else week
+
+
+def _scoreboard_games(season, week):
+    """Games for one scores page as (game, its own week, its box score index,
+    bowl name or None), plus the page label. All bowls make one page."""
+    if _page_week(week) == BOWL_WEEK:
+        bowls = sorted((bg for bg in (season.bowl_games or []) if bg.game.week >= BOWL_WEEK),
+                       key=lambda bg: bg.game.week)
+        out = []
+        for bg in bowls:
+            own = [b.game for b in (season.bowl_games or []) if b.game.week == bg.game.week]
+            out.append((bg.game, bg.game.week, next(i for i, x in enumerate(own) if x is bg.game), bg.name))
+        return out, "Bowl games"
+    games, label, names = _week_games(season, week)
+    return [(g, week, i, names.get(id(g))) for i, g in enumerate(games)], label
+
+
 def _week_report(season, week):
     """Everything the week results page says about one week, from the games
     the engine played. Returns None when the week has no games."""
-    games, label, bowl_names = _week_games(season, week)
-    if not games:
+    entries, label = _scoreboard_games(season, week)
+    if not entries:
         return None
+    week = _page_week(week)
+    games = [e[0] for e in entries]
     humans = set(season.human_teams or [])
     rows = []
-    for idx, g in enumerate(games):
+    for g, wk, idx, bowl_name in entries:
         done = g.completed and g.home_score is not None and g.away_score is not None
         stats = ((g.full_result or {}).get("stats") or {}) if done else {}
         row = {
-            "idx": idx, "away": g.away_team, "home": g.home_team, "completed": done,
+            "idx": idx, "wk": wk, "away": g.away_team, "home": g.home_team, "completed": done,
             "away_score": g.away_score, "home_score": g.home_score,
             "away_colors": _team_colors(g.away_team), "home_colors": _team_colors(g.home_team),
             "neutral": g.neutral_site_location, "conference": g.is_conference_game,
-            "rivalry": getattr(g, "is_rivalry_game", False), "bowl_name": bowl_names.get(id(g)),
+            "rivalry": getattr(g, "is_rivalry_game", False), "bowl_name": bowl_name,
             "human": g.home_team in humans or g.away_team in humans,
             "trimmed": bool((g.full_result or {}).get("trimmed")),
             "watch": done and _watchable(g.full_result),
@@ -1914,7 +1939,7 @@ def _week_report(season, week):
         t, y = max(yards, key=lambda x: x[1])
         notes.append(("Most yards", f"{t} gained {_stat(y)} yards, the most this week."))
 
-    _scoreboard_details(season, week, rows)
+    _scoreboard_details(season, week, rows, games)
     return {
         "week": week, "label": label, "rows": rows, "yours": yours,
         "others": [r for r in rows if not r["human"]] if yours else rows,
@@ -1928,24 +1953,25 @@ def _week_strip(season, week, current_idx):
     """The week's scores as a strip across the top of a game page, numbered
     the same way as the box score route so every chip links to its game."""
     try:
-        games, _, _ = _week_games(season, week)
+        entries, _ = _scoreboard_games(season, week)
     except Exception:
         return []
     out = []
-    for idx, g in enumerate(games):
+    for n, (g, wk, idx, _name) in enumerate(entries):
         done = g.completed and g.home_score is not None and g.away_score is not None
         winner = (g.home_team if g.home_score > g.away_score else g.away_team
                   if g.away_score > g.home_score else None) if done else None
-        out.append({"idx": idx, "current": idx == current_idx, "done": done, "winner": winner,
+        out.append({"idx": idx, "wk": wk, "order": n, "current": wk == week and idx == current_idx,
+                    "done": done, "winner": winner,
                     "teams": [(g.away_team, g.away_score, _team_colors(g.away_team)),
                               (g.home_team, g.home_score, _team_colors(g.home_team))]})
     # Your games first, then the rest in schedule order.
     humans = set(season.human_teams or [])
-    out.sort(key=lambda r: (not any(t in humans for t, _, _ in r["teams"]), r["idx"]))
+    out.sort(key=lambda r: (not any(t in humans for t, _, _ in r["teams"]), r["order"]))
     return out
 
 
-def _scoreboard_details(season, week, rows):
+def _scoreboard_details(season, week, rows, games=None):
     """Conference, poll rank going into the week, record after it and the top
     performers, for each game on the week scoreboard."""
     conf_of = {t: c for c, members in (season.conferences or {}).items() for t in members}
@@ -1953,7 +1979,7 @@ def _scoreboard_details(season, week, rows):
     rank_of = {r.team_name: r.rank for r in polls[-1].rankings if r.rank <= 25} if polls else {}
     rec = {}
     for g in _all_college_games(season):
-        if not g.completed or g.week > week or g.home_score is None or g.away_score is None:
+        if not g.completed or (g.week > week and _page_week(g.week) != week) or g.home_score is None or g.away_score is None:
             continue
         for side, mine, theirs in (("home", g.home_score, g.away_score), ("away", g.away_score, g.home_score)):
             t = rec.setdefault(getattr(g, f"{side}_team"), [0, 0, 0])
@@ -1962,7 +1988,8 @@ def _scoreboard_details(season, week, rows):
         from stats_site.game_tape import _leaders
     except Exception:  # pragma: no cover
         _leaders = None
-    games, _, _ = _week_games(season, week)
+    if games is None:
+        games = [e[0] for e in _scoreboard_games(season, week)[0]]
     for r, g in zip(rows, games):
         for side in ("away", "home"):
             team = r[side]
@@ -2087,8 +2114,9 @@ def college_week(request: Request, session_id: str, week: int):
     report = _week_report(season, week)
     if report is None:
         raise HTTPException(404, "No games that week")
-    played_weeks = sorted({g.week for g in _all_college_games(season) if g.completed})
-    weeks = [{"week": w, "label": _week_games(season, w)[1]} for w in played_weeks]
+    week = report["week"]
+    played_weeks = sorted({_page_week(g.week) for g in _all_college_games(season) if g.completed})
+    weeks = [{"week": w, "label": _scoreboard_games(season, w)[1]} for w in played_weeks]
     pos = played_weeks.index(week) if week in played_weeks else None
     phase = sess.get("phase")
     job = _job_for_page(session_id)

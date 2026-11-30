@@ -252,7 +252,7 @@
   <ul class="ss-grid">
     {% for g in shown[:8] %}
     <li class="ss-game{% if g.human %} mine{% endif %}">
-      <a class="ss-link" href="/stats/college/{{ session_id }}/game/{{ latest_report.week }}/{{ g.idx }}" aria-label="{{ g.away }} {{ g.away_score|stat }}, {{ g.home }} {{ g.home_score|stat }}. Box score."></a>
+      <a class="ss-link" href="/stats/college/{{ session_id }}/game/{{ g.wk }}/{{ g.idx }}" aria-label="{{ g.away }} {{ g.away_score|stat }}, {{ g.home }} {{ g.home_score|stat }}. Box score."></a>
       {% for side in ['away', 'home'] %}{% set team = g[side] %}
       <div class="ss-team{% if g.winner == team %} won{% elif g.winner %} lost{% endif %}">
         <i style="background:{{ g[side ~ '_colors'][0] if g[side ~ '_colors'] else 'var(--chip)' }}"></i>

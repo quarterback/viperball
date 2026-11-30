@@ -220,13 +220,13 @@ button.tp-cell:hover { filter: brightness(.95); }
 <nav class="gs-strip" aria-label="Other games this week">
   <ul>
     {% for c in week_strip %}
-    <li><a href="/stats/college/{{ session_id }}/game/{{ week }}/{{ c.idx }}"{% if c.current %} aria-current="page"{% endif %}>
+    <li><a href="/stats/college/{{ session_id }}/game/{{ c.wk }}/{{ c.idx }}"{% if c.current %} aria-current="page"{% endif %}>
       {% for t, sc, colors in c.teams %}
       <span class="gs-row{% if c.winner == t %} won{% elif c.winner %} lost{% endif %}"><i style="background:{{ colors[0] if colors else 'var(--chip)' }}"></i><b>{{ t }}</b><em>{% if c.done %}{{ sc|stat }}{% endif %}</em></span>
       {% endfor %}
     </a></li>
     {% endfor %}
-    <li><a class="gs-all" href="/stats/college/{{ session_id }}/week/{{ week }}">All scores</a></li>
+    <li><a class="gs-all" href="/stats/college/{{ session_id }}/week/{{ week if week < 1001 else 1001 }}">All scores</a></li>
   </ul>
 </nav>
 <style>
@@ -252,7 +252,7 @@ button.tp-cell:hover { filter: brightness(.95); }
 </div></div>
 {% else %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">Season</a><span class="sep">/</span>{% if bowl_name %}{{ bowl_name }}{% elif is_playoff %}<a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>{% else %}<a href="/stats/college/{{ session_id }}/week/{{ week }}">Week {{ week }}</a>{% endif %}<span class="sep">/</span>{% if done %}Final{% else %}Game{% endif %}
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">Season</a><span class="sep">/</span>{% if bowl_name %}<a href="/stats/college/{{ session_id }}/week/1001">Bowl games</a><span class="sep">/</span>{{ bowl_name }}{% elif is_playoff %}<a href="/stats/college/{{ session_id }}/playoffs">Playoffs</a>{% else %}<a href="/stats/college/{{ session_id }}/week/{{ week }}">Week {{ week }}</a>{% endif %}<span class="sep">/</span>{% if done %}Final{% else %}Game{% endif %}
 </div></div>
 {% endif %}
 {% endblock %}
@@ -417,8 +417,8 @@ button.tp-cell:hover { filter: brightness(.95); }
   <p>Up next: the rest of the playoffs</p>
   <a class="vb-btn" href="/stats/college/{{ session_id }}/playoffs">See the bracket</a>
   {% else %}
-  <p>Up next: the rest of {% if bowl_name %}bowl week{% else %}week {{ week }}{% endif %}</p>
-  <a class="vb-btn" href="/stats/college/{{ session_id }}/schedule?week={{ week }}">See every result</a>
+  <p>Up next: the rest of {% if bowl_name %}the bowls{% else %}week {{ week }}{% endif %}</p>
+  <a class="vb-btn" href="/stats/college/{{ session_id }}/week/{{ 1001 if bowl_name else week }}">See every result</a>
   {% endif %}
 </nav>
 </div>
