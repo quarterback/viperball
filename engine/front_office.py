@@ -18,6 +18,18 @@ lowers the injury rate and shortens recovery (engine/injuries.py,
 team_injury_mult and team_recovery_mult). A poor one
 adds little or nothing. Neither ever makes a player worse.
 
+She is also, in effect, the line coach. Her line play rating sets how much
+the offensive and defensive linemen improve at pass block, run block, run
+stop and the two pass rush ratings each offseason (engine/dev_stock.py,
+the line pass in sc_player). Her career record (seasons, programs, what
+her lines gained, injuries) builds a reputation, and a good one gets her
+hired by a bigger program or into a coaching job (engine/sc_careers.py).
+
+General managers and coaches are separate careers. A general manager is
+only ever a general manager. No coach and no S&C coach ever becomes one,
+and no general manager is ever a candidate for a coaching or S&C seat.
+Every card carries its `kind` ("gm" or "sc") and the markets check it.
+
 Cards are plain dicts so live saves (pickles) and the database save carry
 them without a class to version. Every draw comes from a stable stream
 keyed on the dynasty seed, team, year and card id, so creating, firing or
@@ -56,11 +68,14 @@ GM_RATING_HELP = {
 }
 #: Modeled on a club's fitness coach and physio: fitness builds the body,
 #: speed work builds movement, physio prevents injuries and speeds recovery.
-SC_RATINGS = ("fitness", "speed", "physio")
+#: Line play is her teaching of the linemen: blocking, run stop, pass rush.
+SC_BASE_RATINGS = ("fitness", "speed", "physio")
+SC_RATINGS = SC_BASE_RATINGS + ("line_play",)
 SC_RATING_LABEL = {
     "fitness": "Fitness (strength and conditioning)",
     "speed": "Speed and agility work",
     "physio": "Physio (injury prevention and recovery)",
+    "line_play": "Line play teaching (blocking, run stop, pass rush)",
 }
 
 #: A GM persona shapes how the pay is spread across the roster. The
@@ -271,14 +286,50 @@ def new_sc(key: str, prestige: int = 50, year: int = 2026) -> dict:
     sc.update(_name(rng))
     sc["age"] = rng.randint(28, 60)
     # Wider spread than coaches: some programs have a poor one.
-    for r in SC_RATINGS:
+    for r in SC_BASE_RATINGS:
         sc[r] = _rating(rng, prestige, spread=15.0)
     sc.update({"team": None, "since": year, "contract": rng.randint(2, 4),
                "seasons": 0, "history": [], "last_year": None})
+    sc_line_play(sc)
     return sc
 
 
+def is_gm(card) -> bool:
+    """A general manager card. GM markets take nothing else."""
+    return isinstance(card, dict) and card.get("kind", "gm") == "gm" and str(card.get("id", "")).startswith("GM-")
+
+
+def is_sc(card) -> bool:
+    """A strength and conditioning card. S&C markets and the coaching
+    carousel's S&C candidates take nothing else."""
+    return isinstance(card, dict) and card.get("kind", "sc") == "sc" and str(card.get("id", "")).startswith("SC-")
+
+
+#: Line play teaching leans on fitness (a strong room builds strong lines)
+#: with a personal draw of its own, so a fine fitness coach can still be an
+#: ordinary teacher of technique and the other way round.
+SC_LINE_FITNESS_W = 0.55
+SC_LINE_DRAW = (52.0, 16.0)      # mean and spread of the personal draw
+
+
+def sc_line_play(sc: Optional[dict]) -> int:
+    """Her line play teaching rating, 25 to 95. A coach from before the
+    rating existed gets hers here, drawn once from her id and stored, so
+    the same coach always has the same number."""
+    if not sc:
+        return 50
+    v = sc.get("line_play")
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return int(v)
+    rng = srng("sc-line", sc.get("id", "sc"))
+    v = _clamp(SC_LINE_FITNESS_W * float(sc.get("fitness", 50))
+               + (1 - SC_LINE_FITNESS_W) * rng.gauss(*SC_LINE_DRAW))
+    sc["line_play"] = v
+    return v
+
+
 def sc_overall(sc: dict) -> int:
+    sc_line_play(sc)
     return int(round(sum(sc.get(r, 50) for r in SC_RATINGS) / len(SC_RATINGS)))
 
 
@@ -323,16 +374,113 @@ def sc_recovery_mult(sc: Optional[dict]) -> float:
     return round(max(1.0 - SC_RECOVERY_CUT, 1.0 - SC_RECOVERY_CUT * d), 4)
 
 
+# --- her career record -------------------------------------------------------
+
+LINE_LABEL = {"pass_block": "pass block", "run_block": "run block", "run_stop": "run stop",
+              "pass_rush_strength": "pass rush strength",
+              "pass_rush_technique": "pass rush technique"}
+SC_LINES_KEEP = 12               # offseasons of line results kept on her card
+
+# Reputation, 0 to 100, from what she is and what her lines did.
+SC_REP_RATING_W = 0.60           # weight on her ratings (line play counts double)
+SC_REP_LINE_W = 8.0              # points for each line point a lineman she taught, last three years
+SC_REP_LINE_MAX = 3.5            # most line points a lineman that count
+SC_REP_SEASON_W = 1.5            # points for each season worked
+SC_REP_SEASON_MAX = 6
+SC_REP_INJURY_W = 4.0            # most points for fewer (or more) injuries than the league
+
+
+def record_sc_lines(sc: Optional[dict], year: int, team: str, summary: Optional[dict],
+                    injuries: Optional[int] = None, league_injuries: Optional[float] = None) -> None:
+    """Book one offseason of her line work on her card. `summary` comes
+    from dev_stock.develop_team (report.sc_lines)."""
+    if not sc or not summary:
+        return
+    rows = sc.setdefault("lines", [])
+    if any(r.get("year") == year and r.get("team") == team for r in rows):
+        return
+    row = {"year": int(year), "team": team,
+           "ol": summary.get("ol") or {}, "dl": summary.get("dl") or {},
+           "ol_n": summary.get("ol_n", 0), "dl_n": summary.get("dl_n", 0),
+           "per_lineman": summary.get("per_lineman", 0.0)}
+    if injuries is not None and league_injuries:
+        row["injuries"] = int(injuries)
+        row["league_injuries"] = round(float(league_injuries), 2)
+    rows.append(row)
+    del rows[:-SC_LINES_KEEP]
+
+
+def sc_line_results(sc: Optional[dict], last: int = 3) -> float:
+    """Line points a lineman she taught, mean of her last offseasons."""
+    rows = [r for r in ((sc or {}).get("lines") or []) if r.get("ol_n", 0) + r.get("dl_n", 0) > 0]
+    rows = rows[-last:]
+    if not rows:
+        return 0.0
+    return sum(float(r.get("per_lineman", 0.0)) for r in rows) / len(rows)
+
+
+def sc_injury_edge(sc: Optional[dict], last: int = 3) -> float:
+    """-1 to 1: how far below (good) or above the league her programs' injuries ran."""
+    rows = [r for r in ((sc or {}).get("lines") or []) if r.get("league_injuries")]
+    rows = rows[-last:]
+    if not rows:
+        return 0.0
+    edge = sum((r["league_injuries"] - r["injuries"]) / r["league_injuries"] for r in rows) / len(rows)
+    return max(-1.0, min(1.0, edge))
+
+
+def sc_reputation(sc: Optional[dict]) -> float:
+    """Her name in the profession, 0 to 100. Read by the S&C market and the
+    coaching carousel (engine/sc_careers.py). Nothing here is random."""
+    if not sc:
+        return 0.0
+    q = (2 * sc_line_play(sc) + sum(sc.get(r, 50) for r in SC_BASE_RATINGS)) / 5.0
+    rep = (SC_REP_RATING_W * q
+           + SC_REP_LINE_W * min(SC_REP_LINE_MAX, sc_line_results(sc))
+           + SC_REP_SEASON_W * min(SC_REP_SEASON_MAX, sc.get("seasons", 0))
+           + SC_REP_INJURY_W * sc_injury_edge(sc))
+    return round(max(0.0, min(100.0, rep)), 1)
+
+
+def sc_line_sentence(row: Optional[dict]) -> str:
+    """One plain sentence for a year of her line work, for the staff views."""
+    if not row:
+        return ""
+    best = []
+    for side in ("ol", "dl"):
+        vals = {a: v for a, v in (row.get(side) or {}).items() if v > 0}
+        if vals:
+            a = max(sorted(vals), key=lambda k: vals[k])
+            best.append(f"{LINE_LABEL.get(a, a)} up {vals[a]:.1f}")
+    if not best:
+        return "Lines: no gain from her work last offseason"
+    return "Lines: " + " and ".join(best) + " a player last offseason"
+
+
 def sc_view(sc: Optional[dict], year: Optional[int] = None) -> Optional[dict]:
     if not sc:
         return None
     y = year or sc.get("since", 0)
+    sc_line_play(sc)
+    rows = []
+    for r in reversed(sc.get("lines") or []):
+        rows.append({"year": r.get("year"), "team": r.get("team"),
+                     "ol": [{"label": LINE_LABEL.get(a, a), "value": v}
+                            for a, v in sorted((r.get("ol") or {}).items())],
+                     "dl": [{"label": LINE_LABEL.get(a, a), "value": v}
+                            for a, v in sorted((r.get("dl") or {}).items())],
+                     "per_lineman": r.get("per_lineman", 0.0),
+                     "injuries": r.get("injuries"), "league_injuries": r.get("league_injuries"),
+                     "sentence": sc_line_sentence(r)})
     return {"id": sc["id"], "name": sc_name(sc), "gender": sc.get("gender"), "age": sc.get("age"),
             "overall": sc_overall(sc), "team": sc.get("team"), "since": sc.get("since"),
             "ratings": [{"key": r, "label": SC_RATING_LABEL[r], "value": sc.get(r, 50)} for r in SC_RATINGS],
             "injury_cut_pct": round((1 - sc_injury_mult(sc, y)) * 100, 1),
             "recovery_cut_pct": round((1 - sc_recovery_mult(sc)) * 100, 1),
             "tenure_pct": round(sc_tenure_factor(sc, y) * 100),
+            "seasons": sc.get("seasons", 0), "reputation": round(sc_reputation(sc)),
+            "line_sentence": rows[0]["sentence"] if rows else "",
+            "lines": rows,
             "history": list(reversed(sc.get("history") or []))}
 
 
@@ -343,6 +491,7 @@ def record_sc_season(sc: dict, year: int) -> None:
     sc["seasons"] = sc.get("seasons", 0) + 1
     sc["age"] = sc.get("age", 45) + 1
     sc["contract"] = max(0, sc.get("contract", 1) - 1)
+    sc_line_play(sc)
     rng = srng("sc-grow", sc["id"], year)
     for r in SC_RATINGS:
         if sc["age"] < 52 and rng.random() < 0.25:

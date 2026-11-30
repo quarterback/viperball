@@ -279,6 +279,7 @@
         <p class="vb-label">{{ label }}</p>
         <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}#{{ seat }}-h">{{ card.name }}</a>
         <p class="vb-meta">{% if seat == 'gm' %}{{ card.persona }} · {{ card.overall }}{% else %}{{ card.overall }} · {{ card.injury_cut_pct }} percent fewer injuries{% endif %}</p>
+        {% if seat == 'sc' and card.line_sentence %}<p class="vb-meta">{{ card.line_sentence }}</p>{% endif %}
       </div>
     </div>
     {% endfor %}

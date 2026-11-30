@@ -362,6 +362,7 @@ def allocate(card, profile: dict, entry: dict, offers: dict) -> Tuple[Dict[str, 
     ovr_budget = SEASON_OVR_CAP
     gains = {a: 0.0 for a in have}
     by_role: Dict[str, float] = {}
+    own_line = set(line_attrs(card))
     if raw_budget <= 0:
         return gains, by_role
     for k, (total, parts) in sorted(offers.items(), key=lambda kv: (-kv[1][0], kv[0])):
@@ -379,7 +380,10 @@ def allocate(card, profile: dict, entry: dict, offers: dict) -> Tuple[Dict[str, 
         for a in attrs:
             if head[a] <= 0:
                 continue
-            g = min(want * head[a] / room, head[a], ATTR_RATE - gains[a], raw_budget)
+            ask = want * head[a] / room
+            if a in own_line:
+                ask *= STAFF_LINE_SHARE      # the S&C coach is the main voice here
+            g = min(ask, head[a], ATTR_RATE - gains[a], raw_budget)
             if w.get(a, 0) > 0:
                 g = min(g, ovr_budget / w[a])
             if g <= 0:
@@ -454,9 +458,47 @@ def coach_player(card, staff: dict, ledger: dict, season: int, *,
 # strength and conditioning, speed work drives speed and agility. It has its
 # own small season limits, so it never takes room from the coaches, and it
 # only ever adds. Its effect grows with seasons in the program.
+#
+# She is also the line coach (November 30 2026). For an offensive or
+# defensive lineman, the ratings that decide the line (LINE_ATTRS) are
+# taught mainly by her, in a line pass of its own driven by her line play
+# rating. The rest of the staff (position coach, coordinator, head coach)
+# still teaches a lineman those ratings, but as a smaller voice: what they
+# would have added is scaled by STAFF_LINE_SHARE. The lifetime ceiling on
+# each rating and the player's stock are unchanged, so a great S&C coach
+# gets a lineman to her ceiling sooner and nearer to it; she cannot lift
+# the ceiling. A poor one (line play under about 39) adds nothing.
 SC_PORTFOLIO = {"physical": ("fitness", 1.0), "movement": ("speed", 0.6)}
 SC_SEASON_RAW_CAP = 8.0
 SC_SEASON_OVR_CAP = 1.0
+
+SC_LINE_ENABLED = True       # False restores the path before she taught the lines
+LINE_ATTRS: Dict[str, Tuple[str, ...]] = {
+    "Offensive Line": ("pass_block", "run_block"),
+    "Defensive Line": ("pass_rush_technique", "pass_rush_strength", "run_stop"),
+}
+#: The profile category that says how well a lineman takes line coaching.
+LINE_PROFILE = {"Offensive Line": "blocking", "Defensive Line": "defense"}
+STAFF_LINE_SHARE = 0.20      # the rest of the staff's voice on a lineman's line ratings
+SC_LINE_INTENSITY = 1.0           # her line teaching, on the same scale as a coach's portfolio
+SC_LINE_SEASON_RAW_CAP = 12.0# most line points she lands on one lineman in a season
+SC_LINE_ATTR_RATE = 5.0      # most on one line rating in a season
+SC_LINE_CURVE = 1.5          # her teaching quality is d ** this: the best stand well clear
+SC_LINE_EXTRA_ROOM = 6.0     # line points past a lineman's own ceiling an elite one can reach
+
+
+def sc_line_d(sc) -> float:
+    """Her line teaching quality, 0 to 1. Zero for a poor one."""
+    from .front_office import sc_line_play, unit
+    return d_of(unit(sc_line_play(sc))) ** SC_LINE_CURVE
+
+
+def line_attrs(card) -> Tuple[str, ...]:
+    """The line ratings this player's S&C coach teaches (none for a
+    player who is not a lineman)."""
+    if not SC_LINE_ENABLED:
+        return ()
+    return LINE_ATTRS.get(getattr(card, "position", ""), ())
 
 
 def sc_player(card, sc: dict, ledger: dict, season: int, tenure: float = 1.0) -> Dict[str, int]:
@@ -485,7 +527,23 @@ def sc_player(card, sc: dict, ledger: dict, season: int, tenure: float = 1.0) ->
             continue
         fit = stable_rng(f"{VERSION}:sc-fit:{pid}:{sid}:{k}").uniform(*FIT_BAND)
         offers[k] = TEACH_RATE * d * intensity * fit * c_k * ethic_term * reps * tenure
-    if not offers:
+    line = tuple(a for a in line_attrs(card) if a in have)
+    line_offer = 0.0
+    line_d = 0.0
+    if line:
+        d = sc_line_d(sc)
+        c_k = profile["coach"][LINE_PROFILE[card.position]]
+        # No lottery on whether it took: she has the linemen every day of
+        # the year, so her work always lands, scaled by the same fit, work
+        # ethic, coachability and playing time as any other teaching.
+        if d > 0:
+            line_d = d
+            fit = stable_rng(f"{VERSION}:sc-fit:{pid}:{sid}:line").uniform(*FIT_BAND)
+            # A defensive lineman has three line ratings to an offensive
+            # lineman's two, so the offer is sized by the rating.
+            line_offer = (TEACH_RATE * d * SC_LINE_INTENSITY * (len(line) / 2.0) * fit * c_k
+                          * ethic_term * reps * tenure)
+    if not offers and line_offer <= 0:
         return {}
     w = _weights(card)
     coached = entry.setdefault("coached", {})
@@ -494,7 +552,8 @@ def sc_player(card, sc: dict, ledger: dict, season: int, tenure: float = 1.0) ->
     rr = stable_rng(f"{VERSION}:sc-round:{pid}:{season}")
     landed: Dict[str, int] = {}
     for k, total in sorted(offers.items(), key=lambda kv: (-kv[1], kv[0])):
-        attrs = [a for a in CATEGORIES[k] if a in have]
+        # A lineman's line ratings belong to the line pass below.
+        attrs = [a for a in CATEGORIES[k] if a in have and a not in line]
         head = {}
         for a in attrs:
             room = trainable_cap(entry, profile, card, a) - coached.get(a, 0)
@@ -518,15 +577,86 @@ def sc_player(card, sc: dict, ledger: dict, season: int, tenure: float = 1.0) ->
             raw_left -= n
             ovr_left -= n * w.get(a, 0)
             landed[k] = landed.get(k, 0) + n
-    entry["spent"] = round(min(entry["stock_total"], entry["spent"] + sum(landed.values())), 3)
+    # The line pass: her own limits, the same lifetime ceilings and stock.
+    line_landed: Dict[str, int] = {}
+    if line_offer > 0:
+        line_left = min(SC_LINE_SEASON_RAW_CAP,
+                        max(0.0, entry["stock_total"] - entry["spent"] - sum(landed.values())))
+        head = {}
+        for a in line:
+            # A fine line coach finds a little more in a lineman than her
+            # own ceiling says; an ordinary one finds almost none of it.
+            room = (trainable_cap(entry, profile, card, a) + SC_LINE_EXTRA_ROOM * line_d
+                    - coached.get(a, 0))
+            head[a] = max(0.0, min(room, RATING_MAX - float(getattr(card, a))))
+        room = sum(head.values())
+        want = min(line_offer, room)
+        asks = {a: min(want * head[a] / room, head[a], SC_LINE_ATTR_RATE) if room > 0 else 0.0
+                for a in line}
+        over = sum(asks.values())
+        if over > line_left > 0:        # share the season limit fairly
+            asks = {a: v * line_left / over for a, v in asks.items()}
+        rl = stable_rng(f"{VERSION}:sc-line-round:{pid}:{season}")
+        for a in line:
+            if room <= 0 or head[a] <= 0 or line_left < 1:
+                continue
+            g = min(asks[a], line_left)
+            n = int(g) + (1 if rl.random() < g - int(g) else 0)
+            n = max(0, min(n, int(math.floor(head[a] + 1e-9)), int(line_left)))
+            if n <= 0:
+                continue
+            setattr(card, a, int(getattr(card, a)) + n)
+            coached[a] = coached.get(a, 0) + n
+            line_left -= n
+            line_landed[a] = n
+    spent = sum(landed.values()) + sum(line_landed.values())
+    entry["spent"] = round(min(entry["stock_total"], entry["spent"] + spent), 3)
     last = entry.get("last") or {}
-    if landed:
+    if landed or line_landed:
         taught = last.setdefault("taught", {})
         for k, n in landed.items():
             taught[k] = taught.get(k, 0) + n
-        last["sc"] = dict(landed)
+        for a, n in line_landed.items():
+            taught[CATEGORY_OF[a]] = taught.get(CATEGORY_OF[a], 0) + n
+        if landed:
+            last["sc"] = dict(landed)
+        if line_landed:
+            last["sc_line"] = dict(line_landed)
+            life = entry.setdefault("sc_line", {})
+            for a, n in line_landed.items():
+                life[a] = life.get(a, 0) + n
     entry["last"] = last
+    if line_landed:
+        landed = dict(landed, line=sum(line_landed.values()))
     return landed
+
+
+def sc_line_summary(cards: list, ledger: dict, season: int) -> dict:
+    """What the S&C coach's line pass landed on a roster this offseason:
+    points a player on each line rating, offensive and defensive linemen
+    apart. Booked on her career record (front_office.record_sc_lines)."""
+    out = {"ol": {}, "dl": {}, "ol_n": 0, "dl_n": 0, "per_lineman": 0.0}
+    total = 0
+    for side, pos in (("ol", "Offensive Line"), ("dl", "Defensive Line")):
+        group = [c for c in cards if getattr(c, "position", "") == pos
+                 and getattr(c, "year", "") != "Graduate"]
+        out[side + "_n"] = len(group)
+        if not group:
+            continue
+        sums = {a: 0 for a in LINE_ATTRS[pos]}
+        for c in group:
+            entry = ledger.get(getattr(c, "player_id", "") or c.full_name) or {}
+            last = entry.get("last") or {}
+            if last.get("season") != season:
+                continue
+            for a, n in (last.get("sc_line") or {}).items():
+                if a in sums:
+                    sums[a] += n
+        out[side] = {a: round(v / len(group), 2) for a, v in sums.items()}
+        total += sum(sums.values())
+    n = out["ol_n"] + out["dl_n"]
+    out["per_lineman"] = round(total / n, 2) if n else 0.0
+    return out
 
 
 # --- the team offseason ---------------------------------------------------------
@@ -550,6 +680,11 @@ def develop_team(cards: list, staff: dict, *, season: int, ledger: dict,
                      team=team, hc_multiplier=hc_multiplier)
         if sc:
             sc_player(c, sc, ledger, season, sc_tenure)
+    if sc:
+        try:
+            report.sc_lines = sc_line_summary(cards, ledger, season)
+        except AttributeError:
+            pass
     return report
 
 

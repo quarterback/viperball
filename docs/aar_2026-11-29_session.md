@@ -103,3 +103,19 @@
    another game, a table of every constant and the open questions. No code changed and no
    tests were run. Record:
    [mechanics_record_2026-11-30.md](mechanics_record_2026-11-30.md).
+10. **The S&C coach as the line coach, and S&C careers.** The owner wants a good offensive
+   line to be a difference maker and said the strength and conditioning coaches are in
+   effect the line coaches, and that they should be able to move into other coaching roles
+   like any coach. The S&C coach now has a line play teaching rating and a line pass of
+   her own each offseason for offensive and defensive linemen; the rest of the staff
+   keeps one fifth of its old voice on those ratings. Measured over four offseasons on 40
+   generated programs: a lineman gains about 5.2 points a year on each line rating under
+   an elite S&C coach, 2.7 under an average one and 1.7 under a poor one; the starting
+   line is about 4 points better on each of the four line measures; the league average
+   is unchanged against the old path. She also has a career record and a name in the
+   profession, can be hired away by a bigger program as S&C coach, and can take a line
+   coach, coordinator or head coach job by beating a newcomer the carousel hired (12
+   such moves and 33 moves up in 14 offseasons of a 60 program league). General managers
+   and coaches stay separate careers, now checked in the markets. The game engine was
+   not touched. Record:
+   [aar_2026-11-30_sc_coach_lines_and_careers.md](aar_2026-11-30_sc_coach_lines_and_careers.md).
