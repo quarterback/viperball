@@ -13,3 +13,12 @@
    box score instead of 1,224. Added a Scores link to the latest week. Full suite: 525 pass,
    1 fails, and that one fails on main too. Record:
    [aar_2026-11-30_scores_link_and_fast_reopen.md](aar_2026-11-30_scores_link_and_fast_reopen.md).
+3. **Defensive pressure, in game adjustment and run stops.** Each school now has its own rush
+   count habit, the situation and the offense's recent kick passes and runs move the rush and
+   the front with a lag set by the coordinator's adaptability and stubbornness, who rushes
+   varies, and each call records its reason. Correct run reads and school run fits produce
+   more stops at or behind the line, and the deep schools cut breakaways short. Over two full
+   seasons: run stuffs 19.4 to 22.3 percent, tackles for loss with sacks 7.3 to 8.2 a game,
+   sacks 2.30 to 2.38, completion 55.1 to 55.9 percent, points 40.1 to 38.9. Full suite: 526
+   pass. Record:
+   [aar_2026-11-30_defensive_pressure_and_run_stops.md](aar_2026-11-30_defensive_pressure_and_run_stops.md).

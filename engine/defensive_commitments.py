@@ -3,6 +3,9 @@
 All decisions use pre-snap state and prior completed plays only.
 Primary and secondary eligibility share the same contract in game and benchmark.
 """
+import math
+
+
 def eligibility(package_id, tags, context, primary_tags):
     from .delta_playbook import PK, weight
     if package_id in PK:
@@ -85,11 +88,103 @@ def execution_strength(familiarity, energy, authority):
     readiness = max(.50, min(1.0, (energy if energy is not None else 85)/85))
     return min(1.0, max(0.0, familiarity * readiness * (.75 + .25*authority)))
 
-def rush_commitment(rng, scheme, blitz, package, tactics, context, formation):
-    """Return a legal intended 1–6 rusher call before family selection."""
-    normal = 4 if blitz and scheme == "blitz_pack" else 3 if blitz else 2
-    weights = {n: 0.0 for n in range(1,7)}
-    weights[normal] = 1.0
+# Each school's own rush count habit on a kick pass (weights for 1 to 6
+# intended rushers). Read from the scheme descriptions: Lockdown and Drift
+# drop players into coverage, Shadow and Rotation keep a spy or stay fresh,
+# Swarm and Fortress rush with the front and pursue, Keeper Hunt rushes the
+# kicker, Predator gambles, Chaos disguises across the whole range and Blitz
+# Pack brings numbers. League average stays near two and a half.
+SCHEME_RUSH_PROFILE = {
+    "lockdown":    {1: .28, 2: .52, 3: .15, 4: .04, 5: .01, 6: 0},
+    "drift":       {1: .34, 2: .48, 3: .13, 4: .04, 5: .01, 6: 0},
+    "shadow":      {1: .20, 2: .53, 3: .20, 4: .06, 5: .01, 6: 0},
+    "rotation":    {1: .16, 2: .56, 3: .21, 4: .06, 5: .01, 6: 0},
+    "swarm":       {1: .10, 2: .54, 3: .26, 4: .08, 5: .02, 6: 0},
+    "fortress":    {1: .07, 2: .50, 3: .29, 4: .10, 5: .035, 6: .005},
+    "keeper_hunt": {1: .06, 2: .47, 3: .30, 4: .12, 5: .04, 6: .01},
+    "predator":    {1: .08, 2: .40, 3: .28, 4: .16, 5: .07, 6: .01},
+    "chaos":       {1: .16, 2: .34, 3: .22, 4: .15, 5: .10, 6: .03},
+    "blitz_pack":  {1: .03, 2: .26, 3: .32, 4: .24, 5: .12, 6: .03},
+}
+DEFAULT_RUSH_PROFILE = {1: .10, 2: .48, 3: .27, 4: .11, 5: .03, 6: .01}
+
+
+def opponent_passing(log, window=8):
+    """What a coordinator has seen from the offense's last kick passes."""
+    recent = log[-window:]
+    n = len(recent)
+    comp = sum(1 for e in recent if e[0])
+    sacks = sum(1 for e in recent if e[2])
+    yards = sum(e[1] for e in recent if e[0])
+    thrown = max(1, n - sacks)
+    return {"attempts": n, "completions": comp, "sacks": sacks,
+            "comp_rate": comp / thrown,
+            "yards_per_completion": yards / comp if comp else 0.0,
+            "yards_per_attempt": sum(e[1] for e in recent) / n if n else 0.0}
+
+
+def pressure_target(seen, tactics):
+    """Where the coordinator wants the rush after recent kick passes.
+
+    Positive means more rushers, negative means more coverage. Efficient
+    short completions push toward pressure, since covering longer only
+    concedes the short ball; completions that go deep push toward coverage.
+    Aggressive coordinators lean toward pressure, conservative ones toward
+    coverage. A failing offense brings the call back to the school's habit.
+    """
+    if seen["attempts"] < 3:
+        return 0.0
+    # Hot: about 60 percent or better and climbing. Cold: 40 or worse.
+    hot = max(-1.0, min(1.0, (seen["comp_rate"] - .55) / .25))
+    ypa = seen["yards_per_attempt"]
+    hot = max(-1.0, min(1.0, hot + max(0.0, ypa - 7.0) / 10.0))
+    if hot <= 0:
+        return 0.0
+    temperament = max(-1.0, min(1.0, 2.2*(tactics.get("aggression", .5) - .5)
+                                + 2.5*tactics.get("pressure_bias", 0.0)))
+    per_catch = seen["yards_per_completion"]
+    shape = .45 if per_catch <= 9 else -.45 if per_catch >= 16 else 0.0
+    direction = max(-1.0, min(1.0, temperament + shape))
+    if abs(direction) < .15:
+        direction = .15 if direction >= 0 else -.15
+    return hot * direction
+
+
+def front_target(run_yards, tactics, window=6):
+    """How far toward a loaded box the coordinator wants to go after runs.
+
+    Zero while the runs are being held; up to one when the last few carries
+    average well over five yards. A coordinator who favors run support
+    moves further.
+    """
+    recent = run_yards[-window:]
+    if len(recent) < 3:
+        return 0.0
+    # Trim the single longest carry so one breakaway does not decide it.
+    trimmed = sorted(recent)[:-1] if len(recent) >= 5 else recent
+    ypc = sum(trimmed) / len(trimmed)
+    success = sum(1 for y in recent if y >= 4) / len(recent)
+    heat = max(0.0, (ypc - 4.0) / 4.0) + max(0.0, (success - .5) / .5) * .5
+    support = 1 + .8*tactics.get("run_support_bias", 0.0)
+    return max(0.0, min(1.0, heat * support))
+
+
+def adjustment_rate(tactics):
+    """How fast the call moves toward the target after each kick pass."""
+    adapt = tactics.get("adaptability", .5)
+    stubborn = tactics.get("stubbornness", .5)
+    return max(.04, min(.45, (.10 + .35*adapt) * (1 - .65*stubborn)))
+
+
+def rush_call(rng, scheme, blitz, package, tactics, context, formation):
+    """Return (intended rushers 1 to 6, reason, lean) before family selection.
+
+    The school's habit sets the shape; coordinator traits, the situation,
+    the package and the in game adjustment tilt it toward more or fewer
+    rushers. Counts the school never uses stay unused.
+    """
+    base = SCHEME_RUSH_PROFILE.get(scheme, DEFAULT_RUSH_PROFILE)
+    weights = {n: float(base.get(n, 0.0)) for n in range(1, 7)}
     authority = tactics.get("authority", .65)
     pressure = tactics.get("pressure_bias", 0.0)
     aggression = tactics.get("aggression", .5)
@@ -99,31 +194,88 @@ def rush_commitment(rng, scheme, blitz, package, tactics, context, formation):
     diff = context.get("score_diff", 0)
     down = context.get("down", 1)
     ytg = context.get("yards_to_go", 20)
-    late = context.get("quarter", 1) >= 3
+    fp = context.get("field_position", 50)
+    quarter = context.get("quarter", 1)
+    late = quarter >= 3
     chasing = late and diff <= -9
     protect = late and diff >= 9
-    exposure = context.get("recent_explosive_rate", 0.0) * adapt * (1-.65*stubborn)
-    appetite = max(.15, min(1.2, .55 + 1.5*pressure + .45*(aggression-.5) - .8*exposure))
     readiness = max(.1, min(1.0, (energy-40)/40))
     pid = package.get("package_id") if package else None
     strength = package.get("strength", 0.0) if package else 0.0
-    weights[1] += authority * (.04 + .12*protect + .65*strength*(pid in COVER_PACKAGES))
-    weights[2] += .15*authority + .25*strength*(pid in WALL_PACKAGES)
-    weights[3] += .12*authority
-    weights[4] += readiness*appetite*authority*(.08 + .35*strength*(pid in PRESS_PACKAGES))
-    weights[5] += readiness*appetite*authority*(.025 + .12*chasing + .42*strength*(pid in PRESS_PACKAGES))
-    # Six is reserved for urgent or fully committed pressure situations.
-    urgent = chasing or (down >= 5 and ytg <= 8)
-    if urgent:
-        weights[6] += readiness*appetite*authority*(.035 + .22*strength*(pid in PRESS_PACKAGES))
-    if protect or pid in COVER_PACKAGES:
-        weights[4] *= .5
-        weights[5] *= .25
-        weights[6] *= .15
+    parts = []
+    lean = 1.2*pressure + .5*(aggression - .5)
+    if blitz:
+        lean += .20
+    # Situation.
+    # Six downs to gain twenty yards: what matters is the yards needed per
+    # remaining down. First and 20 needs about 3.3 a down.
+    need = ytg / max(1, 7 - min(6, down))
+    if down <= 5 and need >= 5.5:
+        parts.append((-.35 - .06*min(6.0, need - 5.5), "long yardage"))
+    if down >= 4 and ytg <= 5:
+        parts.append((.45 + .20*(down >= 6), "late down, short yardage"))
+    elif down >= 3 and ytg <= 3:
+        parts.append((.20, "short yardage"))
+    if fp >= 85:
+        parts.append((.15, "short field"))
+    if protect:
+        parts.append((-.40 - .20*(quarter >= 4), "protecting a lead"))
+    if chasing:
+        parts.append((.45 + .20*(quarter >= 4), "chasing the game"))
     if formation == "spread":
-        weights[5] *= .75
-        weights[6] *= .65
-    return rng.choices(list(weights), weights=list(weights.values()), k=1)[0]
+        parts.append((-.07, "spread formation"))
+    # Package commitment.
+    if pid in PRESS_PACKAGES:
+        parts.append((.55*strength, "pressure package"))
+    elif pid in COVER_PACKAGES:
+        parts.append((-.60*strength, "coverage package"))
+    elif pid in WALL_PACKAGES:
+        parts.append((-.10*strength, "run wall package"))
+    # In game: big plays given up push toward coverage; the smoothed
+    # passing adjustment is applied with the coordinator's own lag.
+    exposure = context.get("recent_explosive_rate", 0.0) * adapt * (1-.65*stubborn)
+    if exposure > .02:
+        parts.append((-1.6*exposure, "big plays allowed"))
+    adjust = context.get("pass_adjust", 0.0)
+    seen = context.get("opp_passing") or {}
+    if abs(adjust) >= .08:
+        n, c = seen.get("attempts", 0), seen.get("completions", 0)
+        what = f"{c} of {n} completions" if n else "recent completions"
+        if seen.get("yards_per_completion", 0) >= 16 and adjust < 0:
+            what += f" for {seen['yards_per_completion']:.0f} yards each"
+        parts.append((adjust, ("pressure up after " if adjust > 0 else "coverage up after ") + what))
+    lean += sum(v for v, _ in parts)
+    # A tired front cannot sustain a heavy rush.
+    if readiness < .6:
+        lean -= .6*(.6 - readiness)
+        parts.append((-.6*(.6 - readiness), "tired front"))
+    # Authority is how fully the staff executes the call it wants.
+    lean *= .6 + .4*authority
+    lean = max(-1.6, min(1.6, lean))
+    for n in weights:
+        weights[n] *= math.exp(.7 * lean * (n - 2.5))
+    pick = rng.choices(list(weights), weights=list(weights.values()), k=1)[0]
+    named = [p for p in parts if abs(p[0]) >= .08]
+    if named:
+        top = max(named, key=lambda p: abs(p[0]))[1]
+    else:
+        top = "school habit"
+    return pick, top, lean
+
+
+def rush_commitment(rng, scheme, blitz, package, tactics, context, formation):
+    """Return a legal intended 1 to 6 rusher call before family selection."""
+    return rush_call(rng, scheme, blitz, package, tactics, context, formation)[0]
+
+
+# Who rushes when the count is the same. Schools that disguise or rotate
+# bring a different lineman or a second level player more often.
+RUSHER_VARIETY = {
+    "chaos": .45, "blitz_pack": .35, "predator": .30, "rotation": .40,
+    "keeper_hunt": .25, "swarm": .25, "shadow": .20, "fortress": .15,
+    "lockdown": .15, "drift": .15,
+}
+
 
 # Extra coverage space is an actual cost in the kick-pass completion contest.
 COVERAGE_DELTA = {0: -.06, 1: -.045, 2: 0, 3: .035, 4: .08, 5: .135, 6: .20}
