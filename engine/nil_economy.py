@@ -387,7 +387,7 @@ def build_sheet(team: str, players: list, q_of: Dict[int, float], budget: int, g
             pay[key] = {"amount": _round_pay(c["amount"]), "kind": c.get("kind", "kept")}
             committed += c["amount"]
         else:
-            rest[key] = PAY_FLOOR_W + q_of.get(id(p), 0.5) ** k
+            rest[key] = (PAY_FLOOR_W + q_of.get(id(p), 0.5) ** k) * position_value(getattr(p, "position", ""))
     spread = _spread(max(0.0, payroll - committed), rest, PLAYER_CAP * budget)
     for key, a in spread.items():
         pay[key] = {"amount": _round_pay(a), "kind": "base"}
@@ -531,6 +531,17 @@ def market_curve(rosters: Dict[str, list], q_of: Dict[int, float], pay_book: Dic
     for i in range(1, MARKET_BINS):
         curve[i] = max(curve[i], curve[i - 1])
     return curve
+
+
+#: What the market thinks of each position. A player's worth, what she asks
+#: for and her share of the pay sheet are multiplied by this. Draft slots are
+#: not: those follow the pick number alone. First pass numbers.
+POSITION_VALUE = {"Zeroback": 1.5, "Viper": 1.3, "Halfback": 1.1, "Wingback": 1.1,
+                  "Slotback": 1.1, "Defensive Line": 1.0, "Offensive Line": 0.9, "Keeper": 0.7}
+
+
+def position_value(position) -> float:
+    return POSITION_VALUE.get(str(position or ""), 1.0)
 
 
 def market_value(curve: List[float], q: float) -> float:
@@ -840,7 +851,7 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
             pay = row.get("amount", 0) + row.get("booster", 0)
             q = q_of.get(id(c), 0.5)
             r = fo.srng("whisper", seed, team, pkey(c), year)
-            ask = market_value(curve, standing(c, q, prev)) * r.uniform(*GREED)
+            ask = market_value(curve, standing(c, q, prev)) * r.uniform(*GREED) * position_value(c.position)
             if ask <= pay * CONTENT_RATIO or ask - pay < CONTENT_GAP:
                 continue
             p_seek = SEEK_BASE + SEEK_SLOPE * math.log2(ask / max(500.0, pay))
@@ -854,7 +865,7 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
         for q, c, ask, pay in sorted(wants, key=lambda t: (-t[0], pkey(t[1]))):
             raise_ = ask - pay
             wanted = id(c) in starters or q >= 0.55
-            worth = gm_price(gm, curve, q, team, pkey(c), year, young=c.year in YOUNG)
+            worth = gm_price(gm, curve, q, team, pkey(c), year, young=c.year in YOUNG) * position_value(c.position)
             star_keep = (STAR_KEEP and team not in fr_ok
                          and star_used.get(team, 0) < star_cap[team]
                          and wanted and q >= FRANCHISE_MIN_Q)
@@ -930,7 +941,7 @@ def portal_pricer(dynasty, year: int) -> Callable:
         if q is None:
             q = 0.5
         worth = gm_price(gm, curve, q, team, pkey(entry.player_card), year, "portal",
-                         young=getattr(entry.player_card, "year", "") in YOUNG)
+                         young=getattr(entry.player_card, "year", "") in YOUNG) * position_value(entry.position)
         have = left.get(team, base * 3)
         asking = getattr(entry, "asking", 0.0) or 0.0
         if asking > 0 and asking <= have and worth >= GM_ACCEPT * asking:
@@ -985,7 +996,7 @@ def gm_money_offers(dynasty, portal, cards: Dict[str, list], year: int,
             gm = st["gms"][team]
             have = left.get(team, 0.0)
             worth = gm_price(gm, curve, getattr(e, "quality", 0.5) or 0.5, team, pkey(e.player_card), year,
-                             "portal", young=getattr(e.player_card, "year", "") in YOUNG)
+                             "portal", young=getattr(e.player_card, "year", "") in YOUNG) * position_value(e.position)
             if e.asking > have or worth < GM_ACCEPT * e.asking:
                 continue
             amount = price(team, e, 0, e.asking)
