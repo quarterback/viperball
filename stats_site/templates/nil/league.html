@@ -126,7 +126,7 @@
       {% for r in why_rows %}
       <tr class="vb-hover"><th scope="row" class="vb-name">{{ r.player }}</th><td>{{ r.pos }}</td><td class="num">{{ r.ovr }}</td>
         <td><a href="/stats/nil/{{ session_id }}/team/{{ r['from']|urlencode }}">{{ r['from'] }}</a></td>
-        <td>{% if r.to %}<a href="/stats/nil/{{ session_id }}/team/{{ r.to|urlencode }}">{{ r.to }}</a>{% if r.starts %} <span class="vb-meta">starter</span>{% endif %}{% elif r.open %}<span class="vb-meta">In the portal</span>{% else %}<span class="vb-meta">Stayed, no offer</span>{% endif %}</td>
+        <td>{% if r.to %}<a href="/stats/nil/{{ session_id }}/team/{{ r.to|urlencode }}">{{ r.to }}</a>{% if r.starts %} <span class="vb-meta">starter</span>{% endif %}{% if r.draft %} <span class="vb-meta">drafted, pick {{ r.draft }}, {{ r.slot|bucks }}</span>{% endif %}{% elif r.open %}<span class="vb-meta">In the portal</span>{% else %}<span class="vb-meta">Stayed, not drafted</span>{% endif %}</td>
         <td style="white-space:normal">{{ r.why }}</td></tr>
       {% endfor %}
       </tbody>
@@ -151,7 +151,7 @@
         <td><a href="/stats/nil/{{ session_id }}/team/{{ m['from']|urlencode }}">{{ m['from'] }}</a></td>
         <td class="num" data-sort="{{ m.was }}">{{ m.was|bucks }}</td>
         <td class="num" data-sort="{{ m.asking }}">{{ m.asking|bucks }}</td>
-        <td>{% if m.to %}<a href="/stats/nil/{{ session_id }}/team/{{ m.to|urlencode }}">{{ m.to }}</a>{% elif portal_open %}<span class="vb-meta">In the portal, {{ m.offers }} {{ 'offer' if m.offers == 1 else 'offers' }}</span>{% else %}<span class="vb-meta">Stayed, no offer</span>{% endif %}</td>
+        <td>{% if m.to %}<a href="/stats/nil/{{ session_id }}/team/{{ m.to|urlencode }}">{{ m.to }}</a>{% elif portal_open %}<span class="vb-meta">In the portal, {{ m.offers }} {{ 'offer' if m.offers == 1 else 'offers' }}</span>{% else %}<span class="vb-meta">Stayed, not drafted</span>{% endif %}</td>
         <td class="num" data-sort="{{ m.signed_for }}">{% if m.to %}{{ m.signed_for|bucks }}{% endif %}</td>
       </tr>
       {% endfor %}

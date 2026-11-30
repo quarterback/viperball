@@ -1023,6 +1023,24 @@ def tag_portal(portal, cards: Dict[str, list]) -> None:
         e.quality = q_of.get(id(e.player_card), 0.5)
 
 
+#: Draft slots. The first pick is paid what the market pays a player better
+#: than DRAFT_SLOT_TOP of the league at her position, the last pick what it
+#: pays one at DRAFT_SLOT_LOW, and no slot is more than DRAFT_SLOT_CAP of the
+#: drafting program's budget.
+DRAFT_SLOT_TOP, DRAFT_SLOT_LOW, DRAFT_SLOT_CAP = 0.70, 0.20, 0.125
+
+
+def draft_slot(st: dict, year: int, pick: int, total: int, team: str) -> float:
+    ctx = st["open"].get(str(year)) or {}
+    curve = ctx.get("curve") or []
+    u = (pick - 1) / max(1, total - 1)
+    slot = market_value(curve, DRAFT_SLOT_TOP + (DRAFT_SLOT_LOW - DRAFT_SLOT_TOP) * u)
+    budget = ((ctx.get("plans") or {}).get(team) or {}).get("budget", 0)
+    if budget:
+        slot = min(slot, DRAFT_SLOT_CAP * budget)
+    return float(_round_pay(slot))
+
+
 def record_portal(dynasty, portal, year: int, world=None) -> None:
     """Book transfers as commitments on their new program's next pay sheet,
     log every player who went into the portal for money, and log why every
@@ -1050,6 +1068,7 @@ def record_portal(dynasty, portal, year: int, world=None) -> None:
             del st["portal_log"][y]
     pending = st["pending"].setdefault(str(year), {})
     moves = []
+    draft_total = sum(1 for e in getattr(portal, "entries", []) if getattr(e, "draft_pick", 0))
     for e in getattr(portal, "entries", []):
         dst = e.committed_to
         if dst and dst != e.origin_team:
@@ -1063,7 +1082,15 @@ def record_portal(dynasty, portal, year: int, world=None) -> None:
                                player=e.player_name, pos=e.position, ovr=int(e.overall),
                                q=round(getattr(e, "quality", 0.5) or 0.5, 3), price=int(bid["price"]),
                                gm=int(bid["gm"]), booster=int(bid["booster"]), origin=e.origin_team)
-            if offer > 0:
+            pick = getattr(e, "draft_pick", 0)
+            if pick:
+                # Drafted after the portal: the slot sets her pay, no bargaining.
+                slot = draft_slot(st, year, pick, draft_total, dst)
+                pending.setdefault(dst, {})[pkey(e.player_card)] = {"amount": slot, "kind": "draft"}
+                for row in log:
+                    if row["player"] == e.player_name and row["from"] == e.origin_team and row["to"] == dst:
+                        row["draft"], row["slot"] = pick, int(slot)
+            elif offer > 0:
                 pending.setdefault(dst, {})[pkey(e.player_card)] = {
                     "amount": offer * close_factor(gm), "kind": "transfer"}
         if getattr(e, "money_move", False):

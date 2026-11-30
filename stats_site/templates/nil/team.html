@@ -102,7 +102,7 @@
       <tr class="vb-hover">
         <th scope="row" class="vb-name">{{ r.name }}</th><td>{{ r.pos }}</td><td>{{ r.year }}</td><td class="num">{{ r.ovr }}</td>
         <td class="num" data-sort="{{ r.amount }}">{{ r.amount|bucks }}</td>
-        <td style="white-space:normal">{{ {'base': 'Set by the GM', 'kept': 'Raise to stay', 'transfer': 'Transfer deal', 'recruit': 'Recruit deal'}.get(r.kind, r.kind) }}{% if r.franchise %}<br><span class="vb-chip">Franchise player, paid by a booster: {{ r.booster|bucks }} more</span>{% endif %}</td>
+        <td style="white-space:normal">{{ {'base': 'Set by the GM', 'kept': 'Raise to stay', 'transfer': 'Transfer deal', 'draft': 'Portal draft slot', 'recruit': 'Recruit deal'}.get(r.kind, r.kind) }}{% if r.franchise %}<br><span class="vb-chip">Franchise player, paid by a booster: {{ r.booster|bucks }} more</span>{% endif %}</td>
       </tr>
       {% endfor %}
       </tbody>
@@ -149,7 +149,7 @@
       <tbody>
       {% for r in portal_rows %}
       <tr class="vb-hover"><td>{{ r.year }}</td><th scope="row" class="vb-name">{{ r.player }}</th><td>{{ r.pos }}</td><td class="num">{{ r.ovr }}</td><td>{{ r['from'] }}</td>
-        <td>{% if r.to %}{{ r.to }}{% if r.starts %} <span class="vb-meta">starter</span>{% endif %}{% else %}<span class="vb-meta">Stayed, no offer</span>{% endif %}</td><td style="white-space:normal">{{ r.why }}</td></tr>
+        <td>{% if r.to %}{{ r.to }}{% if r.starts %} <span class="vb-meta">starter</span>{% endif %}{% if r.draft %} <span class="vb-meta">drafted, pick {{ r.draft }}, {{ r.slot|bucks }}</span>{% endif %}{% else %}<span class="vb-meta">Stayed, not drafted</span>{% endif %}</td><td style="white-space:normal">{{ r.why }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -167,7 +167,7 @@
       {% for m in moves %}
       <tr class="vb-hover"><td>{{ m.year }}</td><th scope="row" class="vb-name">{{ m.player }}</th><td>{{ m.pos }}</td><td class="num">{{ m.ovr }}</td><td>{{ m['from'] }}</td>
         <td class="num" data-sort="{{ m.was }}">{{ m.was|bucks }}</td><td class="num" data-sort="{{ m.asking }}">{{ m.asking|bucks }}</td>
-        <td>{{ m.to or 'Stayed, no offer' }}</td><td class="num" data-sort="{{ m.signed_for }}">{% if m.to %}{{ m.signed_for|bucks }}{% endif %}</td></tr>
+        <td>{{ m.to or 'Stayed, not drafted' }}</td><td class="num" data-sort="{{ m.signed_for }}">{% if m.to %}{{ m.signed_for|bucks }}{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

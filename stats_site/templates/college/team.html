@@ -315,7 +315,7 @@
       <th scope="row"><a class="vb-name" href="/stats/college/{{ session_id }}/player/{{ team_name }}/{{ r.name }}">{{ r.name }}</a></th>
       <td>{{ r.pos }}</td><td>{{ r.year }}</td><td class="num">{{ r.ovr }}</td>
       <td class="num" data-sort="{{ r.amount }}">{{ r.amount|bucks }}</td>
-      <td style="white-space:normal">{{ {'base': 'Set by the GM', 'kept': 'Raise to stay', 'transfer': 'Transfer deal', 'recruit': 'Recruit deal'}.get(r.kind, r.kind) }}{% if r.franchise %}<br><span class="vb-chip">Franchise player, paid by a booster: {{ r.booster|bucks }} more</span>{% endif %}</td>
+      <td style="white-space:normal">{{ {'base': 'Set by the GM', 'kept': 'Raise to stay', 'transfer': 'Transfer deal', 'draft': 'Portal draft slot', 'recruit': 'Recruit deal'}.get(r.kind, r.kind) }}{% if r.franchise %}<br><span class="vb-chip">Franchise player, paid by a booster: {{ r.booster|bucks }} more</span>{% endif %}</td>
     </tr>
     {% endfor %}
     </tbody>

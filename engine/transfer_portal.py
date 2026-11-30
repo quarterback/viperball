@@ -1267,46 +1267,46 @@ def later_portal_rounds(portal, teams, world, team_prestige, team_regions, year,
     return made
 
 
-def place_unoffered(portal, teams, world, skip=()) -> Dict[str, int]:
-    """Players still in the portal after every round of offers.
+#: Rounds in the draft of portal players nobody offered.
+DRAFT_ROUNDS = 2
 
-    A player whose school did not bring in a transfer at her position goes
-    back to her school: her place is still there. A player whose school
-    replaced her goes to the program where she would be the best player at
-    her position, choosing among those by her own motivations. If no such
-    program exists she goes where she would at least start, and failing that
-    she returns. No money changes hands. Draws nothing random.
-    Returns counts: {"placed": n, "returned": n}.
+
+def portal_draft(portal, teams, world, team_prestige, skip=(), rounds: int = DRAFT_ROUNDS) -> List[dict]:
+    """The draft of portal players nobody offered, run after the last round
+    of offers. Programs pick in order of prestige, the lowest first, and the
+    same order again each round. On its turn a program takes the best player
+    left who would start for it, leaning a little toward players who fit its
+    scheme; a program with no such player passes. Each pick has a number,
+    and the money for that slot is set from it (engine/nil_economy.py), so
+    there is nothing to negotiate. A player nobody drafts goes back to her
+    school. Draws nothing random. Returns the picks in order.
     """
-    from engine.motivation import portal_score
-    replaced = {(e.committed_to, e.position) for e in portal.entries
-                if e.committed_to and e.committed_to != e.origin_team}
-    open_teams = [t for t in sorted(teams) if t not in skip]
-    out = {"placed": 0, "returned": 0}
-    for entry in sorted(portal.get_available(), key=lambda e: (-e.overall, e.player_name)):
-        if (entry.origin_team, entry.position) not in replaced:
-            out["returned"] += 1
-            continue
-        pool = [t for t in open_teams if t != entry.origin_team]
-        first = [t for t in pool
-                 if world._ahead(t, entry.position, entry.overall) == 0]
-        if not first:
-            first = [t for t in pool if world.starts(entry.overall, entry.position, t)]
-        if not first:
-            out["returned"] += 1
-            continue
-        best = max(first, key=lambda t: (portal_score(entry, t, world, 0.0, 0.0), t))
-        entry.committed_to = best
-        entry.offers = [best]
-        entry.placed_unoffered = True
-        world.remove(entry.origin_team, entry.position, entry.overall)
-        world.add(best, entry.position, entry.overall,
-                  young=entry.player_card.year in ("Freshman", "Sophomore"))
-        portal.transfers_completed.append({
-            "player": entry.player_name, "from": entry.origin_team, "to": best,
-            "overall": entry.overall, "position": entry.position})
-        out["placed"] += 1
-    return out
+    order = sorted((t for t in teams if t not in skip),
+                   key=lambda t: (team_prestige.get(t, 50), t))
+    picks: List[dict] = []
+    n = 0
+    for rnd in range(1, rounds + 1):
+        for team in order:
+            pool = [e for e in portal.get_available()
+                    if e.origin_team != team and world.starts(e.overall, e.position, team)]
+            if not pool:
+                continue
+            entry = max(pool, key=lambda e: (e.overall + 0.08 * (world.scheme(e.player_card, team) - 50.0),
+                                             e.player_name))
+            n += 1
+            entry.committed_to = team
+            entry.offers = [team]
+            entry.draft_pick = n
+            entry.draft_round = rnd
+            world.remove(entry.origin_team, entry.position, entry.overall)
+            world.add(team, entry.position, entry.overall,
+                      young=entry.player_card.year in ("Freshman", "Sophomore"))
+            portal.transfers_completed.append({
+                "player": entry.player_name, "from": entry.origin_team, "to": team,
+                "overall": entry.overall, "position": entry.position})
+            picks.append({"pick": n, "round": rnd, "team": team, "player": entry.player_name,
+                          "pos": entry.position, "ovr": entry.overall, "from": entry.origin_team})
+    return picks
 
 
 def auto_portal_offers(

@@ -4112,9 +4112,9 @@ def offseason_portal_resolve(session_id: str):
     # Programs that missed offer again to the players still looking.
     later_portal_rounds(portal, ai_teams, world, dynasty.team_prestige, team_regions, year,
                         pricer=pricer, staffs=dynasty._coaching_staffs, budgets=portal_budgets)
-    # Players nobody offered: back to school, or to a program where she is first choice.
-    from engine.transfer_portal import place_unoffered
-    place_unoffered(portal, ai_teams, world, skip={human_team})
+    # Players nobody offered are drafted, weakest programs first, at slotted pay.
+    from engine.transfer_portal import portal_draft
+    portal_draft(portal, ai_teams, world, dynasty.team_prestige, skip={human_team})
     portal_result = {}
     for e in portal.entries:
         if e.committed_to and e.committed_to != e.origin_team:
