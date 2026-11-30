@@ -140,3 +140,12 @@ The franchise player gives a smaller program one player well above its usual bes
 * No named region preference, as the owner doubted it was worth it.
 * The franchise player's effect on the league wide shares is small. If the owner wants more, the levers are `FRANCHISE_REACH` (how close a player must be to choosing the program) and `FRANCHISE_MIN_STARS`.
 * The recruiting step of the dynasty hub is a very large page (about 28 MB for 2,460 recruits, almost all of it the edit form on every row, from before this work).
+
+## Follow up: unoffered portal players and a booster keep for top programs
+
+Two rules from the owner after the first build.
+
+* **Unoffered portal players.** A player nobody offers used to return to her school. Now she returns only if her school did not sign a transfer at her position. If it replaced her, she goes to the program where she would be the best player at her position, chosen by her own motivations, or failing that where she would start (`transfer_portal.place_unoffered`, called after the last round of offers in both offseason paths). No money changes hands and nothing random is drawn.
+* **Booster keep at top programs.** A program above the franchise line cannot land a franchise player, but once a season a booster pays the raise that keeps its best star who asked for more (`nil_economy.STAR_KEEP`). The general manager goes on paying her current deal and keeps the retention money for others. The site labels her "Star kept by a booster".
+
+Checked by playing one four game season and offseason through the app, 204 programs. Of 627 portal entries, 410 moved. Of the players left without an offer, 68 were placed where they are first choice and 217 went back to school. Boosters: 26 franchise keeps, 12 franchise transfers and 6 franchise recruits at the lower programs, and 15 stars kept at top programs. The test suite was not run.
