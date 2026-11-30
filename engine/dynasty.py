@@ -959,6 +959,13 @@ class Dynasty:
                         team_inj = season_injured.setdefault(inj.team_name, [])
                         team_inj.append(inj.player_name)
 
+            team_injury_counts: Dict[str, int] = {}
+            if injury_tracker is not None:
+                for inj in injury_tracker.season_log:
+                    team_injury_counts[inj.team_name] = team_injury_counts.get(inj.team_name, 0) + 1
+            league_injury_mean = (sum(team_injury_counts.values()) / max(1, len(player_cards))
+                                  if team_injury_counts else None)
+
             human_teams = set()
             if self.coach and self.coach.team_name:
                 human_teams.add(self.coach.team_name)
@@ -1014,6 +1021,11 @@ class Dynasty:
                         ledger=self.dev_ledger(), rng=dev_rng, dq_boost=dq_boost,
                         team=team_name, hc_multiplier=mentor_mult,
                         sc=sc, sc_tenure=sc_tenure_factor(sc, year + 1))
+                    # Her line work and her program's injuries go on her record.
+                    from engine.front_office import record_sc_lines
+                    record_sc_lines(sc, year, team_name, getattr(report, "sc_lines", None),
+                                    injuries=team_injury_counts.get(team_name, 0) if injury_tracker is not None else None,
+                                    league_injuries=league_injury_mean)
                 else:
                     from engine.coach_career import position_boost
                     from engine.position_staff import instruction
@@ -1432,6 +1444,13 @@ class Dynasty:
             rng=rng,
         )
 
+        # Strength and conditioning coaches with the record for it contest
+        # the seats the portal filled with newcomers (engine/sc_careers.py),
+        # on streams of their own, so the draws above and below are unmoved.
+        from engine import sc_careers
+        sc_moves = sc_careers.run(self, coaching_portal, active_staffs, self.team_prestige,
+                                  year, human=human_team)
+
         self._coaching_staffs.update(active_staffs)
         # Establish the program school before recruiting; do not re-roll it
         # from a new random seed on the next season opening.
@@ -1465,6 +1484,7 @@ class Dynasty:
             "changes": coaching_changes,
             "portal_summary": coaching_portal.get_summary(),
             "portal_hires": coaching_portal.hires,
+            "sc_moves": sc_moves,
             "development": development_events,
             "tactical_learning": tactical_learning,
             "mentorship": mentorship_events,

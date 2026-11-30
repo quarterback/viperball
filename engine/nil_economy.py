@@ -110,6 +110,14 @@ GM_MOVE_UP_REP = 58.0        # reputation a working GM needs to be noticed
 GM_MOVE_UP_SEASONS = 2       # seasons at her program before she is noticed
 GM_MOVE_UP_GAP = 0.15        # how much higher in the prestige order the new program must be
 
+# The same for strength and conditioning coaches (her reputation is
+# front_office.sc_reputation: her ratings, what her lines gained, her
+# seasons and her programs' injuries).
+SC_MOVE_UP_REP = 62.0
+SC_MOVE_UP_SEASONS = 2
+SC_MOVE_UP_GAP = 0.15
+SC_POOL_KEEP = 30            # free S&C coaches the market remembers
+
 
 def fmt(amount, short: bool = False) -> str:
     """₳1,234,567, or ₳1.2M and ₳450K when short."""
@@ -138,7 +146,7 @@ def state(dynasty) -> dict:
     saves (database or pickle) simply have none yet."""
     st = getattr(dynasty, "nil_state", None)
     if not isinstance(st, dict) or not st:
-        st = {"v": 1, "gms": {}, "scs": {}, "gm_pool": [], "identity": {},
+        st = {"v": 1, "gms": {}, "scs": {}, "gm_pool": [], "sc_pool": [], "identity": {},
               "books": {}, "pending": {}, "open": {}, "money_moves": {},
               "kept": {}, "events": {}, "user_fired": {},
               "franchise": {}, "franchise_deals": {}, "portal_log": {}}
@@ -146,7 +154,8 @@ def state(dynasty) -> dict:
             dynasty.nil_state = st
         except Exception:
             pass
-    for k, v in (("gms", {}), ("scs", {}), ("gm_pool", []), ("identity", {}), ("books", {}),
+    for k, v in (("gms", {}), ("scs", {}), ("gm_pool", []), ("sc_pool", []), ("sc_alumni", {}),
+                 ("identity", {}), ("books", {}),
                  ("pending", {}), ("open", {}), ("money_moves", {}), ("kept", {}),
                  ("events", {}), ("user_fired", {}), ("franchise", {}),
                  ("franchise_deals", {}), ("portal_log", {})):
@@ -714,7 +723,9 @@ def _book_seasons(dynasty, prev_year: int) -> None:
             fo.record_gm_season(gm, team, prev_year, w, l, expected, max(0.0, b["overspend"]))
             fo.stint_add(gm, w, l)
         sc = st["scs"].get(team)
-        if sc is not None:
+        # One hired this offseason (after a coach left for the carousel)
+        # did not work the season being booked.
+        if sc is not None and int(sc.get("since", prev_year)) <= prev_year:
             fo.record_sc_season(sc, prev_year)
 
 
@@ -729,7 +740,8 @@ def _fill_vacancies(dynasty, vacancies: List[str], year: int, move_up: bool = Fa
     st = state(dynasty)
     seed = _seed(dynasty)
     prestige = getattr(dynasty, "team_prestige", {}) or {}
-    pool = [g for g in st["gm_pool"] if g.get("age", 45) < 70]
+    # General managers only: no coach and no S&C coach is ever a candidate.
+    pool = [g for g in st["gm_pool"] if fo.is_gm(g) and g.get("age", 45) < 70]
     st["gen"] = gen = st.get("gen", 0) + 1
     for i in range(max(6, len(vacancies) + 4)):
         pool.append(fo.new_gm(f"{seed}:pool:{year}:{gen}:{i}", 30 + (i * 37) % 60, year))
@@ -738,7 +750,7 @@ def _fill_vacancies(dynasty, vacancies: List[str], year: int, move_up: bool = Fa
     if move_up:
         human = _human(dynasty)
         for team, g in sorted(st["gms"].items()):
-            if team in vacancies or team == human or g.get("age", 45) >= 62:
+            if team in vacancies or team == human or g.get("age", 45) >= 62 or not fo.is_gm(g):
                 continue
             if (g.get("reputation", 50) >= GM_MOVE_UP_REP
                     and year - g.get("since", year) >= GM_MOVE_UP_SEASONS):
@@ -794,10 +806,95 @@ def _fill_vacancies(dynasty, vacancies: List[str], year: int, move_up: bool = Fa
     return hires
 
 
+def _fill_sc_vacancies(dynasty, vacancies: List[str], year: int, move_up: bool = False,
+                       why: str = "") -> List[dict]:
+    """The S&C market: stable matching between open seats and S&C coaches.
+
+    Candidates are free S&C coaches (ones whose contracts were not
+    renewed, plus newly generated ones) and, with `move_up`, working S&C
+    coaches with a good name at a program well below the one that is
+    hiring. One who moves up leaves a seat behind her, filled from the free
+    market in a second pass. Only S&C cards are ever candidates: a general
+    manager cannot take this seat."""
+    from .coaching_portal import _gale_shapley
+    st = state(dynasty)
+    seed = _seed(dynasty)
+    prestige = getattr(dynasty, "team_prestige", {}) or {}
+    vacancies = sorted(set(vacancies))
+    if not vacancies:
+        return []
+    pool = [s for s in st["sc_pool"] if fo.is_sc(s) and s.get("age", 45) < 62]
+    st["sc_gen"] = gen = st.get("sc_gen", 0) + 1
+    for i in range(max(4, len(vacancies) + 3)):
+        pool.append(fo.new_sc(f"{seed}:scpool:{year}:{gen}:{i}", 25 + (i * 37) % 65, year))
+    working: Dict[str, str] = {}
+    place: Dict[str, float] = {}
+    if move_up:
+        human = _human(dynasty)
+        for team, s in sorted(st["scs"].items()):
+            if team in vacancies or team == human or not fo.is_sc(s) or s.get("age", 45) >= 60:
+                continue
+            if (fo.sc_reputation(s) >= SC_MOVE_UP_REP
+                    and year - int(s.get("since", year)) >= SC_MOVE_UP_SEASONS):
+                working[s["id"]] = team
+                place[team] = prestige_rank(dynasty, team)
+                pool.append(s)
+    by_id = {s["id"]: s for s in pool}
+    rng = fo.srng("sc-market", seed, year, gen)
+    team_prefs = {}
+    sc_prefs: Dict[str, dict] = {s["id"]: {} for s in pool}
+    for team in vacancies:
+        p = prestige.get(team, 50)
+        here = prestige_rank(dynasty, team) if working else 0.0
+        ranked = sorted((s for s in pool if s["id"] not in working
+                         or here - place[working[s["id"]]] >= SC_MOVE_UP_GAP),
+                        key=lambda s: -(fo.sc_overall(s) + 0.35 * fo.sc_reputation(s) + rng.uniform(-4, 4)))
+        team_prefs[(team, "sc")] = [s["id"] for s in ranked[:10]]
+        for s in ranked[:10]:
+            hist = s.get("history") or []
+            if hist and hist[-1].get("team") == team:
+                continue   # a program does not rehire the one it just let go
+            sc_prefs[s["id"]][(team, "sc")] = p + rng.uniform(-6, 6)
+    matches = _gale_shapley(team_prefs, sc_prefs)
+    hires, opened = [], []
+    for team in vacancies:
+        sid = matches.get((team, "sc"))
+        how = "hired"
+        if sid:
+            new = by_id[sid]
+            pool = [s for s in pool if s["id"] != sid]
+            if sid in working:
+                old = working[sid]
+                hist = new.setdefault("history", [])
+                if hist and hist[-1].get("to") is None:
+                    hist[-1]["to"] = year
+                    hist[-1]["left"] = f"moved up to {team}"
+                del st["scs"][old]
+                opened.append(old)
+                how = f"hired away from {old}"
+                _event(st, year, kind="sc_moved", team=team, sc=fo.sc_name(new), id=sid, old=old)
+        else:
+            new = fo.new_sc(f"{seed}:{team}:{year}:{gen}:sc", prestige.get(team, 50), year)
+        new.update({"team": team, "since": year,
+                    "contract": fo.srng("sc-contract", new["id"], team, year).randint(2, 4)})
+        new.setdefault("history", []).append({"team": team, "from": year, "to": None, "how": how})
+        st["scs"][team] = new
+        hires.append({"team": team, "sc": fo.sc_name(new), "id": new["id"], "how": how})
+        _event(st, year, kind="sc_hired", team=team, sc=fo.sc_name(new), id=new["id"],
+               how=how, why=why)
+    pool = [s for s in pool if s["id"] not in working and s.get("history")]
+    pool.sort(key=lambda s: (-fo.sc_reputation(s), s["id"]))
+    st["sc_pool"] = pool[:SC_POOL_KEEP]
+    if opened:
+        hires += _fill_sc_vacancies(dynasty, opened, year, why="her coach moved up")
+    return hires
+
+
 def _sc_turnover(dynasty, teams: Iterable[str], year: int) -> None:
     st = state(dynasty)
     seed = _seed(dynasty)
     prestige = getattr(dynasty, "team_prestige", {}) or {}
+    vacancies = []
     for team in sorted(teams):
         sc = st["scs"].get(team)
         if sc is None:
@@ -815,11 +912,15 @@ def _sc_turnover(dynasty, teams: Iterable[str], year: int) -> None:
             hist = sc.setdefault("history", [])
             if hist and hist[-1].get("to") is None:
                 hist[-1]["to"] = year
-            new = fo.new_sc(f"{seed}:{team}:{year}:sc", prestige.get(team, 50), year)
-            new.update({"team": team, "since": year,
-                        "history": [{"team": team, "from": year, "to": None}]})
-            st["scs"][team] = new
-            _event(st, year, kind="sc", team=team, out=fo.sc_name(sc), into=fo.sc_name(new), why=reason)
+                hist[-1]["left"] = reason
+            sc["team"] = None
+            del st["scs"][team]
+            if reason != "retired":
+                st["sc_pool"].append(sc)     # free to be hired elsewhere
+            _event(st, year, kind="sc_out", team=team, sc=fo.sc_name(sc), id=sc["id"], why=reason)
+            vacancies.append(team)
+    if vacancies:
+        _fill_sc_vacancies(dynasty, vacancies, year, move_up=True)
 
 
 def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> dict:

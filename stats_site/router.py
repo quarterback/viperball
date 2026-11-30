@@ -3255,6 +3255,7 @@ def college_coach(request: Request, session_id: str, team_name: str, coach_role:
         career_history=career_history, coaching_tree=coaching_tree,
         career_evidence=list(reversed(career.get("history",[]))),
         career_reputation=round(career["reputation"]), role_years=career.get("role_years",{}),
+        sc_career=_sc_career_view(career.get("sc_career")),
         former_hc=career["ever_head_coach"] and coach_role!="head_coach",
         management_profile=active_management(card), calling_roles=calling_roles,
         seeking_hc=seeks_hc(card), requires_calls=requires_calls(card,coach_role),
@@ -9373,6 +9374,22 @@ def _nil_year(dyn, year):
     except (TypeError, ValueError):
         y = ys[0]
     return (y if y in ys else ys[0]), ys
+
+
+def _sc_career_view(rec):
+    """A coach's earlier career as a strength and conditioning coach, for
+    the coach page. None for a coach who never was one."""
+    if not rec:
+        return None
+    from engine import front_office as fo
+    lines = [{"year": r.get("year"), "team": r.get("team"), "sentence": fo.sc_line_sentence(r),
+              "injuries": r.get("injuries"), "league_injuries": r.get("league_injuries")}
+             for r in reversed(rec.get("lines") or [])]
+    return {"seasons": rec.get("seasons", 0), "reputation": round(rec.get("reputation", 0)),
+            "programs": list(reversed(rec.get("programs") or [])),
+            "line_points": rec.get("line_points", 0.0), "lines": lines,
+            "ratings": [{"label": fo.SC_RATING_LABEL[k], "value": v}
+                        for k, v in (rec.get("ratings") or {}).items() if k in fo.SC_RATING_LABEL]}
 
 
 def _front_office_ctx(dyn, team, year):
