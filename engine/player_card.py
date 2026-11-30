@@ -15,6 +15,7 @@ it can live inside a save file.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
