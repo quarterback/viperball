@@ -103,7 +103,8 @@
     <header>
       <h2 id="av-h">Available players <span class="vb-meta" style="display:inline;font-size:18px">{{ available|length }}</span></h2>
       <p class="vb-meta">Place your bids, then advance to settle the round. Computer teams bid too.</p>
-      {% if available and available[0].estimated %}<p class="vb-meta">You have not coached these players, so every rating here is your staff's estimate and potential is a scouted range. The VS column is the ViperScout overall.</p>{% endif %}
+      {% include "_ratings_toggle.html" %}
+      {% if available and available[0].estimated %}<p class="vb-meta">Scout ratings: every rating here is your staff's estimate and potential is a scouted range. The VS column is the ViperScout overall.</p>{% endif %}
     </header>
     <div class="table-scroll"><table class="vb-table mp-avail">
       <thead>

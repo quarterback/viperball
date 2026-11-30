@@ -68,7 +68,8 @@
 {% set abroad = player.hometown_country and player.hometown_country not in ('USA', 'United States') %}
 {% set home = (player.hometown_city ~ (', ' ~ player.hometown_country if abroad else (', ' ~ player.hometown_state if player.hometown_state else ''))) if player.hometown_city else (player.hometown_country if abroad else '') %}
 {% set surname = player.name.split(' ')[-1] %}
-{% set fog = scout if scout and not scout.exact else none %}
+{% set can_scout = scout and not scout.exact %}
+{% set fog = scout if can_scout and scout_on else none %}
 <div class="vb-page">
 <p class="pl-crumb"><a href="/stats/college/{{ session_id }}/">Season</a> / <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team.name }} {{ team.mascot }}</a> / <a href="/stats/college/{{ session_id }}/team/{{ team_name }}#roster-h">Roster</a></p>
 
@@ -102,11 +103,12 @@
 </nav>
 {% endif %}
 
+{% if can_scout %}{% include "_ratings_toggle.html" %}{% endif %}
 <div class="pl-cols">
 {% if fog %}
 <section aria-labelledby="rat-h">
   <h2 id="rat-h">Scouted ratings</h2>
-  <p class="vb-body">You do not coach this player, so these are estimates. Your staff reads this player to within about {{ fog.staff.error }} points, ViperScout to within about {{ fog.service.error }}. Both reports are redone every offseason.</p>
+  <p class="vb-body">These are scouting estimates, not the real numbers the game plays with. Your staff reads this player to within about {{ fog.staff.error }} points, ViperScout to within about {{ fog.service.error }}. Both reports are redone every offseason.</p>
   <div class="table-scroll"><table class="vb-table pl-scout">
     <thead><tr><th scope="col">Rating</th><th scope="col" class="num">Your staff</th><th scope="col" class="num">ViperScout</th></tr></thead>
     <tbody>

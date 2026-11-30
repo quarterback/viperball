@@ -186,7 +186,8 @@
     </div>
 
     <div>
-    {% if scout and not scout.exact %}
+    {% if scout and not scout.exact %}{% include "_ratings_toggle.html" %}{% endif %}
+    {% if scout and not scout.exact and scout_on %}
     <section class="ck-sec" aria-labelledby="scout-h">
       <h2 id="scout-h">Scouting reports</h2>
       <p class="vb-meta">Estimates, not the real numbers. Your staff reads this recruit to within about {{ scout.staff.error }} points{% if recruit.scout_level == 'full' %} after a full scouting visit{% elif recruit.scout_level == 'basic' %} after a basic scouting visit{% endif %}. ViperScout reads to within about {{ scout.service.error }}. Both are redone every season.</p>

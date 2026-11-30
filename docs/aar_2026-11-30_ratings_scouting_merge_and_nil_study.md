@@ -37,3 +37,7 @@
 * The season only "run it back" path develops players without staff teaching.
 * The first offseason on a real save is the one to watch.
 * The NIL note ends with eight questions for the owner. Its two bug fixes (market size always medium, retention money ignored) wait behind the same switch.
+
+## Follow up: real ratings by default
+
+The owner ruled that scouting estimates are internal to the game. Pages should show real ratings, because they are easier to judge and nobody can act on hidden numbers. The player, recruit profile and portal pages now show real ratings by default. A "Real ratings" and "Show scout ratings" toggle (`?ratings=scout`) swaps in the staff and ViperScout estimates for players you do not coach. Your own players have no toggle. The dynasty hub's portal and recruiting rows also show real ratings unless the toggle is set. Checked directly on a fresh season: the default page shows the real overall and no scouted table; the toggle shows the scouted table.
