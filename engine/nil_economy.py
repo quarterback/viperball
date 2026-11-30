@@ -366,7 +366,8 @@ def _round_pay(a: float) -> int:
 
 def build_sheet(team: str, players: list, q_of: Dict[int, float], budget: int, gm: dict,
                 year: int, commitments: Dict[str, dict], seed: str,
-                franchise: Optional[Dict[str, dict]] = None) -> dict:
+                franchise: Optional[Dict[str, dict]] = None,
+                pos_view: Optional[dict] = None) -> dict:
     """The GM's pay sheet for one season. `franchise` holds the program's
     booster deals (pay key -> {"booster", "since"}): a booster's money sits
     beside the pay and is not part of the budget or what was spent."""
@@ -387,7 +388,7 @@ def build_sheet(team: str, players: list, q_of: Dict[int, float], budget: int, g
             pay[key] = {"amount": _round_pay(c["amount"]), "kind": c.get("kind", "kept")}
             committed += c["amount"]
         else:
-            rest[key] = (PAY_FLOOR_W + q_of.get(id(p), 0.5) ** k) * position_value(getattr(p, "position", ""), team, year)
+            rest[key] = (PAY_FLOOR_W + q_of.get(id(p), 0.5) ** k) * position_value(getattr(p, "position", ""), team, year, pos_view)
     spread = _spread(max(0.0, payroll - committed), rest, PLAYER_CAP * budget)
     for key, a in spread.items():
         pay[key] = {"amount": _round_pay(a), "kind": "base"}
@@ -449,6 +450,7 @@ def ensure(dynasty, rosters: Dict[str, list], year: Optional[int] = None, season
     seed = _seed(dynasty)
     prestige = prestige_map(dynasty, season)
     plans = st["open"].get(str(year), {}).get("plans", {})
+    views = position_views(dynasty, {t: rosters[t] for t in teams}, year, season)
     for team in sorted(missing):
         gm = st["gms"][team]
         plan = plans.get(team)
@@ -463,7 +465,7 @@ def ensure(dynasty, rosters: Dict[str, list], year: Optional[int] = None, season
         for key in [k for k in deals if k not in here]:
             del deals[key]
         b = build_sheet(team, rosters[team], q_of, budget, gm, year, pending.get(team, {}), seed,
-                        franchise=deals)
+                        franchise=deals, pos_view=views.get(team))
         b.update({"market": market, "prestige": prestige.get(team, 50),
                   "sc": st["scs"][team]["id"], "hc": _hc_id(dynasty, team),
                   "gm_name": fo.gm_name(gm)})
@@ -546,14 +548,79 @@ POSITION_YEAR = (0.88, 1.14)
 POSITION_PROGRAM = (0.75, 1.35)
 
 
-def position_value(position, team=None, year=None) -> float:
+def position_value(position, team=None, year=None, view: Optional[dict] = None) -> float:
+    """`view` is the program's own factors by position for the year
+    (position_views). Without one the program's view is a seeded roll."""
     pos = str(position or "")
     v = POSITION_VALUE.get(pos, 1.0)
     if year is not None:
         v *= fo.srng("position-year", year, pos).uniform(*POSITION_YEAR)
         if team is not None:
-            v *= fo.srng("position-program", team, year, pos).uniform(*POSITION_PROGRAM)
+            if view and pos in view:
+                v *= view[pos]
+            else:
+                v *= fo.srng("position-program", team, year, pos).uniform(*POSITION_PROGRAM)
     return v
+
+
+#: A program's view of a position comes from its depth chart and its head
+#: coach. Need: each overall point its starters sit under the league's
+#: starters at the position adds NEED_SLOPE, inside NEED_BAND. Coach: a
+#: position the scheme asks something special of is worth COACH_SCHEME more
+#: (twice when both the school and the play caller ask), and each head coach
+#: has tastes of her own inside COACH_TASTE that go with her when she moves.
+NEED_SLOPE, NEED_BAND = 0.025, (0.80, 1.35)
+COACH_SCHEME, COACH_TASTE = 0.09, (0.92, 1.12)
+
+
+def position_views(dynasty, rosters: Dict[str, list], year: int, season=None) -> Dict[str, dict]:
+    """Each program's value factors by position for `year`, kept in the
+    NIL state so the pay sheet, the raises and the portal prices agree."""
+    from .motivation import n_start
+    st = state(dynasty)
+    tops: Dict[str, Dict[str, float]] = {}
+    for team, players in rosters.items():
+        by: Dict[str, list] = {}
+        for p in players:
+            if getattr(p, "year", "") == "Graduate":
+                continue
+            by.setdefault(str(getattr(p, "position", "")), []).append(float(getattr(p, "overall", 0) or 0))
+        tops[team] = {}
+        for pos in POSITION_VALUE:
+            n = n_start(pos)
+            best = sorted(by.get(pos, []), reverse=True)[:n]
+            # An empty starting place counts as a very weak starter.
+            best += [20.0] * (n - len(best))
+            tops[team][pos] = sum(best) / n
+    league = {pos: (sum(t[pos] for t in tops.values()) / len(tops)) if tops else 0.0
+              for pos in POSITION_VALUE}
+    staffs = getattr(dynasty, "_coaching_staffs", {}) or {}
+    styles = getattr(season, "style_configs", {}) or {}
+    out: Dict[str, dict] = {}
+    for team in rosters:
+        prefs = {}
+        try:
+            from .coach_recruiting_fit import recruiting_preferences
+            prefs = recruiting_preferences(staffs.get(team), styles.get(team)) or {}
+        except Exception:
+            prefs = {}
+        hc = _hc_id(dynasty, team) or team
+        view = {}
+        for pos in POSITION_VALUE:
+            need = _clamp(1.0 + NEED_SLOPE * (league[pos] - tops[team][pos]), *NEED_BAND)
+            coach = 1.0 + COACH_SCHEME * min(2, len(prefs.get(pos) or []))
+            coach *= fo.srng("coach-position", hc, pos).uniform(*COACH_TASTE)
+            view[pos] = round(need * coach, 4)
+        out[team] = view
+    st.setdefault("pos_views", {})[str(year)] = out
+    for y in list(st["pos_views"]):
+        if int(y) < year - 2:
+            del st["pos_views"][y]
+    return out
+
+
+def _pos_view(st: dict, team: str, year: int) -> Optional[dict]:
+    return ((st.get("pos_views") or {}).get(str(year)) or {}).get(team)
 
 
 def market_value(curve: List[float], q: float) -> float:
@@ -843,6 +910,7 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
     retention: Dict[int, float] = {}
     kept_log, asked = [], 0
     pending = st["pending"].setdefault(str(year), {})
+    views = position_views(dynasty, live, year, season)
     fr_ok = franchise_programs(dynasty, teams, season,
                                budgets={t: plans[t]["budget"] for t in teams})
     fr_used: Dict[str, str] = {}
@@ -877,7 +945,7 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
         for q, c, ask, pay in sorted(wants, key=lambda t: (-t[0], pkey(t[1]))):
             raise_ = ask - pay
             wanted = id(c) in starters or q >= 0.55
-            worth = gm_price(gm, curve, q, team, pkey(c), year, young=c.year in YOUNG) * position_value(c.position, team, year)
+            worth = gm_price(gm, curve, q, team, pkey(c), year, young=c.year in YOUNG) * position_value(c.position, team, year, views.get(team))
             star_keep = (STAR_KEEP and team not in fr_ok
                          and star_used.get(team, 0) < star_cap[team]
                          and wanted and q >= FRANCHISE_MIN_Q)
@@ -953,7 +1021,7 @@ def portal_pricer(dynasty, year: int) -> Callable:
         if q is None:
             q = 0.5
         worth = gm_price(gm, curve, q, team, pkey(entry.player_card), year, "portal",
-                         young=getattr(entry.player_card, "year", "") in YOUNG) * position_value(entry.position, team, year)
+                         young=getattr(entry.player_card, "year", "") in YOUNG) * position_value(entry.position, team, year, _pos_view(st, team, year))
         have = left.get(team, base * 3)
         asking = getattr(entry, "asking", 0.0) or 0.0
         if asking > 0 and asking <= have and worth >= GM_ACCEPT * asking:
@@ -1008,7 +1076,7 @@ def gm_money_offers(dynasty, portal, cards: Dict[str, list], year: int,
             gm = st["gms"][team]
             have = left.get(team, 0.0)
             worth = gm_price(gm, curve, getattr(e, "quality", 0.5) or 0.5, team, pkey(e.player_card), year,
-                             "portal", young=getattr(e.player_card, "year", "") in YOUNG) * position_value(e.position, team, year)
+                             "portal", young=getattr(e.player_card, "year", "") in YOUNG) * position_value(e.position, team, year, _pos_view(st, team, year))
             if e.asking > have or worth < GM_ACCEPT * e.asking:
                 continue
             amount = price(team, e, 0, e.asking)
@@ -1116,6 +1184,20 @@ def record_portal(dynasty, portal, year: int, world=None) -> None:
             elif offer > 0:
                 pending.setdefault(dst, {})[pkey(e.player_card)] = {
                     "amount": offer * close_factor(gm), "kind": "transfer"}
+        if dst and dst != e.origin_team:
+            # The move goes on her card, so her page shows where she has been.
+            card = e.player_card
+            hist = getattr(card, "moves", None)
+            if hist is None:
+                hist = card.moves = []
+            if not any(m.get("year") == year and m.get("to") == dst for m in hist):
+                paid = (pending.get(dst) or {}).get(pkey(card)) or {}
+                hist.append({"year": int(year), "from": e.origin_team, "to": dst,
+                             "why": getattr(e, "reason_text", e.reason),
+                             "how": "draft" if getattr(e, "draft_pick", 0) else
+                                    "franchise" if getattr(e, "franchise_bids", {}).get(dst) else "offer",
+                             "pick": int(getattr(e, "draft_pick", 0) or 0),
+                             "pay": int(paid.get("amount", 0) or 0)})
         if getattr(e, "money_move", False):
             moves.append({"player": e.player_name, "pos": e.position, "ovr": e.overall,
                           "from": e.origin_team, "was": getattr(e, "previous_pay", 0),

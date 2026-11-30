@@ -4345,6 +4345,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
         request, section="college", session_id=session_id,
         player=player_data, card=card, team_name=team_name, scout=scout, scout_on=_scout_on(request),
         cares=_cares_ctx(player, team_name, dynasty, season),
+        moves=list(getattr(player, "moves", None) or []),
         team=team, game_log=game_log, season_totals=season_totals,
         record=team_record, prestige=prestige, cross_links=cross_links,
         player_awards=player_awards, face_src=_face_src,

@@ -83,6 +83,11 @@
       {% if cares %}
       <p class="vb-body" style="margin:0">{{ cares.text }}{% if cares.miles %} She plays about {{ '{:,}'.format(cares.miles) }} miles from home.{% elif cares.miles == 0 %} She plays in her home state.{% endif %}{% if cares.franchise %} <span class="vb-chip">Franchise player, paid by a booster</span>{% endif %}</p>
       {% endif %}
+      {% if moves %}
+      <ul class="vb-body" style="margin:0;padding-left:20px" aria-label="Schools she has moved between">
+        {% for m in moves %}<li>{{ m.year }}: moved from {{ m.from }} to {{ m.to }}{% if m.how == 'draft' %}, taken with pick {{ m.pick }} of the portal draft{% elif m.how == 'franchise' %}, as a franchise player{% endif %}{% if m.pay %}, for {{ m.pay|bucks }} a season{% endif %}.{% if m.why %} {{ m.why }}.{% endif %}</li>{% endfor %}
+      </ul>
+      {% endif %}
     </div>
   </div>
   <div class="pl-card vb-card vb-card-tight">

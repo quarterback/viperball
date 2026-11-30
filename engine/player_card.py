@@ -589,6 +589,8 @@ class PlayerCard:
     # What she cares about besides money (engine/motivation.py). Empty on
     # older players: derived from her id the same way every time.
     motivation: Dict = field(default_factory=dict)
+    # Every time she changed schools: {year, from, to, why, how, pick, pay}.
+    moves: List[dict] = field(default_factory=list)
 
     # ── Line play ratings (engine/front_ratings.py; 0 = derive) ──
     pass_rush_technique: int = 0
@@ -725,6 +727,7 @@ class PlayerCard:
             "loyalty": self.loyalty,
             "original_stars": self.original_stars,
             "motivation": dict(getattr(self, "motivation", None) or {}),
+            "moves": [dict(m) for m in (getattr(self, "moves", None) or [])],
             "career_totals": {
                 "games": self.career_games,
                 "yards": self.career_yards,
@@ -797,6 +800,7 @@ class PlayerCard:
             loyalty=d.get("loyalty", 0.5),
             original_stars=d.get("original_stars", 0),
             motivation=dict(d.get("motivation") or {}),
+            moves=[dict(m) for m in (d.get("moves") or [])],
         )
 
     def summary_line(self) -> str:
@@ -863,6 +867,7 @@ def player_to_card(player, team_name: str = "") -> PlayerCard:
         loyalty=getattr(player, "loyalty", 0.5),
         original_stars=getattr(player, "original_stars", 0),
         motivation=dict(getattr(player, "motivation", None) or {}),
+        moves=[dict(m) for m in (getattr(player, "moves", None) or [])],
         career_seasons=[SeasonStats.from_dict(x) if isinstance(x, dict) else x
                         for x in getattr(player, "career_seasons", [])],
         career_awards=list(getattr(player, "career_awards", [])),
@@ -910,6 +915,7 @@ def card_to_player(card: PlayerCard) -> "Player":
                 "transfer_count", "loyalty", "original_stars"):
         setattr(player, key, getattr(card, key))
     player.motivation = dict(getattr(card, "motivation", None) or {})
+    player.moves = [dict(m) for m in (getattr(card, "moves", None) or [])]
     player.career_seasons = [s.to_dict() for s in card.career_seasons]
     player.career_awards = list(card.career_awards)
     return player
