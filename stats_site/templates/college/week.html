@@ -62,8 +62,21 @@
 .week-notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 22px; }
 .week-other { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 @media (max-width: 900px) { .sb-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .sb-grid { grid-template-columns: minmax(0, 1fr); } .sb-card { grid-template-columns: minmax(0, 1fr) 118px; gap: 10px; } .sb-leaders, .sb-rec { display: none; } .sb-name { font-size: 18px; } .sb-team { grid-template-columns: 16px auto minmax(0, 1fr) 58px 12px; } .sb-side { padding-left: 10px; } }
-@media (max-width: 480px) { .sb-tools { gap: 10px; } .sb-tools .sb-search { grid-column: 1 / -1; order: -1; } }
+@media (max-width: 640px) {
+  .sb-grid { grid-template-columns: minmax(0, 1fr); }
+  .sb-card { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; }
+  .sb-leaders, .sb-rec { display: none; }
+  .sb-team { grid-template-columns: 16px auto minmax(0, 1fr) auto 12px; min-height: 32px; }
+  .sb-name { font-size: 18px; white-space: normal; overflow: visible; line-height: 1.2; }
+  .sb-score { font-size: 22px; }
+  .sb-side { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0 0; border-left: 0; }
+  .sb-final { font-size: 14px; }
+  .sb-side { flex-wrap: nowrap; }
+  .sb-note { font-size: 13px; flex: 1 1 auto; min-width: 0; }
+  .sb-box { font-size: 14px; white-space: nowrap; margin-left: auto; order: 3; }
+  .sb-pill { min-height: 36px; padding: 0 16px; font-size: 14px; order: 4; }
+}
+@media (max-width: 480px) { .sb-tools { gap: 10px; } .sb-tools .sb-search { grid-column: 1 / -1; order: -1; } .sb-tools .sb-weekpick { grid-column: 1 / -1; } }
 .week-games { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); column-gap: 48px; }
 .week-game { display: grid; grid-template-columns: 1fr 200px; gap: 28px; align-items: center; padding: 16px 0; border-top: 1px solid var(--border); }
 .week-line { display: flex; align-items: center; gap: 12px; min-height: 36px; }
@@ -138,9 +151,9 @@
     {% if y.weather or y.neutral %}<span class="vb-meta">{% if y.neutral %}Played in {{ y.neutral }}.{% elif y.side == 'home' %}At home.{% else %}On the road.{% endif %}{% if y.weather %} {{ y.weather }}.{% endif %}</span>{% endif %}
   </p>
   <div class="week-go">
-    {% if y.watch %}<a class="vb-btn vb-btn-brand" href="/stats/college/{{ session_id }}/live/{{ report.week }}/{{ y.idx }}">Watch it on the field</a>{% endif %}
-    <a class="vb-btn{% if not y.watch %} vb-btn-brand{% endif %}" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ y.idx }}">{% if y.trimmed %}Read the box score{% else %}Box score and play by play{% endif %}</a>
-    <a class="vb-btn vb-btn-ghost" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ y.idx }}/calls">Play calls</a>
+    {% if y.watch %}<a class="vb-btn vb-btn-brand" href="/stats/college/{{ session_id }}/live/{{ y.wk }}/{{ y.idx }}">Watch it on the field</a>{% endif %}
+    <a class="vb-btn{% if not y.watch %} vb-btn-brand{% endif %}" href="/stats/college/{{ session_id }}/game/{{ y.wk }}/{{ y.idx }}">{% if y.trimmed %}Read the box score{% else %}Box score and play by play{% endif %}</a>
+    <a class="vb-btn vb-btn-ghost" href="/stats/college/{{ session_id }}/game/{{ y.wk }}/{{ y.idx }}/calls">Play calls</a>
   </div>
 </section>
 {% endfor %}
@@ -184,7 +197,7 @@
   </div>
 
   {% set groups = {} %}
-  {% for g in report.rows %}{% set key = g.away_conf if g.same_conf else 'Non-conference' %}{% if g.bowl_name %}{% set key = 'Bowls and playoffs' %}{% endif %}{% set _ = groups.setdefault(key, []).append(g) %}{% endfor %}
+  {% for g in report.rows %}{% set key = g.away_conf if g.same_conf else 'Non-conference' %}{% if report.postseason or g.bowl_name %}{% set key = report.label %}{% endif %}{% set _ = groups.setdefault(key, []).append(g) %}{% endfor %}
   <div id="sb-list">
   {% set order = (groups|dictsort|map('first')|reject('in', ['Non-conference', 'Bowls and playoffs'])|list) + (['Bowls and playoffs'] if 'Bowls and playoffs' in groups else []) + (['Non-conference'] if 'Non-conference' in groups else []) %}
   {% for key in order %}
@@ -217,9 +230,9 @@
           <span class="sb-final">{% if g.completed %}Final{% else %}Not played yet{% endif %}</span>
           {% if g.bowl_name %}<span class="sb-note">{{ g.bowl_name }}</span>{% elif g.note %}<span class="sb-note">{{ g.note }}</span>{% elif g.rivalry %}<span class="sb-note">Rivalry</span>{% endif %}
           {% if g.completed %}
-          {% if g.watch %}<a class="sb-pill" href="/stats/college/{{ session_id }}/live/{{ report.week }}/{{ g.idx }}" aria-label="Watch {{ g.away }} at {{ g.home }} on the field">Watch</a>{% endif %}
-          <a class="sb-box" href="/stats/college/{{ session_id }}/game/{{ report.week }}/{{ g.idx }}" aria-label="Box score, {{ g.away }} at {{ g.home }}">Box score</a>
-          {% elif g.human %}<a class="sb-pill" href="/stats/college/{{ session_id }}/preview/{{ report.week }}/{{ g.idx }}">Go to the game</a>{% endif %}
+          {% if g.watch %}<a class="sb-pill" href="/stats/college/{{ session_id }}/live/{{ g.wk }}/{{ g.idx }}" aria-label="Watch {{ g.away }} at {{ g.home }} on the field">Watch</a>{% endif %}
+          <a class="sb-box" href="/stats/college/{{ session_id }}/game/{{ g.wk }}/{{ g.idx }}" aria-label="Box score, {{ g.away }} at {{ g.home }}">Box score</a>
+          {% elif g.human %}<a class="sb-pill" href="/stats/college/{{ session_id }}/preview/{{ g.wk }}/{{ g.idx }}">Go to the game</a>{% endif %}
         </div>
       </li>
       {% endfor %}
