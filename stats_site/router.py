@@ -1946,6 +1946,7 @@ def _week_report(season, week):
         "headline": " ".join(sentences), "notes": notes,
         "played": any(r["completed"] for r in rows),
         "conferences": sorted({c for r in rows for c in (r["away_conf"], r["home_conf"]) if c}),
+        "postseason": week >= 995,
     }
 
 
