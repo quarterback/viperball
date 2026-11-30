@@ -41,3 +41,7 @@
 ## Follow up: real ratings by default
 
 The owner ruled that scouting estimates are internal to the game. Pages should show real ratings, because they are easier to judge and nobody can act on hidden numbers. The player, recruit profile and portal pages now show real ratings by default. A "Real ratings" and "Show scout ratings" toggle (`?ratings=scout`) swaps in the staff and ViperScout estimates for players you do not coach. Your own players have no toggle. The dynasty hub's portal and recruiting rows also show real ratings unless the toggle is set. Checked directly on a fresh season: the default page shows the real overall and no scouted table; the toggle shows the scouted table.
+
+## Follow up: NIL, general manager and S&C merged
+
+The build from the NIL study ran on its own copy of the branch and merged with no conflicts. Its record is [aar_2026-11-30_nil_general_manager_and_sc.md](aar_2026-11-30_nil_general_manager_and_sc.md). After the merge the NIL pages, the team page with pay and the Fire GM button, the player page with the scout toggle and the dynasty hub all rendered on a fresh season. The new player facing text and docs called players "he"; Viperball's players are women, so those lines now say "she" and "her".

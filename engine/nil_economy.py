@@ -8,8 +8,8 @@ general manager brings in.
 
 Money never reaches the field. Nothing here writes a rating, chemistry or
 anything the game sim reads. It moves players: a player who thinks the
-portal market would pay him more than his program does may enter the
-portal, and the only way to keep him is the GM meeting his demand.
+portal market would pay her more than her program does may enter the
+portal, and the only way to keep her is the GM meeting her demand.
 
 How a year runs
 ---------------
@@ -22,7 +22,7 @@ How a year runs
 * After the season (`offseason_open`) the GMs' seasons are booked, AI head
   coaches fire GMs whose results or spending were bad, the GM market fills
   the empty seats, next year's budgets are set, and the whisperer runs: each
-  player compares his pay to what the market pays players like him. Those
+  player compares her pay to what the market pays players like her. Those
   who want more ask the GM; the GM meets the demand or the player enters the
   portal (through populate_portal) asking that amount.
 * In the portal and on signing day the GM prices every offer
@@ -67,7 +67,7 @@ SEEK_BASE, SEEK_SLOPE, SEEK_CAP = 0.02, 0.07, 0.35
 LOYALTY_DAMP = 0.8
 GREED = (0.95, 1.20)
 KEPT_RETENTION = 0.6     # portal retention bonus for a player the GM kept
-GM_ACCEPT = 0.75        # a GM meets a demand up to 1/0.75 of what he thinks a player is worth
+GM_ACCEPT = 0.75        # a GM meets a demand up to 1/0.75 of what she thinks a player is worth
 
 MARKET_BINS = 40
 MARKET_PCT = 0.75        # the market a player sees: this percentile of pay
@@ -270,8 +270,8 @@ def pkey(p) -> str:
 
 
 def quality_map(rosters: Dict[str, list]) -> Dict[int, float]:
-    """Each player's quality, 0 to 1: the share of players at his position,
-    league wide, he rates above. Keyed by object id."""
+    """Each player's quality, 0 to 1: the share of players at her position,
+    league wide, she rates above. Keyed by object id."""
     by_pos: Dict[str, List[float]] = {}
     for players in rosters.values():
         for p in players:
@@ -490,7 +490,7 @@ def market_value(curve: List[float], q: float) -> float:
 
 
 def standing(card, q: float, prev_year: int) -> float:
-    """How good a player believes he is: his quality plus last season's
+    """How good a player believes she is: her quality plus last season's
     honors and playing time."""
     bump = 0.0
     for a in getattr(card, "career_awards", []) or []:
@@ -812,8 +812,8 @@ def gm_money_offers(dynasty, portal, cards: Dict[str, list], year: int,
                     skip: Iterable[str] = (), per_team: int = 2) -> int:
     """GMs with portal money go after players who left their school for
     money. Only a player the coach would start (better than the program's
-    last starter at his position) and only at his asking price, which the
-    GM must think he is worth and be able to pay. Returns offers made."""
+    last starter at her position) and only at her asking price, which the
+    GM must think she is worth and be able to pay. Returns offers made."""
     st = state(dynasty)
     movers = [e for e in getattr(portal, "entries", []) if getattr(e, "money_move", False)
               and e.committed_to is None and not e.withdrawn]
