@@ -78,7 +78,10 @@ MARKET_PCT = 0.75        # the market a player sees: this percentile of pay
 # costs, to keep her or to land her from the portal or the recruiting class.
 # The booster's money is not budget: it is tracked on its own, never counts
 # against the budget and never carries over. Programs above the line never
-# get one. Checked again every offseason from current prestige.
+# get one. Checked again every offseason from current prestige. Prestige
+# follows the record closely, so a rich program coming off one bad year
+# would slip under the line: a program must also be at or under the same
+# place in the league's order of budgets.
 FRANCHISE_CUTOFF = 2.0 / 3.0
 FRANCHISE_MIN_Q = 0.80       # keep or transfer: better than this share of the league at her position
 FRANCHISE_MIN_STARS = 4      # recruit: at least this many stars
@@ -803,8 +806,10 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
     retention: Dict[int, float] = {}
     kept_log, asked = [], 0
     pending = st["pending"].setdefault(str(year), {})
-    fr_ok = franchise_programs(dynasty, teams, season)
+    fr_ok = franchise_programs(dynasty, teams, season,
+                               budgets={t: plans[t]["budget"] for t in teams})
     fr_used: Dict[str, str] = {}
+    fr_kept: set = set()
     st["franchise"][str(year)] = []
     for team in sorted(teams):
         gm = st["gms"][team]
@@ -856,6 +861,7 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
                                  "ovr": c.overall, "was": pay, "now": ask, "franchise": True,
                                  "booster": int(booster)})
                 fr_used[team] = "kept"
+                fr_kept.add(id(c))
                 _franchise_add(st, year, team, pkey(c), how="kept", player=c.full_name,
                                pos=c.position, ovr=int(c.overall), q=round(q, 3),
                                price=int(ask), gm=int(pay + gm_part), booster=int(booster))
@@ -872,7 +878,7 @@ def offseason_open(dynasty, cards: Dict[str, list], year: int, season=None) -> d
                              "franchise_bids": {}}
     dynasty._nil_programs = programs
     return {"programs": programs, "money_seekers": seekers, "player_retention": retention,
-            "kept": kept_log, "asked": asked}
+            "kept": kept_log, "asked": asked, "franchise_kept": fr_kept}
 
 
 def portal_pricer(dynasty, year: int) -> Callable:
@@ -1059,12 +1065,20 @@ def record_signings(dynasty, signed: Dict[str, list], nil_offers: Dict[str, Dict
 
 # --- the franchise player ---------------------------------------------------------
 
-def franchise_programs(dynasty, teams: Iterable[str], season=None) -> set:
+def franchise_programs(dynasty, teams: Iterable[str], season=None,
+                       budgets: Optional[Dict[str, float]] = None) -> set:
     """Programs that may add a franchise player this offseason: those at or
-    under FRANCHISE_CUTOFF in the league's prestige order right now."""
+    under FRANCHISE_CUTOFF in the league's prestige order right now, and,
+    when `budgets` are given, at or under it in the order of budgets too."""
     if FRANCHISE_CUTOFF <= 0:
         return set()
-    return {t for t in teams if prestige_rank(dynasty, t, season) <= FRANCHISE_CUTOFF}
+    out = {t for t in teams if prestige_rank(dynasty, t, season) <= FRANCHISE_CUTOFF}
+    if budgets:
+        import bisect
+        vals = sorted(budgets.values())
+        out = {t for t in out
+               if (bisect.bisect_left(vals, budgets.get(t, 0)) + 0.5) / len(vals) <= FRANCHISE_CUTOFF}
+    return out
 
 
 def _franchise_add(st: dict, year: int, team: str, key: str, **row) -> None:

@@ -3415,7 +3415,8 @@ def dynasty_advance(session_id: str):
     from engine import motivation
     _, leave = motivation.offseason_decisions(
         dynasty, offseason_player_cards, year, last_season,
-        team_records=team_records, retention=coaching_retention)
+        team_records=team_records, retention=coaching_retention,
+        stay=front.get("franchise_kept") or ())
     populate_portal(portal, {t:[c for c in cards if c.year != "Graduate"]
                              for t,cards in offseason_player_cards.items()},
                     team_records, rng=rng, team_prestige=dynasty.team_prestige,
@@ -3933,10 +3934,24 @@ def offseason_portal(
     if min_overall is not None:
         indexed = [(i, e) for i, e in indexed if e.overall >= min_overall]
 
+    # How your program looks to each player (engine/motivation.py).
+    world = None
+    human_team = ""
+    try:
+        from engine import motivation
+        dynasty = session.get("dynasty")
+        human_team = dynasty.coach.team_name
+        cards = offseason.get("player_cards") or {}
+        world = motivation.portal_world(dynasty, {human_team: cards.get(human_team, [])},
+                                        dynasty.current_year, dynasty.seasons.get(dynasty.current_year - 1))
+    except Exception:
+        world = None
     result_entries = []
     for gi, e in indexed:
         d = _serialize_portal_entry(e)
         d["global_index"] = gi
+        if world is not None and e.origin_team != human_team:
+            d["outlook"] = motivation.portal_outlook(e, human_team, world)
         result_entries.append(d)
 
     return {
@@ -4122,11 +4137,31 @@ def offseason_recruiting(session_id: str):
     recruit_pool = offseason.get("recruit_pool", [])
     recruit_board = offseason.get("recruit_board")
 
+    # How your program looks to each recruit (engine/motivation.py).
+    world = None
+    try:
+        from engine import motivation
+        from engine.roster_continuity import projected_rosters
+        dynasty = session.get("dynasty")
+        human_team = dynasty.coach.team_name
+        cards = offseason.get("player_cards") or {}
+        mine = projected_rosters({human_team: cards.get(human_team, [])}, None)
+        for e in getattr(offseason.get("portal"), "entries", []) or []:
+            if e.committed_to == human_team and e.origin_team != human_team:
+                mine[human_team].append(e.player_card)
+        left = {id(e.player_card) for e in getattr(offseason.get("portal"), "entries", []) or []
+                if e.origin_team == human_team and e.committed_to and e.committed_to != human_team}
+        world = motivation.World.build(dynasty, mine, dynasty.current_year,
+                                       dynasty.seasons.get(dynasty.current_year - 1))
+    except Exception:
+        world = None
     available = []
     for idx, r in enumerate(recruit_pool):
         if r.committed_to is None and not r.signed:
             d = _serialize_recruit(r)
             d["pool_index"] = idx
+            if world is not None:
+                d["outlook"] = motivation.recruit_outlook(r, human_team, world)
             available.append(d)
 
     return {

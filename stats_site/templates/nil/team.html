@@ -102,7 +102,7 @@
       <tr class="vb-hover">
         <th scope="row" class="vb-name">{{ r.name }}</th><td>{{ r.pos }}</td><td>{{ r.year }}</td><td class="num">{{ r.ovr }}</td>
         <td class="num" data-sort="{{ r.amount }}">{{ r.amount|bucks }}</td>
-        <td>{{ {'base': 'Set by the GM', 'kept': 'Raise to stay', 'transfer': 'Transfer deal', 'recruit': 'Recruit deal'}.get(r.kind, r.kind) }}</td>
+        <td style="white-space:normal">{{ {'base': 'Set by the GM', 'kept': 'Raise to stay', 'transfer': 'Transfer deal', 'recruit': 'Recruit deal'}.get(r.kind, r.kind) }}{% if r.franchise %}<br><span class="vb-chip">Franchise player, paid by a booster: {{ r.booster|bucks }} more</span>{% endif %}</td>
       </tr>
       {% endfor %}
       </tbody>
@@ -112,6 +112,50 @@
     <p class="vb-body">No pay sheet for this season.</p>
     {% endif %}
   </section>
+
+  {% if franchise %}
+  <section aria-labelledby="fr-h">
+    <h2 id="fr-h">Franchise players</h2>
+    <p class="vb-body">A booster pays these players more than the general manager could. The booster's money is not part of the NIL budget and lasts while the player stays.</p>
+    <ul class="vb-stack" style="gap:4px;padding-left:20px;margin:0">
+      {% for r in franchise %}<li class="vb-body">{{ r.player }}{% if r.pos %} ({{ r.pos }}){% endif %}, since {{ r.since }}: {{ {'kept': 'kept from leaving', 'transfer': 'signed from the portal', 'recruit': 'signed as a recruit'}.get(r.how, r.how) }}, the booster pays {{ r.booster|bucks }} a season.</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if at_risk %}
+  <section aria-labelledby="risk-h">
+    <h2 id="risk-h">Players who may leave</h2>
+    <p class="vb-body">Money is not the only reason a player leaves. These players have a reason of their own to look around after the season. The general manager can answer a player who wants more money, and nothing else.</p>
+    <div class="table-scroll">
+    <table class="vb-table">
+      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col">Year</th><th scope="col" class="num">Overall</th><th scope="col">Risk</th><th scope="col">Why</th></tr></thead>
+      <tbody>
+      {% for r in at_risk %}
+      <tr class="vb-hover"><th scope="row">{% if has_season %}<a class="vb-name" href="/stats/college/{{ session_id }}/player/{{ team_name }}/{{ r.name }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</th><td>{{ r.pos }}</td><td>{{ r.year }}</td><td class="num">{{ r.ovr }}</td><td data-sort="{{ r.chance }}">{{ r.level }}</td><td style="white-space:normal">{{ r.why }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if portal_rows %}
+  <section aria-labelledby="pw-h">
+    <h2 id="pw-h">Portal: who left, who came and why</h2>
+    <div class="table-scroll">
+    <table class="vb-table">
+      <thead><tr><th scope="col">Year</th><th scope="col">Player</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Why she left</th></tr></thead>
+      <tbody>
+      {% for r in portal_rows %}
+      <tr class="vb-hover"><td>{{ r.year }}</td><th scope="row" class="vb-name">{{ r.player }}</th><td>{{ r.pos }}</td><td class="num">{{ r.ovr }}</td><td>{{ r['from'] }}</td>
+        <td>{% if r.to %}{{ r.to }}{% if r.starts %} <span class="vb-meta">starter</span>{% endif %}{% else %}<span class="vb-meta">Stayed, no offer</span>{% endif %}</td><td style="white-space:normal">{{ r.why }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
 
   {% if moves %}
   <section aria-labelledby="mv-h">

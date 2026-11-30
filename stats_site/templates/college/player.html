@@ -80,6 +80,9 @@
       <p class="pl-kicker">{{ player.position_full }} · No. {{ player.number }} · {% if player.redshirt %}Redshirt {{ player.year|lower }}{% else %}{{ player.year }}{% endif %}{% if record %} · <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a>, {{ record.wins }} and {{ record.losses }}{% endif %}</p>
       <h1>{{ player.name }}{% set _flag = player.hometown_country|flag %}{% if not _flag %}{% set _flag = player.hometown_state|flag %}{% endif %}{% if _flag %} {{ _flag }}{% endif %}</h1>
       <p class="vb-standfirst">{{ role }}{% if home %} from {{ home }}{% endif %}.{% if player.height %} {{ player.height|replace('-', ' foot ') }}{% if player.weight %}, {{ player.weight }} pounds{% endif %}.{% endif %}{% if player.high_school %} Went to {{ player.high_school }}.{% endif %}</p>
+      {% if cares %}
+      <p class="vb-body" style="margin:0">{{ cares.text }}{% if cares.miles %} She plays about {{ '{:,}'.format(cares.miles) }} miles from home.{% elif cares.miles == 0 %} She plays in her home state.{% endif %}{% if cares.franchise %} <span class="vb-chip">Franchise player, paid by a booster</span>{% endif %}</p>
+      {% endif %}
     </div>
   </div>
   <div class="pl-card vb-card vb-card-tight">

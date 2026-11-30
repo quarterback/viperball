@@ -4344,6 +4344,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
     return templates.TemplateResponse("college/player.html", _ctx(
         request, section="college", session_id=session_id,
         player=player_data, card=card, team_name=team_name, scout=scout, scout_on=_scout_on(request),
+        cares=_cares_ctx(player, team_name, dynasty, season),
         team=team, game_log=game_log, season_totals=season_totals,
         record=team_record, prestige=prestige, cross_links=cross_links,
         player_awards=player_awards, face_src=_face_src,
@@ -8378,7 +8379,27 @@ def recruiting_recruit_profile(request: Request, recruit_id: str):
         face_src=face_src,
         scout=scout,
         scout_on=_scout_on(request),
+        cares=_cares_ctx(recruit_obj) if recruit_obj is not None else None,
+        your=_recruit_for_you(recruit_obj, dynasty),
     ))
+
+
+def _recruit_for_you(recruit, dyn):
+    """How a recruit sees the user's program: how far it is from her home
+    and whether her skills fit its scheme. Both can be seen before signing."""
+    try:
+        if recruit is None or dyn is None:
+            return None
+        from engine import motivation as mo
+        team = dyn.coach.team_name
+        season = dyn.seasons.get(dyn.current_year - 1) or dyn.seasons.get(dyn.current_year)
+        world = mo.World.build(dyn, {team: []}, dyn.current_year, season)
+        d = world.miles(recruit, team)
+        s = world.scheme(recruit, team)
+        return {"team": team, "miles": int(round(d, -1)) if d is not None else None,
+                "fit": "a good fit" if s >= 62 else ("a poor fit" if s < 40 else "an ordinary fit")}
+    except Exception:
+        return None
 
 
 @router.get("/recruiting/commissioner", response_class=HTMLResponse)
@@ -9244,6 +9265,68 @@ def _bucks(amount, short=False):
 templates.env.filters["bucks"] = _bucks
 
 
+def _cares_ctx(obj, team=None, dyn=None, season=None):
+    """What a player cares about, in plain words (engine/motivation.py)."""
+    try:
+        from engine import motivation as mo, nil_economy as ne
+        from engine.home_miles import miles
+        prof = mo.profile_of(obj)
+        out = {"text": mo.describe(prof), "bars": mo.bars(prof), "miles": None, "franchise": False}
+        if team and dyn is not None:
+            d = miles(mo.home_state_of(obj), ne.home_state(team, dyn, season))
+            out["miles"] = int(round(d, -1)) if d is not None and d > 60 else (0 if d is not None else None)
+            deals = ne.state(dyn)["franchise_deals"].get(team) or {}
+            out["franchise"] = ne.pkey(obj) in deals
+        return out
+    except Exception:
+        return None
+
+
+def _portal_why(sess, st):
+    """Why each portal player left: this offseason's open portal, or the
+    last one on record. Returns (year, counts by reason, rows)."""
+    from engine import motivation as mo
+    portal = (sess.get("offseason") or {}).get("portal")
+    if portal is not None and not getattr(portal, "resolved", False):
+        year = portal.year
+        rows = [{"player": e.player_name, "pos": e.position, "ovr": e.overall, "from": e.origin_team,
+                 "to": None, "reason": e.reason, "why": e.reason_text, "open": True}
+                for e in portal.entries]
+        rows.sort(key=lambda r: -r["ovr"])
+    else:
+        log = st.get("portal_log") or {}
+        if not log:
+            return None, [], []
+        year = max(int(k) for k in log)
+        rows = log[str(year)]
+    counts = {}
+    for r in rows:
+        c = counts.setdefault(r["reason"], {"why": mo.REASON_TEXT.get(r["reason"], r["why"]), "n": 0,
+                                           "moved": 0, "starts": 0})
+        c["n"] += 1
+        c["moved"] += bool(r.get("to"))
+        c["starts"] += bool(r.get("to") and r.get("starts"))
+    return year, sorted(counts.values(), key=lambda c: -c["n"]), rows
+
+
+def _at_risk(sess, dyn, team_name):
+    """Players on a roster who may leave for a reason other than money."""
+    try:
+        from engine import motivation as mo, nil_economy as ne
+        season = sess.get("season")
+        if season is None or team_name not in season.teams:
+            return []
+        rosters = ne.rosters_from_season(season)
+        year = dyn.current_year
+        world = mo.World.build(dyn, {team_name: rosters[team_name]}, year, season)
+        rec = season.standings.get(team_name)
+        w, l = (getattr(rec, "wins", 0), getattr(rec, "losses", 0)) if rec else (0, 0)
+        return mo.at_risk(rosters[team_name], team_name, world, quality=ne.quality_map(rosters),
+                          loss_rate=(l / (w + l)) if (w + l) else 0.5)[:12]
+    except Exception:
+        return []
+
+
 def _nil_dynasty(session_id: str):
     """The session and dynasty for a NIL page. An old save gets its front
     office and pay sheets here, drawn the same way every time."""
@@ -9329,6 +9412,7 @@ def nil_league(request: Request, session_id: str, year: str = ""):
     move_year = max((int(k) for k in st["money_moves"]), default=None)
     off_year = max((int(k) for k in st["open"] if st["open"][k].get("plans")), default=None)
     live_moves = _live_money_moves(sess)
+    why_year, why_counts, why_rows = _portal_why(sess, st)
     if live_moves is not None and off_year and (move_year is None or move_year < off_year):
         st_moves, move_year = live_moves, off_year
     else:
@@ -9346,6 +9430,10 @@ def nil_league(request: Request, session_id: str, year: str = ""):
         events=sorted(((int(k), e) for k, evs in st["events"].items() for e in evs),
                       key=lambda t: -t[0])[:40],
         has_season=sess.get("season") is not None,
+        why_year=why_year, why_counts=why_counts, why_rows=why_rows[:120], why_total=len(why_rows),
+        franchise_new=ne.franchise_rows(dyn, off_year) if off_year else [],
+        franchise_all=ne.franchise_rows(dyn), franchise_cut=round(100 * ne.FRANCHISE_CUTOFF),
+        franchise_ok=len((st["open"].get(str(off_year), {}) if off_year else {}).get("franchise_ok") or []),
     ))
 
 
@@ -9376,6 +9464,11 @@ def nil_team(request: Request, session_id: str, team_name: str, year: str = ""):
         plan=plan, fired_this_year=st["user_fired"].get(str(dyn.current_year)) == team_name,
         has_season=sess.get("season") is not None,
         market=ne.MARKET_LABEL.get(b.get("market"), ""),
+        at_risk=_at_risk(sess, dyn, team_name),
+        portal_rows=sorted((dict(r, year=int(k)) for k, rs in (st.get("portal_log") or {}).items()
+                            for r in rs if r["from"] == team_name or r.get("to") == team_name),
+                           key=lambda r: (-r["year"], -r["ovr"]))[:60],
+        franchise=[r for r in ne.franchise_rows(dyn) if r["team"] == team_name],
     ))
 
 

@@ -1690,7 +1690,8 @@ class Dynasty:
         from engine import motivation
         world, leave = motivation.offseason_decisions(
             self, player_cards, year, season,
-            team_records=team_records, retention=coaching_retention)
+            team_records=team_records, retention=coaching_retention,
+            stay=front.get("franchise_kept") or ())
         populate_portal(portal, player_cards, team_records, rng=rng,
                        coaching_retention=coaching_retention,
                        team_prestige=self.team_prestige,

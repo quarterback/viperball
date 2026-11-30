@@ -444,6 +444,11 @@ class Recruit:
             "height": self.height,
             "weight": self.weight,
         }
+        try:
+            from engine.motivation import describe
+            base["cares"] = describe(self.motivation())
+        except Exception:
+            pass
         if self.scout_level == "basic":
             # Reveal top-3 attributes + potential range
             base["scouted"] = dict(self.scouted_attrs)

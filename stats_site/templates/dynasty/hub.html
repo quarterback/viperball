@@ -122,16 +122,17 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
 
     {% elif ph == 'portal' and portal %}
     <header style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between">
-      <p class="vb-body">{{ portal.entries|length }} players in the portal.{% if offseason.transfers_remaining >= 0 %} {{ offseason.transfers_remaining }} transfer spots left.{% endif %}</p>
+      <p class="vb-body">{{ portal.entries|length }} players in the portal.{% if offseason.transfers_remaining >= 0 %} {{ offseason.transfers_remaining }} transfer spots left.{% endif %} Each row says why she left and what she cares about. <a href="/stats/nil/{{ session_id }}/#why">Why players left</a></p>
       <div class="ck-actions">{{ action('/sessions/' ~ session_id ~ '/offseason/portal/resolve', 'Close the portal', here, cls='vb-btn vb-btn-primary') }}</div>
     </header>
     <div class="table-scroll"><table class="vb-table">
-      <thead><tr><th>Player</th><th>Pos</th><th class="num">OVR</th><th class="num">Pot</th><th>Year</th><th>From</th><th class="num">Offers</th><th>Offer</th><th><span class="sr-only">Sign</span></th></tr></thead>
+      <thead><tr><th>Player</th><th>Pos</th><th class="num">OVR</th><th class="num">Pot</th><th>Year</th><th>From</th><th>Why she left</th><th class="num">Offers</th><th>Offer</th><th><span class="sr-only">Sign</span></th></tr></thead>
       <tbody>
       {% for e in portal.entries %}
       <tr class="vb-hover">
-        <td class="vb-name">{{ e.player_name }}</td><td><span class="ck-pos">{{ e.position }}</span></td><td class="num">{{ e.overall }}</td><td class="num">{{ e.potential }}</td>
-        <td>{{ e.year }}</td><td>{{ e.origin_team }}{% if e.money_move %}<br><span class="vb-chip" title="Left for money. Was paid {{ e.previous_pay|bucks }}">Asking {{ e.asking|bucks(true) }}</span>{% endif %}</td><td class="num">{{ e.offers_count }}</td>
+        <td style="white-space:normal;min-width:220px"><span class="vb-name">{{ e.player_name }}</span>{% if e.cares %}<br><span class="vb-meta">{{ e.cares }}</span>{% endif %}</td><td><span class="ck-pos">{{ e.position }}</span></td><td class="num">{{ e.overall }}</td><td class="num">{{ e.potential }}</td>
+        <td>{{ e.year }}</td><td style="white-space:normal;min-width:180px">{{ e.origin_team }}{% if e.hometown %}<br><span class="vb-meta">From {{ e.hometown }}</span>{% endif %}{% if e.money_move %}<br><span class="vb-chip" title="Left for money. Was paid {{ e.previous_pay|bucks }}">Asking {{ e.asking|bucks(true) }}</span>{% endif %}</td>
+        <td style="white-space:normal;min-width:170px">{{ e.reason_text or '' }}{% if e.outlook %}<br><span class="vb-meta">For you: {{ e.outlook }}</span>{% endif %}</td><td class="num">{{ e.offers_count }}</td>
         <td>
           <form class="ck-inline" method="post" action="/stats/do">
             <input type="hidden" name="_path" value="/sessions/{{ session_id }}/offseason/portal/offer">
@@ -157,7 +158,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
       </dl>
       <div class="ck-actions">{{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/resolve', 'Signing day', here, cls='vb-btn vb-btn-primary') }}</div>
     </header>
-    <p class="vb-meta">Open a recruit's name to edit them or sign them straight to a program.</p>
+    <p class="vb-meta">Open a recruit's name to edit them or sign them straight to a program. Each recruit weighs the money, the playing time she can expect, how well her skills fit your scheme, how far you are from her home and how big the program is. What she cares about most is under her hometown, with how your program looks to her.</p>
     <div class="table-scroll"><table class="vb-table">
       <thead><tr><th>Recruit</th><th>Pos</th><th class="num">Stars</th><th>Hometown</th><th>Scouted</th><th class="num">OVR</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>
@@ -196,7 +197,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
             </form>
           </details>
         </td>
-        <td><span class="ck-pos">{{ r.position }}</span></td><td class="num">{{ r.stars }}</td><td>{{ r.hometown }}</td><td>{{ r.scout_level }}</td>
+        <td><span class="ck-pos">{{ r.position }}</span></td><td class="num">{{ r.stars }}</td><td style="white-space:normal;min-width:220px">{{ r.hometown }}{% if r.cares %}<br><span class="vb-meta">{{ r.cares }}</span>{% endif %}{% if r.outlook %}<br><span class="vb-meta">For you: {{ r.outlook }}</span>{% endif %}</td><td>{{ r.scout_level }}</td>
         <td class="num">{{ r.true_overall if r.true_overall is defined and r.true_overall is not none else '' }}</td>
         <td>
           <div class="ck-row-actions">

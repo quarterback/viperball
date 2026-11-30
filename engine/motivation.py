@@ -687,17 +687,19 @@ def _live(dynasty, cards: Dict[str, list]) -> Dict[str, list]:
 
 def offseason_decisions(dynasty, cards: Dict[str, list], year: int, season=None, *,
                         team_records: Optional[Dict[str, tuple]] = None,
-                        retention: Optional[Dict[str, float]] = None):
+                        retention: Optional[Dict[str, float]] = None,
+                        stay: Iterable[int] = ()):
     """The world the players look at and who leaves for a reason other than
-    money. `cards` are the offseason player cards by team. Returns
-    (world, decisions) for populate_portal."""
+    money. `cards` are the offseason player cards by team. `stay` holds the
+    ids of cards that do not leave this year (a franchise player a booster
+    just paid to keep). Returns (world, decisions) for populate_portal."""
     from . import nil_economy
     live = _live(dynasty, cards)
     world = World.build(dynasty, live, year, season)
     decisions = leave_decisions(
         live, world, year, nil_economy._seed(dynasty),
         quality=nil_economy.quality_map(live), team_records=team_records or {},
-        new_coach=changed_coach(dynasty, live, year), retention=retention)
+        new_coach=changed_coach(dynasty, live, year), retention=retention, skip=stay)
     return world, decisions
 
 
@@ -705,3 +707,34 @@ def portal_world(dynasty, cards: Dict[str, list], year: int, season=None) -> Wor
     """The world for portal offers and choices: this offseason's rosters
     without the graduates."""
     return World.build(dynasty, _live(dynasty, cards), year, season)
+
+
+# --- what the head coach can see before offering ---------------------------------
+
+def _fit_words(score: float) -> str:
+    return "good scheme fit" if score >= 62 else ("poor scheme fit" if score < 40 else "ordinary scheme fit")
+
+
+def _miles_words(d: Optional[float]) -> str:
+    if d is None:
+        return "from abroad"
+    if d <= 60:
+        return "home state"
+    return f"{int(round(d, -1)):,} miles from home"
+
+
+def recruit_outlook(recruit, team: str, world: World) -> str:
+    """How a program looks to a recruit, in a few words: distance from her
+    home, scheme fit and when she would play."""
+    pt = world.pt_recruit(recruit.true_overall, recruit.position, team)
+    when = ("would start at once" if pt >= 100 else
+            "would start by her third year" if pt >= 50 else "buried on the depth chart")
+    return f"{_miles_words(world.miles(recruit, team))}, {_fit_words(world.scheme(recruit, team))}, {when}"
+
+
+def portal_outlook(entry, team: str, world: World) -> str:
+    """How a program looks to a portal player, in a few words."""
+    card = entry.player_card
+    starts = world.starts(entry.overall, entry.position, team)
+    return (f"{_miles_words(world.miles(card, team))}, {_fit_words(world.scheme(card, team))}, "
+            f"{'would start' if starts else 'would not start'}")

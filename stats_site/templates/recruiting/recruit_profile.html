@@ -75,6 +75,11 @@
         <dt>Academics</dt><dd class="{% if recruit.academic_risk == 'ineligible' %}stat-bad{% else %}stat-warn{% endif %}">{{ recruit.academic_risk|capitalize }}</dd>
         {% endif %}
       </dl>
+      {% if cares %}
+      <p class="vb-body" style="margin:14px 0 0">{{ cares.text }}</p>
+      <p class="vb-meta" style="margin:6px 0 0">How she weighs a school: {% for b in cares.bars %}{{ b.label|lower if not loop.first else b.label }} {{ b.pct }}{{ ', ' if not loop.last else '.' }}{% endfor %}</p>
+      {% if your %}<p class="vb-meta" style="margin:6px 0 0">{{ your.team }}: {% if your.miles is not none %}about {{ '{:,}'.format(your.miles) }} miles from her home{% else %}a long way from her home{% endif %}, and her skills are {{ your.fit }} for your scheme.</p>{% endif %}
+      {% endif %}
     </section>
 
     <section class="vb-card rp-rating" aria-labelledby="rate-h">
