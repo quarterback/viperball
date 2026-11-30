@@ -261,9 +261,12 @@ def letter_grade(value, mean=35.0, sd=7.0) -> str:
 
 # ── Per game disruption ──
 
+# Points per event. Interceptions are earned in coverage; a fumble
+# recovery (a bell) partly falls to whoever is near the ball, so it counts
+# half as much.
 DISRUPTION_WEIGHTS = {
-    "sacks": 3.0, "tfl": 2.0, "stuffs": 1.0, "hurries": 1.0,
-    "takeaways": 4.0, "passes_defended": 1.5, "tackles": 0.25,
+    "sacks": 3.0, "tfl": 2.0, "stuffs": 1.0, "hurries": 0.75,
+    "interceptions": 4.0, "recoveries": 2.0, "passes_defended": 1.5, "tackles": 0.25,
 }
 
 
@@ -279,7 +282,8 @@ def disruption_parts(s: dict) -> dict:
         "tfl": tfl,
         "stuffs": max(0, (s.get("run_stuffs", 0) or 0) - tfl),
         "hurries": s.get("hurries", 0) or 0,
-        "takeaways": ((s.get("def_ints", 0) or 0) + (s.get("keeper_bells", 0) or 0)),
+        "interceptions": s.get("def_ints", s.get("kick_pass_ints", 0)) or 0,
+        "recoveries": s.get("keeper_bells", 0) or 0,
         "passes_defended": s.get("kick_deflections", 0) or 0,
         "tackles": s.get("tackles", 0) or 0,
     }
@@ -303,8 +307,10 @@ def disruption_note(name: str, s: dict) -> str:
         bits.append(n(parts["sacks"], "sack", "sacks"))
     if parts["tfl"]:
         bits.append(n(parts["tfl"], "tackle for loss", "tackles for loss"))
-    if parts["takeaways"]:
-        bits.append(n(parts["takeaways"], "takeaway", "takeaways"))
+    if parts["interceptions"]:
+        bits.append(n(parts["interceptions"], "interception", "interceptions"))
+    if parts["recoveries"] and len(bits) < 3:
+        bits.append(n(parts["recoveries"], "fumble recovery", "fumble recoveries"))
     if parts["stuffs"] >= 2:
         bits.append(n(parts["stuffs"], "run stopped for no gain", "runs stopped for no gain"))
     if parts["hurries"] >= 2 and len(bits) < 3:

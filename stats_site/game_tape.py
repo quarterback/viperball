@@ -121,6 +121,38 @@ def _leaders(fr, names):
     return cats
 
 
+def _defense(fr, names, faces=None):
+    """Defensive player of the game and the pass defense and pressure table.
+
+    The disruption score (engine/front_ratings.py) adds sacks, tackles for
+    loss, runs stopped for no gain, hurries, interceptions, fumble
+    recoveries, passes defended and tackles. Pressures are sacks plus
+    hurries. Players with none of these are left out of the table."""
+    from engine.front_ratings import disruption_score, disruption_note, disruption_parts
+    ps = fr.get("player_stats") or {}
+    faces = faces or {}
+    rows = []
+    for side in ("away", "home"):
+        for p in ps.get(side) or []:
+            if not isinstance(p, dict) or not p.get("name"):
+                continue
+            parts = disruption_parts(p)
+            sacks, hurries = parts["sacks"], parts["hurries"]
+            pd = parts["passes_defended"]
+            ints = parts["interceptions"]
+            if not (sacks or hurries or pd or ints or p.get("tfl") or p.get("run_stuffs")):
+                continue
+            rows.append({"side": side, "team": names.get(side), "name": p["name"], "tag": p.get("tag"),
+                         "pos": p.get("position") or "", "sacks": sacks, "pressures": sacks + hurries,
+                         "hurries": hurries, "tfl": p.get("tfl") or 0, "stuffs": p.get("run_stuffs") or 0,
+                         "pd": pd, "ints": ints, "tackles": p.get("tackles") or 0,
+                         "score": disruption_score(p), "note": disruption_note(p["name"], p),
+                         "face": (faces.get(side) or {}).get(p["name"])})
+    rows.sort(key=lambda r: -r["score"])
+    best = rows[0] if rows and rows[0]["score"] >= 4 and rows[0]["note"] else None
+    return {"player": best, "rows": rows[:14]} if rows else None
+
+
 def turnovers(s):
     return int((s.get("fumbles_lost") or 0) + (s.get("kick_pass_interceptions") or 0) + (s.get("lateral_interceptions") or 0))
 
@@ -338,6 +370,7 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
         "worm": _worm(plays_out),
         "lineups": _lineups(fr, faces),
         "stat_bars": _stat_bars(_team_stats(fr)),
+        "defense": _defense(fr, names, faces),
     }
 
 

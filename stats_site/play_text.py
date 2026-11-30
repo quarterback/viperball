@@ -191,6 +191,11 @@ def _ret(ret, who="the return"):
     return " There is no return." if ret == 0 else f" {_cap(who)} goes {yards(ret)}."
 
 
+def _last(name):
+    """A defender's surname for a short headline ("Thompson")."""
+    return name.split()[-1] if name else name
+
+
 def describe(p, names, say):
     """(headline, sentence) for one play, or None when the play has no shape we know."""
     side = side_of(p)
@@ -303,9 +308,15 @@ def describe(p, names, say):
             text = f"{C} {verb} for {yards(y)}" + (" and a first down." if res == "first_down" else ".")
             h = f"{head} for {y}" + (", first down" if res == "first_down" else "")
         elif y == 0:
-            text, h = f"{C} {verb} and is stopped for no gain.", f"{head}, no gain"
+            # Name the defender who made the stop when the engine recorded one.
+            text = (f"{C} {verb} and {D} stops her for no gain." if defenders
+                    else f"{C} {verb} and is stopped for no gain.")
+            h = f"{head}, no gain"
         else:
-            text, h = f"{C} {verb} and loses {yards(y)}.", f"{head}, loss of {abs(y)}"
+            text = (f"{C} {verb} and {D} drops her for a loss of {yards(y)}." if defenders
+                    else f"{C} {verb} and loses {yards(y)}.")
+            h = (f"{head} stuffed by {_last(D)}, loss of {abs(y)}" if defenders and y <= -3
+                 else f"{head}, loss of {abs(y)}")
         if res == "turnover_on_downs":
             h = "Turnover on downs"
         return h, text + tail
@@ -318,8 +329,11 @@ def describe(p, names, say):
         verb_to, head = KICK_TO.get(sub, ("kicks to", "Kick pass"))
         if re.search(r"SACKED by", desc):
             sacker = _by_tag(p, _num_tag(r"SACKED by ([A-Z]{2}\d+)", desc))
-            S = say(sacker) if sacker else D
-            return f"Sacked, loss of {abs(y)}", f"{K} is sacked by {S} for a loss of {yards(y)}."
+            # D already named the first defender; naming her again would
+            # switch to the short tag form in the same sentence.
+            S = D if (not sacker or (not picker and defenders and sacker == defenders[0])) else say(sacker)
+            head = "Turnover on downs" if res == "turnover_on_downs" else f"Sacked, loss of {abs(y)}"
+            return head, f"{K} is sacked by {S} for a loss of {yards(y)}." + tail
         R = say(players[1]) if len(players) > 1 else ""
         aim = f" {verb_to} {R}" if R else f" {verb_to.rsplit(' ', 1)[0]}"
         if res == "kick_pass_incomplete":

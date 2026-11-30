@@ -263,7 +263,7 @@ V2_ENGINE_CONFIG = {
     "front_rush_exponent": 2.6,
     # The rush to protection ratio of an even matchup (the rush side is the
     # best rusher blended with the group, so it runs above the line's mean).
-    "front_rush_par": 1.12,
+    "front_rush_par": 1.15,
     # How much a run stop composite edge over the run block composite moves
     # the backfield stop chance (defensive_losses.penetration_probability).
     "front_run_edge": 0.50,
