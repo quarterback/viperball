@@ -463,6 +463,40 @@ _FRONT_WEIGHTS: Dict[str, Dict[str, float]] = {
 }
 
 
+_OVERALL_ORDER = ("speed", "stamina", "kicking", "lateral_skill", "tackling", "agility",
+                  "power", "awareness", "hands", "kick_power", "kick_accuracy")
+
+
+def position_overall(position: str, ratings: Dict[str, float], front: Dict[str, float]) -> int:
+    """The position weighted overall shared by PlayerCard, Recruit and the
+    high school player, so a player reads the same number everywhere.
+    ratings holds the eleven base ratings, front the line play ratings."""
+    w = _get_position_weights(position)
+    fw = _FRONT_WEIGHTS.get(position, {})
+    raw = 0.0
+    for attr in _OVERALL_ORDER:
+        raw = raw + ratings[attr] * w[attr]
+    for attr in sorted(fw):
+        raw = raw + front[attr] * fw[attr]
+    raw = raw / (sum(w.values()) + sum(fw.values()))
+    return min(99, max(10, int(raw)))
+
+
+def front_for(name: str, position: str, ratings: Dict[str, float]) -> Dict[str, int]:
+    """Line play ratings for someone known only by name, position and base
+    ratings (a recruit or a high school player), matching what her card will
+    derive once she signs (the card starts with no archetype)."""
+    return dict(_front_for(name, position, tuple(sorted(ratings.items()))))
+
+
+@lru_cache(maxsize=65536)
+def _front_for(name, position, items):
+    from types import SimpleNamespace
+    from engine.front_ratings import derive_front_ratings
+    return tuple(derive_front_ratings(
+        SimpleNamespace(name=name, position=position, archetype="none", **dict(items))).items())
+
+
 def _front_kwargs(p) -> dict:
     from engine.front_ratings import front_kwargs
     return front_kwargs(p)
@@ -575,25 +609,9 @@ class PlayerCard:
     @property
     def overall(self) -> int:
         """Position-weighted overall rating (0-100)."""
-        from engine.front_ratings import rating as _front
-        w = _get_position_weights(self.position)
-        fw = _FRONT_WEIGHTS.get(self.position, {})
-        total_weight = sum(w.values()) + sum(fw.values())
-        raw = (
-            self.speed        * w["speed"]        +
-            self.stamina      * w["stamina"]       +
-            self.kicking      * w["kicking"]       +
-            self.lateral_skill * w["lateral_skill"] +
-            self.tackling     * w["tackling"]      +
-            self.agility      * w["agility"]       +
-            self.power        * w["power"]         +
-            self.awareness    * w["awareness"]     +
-            self.hands        * w["hands"]         +
-            self.kick_power   * w["kick_power"]    +
-            self.kick_accuracy * w["kick_accuracy"] +
-            sum(_front(self, a) * fw[a] for a in fw)
-        ) / total_weight
-        return min(99, max(10, int(raw)))
+        from engine.front_ratings import rating as _front, FRONT_ATTRS
+        return position_overall(self.position, {a: getattr(self, a) for a in _OVERALL_ORDER},
+                                {a: _front(self, a) for a in FRONT_ATTRS})
 
     @property
     def star_rating(self) -> str:

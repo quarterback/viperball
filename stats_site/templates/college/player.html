@@ -62,7 +62,7 @@
 
 {% block content %}
 {% set arch = player.archetype if player.archetype and player.archetype != 'none' else '' %}
-{% set role = (arch|replace('_zb', ' zeroback')|replace('_', ' '))|capitalize if arch else player.position_full %}
+{% set role = (arch|replace('_zb', ' zeroback')|replace('_dl', ' lineman')|replace('_ol', ' lineman')|replace('_', ' '))|capitalize if arch else player.position_full %}
 {% set abroad = player.hometown_country and player.hometown_country not in ('USA', 'United States') %}
 {% set home = (player.hometown_city ~ (', ' ~ player.hometown_country if abroad else (', ' ~ player.hometown_state if player.hometown_state else ''))) if player.hometown_city else (player.hometown_country if abroad else '') %}
 {% set surname = player.name.split(' ')[-1] %}
@@ -101,6 +101,13 @@
   <div class="pl-group"><h3>Ball skills</h3>{{ rate('Hands', player.hands) }}{{ rate('Lateral skill', player.lateral_skill) }}{{ rate('Awareness', player.awareness) }}</div>
   <div class="pl-group"><h3>Kicking</h3>{{ rate('Kicking', player.kicking) }}{{ rate('Kick power', player.kick_power) }}{{ rate('Kick accuracy', player.kick_accuracy) }}{{ rate('Punting', player.punting) }}{{ rate('Punt distance', player.punt_distance) }}{{ rate('Punt placement', player.punt_placement) }}
     {% if player.punt_style %}<p class="vb-meta">Punting style: {{ {'aussie': 'Aussie, the drop punt and the rugby roll out', 'continental': 'continental, the spiral', 'both': 'both the Aussie drop punt and the spiral'}[player.punt_style] }}.</p>{% endif %}</div>
+  {% if player.position_full in ('Defensive Line', 'Keeper', 'Seagull') %}
+  <div class="pl-group"><h3>Line play</h3>{{ rate('Pass rush technique', player.pass_rush_technique) }}{{ rate('Pass rush strength', player.pass_rush_strength) }}{{ rate('Run stop', player.run_stop) }}
+    {% if player.rush_style %}<p class="vb-meta">A {{ 'technique' if player.rush_style == 'technique' else 'power' }} rusher: she wins {{ 'with hands, moves and bend' if player.rush_style == 'technique' else 'by driving the blocker back' }}.</p>{% endif %}</div>
+  {% endif %}
+  {% if player.position_full not in ('Defensive Line', 'Keeper', 'Zeroback') %}
+  <div class="pl-group"><h3>Blocking</h3>{{ rate('Pass block', player.pass_block) }}{{ rate('Run block', player.run_block) }}</div>
+  {% endif %}
   <div class="pl-group"><h3>Defense and effort</h3>{{ rate('Tackling', player.tackling) }}{{ rate('Work rate', player.work_rate) }}</div>
 </section>
 

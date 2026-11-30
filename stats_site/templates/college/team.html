@@ -20,6 +20,14 @@
 .tm-nav a:hover { color: var(--fg-bright); border-bottom-color: var(--accent); }
 .tm-nav a.on { color: var(--fg-bright); font-weight: 600; border-bottom-color: var(--accent); }
 .tm-shape { display: flex; flex-wrap: wrap; gap: 40px; align-items: stretch; }
+.tm-front h2 { margin: 0 0 8px; }
+.tm-front-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 14px; }
+.tm-front-card { background: var(--bg-alt); border-radius: var(--card-radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tm-front-card p { margin: 0; }
+.tm-front-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 17px; font-weight: 600; color: var(--fg-bright); }
+.tm-front-top b { font-size: 28px; color: var(--accent); }
+.tm-front-track { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; }
+.tm-front-track i { display: block; height: 100%; background: var(--accent); }
 .tm-shape > div:first-child { flex: 1 1 340px; display: flex; flex-direction: column; gap: 10px; }
 .tm-shape h2 { margin: 0; }
 .tm-key { display: flex; flex-wrap: wrap; gap: 14px; }
@@ -140,6 +148,23 @@
   </div>
   <div class="tm-bars" role="img" aria-label="Overall ratings of all {{ by_ovr|length }} players, highest to lowest, from {{ by_ovr[0].overall }} down to {{ by_ovr[-1].overall }}">
     {% for p in by_ovr %}<span class="tm-{{ band(p.overall) }}" title="{{ p.name }}, {{ p.overall }}" style="height:{{ [p.overall, 100]|min }}%"></span>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ── The lines: front grades from the line play ratings ── #}
+{% if front %}
+<section aria-labelledby="front-h" class="tm-front">
+  <h2 id="front-h">The lines</h2>
+  <p class="vb-meta">Grades from the line play ratings of the best four rushers, the best five run stoppers and the best five blockers, against the other {{ front.teams - 1 }} teams. Pass rush and run stop decide how often the defense gets sacks and stops runs in the backfield; the blocking grades decide how often the offense gives them up.</p>
+  <div class="tm-front-grid">
+  {% for r in front.rows %}
+    <div class="tm-front-card">
+      <p class="tm-front-top"><span>{{ r.label }}</span><b>{{ r.grade }}</b></p>
+      <div class="tm-front-track" aria-hidden="true"><i style="width:{{ r.pct }}%"></i></div>
+      <p class="vb-meta">{{ r.rank }}{{ 'st' if r.rank % 10 == 1 and r.rank % 100 != 11 else 'nd' if r.rank % 10 == 2 and r.rank % 100 != 12 else 'rd' if r.rank % 10 == 3 and r.rank % 100 != 13 else 'th' }} of {{ r.of }}{% if r.leader %} · led by <a href="/stats/college/{{ session_id }}/player/{{ team_name }}/{{ r.leader }}">{{ r.leader }}</a>{% endif %}</p>
+    </div>
+  {% endfor %}
   </div>
 </section>
 {% endif %}

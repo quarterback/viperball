@@ -379,6 +379,30 @@ The base defense is five linemen, four defensive backs and two Keepers. A defens
 
 **Defensive Line (DL)** — The front line of the defense. DL players rush the Zeroback, stuff the run, and generate tackles for loss, sacks, and hurries.
 
+Defensive line archetypes, read from the line play ratings below:
+- **Edge Rusher**: A technique rusher who wins around the corner with hands and bend
+- **Power Rusher**: Drives the blocker straight back into the kicker
+- **Run Stuffer**: Holds the gap and meets runners in the backfield
+- **Two Way Lineman**: Rushes and stops the run about equally well
+
+Offensive line archetypes: **Pass Protector** (keeps rushers off the kicker), **Road Grader** (moves defenders off the ball on runs) and **Balanced Lineman**.
+
+### Line Play Ratings
+
+Every player has five line play ratings on the same scale as her other ratings (a typical player is about 35, a star 60 or more):
+
+- **Pass rush technique** — beating a blocker with hands, moves and bend.
+- **Pass rush strength** — driving a blocker back into the kicker. A rusher is as good as the better of her two rush ratings, with the other helping a little, so a pure technique rusher and a pure power rusher can both be elite.
+- **Run stop** — holding a gap, shedding a block and getting into the backfield.
+- **Pass block** — keeping a rusher off the kicker.
+- **Run block** — moving a defender off the ball on a run.
+
+Tackling still finishes a play and awareness still reads it. Defensive linemen are strongest at the first three and offensive linemen at the last two; backs have modest blocking and Keepers some run stop. Players who came from an older save or a team file get their line ratings worked out from their position, archetype and other ratings, the same way every time, with a personal touch so some players stand out. Line ratings grow in the offseason with the rest, fastest for the skills of a player's own position, and count in a lineman's overall.
+
+**How they decide plays.** The sack contest sets the rushers' pass rush (the best rusher counts most) against the pass block of the line in front of them, and the gap is squared, so an elite rusher against a weak line gets home far more often than an even matchup. The backfield stop on a run sets the run stop of the front and of the player who meets the runner against the run block of the line and the runner, on top of the read and the school's run fit. A team with the players gets more sacks and more stops; a weak front gets run over.
+
+**Disruption.** Each defender gets a disruption score for every game: 3 a sack, 2 a tackle for loss, 1 a run stopped for no gain, 0.75 a hurry, 4 an interception, 2 a fumble recovery, 1.5 a pass defended and 0.25 a tackle. The stats site names a Defensive player of the game from it, lists the week's defensive standouts and ranks season leaders.
+
 **Keeper (KP)** — The last line of defense, analogous to a safety in American football. Keepers patrol the deep field, field missed kicks, make open-field tackles, and serve as kick returners.
 
 Keeper archetypes:

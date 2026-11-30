@@ -422,22 +422,9 @@ class Recruit:
     @property
     def true_overall(self) -> int:
         """Actual overall (only visible after full scout or after signing)."""
-        w = _get_position_weights(self.position)
-        total_weight = sum(w.values())
-        raw = (
-            self.true_speed * w["speed"]
-            + self.true_stamina * w["stamina"]
-            + self.true_kicking * w["kicking"]
-            + self.true_lateral_skill * w["lateral_skill"]
-            + self.true_tackling * w["tackling"]
-            + self.true_agility * w["agility"]
-            + self.true_power * w["power"]
-            + self.true_awareness * w["awareness"]
-            + self.true_hands * w["hands"]
-            + self.true_kick_power * w["kick_power"]
-            + self.true_kick_accuracy * w["kick_accuracy"]
-        ) / total_weight
-        return min(99, max(10, int(raw)))
+        from engine.player_card import position_overall, front_for, _OVERALL_ORDER
+        ratings = {a: getattr(self, "true_" + a) for a in _OVERALL_ORDER}
+        return position_overall(self.position, ratings, front_for(self.full_name, self.position, ratings))
 
     def get_visible_attrs(self) -> Dict[str, object]:
         """Return what the user can see (depends on scout level)."""

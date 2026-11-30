@@ -1933,6 +1933,28 @@ def _week_report(season, week):
             notes.append(("Kicked their way in",
                           f"{r['winner']} scored {_stat(gap)} fewer touchdown{'s' if gap != 1 else ''} than {r['loser']} and still won."))
             break
+    # Defensive standouts: the week's best disruption games (sacks, tackles
+    # for loss, stops, takeaways), from engine/front_ratings.py.
+    try:
+        from engine.front_ratings import disruption_score, disruption_note
+        dis = []
+        for g, r in zip(games, rows):
+            if not r["completed"]:
+                continue
+            ps = (g.full_result or {}).get("player_stats") or {}
+            for side in ("away", "home"):
+                for p in ps.get(side) or ():
+                    if isinstance(p, dict) and p.get("name"):
+                        sc = disruption_score(p)
+                        note = disruption_note(p["name"], p)
+                        if sc >= 10 and note:
+                            opp = r["home" if side == "away" else "away"]
+                            dis.append((sc, f"{note} for {r[side]} against {opp}."))
+        dis.sort(key=lambda x: -x[0])
+        if dis:
+            notes.append(("Defensive standouts", " ".join(t for _, t in dis[:3])))
+    except Exception:  # pragma: no cover - a note is never worth breaking the page
+        pass
     yards = [(r[s], r[f"{s}_stats"].get("total_yards")) for r in rows if r["completed"] for s in ("away", "home")]
     yards = [(t, y) for t, y in yards if y is not None]
     if yards:
@@ -3050,7 +3072,47 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
         season_tactics=_team_season_tactics(season, team_name),
         field_width=_team_field_width(season, team_name),
         phase=sess.get("phase"),
+        front=_team_front(season, team_name),
     ))
+
+
+def _team_front(season, team_name):
+    """Pass rush, run stop and blocking grades for a team's lines, with a
+    letter and a league rank, and the player who leads each one."""
+    from engine import front_ratings as FR
+    import statistics
+    grades = _cache_get(season, "front_grades")
+    if grades is None:
+        grades = {t: FR.front_grades(tm.players) for t, tm in season.teams.items()}
+        _cache_set(season, "front_grades", grades)
+    mine = grades.get(team_name)
+    if not mine:
+        return None
+    team = season.teams[team_name]
+    lead = {
+        "pass_rush": ("Defensive Line", FR.pass_rush_composite),
+        "run_stop": ("Defensive Line", FR.run_stop_composite),
+        "pass_block": ("Offensive Line", FR.pass_block_composite),
+        "run_block": ("Offensive Line", FR.run_block_composite),
+    }
+    labels = {"pass_rush": "Pass rush", "run_stop": "Run stop",
+              "pass_block": "Pass block", "run_block": "Run block"}
+    rows = []
+    for key, label in labels.items():
+        vals = [g[key] for g in grades.values() if g.get(key)]
+        if not vals or not mine.get(key):
+            continue
+        mean = statistics.mean(vals)
+        sd = statistics.pstdev(vals) or 1.0
+        rank = 1 + sum(1 for v in vals if v > mine[key])
+        pos, fn = lead[key]
+        group = [p for p in team.players if p.position == pos]
+        best = max(group, key=fn) if group else None
+        rows.append({"key": key, "label": label, "value": mine[key], "grade": FR.letter_grade(mine[key], mean, sd),
+                     "rank": rank, "of": len(vals),
+                     "pct": max(4, min(100, round(50 + (mine[key] - mean) / sd * 20))),
+                     "leader": best.name if best else None})
+    return {"rows": rows, "teams": len(grades)} if rows else None
 
 
 def _style_label(key: str, kind: str) -> str:
@@ -4332,6 +4394,11 @@ def _face_map(season):
     return fm
 
 
+def _disruption_score(p):
+    from engine.front_ratings import disruption_score
+    return disruption_score(p)
+
+
 def _cached_college_player_agg(season):
     """Aggregate all player stats from completed games, with derived stats. Cached."""
     cached = _cache_get(season, "college_player_agg")
@@ -4372,6 +4439,7 @@ def _cached_college_player_agg(season):
                         "keeper_tackles": 0, "kick_deflections": 0,
                         "coverage_snaps": 0, "blocks": 0, "pancakes": 0,
                         "wpa": 0.0, "plays_involved": 0,
+                        "run_stuffs": 0, "disruption": 0.0, "pressures": 0,
                     }
                 agg = player_agg[key]
                 agg["games_played"] += 1
@@ -4403,6 +4471,9 @@ def _cached_college_player_agg(season):
                 ]:
                     agg[stat] += p.get(stat, 0)
                 agg["wpa"] += p.get("wpa", 0.0)
+                agg["run_stuffs"] += p.get("run_stuffs", 0) or 0
+                agg["pressures"] += (p.get("sacks", 0) or 0) + (p.get("hurries", 0) or 0)
+                agg["disruption"] += _disruption_score(p)
 
     from engine.viperball_metrics import calculate_war, calculate_zbr, calculate_vpr
 
@@ -4422,6 +4493,8 @@ def _cached_college_player_agg(season):
         r["punt_return_avg"] = round(r["punt_return_yards"] / max(1, r["punt_returns"]), 1)
         r["wpa_per_play"] = round(r["wpa"] / max(1, r["plays_involved"]), 2)
         r["wpa"] = round(r["wpa"], 2)
+        r["disruption"] = round(r["disruption"], 1)
+        r["disruption_per_game"] = round(r["disruption"] / max(1, r["games_played"]), 1)
         # Sabermetrics
         r["war"] = calculate_war(r, r.get("position", ""))
         r["zbr"] = calculate_zbr(r)
@@ -4541,6 +4614,7 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         # Defense
         "tackles": "tackles", "tfl": "tfl", "sacks": "sacks",
         "hurries": "hurries", "def_ints": "kick_pass_ints",
+        "disruption": "disruption", "pressures": "pressures", "run_stuffs": "run_stuffs",
         # Special Teams
         "kr_yds": "kick_return_yards", "pr_yds": "punt_return_yards",
         "st_tackles": "st_tackles",

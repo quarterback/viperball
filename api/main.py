@@ -819,6 +819,15 @@ def _punting_fields(player) -> dict:
             "punt_placement": prof.placement, "punt_style": prof.style}
 
 
+def _line_fields(player) -> dict:
+    """Line play ratings (engine/front_ratings.py) and, for a lineman, her
+    rush style."""
+    from engine.front_ratings import front_kwargs, rush_style
+    out = front_kwargs(player)
+    out["rush_style"] = rush_style(player) if player.position == "Defensive Line" else ""
+    return out
+
+
 def _serialize_player(player) -> dict:
     year_full = getattr(player, "year", "")
     year_abbr = _YEAR_ABBREV.get(year_full, year_full[:2] + "." if year_full else "")
@@ -846,6 +855,7 @@ def _serialize_player(player) -> dict:
         **_punting_fields(player),
         "lateral_skill": player.lateral_skill,
         "tackling": player.tackling,
+        **_line_fields(player),
         "year": year_full,
         "year_abbr": year_abbr,
         "redshirt": redshirt,

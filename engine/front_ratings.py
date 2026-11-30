@@ -174,13 +174,6 @@ def front_kwargs(p) -> dict:
     return {a: rating(p, a) for a in FRONT_ATTRS}
 
 
-def display_rating(value) -> int:
-    """A current scale rating on a 0 to 100 staff view feel (0 is the
-    lowest competent player, 100 elite): 10 shows as 0, 35 (a median
-    player) as 50 and 60 or more as 100. Display only."""
-    return int(max(0, min(100, round((value - 10) * 2))))
-
-
 # ── Composites the contests use (current scale) ──
 
 def pass_rush_composite(p) -> float:
