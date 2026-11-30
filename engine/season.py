@@ -978,6 +978,46 @@ class Game:
     away_dtw: Optional[float] = None   # 0.0-1.0
     dtw_result: Optional[Dict] = None  # Full DTW breakdown
 
+    def has_full_result(self) -> bool:
+        """Whether this game has a box score, without reading one that is
+        still in the database."""
+        value = self.__dict__.get("full_result")
+        return isinstance(value, StoredBoxScore) or bool(value)
+
+
+class StoredBoxScore:
+    """A box score left in the database when a save is reopened.
+
+    Reopening a season used to read every game's full result, hundreds of
+    megabytes of JSON, before any page could show. Now each game keeps this
+    marker and reads its own result the first time something asks for it.
+    """
+    __slots__ = ("session_id", "suffix")
+
+    def __init__(self, session_id: str, suffix: str):
+        self.session_id = session_id
+        self.suffix = suffix
+
+    def load(self) -> Optional[Dict]:
+        from engine import db as vdb
+        return vdb.load_blob(vdb._BOX_SCORE_TYPE, self.session_id + self.suffix)
+
+
+def _game_full_result(self) -> Optional[Dict]:
+    value = self.__dict__.get("full_result")
+    if isinstance(value, StoredBoxScore):
+        value = value.load()
+        self.__dict__["full_result"] = value
+    return value
+
+
+def _set_game_full_result(self, value) -> None:
+    self.__dict__["full_result"] = value
+
+
+# Set after the dataclass is built so its __init__ keeps the None default.
+Game.full_result = property(_game_full_result, _set_game_full_result)
+
 
 BOWL_NAMES_BY_TIER = {
     1: [  # Premier

@@ -647,7 +647,8 @@ def _serialize_game(game: Game, include_full_result: bool = False) -> dict:
         "is_fcs_game": getattr(game, 'is_fcs_game', False),
         "home_metrics": game.home_metrics if hasattr(game, 'home_metrics') else None,
         "away_metrics": game.away_metrics if hasattr(game, 'away_metrics') else None,
-        "has_full_result": bool(getattr(game, 'full_result', None)),
+        "has_full_result": (game.has_full_result() if hasattr(game, 'has_full_result')
+                            else bool(getattr(game, 'full_result', None))),
         # DTW (Deserve to Win)
         "home_dtw": getattr(game, 'home_dtw', None),
         "away_dtw": getattr(game, 'away_dtw', None),
