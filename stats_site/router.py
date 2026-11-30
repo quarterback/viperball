@@ -2101,6 +2101,23 @@ def _season_home_conference(season, homes, standings):
     return {"name": conf, "teams": teams, "played": played}
 
 
+@router.get("/college/{session_id}/scores")
+def college_scores(session_id: str):
+    """Scores: the latest week with a final, or the schedule before kickoff."""
+    from starlette.responses import RedirectResponse
+    api = _get_api()
+    try:
+        sess = api["get_session"](session_id)
+    except HTTPException:
+        raise HTTPException(404, "Session not found")
+    season = sess.get("season")
+    if not season:
+        raise HTTPException(404, "No active season")
+    played = [g.week for g in _all_college_games(season) if g.completed]
+    target = f"week/{max(played)}" if played else "schedule"
+    return RedirectResponse(f"/stats/college/{session_id}/{target}", status_code=307)
+
+
 @router.get("/college/{session_id}/week/{week}", response_class=HTMLResponse)
 def college_week(request: Request, session_id: str, week: int):
     api = _get_api()

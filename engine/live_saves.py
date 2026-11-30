@@ -116,12 +116,24 @@ def _pack(session_id: str, session: dict, inline: bool = False) -> bytes:
     box_score rows are left out and replaced by markers (any missing row is
     written first). With inline, results go into the pickle itself, for a
     save file that stands alone."""
+    from engine.season import StoredBoxScore
     markers: dict[int, object] = {}
-    if not inline:
+    if inline:
+        # A save file stands alone, so read any result still in the database.
+        for g in _games(session):
+            getattr(g, "full_result", None)
+    else:
         stored = {k[len(session_id):] for k in vdb.box_score_keys(session_id)}
         missing = []
         for g in _games(session):
-            fr = getattr(g, "full_result", None)
+            # Look in __dict__ so a result still in the database is not read.
+            fr = g.__dict__.get("full_result")
+            if isinstance(fr, StoredBoxScore):
+                sfx = _suffix(g)
+                if fr.session_id == session_id and sfx in stored:
+                    markers[id(fr)] = ("box", sfx)
+                    continue
+                fr = g.full_result
             if not fr or not getattr(g, "completed", False):
                 continue
             sfx = _suffix(g)
@@ -136,7 +148,7 @@ def _pack(session_id: str, session: dict, inline: bool = False) -> bytes:
 
     class _Pickler(pickle.Pickler):
         def persistent_id(self, obj):
-            if type(obj) is dict:
+            if type(obj) is dict or type(obj) is StoredBoxScore:
                 return markers.get(id(obj))
             return None
 
@@ -145,25 +157,23 @@ def _pack(session_id: str, session: dict, inline: bool = False) -> bytes:
 
 
 def _unpack(packed: bytes, session_id: str) -> dict:
-    """Unpickle a verified payload, reading each game result from the
-    session's box_score rows as its marker comes up."""
-    reader = vdb.BoxScoreReader()
+    """Unpickle a verified payload. Each game result stays in the session's
+    box_score rows until a page asks for it (engine.season.StoredBoxScore)."""
+    from engine.season import StoredBoxScore
 
     class _Unpickler(pickle.Unpickler):
         def persistent_load(self, pid):
             if isinstance(pid, tuple) and len(pid) == 2 and pid[0] == "box":
-                return reader.get(session_id + pid[1])
+                return StoredBoxScore(session_id, pid[1])
             raise pickle.UnpicklingError("unknown marker")
 
     try:
         state = _Unpickler(io.BytesIO(gzip.decompress(packed))).load()
     except Exception as exc:
         _log.warning("live save failed to unpickle: %s", exc, exc_info=True)
-        reader.close()
         raise SaveError(
             "This save was made by an older version of the game and can't be opened."
         ) from exc
-    reader.close()
     if not isinstance(state, dict) or "season" not in state:
         raise SaveError("This save is damaged.")
     now = time.time()
