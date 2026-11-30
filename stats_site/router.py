@@ -1553,6 +1553,11 @@ async def dynasty_hub(request: Request, session_id: str):
     _coach_team = getattr(getattr(_dyn, "coach", None), "team_name", None)
     ctx["current_books"] = (getattr(_dyn, "playbook_assignments", {}) or {}).get(_coach_team, {}) if _dyn else {}
     ctx["view"] = request.query_params.get("view", "command")
+    if _dyn is not None and _coach_team:
+        try:
+            ctx["front_gm"], _ = _front_office_ctx(_dyn, _coach_team, _dyn.current_year)
+        except Exception:
+            ctx["front_gm"] = None
     return templates.TemplateResponse("dynasty/hub.html", _ctx(request, section="dynasty", **ctx))
 
 
@@ -3097,6 +3102,7 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
         season_history=season_history,
         academics=academics,
         team_chemistry=team_chemistry,
+        nil=_team_pay_section(sess, team_name),
         installation=_installation_for(season, team_name),
         season_tactics=_team_season_tactics(season, team_name),
         field_width=_team_field_width(season, team_name),
@@ -9211,3 +9217,155 @@ def college_newspaper(request: Request, session_id: str, week: int = 0, region: 
         weeks=weeks, selected_week=week, regions=["National", *REGIONS],
         region=region, rankings=rankings, games=games,
     ))
+
+
+# ──────────────────────────────────────────────────────────────────────
+# NIL AND THE FRONT OFFICE (engine/nil_economy.py, engine/front_office.py)
+# Money is in bucks (₳). The general manager runs it; the user's only say
+# is firing the GM.
+# ──────────────────────────────────────────────────────────────────────
+
+def _bucks(amount, short=False):
+    from engine.nil_economy import fmt
+    return fmt(amount, short=short)
+
+
+templates.env.filters["bucks"] = _bucks
+
+
+def _nil_dynasty(session_id: str):
+    """The session and dynasty for a NIL page. An old save gets its front
+    office and pay sheets here, drawn the same way every time."""
+    from engine import nil_economy as ne
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    dyn = sess.get("dynasty")
+    if dyn is None:
+        raise HTTPException(404, "NIL runs in dynasty mode. This session has no dynasty.")
+    season = sess.get("season")
+    if season is not None and str(dyn.current_year) not in ne.state(dyn)["books"]:
+        ne.ensure(dyn, ne.rosters_from_season(season), dyn.current_year, season)
+    elif not ne.years(dyn):
+        cards = (sess.get("offseason") or {}).get("player_cards") or {}
+        if cards:
+            ne.ensure(dyn, cards, dyn.current_year - 1)
+    return sess, dyn
+
+
+def _nil_year(dyn, year):
+    from engine import nil_economy as ne
+    ys = ne.years(dyn)
+    if not ys:
+        return None, ys
+    try:
+        y = int(year) if year else ys[0]
+    except (TypeError, ValueError):
+        y = ys[0]
+    return (y if y in ys else ys[0]), ys
+
+
+def _front_office_ctx(dyn, team, year):
+    """GM and S&C coach for a team, as the pages show them."""
+    from engine import nil_economy as ne, front_office as fo
+    gm = fo.gm_view(ne.gm_for(dyn, team), year)
+    sc = fo.sc_view(ne.sc_for(dyn, team), year)
+    for card in (gm, sc):
+        if card:
+            try:
+                card["face_src"] = _coach_face_url_for(card["id"], card.get("gender") or "neutral",
+                                                       team, card.get("age") or 45)
+            except Exception:
+                card["face_src"] = None
+    return gm, sc
+
+
+@router.get("/nil/", response_class=HTMLResponse)
+def nil_index(request: Request):
+    from starlette.responses import RedirectResponse
+    api = _get_api()
+    active = [{"session_id": sid, "name": s["dynasty"].dynasty_name,
+               "team": s["dynasty"].coach.team_name, "year": s["dynasty"].current_year}
+              for sid, s in api["sessions"].items() if s.get("dynasty") is not None]
+    if len(active) == 1:
+        return RedirectResponse(f"/stats/nil/{active[0]['session_id']}/", status_code=303)
+    return templates.TemplateResponse("nil/index.html", _ctx(request, section="nil", active=active))
+
+
+@router.get("/nil/{session_id}/", response_class=HTMLResponse)
+def nil_league(request: Request, session_id: str, year: str = ""):
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    st = ne.state(dyn)
+    rows = ne.league_rows(dyn, y) if y else []
+    budgets = sorted(r["budget"] for r in rows)
+    move_year = max((int(k) for k in st["money_moves"]), default=None)
+    off_year = max((int(k) for k in st["open"] if st["open"][k].get("plans")), default=None)
+    return templates.TemplateResponse("nil/league.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        my_team=dyn.coach.team_name, year=y, years=ys, rows=rows,
+        total_budget=sum(budgets), total_spent=sum(r["spent"] for r in rows),
+        budget_low=budgets[0] if budgets else 0, budget_high=budgets[-1] if budgets else 0,
+        budget_mid=budgets[len(budgets) // 2] if budgets else 0,
+        deals=ne.biggest_deals(dyn, y, 25) if y else [],
+        moves=st["money_moves"].get(str(move_year), []) if move_year else [], move_year=move_year,
+        kept=st["kept"].get(str(off_year), []) if off_year else [], off_year=off_year,
+        off=st["open"].get(str(off_year), {}) if off_year else {},
+        events=sorted(((int(k), e) for k, evs in st["events"].items() for e in evs),
+                      key=lambda t: -t[0])[:40],
+        has_season=sess.get("season") is not None,
+    ))
+
+
+@router.get("/nil/{session_id}/team/{team_name}", response_class=HTMLResponse)
+def nil_team(request: Request, session_id: str, team_name: str, year: str = ""):
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    if ne.gm_for(dyn, team_name) is None:
+        raise HTTPException(404, f"No front office for '{team_name}'")
+    y, ys = _nil_year(dyn, year)
+    gm, sc = _front_office_ctx(dyn, team_name, dyn.current_year)
+    b = ne.book(dyn, y).get(team_name, {}) if y else {}
+    st = ne.state(dyn)
+    moves = [dict(m, year=int(k)) for k, ms in st["money_moves"].items() for m in ms
+             if m["from"] == team_name or m.get("to") == team_name]
+    moves.sort(key=lambda m: (-m["year"], -m["asking"]))
+    kept = [dict(m, year=int(k)) for k, ms in st["kept"].items() for m in ms if m["team"] == team_name]
+    plan = None
+    for k in sorted(st["open"], key=int, reverse=True):
+        if team_name in (st["open"][k].get("plans") or {}):
+            plan = dict(st["open"][k]["plans"][team_name], year=int(k))
+            break
+    return templates.TemplateResponse("nil/team.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        team_name=team_name, is_mine=(team_name == dyn.coach.team_name),
+        year=y, years=ys, book=b, rows=ne.team_pay_rows(dyn, team_name, y) if y else [],
+        gm=gm, sc=sc, history=ne.team_history(dyn, team_name), moves=moves, kept=kept,
+        plan=plan, fired_this_year=st["user_fired"].get(str(dyn.current_year)) == team_name,
+        has_season=sess.get("season") is not None,
+        market=ne.MARKET_LABEL.get(b.get("market"), ""),
+    ))
+
+
+def _team_pay_section(sess, team_name):
+    """The pay section and front office cards on the college team page.
+    None outside dynasty mode."""
+    try:
+        from engine import nil_economy as ne
+        dyn = sess.get("dynasty")
+        season = sess.get("season")
+        if dyn is None or season is None:
+            return None
+        year = dyn.current_year
+        if str(year) not in ne.state(dyn)["books"]:
+            ne.ensure(dyn, ne.rosters_from_season(season), year, season)
+        b = ne.book(dyn, year).get(team_name)
+        if not b:
+            return None
+        gm, sc = _front_office_ctx(dyn, team_name, year)
+        return {"year": year, "budget": b["budget"], "spent": b["spent"],
+                "rows": ne.team_pay_rows(dyn, team_name, year), "gm": gm, "sc": sc,
+                "is_mine": team_name == dyn.coach.team_name,
+                "fired_this_year": ne.state(dyn)["user_fired"].get(str(year)) == team_name}
+    except Exception:
+        return None

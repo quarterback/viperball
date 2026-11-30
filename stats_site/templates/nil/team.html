@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ team_name }} money · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">NIL</a><span class="sep">/</span>{{ team_name }}</div></div>
+{% endblock %}
+{% block head %}
+<style>
+.nt-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+.nt-card { display: flex; flex-direction: column; gap: 12px; }
+.nt-who { display: flex; gap: 14px; align-items: center; }
+.nt-who img, .nt-noface { width: 72px; height: 72px; border-radius: 10px; flex-shrink: 0; background: var(--chip); }
+.nt-who h3 { margin: 0; font-size: 20px; }
+.nt-ratings { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.nt-ratings div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.nt-ratings dt { font-size: 15px; color: var(--fg-mid); }
+.nt-ratings dd { margin: 0; font: 600 16px var(--font-num); color: var(--fg-bright); }
+.nt-years { display: flex; flex-wrap: wrap; gap: 6px; }
+.nt-years a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--control-border); color: var(--fg-mid); text-decoration: none; }
+.nt-years a[aria-current="page"] { background: var(--fg-bright); color: var(--bg-alt); border-color: var(--fg-bright); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="vb-page">
+  <section class="vb-stack">
+    <h1 style="margin:0">{{ team_name }}: money and front office</h1>
+    {% if book %}
+    <p class="vb-body">{{ year }} NIL budget <strong class="vb-num">{{ book.budget|bucks }}</strong>, spent <strong class="vb-num">{{ book.spent|bucks }}</strong>{% if market %}. {{ market }} home market{% endif %}.</p>
+    {% endif %}
+    {% if plan and plan.year != year %}
+    <p class="vb-meta">Budget set for {{ plan.year }}: {{ plan.budget|bucks }}. The general manager holds {{ plan.pools.retention|bucks }} to keep players, {{ plan.pools.portal|bucks }} for the portal and {{ plan.pools.recruiting|bucks }} for recruits.</p>
+    {% endif %}
+  </section>
+
+  <div class="nt-people">
+    {% if gm %}
+    <section class="vb-card nt-card" aria-labelledby="gm-h">
+      <p class="vb-label">General manager</p>
+      <div class="nt-who">
+        {% if gm.face_src %}<img src="{{ gm.face_src }}" alt="" width="72" height="72" loading="lazy">{% else %}<span class="nt-noface"></span>{% endif %}
+        <div><h3 id="gm-h">{{ gm.name }}</h3><p class="vb-meta">{{ gm.persona }} · age {{ gm.age }} · {{ gm.background }}</p></div>
+      </div>
+      <dl class="nt-ratings">
+        <div><dt>Overall</dt><dd>{{ gm.overall }}</dd></div>
+        {% for r in gm.ratings %}<div title="{{ r.help }}"><dt>{{ r.label }}</dt><dd>{{ r.value }}</dd></div>{% endfor %}
+        <div><dt>Reputation</dt><dd>{{ gm.reputation }}</dd></div>
+      </dl>
+      <p class="vb-meta">With {{ team_name }} since {{ gm.since }}. Record as a GM {{ gm.wins }} and {{ gm.losses }}{% if gm.fired %}, fired {{ gm.fired }} {{ 'time' if gm.fired == 1 else 'times' }}{% endif %}.</p>
+      {% if is_mine %}
+      <p class="vb-body">The general manager runs the money on their own. You choose the players you want; the GM decides what gets funded. Your one say is firing the GM.</p>
+      {% if fired_this_year %}
+      <p class="vb-meta">You already changed general managers this year.</p>
+      {% else %}
+      <form method="post" action="/stats/do">
+        <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/front-office/fire-gm">
+        <input type="hidden" name="_back" value="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">
+        <input type="hidden" name="_ok" value="General manager fired. A new one is in place.">
+        <button class="vb-btn vb-btn-sm" type="submit" onclick="return confirm('Fire {{ gm.name }}? A new general manager comes from the market at once.')">Fire GM</button>
+      </form>
+      {% endif %}
+      {% endif %}
+      {% if gm.history %}
+      <details><summary class="vb-summary">Career</summary>
+        <ul class="vb-stack" style="gap:4px;padding-left:20px;margin:8px 0 0">
+          {% for h in gm.history %}<li class="vb-meta">{{ h.team }}, {{ h['from'] }} to {{ h.to or 'now' }}: {{ h.wins }} and {{ h.losses }}{% if h.left %}, {{ h.left }}{% endif %}</li>{% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if sc %}
+    <section class="vb-card nt-card" aria-labelledby="sc-h">
+      <p class="vb-label">Strength and conditioning coach</p>
+      <div class="nt-who">
+        {% if sc.face_src %}<img src="{{ sc.face_src }}" alt="" width="72" height="72" loading="lazy">{% else %}<span class="nt-noface"></span>{% endif %}
+        <div><h3 id="sc-h">{{ sc.name }}</h3><p class="vb-meta">Age {{ sc.age }} · with {{ team_name }} since {{ sc.since }}</p></div>
+      </div>
+      <dl class="nt-ratings">
+        <div><dt>Overall</dt><dd>{{ sc.overall }}</dd></div>
+        {% for r in sc.ratings %}<div><dt>{{ r.label }}</dt><dd>{{ r.value }}</dd></div>{% endfor %}
+      </dl>
+      <p class="vb-body">{% if sc.injury_cut_pct > 0 %}About {{ sc.injury_cut_pct }} percent fewer injuries and returns about {{ sc.recovery_cut_pct }} percent sooner.{% else %}Adds little against injuries.{% endif %} Builds strength and conditioning and speed and agility in every player each offseason; the work builds over seasons, now at {{ sc.tenure_pct }} percent.</p>
+    </section>
+    {% endif %}
+  </div>
+
+  {% if years|length > 1 %}
+  <nav class="nt-years" aria-label="Season">
+    {% for y in years %}<a href="?year={{ y }}" {% if y == year %}aria-current="page"{% endif %}>{{ y }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+
+  <section aria-labelledby="pay-h">
+    <h2 id="pay-h">Pay{% if year %}, {{ year }}{% endif %}</h2>
+    {% if rows %}
+    <p class="vb-meta">Tap a column to sort.</p>
+    <div class="table-scroll">
+    <table class="vb-table">
+      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col">Year</th><th scope="col" class="num">Overall</th><th scope="col" class="num">Pay</th><th scope="col">Deal</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr class="vb-hover">
+        <th scope="row" class="vb-name">{{ r.name }}</th><td>{{ r.pos }}</td><td>{{ r.year }}</td><td class="num">{{ r.ovr }}</td>
+        <td class="num" data-sort="{{ r.amount }}">{{ r.amount|bucks }}</td>
+        <td>{{ {'base': 'Set by the GM', 'kept': 'Raise to stay', 'transfer': 'Transfer deal', 'recruit': 'Recruit deal'}.get(r.kind, r.kind) }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="vb-body">No pay sheet for this season.</p>
+    {% endif %}
+  </section>
+
+  {% if moves %}
+  <section aria-labelledby="mv-h">
+    <h2 id="mv-h">Portal moves for money</h2>
+    <div class="table-scroll">
+    <table class="vb-table">
+      <thead><tr><th scope="col">Year</th><th scope="col">Player</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col">From</th><th scope="col" class="num">Was paid</th><th scope="col" class="num">Asking</th><th scope="col">To</th><th scope="col" class="num">For</th></tr></thead>
+      <tbody>
+      {% for m in moves %}
+      <tr class="vb-hover"><td>{{ m.year }}</td><th scope="row" class="vb-name">{{ m.player }}</th><td>{{ m.pos }}</td><td class="num">{{ m.ovr }}</td><td>{{ m['from'] }}</td>
+        <td class="num" data-sort="{{ m.was }}">{{ m.was|bucks }}</td><td class="num" data-sort="{{ m.asking }}">{{ m.asking|bucks }}</td>
+        <td>{{ m.to or 'Stayed, no offer' }}</td><td class="num" data-sort="{{ m.signed_for }}">{% if m.to %}{{ m.signed_for|bucks }}{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if kept %}
+  <section aria-labelledby="kp-h">
+    <h2 id="kp-h">Kept with a raise</h2>
+    <ul class="vb-stack" style="gap:4px;padding-left:20px;margin:0">
+      {% for k in kept %}<li class="vb-body">{{ k.year }}: {{ k.player }} ({{ k.pos }}, {{ k.ovr }}) from {{ k.was|bucks }} to {{ k.now|bucks }}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {% if history %}
+  <section aria-labelledby="hi-h">
+    <h2 id="hi-h">Budget by season</h2>
+    <div class="table-scroll">
+    <table class="vb-table">
+      <thead><tr><th scope="col">Season</th><th scope="col" class="num">Budget</th><th scope="col" class="num">Spent</th><th scope="col">General manager</th></tr></thead>
+      <tbody>
+      {% for h in history %}<tr><td>{{ h.year }}</td><td class="num" data-sort="{{ h.budget }}">{{ h.budget|bucks }}</td><td class="num" data-sort="{{ h.spent }}">{{ h.spent|bucks }}</td><td>{{ h.gm }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

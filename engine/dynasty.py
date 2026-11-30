@@ -293,6 +293,9 @@ class Dynasty:
 
     # NIL history: year -> NIL program summary per team
     nil_history: Dict[int, dict] = field(default_factory=dict)
+    # NIL economy and front office (engine/nil_economy.py): GMs, S&C
+    # coaches, budgets and pay sheets. Plain JSON; old saves start empty.
+    nil_state: Dict[str, object] = field(default_factory=dict)
 
     # Team prestige ratings (updated each offseason)
     team_prestige: Dict[str, int] = field(default_factory=dict)
@@ -1002,10 +1005,15 @@ class Dynasty:
                         team_dev_boost *= mentor_mult
                 from engine import dev_stock
                 if dev_stock.ENABLED:
-                    # Staff teaching from a finite stock (engine/dev_stock.py).
+                    # Staff teaching from a finite stock (engine/dev_stock.py),
+                    # then the strength and conditioning coach's own pass.
+                    from engine.nil_economy import sc_for
+                    from engine.front_office import sc_tenure_factor
+                    sc = sc_for(self, team_name)
                     report = dev_stock.develop_team(cards, unit_staff, season=year,
                         ledger=self.dev_ledger(), rng=dev_rng, dq_boost=dq_boost,
-                        team=team_name, hc_multiplier=mentor_mult)
+                        team=team_name, hc_multiplier=mentor_mult,
+                        sc=sc, sc_tenure=sc_tenure_factor(sc, year + 1))
                 else:
                     from engine.coach_career import position_boost
                     from engine.position_staff import instruction
@@ -1592,37 +1600,18 @@ class Dynasty:
         # ── 1b. Coaching staff management (V2.4 Coaching Portal) ──
         result["coaching"] = self.run_coaching_offseason(player_cards, rng=rng)
 
-        # ── 2. Build NIL programs ──
-        self._nil_programs = {}
-        nil_summary = {}
-        for team_name in self.team_histories:
-            prestige = self.team_prestige.get(team_name, 50)
-            # Determine market from conference data (simplified)
-            state = ""
-            for conf in self.conferences.values():
-                if team_name in conf.teams:
-                    break
-            market = estimate_market_tier(state) if state else "medium"
-
-            prev_wins = 5
-            champ = False
-            if prev_year in self.awards_history:
-                awards = self.awards_history[prev_year]
-                if team_name == awards.champion:
-                    champ = True
-            sr = self.team_histories[team_name].season_records.get(prev_year, {})
-            prev_wins = sr.get("wins", 5)
-
-            program = auto_nil_program(
-                team_name=team_name,
-                prestige=prestige,
-                market=market,
-                previous_wins=prev_wins,
-                championship=champ,
-                rng=rng,
-            )
-            self._nil_programs[team_name] = program
-            nil_summary[team_name] = program.get_deal_summary()
+        # ── 2. Front office and NIL (engine/nil_economy.py) ──
+        # GMs are booked, fired and hired; budgets are set from prestige,
+        # the home market (from the program's state), results and boosters;
+        # the whisperer decides who asks for more money.
+        from engine import nil_economy
+        # The old budget roll took two draws per program from this rng; take
+        # them still so the portal and recruiting draws are unchanged.
+        for _team in self.team_histories:
+            rng.randint(500_000, 1_000_000)
+            rng.uniform(0.90, 1.10)
+        front = nil_economy.offseason_open(self, player_cards, year, season)
+        nil_summary = {t: p.get_deal_summary() for t, p in self._nil_programs.items()}
 
         # ── 2b. Buy-game NIL bonuses ──
         # Teams that played buy games (visited a much higher-prestige team)
@@ -1649,7 +1638,7 @@ class Dynasty:
                 prog.retention_pool += bonus * 0.2
         result["buy_game_bonuses"] = buy_game_bonuses
 
-        self.nil_history[prev_year] = nil_summary
+        # Pay sheets land in nil_history when the season starts (nil_economy.ensure).
         result["nil"] = nil_summary
 
         # ── 3. Retention risks (for human team) ──
@@ -1699,7 +1688,11 @@ class Dynasty:
         portal = TransferPortal(year=year)
         populate_portal(portal, player_cards, team_records, rng=rng,
                        coaching_retention=coaching_retention,
-                       team_prestige=self.team_prestige)
+                       team_prestige=self.team_prestige,
+                       money_seekers=front["money_seekers"],
+                       player_retention=front["player_retention"])
+        nil_economy.tag_portal(portal, player_cards)
+        pricer = nil_economy.portal_pricer(self, year)
 
         # CPU teams make portal offers based on actual roster needs
         team_regions = self._estimate_team_regions()
@@ -1748,6 +1741,7 @@ class Dynasty:
                 coaching_staff=self._coaching_staffs.get(team_name),
                 style_config=self.coaching_history.get(year, {}).get("planned_schools", {}).get(team_name, season.style_configs.get(team_name, {})),
                 current_roster=roster,
+                pricer=pricer,
             )
 
         # Human portal picks (instant commit)
@@ -1764,6 +1758,7 @@ class Dynasty:
             team_regions=team_regions,
             rng=rng,
         )
+        nil_economy.record_portal(self, portal, year)
         self.portal_history[prev_year] = {
             "transfers": portal.get_class_summary(),
             "total_entries": len(portal.entries),
@@ -2411,6 +2406,7 @@ class Dynasty:
             "playbook_assignments": self.playbook_assignments,
             "pending_computer_books": self.pending_computer_books,
             "dev_stock_ledger": self.dev_ledger(),
+            "nil_state": getattr(self, "nil_state", None) or {},
         }
 
         if self._hs_league is not None:
@@ -2468,6 +2464,7 @@ class Dynasty:
         dynasty.playbook_assignments = data.get("playbook_assignments") or {}
         dynasty.pending_computer_books = data.get("pending_computer_books") or []
         dynasty.dev_stock_ledger = data.get("dev_stock_ledger") or {}
+        dynasty.nil_state = data.get("nil_state") or {}
         dynasty._team_installations = {
             name: ensure_installation(rec, name)
             for name, rec in (data.get("team_installations") or {}).items() if rec

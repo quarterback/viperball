@@ -111,16 +111,13 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
       </ol>
 
     {% if ph == 'nil' and nil %}
-    <p class="vb-body">Split this year's NIL budget of <strong class="vb-num">${{ '{:,}'.format(nil.annual_budget|int) }}</strong> across the three pools.</p>
-    <form class="ck-form dh-pools" method="post" action="/stats/do">
+    <p class="vb-body">Your general manager{% if front_gm %}, <a href="/stats/nil/{{ session_id }}/team/{{ c.team|urlencode }}">{{ front_gm.name }}</a>,{% endif %} set this year's NIL budget at <strong class="vb-num">{{ nil.annual_budget|bucks }}</strong>: {{ nil.retention_pool|bucks }} to keep players, {{ nil.portal_pool|bucks }} for the portal and {{ nil.recruiting_pool|bucks }} for recruits. The rest pays the roster.</p>
+    {% if nil.retention_spent %}<p class="vb-body">The GM has already spent {{ nil.retention_spent|bucks }} on raises for players who asked for more.</p>{% endif %}
+    <p class="vb-meta">The GM runs the money on their own. You choose who you want in the portal and on signing day; the GM decides what gets funded. <a href="/stats/nil/{{ session_id }}/#portal">See who left for money</a>.</p>
+    <form class="ck-form" method="post" action="/stats/do">
       <input type="hidden" name="_path" value="/sessions/{{ session_id }}/offseason/nil/allocate">
       <input type="hidden" name="_back" value="{{ here }}">
-      <div class="ck-fields">
-        <label class="vb-field" for="rp">Recruiting pool<input type="number" id="rp" name="recruiting_pool:float" step="1000" min="0" value="{{ nil.recruiting_pool|int }}"></label>
-        <label class="vb-field" for="pp">Portal pool<input type="number" id="pp" name="portal_pool:float" step="1000" min="0" value="{{ nil.portal_pool|int }}"></label>
-        <label class="vb-field" for="tp">Retention pool<input type="number" id="tp" name="retention_pool:float" step="1000" min="0" value="{{ nil.retention_pool|int }}"></label>
-      </div>
-      <div><button class="vb-btn vb-btn-primary dh-go" type="submit">Allocate and open the portal</button></div>
+      <div><button class="vb-btn vb-btn-primary dh-go" type="submit">Open the portal</button></div>
     </form>
 
     {% elif ph == 'portal' and portal %}
@@ -129,19 +126,18 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
       <div class="ck-actions">{{ action('/sessions/' ~ session_id ~ '/offseason/portal/resolve', 'Close the portal', here, cls='vb-btn vb-btn-primary') }}</div>
     </header>
     <div class="table-scroll"><table class="vb-table">
-      <thead><tr><th>Player</th><th>Pos</th><th class="num">OVR</th><th class="num">Pot</th><th>Year</th><th>From</th><th class="num">Offers</th><th>Offer NIL</th><th><span class="sr-only">Sign</span></th></tr></thead>
+      <thead><tr><th>Player</th><th>Pos</th><th class="num">OVR</th><th class="num">Pot</th><th>Year</th><th>From</th><th class="num">Offers</th><th>Offer</th><th><span class="sr-only">Sign</span></th></tr></thead>
       <tbody>
       {% for e in portal.entries %}
       <tr class="vb-hover">
         <td class="vb-name">{{ e.player_name }}</td><td><span class="ck-pos">{{ e.position }}</span></td><td class="num">{{ e.overall }}</td><td class="num">{{ e.potential }}</td>
-        <td>{{ e.year }}</td><td>{{ e.origin_team }}</td><td class="num">{{ e.offers_count }}</td>
+        <td>{{ e.year }}</td><td>{{ e.origin_team }}{% if e.money_move %}<br><span class="vb-chip" title="Left for money. Was paid {{ e.previous_pay|bucks }}">Asking {{ e.asking|bucks(true) }}</span>{% endif %}</td><td class="num">{{ e.offers_count }}</td>
         <td>
           <form class="ck-inline" method="post" action="/stats/do">
             <input type="hidden" name="_path" value="/sessions/{{ session_id }}/offseason/portal/offer">
             <input type="hidden" name="_back" value="{{ here }}">
             <input type="hidden" name="_ok" value="Offer sent to {{ e.player_name }}">
             <input type="hidden" name="entry_index:int" value="{{ e.global_index }}">
-            <input type="number" name="nil_amount:float" value="0" step="1000" min="0" aria-label="NIL amount for {{ e.player_name }}">
             <button class="vb-btn vb-btn-xs" type="submit">Offer</button>
           </form>
         </td>

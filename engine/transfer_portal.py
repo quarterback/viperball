@@ -75,6 +75,12 @@ class PortalEntry:
     prefers_nil: float = 0.35
     prefers_geography: float = 0.25
 
+    # Money (engine/nil_economy.py). A player who went into the portal for
+    # money carries what he asked for and what his old program paid him.
+    money_move: bool = False
+    asking: float = 0.0
+    previous_pay: float = 0.0
+
     @property
     def player_name(self) -> str:
         return self.player_card.full_name
@@ -107,6 +113,9 @@ class PortalEntry:
             "development": c.development,
             "offers_count": len(self.offers),
             "committed_to": self.committed_to,
+            "money_move": self.money_move,
+            "asking": self.asking,
+            "previous_pay": self.previous_pay,
             # Full attributes for scouting
             "speed": c.speed,
             "stamina": c.stamina,
@@ -137,6 +146,9 @@ class PortalEntry:
             "offers": list(self.offers),
             "committed_to": self.committed_to,
             "withdrawn": self.withdrawn,
+            "money_move": self.money_move,
+            "asking": self.asking,
+            "previous_pay": self.previous_pay,
         }
 
 
@@ -314,6 +326,10 @@ class TransferPortal:
                 # NIL
                 nil_amt = entry.nil_offers.get(team_name, 0.0)
                 nil_score = (nil_amt / max(1.0, max_nil)) * 100.0
+                if entry.asking > 0:
+                    # A player who left for money measures offers against
+                    # what he asked for, not against each other.
+                    nil_score = min(100.0, 100.0 * nil_amt / entry.asking)
 
                 noise = rng.uniform(-6, 6)
                 score = (
@@ -503,6 +519,8 @@ def populate_portal(
     rng: Optional[random.Random] = None,
     coaching_retention: Optional[Dict[str, float]] = None,
     team_prestige: Optional[Dict[str, int]] = None,
+    money_seekers: Optional[Dict[int, dict]] = None,
+    player_retention: Optional[Dict[int, float]] = None,
 ) -> List[PortalEntry]:
     """
     Populate the transfer portal from existing team rosters.
@@ -517,6 +535,11 @@ def populate_portal(
         rng:               Seeded Random.
         coaching_retention: team_name -> coaching retention bonus (0-1).
         team_prestige:     team_name -> prestige rating (0-100).
+        money_seekers:     id(card) -> {"asking", "pay"}: players the NIL
+                           whisperer sends into the portal for money because
+                           their GM did not meet their demand.
+        player_retention:  id(card) -> extra retention bonus (0-1) for a
+                           player whose GM met his demand.
 
     Returns:
         List of new PortalEntry objects added to the portal.
@@ -530,6 +553,8 @@ def populate_portal(
         coaching_retention = {}
     if team_prestige is None:
         team_prestige = {}
+    money_seekers = money_seekers or {}
+    player_retention = player_retention or {}
 
     for team_name, roster in team_rosters.items():
         wins, losses = team_records.get(team_name, (5, 5))
@@ -548,10 +573,30 @@ def populate_portal(
             is_non_starter = card.overall < pos_avg.get(card.position, 0)
             reason = _should_enter_portal(
                 card, wins, losses, rng,
-                retention_bonus=ret_bonus,
+                retention_bonus=min(0.95, ret_bonus + player_retention.get(id(card), 0.0)),
                 is_non_starter=is_non_starter,
                 team_prestige=prestige,
             )
+            money = money_seekers.get(id(card))
+            if money is not None and getattr(card, 'transfer_count', 0) < 1:
+                # Gone for money. Preferences come from a stream of the
+                # player's own so the main rng moves only as it would have.
+                if reason is not None:
+                    rng.uniform(0, 1), rng.uniform(0, 1), rng.uniform(0, 1)
+                mr = random.Random(f"nil-portal:{portal.year}:{team_name}:{card.player_id}:{card.full_name}")
+                pres = mr.uniform(0.15, 0.30)
+                geo = mr.uniform(0.05, 0.15)
+                entry = PortalEntry(
+                    player_card=card, origin_team=team_name, reason="nil_opportunity",
+                    year_entered=portal.year, prefers_prestige=pres,
+                    prefers_nil=max(0.55, 1.0 - pres - geo), prefers_geography=geo,
+                    money_move=True, asking=float(money.get("asking", 0.0)),
+                    previous_pay=float(money.get("pay", 0.0)),
+                )
+                card.transfer_count = getattr(card, 'transfer_count', 0) + 1
+                portal.add_entry(entry)
+                new_entries.append(entry)
+                continue
             if reason is not None:
                 # Transfer preferences: hidden gems want prestige (transfer up),
                 # busts want playing time (transfer down)
@@ -1092,9 +1137,14 @@ def auto_portal_offers(
     coaching_staff=None,
     style_config=None,
     current_roster=None,
+    pricer=None,
 ) -> Dict[str, float]:
     """
     Auto-make portal offers for a CPU team.
+
+    The coach's wants pick the targets. With a `pricer` (the GM, from
+    engine/nil_economy.py) the GM sets each offer's money:
+    pricer(team, entry, rank, base_amount) -> amount.
 
     Args:
         portal:        The transfer portal.
@@ -1149,6 +1199,8 @@ def auto_portal_offers(
 
     for i, (score, entry) in enumerate(scored[:max_targets]):
         share = nil_budget * (0.35 if i == 0 else 0.15 / max(1, i))
+        if pricer is not None:
+            share = pricer(team_name, entry, i, share)
         portal.make_offer(team_name, entry, nil_amount=share)
         nil_offers[entry.player_name] = share
 
