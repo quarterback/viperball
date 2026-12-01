@@ -1835,6 +1835,7 @@ class Player:
     game_punt_returns: int = 0
     game_punt_return_yards: int = 0
     game_punt_return_tds: int = 0
+    game_blocked_kick_return_tds: int = 0   # a blocked kick returned for a discount
     game_muffs: int = 0
     game_st_tackles: int = 0
     game_tackles: int = 0
@@ -17676,7 +17677,7 @@ class ViperballEngine:
             td_returner.game_punt_return_yards += new_pos
             self.drain_player_energy(td_returner, "carrier")
             self.change_possession()
-            self.add_score(9)
+            self.add_score(V2_ENGINE_CONFIG.get("discount_points", 6))  # every return touchdown is a discount
             self.apply_stamina_drain(2)
             stamina = self.state.home_stamina if self.state.possession == "home" else self.state.away_stamina
             return Play(
@@ -17687,7 +17688,7 @@ class ViperballEngine:
                 players_involved=[player_label(punter), player_label(td_returner)],
                 yards_gained=new_pos,
                 result=PlayResult.PUNT_RETURN_TD.value,
-                description=f"{ptag} punt → {rtag} RETURNS IT ALL THE WAY — TOUCHDOWN! +9",
+                description=f"{ptag} punt → {rtag} RETURNS IT ALL THE WAY for a DISCOUNT! +{V2_ENGINE_CONFIG.get('discount_points', 6)}",
                 fatigue=round(stamina, 1),
             )
 
@@ -17878,7 +17879,8 @@ class ViperballEngine:
                 self.apply_stamina_drain(2)
                 stamina = self.state.home_stamina if self.state.possession == "home" else self.state.away_stamina
                 if random.random() < 0.15:
-                    self.add_score(9)
+                    blocker.game_blocked_kick_return_tds += 1
+                    self.add_score(V2_ENGINE_CONFIG.get("discount_points", 6))  # every return touchdown is a discount
                     return Play(
                         play_number=self.state.play_number, quarter=self.state.quarter,
                         time=self.state.time_remaining, possession=kicking_team,
@@ -17887,7 +17889,7 @@ class ViperballEngine:
                         players_involved=[player_label(kicker), player_label(blocker)],
                         yards_gained=-block_spot,
                         result=PlayResult.BLOCKED_KICK.value,
-                        description=f"{ptag} drop kick BLOCKED by {btag}! RETURNED FOR TOUCHDOWN! +9 (+½ bell)",
+                        description=f"{ptag} drop kick BLOCKED by {btag}! RETURNED for a DISCOUNT! +{V2_ENGINE_CONFIG.get('discount_points', 6)} (+½ bell)",
                         fatigue=round(stamina, 1),
                     )
                 else:
@@ -18023,7 +18025,7 @@ class ViperballEngine:
                         returner.game_kick_return_tds += 1
                         returner.game_kick_return_yards += return_yds
                         self.change_possession()
-                        self.add_score(9)
+                        self.add_score(V2_ENGINE_CONFIG.get("discount_points", 6))  # every return touchdown is a discount
                         self.apply_stamina_drain(3)
                         stamina = self.state.home_stamina if self.state.possession == "home" else self.state.away_stamina
                         return Play(
@@ -18037,7 +18039,7 @@ class ViperballEngine:
                             players_involved=[player_label(kicker), player_label(returner)],
                             yards_gained=return_yds,
                             result=PlayResult.MISSED_DK_RETURN_TD.value,
-                            description=f"{ptag} drop kick {distance}yd — NO GOOD! LIVE BALL caught by {rtag} — RETURNED FOR TOUCHDOWN! +9",
+                            description=f"{ptag} drop kick {distance}yd — NO GOOD! LIVE BALL caught by {rtag} — RETURNED for a DISCOUNT! +{V2_ENGINE_CONFIG.get('discount_points', 6)}",
                             fatigue=round(stamina, 1),
                         )
 
@@ -18233,7 +18235,8 @@ class ViperballEngine:
 
                 # 15% chance of return TD
                 if random.random() < 0.15:
-                    self.add_score(9)
+                    blocker.game_blocked_kick_return_tds += 1
+                    self.add_score(V2_ENGINE_CONFIG.get("discount_points", 6))  # every return touchdown is a discount
                     return Play(
                         play_number=self.state.play_number, quarter=self.state.quarter,
                         time=self.state.time_remaining, possession=self.state.possession,
@@ -18242,7 +18245,7 @@ class ViperballEngine:
                         players_involved=[player_label(kicker), player_label(blocker)],
                         yards_gained=-block_spot,
                         result=PlayResult.BLOCKED_KICK.value,
-                        description=f"{ptag} place kick BLOCKED by {btag}! RETURNED FOR TOUCHDOWN! +9 (+½ bell)",
+                        description=f"{ptag} place kick BLOCKED by {btag}! RETURNED for a DISCOUNT! +{V2_ENGINE_CONFIG.get('discount_points', 6)} (+½ bell)",
                         fatigue=round(stamina, 1),
                     )
                 else:
@@ -19751,7 +19754,9 @@ class ViperballEngine:
             opponent = self.away_team if team is self.home_team else self.home_team
             stats["lateral_interceptions"] = sum(p.game_lateral_interceptions for p in opponent.players)
             # Discounts, marks and free kicks belong to the intercepting team.
-            stats["discounts"] = sum(p.game_int_return_tds for p in team.players)
+            # Every return touchdown is a discount.
+            stats["discounts"] = sum(p.game_int_return_tds + p.game_punt_return_tds + p.game_kick_return_tds
+                                      + p.game_blocked_kick_return_tds for p in team.players)
             stats["interception_marks"] = sum(p.game_marks for p in team.players)
             stats["free_kicks_attempted"] = sum(p.game_free_kick_attempts for p in team.players)
             stats["free_kicks_made"] = sum(p.game_free_kick_makes for p in team.players)
@@ -20196,7 +20201,8 @@ class ViperballEngine:
                         "lateral_ints": p.game_lateral_interceptions,
                         "def_ints": p.game_kick_pass_ints + p.game_lateral_interceptions,
                         "int_return_tds": p.game_int_return_tds,  # discounts (DTD)
-                        "discounts": p.game_int_return_tds,
+                        "discounts": (p.game_int_return_tds + p.game_punt_return_tds
+                                      + p.game_kick_return_tds + p.game_blocked_kick_return_tds),
                         "marks": p.game_marks,
                         "free_kicks_attempted": p.game_free_kick_attempts,
                         "free_kicks_made": p.game_free_kick_makes,

@@ -41,11 +41,12 @@ def test_return_td_and_bell_are_credited_to_defender_only_once():
 
 
 def test_combined_defensive_return_and_recovery_bell():
-    plays = game_plays(("blocked_kick", "drop_kick", "home", "away", 9.5))
-    ledger = scoring_ledger(plays, {"home": 0, "away": 9.5})
-    assert ledger["away"]["counts"]["return_td"] == 1
+    # A blocked kick returned all the way is a discount (6) plus the bell.
+    plays = game_plays(("blocked_kick", "drop_kick", "home", "away", 6.5))
+    ledger = scoring_ledger(plays, {"home": 0, "away": 6.5})
+    assert ledger["away"]["counts"]["discount"] == 1
     assert ledger["away"]["counts"]["bell"] == 1
-    assert ledger["away"]["points"]["return_td"] + ledger["away"]["points"]["bell"] == 9.5
+    assert ledger["away"]["points"]["discount"] + ledger["away"]["points"]["bell"] == 6.5
 
 
 def test_bonus_drive_is_an_annotation_not_a_new_score():
@@ -108,7 +109,7 @@ def test_drive_reconciliation_excludes_bells_safeties_and_return_scores():
     plays = game_plays(
         ("fumble", "run", "home", "home", 0.5),
         ("successful_kick", "drop_kick", "home", "home", 5),
-        ("blocked_kick", "place_kick", "away", "home", 9.5),
+        ("blocked_kick", "place_kick", "away", "home", 6.5),
         ("pindown", "punt", "home", "home", 1),
         ("safety", "run", "away", "home", 2),
         # Overtime marker: no points and no drive.
@@ -123,13 +124,13 @@ def test_drive_reconciliation_excludes_bells_safeties_and_return_scores():
         {"team": "away", "play_log_start": 6, "play_log_end": 7, "delta_cost": 0,
          "quarter": 5, "bonus_drive": True},
     ]
-    methods, teams = reconcile_drive_scoring(plays, drives, {"home": 18, "away": 3})
+    methods, teams = reconcile_drive_scoring(plays, drives, {"home": 15, "away": 3})
     assert [sum(m.values()) for m in methods] == [5, 0, 1, 0, 3]
     home = teams["home"]
     assert home["drive_points"] == 6
-    assert home["non_drive_points"] == 12
+    assert home["non_drive_points"] == 9
     assert home["non_drive_by_method"]["bell"] == 1
-    assert home["non_drive_by_method"]["return_td"] == 9
+    assert home["non_drive_by_method"]["discount"] == 6
     assert home["non_drive_by_method"]["safety"] == 2
     assert all(t["score_consistent"] and t["unreconciled_points"] == 0 for t in teams.values())
     for d, m in zip(drives, methods):

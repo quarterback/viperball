@@ -104,3 +104,8 @@ New: `tests/test_discounts_and_marks.py` (ledger, the mark play and Delta spot, 
 * The player page play list finds plays by the names on the play; the marker is recorded in the mark record, not in the players list, so a mark does not yet show in her own play list.
 * Blocked kick returns, punt returns and missed kick returns still score 9 as touchdowns; the rule covers interceptions only.
 * The smoke test ran without coaching staffs; with real staffs the coordinator's field position bias moves the lean by up to half a point either way.
+
+
+## Follow up: every return touchdown is a discount
+
+The owner ruled that all returned touchdowns are discounts. Punt returns, returned missed snap kicks and blocked kicks returned all the way now score 6 points (`discount_points`) instead of 9, with the play text saying "for a DISCOUNT". The scoring ledger books all of them as discounts (`box_score_ledger`), the team and player discount totals add punt, kick and blocked kick return touchdowns (a new `game_blocked_kick_return_tds` counter credits the blocker), and two ledger tests were updated to the 6 point value. The README scoring table, the kicking, punt return and blocked kick rules and the glossary say so. Checked: the scoring, ledger, play text, reconciliation and credit tests pass (47), and the reconciliation benchmark over 20 games has no failures.

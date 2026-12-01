@@ -67,7 +67,12 @@ def scoring_ledger(plays, final_scores=None, *, events=None):
                     events.append((index, side, method, points))
                 remaining = round((remaining - points) * 2) / 2
 
-            if remaining >= DISCOUNT_POINTS and result == "int_return_td":
+            # Every return touchdown is a discount: interceptions, punts,
+            # missed kicks and blocked kicks returned all the way.
+            if remaining >= DISCOUNT_POINTS and result in (
+                    "int_return_td", "punt_return_td", "kick_return_td",
+                    "missed_dk_return_td") or (
+                    remaining >= DISCOUNT_POINTS and result == "blocked_kick" and side != snap):
                 add("discount", DISCOUNT_POINTS)
             if (remaining >= FREE_KICK_POINTS and result == "interception_mark"
                     and (p.get("interception_mark") or {}).get("made", True)):

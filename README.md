@@ -285,8 +285,8 @@ Viperball awards points for the following:
 
 | Score | Points | How |
 |---|---|---|
-| **Touchdown (TD)** | **9** | Carrying or kicking the ball into the opponent's end zone (an interception returned for a touchdown is a discount instead) |
-| **Discount (DTD)** | **6** | An interception returned for a touchdown (see [Interceptions](#interceptions)) |
+| **Touchdown (TD)** | **9** | Carrying or kicking the ball into the opponent's end zone on offense (any return touchdown is a discount instead) |
+| **Discount (DTD)** | **6** | Any return touchdown: an interception, a punt, a missed kick or a blocked kick returned all the way (see [Interceptions](#interceptions)) |
 | **Snap Kick (DK)** | **5** | Drop-kicking the ball through the uprights during live play |
 | **Interception free kick** | **5** | An unopposed snap kick after an interception mark (see [Interceptions](#interceptions)) |
 | **Field Goal (PK)** | **3** | Place-kicking the ball through the uprights from scrimmage |
@@ -467,7 +467,7 @@ On downs 1 through 5, a missed snap kick that stays in the field of play is trea
 
 A kick hurried by the rush comes off low and short, so a pressured miss is much more likely to be fielded and returned by the defense, from any distance.
 
-However, **long-range misses (beyond approximately 50 yards)** may be fielded and returned by the defense as a live ball. The longer the attempt, the more likely the ball travels deep enough for a defender to field it. A missed 65-yard snap kick is more likely than not to be returned. This creates a natural risk/reward curve: short snap kicks are nearly free, but bombing from long range can give the opponent a return opportunity — or even a return touchdown.
+However, **long-range misses (beyond approximately 50 yards)** may be fielded and returned by the defense as a live ball. The longer the attempt, the more likely the ball travels deep enough for a defender to field it. A missed 65-yard snap kick is more likely than not to be returned. This creates a natural risk/reward curve: short snap kicks are nearly free, but bombing from long range can give the opponent a return opportunity, or even a discount.
 
 On **6th down**, a missed snap kick of any distance is a turnover — the defense takes over at the spot of the kick.
 
@@ -491,7 +491,7 @@ Any kick — snap kick, place kick, or punt — may be blocked by a defender who
 
 - If the defense recovers, they take possession and may return the ball. The recovering team earns a bell (0.5 points).
 - If the kicking team recovers, the ball is dead and the down is consumed.
-- A blocked kick returned for a touchdown scores 9 points plus the bell.
+- A blocked kick returned for a touchdown is a discount: 6 points plus the bell.
 
 Certain flanker specialists — the **Diving Wing** archetype — are trained to time the kicker's release point and dive at the ball, increasing their team's chances of blocking kicks.
 
@@ -663,11 +663,11 @@ Safeties and pindowns use fixed restarts instead of Delta Yards. Bells are live-
 
 ### Punt Returns
 
-A player who catches a punt may return it upfield. Punt returns are among the most exciting plays in Viperball — a fast returner with open space can take a punt the distance for a 9-point touchdown. Muffed punts (drops) are live balls recoverable by either team, with the recovering team earning a bell.
+A player who catches a punt may return it upfield. Punt returns are among the most exciting plays in Viperball — a fast returner with open space can take a punt the distance for a discount (6 points). Muffed punts (drops) are live balls recoverable by either team, with the recovering team earning a bell.
 
 ### Kick Returns
 
-Missed field goals and missed snap kicks that travel into the field of play may be fielded and returned by the defense. These returns follow the same rules as punt returns — the returner may advance the ball, lateral to teammates, or be tackled. Return touchdowns are worth 9 points.
+Missed field goals and missed snap kicks that travel into the field of play may be fielded and returned by the defense. These returns follow the same rules as punt returns — the returner may advance the ball, lateral to teammates, or be tackled. A return touchdown is a discount, worth 6 points.
 
 ---
 
@@ -946,7 +946,7 @@ Teams maintain a **36-player active game-day roster**. All active players are el
 
 **Bonus Possession** — An optional rule, off by default. When on, an extra drive, from the team's own 20-yard line, awarded to a team after it intercepts a kick pass or lateral. See [Interceptions](#interceptions).
 
-**Discount (DTD)** — An interception returned for a touchdown, worth 6 points. See [Interceptions](#interceptions).
+**Discount (DTD)** — Any return touchdown (an interception, punt, missed kick or blocked kick returned all the way), worth 6 points. See [Interceptions](#interceptions).
 
 **Delta Yards** — The restart rule after a score: the receiving team starts at its own 20, minus its lead or plus its deficit in yards. Leading teams start deeper; trailing teams start closer.
 
