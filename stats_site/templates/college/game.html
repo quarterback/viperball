@@ -220,6 +220,7 @@ button.tp-cell:hover { filter: brightness(.95); }
   .tp-drive button { grid-template-columns: 44px 1fr 64px; }
   .gm-tabs [role=tab] { padding: 0 12px; font-size: 15px; }
 }
+.gm-band-rec { display: block; font-size: 14px; font-weight: 600; opacity: .85; margin-top: 2px; letter-spacing: 0; }
 </style>
 {% endblock %}
 
@@ -274,9 +275,9 @@ button.tp-cell:hover { filter: brightness(.95); }
 <section class="gm-band" style="--away:{{ ac }};--home:{{ hc }}" aria-label="Final score">
   <p class="gm-band-meta">{% if oneoff %}One off game{% elif bowl_name %}{{ bowl_name }}{% elif is_playoff %}Playoff{% else %}Week {{ week }}{% endif %}{% if game.is_conference_game %} · Conference game{% endif %}{% if tp.weather %} · {{ tp.weather }}{% endif %}</p>
   <div class="gm-band-row">
-    <div class="gm-band-team{% if done and home_won %} lost{% endif %}"><span class="gm-band-name">{{ game.away_team }}</span><span class="gm-band-score vb-state">{% if done %}{{ sc(game.away_score) }}{% endif %}</span></div>
+    <div class="gm-band-team{% if done and home_won %} lost{% endif %}"><span class="gm-band-name">{{ game.away_team }}{% if records and records.away %}<span class="gm-band-rec vb-num">{{ records.away }}</span>{% endif %}</span><span class="gm-band-score vb-state">{% if done %}{{ sc(game.away_score) }}{% endif %}</span></div>
     <span class="gm-band-ft">{% if done %}FT{% else %}vs{% endif %}</span>
-    <div class="gm-band-team home{% if done and not home_won and game.home_score != game.away_score %} lost{% endif %}"><span class="gm-band-score vb-state">{% if done %}{{ sc(game.home_score) }}{% endif %}</span><span class="gm-band-name">{{ game.home_team }}</span></div>
+    <div class="gm-band-team home{% if done and not home_won and game.home_score != game.away_score %} lost{% endif %}"><span class="gm-band-score vb-state">{% if done %}{{ sc(game.home_score) }}{% endif %}</span><span class="gm-band-name">{{ game.home_team }}{% if records and records.home %}<span class="gm-band-rec vb-num">{{ records.home }}</span>{% endif %}</span></div>
   </div>
 </section>
 <div class="gm-hero">

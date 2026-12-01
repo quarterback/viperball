@@ -1887,6 +1887,36 @@ def _scoreboard_games(season, week):
     return [(g, week, i, names.get(id(g))) for i, g in enumerate(games)], label
 
 
+def _records_through(season, game, week):
+    """Each team's won and lost record after this game, as box scores show
+    it (later games do not count). Returns {"home": "6-3", "away": "4-5"}."""
+    out = {}
+    try:
+        page_wk = _page_week(week)
+        for side in ("home", "away"):
+            team = getattr(game, f"{side}_team")
+            w = l = t = 0
+            for g in _all_college_games(season):
+                if not g.completed or g.home_score is None or g.away_score is None:
+                    continue
+                if team not in (g.home_team, g.away_team):
+                    continue
+                if g.week > week and _page_week(g.week) != page_wk:
+                    continue
+                mine, theirs = ((g.home_score, g.away_score) if g.home_team == team
+                                else (g.away_score, g.home_score))
+                if mine > theirs:
+                    w += 1
+                elif mine < theirs:
+                    l += 1
+                else:
+                    t += 1
+            out[side] = f"{w}-{l}" + (f"-{t}" if t else "")
+    except Exception:
+        return {}
+    return out
+
+
 def _week_report(season, week):
     """Everything the week results page says about one week, from the games
     the engine played. Returns None when the week has no games."""
@@ -3620,6 +3650,7 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
 
     return templates.TemplateResponse("college/game.html", _ctx(
         request, section="college", session_id=session_id,
+        records=_records_through(season, game, week),
         game=game_data, week=week, game_idx=game_idx,
         bowl_name=bowl_name, is_playoff=is_playoff,
         analysis_text=analysis_text, tactics=tactics,
