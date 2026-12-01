@@ -1,6 +1,6 @@
-# Viperball Official Rulebook (v2.2.1)
+# Viperball Official Rulebook (v3.0)
 
-**Current documentation:** November 28, 2026. Version 2.2 defines the defense's formation and the matching window after a Seagull report; version 2.1 changed formations and motion and added the Seagull. See the version history. [College competition rules](COLLEGE_RULES.md) cover league format; [analytics](ANALYTICS.md) covers stat attribution and models. A statistical correction is not a playing-rule change.
+**Current documentation:** Version 3.0 describes thirteen players per side, the Concierge, the flex slot, the Wide Monitor and the Rover. Deep End is the new name for the Keeper return position. See the version history. [College competition rules](COLLEGE_RULES.md) cover league format; [analytics](ANALYTICS.md) covers stat attribution and models. A statistical correction is not a playing-rule change.
 
 This is the full rulebook. The README carries the same rules in shorter form, and the two
 must agree. When the engine and this book disagree, the disagreement is a bug in one of
@@ -43,8 +43,8 @@ position.
 - Two teams of 13 players.
 - No forward pass of any kind.
 - The ball moves by running, lateral passing and kick passing.
-- Points come from six channels: touchdowns, snap kicks, field goals, safeties, pindowns
-  and bells.
+- Points come from touchdowns, Discounts, snap kicks, interception free kicks, field
+  goals, safeties, pindowns and bells.
 - The ball is a CFL spec Canadian football: 12⅞ to 13⅛ inches around the short axis,
   27¾ to 28¼ inches around the long axis, 14 to 15 ounces, inflated to 12.5 to 13.5 psi.
 
@@ -173,7 +173,9 @@ A kick pass is a ball kicked to a teammate downfield. It is Viperball's aerial g
 
 | Score | Points | How |
 |---|---|---|
-| Touchdown | 9 | Carrying the ball into, or catching it in, the opponent's end zone |
+| Offensive touchdown | 9 | Carrying the ball into, or catching it in, the opponent's end zone on offense |
+| Discount (DTD) | 6 | Any return touchdown |
+| Interception free kick | 5 | An unopposed snap kick taken by the defender who marked her interception |
 | Snap kick | 5 | Drop kicking the ball through the uprights during live play |
 | Field goal | 3 | Place kicking the ball through the uprights from scrimmage |
 | Safety | 2 | The ball carrier downed in her own end zone, or an offensive foul there |
@@ -193,7 +195,7 @@ football.
 ### Bell
 
 A team scores half a point the moment it recovers a loose ball, and play continues. A
-defense that recovers a blocked kick and returns it for a touchdown scores 9.5.
+defense that recovers a blocked kick and returns it for a Discount scores 6.5.
 
 ---
 
@@ -311,13 +313,16 @@ it, at the spot it went out.
 ### Interceptions
 
 A kick pass or lateral caught by a defender changes possession at once, and she may return
-it. A return touchdown scores 9.
+it. A return touchdown is a Discount worth 6 points. The defender may instead mark the
+catch and take an unopposed snap kick from that spot, worth 5 points. Whether the kick is
+made or missed, her team keeps possession at its Delta spot, calculated after the kick.
+A mark never earns a bonus possession.
 
 ### Bonus possession
 
-An interception earns the intercepting team a bonus possession. After it finishes the
-drive that follows its interception, it gets the ball again from its own 20 before the
-opponent's next possession.
+Bonus possessions are off by default. With the rule enabled, a qualifying interception
+earns the intercepting team a bonus possession. After the drive that follows its
+interception, it gets the ball again from its own 20 before the opponent's next possession.
 
 - Any fumble or interception while a bonus is pending cancels it.
 - An interception during a bonus drive does not earn another one.
@@ -341,7 +346,7 @@ See [Downs and Possession](#4-downs-and-possession).
 
 ## 11. Players and Positions
 
-Each side fields 13 players on ordinary snaps. A standard roster has 46 players.
+Teams play with 13 players per side at every level. A standard roster has 46 players.
 Players can cover other assignments according to their skills. A roster may list both an
 Upback and a Split End, but the offense uses only one in the extra slot per snap.
 
@@ -349,12 +354,26 @@ Upback and a Split End, but the offense uses only one in the extra slot per snap
 
 | Position | Count | Role |
 |---|---|---|
-| Concierge | 1 | Starts with the ball, delivers the snap and blocks inside. Ineligible to receive kick passes while assigned here |
-| Upback or Split End | 1 | An eligible backfield runner and blocker or an eligible wide receiver |
+| Concierge (CC) | 1 | The center. Starts every ordinary offensive snap in possession of the ball and delivers it to the Zeroback or another legal direct-snap recipient. Interior blocking, pass protection, kicking protection. Ineligible to receive kick passes |
 | Offensive Line | 5 | Blocks and protects the kicker; may receive laterals and advance |
-| Zeroback | 1 | Takes the snap; primary runner, kicker and lateral chain starter |
+| Zeroback | 1 | Primary runner, kicker and lateral chain starter |
 | Viper | 1 | Free alignment mismatch player |
 | Flankers | 4 | A Halfback, a Wingback, a Slotback and the best remaining flanker |
+| Flex | 1 | An Upback or a Split End |
+
+The flex slot is filled by one of two positions, and the offense may swap between them at
+any dead ball, as an ordinary substitution:
+
+- **Upback (UB):** the power back. Lead blocker and additional Zeroback protection, a
+  designed ball carrier in short yardage, eligible for kick passes and laterals, and an
+  outlet when the primary play breaks down. She may take a direct snap.
+- **Split End (SE):** the perimeter receiving specialist. Aligns wide near the line,
+  stretches the defense horizontally and vertically, and specializes in separation,
+  contested catches and downfield kick-pass reception. Eligible to carry and to join
+  lateral chains.
+
+The Halfback and the Upback are distinct and may be on the field together: the Halfback is
+the speed back, the Upback is the power back.
 
 ### Defense
 
@@ -364,30 +383,32 @@ by the defense. The table shows the base group.
 | Position | Base count | Role |
 |---|---|---|
 | Defensive Line | 5 | Rushes the kicker and stops the run |
-| Keeper | 2 | Cover deep space, field missed kicks and return them |
-| Wide Monitor | 1 | Starts at least 15 yards deep, or at the goal line when the line is closer. May move toward the ball after the snap |
-| Rover | 1 | No fixed depth. Covers supporting runners and intermediate routes, contains runs or joins the rush |
+| Rover (RV) | 1 | Mobile intermediate defender: lateral containment, short and intermediate coverage, tracking supporting runners, stopping breakaways. No mandatory starting depth; may spy, rush, defend the run or cover |
+| Wide Monitor (WM) | 1 | Dedicated deep defender, combining cornerback and safety duties: deep kick-pass coverage, interceptions, help coverage and preventing explosive plays. See the minimum depth rule in section 12 |
+| Deep End (DE) | 2 | Covers deep space and can field or return missed kicks. Formerly the Keeper |
 | Defensive backs | 4 | The four best tacklers of the midfield line on the field |
 
 ### Defensive personnel
 
-The counts below cover the 11 slots around the Wide Monitor and Rover. The defensive
-coordinator can change those counts between plays. Substitution rules apply as usual
-(section 13). A team still changing on the fly after a live turnover plays its base group
-until the next dead ball.
+The table above is the base group. Beyond the mandatory Wide Monitor and Rover, a defense
+may field any mix, so between plays the defensive coordinator can change how many linemen,
+defensive backs and Deep Ends are on the field. Substitution rules apply as usual (section
+13); a team still changing on the fly after a live turnover plays its base group until the
+next dead ball.
 
-| Group | Line | Backs | Keepers | Used for |
-|---|---|---|---|---|
-| Base | 5 | 4 | 2 | Every down |
-| Nickel | 4 | 5 | 2 | Early downs against lateral and kick pass offenses |
-| Dime | 3 | 6 | 2 | 5th and long, Lateral Spread and Chain Gang |
-| Goal line | 6 | 3 | 2 | Short 5th and 6th downs, the defense's own goal line, a kick rush on 5th down |
-| 3 4 | 3 | 6 | 2 | The dime's numbers, with two backs on the edges who rush or drop at the snap |
-| Single high | 5 | 5 | 1 | Offenses that do not kick deep |
-| Prevent | 4 | 4 | 3 | A late lead |
+| Group | Line | Backs | Deep Ends | Rover | Monitor | Used for |
+|---|---|---|---|---|---|---|
+| Base | 5 | 4 | 2 | 1 | 1 | Every down |
+| Nickel | 4 | 5 | 2 | 1 | 1 | Early downs against lateral and kick pass offenses |
+| Dime | 3 | 6 | 2 | 1 | 1 | 5th and long, Lateral Spread and Chain Gang |
+| Goal line | 6 | 3 | 2 | 1 | 1 | Short 5th and 6th downs, the defense's own goal line, a kick rush on 5th down |
+| 3 4 | 3 | 6 | 2 | 1 | 1 | The dime's numbers, with two backs on the edges who rush or drop at the snap |
+| Single high | 5 | 5 | 1 | 1 | 1 | Offenses that do not kick deep |
+| Prevent | 4 | 4 | 3 | 1 | 1 | A late lead |
 
 The sixth back in the dime and the 3 4 is a listed Seagull when the team has one, otherwise
-the best fit from the bench.
+the best fit from the bench. Saved rosters and game records can identify a Deep End as
+Keeper (KP).
 
 ### Two way play
 
@@ -403,8 +424,9 @@ listing holds for that game only.
 
 - A college team may list up to two Seagulls per game. Listing is optional; a team may
   list none.
-- Each Seagull is listed with two or three groups: Zeroback, Viper, flanker, offensive
-  line, defensive line, Keeper or defensive back.
+- A listed Seagull can take the Viper jersey, fill an offensive line slot, or play on the
+  defensive line, at Deep End or at defensive back. The offense still needs a Concierge
+  and the defense still needs a Wide Monitor and Rover.
 - She plays at her full rating in her listed groups and at the cover rate, 90% of her
   rating, in any other group.
 - She belongs to no midfield line. She enters and leaves the field as an individual
@@ -429,8 +451,8 @@ its level. Any players may fill the line.
 | Professional and international | 5 |
 
 Players on the line must be set for one full second before the snap and must not move at
-the snap. The Seagull on the line is the one exception. Fewer than the minimum on the line
-is Illegal Formation (5 yards).
+the snap. The Seagull on the line is the one exception. The Concierge counts toward the
+minimum on the line. Fewer than the minimum on the line is Illegal Formation (5 yards).
 
 ### The Seagull on the line
 
@@ -480,8 +502,11 @@ more than one does.
 
 ### The defense
 
-- The defense lines up on its side of the neutral zone. The Wide Monitor must reach her
-  required depth by the snap. There is no minimum on the line or required Keeper.
+- The defense may line up anywhere on its side of the neutral zone. It has no minimum on the
+  line and no required Deep End. The Wide Monitor's alignment is the one required depth.
+- The defense fields exactly one Wide Monitor. She must be at least 15 yards behind the
+  line of scrimmage at the snap. When the goal line is closer, she starts at the goal line.
+  She can move across the field before the snap and close on the ball after it.
 - Defenders may move freely before the snap, including onto and off the line and across the
   field.
 - The defense declares nothing. It does not report players, groups or roles. A defensive
@@ -491,12 +516,10 @@ more than one does.
 - The defense may not keep the ball from being made ready for play: touching, moving or
   kicking the ball after the whistle, or staying on the pile to hold up the spot. That is
   Delay of Game (Defense) (5 yards). A defense that is not set when the offense snaps commits
-  no foul; it plays the snap as it stands, and a twelfth defender still on the field is Too
-  Many Men on Field.
-- Keepers are not required, and the choice has a cost. A missed snap kick that carries deep,
-  or one hurried by the rush, can be fielded and returned by the defense, usually by a
-  Keeper. A front with no Keeper puts more players on the kick and gives up that return; a
-  front with three Keepers is the prevent.
+  no foul; it plays the snap as it stands, and a fourteenth defender still on the field is
+  Too Many Men on Field.
+- Deep Ends are optional. They are among the defenders who can field and return a missed
+  snap kick. The prevent group fields three Deep Ends.
 - A defender in the neutral zone at the snap is Offsides (5 yards). A defender who crosses
   the neutral zone and contacts an offensive player before the snap is Encroachment (5
   yards).
@@ -524,9 +547,12 @@ Illegal Contact Against Snapper (15 yards, automatic first down).
 
 ### The snap
 
-- Any legally positioned player may take the snap; it is usually the Zeroback.
-- Once the ball is snapped, every positional restriction is lifted. Any player may carry,
-  kick, lateral or receive the ball.
+- The Concierge starts every ordinary offensive snap in possession of the ball and
+  delivers it to the Zeroback or another legal direct-snap recipient. Any legally
+  positioned player may receive the snap. It is usually the Zeroback, and the Upback may
+  take a direct snap.
+- After the snap, a player may carry, kick or take part in a legal lateral. A player
+  occupying the Concierge position is ineligible to receive a kick pass.
 
 ---
 
@@ -541,11 +567,14 @@ her replacement enters, or it is Illegal Substitution (5 yards).
   substitute; the rules do not require them.
 - **Defensive specialist.** The best tackler on the other lines may come on for one of the
   defensive backs while she is fresh.
-- **Anchors.** The Zeroback and the two Keepers stay on almost all game.
-- **Offensive line.** A set five that rarely changes.
+- **Anchors.** The Zeroback and Concierge anchor the offense. The Wide Monitor anchors
+  the deep defense.
+- **The flex slot.** The Upback and Split End swap at any dead ball as an ordinary
+  substitution, and coaches treat the slot as a second play call: power or width.
+- **Offensive line.** The Concierge and a set five that rarely change.
 - **Defensive line.** Rotates heavily, one player at a time.
 - **Cover.** A spare offensive lineman can cover the defensive line and a bench midfielder
-  can cover Keeper, at 90% of her rating.
+  can cover Deep End, at 90% of her rating.
 - **Changing on the fly.** A team that loses the ball during live play may change while the
   ball is live. If it is caught changing, the other side gets a fast break on the next play.
 
@@ -859,13 +888,21 @@ Games are played outdoors in six weather categories:
 
 ## 19. Glossary
 
-**Base defense:** five linemen, four defensive backs and two Keepers. Teams may field any
-other mix.
+**Base defense:** five linemen, one Rover, one Wide Monitor, four defensive backs and two
+Deep Ends. Beyond the mandatory Rover and Wide Monitor, teams may field any other mix.
 
 **Bell:** half point score for recovering a loose ball. Play continues.
 
-**Bonus possession:** an extra drive from the team's own 20 after it intercepts a kick
-pass or lateral.
+**Bonus possession:** an extra drive from the team's own 20 after a qualifying
+interception, when the optional rule is enabled.
+
+**Concierge (CC):** the center. Starts every ordinary offensive snap with the ball,
+delivers it to the Zeroback or another legal recipient, and protects the interior.
+Ineligible to receive kick passes.
+
+**Deep End (DE):** a deep defender and return option, formerly the Keeper.
+
+**Discount (DTD):** a return touchdown worth 6 points.
 
 **Delta Yards:** the restart rule after a score. The receiving team starts at its own 20,
 minus its lead or plus its deficit in yards.
@@ -874,12 +911,15 @@ minus its lead or plus its deficit in yards.
 
 **Flanker:** a Halfback, Wingback or Slotback, the skill players of the midfield line.
 
+**Flex slot:** the thirteenth offensive player, an Upback or a Split End, swappable at any
+dead ball.
+
+**Halfback:** the speed back of the midfield line. Distinct from the Upback.
+
 **Kick pass (KP):** a ball kicked to a teammate downfield.
 
 **Kick formation:** an offensive formation with no player in position for a hand snap and
 either a holder at least 7 yards behind the snapper or a punter at least 10 yards behind her.
-
-**Keeper:** one of the two deepest defenders. Fields missed kicks and returns them.
 
 **Lateral:** a backward or sideways pass, legal at any time in live play.
 
@@ -897,23 +937,51 @@ before the snap.
 
 **Place kick (PK):** see field goal.
 
-**Snap kick:** a 5 point drop kick through the uprights during live play.
+**Rover (RV):** the mobile intermediate defender between the front and the deep coverage:
+containment, short and intermediate coverage, spying or rushing. Mandatory, with no set
+starting depth.
 
 **Seagull (SG):** a college player listed for a game as able to play two or three position groups. She
 belongs to no midfield line, and she is the one line player allowed to move before the snap.
 
 **Seagull jersey:** the contrasting jersey a Seagull wears, distinct from the Viper jersey.
 
+**Snap kick:** a 5 point drop kick through the uprights during live play.
+
+**Split End (SE):** the perimeter receiving specialist, one of the two flex slot options.
+
+**Upback (UB):** the power back, one of the two flex slot options. Lead blocker, short
+yardage carrier and outlet; may take a direct snap.
+
 **Viper:** the free alignment skill player unique to Viperball.
 
 **Viper jersey:** the contrasting jersey that marks the one Viper on each snap.
 
-**Zeroback (ZB):** the player who takes the snap; primary runner, kicker and lateral chain
-starter.
+**Wide Monitor (WM):** the mandatory deep defender. Aligns at least 15 yards behind the
+line of scrimmage, or at her goal line when it is closer, and covers deep kick passes.
+
+**Zeroback (ZB):** the player who usually receives the snap; primary runner, kicker and
+lateral chain starter.
 
 ---
 
 ## 20. Version History
+
+### v3.0
+
+- The sport expands to thirteen players a side at every level, high school through
+  professional.
+- Offense adds the Concierge (CC), a mandatory center who starts every ordinary snap with
+  the ball and delivers it, protects the interior and is ineligible to receive kick
+  passes. She counts toward the minimum on the line.
+- Offense adds the flex slot: an Upback or a Split End, swappable at any dead ball. The
+  Halfback is the speed back and the Upback the power back; the Upback may take a direct
+  snap.
+- Defense adds the Wide Monitor (WM), mandatory, aligned at least 15 yards deep, and the
+  Rover (RV), a mandatory mobile intermediate defender.
+- Deep End (DE) is the new rulebook name for the Keeper return position.
+- The scoring table records Discounts and interception free kicks. Bonus possessions
+  remain optional and off by default.
 
 ### v2.2.2, November 28, 2026
 

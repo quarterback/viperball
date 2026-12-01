@@ -23,6 +23,14 @@ Every ordinary offensive snap has 13 players: the existing eleven, a mandatory C
 
 CC and WM are mandatory, as is RV. UB and SE compete for the additional offensive slot; do not field both in that slot. Preserve two-way and Seagull systems. CC backward-lateral eligibility and special-teams-specific alignment details should be made explicit in implementation; the proposed default is to permit legal backward laterals.
 
+## Return unit proposal from the v3.0 patch
+
+The Wide Monitor would field most deep missed kicks. Deep Ends would escort and block for her and take the safe catch under pressure. A front without a Deep End would keep the extra pressure player and leave the returner without that escort.
+
+The patch also proposes Seagull listings at Upback, Split End and Rover, with Concierge and Wide Monitor excluded. It calls for a 36 player game day roster. The current expansion uses a standard roster of 46 and has no separate game day roster limit.
+
+The return assignments, listing changes and game day roster selection need engine work before they can appear as active rules. The engine and active rulebook still place the Wide Monitor at the goal line when the line of scrimmage is within 15 yards. The field proposal below gives her room to use the end zone when that rule is implemented.
+
 ## Field
 
 The field's dimensions were never spelled out beyond the American college field the game started on. With 26 players on the field they are now.
