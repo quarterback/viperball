@@ -640,6 +640,71 @@ def _ctx(request, **kwargs):
     return kwargs
 
 
+# ── Shared pagination (templates/_pager.html renders it) ──
+# Sort the whole list first, then cut one page out of it, so page 2 is
+# always the next rows of the full sorted list. Every other query parameter
+# (filters, sort, view, year) is kept in the Previous and Next links.
+
+LIST_PAGE = 50
+
+
+def _qs(request, **changes) -> str:
+    """The current query string with some parameters changed. A value of
+    None or "" removes that parameter. Returns "?a=1&b=2" or "?"."""
+    from urllib.parse import urlencode
+    params = [(k, v) for k, v in request.query_params.multi_items() if k not in changes]
+    for k, v in changes.items():
+        if v is not None and v != "":
+            params.append((k, v))
+    return "?" + urlencode(params)
+
+
+templates.env.globals["qs"] = _qs
+
+
+def _paginate(rows, request, per_page: int = LIST_PAGE, param: str = "page", anchor: str = ""):
+    """Cut one page out of an already sorted list.
+
+    Reads the page number from the query parameter `param` (bad or out of
+    range values fall back to the nearest real page). Returns the rows on
+    this page and a dict for the pager macro: page, pages, total, first,
+    last, offset (add to loop.index for a rank), prev_url and next_url."""
+    rows = list(rows)
+    total = len(rows)
+    pages = max(1, -(-total // per_page))
+    try:
+        page = int(request.query_params.get(param, "1") or 1)
+    except (TypeError, ValueError):
+        page = 1
+    page = min(max(page, 1), pages)
+    start = (page - 1) * per_page
+    chunk = rows[start:start + per_page]
+
+    def url(n):
+        return _qs(request, **{param: n if n > 1 else None}) + anchor
+
+    return chunk, {
+        "page": page, "pages": pages, "total": total, "per_page": per_page,
+        "offset": start, "first": start + 1 if chunk else 0, "last": start + len(chunk),
+        "prev_url": url(page - 1) if page > 1 else "",
+        "next_url": url(page + 1) if page < pages else "",
+        "param": param,
+    }
+
+
+def _sort_rows(rows, key, desc: bool = True):
+    """Sort dict rows by key at full precision. Missing or text values sort
+    after numbers, so blanks never jump to the top."""
+    def k(r):
+        v = r.get(key) if isinstance(r, dict) else getattr(r, key, None)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return (0, -v if desc else v, "")
+        if v is None or v == "":
+            return (2, 0, "")
+        return (1, 0, str(v).lower())
+    return sorted(rows, key=k)
+
+
 def _cached_season_awards(season):
     """Return cached compute_season_awards result, computing once per season state."""
     cached = _cache_get(season, "awards")
@@ -4765,8 +4830,22 @@ def college_referee_profile(request: Request, session_id: str, referee_name: str
     ))
 
 
+_PLAYER_CATS = {
+    "offense": ("yards", ["yards", "tds", "touches", "rush_carries", "rushing_tds", "ypc", "fumbles"]),
+    "lateral": ("laterals", ["laterals", "lateral_rec", "lateral_tds"]),
+    "kickpass": ("kick_pass_yards", ["kick_pass_yards", "kp_tds", "kp_pct", "kp_ints", "kp_rec"]),
+    "kicking": ("kick_pct", ["kick_pct"]),
+    "defense": ("tackles", ["tackles", "tfl", "sacks", "hurries", "def_ints", "disruption", "pressures", "run_stuffs"]),
+    "special": ("kr_yds", ["kr_yds", "pr_yds", "st_tackles"]),
+    "keeper": ("bells", ["bells", "deflections"]),
+    "line": ("blocks", ["blocks", "pancakes"]),
+    "impact": ("wpa", ["wpa", "war", "zbr", "vpr"]),
+}
+
+
 @router.get("/college/{session_id}/players", response_class=HTMLResponse)
-def college_players(request: Request, session_id: str, sort: str = "yards", conference: str = ""):
+def college_players(request: Request, session_id: str, sort: str = "yards", conference: str = "",
+                    cat: str = "", dir: str = "desc", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
@@ -4809,15 +4888,34 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         # Analytics
         "war": "war", "zbr": "zbr", "vpr": "vpr",
     }
-    sort_key = valid_sorts.get(sort, "yards")
-    players.sort(key=lambda x: x.get(sort_key, 0), reverse=True)
+    # The category picks the table; a sort from another category (or none)
+    # falls back to that category's first stat.
+    sort_cat = {k: c for c, (_d, ks) in _PLAYER_CATS.items() for k in ks}
+    if cat not in _PLAYER_CATS:
+        cat = sort_cat.get(sort, "offense")
+    if not sort or (sort in sort_cat and sort_cat[sort] != cat):
+        sort = _PLAYER_CATS[cat][0]
+    # Any column in the table can sort the whole list from its header.
+    sample = all_players[0] if all_players else {}
+    if sort in valid_sorts:
+        sort_key = valid_sorts[sort]
+    elif sort in sample and sort not in ("face_src",):
+        sort_key = sort
+    else:
+        sort, sort_key = _PLAYER_CATS[cat][0], valid_sorts[_PLAYER_CATS[cat][0]]
+    dir = "asc" if dir == "asc" else "desc"
+    if q.strip():
+        t = q.strip().lower()
+        players = [p for p in players if t in str(p.get("name", "")).lower() or t in str(p.get("team", "")).lower()]
+    players = _sort_rows(players, sort_key, desc=(dir == "desc"))
+    page_rows, pager = _paginate(players, request)
 
     conferences = sorted(season.conferences.keys())
 
     return templates.TemplateResponse("college/players.html", _ctx(
         request, section="college", session_id=session_id,
-        players=players, sort=sort, conference=conference,
-        conferences=conferences,
+        players=page_rows, pager=pager, sort=sort, dir=dir, cat=cat, q=q.strip(),
+        conference=conference, conferences=conferences,
         season_name=getattr(season, "name", "Season"),
     ))
 

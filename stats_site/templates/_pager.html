@@ -1,0 +1,65 @@
+{# Shared list paging, server sort headers and the conference filter.
+   Import with context so the macros can read the address:
+   {% import "_pager.html" as pg with context %}
+   The router cuts the page with _paginate(rows, request) and passes the
+   page info as `pager`. Styles (.vb-pager, .vb-th-link) live in base.html. #}
+
+{# Previous and Next with "Players 1 to 50 of 1,240, page 1 of 25".
+   Every other query parameter stays in the links. Shows nothing for a
+   list that fits on one page. #}
+{% macro pager(p, noun='', label='Pages') %}
+{% if p and p.pages > 1 %}
+<nav class="vb-pager" aria-label="{{ label }}">
+  {% if p.prev_url %}<a class="vb-btn vb-btn-sm" href="{{ p.prev_url }}" rel="prev">Previous<span class="sr-only"> page</span></a>{% else %}<span class="vb-pager-gap" aria-hidden="true"></span>{% endif %}
+  <span class="vb-meta">{% if noun %}{{ noun }} {% endif %}{{ '{:,}'.format(p.first) }} to {{ '{:,}'.format(p.last) }} of {{ '{:,}'.format(p.total) }}, page {{ p.page }} of {{ p.pages }}</span>
+  {% if p.next_url %}<a class="vb-btn vb-btn-sm" href="{{ p.next_url }}" rel="next">Next<span class="sr-only"> page</span></a>{% else %}<span class="vb-pager-gap" aria-hidden="true"></span>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
+{# A header cell that sorts the whole list on the server. key is the sort
+   value the route accepts; sort and dir are the current ones. The first
+   click sorts high to low (first='desc') or A to Z (first='asc'). Works
+   without scripts: it is a plain link. #}
+{% macro th(label, key, sort, dir='desc', num=True, first='desc', title='', cls='') %}
+{% set on = sort == key %}
+{% set next_dir = ('asc' if dir == 'desc' else 'desc') if on else first %}
+<th class="{% if num %}num {% endif %}{{ cls }}"{% if on %} aria-sort="{{ 'descending' if dir == 'desc' else 'ascending' }}"{% endif %}><a class="vb-th-link" href="{{ qs(request, sort=key, dir=next_dir, page=None) }}"{% if title %} title="{{ title }}"{% endif %}>{{ label }}{% if on %}<span aria-hidden="true"> {{ '↓' if dir == 'desc' else '↑' }}</span>{% endif %}</a></th>
+{% endmacro %}
+
+{# A select that reloads the list. Keeps every other query parameter,
+   goes back to page 1, and has an Apply button for when scripts are off.
+   options: list of values, or (value, label) pairs. groups: optional list
+   of (group label, options) for optgroups (used for independents). #}
+{% macro select_form(name, label, options, current, all_label='All', groups=None, action='') %}
+<form method="get" class="vb-filter-form"{% if action %} action="{{ action }}"{% endif %}>
+  {% for k, v in request.query_params.multi_items() %}{% if k != name and k != 'page' and v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  <label class="vb-field"><span>{{ label }}</span>
+    <select name="{{ name }}" onchange="this.form.submit()">
+      <option value="">{{ all_label }}</option>
+      {% for o in options %}{% set v = o[0] if o is not string else o %}{% set t = o[1] if o is not string else o %}<option value="{{ v }}"{% if current == v %} selected{% endif %}>{{ t }}</option>{% endfor %}
+      {% for glabel, gopts in (groups or []) %}{% if gopts %}<optgroup label="{{ glabel }}">{% for o in gopts %}{% set v = o[0] if o is not string else o %}{% set t = o[1] if o is not string else o %}<option value="{{ v }}"{% if current == v %} selected{% endif %}>{{ t }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}
+    </select>
+  </label>
+  <noscript><button class="vb-btn vb-btn-sm" type="submit">Apply</button></noscript>
+</form>
+{% endmacro %}
+
+{# The conference select: All conferences, each conference, and
+   independents as their own choice when the league has any. #}
+{% macro conf_form(conferences, current, name='conference', independents=False, action='') %}
+{{ select_form(name, 'Conference', conferences, current, 'All conferences',
+               groups=([('Other', [('Independent', 'Independents')])] if independents else None), action=action) }}
+{% endmacro %}
+
+{# A search box that searches the whole list on the server (Enter or the
+   Search button), keeping the other filters. #}
+{% macro search_form(current, label='Find', placeholder='', name='q') %}
+<form method="get" class="vb-filter-form vb-search-form" role="search">
+  {% for k, v in request.query_params.multi_items() %}{% if k != name and k != 'page' and v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  <label class="vb-field sk-q"><span>{{ label }}</span>
+    <input type="search" name="{{ name }}" value="{{ current }}" placeholder="{{ placeholder }}" autocomplete="off">
+  </label>
+  <button class="vb-btn vb-btn-sm" type="submit">Search</button>
+</form>
+{% endmacro %}
