@@ -1670,3 +1670,22 @@ Added 1 December. Full rule, settings and measurements: [aar_2026-12-01_discount
 
 **Open.** The mark share depends on the lean; free kicks are mostly taken by weak kickers; player generation does not yet value kicking for defenders; a mark does not show in the marker's own play list.
 
+
+
+## Defensive kicking and the refined mark decision
+
+Added 1 December. Full mechanic, settings and measurements: the last section of [aar_2026-12-01_discounts_and_free_kicks.md](aar_2026-12-01_discounts_and_free_kicks.md). Code: `engine/kicking_specialists.py`; `assign_archetype` and `_interception_mark_choice` in `engine/game_engine.py`; `reach` in `engine/dev_stock.py`; `auto_recruit_team` in `engine/recruiting.py`; `portal_preference` in `engine/program_policy.py`; `roll_stats` in `engine/talent.py`; `generate_player_attributes` in `scripts/generate_rosters.py`.
+
+**What it solves.** Free kicks after a mark went in about one time in four because the players who intercept kick modestly, and the mark decision leaned on a flat 3 point preference.
+
+**How it works, in order.** (1) One table gives kicking's importance from 0 to 1 by position and archetype (Zeroback 1, Keeper 0.6, ball playing Keeper 1, a Viper or flanker who plays defensive back 0.35, other Vipers and flankers by archetype, linemen 0.05). (2) A new player is a kicking specialist with chance 0.4 times importance (not Zerobacks) and gains about 10 on kicking and accuracy and 7 on power. (3) A Keeper whose kicking and accuracy average at least 45 and at least her tackling, with awareness and hands averaging at least 35, is a ball playing Keeper. (4) Keepers weigh kicking more in the overall. (5) The special teams coordinator reaches Keepers, and defensive backs who kick 40 or more, with a full coordinator's voice. (6) CPU recruiting and the portal add up to 10 percent for kicking above a player's other ratings, times importance. (7) The mark decision adds the chance of being tackled at once, her kicking, the Delta restart from the score, fatigue, a clock scale on drive values late in a half, and the coordinator's field position bias and return aggression to the drive value comparison; the flat lean is 1.5.
+
+**Deterministic.** The specialty draw is seeded from the player's own rolled ratings (stable hash), so it moves no other roll; the mark decision uses the game's random stream as before.
+
+**Constants.** Specialty rate 0.4; boosts 10, 10, 7 (sd 3); ball playing cutoffs old scale 77.5 and 70; Keeper overall weights kicking 0.8, accuracy 0.6, power 0.5; coordinator reach 1.0 to Keepers and kicking backs (eye 40), 0.6 otherwise; recruiting fit 0.10. Mark: flat 1.5; coordinator 2.0 per unit of field position bias, less 1.5 per unit of return aggression; risk 2.0; tackle weight 1.5 (base 0.30, 0.02 per point of chaser speed edge, less 0.01 per point of agility over 35, 4 yard contact read); kicking 3.0 times (make chance less 0.22); Delta 1.5 times the drive value difference from the 20; fatigue 2.0; clock from 240 seconds left in a half, floor 0.3.
+
+**Measured (fresh league seed 2026; 30 games, no staffs).** Keeper kicking 36.4 to 39.5, Vipers and flankers 35.0 to 36.1, linemen 32.0 to 32.3, Zerobacks unchanged; ball playing Keepers 16 percent of Keepers. Marks per game 0.73 to 0.77; mean make chance when marking 0.22 to 0.21; trailing teams mark 24 percent of their interceptions, leading teams 12 (before 14 and 20). A 100 game check: free kicks made 23 percent.
+
+**Reusing it.** Any game where a defender can take a shot: one importance table drives generation, teaching and recruiting together, so the specialists appear without raising the whole league.
+
+**Open.** Long dynasty drift of defensive kicking (and so of the make rate) is not measured; pro, WVL and international generators have no specialty roll.
