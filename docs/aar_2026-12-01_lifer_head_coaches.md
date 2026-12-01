@@ -69,3 +69,14 @@ A fresh league of 204 programs after the change:
 | Strength and conditioning | ₳248,396 | ₳383,571 | ₳559,524 |
 
 The middle NIL budget is ₳816,000. The 81 coach, staff and pay tests pass. Contracts already signed in an existing save keep their old amounts until they are renewed or replaced. Head coach pay does not depend on the size of the program beyond the cap on position coaches, so the best paid head coach is under ₳4,000,000.
+
+## Also in this run: the transfer portal tracker
+
+The owner shared 247Sports' transfer portal page and transferportl.com as references. The new page, `/stats/nil/{session}/portal`, follows 247's layout:
+
+* Filters across the top for year, school, status and position (the status choices are Committed, Drafted, Returned and In portal), and Latest, Top and Position views.
+* Each player on one row: her face with her position badge under it, her name linking to her player page, star rating, overall, class, her draft pick if she was drafted, why she left, and her old school's crest, an arrow and her new school's crest (or a mark for returned or undecided). Crests are the school's colors and abbreviation; tapping one filters the page to that school.
+* Latest groups players by how the move happened, in the order the offseason runs: still in the portal, committed, the portal draft in pick order, returned. Top lists the best 100 by overall. Position groups them by position.
+* Stars rate each player against the rest of that portal, the way recruiting sites rate transfers: five stars for the top 2 percent, four for the next 10, three for the next 40, two for the rest.
+
+The NIL page links to it from its "Why players left" section.

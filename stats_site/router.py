@@ -9721,6 +9721,107 @@ def nil_payroll(request: Request, session_id: str, team_name: str, year: str = "
     ))
 
 
+def _team_chip(team, season=None):
+    if not team:
+        return None
+    t = (season.teams.get(team) if season is not None and hasattr(season, "teams") else None)
+    abbr = (getattr(t, "abbreviation", "") or "") if t is not None else ""
+    if not abbr:
+        abbr = "".join(w[0] for w in team.split() if w[:1].isalpha())[:4].upper() or team[:3].upper()
+    cols = _team_colors(team) or ["#3a3f48"]
+    return {"name": team, "abbr": abbr, "c1": cols[0], "c2": cols[1] if len(cols) > 1 else "#e9ebef"}
+
+
+def _portal_stars(rows):
+    """Transfer stars from where she ranks in this portal by overall, the way
+    recruiting sites rate transfers: five stars for the top 2 percent, four
+    for the next 10, three for the next 40, two for the rest."""
+    order = sorted(range(len(rows)), key=lambda i: -rows[i]["ovr"])
+    n = max(1, len(rows))
+    for rank, i in enumerate(order):
+        share = rank / n
+        rows[i]["stars"] = 5 if share < 0.02 else 4 if share < 0.12 else 3 if share < 0.52 else 2
+
+
+@router.get("/nil/{session_id}/portal", response_class=HTMLResponse)
+def nil_portal(request: Request, session_id: str, year: str = "", view: str = "latest",
+               school: str = "", status: str = "", position: str = ""):
+    """The transfer portal tracker: every player who entered, where from and
+    where to, with filters and Latest, Top and Position views."""
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    season = sess.get("season")
+    st = ne.state(dyn)
+    log = st.get("portal_log") or {}
+    years = sorted((int(k) for k in log), reverse=True)
+    portal = (sess.get("offseason") or {}).get("portal")
+    open_rows = []
+    if portal is not None and not getattr(portal, "resolved", False):
+        open_rows = [{"player": e.player_name, "pid": getattr(e.player_card, "player_id", ""),
+                      "pos": e.position, "ovr": e.overall, "year": getattr(e.player_card, "year", ""),
+                      "from": e.origin_team, "to": None, "why": e.reason_text, "open": True}
+                     for e in portal.entries]
+        if portal.year not in years:
+            years.insert(0, portal.year)
+    try:
+        y = int(year) if year else (years[0] if years else None)
+    except ValueError:
+        y = years[0] if years else None
+    if open_rows and portal is not None and y == portal.year:
+        rows = [dict(r) for r in open_rows]
+    else:
+        rows = [dict(r) for r in (log.get(str(y)) or [])] if y else []
+    _portal_stars(rows)
+    for r in rows:
+        r["cls"] = _YR.get(r.get("year"), r.get("year", ""))
+        r["status"] = ("In portal" if r.get("open") else "Drafted" if r.get("draft")
+                       else "Committed" if r.get("to") else "Returned")
+        r["src"] = r["from"]
+        r["dst"] = r.get("to")
+        r["from_chip"] = _team_chip(r["from"], season)
+        r["to_chip"] = _team_chip(r.get("to"), season)
+        try:
+            r["face"] = _face_url_for(r.get("pid"), r.get("to") or r["from"]) if r.get("pid") else None
+        except Exception:
+            r["face"] = None
+    schools = sorted({r["from"] for r in rows} | {r["to"] for r in rows if r.get("to")})
+    positions = sorted({r["pos"] for r in rows})
+    if school:
+        rows = [r for r in rows if r["from"] == school or r.get("to") == school]
+    if status:
+        rows = [r for r in rows if r["status"] == status]
+    if position:
+        rows = [r for r in rows if r["pos"] == position]
+    view = view if view in ("latest", "top", "position") else "latest"
+    groups = []
+    if view == "top":
+        groups = [{"label": "Top transfers", "rows": sorted(rows, key=lambda r: -r["ovr"])[:100]}]
+    elif view == "position":
+        for pos in sorted({r["pos"] for r in rows}):
+            groups.append({"label": pos, "rows": sorted((r for r in rows if r["pos"] == pos), key=lambda r: -r["ovr"])})
+    else:
+        # Latest: grouped by how the move happened, in the order the
+        # offseason runs (offers first, then the portal draft, then returns).
+        for label, test in (("Still in the portal", lambda r: r["status"] == "In portal"),
+                            ("Committed", lambda r: r["status"] == "Committed"),
+                            ("Portal draft", lambda r: r["status"] == "Drafted"),
+                            ("Returned to their school", lambda r: r["status"] == "Returned")):
+            g = [r for r in rows if test(r)]
+            if g:
+                if label == "Portal draft":
+                    g.sort(key=lambda r: r.get("draft") or 0)
+                else:
+                    g.sort(key=lambda r: -r["ovr"])
+                groups.append({"label": label, "rows": g})
+    counts = {k: 0 for k in ("In portal", "Committed", "Drafted", "Returned")}
+    for r in rows:
+        counts[r["status"]] += 1
+    return templates.TemplateResponse("nil/portal.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        year=y, years=years, view=view, groups=groups, total=len(rows), counts=counts,
+        schools=schools, positions=positions, school=school, status=status, position=position))
+
+
 @router.get("/nil/{session_id}/top-paid", response_class=HTMLResponse)
 def nil_top_paid(request: Request, session_id: str, year: str = "", n: int = 25):
     from engine import nil_economy as ne
