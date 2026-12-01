@@ -5447,13 +5447,17 @@ def _cached_composite_rankings(season):
 
 
 @router.get("/college/{session_id}/ratings", response_class=HTMLResponse)
-def college_ratings(request: Request, session_id: str, top: int = 50, sort: str = "composite", dir: str = ""):
+def college_ratings(request: Request, session_id: str, top: int = 50, sort: str = "composite", dir: str = "",
+                   conference: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
 
-    composites = _cached_composite_rankings(season)
+    composites = list(_cached_composite_rankings(season))
     conf_rankings = _cache_get(season, "conference_rankings") or []
+    conferences = sorted(season.conferences.keys())
+    if conference:
+        composites = [c for c in composites if c.get("conference") == conference]
 
     from engine.ranking_composite import METHOD_KEYS
 
@@ -5489,10 +5493,13 @@ def college_ratings(request: Request, session_id: str, top: int = 50, sort: str 
 
     # Clamp top parameter
     top = max(10, min(len(composites), top)) if composites else 0
+    shown = composites[:top]
+    page_rows, pager = _paginate(shown, request)
 
     return templates.TemplateResponse("college/ratings.html", _ctx(
         request, section="college", session_id=session_id,
-        composites=composites[:top],
+        composites=page_rows, all_composites=shown, pager=pager,
+        conferences=conferences, conference=conference,
         total_teams=len(composites),
         top=top,
         sort=sort,
