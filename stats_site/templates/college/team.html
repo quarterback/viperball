@@ -16,7 +16,7 @@
 .tm-top .tm-last { margin-left: auto; }
 .tm-banners { display: flex; flex-wrap: wrap; gap: 6px; }
 .tm-nav { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: -16px; }
-.tm-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; font-size: 17px; text-decoration: none; color: var(--fg-mid); border-bottom: 3px solid transparent; }
+.tm-nav a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 2px; font-size: 17px; text-decoration: none; color: var(--fg-mid); border-bottom: 3px solid transparent; }
 .tm-nav a:hover { color: var(--fg-bright); border-bottom-color: var(--accent); }
 .tm-nav a.on { color: var(--fg-bright); font-weight: 600; border-bottom-color: var(--accent); }
 .tm-shape { display: flex; flex-wrap: wrap; gap: 40px; align-items: stretch; }
@@ -76,7 +76,7 @@
 .tm-sorts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 15px; }
 .tm-sorts div { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .tm-sorts strong { color: var(--fg-dim); font-weight: 600; }
-.tm-sorts a { display: inline-flex; align-items: center; min-height: 36px; }
+.tm-sorts a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
 .tm-sorts a.on { color: var(--accent); font-weight: 700; }
 .tm-edit details { margin-bottom: 12px; }
 @media (max-width: 768px) {
@@ -622,7 +622,7 @@
 <section aria-labelledby="players-h" class="tm-sec">
 <h2 id="players-h">Player stats</h2>
 {% macro sortlink(key, label) %}<a href="/stats/college/{{ session_id }}/team/{{ team_name }}?sort={{ key }}#players-h" {% if sort == key %}class="on" aria-current="true"{% endif %}>{{ label }}</a>{% endmacro %}
-<div class="tm-sorts" aria-label="Sort player stats">
+<div class="tm-sorts" role="group" aria-label="Sort player stats">
   <div><strong>Offense</strong>{% for key, label in [('yards', 'Yards'), ('tds', 'Touchdowns'), ('touches', 'Touches'), ('rush_carries', 'Carries'), ('rushing_tds', 'Rushing TD'), ('ypc', 'Yards a touch'), ('fumbles', 'Fumbles')] %}{{ sortlink(key, label) }}{% endfor %}</div>
   <div><strong>Laterals</strong>{% for key, label in [('laterals', 'Thrown'), ('lateral_rec', 'Caught'), ('lateral_tds', 'Touchdowns')] %}{{ sortlink(key, label) }}{% endfor %}
     <strong>Kick pass</strong>{% for key, label in [('kick_pass_yards', 'Yards'), ('kp_tds', 'Touchdowns'), ('kp_pct', 'Completion rate'), ('kp_ints', 'Interceptions'), ('kp_rec', 'Catches')] %}{{ sortlink(key, label) }}{% endfor %}</div>

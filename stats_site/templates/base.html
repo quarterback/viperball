@@ -1568,7 +1568,9 @@ a.vb-name:hover { text-decoration: underline; color: var(--fg-bright); }
 .skip-link:focus { top: 8px; }
 main:focus { outline: none; }
 :root, [data-theme] { --line: var(--border); }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* Hidden labels inside a scrolling table stay inside it. */
+.table-scroll, table { position: relative; }
 /* Dark and other themes: links take the theme's brightest text, as the default theme's links do. */
 [data-theme]:not([data-theme="viperball"]) { --link: var(--fg-bright); }
 /* Text on the accent color: dark ink where white falls under 4.5 to 1. */
@@ -1582,7 +1584,7 @@ main:focus { outline: none; }
 /* Focus is always visible, including on text fields that only changed border color before. */
 :is(select, input, textarea):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
 /* Sort buttons inside table headers look like the header text. */
-button.th-sort { background: none; border: 0; border-radius: 0; padding: 0; margin: 0; min-height: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; cursor: pointer; }
+button.th-sort { display: inline-flex; align-items: center; min-width: 24px; min-height: 24px; background: none; border: 0; border-radius: 0; padding: 0; margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; cursor: pointer; }
 button.th-sort:hover { color: var(--fg-bright); }
 /* Scrolling tables that take keyboard focus show it. */
 .table-scroll:focus-visible, table:focus-visible, [data-scroll-region]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -2353,6 +2355,7 @@ function showToast(msg) {
     t.setAttribute('aria-labelledby', h.id);
   });
   function markScrollers(){
+    var used = {};
     document.querySelectorAll('main table, main .table-scroll, main [class*="scroll"], main .sk-kv').forEach(function(el){
       var cs = getComputedStyle(el);
       var scrolls = (cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 1;
@@ -2361,10 +2364,10 @@ function showToast(msg) {
         el.setAttribute('data-scroll-region', '');
         if (el.tagName !== 'TABLE') {
           el.setAttribute('role', 'region');
-          var t = el.querySelector('table');
-          var lab = t && t.getAttribute('aria-labelledby');
-          if (lab) el.setAttribute('aria-labelledby', lab);
-          else el.setAttribute('aria-label', 'Scrolling content');
+          var h = nearHeading(el);
+          var name = (h ? h.textContent.trim().replace(/\s+/g, ' ') + ', ' : '') + 'scrolls sideways';
+          used[name] = (used[name] || 0) + 1;
+          el.setAttribute('aria-label', used[name] > 1 ? name + ' ' + used[name] : name);
         }
       } else if (!scrolls && el.hasAttribute('data-scroll-region')) {
         el.removeAttribute('tabindex'); el.removeAttribute('data-scroll-region');
