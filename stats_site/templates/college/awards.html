@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Awards · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block head %}
@@ -171,9 +172,15 @@
 {% endfor %}
 
 {# ── Conference Awards ── #}
+{% set conf_pick = request.query_params.get('conference', '') %}
+{% set conf_list = ((awards.get('conference_awards') or {}).keys()|list + (awards.get('all_conference_teams') or {}).keys()|list)|unique|sort %}
+{% if conf_list %}
+<h2 id="conf-honors">Conference honors</h2>
+<div class="sk-tools">{{ pg.conf_form(conf_list, conf_pick, action='#conf-honors') }}</div>
+{% endif %}
 {% if awards.get('conference_awards') %}
 {% for conf_name, conf_awards in awards.conference_awards.items() %}
-{% if conf_awards %}
+{% if conf_awards and (not conf_pick or conf_pick == conf_name) %}
 <h2>{{ conf_name }} awards</h2>
 <div class="table-scroll">
 <table>
@@ -225,7 +232,7 @@
 
 {# ── All-Conference Teams ── #}
 {% if awards.get('all_conference_teams') %}
-{% for conf_name, tiers in awards.all_conference_teams.items() %}
+{% for conf_name, tiers in awards.all_conference_teams.items() if not conf_pick or conf_pick == conf_name %}
 {% for tier_key, tier_data in tiers.items() %}
 {% if tier_data and tier_data.get('slots') %}
 <h2>All-{{ conf_name }} {{ 'first' if tier_key == 'first' else 'second' }} team</h2>
