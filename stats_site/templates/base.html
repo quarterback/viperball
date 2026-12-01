@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#15171c">
 <title>{% block title %}Viperball{% endblock %}</title>
 {% if false %}{% block description %}{% endblock %}{% endif %}
+{% if false %}{% block breadcrumb %}{% endblock %}{% endif %}
 {% set social_title = self.title()|striptags|trim %}
 {% set social_description = self.description()|striptags|trim or "Football from the future. Coach a college program, build a dynasty or run a pro league in Viperball, where every game is played out snap by snap." %}
 {% set social_origin = "https://viperball.xyz" %}
@@ -952,7 +953,7 @@ thead th.sort-desc::after { content: ' ▼'; font-size: 8px; }
   color: var(--fg);
   box-shadow: 0 4px 24px rgba(0,0,0,0.5);
 }
-.kb-modal h3 {
+.kb-modal .kb-title {
   font-size: 13px;
   color: var(--accent);
   text-transform: uppercase;
@@ -1270,8 +1271,8 @@ button, .action-link, summary.btn-run, summary.btn-small { transition:color 150m
 .theme-menu button { min-height:32px; font-size:13px; }
 .nav-toggle { color:var(--bar-fg,var(--fg)); border-color:var(--bar-dim,var(--border)); }
 .kb-modal { box-shadow:none; font-size:13px; }
-.kb-modal h3, .kb-modal .kb-section { text-transform:none; letter-spacing:0; color:var(--fg-dim); }
-.kb-modal h3 { font-size:15px; color:var(--fg-bright); }
+.kb-modal .kb-title, .kb-modal .kb-section { text-transform:none; letter-spacing:0; color:var(--fg-dim); }
+.kb-modal .kb-title { font-size:15px; color:var(--fg-bright); }
 .kb-modal .kb-section { font-size:12px; }
 .kb-modal .kb-row { padding:4px 0; }
 .player-card-frame { box-shadow:none; border-width:1px; border-radius:4px; }
@@ -1561,10 +1562,48 @@ a.vb-name:hover { text-decoration: underline; color: var(--fg-bright); }
   .vb-field input[type=text], .vb-field input[type=number], .vb-field input[type=search], .vb-field select, .vb-input { min-height: 44px; }
   .vb-row { gap: 24px; }
 }
+/* Accessibility pass (docs/ui_guidelines.md). Landmarks, skip link, link
+   contrast in every theme, visible focus, phone touch targets, motion. */
+.skip-link { position: absolute; left: 8px; top: -200px; z-index: 1000; padding: 12px 16px; background: var(--bg-alt); color: var(--fg-bright); border: 2px solid var(--accent); border-radius: var(--btn-radius, 4px); font-weight: 600; text-decoration: underline; }
+.skip-link:focus { top: 8px; }
+main:focus { outline: none; }
+:root, [data-theme] { --line: var(--border); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Dark and other themes: links take the theme's brightest text, as the default theme's links do. */
+[data-theme]:not([data-theme="viperball"]) { --link: var(--fg-bright); }
+/* Text on the accent color: dark ink where white falls under 4.5 to 1. */
+[data-theme="bloomberg"], [data-theme="ocean"], [data-theme="ocean-light"], [data-theme="amber"],
+[data-theme="jmbi"], [data-theme="navy-ivory"] { --on-accent: #16181d; }
+[data-theme="arizona"] { --on-accent: #000; }
+.vb-btn-primary, .vb-btn-primary:hover { color: var(--on-accent, #fff); }
+/* Links inside running text are underlined so they do not rely on color. */
+.vb-body a:not(.vb-btn), .vb-meta a, .vb-call a, .vb-standfirst a, .subtitle a, .empty a, .notice a,
+.pl-kicker a, .ch-kicker a, .gm-dpog-name a, p > a:not([class]) { text-decoration: underline; text-underline-offset: 3px; }
+/* Focus is always visible, including on text fields that only changed border color before. */
+:is(select, input, textarea):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
+/* Sort buttons inside table headers look like the header text. */
+button.th-sort { background: none; border: 0; border-radius: 0; padding: 0; margin: 0; min-height: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; cursor: pointer; }
+button.th-sort:hover { color: var(--fg-bright); }
+/* Scrolling tables that take keyboard focus show it. */
+.table-scroll:focus-visible, table:focus-visible, [data-scroll-region]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Touch targets: 44 by 44 pixels at phone width. */
+@media (max-width: 768px) {
+  .topbar .brand { display: inline-flex; align-items: center; min-height: 44px; }
+  .nav-toggle { min-width: 44px; min-height: 44px; }
+  .theme-btn { min-height: 44px; }
+  .breadcrumb a { display: inline-flex; align-items: center; min-height: 44px; }
+  .copy-table-btn, .copy-boxscore-btn, .btn-small, summary.btn-small, details > summary.vb-summary { min-height: 44px; }
+  .tabs a { min-width: 44px; justify-content: center; min-height: 44px; }
+  select, input[type=text], input[type=search], input[type=number] { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
 </style>
 <script>
 (function(){
-  var saved = localStorage.getItem('vb-theme');
+  var saved = null;
+  try { saved = localStorage.getItem('vb-theme'); } catch (e) {}
   if (saved) document.documentElement.setAttribute('data-theme', saved);
   // Update theme-color meta to match current theme bg
   var tc = document.querySelector('meta[name="theme-color"]');
@@ -1577,26 +1616,27 @@ a.vb-name:hover { text-decoration: underline; color: var(--fg-bright); }
 {% block head %}{% endblock %}
 </head>
 <body>
-<div class="topbar">
+<a class="skip-link" href="#main">Skip to main content</a>
+<header class="topbar">
   <div class="container wide">
     <a class="brand" href="/stats/" aria-label="Viperball home">VIPERBALL</a>
-    <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false">&#9776;</button>
+    <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Menu" aria-controls="main-nav" aria-expanded="false">&#9776;</button>
     <nav id="main-nav" aria-label="Main">
-      <a title="College" href="/stats/college/" {% if section == 'college' %}class="active"{% endif %}>{{ icon("ball") }}<span>College</span></a>
-      <a title="Dynasty" href="/stats/dynasty/" {% if section == 'dynasty' %}class="active"{% endif %}>{{ icon("crown") }}<span>Dynasty</span></a>
-      <a title="NIL" href="/stats/nil/" {% if section == 'nil' %}class="active"{% endif %}>{{ icon("coin") }}<span>NIL</span></a>
-      <a title="Pro" href="/stats/pro/" {% if section == 'pro' %}class="active"{% endif %}>{{ icon("trophy") }}<span>Pro</span></a>
-      <a title="WVL" href="/stats/wvl/" {% if section == 'wvl' %}class="active"{% endif %}>{{ icon("planet") }}<span>WVL</span></a>
-      <a title="High School" href="/stats/high-school/" {% if section == 'high-school' %}class="active"{% endif %}>{{ icon("school") }}<span>High School</span></a>
-      <a title="International" href="/stats/international/" {% if section == 'international' %}class="active"{% endif %}>{{ icon("globe") }}<span>International</span></a>
-      <a title="Archives" href="/stats/archives/" class="nav-util-first{% if section == 'archives' %} active{% endif %}">{{ icon("box") }}<span>Archives</span></a>
-      <a title="Search" href="/stats/search" {% if section == 'search' %}class="active"{% endif %}>{{ icon("search") }}<span>Search</span></a>
-      <a title="Saves" href="/stats/saves" {% if section == 'saves' %}class="active"{% endif %}>{{ icon("floppy") }}<span>Saves</span></a>
-      <a title="Tools" href="/stats/game-sim" {% if section == 'tools' %}class="active"{% endif %}>{{ icon("wrench") }}<span>Tools</span></a>
-      <a title="My Team" href="/stats/my-team/" class="nav-mine{% if section == 'my-team' %} active{% endif %}">{{ icon("shield") }}<span>My Team</span></a>
+      <a title="College" href="/stats/college/" {% if section == 'college' %}class="active" aria-current="page"{% endif %}>{{ icon("ball") }}<span>College</span></a>
+      <a title="Dynasty" href="/stats/dynasty/" {% if section == 'dynasty' %}class="active" aria-current="page"{% endif %}>{{ icon("crown") }}<span>Dynasty</span></a>
+      <a title="NIL" href="/stats/nil/" {% if section == 'nil' %}class="active" aria-current="page"{% endif %}>{{ icon("coin") }}<span>NIL</span></a>
+      <a title="Pro" href="/stats/pro/" {% if section == 'pro' %}class="active" aria-current="page"{% endif %}>{{ icon("trophy") }}<span>Pro</span></a>
+      <a title="WVL" href="/stats/wvl/" {% if section == 'wvl' %}class="active" aria-current="page"{% endif %}>{{ icon("planet") }}<span>WVL</span></a>
+      <a title="High School" href="/stats/high-school/" {% if section == 'high-school' %}class="active" aria-current="page"{% endif %}>{{ icon("school") }}<span>High School</span></a>
+      <a title="International" href="/stats/international/" {% if section == 'international' %}class="active" aria-current="page"{% endif %}>{{ icon("globe") }}<span>International</span></a>
+      <a title="Archives" href="/stats/archives/" class="nav-util-first{% if section == 'archives' %} active{% endif %}"{% if section == 'archives' %} aria-current="page"{% endif %}>{{ icon("box") }}<span>Archives</span></a>
+      <a title="Search" href="/stats/search" {% if section == 'search' %}class="active" aria-current="page"{% endif %}>{{ icon("search") }}<span>Search</span></a>
+      <a title="Saves" href="/stats/saves" {% if section == 'saves' %}class="active" aria-current="page"{% endif %}>{{ icon("floppy") }}<span>Saves</span></a>
+      <a title="Tools" href="/stats/game-sim" {% if section == 'tools' %}class="active" aria-current="page"{% endif %}>{{ icon("wrench") }}<span>Tools</span></a>
+      <a title="My Team" href="/stats/my-team/" class="nav-mine{% if section == 'my-team' %} active{% endif %}"{% if section == 'my-team' %} aria-current="page"{% endif %}>{{ icon("shield") }}<span>My Team</span></a>
     </nav>
     <div class="theme-switcher">
-      <button class="theme-btn" onclick="document.querySelector('.theme-menu').classList.toggle('open')" aria-label="Change theme">Theme</button>
+      <button type="button" class="theme-btn" id="theme-btn" aria-controls="theme-menu" aria-expanded="false" aria-label="Change theme">Theme</button>
       <div class="theme-menu" id="theme-menu">
         <button data-theme="viperball"><span class="theme-swatch" style="background:#c74400"></span>Viperball</button>
         <button data-theme="bloomberg"><span class="theme-swatch" style="background:#ff6600"></span>Bloomberg dark</button>
@@ -1617,38 +1657,56 @@ a.vb-name:hover { text-decoration: underline; color: var(--fg-bright); }
       </div>
     </div>
   </div>
-</div>
+</header>
 
-{% block breadcrumb %}{% endblock %}
+{% set breadcrumb_html = self.breadcrumb() %}{% if breadcrumb_html|trim %}<nav aria-label="Breadcrumb">{{ breadcrumb_html }}</nav>{% endif %}
 
-<div class="container wide">
+<main id="main" class="container wide" tabindex="-1">
 {% if request and request.query_params.get('err') %}<div class="flash flash-err" role="alert">{{ request.query_params.get('err') }}</div>{% endif %}
 {% if request and request.query_params.get('ok') %}<div class="flash flash-ok" role="status">{{ request.query_params.get('ok') }}</div>{% endif %}
 {% block content %}{% endblock %}
-</div>
+</main>
 
-<div class="container">
+<footer class="container">
   <div class="footer">
     <div style="margin-bottom:10px">
       <button type="button" class="theme-btn" id="pwa-install" hidden>Install Viperball</button>
       <p id="pwa-install-help" hidden>On iPhone or iPad, open the browser's Share menu and choose Add to Home Screen.</p>
     </div>
   </div>
-</div>
+</footer>
 <script>
 (function(){
   var menu = document.getElementById('theme-menu');
+  var themeBtn = document.getElementById('theme-btn');
   var current = document.documentElement.getAttribute('data-theme') || 'bloomberg';
+  function setMenu(open){
+    menu.classList.toggle('open', open);
+    if (themeBtn) themeBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if (themeBtn) themeBtn.addEventListener('click', function(){
+    var open = !menu.classList.contains('open');
+    setMenu(open);
+    if (open) { var a = menu.querySelector('button.active') || menu.querySelector('button'); if (a) a.focus(); }
+  });
+  menu.addEventListener('keydown', function(e){
+    if (e.key === 'Escape') { setMenu(false); if (themeBtn) themeBtn.focus(); }
+  });
   // Mark active theme
   menu.querySelectorAll('button').forEach(function(btn){
-    if (btn.getAttribute('data-theme') === current) btn.classList.add('active');
+    btn.type = 'button';
+    var on = btn.getAttribute('data-theme') === current;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.addEventListener('click', function(){
       var theme = this.getAttribute('data-theme');
       document.documentElement.setAttribute('data-theme', theme);
-      localStorage.setItem('vb-theme', theme);
-      menu.querySelectorAll('button').forEach(function(b){ b.classList.remove('active'); });
+      try { localStorage.setItem('vb-theme', theme); } catch (e) {}
+      menu.querySelectorAll('button').forEach(function(b){ b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
       this.classList.add('active');
-      menu.classList.remove('open');
+      this.setAttribute('aria-pressed', 'true');
+      setMenu(false);
+      if (themeBtn) themeBtn.focus();
       // Update theme-color meta for mobile browser chrome
       var tc = document.querySelector('meta[name="theme-color"]');
       if (tc) { setTimeout(function(){ var bg = getComputedStyle(document.documentElement).getPropertyValue('--bg-alt').trim(); if (bg) tc.setAttribute('content', bg); }, 10); }
@@ -1656,7 +1714,7 @@ a.vb-name:hover { text-decoration: underline; color: var(--fg-bright); }
   });
   // Close menu on outside click
   document.addEventListener('click', function(e){
-    if (!e.target.closest('.theme-switcher')) menu.classList.remove('open');
+    if (!e.target.closest('.theme-switcher') && menu.classList.contains('open')) setMenu(false);
   });
 })();
 // Mobile nav toggle
@@ -1938,18 +1996,25 @@ function showToast(msg) {
 
     ths.forEach(function(th, colIdx){
       th.classList.add('sortable');
+      // The sort control is a real button inside the header cell, so screen
+      // readers announce it as a button and the header keeps its name.
+      var label = th.textContent.trim();
+      var sortBtn = null;
+      if (label && !th.querySelector('a, button, input, select')) {
+        sortBtn = document.createElement('button');
+        sortBtn.type = 'button';
+        sortBtn.className = 'th-sort';
+        while (th.firstChild) sortBtn.appendChild(th.firstChild);
+        th.appendChild(sortBtn);
+      }
       var mobile = window.matchMedia('(max-width:768px)');
-      function syncSortFocus(){ th.tabIndex = table.classList.contains('matchups') && mobile.matches ? -1 : 0; }
+      function syncSortFocus(){ if (sortBtn) sortBtn.tabIndex = table.classList.contains('matchups') && mobile.matches ? -1 : 0; }
       syncSortFocus();
       if (table.classList.contains('matchups')) mobile.addEventListener('change',syncSortFocus);
-      th.setAttribute('aria-sort','none');
-      th.addEventListener('keydown', function(e){
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); th.click(); }
-      });
       th.addEventListener('click', function(){
         var asc = !th.classList.contains('sort-asc');
         // Clear sort classes from all headers
-        ths.forEach(function(h){ h.classList.remove('sort-asc','sort-desc'); h.setAttribute('aria-sort','none'); });
+        ths.forEach(function(h){ h.classList.remove('sort-asc','sort-desc'); h.removeAttribute('aria-sort'); });
         th.classList.add(asc ? 'sort-asc' : 'sort-desc');
         th.setAttribute('aria-sort',asc ? 'ascending' : 'descending');
 
@@ -2019,8 +2084,8 @@ function showToast(msg) {
 
 <!-- Keyboard shortcuts overlay -->
 <div class="kb-overlay" id="kb-overlay">
-  <div class="kb-modal">
-    <h3>Keyboard Shortcuts</h3>
+  <div class="kb-modal" role="dialog" aria-modal="true" aria-labelledby="kb-title">
+    <h2 class="kb-title" id="kb-title">Keyboard shortcuts</h2>
     <div class="kb-section">Global</div>
     <div class="kb-row"><span>Focus search / go to search</span><kbd>/</kbd></div>
     <div class="kb-row"><span>Show this help</span><kbd>?</kbd></div>
@@ -2131,6 +2196,8 @@ function showToast(msg) {
     if (overlay) overlay.classList.remove('open');
     var themeMenu = document.querySelector('.theme-menu');
     if (themeMenu) themeMenu.classList.remove('open');
+    var themeBtnEl = document.getElementById('theme-btn');
+    if (themeBtnEl) themeBtnEl.setAttribute('aria-expanded', 'false');
     var nav = document.getElementById('main-nav');
     var navBtn = document.getElementById('nav-toggle');
     if (nav) {
@@ -2257,6 +2324,58 @@ function showToast(msg) {
 
 <div class="toast" id="vb-toast"></div>
 
+<script>
+/* Accessibility helpers: name every table after its heading when it has no
+   caption, and let keyboard users reach and scroll wide regions. */
+(function(){
+  var n = 0;
+  function nearHeading(el){
+    var node = el;
+    for (var depth = 0; node && depth < 4; depth++) {
+      var prev = node.previousElementSibling;
+      while (prev) {
+        if (/^H[1-6]$/.test(prev.tagName)) return prev;
+        var inner = prev.querySelector && prev.querySelector('h1,h2,h3,h4,h5,h6');
+        if (inner && !prev.querySelector('table')) return prev.querySelectorAll('h1,h2,h3,h4,h5,h6')[prev.querySelectorAll('h1,h2,h3,h4,h5,h6').length - 1];
+        if (prev.tagName === 'TABLE') return null;
+        prev = prev.previousElementSibling;
+      }
+      node = node.parentElement;
+      if (!node || node.tagName === 'MAIN' || node.tagName === 'BODY') break;
+    }
+    return null;
+  }
+  document.querySelectorAll('main table').forEach(function(t){
+    if (t.caption || t.getAttribute('aria-label') || t.getAttribute('aria-labelledby')) return;
+    var h = nearHeading(t);
+    if (!h) return;
+    if (!h.id) h.id = 'vb-th-' + (++n);
+    t.setAttribute('aria-labelledby', h.id);
+  });
+  function markScrollers(){
+    document.querySelectorAll('main table, main .table-scroll, main [class*="scroll"], main .sk-kv').forEach(function(el){
+      var cs = getComputedStyle(el);
+      var scrolls = (cs.overflowX === 'auto' || cs.overflowX === 'scroll') && el.scrollWidth > el.clientWidth + 1;
+      if (scrolls && !el.hasAttribute('tabindex')) {
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('data-scroll-region', '');
+        if (el.tagName !== 'TABLE') {
+          el.setAttribute('role', 'region');
+          var t = el.querySelector('table');
+          var lab = t && t.getAttribute('aria-labelledby');
+          if (lab) el.setAttribute('aria-labelledby', lab);
+          else el.setAttribute('aria-label', 'Scrolling content');
+        }
+      } else if (!scrolls && el.hasAttribute('data-scroll-region')) {
+        el.removeAttribute('tabindex'); el.removeAttribute('data-scroll-region');
+        if (el.getAttribute('role') === 'region') { el.removeAttribute('role'); el.removeAttribute('aria-label'); el.removeAttribute('aria-labelledby'); }
+      }
+    });
+  }
+  markScrollers();
+  var rt; window.addEventListener('resize', function(){ clearTimeout(rt); rt = setTimeout(markScrollers, 200); });
+})();
+</script>
 <script defer src="/stats/static/pwa/install.js"></script>
 </body>
 </html>
