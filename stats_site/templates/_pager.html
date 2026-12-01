@@ -21,10 +21,10 @@
    value the route accepts; sort and dir are the current ones. The first
    click sorts high to low (first='desc') or A to Z (first='asc'). Works
    without scripts: it is a plain link. #}
-{% macro th(label, key, sort, dir='desc', num=True, first='desc', title='', cls='') %}
+{% macro th(label, key, sort, dir='desc', num=True, first='desc', title='', cls='', keep=None) %}
 {% set on = sort == key %}
 {% set next_dir = ('asc' if dir == 'desc' else 'desc') if on else first %}
-<th class="{% if num %}num {% endif %}{{ cls }}"{% if on %} aria-sort="{{ 'descending' if dir == 'desc' else 'ascending' }}"{% endif %}><a class="vb-th-link" href="{{ qs(request, sort=key, dir=next_dir, page=None) }}"{% if title %} title="{{ title }}"{% endif %}>{{ label }}{% if on %}<span aria-hidden="true"> {{ '↓' if dir == 'desc' else '↑' }}</span>{% endif %}</a></th>
+<th class="{% if num %}num {% endif %}{{ cls }}"{% if on %} aria-sort="{{ 'descending' if dir == 'desc' else 'ascending' }}"{% endif %}><a class="vb-th-link" href="{{ qs(request, keep, sort=key, dir=next_dir, page=None) }}"{% if title %} title="{{ title }}"{% endif %}>{{ label }}{% if on %}<span aria-hidden="true"> {{ '↓' if dir == 'desc' else '↑' }}</span>{% endif %}</a></th>
 {% endmacro %}
 
 {# A select that reloads the list. Keeps every other query parameter,

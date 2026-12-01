@@ -57,6 +57,7 @@
     {% for c in conferences %}
     <option value="{{ c }}" {% if conference == c %}selected{% endif %}>{{ c }}</option>
     {% endfor %}
+    {% if independents %}<optgroup label="Other"><option value="Independent" {% if conference == 'Independent' %}selected{% endif %}>Independents</option></optgroup>{% endif %}
   </select></label>
 
   <label class="vb-field"><span>Category</span>
@@ -101,8 +102,8 @@
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
-    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir) }}
-    {{ pg.th('TCH', 'touches', sort, dir) }}{{ pg.th('YDS', 'yards', sort, dir) }}{{ pg.th('Y/T', 'ypc', sort, dir) }}{{ pg.th('CAR', 'rush_carries', sort, dir) }}{{ pg.th('RUSH', 'rushing_yards', sort, dir) }}<th class="num">YPC</th>{{ pg.th('TD', 'tds', sort, dir) }}{{ pg.th('RTD', 'rushing_tds', sort, dir) }}{{ pg.th('FUM', 'fumbles', sort, dir) }}
+    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('TCH', 'touches', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('YDS', 'yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Y/T', 'ypc', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('CAR', 'rush_carries', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('RUSH', 'rushing_yards', sort, dir, keep={'cat': active_cat}) }}<th class="num">YPC</th>{{ pg.th('TD', 'tds', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('RTD', 'rushing_tds', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('FUM', 'fumbles', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -129,8 +130,8 @@
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
-    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir) }}
-    {{ pg.th('LAT THR', 'laterals', sort, dir) }}{{ pg.th('LAT REC', 'lateral_rec', sort, dir) }}{{ pg.th('LAT AST', 'lateral_assists', sort, dir) }}{{ pg.th('LAT YDS', 'lateral_yards', sort, dir) }}{{ pg.th('LAT TD', 'lateral_tds', sort, dir) }}
+    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('LAT THR', 'laterals', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('LAT REC', 'lateral_rec', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('LAT AST', 'lateral_assists', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('LAT YDS', 'lateral_yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('LAT TD', 'lateral_tds', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -153,8 +154,8 @@
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
-    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir) }}
-    {{ pg.th('COMP', 'kick_passes_completed', sort, dir) }}{{ pg.th('ATT', 'kick_passes_thrown', sort, dir) }}{{ pg.th('KP%', 'kp_pct', sort, dir) }}{{ pg.th('KP YDS', 'kick_pass_yards', sort, dir) }}{{ pg.th('KP TD', 'kp_tds', sort, dir) }}{{ pg.th('KP INT', 'kp_ints', sort, dir) }}{{ pg.th('REC', 'kp_rec', sort, dir) }}{{ pg.th('REC YDS', 'kick_pass_yards', sort, dir) }}{{ pg.th('REC TD', 'kp_tds', sort, dir) }}
+    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('COMP', 'kick_passes_completed', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('ATT', 'kick_passes_thrown', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP%', 'kp_pct', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP YDS', 'kick_pass_yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP TD', 'kp_tds', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP INT', 'kp_ints', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('REC', 'kp_rec', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('REC YDS', 'kick_pass_yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('REC TD', 'kp_tds', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -181,8 +182,8 @@
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
-    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir) }}
-    {{ pg.th('Made', 'kick_made', sort, dir) }}{{ pg.th('ATT', 'kick_att', sort, dir) }}{{ pg.th('K%', 'kick_pct', sort, dir) }}{{ pg.th('PK M', 'pk_made', sort, dir) }}{{ pg.th('PK A', 'pk_att', sort, dir) }}{{ pg.th('DK M', 'dk_made', sort, dir) }}{{ pg.th('DK A', 'dk_att', sort, dir) }}
+    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('Made', 'kick_made', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('ATT', 'kick_att', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('K%', 'kick_pct', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PK M', 'pk_made', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PK A', 'pk_att', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('DK M', 'dk_made', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('DK A', 'dk_att', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -210,8 +211,8 @@
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
-    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir) }}
-    {{ pg.th('DIS', 'disruption', sort, dir, title='Disruption score: sacks, tackles for loss, stops, hurries, takeaways and passes defended') }}{{ pg.th('TKL', 'tackles', sort, dir) }}{{ pg.th('TFL', 'tfl', sort, dir) }}{{ pg.th('SCK', 'sacks', sort, dir) }}{{ pg.th('PRS', 'pressures', sort, dir, title='Sacks plus hurries') }}{{ pg.th('HUR', 'hurries', sort, dir) }}{{ pg.th('STF', 'run_stuffs', sort, dir, title='Runs stopped for no gain or a loss') }}{{ pg.th('INT', 'def_ints', sort, dir) }}
+    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('DIS', 'disruption', sort, dir, keep={'cat': active_cat}, title='Disruption score: sacks, tackles for loss, stops, hurries, takeaways and passes defended') }}{{ pg.th('TKL', 'tackles', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('TFL', 'tfl', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('SCK', 'sacks', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PRS', 'pressures', sort, dir, keep={'cat': active_cat}, title='Sacks plus hurries') }}{{ pg.th('HUR', 'hurries', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('STF', 'run_stuffs', sort, dir, keep={'cat': active_cat}, title='Runs stopped for no gain or a loss') }}{{ pg.th('INT', 'def_ints', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -237,8 +238,8 @@
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
-    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir) }}
-    {{ pg.th('KR', 'kick_returns', sort, dir) }}{{ pg.th('KR YDS', 'kr_yds', sort, dir) }}{{ pg.th('KR AVG', 'kick_return_avg', sort, dir) }}{{ pg.th('KR TD', 'kick_return_tds', sort, dir) }}{{ pg.th('PR', 'punt_returns', sort, dir) }}{{ pg.th('PR YDS', 'pr_yds', sort, dir) }}{{ pg.th('PR AVG', 'punt_return_avg', sort, dir) }}{{ pg.th('PR TD', 'punt_return_tds', sort, dir) }}{{ pg.th('Muffs', 'muffs', sort, dir) }}{{ pg.th('ST TKL', 'st_tackles', sort, dir) }}
+    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('KR', 'kick_returns', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KR YDS', 'kr_yds', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KR AVG', 'kick_return_avg', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KR TD', 'kick_return_tds', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PR', 'punt_returns', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PR YDS', 'pr_yds', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PR AVG', 'punt_return_avg', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PR TD', 'punt_return_tds', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Muffs', 'muffs', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('ST TKL', 'st_tackles', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -266,8 +267,8 @@
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
-    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir) }}
-    {{ pg.th('Bells', 'bells', sort, dir) }}{{ pg.th('Keeper TKL', 'keeper_tackles', sort, dir) }}{{ pg.th('DEFL', 'deflections', sort, dir) }}{{ pg.th('Cover snaps', 'coverage_snaps', sort, dir) }}{{ pg.th('Keeper ret YDS', 'get', sort, dir) }}
+    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('Bells', 'bells', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Keeper TKL', 'keeper_tackles', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('DEFL', 'deflections', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Cover snaps', 'coverage_snaps', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Keeper ret YDS', 'get', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -290,8 +291,8 @@
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
-    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir) }}
-    {{ pg.th('Blocks', 'blocks', sort, dir) }}{{ pg.th('Pancakes', 'pancakes', sort, dir) }}
+    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('Blocks', 'blocks', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Pancakes', 'pancakes', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -311,8 +312,8 @@
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
-    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir) }}
-    {{ pg.th('WPA', 'wpa', sort, dir) }}{{ pg.th('WPA/P', 'wpa_per_play', sort, dir) }}{{ pg.th('WAR', 'war', sort, dir) }}{{ pg.th('ZBR', 'zbr', sort, dir) }}{{ pg.th('VPR', 'vpr', sort, dir) }}{{ pg.th('Plays', 'plays_involved', sort, dir) }}{{ pg.th('YDS', 'yards', sort, dir) }}{{ pg.th('TD', 'tds', sort, dir) }}
+    <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('WPA', 'wpa', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('WPA/P', 'wpa_per_play', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('WAR', 'war', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('ZBR', 'zbr', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('VPR', 'vpr', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Plays', 'plays_involved', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('YDS', 'yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('TD', 'tds', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}

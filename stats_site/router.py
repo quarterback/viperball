@@ -648,10 +648,13 @@ def _ctx(request, **kwargs):
 LIST_PAGE = 50
 
 
-def _qs(request, **changes) -> str:
+def _qs(request, _extra=None, **changes) -> str:
     """The current query string with some parameters changed. A value of
-    None or "" removes that parameter. Returns "?a=1&b=2" or "?"."""
+    None or "" removes that parameter. _extra is a dict of more changes.
+    Returns "?a=1&b=2" or "?"."""
     from urllib.parse import urlencode
+    if _extra:
+        changes = {**_extra, **changes}
     params = [(k, v) for k, v in request.query_params.multi_items() if k not in changes]
     for k, v in changes.items():
         if v is not None and v != "":
@@ -690,6 +693,24 @@ def _paginate(rows, request, per_page: int = LIST_PAGE, param: str = "page", anc
         "next_url": url(page + 1) if page < pages else "",
         "param": param,
     }
+
+
+def _conf_rows(rows, conference, known, key: str = "conference"):
+    """Filter rows to one conference. "Independent" picks rows whose
+    conference is blank or not one of the league's conferences. Returns
+    (rows, has_independents) so the select only offers independents when
+    the league has some."""
+    known = set(known or [])
+
+    def conf_of(r):
+        return (r.get(key) if isinstance(r, dict) else getattr(r, key, "")) or ""
+
+    has_ind = any(conf_of(r) not in known for r in rows)
+    if not conference:
+        return list(rows), has_ind
+    if conference == "Independent":
+        return [r for r in rows if conf_of(r) not in known], has_ind
+    return [r for r in rows if conf_of(r) == conference], has_ind
 
 
 def _sort_rows(rows, key, desc: bool = True):
@@ -4852,10 +4873,7 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
 
     # Use cached aggregation, then filter by conference
     all_players = _cached_college_player_agg(season)
-    if conference:
-        players = [p for p in all_players if p.get("conference") == conference]
-    else:
-        players = list(all_players)
+    players, independents = _conf_rows(all_players, conference, season.conferences.keys())
 
     # Sort
     valid_sorts = {
@@ -4915,7 +4933,7 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
     return templates.TemplateResponse("college/players.html", _ctx(
         request, section="college", session_id=session_id,
         players=page_rows, pager=pager, sort=sort, dir=dir, cat=cat, q=q.strip(),
-        conference=conference, conferences=conferences,
+        conference=conference, conferences=conferences, independents=independents,
         season_name=getattr(season, "name", "Season"),
     ))
 
@@ -5777,17 +5795,15 @@ def _cached_college_team_agg(season):
 
 
 @router.get("/college/{session_id}/team-stats", response_class=HTMLResponse)
-def college_team_stats(request: Request, session_id: str, sort: str = "total_yards", conference: str = ""):
+def college_team_stats(request: Request, session_id: str, sort: str = "total_yards", conference: str = "",
+                       cat: str = "", dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
 
     # Use cached aggregation, then filter by conference
     all_teams = _cached_college_team_agg(season)
-    if conference:
-        teams = [t for t in all_teams if t.get("conference") == conference]
-    else:
-        teams = list(all_teams)
+    teams, independents = _conf_rows(all_teams, conference, season.conferences.keys())
 
     # ── Sorting ──
     # Some defensive categories are "lower is better" — reverse=False for those
@@ -5830,9 +5846,21 @@ def college_team_stats(request: Request, session_id: str, sort: str = "total_yar
         "delta_yards": "delta_yards",
         "bonus_possessions": "bonus_possessions",
     }
-    sort_key = valid_sorts.get(sort, "total_yards")
-    reverse = sort_key not in _LOWER_IS_BETTER
-    teams.sort(key=lambda x: x.get(sort_key, 0), reverse=reverse)
+    # Any column header can sort the whole list; lower is better columns
+    # start low to high unless the reader flips them.
+    sample = all_teams[0] if all_teams else {}
+    if sort in valid_sorts:
+        sort_key = valid_sorts[sort]
+    elif sort in sample and isinstance(sample.get(sort), (int, float, str)):
+        sort_key = sort
+    else:
+        sort = sort_key = "total_yards"
+    if dir not in ("asc", "desc"):
+        text_col = isinstance(sample.get(sort_key), str)
+        dir = "asc" if (sort_key in _LOWER_IS_BETTER or text_col) else "desc"
+    if q.strip():
+        teams = [t for t in teams if q.strip().lower() in str(t.get("team", "")).lower()]
+    teams = _sort_rows(teams, sort_key, desc=(dir == "desc"))
 
     conferences = sorted(season.conferences.keys())
 
@@ -5841,9 +5869,12 @@ def college_team_stats(request: Request, session_id: str, sort: str = "total_yar
         "yards_per_play", "total_yards", "avg_yards",
     ])
 
+    page_rows, pager = _paginate(teams, request)
+
     return templates.TemplateResponse("college/team_stats.html", _ctx(
         request, section="college", session_id=session_id,
-        teams=teams, sort=sort, conference=conference,
+        teams=page_rows, pager=pager, sort=sort, dir=dir, cat=cat, q=q.strip(),
+        conference=conference, independents=independents,
         conferences=conferences,
         season_name=getattr(season, "name", "Season"),
         benchmarks=benchmarks,
