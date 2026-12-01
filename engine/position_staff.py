@@ -15,7 +15,8 @@ def desired_positions(prestige):
 def salary_cap(prestige):
     # Incremental per-position payroll allowance. Existing senior payroll
     # is unchanged; this is not a claim that the legacy salary pool clears.
-    return int(85000 + 1800 * max(0, min(100, prestige)))
+    from .coaching import COACH_PAY_SCALE
+    return int((85000 + 1800 * max(0, min(100, prestige))) * COACH_PAY_SCALE)
 
 
 def position_salary(card, prestige, rng, role=None):

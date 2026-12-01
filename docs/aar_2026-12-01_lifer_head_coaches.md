@@ -54,3 +54,18 @@ The owner asked for a page per team that shows its whole NIL budget and every pl
 * **Links:** the team page's pay section, the NIL team page and the NIL page's programs table (the spending column) link to the payroll; the NIL page's biggest deals section links to the highest paid list.
 
 Checked on a fresh season through the app: every page returns and fills (37 players on Rutgers' payroll, 9 coaches with the toggle, from a ₳428,443 head coach down to a ₳62,924 S&C coach; 25 and 100 rows on the highest paid list). Not checked at phone width.
+
+## Also in this run: coach pay raised
+
+The payroll page showed coach salaries far below the NIL money (a ₳428,443 head coach beside NIL budgets up to ₳20,000,000), and the owner asked for coach pay to go up. Every coach money amount is now multiplied by one constant, `coaching.COACH_PAY_SCALE` = 6: the coach pay formula (`salary_from_record`, which the S&C coach shares), the program coaching budgets (`COACHING_SALARY_TIERS` and their win and bonus steps), the minimum salary for an emergency fill, and the per position payroll allowance (`position_staff.salary_cap`). Because everything moves together, who can afford whom is unchanged.
+
+A fresh league of 204 programs after the change:
+
+| Role | Lowest | Middle | Highest |
+|---|---|---|---|
+| Head coach | ₳1,104,240 | ₳2,223,451 | ₳3,841,266 |
+| Coordinator | ₳814,168 | ₳1,403,332 | ₳2,891,376 |
+| Position coach | ₳357,196 | ₳763,390 | ₳1,050,000 |
+| Strength and conditioning | ₳248,396 | ₳383,571 | ₳559,524 |
+
+The middle NIL budget is ₳816,000. The 81 coach, staff and pay tests pass. Contracts already signed in an existing save keep their old amounts until they are renewed or replaced. Head coach pay does not depend on the size of the program beyond the cap on position coaches, so the best paid head coach is under ₳4,000,000.
