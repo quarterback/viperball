@@ -82,3 +82,12 @@ The owner shared 247Sports' transfer portal page and transferportl.com as refere
 The NIL page links to it from its "Why players left" section.
 
 The tracker shows 50 players a page (`PORTAL_PAGE`), with Previous and Next and a line such as "Players 51 to 100 of 120, page 2 of 3". Pages cut across the groups in order, and each group heading keeps its full count. Filters and the view carry across pages. Checked with a 120 player portal: three pages of 50, 50 and 20 in Latest and Position, two pages in Top.
+
+## Also in this run: past portals and recruiting classes by year
+
+The owner asked for the transfer portal and recruit lists to be kept by year, with past seasons in a year dropdown.
+
+* **Portal.** The portal log used to keep only the last four years (`record_portal` deleted older ones). It now keeps every year, so the tracker's year dropdown reaches back to the first offseason.
+* **Recruiting classes.** Each year's recruiting history now stores a compact record of every recruit in the pool (`recruiting.class_record`: national rank, name, position, stars, rating, potential, hometown, high school, where she signed, walk on), in both offseason paths (`api/main.py` signing day and `Dynasty.advance_season`). A new page, `/stats/nil/{session}/recruits`, shows it with a year dropdown, school, stars, position and status filters, and three views: Top recruits, Team classes (signed, average stars, five and four stars, top recruit) and Position, 50 a page. A year signed before this change shows the team class rankings it has on record and says the recruit list was not saved. The portal page and the recruits page link to each other for the same year.
+
+Checked with a 1,500 recruit class: 30 pages in Top, 40 team classes, the 51 five stars on two pages, a school filter, and an older year showing its rankings only.

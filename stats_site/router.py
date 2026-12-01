@@ -10875,6 +10875,81 @@ def nil_portal(request: Request, session_id: str, year: str = "", view: str = "l
         schools=schools, positions=positions, school=school, status=status, position=position))
 
 
+@router.get("/nil/{session_id}/recruits", response_class=HTMLResponse)
+def nil_recruits(request: Request, session_id: str, year: str = "", view: str = "top",
+                 school: str = "", position: str = "", stars: str = "", status: str = "", page: int = 1):
+    """Recruiting classes by year: every recruit in a year's pool, where she
+    signed, and the team class rankings, with past years in a dropdown."""
+    sess, dyn = _nil_dynasty(session_id)
+    season = sess.get("season")
+    hist = getattr(dyn, "recruiting_history", {}) or {}
+    years = sorted((int(y) for y in hist), reverse=True)
+    try:
+        y = int(year) if year else (years[0] if years else None)
+    except ValueError:
+        y = years[0] if years else None
+    rec = hist.get(y) or hist.get(str(y)) or {} if y is not None else {}
+    rows = [dict(r) for r in (rec.get("recruits") or [])]
+    recorded = bool(rec.get("recruits"))
+    for r in rows:
+        r["status"] = "Signed" if r.get("to") else "Unsigned"
+        r["to_chip"] = _team_chip(r.get("to"), season)
+    schools = sorted({r["to"] for r in rows if r.get("to")})
+    positions = sorted({r["pos"] for r in rows if r.get("pos")})
+    if school:
+        rows = [r for r in rows if r.get("to") == school]
+    if position:
+        rows = [r for r in rows if r["pos"] == position]
+    if stars:
+        rows = [r for r in rows if str(r["stars"]) == stars]
+    if status:
+        rows = [r for r in rows if r["status"] == status]
+    view = view if view in ("top", "teams", "position") else "top"
+    team_rows = []
+    if view == "teams":
+        by = {}
+        for r in rows:
+            if r.get("to") and not r.get("walkon"):
+                by.setdefault(r["to"], []).append(r)
+        for team, rs in by.items():
+            rs.sort(key=lambda x: x["rank"])
+            team_rows.append({"team": team, "chip": _team_chip(team, season), "n": len(rs),
+                              "avg": round(sum(x["stars"] for x in rs) / len(rs), 2),
+                              "five": sum(1 for x in rs if x["stars"] == 5),
+                              "four": sum(1 for x in rs if x["stars"] == 4),
+                              "best": rs[0]})
+        team_rows.sort(key=lambda t: (-t["avg"], -t["n"], t["team"]))
+        flat_n = len(team_rows)
+    groups = []
+    if view == "top":
+        groups = [{"label": "National rankings", "rows": rows}]
+    elif view == "position":
+        for pos in sorted({r["pos"] for r in rows}):
+            groups.append({"label": pos, "rows": [r for r in rows if r["pos"] == pos]})
+    flat = [(g["label"], r) for g in groups for r in g["rows"]] if view != "teams" else []
+    total = len(flat) if view != "teams" else flat_n
+    pages = max(1, -(-total // PORTAL_PAGE))
+    page = max(1, min(pages, int(page or 1)))
+    lo, hi = (page - 1) * PORTAL_PAGE, page * PORTAL_PAGE
+    if view == "teams":
+        team_rows = team_rows[lo:hi]
+        groups = []
+    else:
+        chunk = flat[lo:hi]
+        groups = []
+        for label, r in chunk:
+            if not groups or groups[-1]["label"] != label:
+                full = next((len(rs) for lb, rs in _group_sizes(flat) if lb == label), 0)
+                groups.append({"label": label, "rows": [], "full": full})
+            groups[-1]["rows"].append(r)
+    return templates.TemplateResponse("nil/recruits.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        year=y, years=years, view=view, groups=groups, team_rows=team_rows, total=total,
+        recorded=recorded, rankings=rec.get("class_rankings") or [],
+        schools=schools, positions=positions, school=school, position=position, stars=stars,
+        status=status, page=page, pages=pages, first=lo + 1 if total else 0, last=min(hi, total)))
+
+
 @router.get("/nil/{session_id}/team/{team_name}/sc-hire", response_class=HTMLResponse)
 def nil_sc_hire(request: Request, session_id: str, team_name: str):
     """The head coach's hire page for her strength and conditioning coach."""
