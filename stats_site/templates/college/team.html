@@ -20,6 +20,14 @@
 .tm-nav a:hover { color: var(--fg-bright); border-bottom-color: var(--accent); }
 .tm-nav a.on { color: var(--fg-bright); font-weight: 600; border-bottom-color: var(--accent); }
 .tm-shape { display: flex; flex-wrap: wrap; gap: 40px; align-items: stretch; }
+.tm-front h2 { margin: 0 0 8px; }
+.tm-front-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 14px; }
+.tm-front-card { background: var(--bg-alt); border-radius: var(--card-radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tm-front-card p { margin: 0; }
+.tm-front-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 17px; font-weight: 600; color: var(--fg-bright); }
+.tm-front-top b { font-size: 28px; color: var(--accent); }
+.tm-front-track { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; }
+.tm-front-track i { display: block; height: 100%; background: var(--accent); }
 .tm-shape > div:first-child { flex: 1 1 340px; display: flex; flex-direction: column; gap: 10px; }
 .tm-shape h2 { margin: 0; }
 .tm-key { display: flex; flex-wrap: wrap; gap: 14px; }
@@ -40,6 +48,10 @@
 .tm-roster th.vb-group .vb-meta { display: inline; font-weight: 400; }
 .tm-roster a.vb-name { display: inline-block; min-height: 24px; }
 .tm-staff { display: flex; flex-wrap: wrap; gap: 28px; }
+.tm-gm-ratings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 20px; margin: 0; }
+.tm-gm-ratings div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding: 4px 0; }
+.tm-gm-ratings dt { color: var(--fg-dim); font-size: 14px; }
+.tm-gm-ratings dd { margin: 0; font-weight: 600; color: var(--fg-bright); }
 .tm-coach { flex: 1 1 280px; display: flex; gap: 16px; align-items: center; min-width: 0; }
 .tm-coach img, .tm-coach .tm-noface { width: 80px; height: 80px; border-radius: 10px; background: var(--chip); image-rendering: pixelated; flex-shrink: 0; }
 .tm-coach p { margin: 0; }
@@ -116,6 +128,7 @@
 <nav class="tm-nav" aria-label="Team sections">
   <a class="on" href="#roster-h">Roster</a>
   {% if coaching_staff %}<a href="#staff-h">Staff</a>{% endif %}
+  {% if nil %}<a href="#office-h">Front office</a><a href="#pay-h">Pay</a>{% endif %}
   <a href="#schedule-h">Schedule</a>
   {% if record or team_stats %}<a href="#stats-h">Stats</a>{% endif %}
   {% if season_tactics or installation %}<a href="#tactics-h">Tactics</a>{% endif %}
@@ -140,6 +153,23 @@
   </div>
   <div class="tm-bars" role="img" aria-label="Overall ratings of all {{ by_ovr|length }} players, highest to lowest, from {{ by_ovr[0].overall }} down to {{ by_ovr[-1].overall }}">
     {% for p in by_ovr %}<span class="tm-{{ band(p.overall) }}" title="{{ p.name }}, {{ p.overall }}" style="height:{{ [p.overall, 100]|min }}%"></span>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ── The lines: front grades from the line play ratings ── #}
+{% if front %}
+<section aria-labelledby="front-h" class="tm-front">
+  <h2 id="front-h">The lines</h2>
+  <p class="vb-meta">Grades from the line play ratings of the best four rushers, the best five run stoppers and the best five blockers, against the other {{ front.teams - 1 }} teams. Pass rush and run stop decide how often the defense gets sacks and stops runs in the backfield; the blocking grades decide how often the offense gives them up.</p>
+  <div class="tm-front-grid">
+  {% for r in front.rows %}
+    <div class="tm-front-card">
+      <p class="tm-front-top"><span>{{ r.label }}</span><b>{{ r.grade }}</b></p>
+      <div class="tm-front-track" aria-hidden="true"><i style="width:{{ r.pct }}%"></i></div>
+      <p class="vb-meta">{{ r.rank }}{{ 'st' if r.rank % 10 == 1 and r.rank % 100 != 11 else 'nd' if r.rank % 10 == 2 and r.rank % 100 != 12 else 'rd' if r.rank % 10 == 3 and r.rank % 100 != 13 else 'th' }} of {{ r.of }}{% if r.leader %} · led by <a href="/stats/college/{{ session_id }}/player/{{ team_name }}/{{ r.leader }}">{{ r.leader }}</a>{% endif %}</p>
+    </div>
+  {% endfor %}
   </div>
 </section>
 {% endif %}
@@ -212,7 +242,7 @@
     <summary class="vb-summary">Coaching Staff records, reputation and composure</summary>
     <div class="table-scroll">
     <table class="vb-table">
-      <thead><tr><th>Role</th><th>Name</th><th class="num">Overall</th><th class="num">Reputation</th><th>Calls</th><th>Style</th><th>Composure</th><th class="num">Won and lost</th><th class="num">Win rate</th></tr></thead>
+      <thead><tr><th>Role</th><th>Name</th><th class="num">Overall</th><th class="num">Reputation</th><th>Calls</th><th>Style</th><th>Composure</th><th class="num">Won and lost</th><th class="num">Win rate</th><th class="num">Salary</th><th class="num">Years left</th></tr></thead>
       <tbody>
       {% for c in coaching_staff %}
       <tr>
@@ -225,8 +255,22 @@
         <td>{{ c.composure_label }}</td>
         <td class="num">{{ c.career_wins }} and {{ c.career_losses }}</td>
         <td class="num">{{ '%.3f'|format(c.win_pct) }}</td>
+        <td class="num" data-sort="{{ c.salary or 0 }}">{% if c.salary %}${{ '{:,}'.format(c.salary) }}{% endif %}</td>
+        <td class="num">{{ c.years_left }}</td>
       </tr>
       {% endfor %}
+      {% if nil and nil.sc %}
+      <tr>
+        <td>Strength and conditioning</td>
+        <td><a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}#sc-h">{{ nil.sc.name }}</a></td>
+        <td class="num">{{ nil.sc.overall }}</td>
+        <td class="num">{{ nil.sc.reputation }}</td>
+        <td>None</td><td>Lines and conditioning</td><td></td>
+        <td class="num">{{ nil.sc.seasons }} {{ 'season' if nil.sc.seasons == 1 else 'seasons' }}</td><td></td>
+        <td class="num" data-sort="{{ nil.sc.salary or 0 }}">{% if nil.sc.salary %}${{ '{:,}'.format(nil.sc.salary) }}{% endif %}</td>
+        <td class="num">{{ nil.sc.contract }}</td>
+      </tr>
+      {% endif %}
       </tbody>
     </table>
     </div>
@@ -234,6 +278,88 @@
     <p class="vb-meta">Philosophy: {{ coaching_staff[0].philosophy }}{% if coaching_staff[0].coaching_style %}, {{ coaching_staff[0].coaching_style }}{% endif %}</p>
     {% endif %}
   </details>
+</section>
+{% endif %}
+
+{# ── Front office and pay (engine/nil_economy.py). Dynasty mode only. ── #}
+{% if nil %}
+<section aria-labelledby="office-h" class="vb-stack" style="gap:18px">
+  <h2 id="office-h" style="margin:0">Front office</h2>
+  <div class="tm-staff">
+    {% for seat, label, card in [('gm', 'General manager', nil.gm), ('sc', 'Strength and conditioning', nil.sc)] if card %}
+    <div class="tm-coach">
+      {% if card.face_src %}<img src="{{ card.face_src }}" alt="" width="80" height="80" loading="lazy">{% else %}<span class="tm-noface"></span>{% endif %}
+      <div class="vb-stack" style="gap:3px">
+        <p class="vb-label">{{ label }}</p>
+        <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}#{{ seat }}-h">{{ card.name }}</a>
+        <p class="vb-meta">{% if seat == 'gm' %}{{ card.persona }} · {{ card.overall }}{% else %}{{ card.overall }} · {{ card.injury_cut_pct }} percent fewer injuries{% endif %}</p>
+        {% if seat == 'sc' and card.line_sentence %}<p class="vb-meta">{{ card.line_sentence }}</p>{% endif %}
+        {% if seat == 'sc' and card.salary %}<p class="vb-meta">${{ '{:,}'.format(card.salary) }} a year · {{ card.contract }} {{ 'year' if card.contract == 1 else 'years' }} left</p>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if nil.is_mine and nil.seat %}
+  <div class="vb-card vb-card-tight vb-stack" style="gap:10px">
+    {% if nil.seat.open %}
+    <p class="vb-body">Your strength and conditioning seat is open. Your linemen get no line work while it is empty, and the market fills it when the next season starts.</p>
+    {% else %}
+    <p class="vb-body">Your strength and conditioning coach is paid like a coach, from the coaching payroll. You can fire her and hire a new one between seasons, once a year.</p>
+    {% endif %}
+    <div class="ck-inline" style="display:flex;flex-wrap:wrap;gap:8px">
+      {% if nil.seat.window and not nil.seat.open and not nil.seat.fired_this_year and nil.sc %}
+      <form method="post" action="/stats/do" class="ck-inline">
+        <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/front-office/fire-sc">
+        <input type="hidden" name="_back" value="/stats/college/{{ session_id }}/team/{{ team_name|urlencode }}#office-h">
+        <input type="hidden" name="_next" value="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/sc-hire">
+        <input type="hidden" name="_ok" value="Strength and conditioning coach fired. Pick her replacement.">
+        <button class="vb-btn vb-btn-sm" type="submit" onclick="return confirm('Fire {{ nil.sc.name }}? The program owes her buyout of ${{ '{:,}'.format(nil.sc.buyout) }}, and you pick her replacement next.')">Fire S&amp;C coach</button>
+      </form>
+      {% endif %}
+      <a class="vb-btn vb-btn-sm" href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/sc-hire">{{ 'Hire an S&C coach' if nil.seat.open else 'S&C market' }}</a>
+    </div>
+    {% if not nil.seat.window %}<p class="vb-meta">Staff changes wait until the season is over.</p>{% elif nil.seat.fired_this_year and not nil.seat.open %}<p class="vb-meta">You already fired a strength and conditioning coach this year.</p>{% endif %}
+    <p class="vb-meta">Staff pay this year: coaches ${{ '{:,}'.format(nil.seat.payroll.coaches) }}, strength and conditioning ${{ '{:,}'.format(nil.seat.payroll.sc) }}.</p>
+  </div>
+  {% endif %}
+  {% if nil.is_mine and nil.gm %}
+  <div class="vb-card vb-card-tight vb-stack" style="gap:10px">
+    <p class="vb-body">Your general manager runs the money on their own: the budget, every player's pay, and whether a player who wants more gets it. You choose the players you want; the GM decides what gets funded. Your one say is firing the GM.</p>
+    <dl class="tm-gm-ratings">
+      {% for r in nil.gm.ratings %}<div><dt>{{ r.label }}</dt><dd class="vb-num">{{ r.value }}</dd></div>{% endfor %}
+    </dl>
+    {% if nil.fired_this_year %}
+    <p class="vb-meta">You already changed general managers this year.</p>
+    {% else %}
+    <form method="post" action="/stats/do" class="ck-inline">
+      <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/front-office/fire-gm">
+      <input type="hidden" name="_back" value="/stats/college/{{ session_id }}/team/{{ team_name|urlencode }}#office-h">
+      <input type="hidden" name="_ok" value="General manager fired. A new one is in place.">
+      <button class="vb-btn vb-btn-sm" type="submit" onclick="return confirm('Fire {{ nil.gm.name }}? A new general manager comes from the market at once.')">Fire GM</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<section aria-labelledby="pay-h" class="tm-sec">
+  <h2 id="pay-h">Pay</h2>
+  <p class="vb-body">{{ nil.year }} NIL budget <strong class="vb-num">{{ nil.budget|bucks }}</strong>, spent <strong class="vb-num">{{ nil.spent|bucks }}</strong>. Set by the general manager. Tap a column to sort. <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">Money history</a></p>
+  <div class="table-scroll">
+  <table class="vb-table">
+    <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col">Year</th><th scope="col" class="num">Overall</th><th scope="col" class="num">Pay</th><th scope="col">Deal</th></tr></thead>
+    <tbody>
+    {% for r in nil.rows %}
+    <tr class="vb-hover">
+      <th scope="row"><a class="vb-name" href="/stats/college/{{ session_id }}/player/{{ team_name }}/{{ r.name }}">{{ r.name }}</a></th>
+      <td>{{ r.pos }}</td><td>{{ r.year }}</td><td class="num">{{ r.ovr }}</td>
+      <td class="num" data-sort="{{ r.amount }}">{{ r.amount|bucks }}</td>
+      <td style="white-space:normal">{{ {'base': 'Set by the GM', 'kept': 'Raise to stay', 'transfer': 'Transfer deal', 'draft': 'Portal draft slot', 'recruit': 'Recruit deal'}.get(r.kind, r.kind) }}{% if r.franchise %}<br><span class="vb-chip">Franchise player, paid by a booster: {{ r.booster|bucks }} more</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
 </section>
 {% endif %}
 

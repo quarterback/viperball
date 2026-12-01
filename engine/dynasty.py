@@ -282,6 +282,8 @@ class Dynasty:
 
     # Development history: year -> list of notable development event dicts
     development_history: Dict[int, List[dict]] = field(default_factory=dict)
+    # Staff development stock ledger: player_id -> entry (engine/dev_stock.py)
+    dev_stock_ledger: Dict[str, dict] = field(default_factory=dict)
 
     # Recruiting history: year -> recruiting cycle results (class rankings, signed recruits)
     recruiting_history: Dict[int, dict] = field(default_factory=dict)
@@ -291,6 +293,9 @@ class Dynasty:
 
     # NIL history: year -> NIL program summary per team
     nil_history: Dict[int, dict] = field(default_factory=dict)
+    # NIL economy and front office (engine/nil_economy.py): GMs, S&C
+    # coaches, budgets and pay sheets. Plain JSON; old saves start empty.
+    nil_state: Dict[str, object] = field(default_factory=dict)
 
     # Team prestige ratings (updated each offseason)
     team_prestige: Dict[str, int] = field(default_factory=dict)
@@ -954,6 +959,13 @@ class Dynasty:
                         team_inj = season_injured.setdefault(inj.team_name, [])
                         team_inj.append(inj.player_name)
 
+            team_injury_counts: Dict[str, int] = {}
+            if injury_tracker is not None:
+                for inj in injury_tracker.season_log:
+                    team_injury_counts[inj.team_name] = team_injury_counts.get(inj.team_name, 0) + 1
+            league_injury_mean = (sum(team_injury_counts.values()) / max(1, len(player_cards))
+                                  if team_injury_counts else None)
+
             human_teams = set()
             if self.coach and self.coach.team_name:
                 human_teams.add(self.coach.team_name)
@@ -983,8 +995,10 @@ class Dynasty:
 
                 team_dev_boost = 0.0
                 unit_staff = {}
+                mentor_mult = 1.0
                 if dq_team_boosts and team_name in dq_team_boosts:
                     team_dev_boost = dq_team_boosts[team_name].get("development", 0.0)
+                dq_boost = team_dev_boost
                 # Coaching: HC development attribute adds to dev_boost
                 if hasattr(self, '_coaching_staffs') and team_name in self._coaching_staffs:
                     from engine.coaching import compute_dev_boost, get_sub_archetype_effects
@@ -994,13 +1008,32 @@ class Dynasty:
                     hc = self._coaching_staffs[team_name].get("head_coach")
                     if hc:
                         sub_fx = get_sub_archetype_effects(hc)
-                        team_dev_boost *= sub_fx.get("development_bonus_multiplier", 1.0)
-                from engine.coach_career import position_boost
-                from engine.position_staff import instruction
-                report = apply_team_development(cards, rng=dev_rng, dev_boost=team_dev_boost,
-                    position_boosts={p.position:position_boost(unit_staff,p.position) for p in cards},
-                    position_instructions={p.position:instruction(unit_staff,p.position,
-                        getattr(season,"style_configs",{}).get(team_name,{})) for p in cards})
+                        mentor_mult = sub_fx.get("development_bonus_multiplier", 1.0)
+                        team_dev_boost *= mentor_mult
+                from engine import dev_stock
+                from engine.lifer import factor as _lifer_f
+                if dev_stock.ENABLED:
+                    # Staff teaching from a finite stock (engine/dev_stock.py),
+                    # then the strength and conditioning coach's own pass.
+                    from engine.nil_economy import sc_for
+                    from engine.front_office import sc_tenure_factor
+                    sc = sc_for(self, team_name)
+                    report = dev_stock.develop_team(cards, unit_staff, season=year,
+                        ledger=self.dev_ledger(), rng=dev_rng, dq_boost=dq_boost,
+                        team=team_name, hc_multiplier=mentor_mult * _lifer_f(unit_staff, "development", year, team_name),
+                        sc=sc, sc_tenure=sc_tenure_factor(sc, year + 1))
+                    # Her line work and her program's injuries go on her record.
+                    from engine.front_office import record_sc_lines
+                    record_sc_lines(sc, year, team_name, getattr(report, "sc_lines", None),
+                                    injuries=team_injury_counts.get(team_name, 0) if injury_tracker is not None else None,
+                                    league_injuries=league_injury_mean)
+                else:
+                    from engine.coach_career import position_boost
+                    from engine.position_staff import instruction
+                    report = apply_team_development(cards, rng=dev_rng, dev_boost=team_dev_boost,
+                        position_boosts={p.position:position_boost(unit_staff,p.position) for p in cards},
+                        position_instructions={p.position:instruction(unit_staff,p.position,
+                            getattr(season,"style_configs",{}).get(team_name,{})) for p in cards})
                 for ev in report.notable_events:
                     dev_events.append({
                         "team": team_name,
@@ -1025,7 +1058,9 @@ class Dynasty:
                             # Copy developed ratings back before that round trip.
                             for attr in ("speed", "stamina", "agility", "power",
                                          "awareness", "hands", "kicking", "kick_power",
-                                         "kick_accuracy", "lateral_skill", "tackling"):
+                                         "kick_accuracy", "lateral_skill", "tackling",
+                                         "pass_rush_technique", "pass_rush_strength",
+                                         "run_stop", "pass_block", "run_block"):
                                 setattr(player, attr, getattr(card, attr))
                             player.year = card.year
                             player.redshirt = card.redshirt
@@ -1043,6 +1078,9 @@ class Dynasty:
                             if hasattr(card, '_was_redshirted'):
                                 del card._was_redshirted
 
+            from engine.dev_stock import prune_ledger
+            prune_ledger(self.dev_ledger(), (c.player_id or c.full_name
+                                             for cs in player_cards.values() for c in cs))
             self.development_history[year] = dev_events
             if redshirt_events:
                 self.development_history[f"{year}_redshirts"] = redshirt_events
@@ -1407,6 +1445,13 @@ class Dynasty:
             rng=rng,
         )
 
+        # Strength and conditioning coaches with the record for it contest
+        # the seats the portal filled with newcomers (engine/sc_careers.py),
+        # on streams of their own, so the draws above and below are unmoved.
+        from engine import sc_careers
+        sc_moves = sc_careers.run(self, coaching_portal, active_staffs, self.team_prestige,
+                                  year, human=human_team)
+
         self._coaching_staffs.update(active_staffs)
         # Establish the program school before recruiting; do not re-roll it
         # from a new random seed on the next season opening.
@@ -1440,6 +1485,7 @@ class Dynasty:
             "changes": coaching_changes,
             "portal_summary": coaching_portal.get_summary(),
             "portal_hires": coaching_portal.hires,
+            "sc_moves": sc_moves,
             "development": development_events,
             "tactical_learning": tactical_learning,
             "mentorship": mentorship_events,
@@ -1575,37 +1621,18 @@ class Dynasty:
         # ── 1b. Coaching staff management (V2.4 Coaching Portal) ──
         result["coaching"] = self.run_coaching_offseason(player_cards, rng=rng)
 
-        # ── 2. Build NIL programs ──
-        self._nil_programs = {}
-        nil_summary = {}
-        for team_name in self.team_histories:
-            prestige = self.team_prestige.get(team_name, 50)
-            # Determine market from conference data (simplified)
-            state = ""
-            for conf in self.conferences.values():
-                if team_name in conf.teams:
-                    break
-            market = estimate_market_tier(state) if state else "medium"
-
-            prev_wins = 5
-            champ = False
-            if prev_year in self.awards_history:
-                awards = self.awards_history[prev_year]
-                if team_name == awards.champion:
-                    champ = True
-            sr = self.team_histories[team_name].season_records.get(prev_year, {})
-            prev_wins = sr.get("wins", 5)
-
-            program = auto_nil_program(
-                team_name=team_name,
-                prestige=prestige,
-                market=market,
-                previous_wins=prev_wins,
-                championship=champ,
-                rng=rng,
-            )
-            self._nil_programs[team_name] = program
-            nil_summary[team_name] = program.get_deal_summary()
+        # ── 2. Front office and NIL (engine/nil_economy.py) ──
+        # GMs are booked, fired and hired; budgets are set from prestige,
+        # the home market (from the program's state), results and boosters;
+        # the whisperer decides who asks for more money.
+        from engine import nil_economy
+        # The old budget roll took two draws per program from this rng; take
+        # them still so the portal and recruiting draws are unchanged.
+        for _team in self.team_histories:
+            rng.randint(500_000, 1_000_000)
+            rng.uniform(0.90, 1.10)
+        front = nil_economy.offseason_open(self, player_cards, year, season)
+        nil_summary = {t: p.get_deal_summary() for t, p in self._nil_programs.items()}
 
         # ── 2b. Buy-game NIL bonuses ──
         # Teams that played buy games (visited a much higher-prestige team)
@@ -1632,7 +1659,7 @@ class Dynasty:
                 prog.retention_pool += bonus * 0.2
         result["buy_game_bonuses"] = buy_game_bonuses
 
-        self.nil_history[prev_year] = nil_summary
+        # Pay sheets land in nil_history when the season starts (nil_economy.ensure).
         result["nil"] = nil_summary
 
         # ── 3. Retention risks (for human team) ──
@@ -1680,9 +1707,20 @@ class Dynasty:
                 coaching_retention[tn] += retention
 
         portal = TransferPortal(year=year)
+        # One decision to leave, with its reasons (engine/motivation.py).
+        from engine import motivation
+        world, leave = motivation.offseason_decisions(
+            self, player_cards, year, season,
+            team_records=team_records, retention=coaching_retention,
+            stay=front.get("franchise_kept") or ())
         populate_portal(portal, player_cards, team_records, rng=rng,
                        coaching_retention=coaching_retention,
-                       team_prestige=self.team_prestige)
+                       team_prestige=self.team_prestige,
+                       money_seekers=front["money_seekers"],
+                       player_retention=front["player_retention"],
+                       decisions=leave)
+        nil_economy.tag_portal(portal, player_cards)
+        pricer = nil_economy.portal_pricer(self, year)
 
         # CPU teams make portal offers based on actual roster needs
         team_regions = self._estimate_team_regions()
@@ -1731,7 +1769,14 @@ class Dynasty:
                 coaching_staff=self._coaching_staffs.get(team_name),
                 style_config=self.coaching_history.get(year, {}).get("planned_schools", {}).get(team_name, season.style_configs.get(team_name, {})),
                 current_roster=roster,
+                pricer=pricer,
+                world=world,
             )
+
+        # GMs with money left go after players who left their school for money.
+        nil_economy.gm_money_offers(self, portal, player_cards, year, skip={human_team})
+        # Boosters at the smaller programs go after one franchise player each.
+        nil_economy.franchise_portal_offers(self, portal, year, world, human=human_team)
 
         # Human portal picks (instant commit)
         if human_portal_picks:
@@ -1746,7 +1791,25 @@ class Dynasty:
             team_prestige=self.team_prestige,
             team_regions=team_regions,
             rng=rng,
+            world=world,
         )
+        # Programs that missed offer again to the players still looking.
+        from engine.transfer_portal import later_portal_rounds
+        _planned = self.coaching_history.get(year, {}).get("planned_schools", {})
+        later_portal_rounds(
+            portal, [t for t in self.team_histories if t != human_team and t in player_cards],
+            world, self.team_prestige, team_regions, year, pricer=pricer,
+            staffs=self._coaching_staffs, styles={**season.style_configs, **_planned},
+            budgets={t: p.portal_pool for t, p in self._nil_programs.items()})
+        # Players nobody offered are drafted, weakest programs first, at slotted pay.
+        from engine.transfer_portal import portal_draft
+        portal_draft(portal, [t for t in self.team_histories if t in player_cards], world,
+                     self.team_prestige, skip={human_team})
+        portal_result = {}
+        for _e in portal.entries:
+            if _e.committed_to and _e.committed_to != _e.origin_team:
+                portal_result.setdefault(_e.committed_to, []).append(_e)
+        nil_economy.record_portal(self, portal, year, world=world)
         self.portal_history[prev_year] = {
             "transfers": portal.get_class_summary(),
             "total_entries": len(portal.entries),
@@ -1807,9 +1870,16 @@ class Dynasty:
                 _team_infra[tn] = self._team_infrastructure[tn]
             # Roster: use player_cards if available
             if player_cards and tn in player_cards:
+                _moved_out = {id(e.player_card) for e in portal.entries
+                              if e.origin_team == tn and e.committed_to and e.committed_to != tn}
                 _team_rosters_for_recruit[tn] = [
-                    {"position": getattr(c, "position", ""), "year": getattr(c, "year", "")}
-                    for c in player_cards[tn] if getattr(c, "year", "") != "Graduate"
+                    {"position": getattr(c, "position", ""), "year": getattr(c, "year", ""),
+                     "overall": c.overall}
+                    for c in player_cards[tn]
+                    if getattr(c, "year", "") != "Graduate" and id(c) not in _moved_out
+                ] + [
+                    {"position": e.position, "year": e.player_card.year, "overall": e.overall}
+                    for e in portal_result.get(tn, [])
                 ]
 
         # Compute portal losses/gains per team for walk-on assignment
@@ -1829,6 +1899,10 @@ class Dynasty:
                                               list(season.teams), pool_size)
         result["hs_league"] = league_summary(self._hs_league)
 
+        _recruit_world = motivation.World.build(
+            self, _team_rosters_for_recruit, year, season,
+            style_configs={**season.style_configs,
+                           **self.coaching_history.get(year, {}).get("planned_schools", {})})
         recruit_result = run_full_recruiting_cycle(
             year=year,
             team_names=list(self.team_histories.keys()),
@@ -1851,7 +1925,12 @@ class Dynasty:
             team_coaching_staffs=self._coaching_staffs,
             team_style_configs={**season.style_configs, **self.coaching_history.get(year, {}).get("planned_schools", {})},
             team_position_staffs=self._coaching_staffs,
+            world=_recruit_world,
+            before_signing=lambda boards, all_nil, pool: nil_economy.franchise_recruit_offers(
+                self, boards, all_nil, pool, year, _recruit_world),
         )
+        nil_economy.record_signings(self, recruit_result["signed"],
+                                    {t: {} for t in recruit_result["signed"]}, year)
 
         # Store signed recruits for roster maintenance in advance_season()
         self._pending_signed_recruits = recruit_result["signed"]
@@ -1897,11 +1976,17 @@ class Dynasty:
             "Skyline Conference": "west_coast",
             "Pacific Rim": "west_coast",
         }
+        # A program's own state decides first; the conference names above
+        # are from an older league and match almost nothing now, which left
+        # every program in the midwest.
+        from engine.transfer_portal import _REGION_FROM_STATE
+        from engine.nil_economy import home_state
         result = {}
         for conf_name, conf in self.conferences.items():
             region = conf_region_map.get(conf_name, "midwest")
             for team in conf.teams:
-                result[team] = region
+                by_state = _REGION_FROM_STATE.get(home_state(team, self))
+                result[team] = by_state[0] if by_state else region
         return result
 
     def get_recruiting_history(self, year: int) -> Optional[dict]:
@@ -2096,6 +2181,15 @@ class Dynasty:
     def get_injury_report(self, year: int) -> Optional[dict]:
         """Return the injury report for a given year."""
         return self.injury_history.get(year)
+
+    def dev_ledger(self) -> Dict[str, dict]:
+        """Staff development ledger by player id (engine/dev_stock.py).
+
+        Older saves have none; it starts empty and fills next offseason."""
+        ledger = getattr(self, "dev_stock_ledger", None)
+        if ledger is None:
+            ledger = self.dev_stock_ledger = {}
+        return ledger
 
     def get_development_events(self, year: int) -> List[dict]:
         """Return notable development events for a given offseason year."""
@@ -2384,6 +2478,8 @@ class Dynasty:
             "team_installations": dict(getattr(self, "_team_installations", {}) or {}),
             "playbook_assignments": self.playbook_assignments,
             "pending_computer_books": self.pending_computer_books,
+            "dev_stock_ledger": self.dev_ledger(),
+            "nil_state": getattr(self, "nil_state", None) or {},
         }
 
         if self._hs_league is not None:
@@ -2440,6 +2536,8 @@ class Dynasty:
         from engine.team_installation import ensure_installation
         dynasty.playbook_assignments = data.get("playbook_assignments") or {}
         dynasty.pending_computer_books = data.get("pending_computer_books") or []
+        dynasty.dev_stock_ledger = data.get("dev_stock_ledger") or {}
+        dynasty.nil_state = data.get("nil_state") or {}
         dynasty._team_installations = {
             name: ensure_installation(rec, name)
             for name, rec in (data.get("team_installations") or {}).items() if rec

@@ -220,6 +220,27 @@
   </tbody>
 </table>
 
+{# Her years as a strength and conditioning coach, before she coached #}
+{% if sc_career %}
+<h2>Before coaching: strength and conditioning</h2>
+<p>{{ coach.full_name }} was a strength and conditioning coach for {{ sc_career.seasons }} season{{ '' if sc_career.seasons == 1 else 's' }} before taking a coaching job. Her linemen gained {{ "%.1f"|format(sc_career.line_points) }} line points a player a year from her work. Her name in that job stood at {{ sc_career.reputation }} out of 100 when she left it.</p>
+{% if sc_career.programs %}
+<ul>
+  {% for h in sc_career.programs %}<li>{{ h.team }}, {{ h['from'] }} to {{ h.to or 'now' }}{% if h.left %}: {{ h.left }}{% endif %}</li>{% endfor %}
+</ul>
+{% endif %}
+{% if sc_career.lines %}
+<div class="table-scroll"><table>
+  <thead><tr><th>Year</th><th>Program</th><th>Her lines</th><th class="num">Injuries</th><th class="num">League average</th></tr></thead>
+  <tbody>
+  {% for r in sc_career.lines %}
+  <tr><td>{{ r.year }}</td><td>{{ r.team }}</td><td>{{ r.sentence|replace('Lines: ', '')|capitalize }}</td><td class="num">{{ r.injuries if r.injuries is not none else '' }}</td><td class="num">{{ "%.1f"|format(r.league_injuries) if r.league_injuries else '' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endif %}
+
 {# Career History #}
 {% if career_history %}
 <h2>Career history</h2>

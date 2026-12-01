@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}NIL · Viperball Stats{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span>NIL</div></div>
+{% endblock %}
+{% block content %}
+<div class="vb-page">
+  <section class="vb-stack">
+    <h1 style="margin:0">NIL</h1>
+    <p class="vb-body">Every program's NIL budget, what it spends, its general manager and its biggest deals. Money is counted in bucks (₳). NIL runs in dynasty mode.</p>
+  </section>
+  <section aria-labelledby="open-h">
+    <h2 id="open-h">Open dynasties</h2>
+    {% if active %}
+    <ul class="vb-links">
+      {% for a in active %}
+      <li><a href="/stats/nil/{{ a.session_id }}/">{{ a.name }}</a> <span class="vb-meta">{{ a.team }}, {{ a.year }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="vb-body">No dynasty is open. <a href="/stats/dynasty/">Start or open a dynasty</a> to see the money.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

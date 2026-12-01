@@ -103,12 +103,14 @@
     <header>
       <h2 id="av-h">Available players <span class="vb-meta" style="display:inline;font-size:18px">{{ available|length }}</span></h2>
       <p class="vb-meta">Place your bids, then advance to settle the round. Computer teams bid too.</p>
+      {% include "_ratings_toggle.html" %}
+      {% if available and available[0].estimated %}<p class="vb-meta">Scout ratings: every rating here is your staff's estimate and potential is a scouted range. The VS column is the ViperScout overall.</p>{% endif %}
     </header>
     <div class="table-scroll"><table class="vb-table mp-avail">
       <thead>
         <tr>
           <th>Player</th><th>Pos</th>
-          <th class="num">OVR</th><th class="num">POT</th>
+          <th class="num">OVR</th>{% if available[0].estimated %}<th class="num" title="ViperScout overall">VS</th>{% endif %}<th class="num">POT</th>
           <th>Year</th><th>From</th>
           <th class="num" title="Speed">SPD</th><th class="num" title="Power">PWR</th><th class="num" title="Agility">AGI</th>
           <th class="num" title="Awareness">AWR</th><th class="num" title="Hands">HND</th><th class="num" title="Kicking">KCK</th>
@@ -124,7 +126,8 @@
         <td class="vb-name">{{ p.player_name }}</td>
         <td><span class="ck-pos">{{ p.position }}</span></td>
         <td class="num {% if p.overall >= 55 %}stat-elite{% elif p.overall >= 40 %}stat-good{% elif p.overall < 15 %}stat-bad{% endif %}">{{ p.overall }}</td>
-        <td class="num">{{ p.get("potential", "?") }}</td>
+        {% if p.estimated %}<td class="num">{{ p.service_overall }}</td>{% endif %}
+        <td class="num" style="white-space:nowrap">{{ p.get("potential", "?") }}</td>
         <td>{{ p.year }}</td>
         <td class="ck-dim">{{ p.origin_team }}</td>
         <td class="num {% if p.get('speed', 0) >= 80 %}stat-elite{% elif p.get('speed', 0) >= 65 %}stat-good{% elif p.get('speed', 0) < 45 %}stat-bad{% endif %}">{{ p.get("speed", "?") }}</td>

@@ -280,6 +280,9 @@ def _game(offense, defense_pkgs, style, defense, seed):
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
     from benchmark_defensive_coaches import coach, dc_variant
+    # Fresh rosters are drawn from the global generator: seed it first so
+    # the game does not depend on which tests ran before this one.
+    random.seed(seed)
     home = load_team_from_json("data/teams/alabama.json", fresh=True)
     away = load_team_from_json("data/teams/duke.json", fresh=True)
     staff = {"head_coach": coach("t-hc", "head_coach"), "oc": coach("t-oc", "oc")}

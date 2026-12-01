@@ -15,6 +15,7 @@ it can live inside a save file.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -426,12 +427,12 @@ _POSITION_WEIGHTS: Dict[str, Dict[str, float]] = {
     },
     "Offensive Line": {
         "speed": 0.7, "stamina": 1.2, "kicking": 0.5, "lateral_skill": 0.8,
-        "tackling": 1.6, "agility": 0.7, "power": 1.6, "awareness": 0.9,
+        "tackling": 0.6, "agility": 0.7, "power": 1.1, "awareness": 0.9,
         "hands": 0.6, "kick_power": 0.3, "kick_accuracy": 0.3,
     },
     "Defensive Line": {
         "speed": 0.8, "stamina": 1.1, "kicking": 0.5, "lateral_skill": 0.8,
-        "tackling": 1.5, "agility": 0.8, "power": 1.5, "awareness": 1.0,
+        "tackling": 1.0, "agility": 0.8, "power": 1.0, "awareness": 1.0,
         "hands": 0.6, "kick_power": 0.3, "kick_accuracy": 0.3,
     },
     "Keeper": {
@@ -445,6 +446,61 @@ _POSITION_WEIGHTS: Dict[str, Dict[str, float]] = {
         "hands": 1.0, "kick_power": 0.7, "kick_accuracy": 0.7,
     },
 }
+
+
+# Line play ratings in the position overall (engine/front_ratings.py).
+# Football GM puts about 44 percent of a defensive lineman's overall on pass
+# rushing and 44 on run stopping; here the line ratings take a bit over a
+# third of a lineman's overall, next to the athletic ratings, and power and
+# tackling (which also feed the composites) count less than before.
+_FRONT_WEIGHTS: Dict[str, Dict[str, float]] = {
+    "Defensive Line": {"pass_rush_technique": 1.4, "pass_rush_strength": 1.4, "run_stop": 2.4},
+    "Offensive Line": {"pass_block": 2.6, "run_block": 2.6},
+    "Keeper": {"run_stop": 0.5},
+    "Halfback": {"pass_block": 0.3, "run_block": 0.3},
+    "Viper": {"run_block": 0.2},
+    "Wingback": {"run_block": 0.2},
+    "Slotback": {"run_block": 0.2},
+}
+
+
+_OVERALL_ORDER = ("speed", "stamina", "kicking", "lateral_skill", "tackling", "agility",
+                  "power", "awareness", "hands", "kick_power", "kick_accuracy")
+
+
+def position_overall(position: str, ratings: Dict[str, float], front: Dict[str, float]) -> int:
+    """The position weighted overall shared by PlayerCard, Recruit and the
+    high school player, so a player reads the same number everywhere.
+    ratings holds the eleven base ratings, front the line play ratings."""
+    w = _get_position_weights(position)
+    fw = _FRONT_WEIGHTS.get(position, {})
+    raw = 0.0
+    for attr in _OVERALL_ORDER:
+        raw = raw + ratings[attr] * w[attr]
+    for attr in sorted(fw):
+        raw = raw + front[attr] * fw[attr]
+    raw = raw / (sum(w.values()) + sum(fw.values()))
+    return min(99, max(10, int(raw)))
+
+
+def front_for(name: str, position: str, ratings: Dict[str, float]) -> Dict[str, int]:
+    """Line play ratings for someone known only by name, position and base
+    ratings (a recruit or a high school player), matching what her card will
+    derive once she signs (the card starts with no archetype)."""
+    return dict(_front_for(name, position, tuple(sorted(ratings.items()))))
+
+
+@lru_cache(maxsize=65536)
+def _front_for(name, position, items):
+    from types import SimpleNamespace
+    from engine.front_ratings import derive_front_ratings
+    return tuple(derive_front_ratings(
+        SimpleNamespace(name=name, position=position, archetype="none", **dict(items))).items())
+
+
+def _front_kwargs(p) -> dict:
+    from engine.front_ratings import front_kwargs
+    return front_kwargs(p)
 
 
 def _get_position_weights(position: str) -> Dict[str, float]:
@@ -530,6 +586,22 @@ class PlayerCard:
     loyalty: float = 0.5             # 0.0 = will transfer at any excuse, 1.0 = ride-or-die
     original_stars: int = 0          # star rating at recruitment (for bust/gem detection)
     work_rate: int = 0               # 0 = derive from stamina (older saves)
+    # What she cares about besides money (engine/motivation.py). Empty on
+    # older players: derived from her id the same way every time.
+    motivation: Dict = field(default_factory=dict)
+    # Every time she changed schools: {year, from, to, why, how, pick, pay}.
+    moves: List[dict] = field(default_factory=list)
+
+    # ── Line play ratings (engine/front_ratings.py; 0 = derive) ──
+    pass_rush_technique: int = 0
+    pass_rush_strength: int = 0
+    run_stop: int = 0
+    pass_block: int = 0
+    run_block: int = 0
+
+    def __post_init__(self):
+        from engine.front_ratings import ensure_front_ratings
+        ensure_front_ratings(self)
 
     # ── Computed ──
     @property
@@ -543,22 +615,9 @@ class PlayerCard:
     @property
     def overall(self) -> int:
         """Position-weighted overall rating (0-100)."""
-        w = _get_position_weights(self.position)
-        total_weight = sum(w.values())
-        raw = (
-            self.speed        * w["speed"]        +
-            self.stamina      * w["stamina"]       +
-            self.kicking      * w["kicking"]       +
-            self.lateral_skill * w["lateral_skill"] +
-            self.tackling     * w["tackling"]      +
-            self.agility      * w["agility"]       +
-            self.power        * w["power"]         +
-            self.awareness    * w["awareness"]     +
-            self.hands        * w["hands"]         +
-            self.kick_power   * w["kick_power"]    +
-            self.kick_accuracy * w["kick_accuracy"]
-        ) / total_weight
-        return min(99, max(10, int(raw)))
+        from engine.front_ratings import rating as _front, FRONT_ATTRS
+        return position_overall(self.position, {a: getattr(self, a) for a in _OVERALL_ORDER},
+                                {a: _front(self, a) for a in FRONT_ATTRS})
 
     @property
     def star_rating(self) -> str:
@@ -641,6 +700,11 @@ class PlayerCard:
                 "lateral_skill": self.lateral_skill,
                 "tackling": self.tackling,
                 "work_rate": self.work_rate,
+                "pass_rush_technique": self.pass_rush_technique,
+                "pass_rush_strength": self.pass_rush_strength,
+                "run_stop": self.run_stop,
+                "pass_block": self.pass_block,
+                "run_block": self.run_block,
             },
             "potential": self.potential,
             "star_rating": self.star_rating,
@@ -662,6 +726,8 @@ class PlayerCard:
             "transfer_count": self.transfer_count,
             "loyalty": self.loyalty,
             "original_stars": self.original_stars,
+            "motivation": dict(getattr(self, "motivation", None) or {}),
+            "moves": [dict(m) for m in (getattr(self, "moves", None) or [])],
             "career_totals": {
                 "games": self.career_games,
                 "yards": self.career_yards,
@@ -708,6 +774,11 @@ class PlayerCard:
             lateral_skill=ratings.get("lateral_skill", 75),
             tackling=ratings.get("tackling", 75),
             work_rate=ratings.get("work_rate", 0),
+            pass_rush_technique=ratings.get("pass_rush_technique", 0),
+            pass_rush_strength=ratings.get("pass_rush_strength", 0),
+            run_stop=ratings.get("run_stop", 0),
+            pass_block=ratings.get("pass_block", 0),
+            run_block=ratings.get("run_block", 0),
             potential=d.get("potential", 3),
             development=d.get("development", "normal"),
             redshirt=d.get("redshirt", False),
@@ -728,6 +799,8 @@ class PlayerCard:
             transfer_count=d.get("transfer_count", 0),
             loyalty=d.get("loyalty", 0.5),
             original_stars=d.get("original_stars", 0),
+            motivation=dict(d.get("motivation") or {}),
+            moves=[dict(m) for m in (d.get("moves") or [])],
         )
 
     def summary_line(self) -> str:
@@ -793,10 +866,13 @@ def player_to_card(player, team_name: str = "") -> PlayerCard:
         transfer_count=getattr(player, "transfer_count", 0),
         loyalty=getattr(player, "loyalty", 0.5),
         original_stars=getattr(player, "original_stars", 0),
+        motivation=dict(getattr(player, "motivation", None) or {}),
+        moves=[dict(m) for m in (getattr(player, "moves", None) or [])],
         career_seasons=[SeasonStats.from_dict(x) if isinstance(x, dict) else x
                         for x in getattr(player, "career_seasons", [])],
         career_awards=list(getattr(player, "career_awards", [])),
         work_rate=getattr(player, "work_rate", 0) or 0,
+        **_front_kwargs(player),
     )
 
 
@@ -833,10 +909,13 @@ def card_to_player(card: PlayerCard) -> "Player":
         redshirt_used=card.redshirt_used,
         archetype=card.archetype,
         work_rate=getattr(card, "work_rate", 0) or 0,
+        **_front_kwargs(card),
     )
     for key in ("field_intelligence", "coachability", "gpa", "sat_score", "academic_risk",
                 "transfer_count", "loyalty", "original_stars"):
         setattr(player, key, getattr(card, key))
+    player.motivation = dict(getattr(card, "motivation", None) or {})
+    player.moves = [dict(m) for m in (getattr(card, "moves", None) or [])]
     player.career_seasons = [s.to_dict() for s in card.career_seasons]
     player.career_awards = list(card.career_awards)
     return player

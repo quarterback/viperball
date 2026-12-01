@@ -75,6 +75,11 @@
         <dt>Academics</dt><dd class="{% if recruit.academic_risk == 'ineligible' %}stat-bad{% else %}stat-warn{% endif %}">{{ recruit.academic_risk|capitalize }}</dd>
         {% endif %}
       </dl>
+      {% if cares %}
+      <p class="vb-body" style="margin:14px 0 0">{{ cares.text }}</p>
+      <p class="vb-meta" style="margin:6px 0 0">How she weighs a school: {% for b in cares.bars %}{{ b.label|lower if not loop.first else b.label }} {{ b.pct }}{{ ', ' if not loop.last else '.' }}{% endfor %}</p>
+      {% if your %}<p class="vb-meta" style="margin:6px 0 0">{{ your.team }}: {% if your.miles is not none %}about {{ '{:,}'.format(your.miles) }} miles from her home{% else %}a long way from her home{% endif %}, and her skills are {{ your.fit }} for your scheme.</p>{% endif %}
+      {% endif %}
     </section>
 
     <section class="vb-card rp-rating" aria-labelledby="rate-h">
@@ -186,7 +191,27 @@
     </div>
 
     <div>
-    {% if recruit.true_speed is defined and recruit.true_speed %}
+    {% if scout and not scout.exact %}{% include "_ratings_toggle.html" %}{% endif %}
+    {% if scout and not scout.exact and scout_on %}
+    <section class="ck-sec" aria-labelledby="scout-h">
+      <h2 id="scout-h">Scouting reports</h2>
+      <p class="vb-meta">Estimates, not the real numbers. Your staff reads this recruit to within about {{ scout.staff.error }} points{% if recruit.scout_level == 'full' %} after a full scouting visit{% elif recruit.scout_level == 'basic' %} after a basic scouting visit{% endif %}. ViperScout reads to within about {{ scout.service.error }}. Both are redone every season.</p>
+      <dl class="ck-tiles">
+        <div><dt>Overall, your staff</dt><dd>{{ scout.staff.overall }}</dd></div>
+        <div><dt>Potential, your staff</dt><dd>{{ scout.staff.potential_text }}</dd></div>
+        <div><dt>Overall, ViperScout</dt><dd>{{ scout.service.overall }}</dd></div>
+        <div><dt>Potential, ViperScout</dt><dd>{{ scout.service.potential_text }}</dd></div>
+      </dl>
+      <div class="table-scroll"><table class="vb-table">
+        <thead><tr><th>Attribute</th><th class="num">Your staff</th><th class="num">ViperScout</th></tr></thead>
+        <tbody>
+        {% for r in scout.rows %}
+        <tr><td>{{ r.label }}</td><td class="num">{{ r.staff }}</td><td class="num">{{ r.service }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+    {% elif recruit.true_speed is defined and recruit.true_speed %}
     <section class="ck-sec" aria-labelledby="scout-h">
       <h2 id="scout-h">ViperScout report</h2>
       <dl class="ck-tiles">

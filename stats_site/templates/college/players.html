@@ -29,6 +29,7 @@
   'kick_pass_yards': 'kickpass', 'kp_tds': 'kickpass', 'kp_pct': 'kickpass', 'kp_ints': 'kickpass', 'kp_rec': 'kickpass',
   'kick_pct': 'kicking',
   'tackles': 'defense', 'tfl': 'defense', 'sacks': 'defense', 'hurries': 'defense', 'def_ints': 'defense',
+  'disruption': 'defense', 'pressures': 'defense', 'run_stuffs': 'defense',
   'kr_yds': 'special', 'pr_yds': 'special', 'st_tackles': 'special',
   'bells': 'keeper', 'deflections': 'keeper',
   'blocks': 'line', 'pancakes': 'line',
@@ -41,7 +42,7 @@
   'lateral': [('laterals', 'Thrown'), ('lateral_rec', 'Receptions'), ('lateral_tds', 'TDs')],
   'kickpass': [('kick_pass_yards', 'KP Yards'), ('kp_tds', 'KP TDs'), ('kp_pct', 'KP%'), ('kp_ints', 'KP INTs'), ('kp_rec', 'KP Rec')],
   'kicking': [('kick_pct', 'Kick%')],
-  'defense': [('tackles', 'Tackles'), ('tfl', 'TFL'), ('sacks', 'Sacks'), ('hurries', 'Hurries'), ('def_ints', 'INTs')],
+  'defense': [('disruption', 'Disruption'), ('sacks', 'Sacks'), ('pressures', 'Pressures'), ('tfl', 'TFL'), ('run_stuffs', 'Stuffs'), ('tackles', 'Tackles'), ('hurries', 'Hurries'), ('def_ints', 'INTs')],
   'special': [('kr_yds', 'KR Yards'), ('pr_yds', 'PR Yards'), ('st_tackles', 'ST Tackles')],
   'keeper': [('bells', 'Bells'), ('deflections', 'Deflections')],
   'line': [('blocks', 'Blocks'), ('pancakes', 'Pancakes')],
@@ -228,21 +229,27 @@
 
 {# Defense #}
 {% if active_cat == 'defense' %}
+<p class="vb-meta">DIS is the season disruption score: 3 a sack, 2 a tackle for loss, 1 a run stopped for no gain, 0.75 a hurry, 4 an interception, 2 a fumble recovery, 1.5 a pass defended and 0.25 a tackle. PRS is pressures (sacks plus hurries); STF is runs stopped for no gain or a loss.</p>
 <div class="table-scroll">
 <table>
   <thead><tr>
     <th class="num">#</th><th class="sk-team">Name</th><th>Team</th><th>Pos</th><th class="num">GP</th>
+    <th class="num" title="Disruption score: sacks, tackles for loss, stops, hurries, takeaways and passes defended">DIS</th>
     <th class="num">TKL</th><th class="num">TFL</th><th class="num">SCK</th>
-    <th class="num">HUR</th><th class="num">INT</th>
+    <th class="num" title="Sacks plus hurries">PRS</th><th class="num">HUR</th>
+    <th class="num" title="Runs stopped for no gain or a loss">STF</th><th class="num">INT</th>
   </tr></thead>
   <tbody>
   {% for p in players %}
   <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, loop.index) }}
+    <td class="num">{{ p.disruption }}</td>
     <td class="num">{{ p.tackles }}</td>
     <td class="num">{{ p.tfl }}</td>
     <td class="num {% if p.sacks >= 5 %}stat-elite{% endif %}">{{ p.sacks }}</td>
+    <td class="num">{{ p.pressures }}</td>
     <td class="num">{{ p.hurries }}</td>
+    <td class="num">{{ p.run_stuffs }}</td>
     <td class="num {% if p.kick_pass_ints >= 3 %}stat-elite{% endif %}">{{ p.kick_pass_ints }}</td>
   </tr>
   {% endfor %}

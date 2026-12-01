@@ -120,6 +120,14 @@
 .gm-leaders .who a { font-size: 17px; font-weight: 600; color: var(--fg-bright); text-decoration: none; }
 .gm-leaders .who a:hover { text-decoration: underline; }
 .gm-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+.gm-dpog { display: flex; gap: 14px; align-items: center; margin: 16px 0 12px; }
+.gm-dpog img { width: 56px; height: 56px; border-radius: 8px; image-rendering: pixelated; flex-shrink: 0; }
+.gm-dpog-name { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
+.gm-dpog-name a { color: var(--fg-bright); text-decoration: none; }
+.gm-dpog-name a:hover { text-decoration: underline; }
+.gm-def-table th[scope=row] { white-space: nowrap; font-weight: 500; text-align: left; }
+.gm-def-table thead th:first-child, .gm-def-table thead th:nth-child(2) { text-align: left; }
+.gm-def-table td.num, .gm-def-table th.num { text-align: right; }
 .gm-dot.home { background: var(--tp-home); } .gm-dot.away { background: var(--tp-away); }
 .gm-stats th[scope=col] { text-align: right; }
 .gm-stats tbody th[scope=row] { font-size: 16px; font-weight: 500; color: var(--fg); }
@@ -395,6 +403,40 @@ button.tp-cell:hover { filter: brightness(.95); }
   </section>
   {% endif %}
 </div>
+{% endif %}
+
+{% if tp.defense %}
+<section aria-labelledby="def-h" style="--away:{{ ac }};--home:{{ hc }}">
+  <h2 id="def-h">Pass defense and pressure</h2>
+  {% set dp = tp.defense.player %}
+  {% if dp %}
+  <div class="gm-dpog">
+    {% if dp.face %}<img src="{{ dp.face }}" alt="">{% else %}<span class="gm-dot {{ dp.side }}" aria-hidden="true"></span>{% endif %}
+    <div>
+      <p class="vb-meta" style="margin:0">Defensive player of the game</p>
+      <p class="gm-dpog-name"><a href="/stats/college/{{ session_id }}/player/{{ dp.team }}/{{ dp.name }}">{{ dp.name }}</a> <span class="vb-meta">{{ dp.team }} · {{ dp.pos }}</span></p>
+      <p class="vb-body" style="margin:4px 0 0">{{ dp.note }}{% if dp.tackles %}, with {{ dp.tackles }} tackle{{ 's' if dp.tackles != 1 }}{% endif %}.</p>
+    </div>
+  </div>
+  {% endif %}
+  <p class="vb-meta">Pressures are sacks plus hurries. Stuffs are runs stopped for no gain or a loss. Players listed in order of their disruption score.</p>
+  <div class="gm-scroll">
+  <table class="gm-def-table">
+    <thead><tr><th scope="col">Player</th><th scope="col">Team</th><th scope="col" class="num">Sacks</th><th scope="col" class="num">Pressures</th><th scope="col" class="num">Hurries</th><th scope="col" class="num">Passes defended</th><th scope="col" class="num">Int</th><th scope="col" class="num">TFL</th><th scope="col" class="num">Stuffs</th><th scope="col" class="num">Tackles</th></tr></thead>
+    <tbody>
+    {% for r in tp.defense.rows %}
+    <tr>
+      <th scope="row"><a href="/stats/college/{{ session_id }}/player/{{ r.team }}/{{ r.name }}">{{ r.name }}</a> <span class="vb-meta">{{ r.tag }}</span></th>
+      <td><span class="gm-sc-team {{ r.side }}">{{ tp.abbr[r.side] }}</span></td>
+      <td class="num vb-num">{{ r.sacks }}</td><td class="num vb-num">{{ r.pressures }}</td><td class="num vb-num">{{ r.hurries }}</td>
+      <td class="num vb-num">{{ r.pd }}</td><td class="num vb-num">{{ r.ints }}</td><td class="num vb-num">{{ r.tfl }}</td>
+      <td class="num vb-num">{{ r.stuffs }}</td><td class="num vb-num">{{ r.tackles }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
 {% endif %}
 
 {% if tp.officials %}

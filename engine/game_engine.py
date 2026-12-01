@@ -20,6 +20,7 @@ from engine import punting as PUNT
 from engine import cross_code as _XC
 from engine import twist_hitop as _TW
 from engine import defensive_personnel as _DP
+from engine import front_ratings as _FR
 from engine.rating_scale import current_to_legacy as _old
 from engine.weather import GameWeather
 # _old(rating): a current scale rating as its 60 to 100 equivalent, for
@@ -253,9 +254,21 @@ V2_ENGINE_CONFIG = {
     "penalty_rate_scale": 1.0,
     # Share of the rush contest's pressure that ends in a sack (see the kick
     # pass rush check).  Pressure itself is unchanged.
-    "sack_rate_scale": 0.75,
+    "sack_rate_scale": 1.1,
     # Candidate: resolve a defeated run front before positive yardage floors.
     "run_penetration_enabled": True,
+    # Line play contests (engine/front_ratings.py). The sack chance scales
+    # with (rush composite / pass block composite) to this power, so an
+    # elite rusher against a weak line gets home far more often.
+    "front_rush_exponent": 2.6,
+    # The rush to protection ratio of an even matchup. Both sides are judged
+    # the same way (best player blended with the players in the matchup), so
+    # an even matchup sits near 1.
+    "front_rush_par": 0.95,
+    # How much a run stop composite edge over the run block composite moves
+    # the backfield stop chance (defensive_losses.penetration_probability).
+    "front_run_edge": 0.50,
+    "front_run_base": 0.110,
     "penalty_bad_weather_scale": 1.2,
     "penalty_heat_scale": 1.1,
 }
@@ -1008,6 +1021,9 @@ POSITION_ARCHETYPES = {
             "muff_rate": 0.12,
         },
     },
+    # Line archetypes are read from the line ratings (engine/front_ratings.py)
+    # and carry no play modifiers: the ratings themselves do the work.
+    "line": {k: dict(v) for k, v in _FR.LINE_ARCHETYPES.items()},
 }
 
 
@@ -1056,6 +1072,8 @@ def assign_archetype(player) -> str:
             return "sure_hands_keeper"
         else:
             return "tackle_keeper"
+    elif pos in ("Offensive Line", "Defensive Line"):
+        return _FR.assign_line_archetype(player)
     return "none"
 
 
@@ -1557,6 +1575,15 @@ class Player:
     kick_power: int = 75     # kick distance potential
     kick_accuracy: int = 75  # kick precision
 
+    # --- Line play ratings (current scale; 0 = not set, derived on build) ---
+    # engine/front_ratings.py. Pass rush is split into technique and
+    # strength (technique rushers and power rushers).
+    pass_rush_technique: int = 0
+    pass_rush_strength: int = 0
+    run_stop: int = 0
+    pass_block: int = 0
+    run_block: int = 0
+
     # --- Bio (populated by generator) ---
     player_id: str = ""
     nationality: str = "American"
@@ -1711,6 +1738,7 @@ class Player:
     game_st_tackles: int = 0
     game_tackles: int = 0
     game_tfl: int = 0
+    game_run_stuffs: int = 0           # runs stopped for no gain or a loss
     game_sacks: int = 0
     game_hurries: int = 0
     game_blocks: int = 0
@@ -1733,6 +1761,13 @@ class Player:
     plays_since_last_touch: int = 0
     # Hot streak: consecutive successful contests (positive yards or completions)
     consecutive_successes: int = 0
+
+    def __post_init__(self):
+        # Players built without line ratings (team files, old saves, any
+        # generator) get stable ones from position and their other ratings.
+        _FR.ensure_front_ratings(self)
+        if self.position in ("Offensive Line", "Defensive Line") and self.archetype in ("none", "", None):
+            self.archetype = _FR.assign_line_archetype(self)
 
     @property
     def overall(self) -> int:
@@ -3893,6 +3928,15 @@ FORMATION_PROTECTION = {
     "heavy":  0.80,   # Maximum protection — extra linemen
 }
 
+# ── Deep help on breakaways ───────────────────────────────────────
+# Chance that a school's deep players or pursuit run down a runner who has
+# broken free, cutting the breakaway short. Drift and Lockdown keep players
+# deep; Swarm and Shadow pursue. The pressure schools leave nobody back.
+SCHEME_DEEP_HELP = {
+    "drift": 0.40, "lockdown": 0.30, "swarm": 0.30, "shadow": 0.15,
+    "rotation": 0.10, "fortress": 0.05,
+}
+
 # ── Style → Blitz Chance (rush_count boost) ───────────────────────
 # Some defense styles send extra rushers on a probabilistic basis.
 # This stacks with the sack probability model.
@@ -4179,6 +4223,10 @@ class ViperballEngine:
             random.seed(seed)
         self.home_team = deepcopy(home_team)
         self.away_team = deepcopy(away_team)
+        # Players from saves made before line ratings existed get theirs now.
+        for _t in (self.home_team, self.away_team):
+            for _p in _t.players:
+                _FR.ensure_front_ratings(_p)
         self.is_rivalry = is_rivalry
         self.neutral_site = neutral_site
         self.home_dq_boosts = home_dq_boosts or {}
@@ -4506,6 +4554,13 @@ class ViperballEngine:
         self._possession_snap_count = 0
         self._recent_defensive_plays = {"home": [], "away": []}
         self._defensive_commitment_rng = {side: random.Random(f"defensive-commitment:{seed}:{side}") for side in ("home", "away")}
+        # In game coordinator adjustment, keyed by the defending side: the
+        # offense's recent kick passes (completed, yards, sack) and runs
+        # (yards), and the smoothed lean each has produced so far.
+        self._opp_kick_log = {"home": [], "away": []}
+        self._opp_run_log = {"home": [], "away": []}
+        self._pass_adjust = {"home": 0.0, "away": 0.0}
+        self._front_adjust = {"home": 0.0, "away": 0.0}
         self._defensive_package_usage = {side: {"eligible": {}, "selected": {}, "secondary_selected": {}}
                                          for side in ("home", "away")}
         self._defensive_package_rng = {
@@ -5670,6 +5725,10 @@ class ViperballEngine:
             context = self._package_context(diff if def_side == "home" else -diff)
             context["formation_seen"] = formation
             situations = active_situations(context)
+            from .defensive_commitments import opponent_passing
+            context["pass_adjust"] = round(self._pass_adjust[def_side], 3)
+            context["opp_passing"] = opponent_passing(self._opp_kick_log[def_side])
+            context["front_adjust"] = round(self._front_adjust[def_side], 3)
         package = self._choose_defensive_package(def_side, tactics, situations, context)
         if package:
             # Blend toward an existing posture; never add a second contest.
@@ -5679,6 +5738,7 @@ class ViperballEngine:
             weights = {a: w * (1.0 - 0.85 * strength) for a, w in weights.items()}
             weights[target] += total * 0.85 * strength
         weights = self._program_choice_bias(def_side, "defense", weights)
+        weights, front_reason = self._adjusted_front(def_side, weights)
         alignment = rng.choices(list(weights), weights=list(weights.values()), k=1)[0]
         blitz_chance = defensive_blitz_probability(
             STYLE_BLITZ_CHANCE.get(self._current_defense_name(), 0.10),
@@ -5690,11 +5750,16 @@ class ViperballEngine:
         call = {"defending_side": def_side, "play_caller_id": tactics.get("coach_id"),
                 "formation_seen": formation, "alignment": alignment, "blitz": blitz,
                 "situations": sorted(situations)}
+        if front_reason:
+            call["front_reason"] = front_reason
         if hasattr(self, "_defensive_commitment_rng"):
-            from .defensive_commitments import rush_commitment
-            intended = rush_commitment(self._defensive_commitment_rng[def_side],
+            from .defensive_commitments import rush_call
+            intended, reason, lean = rush_call(self._defensive_commitment_rng[def_side],
                 self._current_defense_name(), blitz, package, tactics, context, formation)
             call["intended_rushers"] = intended
+            # Why the rush count leaned the way it did, for reports.
+            call["pressure_reason"] = reason
+            call["pressure_lean"] = round(lean, 3)
             call["blitz"] = blitz = intended >= 3
             call["tactical_context"] = context
         if package:
@@ -5726,6 +5791,55 @@ class ViperballEngine:
         counters["calls"] += 1
         counters["alignments"][alignment] = counters["alignments"].get(alignment, 0) + 1
         counters["blitz_calls"] += int(blitz)
+
+    def _adjusted_front(self, def_side, weights):
+        """Move the front after what the offense has done this game.
+
+        Runs that keep gaining pull defenders into the box; kick passes
+        that keep completing deep pull them back. The size of the move is
+        the coordinator's smoothed adjustment (see _note_offense_result).
+        """
+        front = getattr(self, "_front_adjust", {}).get(def_side, 0.0)
+        passing = getattr(self, "_pass_adjust", {}).get(def_side, 0.0)
+        reason = None
+        weights = dict(weights)
+        if front >= .08:
+            for key, mult in (("stacked", 1 + 2.5*front), ("aggressive", 1 + 1.0*front),
+                              ("spread", max(.25, 1 - 1.2*front))):
+                if key in weights:
+                    weights[key] *= mult
+            runs = self._opp_run_log[def_side][-6:]
+            reason = f"box loaded after {len(runs)} runs for {sum(runs)} yards"
+        if passing <= -.08 and "spread" in weights:
+            weights["spread"] *= 1 + 1.2*abs(passing)
+            reason = reason or "coverage shell after completions"
+        return weights, reason
+
+    def _note_offense_result(self, def_side, play):
+        """Feed one finished snap into the defending coordinator's adjustment.
+
+        The coordinator moves part of the way toward where the evidence
+        points after each run or kick pass: adaptable coordinators move
+        faster, stubborn ones slower, so the reaction lags the evidence.
+        """
+        from .defensive_commitments import (opponent_passing, pressure_target,
+                                            adjustment_rate, front_target)
+        tactics = getattr(self, f"{def_side}_dc_tactics", None) or {}
+        rate = adjustment_rate(tactics)
+        yards = play.yards_gained or 0
+        if play.play_type == "kick_pass":
+            rush = getattr(play, "rush_event", None) or {}
+            log = self._opp_kick_log[def_side]
+            log.append((bool(rush.get("completed")), yards, rush.get("outcome") == "sack"))
+            del log[:-16]
+            target = pressure_target(opponent_passing(log), tactics)
+            self._pass_adjust[def_side] += rate * (target - self._pass_adjust[def_side])
+        elif play.play_type == "run":
+            log = self._opp_run_log[def_side]
+            log.append(yards)
+            del log[:-16]
+            target = front_target(log, tactics)
+            self._front_adjust[def_side] += rate * (target - self._front_adjust[def_side])
 
     _DEFENSIVE_PACKAGE_POSTURES = {
         "fortress_goal_line_stand": ("stacked", -0.04, ["dive_option", "power"]),
@@ -11184,6 +11298,7 @@ class ViperballEngine:
                             play.play_family in ("dive_option", "power", "draw"),
                             bool(getattr(self, "_snap_star", False))))
             del history[:-16]
+            self._note_offense_result(dc_call["defending_side"], play)
         if play.play_type in ("run", "kick_pass", "lateral_chain", "trick_play") and play.play_family:
             # Set Breaker's evidence: the family this offense ran after each
             # family, this game (engine/cross_code.py predict_next).
@@ -12099,6 +12214,8 @@ class ViperballEngine:
         """A tactical read reduces gains without changing possession or down."""
         if (V2_ENGINE_CONFIG.get("defensive_reads_enabled", True)
                 and self.get_defensive_read(family)):
+            # Remembered for the run penetration contest on this snap.
+            self._run_read_hit = True
             return 0.90
         return 1.0
 
@@ -12859,6 +12976,12 @@ class ViperballEngine:
                     extra = random.randint(25, 70)
                 else:
                     extra = random.randint(15, 55)
+                # Deep help and pursuit: schools built to keep the ball in
+                # front run a breakaway down before it goes the distance.
+                help_chance = SCHEME_DEEP_HELP.get(self._current_defense_name(), 0.0)
+                if help_chance and V2_ENGINE_CONFIG.get("defense_scheme_effects_enabled", True) \
+                        and random.random() < help_chance:
+                    extra = int(extra * random.uniform(0.10, 0.40))
                 return yards_gained + extra
         return yards_gained
 
@@ -13150,8 +13273,10 @@ class ViperballEngine:
         if not pool:
             pool = groups["all"]
 
-        # Personnel-weighted scoring
-        weights = [self._personnel_weighted_score(p, surface_weights) for p in pool]
+        # Personnel-weighted scoring; a better run stopper finds the ball
+        # more often (engine/front_ratings.py).
+        weights = [self._personnel_weighted_score(p, surface_weights)
+                   * max(0.4, _FR.run_stop_composite(p) / 40.0) for p in pool]
 
         # ── Instincts-driven pool tightening ──
         # Elite DCs (instincts > 0.7) narrow the pool to top performers
@@ -13244,7 +13369,11 @@ class ViperballEngine:
         blitz = call["blitz"] if call else random.random() < STYLE_BLITZ_CHANCE.get(scheme, 0.10)
         surface = self._get_personnel_surface_weights("sack_rush")
         def score(p):
-            return sum(getattr(p, attr, 75) * weight for attr, weight in surface.items()) * self.player_fatigue_modifier(p)
+            # Pass rush composite (technique or strength, with power and
+            # quickness) carries the rush; the school's personnel blend
+            # still shades who it sends.
+            style = sum(getattr(p, attr, 75) * weight for attr, weight in surface.items())
+            return (0.75 * _FR.pass_rush_composite(p) + 0.25 * style) * self.player_fatigue_modifier(p)
         # Preserve the first on-field role for each player if a depleted
         # depth chart returned a duplicate emergency assignment.
         unique = {}
@@ -13256,7 +13385,7 @@ class ViperballEngine:
         base_count = min(2, max(0, len(all_on) - 1))
         intended = call.get("intended_rushers", 4 if blitz and scheme == "blitz_pack" else 3 if blitz else 2)
         actual = min(intended, max(0, len(all_on) - 1))
-        rushers = (line + others)[:min(base_count, actual)]
+        rushers = self._choose_rushers(line + others, min(base_count, actual), scheme, call, score)
         if getattr(self, "_edge_rush", False) and (getattr(self, "_def_personnel", None) or {}).get(
                 self._side_key(def_team)) == "three_four":
             # The 3 4's edge backs rush on top of the called rushers.
@@ -13267,7 +13396,7 @@ class ViperballEngine:
             # The extra assignment can be a midfielder or keeper, but
             # cannot also appear in the coverage contest.
             extras = sorted((p for p in all_on if p not in rushers), key=score, reverse=True)
-            rushers += extras[:actual-len(rushers)]
+            rushers += self._choose_rushers(extras, actual-len(rushers), scheme, call, score)
         cover = [p for p in all_on if p not in rushers]
         # A Seagull on the line who is listed on the offensive line stays in
         # to block; any other Seagull releases.
@@ -13275,10 +13404,21 @@ class ViperballEngine:
         blockers = [p for p, role in attackers if role == "Offensive Line"
                     or (role == "Seagull" and "Offensive Line" in _sg_off.get(p.name, ()))]
         def protection(p):
-            return (p.power * 0.50 + getattr(p, "awareness", 70) * 0.30
-                    + getattr(p, "agility", 75) * 0.20) * self.player_fatigue_modifier(p)
+            return _FR.pass_block_composite(p) * self.player_fatigue_modifier(p)
         blockers.sort(key=protection, reverse=True)
-        rush_skill = sum(score(p) for p in rushers) / len(rushers) if rushers else 0.0
+        # The best rusher matters most: one great rusher wins her matchup
+        # even when the others are ordinary.
+        rush_skill = (0.6 * max(score(p) for p in rushers)
+                      + 0.4 * sum(score(p) for p in rushers) / len(rushers)) if rushers else 0.0
+        # Protection is judged the same way as the rush. The best blockers
+        # take the rushers who come, one each, and the best blocker matters
+        # most. Blockers left over help by their number (protection_factor
+        # in compute_sack_probability), not by pulling the average down.
+        if blockers:
+            facing = [protection(p) for p in blockers[:max(1, len(rushers))]]
+            protection_skill = 0.6 * max(facing) + 0.4 * sum(facing) / len(facing)
+        else:
+            protection_skill = 30.0
         cross_rush = None
         if call and call.get("package_id") == _XC.D_CROSS_RUSH and len(rushers) >= 2:
             # Two rushers trade lanes at the snap. A clean pass off by the
@@ -13294,7 +13434,7 @@ class ViperballEngine:
                            "rush_skill": rush_skill,
                            "cross_rush": ({"clean": cross_rush["clean"], "p": cross_rush["p"]}
                                           if cross_rush else None),
-                           "protection_skill": sum(protection(p) for p in blockers) / len(blockers) if blockers else 30.0,
+                           "protection_skill": protection_skill,
                            # Any committed rusher can win the individual
                            # contest. Stronger/fresher players are favored,
                            # but the highest-rated player is not guaranteed
@@ -13308,6 +13448,40 @@ class ViperballEngine:
                                     k=1)[0]) if rushers else None)}
         return self._rush_plan
 
+    def _choose_rushers(self, ranked, count, scheme, call, score):
+        """Pick who rushes from players ranked best rusher first.
+
+        Usually the best rushers go. Some snaps, by the school's habit and
+        any pressure package, one of them stays home and the next player
+        in line rushes instead, so the same count is not always the same
+        players. Rotation sends the fresher player. Uses the defending
+        side's commitment stream, so it does not move other dice.
+        """
+        if count <= 0:
+            return []
+        picked = list(ranked[:count])
+        bench = list(ranked[count:count + 3])
+        if not call or not bench or not hasattr(self, "_defensive_commitment_rng"):
+            return picked
+        from .defensive_commitments import RUSHER_VARIETY, PRESS_PACKAGES
+        rng = self._defensive_commitment_rng[call["defending_side"]]
+        chance = RUSHER_VARIETY.get(scheme, .20)
+        if call.get("package_id") in PRESS_PACKAGES:
+            chance += .10
+        if rng.random() >= chance:
+            return picked
+        if scheme == "rotation":
+            out = min(picked, key=lambda p: p.game_energy)
+            sub = max(bench, key=lambda p: p.game_energy)
+            if sub.game_energy <= out.game_energy:
+                return picked
+        else:
+            out = rng.choice(picked)
+            sub = rng.choices(bench, weights=[max(1.0, score(p)) for p in bench], k=1)[0]
+        picked[picked.index(out)] = sub
+        call["rusher_swap"] = call.get("rusher_swap", 0) + 1
+        return picked
+
     def compute_sack_probability(self, team, def_team, subfamily, formation=None):
         """Resolve the existing rush/protection contest from committed personnel."""
         plan = getattr(self, "_rush_plan", None) or self._plan_kick_pass_rush(team, def_team)
@@ -13319,9 +13493,11 @@ class ViperballEngine:
         # Sending more players sacrifices coverage below, not a free bonus.
         count_factor = (len(rushers) / max(1, plan["base_count"])) ** 0.65
         protection_factor = (5 / max(1, len(blockers))) ** 0.30
-        sack_base = (0.12 * rush_skill / max(30.0, block_skill)
+        k = V2_ENGINE_CONFIG.get("front_rush_exponent", 1.0)
+        par = V2_ENGINE_CONFIG.get("front_rush_par", 1.0)
+        sack_base = (0.12 * (rush_skill / max(20.0, block_skill) / par) ** k
                      * count_factor * protection_factor)
-        sack_base = max(0.02, min(0.23 + .025*max(0,len(rushers)-4), sack_base)) if rushers else 0.0
+        sack_base = max(0.02, min(0.25 + .025*max(0,len(rushers)-4), sack_base)) if rushers else 0.0
         blitz = plan["blitz"]
 
         # ── Sub-family release time modifier ──
@@ -13345,7 +13521,7 @@ class ViperballEngine:
         if dc_instincts > 0.7:
             sack_base *= 1.0 + (dc_instincts - 0.7) * 0.15  # Up to +4.5% at max instincts
 
-        sack_base = max(0.02, min(0.25 + .035*max(0,len(rushers)-4), sack_base)) if rushers else 0.0
+        sack_base = max(0.02, min(0.27 + .035*max(0,len(rushers)-4), sack_base)) if rushers else 0.0
         self._rush_event = {
             "defending_side": "away" if self.state.possession == "home" else "home",
             "blitz": bool(blitz), "rush_skill": round(rush_skill, 2),
@@ -13463,6 +13639,27 @@ class ViperballEngine:
     # which path is taken.  When halo_enabled=True, non-star plays
     # use team halo instead of individual ratings.
     # ─────────────────────────────────────────────────────────────
+
+    def _front_run_skills(self, off_team, def_team, carrier, tackler):
+        """Run block against run stop for the backfield stop contest, on the
+        engine's 60 to 100 scale. Offense: the blockers' run block composite
+        (the best five on the field) with the runner. Defense: the front's run
+        stop composite (best five) with the player who meets the runner."""
+        def best(players, fn, n=5):
+            vals = sorted((fn(p) * self.player_fatigue_modifier(p) for p in players), reverse=True)[:n]
+            return sum(vals) / len(vals) if vals else None
+        lineup = self._lineup(off_team, self._unavailable_in_game(off_team), "offense") or []
+        ol = [p for p, role in lineup if role == "Offensive Line"]
+        block = best(ol, _FR.run_block_composite)
+        dl = self._get_defenders_by_group(def_team)["dl"]
+        stop = best(dl, _FR.run_stop_composite)
+        runner = (carrier.canon_speed * 0.4 + getattr(carrier, "power", 35) * 0.3
+                  + getattr(carrier, "agility", 35) * 0.3) * self.player_fatigue_modifier(carrier)
+        man = _FR.run_stop_composite(tackler) * self.player_fatigue_modifier(tackler)
+        off = 0.6 * block + 0.4 * runner if block is not None else runner
+        de = 0.6 * stop + 0.4 * man if stop is not None else man
+        return (scale_rating(off, "rescale_contest") * self._off_form(),
+                scale_rating(de, "rescale_contest") * self._def_form())
 
     def _get_offensive_rating(self, carrier, use_halo: bool = False) -> float:
         """Get the offensive rating for contest resolution.
@@ -14670,16 +14867,21 @@ class ViperballEngine:
                 assist_tackler.game_plays_involved += 1
                 self.drain_player_energy(assist_tackler, "tackler")
 
+        self._run_read_hit = False
         yards_gained = int(self._contest_run_yards(player, tackler, config, play_family=family))
         if V2_ENGINE_CONFIG.get("run_penetration_enabled", True):
-            from .defensive_losses import penetration_probability, penetration_loss
-            off_skill = self._get_offensive_rating(player)
-            def_skill = self._get_defensive_rating(tackler)
+            from .defensive_losses import penetration_probability, penetration_loss, scheme_run_fit
+            off_skill, def_skill = self._front_run_skills(team, def_team_for_tackle, player, tackler)
             # Reuse the actual called front and attacked channel. A correct
             # option read already removed the read defender from this contest.
             front = self._called_run_delta(family)
             lane = width.get("value", 0) if width["side"] in ("left", "right") else width.get("box_value", 0)
-            chance = penetration_probability(off_skill, def_skill, front, lane or 0, family.value)
+            chance = penetration_probability(
+                off_skill, def_skill, front, lane or 0, family.value,
+                read=getattr(self, "_run_read_hit", False),
+                fit=scheme_run_fit(self._current_defense_name(), family.value),
+                edge_weight=V2_ENGINE_CONFIG.get("front_run_edge", 0.18),
+                base=V2_ENGINE_CONFIG.get("front_run_base", 0.075))
             if random.random() < chance:
                 yards_gained = penetration_loss(random, off_skill, def_skill)
         yards_gained = self._slide_and_replace(player, tackler, yards_gained, family)
@@ -14822,6 +15024,8 @@ class ViperballEngine:
         yards_gained = self._late_down_defensive_clamp(yards_gained)
         if yards_gained < 0:
             tackler.game_tfl += 1
+        if yards_gained <= 0:
+            tackler.game_run_stuffs += 1
         new_position = min(100, self.state.field_position + yards_gained)
 
         desc_parts = []
@@ -15833,7 +16037,7 @@ class ViperballEngine:
         if style_name == "shock_and_awe":
             sack_vuln = style.get("sack_vulnerability", 0.0)
             sack_base_rate += sack_vuln
-        sack_base_rate = max(0.02, min(0.25 + .035*max(0,len(rush_plan["rushers"])-4), sack_base_rate)) if rush_plan["rushers"] else 0.0
+        sack_base_rate = max(0.02, min(0.27 + .035*max(0,len(rush_plan["rushers"])-4), sack_base_rate)) if rush_plan["rushers"] else 0.0
 
         # One rush contest: sack, non-sack hurry, or clean release. The
         # hurry band shares the same protection/release probability as sacks.
@@ -19529,6 +19733,7 @@ class ViperballEngine:
                         "kick_pass_interceptions_thrown": p.game_kick_pass_interceptions,
                         "tackles": p.game_tackles,
                         "tfl": p.game_tfl,
+                        "run_stuffs": p.game_run_stuffs,
                         "sacks": p.game_sacks,
                         "hurries": p.game_hurries,
                         "blocks": p.game_blocks,
@@ -20189,6 +20394,11 @@ def load_team_from_json(filepath: str, fresh: bool = False,
                 kick_power=stats.get("kick_power", 75),
                 kick_accuracy=stats.get("kick_accuracy", 75),
                 work_rate=stats.get("work_rate", 0),
+                pass_rush_technique=stats.get("pass_rush_technique", 0),
+                pass_rush_strength=stats.get("pass_rush_strength", 0),
+                run_stop=stats.get("run_stop", 0),
+                pass_block=stats.get("pass_block", 0),
+                run_block=stats.get("run_block", 0),
                 archetype=p_data.get("archetype", "none"),
                 player_id=p_data.get("player_id", ""),
                 nationality=p_data.get("nationality", "American"),

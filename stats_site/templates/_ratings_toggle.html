@@ -1,0 +1,5 @@
+{# Real ratings are the default. The toggle shows your staff's scouting estimates instead. #}
+<nav class="vb-chips" aria-label="Which ratings to show">
+  <a class="vb-btn vb-btn-sm{% if not scout_on %} vb-btn-ink{% endif %}" href="?"{% if not scout_on %} aria-current="true"{% endif %}>Real ratings</a>
+  <a class="vb-btn vb-btn-sm{% if scout_on %} vb-btn-ink{% endif %}" href="?ratings=scout"{% if scout_on %} aria-current="true"{% endif %}>Show scout ratings</a>
+</nav>

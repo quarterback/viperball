@@ -13,3 +13,111 @@
    box score instead of 1,224. Added a Scores link to the latest week. Full suite: 525 pass,
    1 fails, and that one fails on main too. Record:
    [aar_2026-11-30_scores_link_and_fast_reopen.md](aar_2026-11-30_scores_link_and_fast_reopen.md).
+3. **Defensive pressure, in game adjustment and run stops.** Each school now has its own rush
+   count habit, the situation and the offense's recent kick passes and runs move the rush and
+   the front with a lag set by the coordinator's adaptability and stubbornness, who rushes
+   varies, and each call records its reason. Correct run reads and school run fits produce
+   more stops at or behind the line, and the deep schools cut breakaways short. Over two full
+   seasons: run stuffs 19.4 to 22.3 percent, tackles for loss with sacks 7.3 to 8.2 a game,
+   sacks 2.30 to 2.38, completion 55.1 to 55.9 percent, points 40.1 to 38.9. Full suite: 526
+   pass. Record:
+   [aar_2026-11-30_defensive_pressure_and_run_stops.md](aar_2026-11-30_defensive_pressure_and_run_stops.md).
+4. **Line play ratings.** Players now have pass rush technique, pass rush strength, run stop,
+   pass block and run block, derived for old saves and team files and grown in development,
+   with line archetypes. The sack and run stop contests use them, so sacks and stops come
+   from the teams with the players. Over two full seasons: sacks 2.38 to 3.74 a game, tackles
+   for loss with sacks 8.2 to 10.1, stuffs 22.3 to 24.7 percent, points 38.9 to 36.8; top
+   quartile pass rush teams 4.65 sacks a game against 2.56 for the bottom. The site shows a
+   Defensive player of the game with a pass defense and pressure table, week standouts,
+   season disruption leaders, team line grades and the new ratings. Full suite not rerun at
+   the owner's request. Record:
+   [aar_2026-11-30_line_play_ratings.md](aar_2026-11-30_line_play_ratings.md).
+5. **Scouting fog and staff driven development.** Ported the baseball game's two report
+   scouting fog and the tennis game's development stock. Players you do not coach, portal
+   players and recruits now show your staff's and ViperScout's estimates, with potential as
+   a star range; your own players are exact and show what the staff taught last offseason.
+   Each offseason the natural arc runs, then every coach teaches from a finite stock under
+   caps. Calibration over generated rosters: league average overall ends 0.6 to 1.5 below
+   the old path after four or five offseasons, and the best staffs develop about 2 to 2.5
+   overall more than the worst over a career. Record:
+   [aar_2026-11-30_scouting_fog_and_dev_stock.md](aar_2026-11-30_scouting_fog_and_dev_stock.md).
+6. **Merge, direct checks and an NIL study.** Joined the line ratings and the scouting and
+   development port into one branch, renaming the port's guessed rating names. At the
+   owner's request no tests were run; instead one offseason ran directly with and without
+   staffs (with staffs, 178 of 180 players taught, overall 2.5 a player against 3.2 before)
+   and the merged pages rendered on a fresh season. A design study for NIL with a general
+   manager seat was written and not built. Record:
+   [aar_2026-11-30_ratings_scouting_merge_and_nil_study.md](aar_2026-11-30_ratings_scouting_merge_and_nil_study.md).
+7. **NIL, a general manager and a strength and conditioning coach.** Built on the owner's
+   decisions after the NIL study. Every program has a GM who runs all NIL and portal money in
+   bucks (₳) and an S&C coach. Budgets run from ₳50,000 to ₳20,000,000 by prestige order,
+   home market (now read from the program's state), results and boosters. Every player has a
+   pay deal set by the GM. After each season underpaid players ask for more; the GM meets the
+   demand or the player enters the portal asking it (about 90 to 150 a season, none before).
+   AI head coaches fire GMs and a GM market fills the seats; the user can only fire their GM.
+   A good S&C coach adds about 0.4 overall a season in speed, agility, power and stamina and
+   cuts injuries about 14 percent and time out about 18 percent; a poor one adds nothing.
+   Modeled on Football Manager's director of football, physio and fitness staff. The site has
+   an NIL page in the menu, pay and front office sections on team pages, and asking prices in
+   the portal. No tests run, at the owner's request. Record:
+   [aar_2026-11-30_nil_general_manager_and_sc.md](aar_2026-11-30_nil_general_manager_and_sc.md).
+8. **Player motivations beyond money, and franchise players.** Every player now has a
+   motivation profile of five weights (money, playing time, scheme fit, staying close to
+   home, a big program), built from the preferences recruits already had and carried onto
+   the player card, into the portal and into one yearly decision to leave that names its
+   main reason. Recruits and portal players weigh each school's money, depth chart, scheme
+   fit, distance from home and size; a school where she would never play or does not fit
+   loses points whatever she cares about. Location did nothing before (every program was
+   filed under one region): recruits now sign an average of about 840 miles from home
+   against about 1,100, and 14 to 15 percent in their home state against 3. Five stars sign
+   outside the top fifth of programs 19 to 27 percent of the time, mostly for home, against
+   37 to 63 percent by accident of signing order before. The portal now lands players: about
+   335 of 600 entries find a new school against about 45 of 700, and nearly every player who
+   leaves for playing time and moves starts at her new school. Programs in the lower two
+   thirds of the league may add one franchise player an offseason, paid by a booster outside
+   the NIL budget (38 to 50 programs used it). General managers with a good name can be hired
+   away by bigger programs. The site says what each player cares about, why each portal
+   player left, who may leave and who is a franchise player. The test suite was not run, at
+   the owner's request; one new fast test file was. Record:
+   [aar_2026-11-30_player_motivations_and_franchise_players.md](aar_2026-11-30_player_motivations_and_franchise_players.md).
+9. **Follow ups to the portal and pay, and a mechanics record.** After step 8 the owner
+   changed four rules. A portal player nobody offered now goes into a draft: programs pick
+   lowest prestige first for two rounds, each taking the best player left who would start
+   for it, at pay slotted by pick number and capped at an eighth of the program's budget
+   (the return rule, and a placement rule that briefly replaced it, are gone). Pay follows
+   position: a base value per position, a swing for the whole market each year, and each
+   program's own view from its depth chart need, its scheme and its head coach's taste.
+   Boosters at programs above the franchise line keep three, two or one stars an offseason
+   by prestige tier. Every move is written on the player's card with the year, both
+   schools, why, how, the pick and the pay. One four game season and offseason through the
+   app, 204 programs: 654 portal entries, 640 moved, 310 drafted and all start, 14 went
+   back to school; slots from ₳16,880 for pick 1 (under pick 2's ₳22,500 because of the
+   budget cap, which the owner accepted as like baseball) to ₳957 for pick 310; 13 top
+   programs used booster keeps; middle pay of top quarter players from ₳91,250 for
+   Zerobacks to ₳44,820 for Keepers; all 640 movers carry the move on their card. The owner
+   accepted the portal volume as realistic. Then the five topic records were audited
+   against the code and given their formulas, constants and stream keys, with superseded
+   rules marked, and one consolidated record was written for every system built today:
+   what it solves, where the idea came from, how it works step by step, what is
+   deterministic, what the site shows, the measured results, the limits, how to reuse it in
+   another game, a table of every constant and the open questions. No code changed and no
+   tests were run. Record:
+   [mechanics_record_2026-11-30.md](mechanics_record_2026-11-30.md).
+10. **The S&C coach as the line coach, and S&C careers.** The owner wants a good offensive
+   line to be a difference maker and said the strength and conditioning coaches are in
+   effect the line coaches, and that they should be able to move into other coaching roles
+   like any coach. The S&C coach now has a line play teaching rating and a line pass of
+   her own each offseason for offensive and defensive linemen; the rest of the staff
+   keeps one fifth of its old voice on those ratings. Measured over four offseasons on 40
+   generated programs: a lineman gains about 5.2 points a year on each line rating under
+   an elite S&C coach, 2.7 under an average one and 1.7 under a poor one; the starting
+   line is about 4 points better on each of the four line measures; the league average
+   is unchanged against the old path. She also has a career record and a name in the
+   profession, can be hired away by a bigger program as S&C coach, and can take a line
+   coach, coordinator or head coach job by beating a newcomer the carousel hired (12
+   such moves and 33 moves up in 14 offseasons of a 60 program league). General managers
+   and coaches stay separate careers, now checked in the markets. The game engine was
+   not touched. Record:
+   [aar_2026-11-30_sc_coach_lines_and_careers.md](aar_2026-11-30_sc_coach_lines_and_careers.md).
+11. **S&C coaches paid, fired and hired.** Strength and conditioning coaches now use the coaches' salary and contract model, the human can fire and hire hers, and AI programs fire for poor line results. Stopped by the owner before its league measurement; 17 targeted tests pass. Record: the last section of [aar_2026-11-30_sc_coach_lines_and_careers.md](aar_2026-11-30_sc_coach_lines_and_careers.md).
+12. **Lifer head coaches.** A head coach with ten or more seasons in a row at one program lifts game day, development and player retention by 0.9 percent, compounding by a fifth each season to 5.5 percent, with a small yearly jitter. Success does not matter. Record: [aar_2026-12-01_lifer_head_coaches.md](aar_2026-12-01_lifer_head_coaches.md).

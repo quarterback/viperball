@@ -413,6 +413,12 @@ class Recruit:
     def full_name(self) -> str:
         return f"{self.first_name} {self.last_name}"
 
+    def motivation(self) -> dict:
+        """What she cares about (engine/motivation.py), built from the
+        preference fields above. It goes onto her player card when she signs."""
+        from engine.motivation import profile_from_recruit
+        return profile_from_recruit(self)
+
     @property
     def overall_estimate(self) -> int:
         """Rough overall based on star rating (what everyone can see)."""
@@ -422,22 +428,9 @@ class Recruit:
     @property
     def true_overall(self) -> int:
         """Actual overall (only visible after full scout or after signing)."""
-        w = _get_position_weights(self.position)
-        total_weight = sum(w.values())
-        raw = (
-            self.true_speed * w["speed"]
-            + self.true_stamina * w["stamina"]
-            + self.true_kicking * w["kicking"]
-            + self.true_lateral_skill * w["lateral_skill"]
-            + self.true_tackling * w["tackling"]
-            + self.true_agility * w["agility"]
-            + self.true_power * w["power"]
-            + self.true_awareness * w["awareness"]
-            + self.true_hands * w["hands"]
-            + self.true_kick_power * w["kick_power"]
-            + self.true_kick_accuracy * w["kick_accuracy"]
-        ) / total_weight
-        return min(99, max(10, int(raw)))
+        from engine.player_card import position_overall, front_for, _OVERALL_ORDER
+        ratings = {a: getattr(self, "true_" + a) for a in _OVERALL_ORDER}
+        return position_overall(self.position, ratings, front_for(self.full_name, self.position, ratings))
 
     def get_visible_attrs(self) -> Dict[str, object]:
         """Return what the user can see (depends on scout level)."""
@@ -451,6 +444,11 @@ class Recruit:
             "height": self.height,
             "weight": self.weight,
         }
+        try:
+            from engine.motivation import describe
+            base["cares"] = describe(self.motivation())
+        except Exception:
+            pass
         if self.scout_level == "basic":
             # Reveal top-3 attributes + potential range
             base["scouted"] = dict(self.scouted_attrs)
@@ -510,6 +508,7 @@ class Recruit:
             gpa=self.gpa, sat_score=self.sat_score, academic_risk=self.academic_risk,
             original_stars=self.stars,
             loyalty=self.prefers_geography * 0.5 + (1.0 - self.prefers_prestige) * 0.3 + 0.1,
+            motivation=self.motivation(),
         )
 
     def to_dict(self) -> dict:
@@ -1359,9 +1358,15 @@ def _compute_team_score(
     infrastructure: Optional[Dict[str, int]] = None,
     position_depth: int = 0,
     program_success: int = 0,
+    world=None,
 ) -> float:
     """
     Compute how attractive a team is to a recruit.
+
+    With a `world` (engine/motivation.py) the recruit's whole motivation
+    profile decides: money, expected playing time on that school's depth
+    chart, scheme fit, distance from home and the size of the program.
+    Without one the older region and head count scoring below is used.
 
     Args:
         infrastructure: Dict with keys facilities, campus_life, location,
@@ -1417,10 +1422,19 @@ def _compute_team_score(
         playing_time_score = max(10.0, 100.0 - position_depth * 18.0)
 
     # Program success component (0-100): recent W/L success, distinct from brand prestige
-    program_success_score = min(100, team_prestige * 0.6 + rng.uniform(10, 30))
+    wobble = rng.uniform(10, 30)
+    program_success_score = min(100, team_prestige * 0.6 + wobble)
 
     # Random factor (personality noise)
     noise = rng.uniform(-8, 8)
+
+    if world is not None:
+        from engine.motivation import recruit_score
+        return recruit_score(
+            recruit, team_name, world, nil_offer, max_nil_in_class,
+            coach_score=coach_score, infra_score=infra_score,
+            success_wobble=wobble - 20.0, noise=noise * 0.5,
+            prestige_bonus=team_prestige - world.prestige.get(team_name, team_prestige))
 
     score = (
         recruit.prefers_prestige * prestige_score
@@ -1446,6 +1460,7 @@ def simulate_recruit_decisions(
     coaching_prestige_bonus: Optional[Dict[str, int]] = None,
     team_infrastructure: Optional[Dict[str, Dict[str, int]]] = None,
     team_rosters: Optional[Dict[str, List[Dict]]] = None,
+    world=None,
 ) -> Dict[str, List[Recruit]]:
     """
     Simulate all recruits making their decisions.
@@ -1528,6 +1543,7 @@ def simulate_recruit_decisions(
                 coaching_score=cs,
                 infrastructure=infra.get(team_name),
                 position_depth=pos_depth,
+                world=world,
                 program_success=team_prestige.get(team_name, 50),
             )
             if score > best_score:
@@ -1545,6 +1561,8 @@ def simulate_recruit_decisions(
             pos_counts = position_counts.get(best_team, {})
             pos_counts[recruit.position] = pos_counts.get(recruit.position, 0) + 1
             position_counts[best_team] = pos_counts
+            if world is not None:
+                world.add(best_team, recruit.position, recruit.true_overall)
 
     return signed_by_team
 
@@ -1573,6 +1591,7 @@ def build_recruit_shortlists(
     coaching_prestige_bonus: Optional[Dict[str, int]] = None,
     team_infrastructure: Optional[Dict[str, Dict[str, int]]] = None,
     team_rosters: Optional[Dict[str, List[Dict]]] = None,
+    world=None,
 ) -> None:
     """
     For each recruit with offers, build their top-5 and top-3 shortlists.
@@ -1634,6 +1653,7 @@ def build_recruit_shortlists(
                 coaching_score=cs,
                 infrastructure=infra.get(team_name),
                 position_depth=pos_depth,
+                world=world,
             )
             team_scores.append((team_name, score))
 
@@ -1761,6 +1781,7 @@ def simulate_phased_signing(
     coaching_prestige_bonus: Optional[Dict[str, int]] = None,
     team_infrastructure: Optional[Dict[str, Dict[str, int]]] = None,
     team_rosters: Optional[Dict[str, List[Dict]]] = None,
+    world=None,
 ) -> Dict[str, object]:
     """
     Simulate recruits signing across multiple phases and weeks.
@@ -1803,6 +1824,7 @@ def simulate_phased_signing(
         coaching_prestige_bonus=coaching_prestige_bonus,
         team_infrastructure=team_infrastructure,
         team_rosters=team_rosters,
+        world=world,
     )
 
     # Find max NIL offer for normalisation
@@ -1854,9 +1876,33 @@ def simulate_phased_signing(
         phase = rng.choices(["early", "regular", "post_bowl"], weights=weights, k=1)[0]
         phase_pools[phase].append(recruit)
 
+    # With motivations on, a program keeps its last places for the higher
+    # rated recruits (HOLD_FOR_STARS and up) on its board who still have it
+    # among their finalists.
+    # Without this a program's class filled in the order recruits happened
+    # to decide, and a five star who decided late found every school she
+    # wanted full.
+    hold_targets: Dict[str, List[Recruit]] = {}
+    if world is not None:
+        by_id = {r.recruit_id: r for r in pool}
+        for tn, board in team_boards.items():
+            hold_targets[tn] = [by_id[rid] for rid in board.offered
+                                if rid in by_id and tn in by_id[rid].finalist_schools]
+
+    def _held(team_name: str, recruit: Recruit) -> bool:
+        board = team_boards[team_name]
+        left = board.scholarships_available - board.get_committed_count()
+        ahead = sum(1 for r2 in hold_targets.get(team_name, ())
+                    if r2.stars >= HOLD_FOR_STARS and r2.stars > recruit.stars
+                    and r2.committed_to is None and not r2.signed)
+        return ahead >= left
+
+    carried: List[Recruit] = []   # recruits still waiting from an earlier phase
+
     # Process each phase
     for phase_name, _, weeks_in_phase in _SIGNING_PHASES:
-        phase_recruits = phase_pools[phase_name]
+        phase_recruits = phase_pools[phase_name] + carried
+        carried = []
         rng.shuffle(phase_recruits)  # randomise within phase
 
         phase_count = 0
@@ -1877,78 +1923,110 @@ def simulate_phased_signing(
             else:
                 weekly_batches.append(phase_recruits[start:start + batch_size])
 
+        last_phase = phase_name == _SIGNING_PHASES[-1][0]
+
+        def decide(recruit, week_num, hold):
+            """One recruit makes her choice. Returns "signed", "waits" or None."""
+            best_score = -1.0
+            best_team = None
+
+            # Recruits choose from their finalist schools (top 3),
+            # falling back to top 5 if all finalists are full
+            candidate_teams = recruit.finalist_schools or recruit.top_schools or recruit.offers
+            if not any(team_boards.get(t, None) and team_boards[t].has_room() for t in candidate_teams):
+                candidate_teams = recruit.top_schools or recruit.offers
+            if not any(team_boards.get(t, None) and team_boards[t].has_room() for t in candidate_teams):
+                candidate_teams = recruit.offers
+
+            for team_name in candidate_teams:
+                board = team_boards.get(team_name)
+                if board is None or not board.has_room():
+                    continue
+
+                nil_amt = nil_offers.get(team_name, {}).get(recruit.recruit_id, 0.0)
+                cs = (team_coaching_scores or {}).get(team_name, 0.0)
+                p_bonus = (coaching_prestige_bonus or {}).get(team_name, 0)
+                pos_depth = position_counts.get(team_name, {}).get(recruit.position, 0)
+                score = _compute_team_score(
+                    recruit=recruit,
+                    team_name=team_name,
+                    team_prestige=min(100, team_prestige.get(team_name, 50) + p_bonus),
+                    team_region=team_regions.get(team_name, "midwest"),
+                    nil_offer=nil_amt,
+                    max_nil_in_class=max_nil,
+                    rng=rng,
+                    coaching_score=cs,
+                    infrastructure=infra.get(team_name),
+                    position_depth=pos_depth,
+                    world=world,
+                )
+                if score > best_score:
+                    best_score = score
+                    best_team = team_name
+
+            if best_team is None:
+                return None
+            if hold and _held(best_team, recruit):
+                # Her first choice is keeping its last places for higher
+                # rated recruits who have not decided. She waits.
+                return "waits"
+
+            recruit.committed_to = best_team
+            recruit.signed = True
+            recruit.signing_phase = phase_name
+            recruit.signing_week = week_num
+            recruit.status = "signed"
+            recruit.timeline.append({
+                "event": f"Committed to {best_team}",
+                "phase": phase_name,
+                "week": week_num,
+            })
+            board = team_boards[best_team]
+            board.committed.append(recruit.recruit_id)
+            board.signed.append(recruit.recruit_id)
+            signed_by_team[best_team].append(recruit)
+            # Update position depth
+            pos_counts = position_counts.get(best_team, {})
+            pos_counts[recruit.position] = pos_counts.get(recruit.position, 0) + 1
+            position_counts[best_team] = pos_counts
+            if world is not None:
+                world.add(best_team, recruit.position, recruit.true_overall)
+
+            signing_log.append({
+                "phase": phase_name,
+                "week": week_num,
+                "recruit": recruit.full_name,
+                "recruit_id": recruit.recruit_id,
+                "team": best_team,
+                "stars": recruit.stars,
+                "position": recruit.position,
+            })
+            return "signed"
+
+        waiting: List[Recruit] = []
         for week_num, batch in enumerate(weekly_batches, 1):
+            final_week = last_phase and week_num == len(weekly_batches)
             for recruit in batch:
                 if recruit.committed_to is not None or recruit.signed:
                     continue
-
-                best_score = -1.0
-                best_team = None
-
-                # Recruits choose from their finalist schools (top 3),
-                # falling back to top 5 if all finalists are full
-                candidate_teams = recruit.finalist_schools or recruit.top_schools or recruit.offers
-                if not any(team_boards.get(t, None) and team_boards[t].has_room() for t in candidate_teams):
-                    candidate_teams = recruit.top_schools or recruit.offers
-                if not any(team_boards.get(t, None) and team_boards[t].has_room() for t in candidate_teams):
-                    candidate_teams = recruit.offers
-
-                for team_name in candidate_teams:
-                    board = team_boards.get(team_name)
-                    if board is None or not board.has_room():
-                        continue
-
-                    nil_amt = nil_offers.get(team_name, {}).get(recruit.recruit_id, 0.0)
-                    cs = (team_coaching_scores or {}).get(team_name, 0.0)
-                    p_bonus = (coaching_prestige_bonus or {}).get(team_name, 0)
-                    pos_depth = position_counts.get(team_name, {}).get(recruit.position, 0)
-                    score = _compute_team_score(
-                        recruit=recruit,
-                        team_name=team_name,
-                        team_prestige=min(100, team_prestige.get(team_name, 50) + p_bonus),
-                        team_region=team_regions.get(team_name, "midwest"),
-                        nil_offer=nil_amt,
-                        max_nil_in_class=max_nil,
-                        rng=rng,
-                        coaching_score=cs,
-                        infrastructure=infra.get(team_name),
-                        position_depth=pos_depth,
-                    )
-                    if score > best_score:
-                        best_score = score
-                        best_team = team_name
-
-                if best_team is not None:
-                    recruit.committed_to = best_team
-                    recruit.signed = True
-                    recruit.signing_phase = phase_name
-                    recruit.signing_week = week_num
-                    recruit.status = "signed"
-                    recruit.timeline.append({
-                        "event": f"Committed to {best_team}",
-                        "phase": phase_name,
-                        "week": week_num,
-                    })
-                    board = team_boards[best_team]
-                    board.committed.append(recruit.recruit_id)
-                    board.signed.append(recruit.recruit_id)
-                    signed_by_team[best_team].append(recruit)
-                    # Update position depth
-                    pos_counts = position_counts.get(best_team, {})
-                    pos_counts[recruit.position] = pos_counts.get(recruit.position, 0) + 1
-                    position_counts[best_team] = pos_counts
-
-                    signing_log.append({
-                        "phase": phase_name,
-                        "week": week_num,
-                        "recruit": recruit.full_name,
-                        "recruit_id": recruit.recruit_id,
-                        "team": best_team,
-                        "stars": recruit.stars,
-                        "position": recruit.position,
-                    })
+                outcome = decide(recruit, week_num, hold=world is not None and not final_week)
+                if outcome == "signed":
                     phase_count += 1
                     phase_by_stars[recruit.stars] = phase_by_stars.get(recruit.stars, 0) + 1
+                elif outcome == "waits":
+                    waiting.append(recruit)
+
+        # Recruits who waited on a program holding places choose again once
+        # the phase is over, the highest rated first. In the last phase
+        # nobody holds a place any longer.
+        waiting.sort(key=lambda r: (-r.stars, -r.true_overall, r.recruit_id))
+        for recruit in waiting:
+            outcome = decide(recruit, len(weekly_batches), hold=not last_phase)
+            if outcome == "signed":
+                phase_count += 1
+                phase_by_stars[recruit.stars] = phase_by_stars.get(recruit.stars, 0) + 1
+            elif outcome == "waits" and not last_phase:
+                carried.append(recruit)
 
         phase_summary[phase_name] = {"count": phase_count, "by_stars": phase_by_stars}
 
@@ -2045,6 +2123,17 @@ def assign_walkon_players(
 # AI RECRUITING (for CPU-controlled teams)
 # ──────────────────────────────────────────────
 
+#: A program keeps its last places for undecided recruits with this many stars.
+HOLD_FOR_STARS = 5
+
+_GROUP_SIZE = {"Viper": 3, "Zeroback": 3, "Halfback": 4, "Wingback": 4, "Slotback": 4,
+               "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7}
+
+#: With motivations on, how much harder a program leans toward recruits whose
+#: skills fit its scheme (the fit itself stays within plus or minus 8%).
+BOARD_FIT_PULL = 2.5
+
+
 def auto_recruit_team(
     team_name: str,
     pool: List[Recruit],
@@ -2057,6 +2146,7 @@ def auto_recruit_team(
     coaching_staff: Optional[Dict] = None,
     style_config: Optional[Dict[str, str]] = None,
     position_staff: Optional[Dict] = None,
+    world=None,
 ) -> Tuple[RecruitingBoard, Dict[str, float]]:
     """
     Auto-recruit for a CPU team. Returns the board and NIL offers dict.
@@ -2095,6 +2185,8 @@ def auto_recruit_team(
     from engine.program_policy import program_policy, roster_horizon, recruit_preference
     policy = program_policy(coaching_staff)
     horizon = roster_horizon(current_roster)
+    stature = world.prestige_score(team_name) / 100.0 if world is not None else 0.0
+    local_reach = stature ** 2
     # Score each recruit for this team
     scored: List[Tuple[float, Recruit]] = []
     for recruit in available:
@@ -2106,9 +2198,25 @@ def auto_recruit_team(
             star_match = 1.3
         elif team_prestige < 40 and recruit.stars <= 3:
             star_match = 1.2
+        if world is not None:
+            # Prestige runs low and close together in a young dynasty, so
+            # aim by how big the program is (engine/motivation.py).
+            star_match = 1.0
+            if stature >= 0.75 and recruit.stars >= 4:
+                star_match = 1.5
+            elif stature >= 0.50 and recruit.stars >= 3:
+                star_match = 1.3
+            elif stature < 0.35 and recruit.stars <= 3:
+                star_match = 1.2
 
         # Geography bonus
         geo = 1.4 if recruit.region == team_region else 1.0
+        if world is not None:
+            # Programs work the ground near them (engine/motivation.py).
+            # The biggest programs recruit the whole country.
+            d = world.miles(recruit, team_name)
+            geo = 1.0 if d is None else (1.5 if d <= 150 else 1.3 if d <= 500 else 1.1 if d <= 900 else 1.0)
+            geo = 1.0 + (geo - 1.0) * (1.0 - 0.8 * local_reach)
 
         # Position need: deprioritise positions we're already stacked at
         depth = pos_depth.get(recruit.position, 0)
@@ -2120,10 +2228,19 @@ def auto_recruit_team(
             need_mult = 0.9   # adequate — slight discount
         else:
             need_mult = 1.1   # real need — bonus interest
+        if world is not None:
+            # Count need against the size of the position group. The fixed
+            # counts above call every line group overstocked, so no big
+            # program offered the best linemen.
+            short = _GROUP_SIZE.get(recruit.position, 4) - depth
+            need_mult = 0.6 if short <= 0 else 0.75 if short == 1 else 0.9 if short == 2 else 1.1
 
         # Overall desirability
         base = recruit.stars * 20 + recruit.true_overall * 0.3
         fit = recruiting_fit(recruit, preferences)
+        if world is not None:
+            # Programs recruit players who fit what they run.
+            fit *= BOARD_FIT_PULL
         score = (base * star_match * geo * need_mult * (1 + fit)
                  * recruiting_multiplier(position_staff, recruit)
                  * recruit_preference(recruit, policy, horizon) + rng.uniform(-5, 5))
@@ -2167,6 +2284,8 @@ def run_full_recruiting_cycle(
     team_coaching_staffs: Optional[Dict[str, Dict]] = None,
     team_style_configs: Optional[Dict[str, Dict[str, str]]] = None,
     team_position_staffs: Optional[Dict[str, Dict]] = None,
+    world=None,
+    before_signing=None,
 ) -> Dict[str, object]:
     """
     Run a complete recruiting cycle with phased signing.
@@ -2218,9 +2337,15 @@ def run_full_recruiting_cycle(
                 coaching_staff=(team_coaching_staffs or {}).get(team),
                 style_config=(team_style_configs or {}).get(team),
                 position_staff=(team_position_staffs or {}).get(team),
+                world=world,
             )
             boards[team] = board
             all_nil[team] = nil
+
+    # A last look at the offers before anyone signs: boosters raising one
+    # offer for a franchise player (engine/nil_economy.py).
+    if before_signing is not None:
+        before_signing(boards, all_nil, pool)
 
     # Use phased signing instead of single-pass
     phased_result = simulate_phased_signing(
@@ -2234,6 +2359,7 @@ def run_full_recruiting_cycle(
         coaching_prestige_bonus=coaching_prestige_bonus,
         team_infrastructure=team_infrastructure,
         team_rosters=team_rosters,
+        world=world,
     )
 
     signed = phased_result["signed_by_team"]

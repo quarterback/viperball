@@ -44,6 +44,8 @@
 .pl-detail table { width: 100%; }
 .pl-detail td:first-child { color: var(--fg-dim); }
 .pl-flags { display: flex; gap: 6px; flex-wrap: wrap; }
+.pl-scout th[scope=row] { font-size: 16px; }
+.pl-scout td.num { white-space: nowrap; }
 @media (max-width: 768px) {
   .pl-id { gap: 16px; align-items: flex-start; flex-direction: column; }
   .pl-face { width: 112px; height: 112px; }
@@ -62,10 +64,12 @@
 
 {% block content %}
 {% set arch = player.archetype if player.archetype and player.archetype != 'none' else '' %}
-{% set role = (arch|replace('_zb', ' zeroback')|replace('_', ' '))|capitalize if arch else player.position_full %}
+{% set role = (arch|replace('_zb', ' zeroback')|replace('_dl', ' lineman')|replace('_ol', ' lineman')|replace('_', ' '))|capitalize if arch else player.position_full %}
 {% set abroad = player.hometown_country and player.hometown_country not in ('USA', 'United States') %}
 {% set home = (player.hometown_city ~ (', ' ~ player.hometown_country if abroad else (', ' ~ player.hometown_state if player.hometown_state else ''))) if player.hometown_city else (player.hometown_country if abroad else '') %}
 {% set surname = player.name.split(' ')[-1] %}
+{% set can_scout = scout and not scout.exact %}
+{% set fog = scout if can_scout and scout_on else none %}
 <div class="vb-page">
 <p class="pl-crumb"><a href="/stats/college/{{ session_id }}/">Season</a> / <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team.name }} {{ team.mascot }}</a> / <a href="/stats/college/{{ session_id }}/team/{{ team_name }}#roster-h">Roster</a></p>
 
@@ -76,12 +80,25 @@
       <p class="pl-kicker">{{ player.position_full }} · No. {{ player.number }} · {% if player.redshirt %}Redshirt {{ player.year|lower }}{% else %}{{ player.year }}{% endif %}{% if record %} · <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a>, {{ record.wins }} and {{ record.losses }}{% endif %}</p>
       <h1>{{ player.name }}{% set _flag = player.hometown_country|flag %}{% if not _flag %}{% set _flag = player.hometown_state|flag %}{% endif %}{% if _flag %} {{ _flag }}{% endif %}</h1>
       <p class="vb-standfirst">{{ role }}{% if home %} from {{ home }}{% endif %}.{% if player.height %} {{ player.height|replace('-', ' foot ') }}{% if player.weight %}, {{ player.weight }} pounds{% endif %}.{% endif %}{% if player.high_school %} Went to {{ player.high_school }}.{% endif %}</p>
+      {% if cares %}
+      <p class="vb-body" style="margin:0">{{ cares.text }}{% if cares.miles %} She plays about {{ '{:,}'.format(cares.miles) }} miles from home.{% elif cares.miles == 0 %} She plays in her home state.{% endif %}{% if cares.franchise %} <span class="vb-chip">Franchise player, paid by a booster</span>{% endif %}</p>
+      {% endif %}
+      {% if moves %}
+      <ul class="vb-body" style="margin:0;padding-left:20px" aria-label="Schools she has moved between">
+        {% for m in moves %}<li>{{ m.year }}: moved from {{ m.from }} to {{ m.to }}{% if m.how == 'draft' %}, taken with pick {{ m.pick }} of the portal draft{% elif m.how == 'franchise' %}, as a franchise player{% endif %}{% if m.pay %}, for {{ m.pay|bucks }} a season{% endif %}.{% if m.why %} {{ m.why }}.{% endif %}</li>{% endfor %}
+      </ul>
+      {% endif %}
     </div>
   </div>
   <div class="pl-card vb-card vb-card-tight">
+    {% if fog %}
+    {{ big('About ' ~ fog.staff.overall, 'Overall, your staff') }}
+    {{ big(fog.staff.potential_text, 'Potential, scouted range') }}
+    {% else %}
     {{ big(player.overall, 'Overall') }}
     {{ big(player.work_rate, 'Work rate') }}
     {{ big(player.potential ~ ' of 5', 'Potential, ' ~ player.development|replace('_', ' ')) }}
+    {% endif %}
     {% if prestige %}{{ big(prestige, 'Team prestige') }}{% endif %}
   </div>
 </div>
@@ -94,15 +111,39 @@
 </nav>
 {% endif %}
 
+{% if can_scout %}{% include "_ratings_toggle.html" %}{% endif %}
 <div class="pl-cols">
+{% if fog %}
+<section aria-labelledby="rat-h">
+  <h2 id="rat-h">Scouted ratings</h2>
+  <p class="vb-body">These are scouting estimates, not the real numbers the game plays with. Your staff reads this player to within about {{ fog.staff.error }} points, ViperScout to within about {{ fog.service.error }}. Both reports are redone every offseason.</p>
+  <div class="table-scroll"><table class="vb-table pl-scout">
+    <thead><tr><th scope="col">Rating</th><th scope="col" class="num">Your staff</th><th scope="col" class="num">ViperScout</th></tr></thead>
+    <tbody>
+    <tr><th scope="row">Overall</th><td class="num">{{ fog.staff.overall }}</td><td class="num">{{ fog.service.overall }}</td></tr>
+    <tr><th scope="row">Potential</th><td class="num">{{ fog.staff.potential_text }}</td><td class="num">{{ fog.service.potential_text }}</td></tr>
+    {% for r in fog.rows %}<tr><th scope="row">{{ r.label }}</th><td class="num">{{ r.staff }}</td><td class="num">{{ r.service }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% else %}
 <section aria-labelledby="rat-h">
   <h2 id="rat-h">Ratings</h2>
+  {% if scout and scout.dev %}<p class="vb-body pl-dev">{% if scout.dev.taught %}Last offseason your staff taught {{ scout.dev.taught|join(', ') }}.{% else %}Last offseason nothing your staff taught took hold.{% endif %} Development stock left: {{ scout.dev.stock }}.</p>{% endif %}
   <div class="pl-group"><h3>Running</h3>{{ rate('Speed', player.speed) }}{{ rate('Agility', player.agility) }}{{ rate('Power', player.power) }}{{ rate('Stamina', player.stamina) }}</div>
   <div class="pl-group"><h3>Ball skills</h3>{{ rate('Hands', player.hands) }}{{ rate('Lateral skill', player.lateral_skill) }}{{ rate('Awareness', player.awareness) }}</div>
   <div class="pl-group"><h3>Kicking</h3>{{ rate('Kicking', player.kicking) }}{{ rate('Kick power', player.kick_power) }}{{ rate('Kick accuracy', player.kick_accuracy) }}{{ rate('Punting', player.punting) }}{{ rate('Punt distance', player.punt_distance) }}{{ rate('Punt placement', player.punt_placement) }}
     {% if player.punt_style %}<p class="vb-meta">Punting style: {{ {'aussie': 'Aussie, the drop punt and the rugby roll out', 'continental': 'continental, the spiral', 'both': 'both the Aussie drop punt and the spiral'}[player.punt_style] }}.</p>{% endif %}</div>
+  {% if player.position_full in ('Defensive Line', 'Keeper', 'Seagull') %}
+  <div class="pl-group"><h3>Line play</h3>{{ rate('Pass rush technique', player.pass_rush_technique) }}{{ rate('Pass rush strength', player.pass_rush_strength) }}{{ rate('Run stop', player.run_stop) }}
+    {% if player.rush_style %}<p class="vb-meta">A {{ 'technique' if player.rush_style == 'technique' else 'power' }} rusher: she wins {{ 'with hands, moves and bend' if player.rush_style == 'technique' else 'by driving the blocker back' }}.</p>{% endif %}</div>
+  {% endif %}
+  {% if player.position_full not in ('Defensive Line', 'Keeper', 'Zeroback') %}
+  <div class="pl-group"><h3>Blocking</h3>{{ rate('Pass block', player.pass_block) }}{{ rate('Run block', player.run_block) }}</div>
+  {% endif %}
   <div class="pl-group"><h3>Defense and effort</h3>{{ rate('Tackling', player.tackling) }}{{ rate('Work rate', player.work_rate) }}</div>
 </section>
+{% endif %}
 
 <section aria-labelledby="season-h">
   <h2 id="season-h">This season</h2>

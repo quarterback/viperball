@@ -1476,6 +1476,39 @@ async def dynasty_new_submit(request: Request):
     return RedirectResponse(f"/stats/dynasty/{sid}/", status_code=303)
 
 
+def _scout_on(request) -> bool:
+    """Pages show real ratings. `?ratings=scout` shows your staff's estimates instead."""
+    return request.query_params.get("ratings") == "scout"
+
+
+def _scouted_offseason_rows(sess, ctx):
+    """Portal and recruiting board rows as your staff sees them (engine/scouting.py)."""
+    try:
+        from engine.scouting import apply_estimates
+        dyn = sess.get("dynasty")
+        off = sess.get("offseason") or {}
+        portal = off.get("portal")
+        if portal is not None and isinstance(ctx.get("portal"), dict):
+            for row in ctx["portal"].get("entries", []):
+                gi = row.get("global_index", -1)
+                if 0 <= gi < len(portal.entries):
+                    e = portal.entries[gi]
+                    apply_estimates(row, e.player_card, dynasty=dyn, owner_team=e.committed_to)
+            # Order by what you can see, not by the true overall.
+            ctx["portal"]["entries"] = sorted(ctx["portal"].get("entries", []),
+                                              key=lambda r: -(r.get("overall") or 0))
+        pool =off.get("recruit_pool") or []
+        if isinstance(ctx.get("recruiting"), dict):
+            for row in ctx["recruiting"].get("recruits", []):
+                i = row.get("pool_index", -1)
+                if 0 <= i < len(pool):
+                    r = pool[i]
+                    apply_estimates(row, r, dynasty=dyn, scout_level=r.scout_level,
+                                    owner_team=r.committed_to if r.signed else None)
+    except Exception:
+        pass
+
+
 @router.get("/dynasty/{session_id}/", response_class=HTMLResponse)
 async def dynasty_hub(request: Request, session_id: str):
     code, status = await _api_call("GET", f"/sessions/{session_id}/dynasty/status")
@@ -1506,6 +1539,9 @@ async def dynasty_hub(request: Request, session_id: str):
                                                   key=lambda e: -(e.get("overall") or 0))
         elif ph == "recruiting":
             _, ctx["recruiting"] = await _api_call("GET", f"/sessions/{session_id}/offseason/recruiting")
+        if _scout_on(request):
+            _scouted_offseason_rows(sess, ctx)
+        ctx["scout_on"] = _scout_on(request)
     _, progs = await _api_call("GET", f"/sessions/{session_id}/dynasty/programs")
     _, hist = await _api_call("GET", f"/sessions/{session_id}/dynasty/team-histories")
     _, awards = await _api_call("GET", f"/sessions/{session_id}/dynasty/awards")
@@ -1524,6 +1560,11 @@ async def dynasty_hub(request: Request, session_id: str):
     _coach_team = getattr(getattr(_dyn, "coach", None), "team_name", None)
     ctx["current_books"] = (getattr(_dyn, "playbook_assignments", {}) or {}).get(_coach_team, {}) if _dyn else {}
     ctx["view"] = request.query_params.get("view", "command")
+    if _dyn is not None and _coach_team:
+        try:
+            ctx["front_gm"], _ = _front_office_ctx(_dyn, _coach_team, _dyn.current_year)
+        except Exception:
+            ctx["front_gm"] = None
     return templates.TemplateResponse("dynasty/hub.html", _ctx(request, section="dynasty", **ctx))
 
 
@@ -1933,6 +1974,28 @@ def _week_report(season, week):
             notes.append(("Kicked their way in",
                           f"{r['winner']} scored {_stat(gap)} fewer touchdown{'s' if gap != 1 else ''} than {r['loser']} and still won."))
             break
+    # Defensive standouts: the week's best disruption games (sacks, tackles
+    # for loss, stops, takeaways), from engine/front_ratings.py.
+    try:
+        from engine.front_ratings import disruption_score, disruption_note
+        dis = []
+        for g, r in zip(games, rows):
+            if not r["completed"]:
+                continue
+            ps = (g.full_result or {}).get("player_stats") or {}
+            for side in ("away", "home"):
+                for p in ps.get(side) or ():
+                    if isinstance(p, dict) and p.get("name"):
+                        sc = disruption_score(p)
+                        note = disruption_note(p["name"], p)
+                        if sc >= 10 and note:
+                            opp = r["home" if side == "away" else "away"]
+                            dis.append((sc, f"{note} for {r[side]} against {opp}."))
+        dis.sort(key=lambda x: -x[0])
+        if dis:
+            notes.append(("Defensive standouts", " ".join(t for _, t in dis[:3])))
+    except Exception:  # pragma: no cover - a note is never worth breaking the page
+        pass
     yards = [(r[s], r[f"{s}_stats"].get("total_yards")) for r in rows if r["completed"] for s in ("away", "home")]
     yards = [(t, y) for t, y in yards if y is not None]
     if yards:
@@ -2826,6 +2889,8 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
                 "championships": card.championships,
                 "philosophy": card.philosophy,
                 "coaching_style": card.coaching_style,
+                "salary": card.contract_salary,
+                "years_left": card.contract_years_remaining,
                 "face_src": _coach_face_url_for(card.coach_id, card.gender, team_name, card.age),
             })
 
@@ -3046,11 +3111,52 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
         season_history=season_history,
         academics=academics,
         team_chemistry=team_chemistry,
+        nil=_team_pay_section(sess, team_name),
         installation=_installation_for(season, team_name),
         season_tactics=_team_season_tactics(season, team_name),
         field_width=_team_field_width(season, team_name),
         phase=sess.get("phase"),
+        front=_team_front(season, team_name),
     ))
+
+
+def _team_front(season, team_name):
+    """Pass rush, run stop and blocking grades for a team's lines, with a
+    letter and a league rank, and the player who leads each one."""
+    from engine import front_ratings as FR
+    import statistics
+    grades = _cache_get(season, "front_grades")
+    if grades is None:
+        grades = {t: FR.front_grades(tm.players) for t, tm in season.teams.items()}
+        _cache_set(season, "front_grades", grades)
+    mine = grades.get(team_name)
+    if not mine:
+        return None
+    team = season.teams[team_name]
+    lead = {
+        "pass_rush": ("Defensive Line", FR.pass_rush_composite),
+        "run_stop": ("Defensive Line", FR.run_stop_composite),
+        "pass_block": ("Offensive Line", FR.pass_block_composite),
+        "run_block": ("Offensive Line", FR.run_block_composite),
+    }
+    labels = {"pass_rush": "Pass rush", "run_stop": "Run stop",
+              "pass_block": "Pass block", "run_block": "Run block"}
+    rows = []
+    for key, label in labels.items():
+        vals = [g[key] for g in grades.values() if g.get(key)]
+        if not vals or not mine.get(key):
+            continue
+        mean = statistics.mean(vals)
+        sd = statistics.pstdev(vals) or 1.0
+        rank = 1 + sum(1 for v in vals if v > mine[key])
+        pos, fn = lead[key]
+        group = [p for p in team.players if p.position == pos]
+        best = max(group, key=fn) if group else None
+        rows.append({"key": key, "label": label, "value": mine[key], "grade": FR.letter_grade(mine[key], mean, sd),
+                     "rank": rank, "of": len(vals),
+                     "pct": max(4, min(100, round(50 + (mine[key] - mean) / sd * 20))),
+                     "leader": best.name if best else None})
+    return {"rows": rows, "teams": len(grades)} if rows else None
 
 
 def _style_label(key: str, kind: str) -> str:
@@ -3151,6 +3257,7 @@ def college_coach(request: Request, session_id: str, team_name: str, coach_role:
         career_history=career_history, coaching_tree=coaching_tree,
         career_evidence=list(reversed(career.get("history",[]))),
         career_reputation=round(career["reputation"]), role_years=career.get("role_years",{}),
+        sc_career=_sc_career_view(career.get("sc_career")),
         former_hc=career["ever_head_coach"] and coach_role!="head_coach",
         management_profile=active_management(card), calling_roles=calling_roles,
         seeking_hc=seeks_hc(card), requires_calls=requires_calls(card,coach_role),
@@ -4164,6 +4271,11 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
     if dynasty and hasattr(dynasty, "team_prestige"):
         prestige = dynasty.team_prestige.get(team_name)
 
+    # Real ratings by default; `?ratings=scout` shows your staff's estimates
+    # for players you do not coach (engine/scouting.py).
+    from engine.scouting import site_view
+    scout = site_view(player, dynasty=dynasty, season=season, owner_team=team_name)
+
     cross_links = _find_cross_league_links(player_name, exclude_college_session=session_id)
 
     # ── Collect awards for this player ──
@@ -4234,7 +4346,9 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
 
     return templates.TemplateResponse("college/player.html", _ctx(
         request, section="college", session_id=session_id,
-        player=player_data, card=card, team_name=team_name,
+        player=player_data, card=card, team_name=team_name, scout=scout, scout_on=_scout_on(request),
+        cares=_cares_ctx(player, team_name, dynasty, season),
+        moves=list(getattr(player, "moves", None) or []),
         team=team, game_log=game_log, season_totals=season_totals,
         record=team_record, prestige=prestige, cross_links=cross_links,
         player_awards=player_awards, face_src=_face_src,
@@ -4332,6 +4446,11 @@ def _face_map(season):
     return fm
 
 
+def _disruption_score(p):
+    from engine.front_ratings import disruption_score
+    return disruption_score(p)
+
+
 def _cached_college_player_agg(season):
     """Aggregate all player stats from completed games, with derived stats. Cached."""
     cached = _cache_get(season, "college_player_agg")
@@ -4372,6 +4491,7 @@ def _cached_college_player_agg(season):
                         "keeper_tackles": 0, "kick_deflections": 0,
                         "coverage_snaps": 0, "blocks": 0, "pancakes": 0,
                         "wpa": 0.0, "plays_involved": 0,
+                        "run_stuffs": 0, "disruption": 0.0, "pressures": 0,
                     }
                 agg = player_agg[key]
                 agg["games_played"] += 1
@@ -4403,6 +4523,9 @@ def _cached_college_player_agg(season):
                 ]:
                     agg[stat] += p.get(stat, 0)
                 agg["wpa"] += p.get("wpa", 0.0)
+                agg["run_stuffs"] += p.get("run_stuffs", 0) or 0
+                agg["pressures"] += (p.get("sacks", 0) or 0) + (p.get("hurries", 0) or 0)
+                agg["disruption"] += _disruption_score(p)
 
     from engine.viperball_metrics import calculate_war, calculate_zbr, calculate_vpr
 
@@ -4422,6 +4545,8 @@ def _cached_college_player_agg(season):
         r["punt_return_avg"] = round(r["punt_return_yards"] / max(1, r["punt_returns"]), 1)
         r["wpa_per_play"] = round(r["wpa"] / max(1, r["plays_involved"]), 2)
         r["wpa"] = round(r["wpa"], 2)
+        r["disruption"] = round(r["disruption"], 1)
+        r["disruption_per_game"] = round(r["disruption"] / max(1, r["games_played"]), 1)
         # Sabermetrics
         r["war"] = calculate_war(r, r.get("position", ""))
         r["zbr"] = calculate_zbr(r)
@@ -4541,6 +4666,7 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         # Defense
         "tackles": "tackles", "tfl": "tfl", "sacks": "sacks",
         "hurries": "hurries", "def_ints": "kick_pass_ints",
+        "disruption": "disruption", "pressures": "pressures", "run_stuffs": "run_stuffs",
         # Special Teams
         "kr_yds": "kick_return_yards", "pr_yds": "punt_return_yards",
         "st_tackles": "st_tackles",
@@ -8242,12 +8368,42 @@ def recruiting_recruit_profile(request: Request, recruit_id: str):
     _rid = recruit_data.get("recruit_id", "")
     face_src = _face_url_for(_rid, recruit_data.get("committed_to") or recruit_data.get("high_school") or "") if _rid else None
 
+    # Real ratings by default; `?ratings=scout` shows your staff's estimates.
+    scout = None
+    if recruit_obj is not None:
+        from engine.scouting import site_view
+        scout = site_view(recruit_obj, dynasty=dynasty,
+                          owner_team=recruit_obj.committed_to if recruit_obj.signed else None,
+                          scout_level=recruit_obj.scout_level)
+
     return templates.TemplateResponse("recruiting/recruit_profile.html", _ctx(
         request,
         section="recruiting",
         recruit=recruit_data,
         face_src=face_src,
+        scout=scout,
+        scout_on=_scout_on(request),
+        cares=_cares_ctx(recruit_obj) if recruit_obj is not None else None,
+        your=_recruit_for_you(recruit_obj, dynasty),
     ))
+
+
+def _recruit_for_you(recruit, dyn):
+    """How a recruit sees the user's program: how far it is from her home
+    and whether her skills fit its scheme. Both can be seen before signing."""
+    try:
+        if recruit is None or dyn is None:
+            return None
+        from engine import motivation as mo
+        team = dyn.coach.team_name
+        season = dyn.seasons.get(dyn.current_year - 1) or dyn.seasons.get(dyn.current_year)
+        world = mo.World.build(dyn, {team: []}, dyn.current_year, season)
+        d = world.miles(recruit, team)
+        s = world.scheme(recruit, team)
+        return {"team": team, "miles": int(round(d, -1)) if d is not None else None,
+                "fit": "a good fit" if s >= 62 else ("a poor fit" if s < 40 else "an ordinary fit")}
+    except Exception:
+        return None
 
 
 @router.get("/recruiting/commissioner", response_class=HTMLResponse)
@@ -8520,6 +8676,10 @@ def my_team_portal(request: Request):
                     committed.append(d)
                 continue
             d = _serialize_portal_entry(e)
+            # Real ratings by default; `?ratings=scout` shows your staff's estimates.
+            if _scout_on(request):
+                from engine.scouting import apply_estimates
+                apply_estimates(d, e.player_card, dynasty=(sess or {}).get("dynasty"), season=season)
             d["global_index"] = i
             bid = builder["portal_bids"].get(i)
             d["my_bid"] = bid["amount"] if bid else None
@@ -8539,6 +8699,7 @@ def my_team_portal(request: Request):
         team_name=team_name or "No Team",
         available=available,
         committed=committed,
+        scout_on=_scout_on(request),
         portal_round=builder["portal_round"] if builder else 0,
         portal_max_rounds=builder["portal_max_rounds"] if builder else 5,
         transfer_cap=builder["portal"].transfer_cap if builder else 0,
@@ -8725,6 +8886,7 @@ async def my_team_portal_advance_post(request: Request):
             if winner == team_name and human_bid:
                 nil.make_deal("portal", card.player_id, card.full_name, human_bid["amount"])
                 from engine.game_engine import Player, assign_archetype
+                from engine.front_ratings import front_kwargs as _front_kwargs
                 new_player = Player(
                     number=max((p.number for p in season.teams[team_name].players), default=0) + 1,
                     name=card.full_name, position=card.position,
@@ -8734,6 +8896,7 @@ async def my_team_portal_advance_post(request: Request):
                     hands=card.hands, kick_power=card.kick_power, kick_accuracy=card.kick_accuracy,
                     player_id=card.player_id, year=card.year,
                     potential=card.potential, development=card.development,
+                    **_front_kwargs(card),
                 )
                 new_player.archetype = assign_archetype(new_player)
                 season.teams[team_name].players.append(new_player)
@@ -9090,3 +9253,306 @@ def college_newspaper(request: Request, session_id: str, week: int = 0, region: 
         weeks=weeks, selected_week=week, regions=["National", *REGIONS],
         region=region, rankings=rankings, games=games,
     ))
+
+
+# ──────────────────────────────────────────────────────────────────────
+# NIL AND THE FRONT OFFICE (engine/nil_economy.py, engine/front_office.py)
+# Money is in bucks (₳). The general manager runs it; the user's only say
+# is firing the GM.
+# ──────────────────────────────────────────────────────────────────────
+
+def _bucks(amount, short=False):
+    from engine.nil_economy import fmt
+    return fmt(amount, short=short)
+
+
+templates.env.filters["bucks"] = _bucks
+
+
+def _cares_ctx(obj, team=None, dyn=None, season=None):
+    """What a player cares about, in plain words (engine/motivation.py)."""
+    try:
+        from engine import motivation as mo, nil_economy as ne
+        from engine.home_miles import miles
+        prof = mo.profile_of(obj)
+        out = {"text": mo.describe(prof), "bars": mo.bars(prof), "miles": None, "franchise": False}
+        if team and dyn is not None:
+            d = miles(mo.home_state_of(obj), ne.home_state(team, dyn, season))
+            out["miles"] = int(round(d, -1)) if d is not None and d > 60 else (0 if d is not None else None)
+            deals = ne.state(dyn)["franchise_deals"].get(team) or {}
+            out["franchise"] = ne.pkey(obj) in deals
+        return out
+    except Exception:
+        return None
+
+
+def _portal_why(sess, st):
+    """Why each portal player left: this offseason's open portal, or the
+    last one on record. Returns (year, counts by reason, rows)."""
+    from engine import motivation as mo
+    portal = (sess.get("offseason") or {}).get("portal")
+    if portal is not None and not getattr(portal, "resolved", False):
+        year = portal.year
+        rows = [{"player": e.player_name, "pos": e.position, "ovr": e.overall, "from": e.origin_team,
+                 "to": None, "reason": e.reason, "why": e.reason_text, "open": True}
+                for e in portal.entries]
+        rows.sort(key=lambda r: -r["ovr"])
+    else:
+        log = st.get("portal_log") or {}
+        if not log:
+            return None, [], []
+        year = max(int(k) for k in log)
+        rows = log[str(year)]
+    counts = {}
+    for r in rows:
+        c = counts.setdefault(r["reason"], {"why": mo.REASON_TEXT.get(r["reason"], r["why"]), "n": 0,
+                                           "moved": 0, "starts": 0})
+        c["n"] += 1
+        c["moved"] += bool(r.get("to"))
+        c["starts"] += bool(r.get("to") and r.get("starts"))
+    return year, sorted(counts.values(), key=lambda c: -c["n"]), rows
+
+
+def _at_risk(sess, dyn, team_name):
+    """Players on a roster who may leave for a reason other than money."""
+    try:
+        from engine import motivation as mo, nil_economy as ne
+        season = sess.get("season")
+        if season is None or team_name not in season.teams:
+            return []
+        rosters = ne.rosters_from_season(season)
+        year = dyn.current_year
+        world = mo.World.build(dyn, {team_name: rosters[team_name]}, year, season)
+        rec = season.standings.get(team_name)
+        w, l = (getattr(rec, "wins", 0), getattr(rec, "losses", 0)) if rec else (0, 0)
+        return mo.at_risk(rosters[team_name], team_name, world, quality=ne.quality_map(rosters),
+                          loss_rate=(l / (w + l)) if (w + l) else 0.5)[:12]
+    except Exception:
+        return []
+
+
+def _nil_dynasty(session_id: str):
+    """The session and dynasty for a NIL page. An old save gets its front
+    office and pay sheets here, drawn the same way every time."""
+    from engine import nil_economy as ne
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    dyn = sess.get("dynasty")
+    if dyn is None:
+        raise HTTPException(404, "NIL runs in dynasty mode. This session has no dynasty.")
+    season = sess.get("season")
+    if season is not None and str(dyn.current_year) not in ne.state(dyn)["books"]:
+        ne.ensure(dyn, ne.rosters_from_season(season), dyn.current_year, season)
+    elif not ne.years(dyn):
+        cards = (sess.get("offseason") or {}).get("player_cards") or {}
+        if cards:
+            ne.ensure(dyn, cards, dyn.current_year - 1)
+    return sess, dyn
+
+
+def _live_money_moves(sess):
+    """Players in this offseason's open portal who left for money, or None
+    when no portal is open."""
+    portal = (sess.get("offseason") or {}).get("portal")
+    if portal is None or getattr(portal, "resolved", False):
+        return None
+    out = [{"player": e.player_name, "pos": e.position, "ovr": e.overall, "from": e.origin_team,
+            "was": e.previous_pay, "asking": e.asking,
+            "to": e.committed_to if e.committed_to != e.origin_team else None,
+            "signed_for": (e.nil_offers or {}).get(e.committed_to, 0.0) if e.committed_to else 0.0,
+            "offers": len(e.offers or [])}
+           for e in portal.entries if getattr(e, "money_move", False)]
+    out.sort(key=lambda m: -m["asking"])
+    return out
+
+
+def _nil_year(dyn, year):
+    from engine import nil_economy as ne
+    ys = ne.years(dyn)
+    if not ys:
+        return None, ys
+    try:
+        y = int(year) if year else ys[0]
+    except (TypeError, ValueError):
+        y = ys[0]
+    return (y if y in ys else ys[0]), ys
+
+
+def _sc_career_view(rec):
+    """A coach's earlier career as a strength and conditioning coach, for
+    the coach page. None for a coach who never was one."""
+    if not rec:
+        return None
+    from engine import front_office as fo
+    lines = [{"year": r.get("year"), "team": r.get("team"), "sentence": fo.sc_line_sentence(r),
+              "injuries": r.get("injuries"), "league_injuries": r.get("league_injuries")}
+             for r in reversed(rec.get("lines") or [])]
+    return {"seasons": rec.get("seasons", 0), "reputation": round(rec.get("reputation", 0)),
+            "programs": list(reversed(rec.get("programs") or [])),
+            "line_points": rec.get("line_points", 0.0), "lines": lines,
+            "ratings": [{"label": fo.SC_RATING_LABEL[k], "value": v}
+                        for k, v in (rec.get("ratings") or {}).items() if k in fo.SC_RATING_LABEL]}
+
+
+def _staff_window(sess):
+    """True from the end of the season until the next one starts: when the
+    head coach may fire and hire her S&C coach (api/main.py, _between_seasons)."""
+    return sess.get("phase") in ("setup", "finalize", "complete", "offseason")
+
+
+def _sc_seat_ctx(sess, dyn, team):
+    """The S&C seat controls for the human's pages."""
+    from engine import nil_economy as ne
+    st = ne.state(dyn)
+    return {"open": ne.sc_for(dyn, team) is None,
+            "fired_this_year": st["user_fired_sc"].get(str(dyn.current_year)) == team,
+            "window": _staff_window(sess),
+            "payroll": ne.staff_payroll(dyn, team)}
+
+
+def _front_office_ctx(dyn, team, year):
+    """GM and S&C coach for a team, as the pages show them."""
+    from engine import nil_economy as ne, front_office as fo
+    gm = fo.gm_view(ne.gm_for(dyn, team), year)
+    # Pay for an S&C coach from before pay existed is priced on first use.
+    fo.ensure_sc_pay(ne.sc_for(dyn, team), team, (dyn.team_prestige or {}).get(team, 50), year)
+    sc = fo.sc_view(ne.sc_for(dyn, team), year)
+    for card in (gm, sc):
+        if card:
+            try:
+                card["face_src"] = _coach_face_url_for(card["id"], card.get("gender") or "neutral",
+                                                       team, card.get("age") or 45)
+            except Exception:
+                card["face_src"] = None
+    return gm, sc
+
+
+@router.get("/nil/", response_class=HTMLResponse)
+def nil_index(request: Request):
+    from starlette.responses import RedirectResponse
+    api = _get_api()
+    active = [{"session_id": sid, "name": s["dynasty"].dynasty_name,
+               "team": s["dynasty"].coach.team_name, "year": s["dynasty"].current_year}
+              for sid, s in api["sessions"].items() if s.get("dynasty") is not None]
+    if len(active) == 1:
+        return RedirectResponse(f"/stats/nil/{active[0]['session_id']}/", status_code=303)
+    return templates.TemplateResponse("nil/index.html", _ctx(request, section="nil", active=active))
+
+
+@router.get("/nil/{session_id}/", response_class=HTMLResponse)
+def nil_league(request: Request, session_id: str, year: str = ""):
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    st = ne.state(dyn)
+    rows = ne.league_rows(dyn, y) if y else []
+    budgets = sorted(r["budget"] for r in rows)
+    move_year = max((int(k) for k in st["money_moves"]), default=None)
+    off_year = max((int(k) for k in st["open"] if st["open"][k].get("plans")), default=None)
+    live_moves = _live_money_moves(sess)
+    why_year, why_counts, why_rows = _portal_why(sess, st)
+    if live_moves is not None and off_year and (move_year is None or move_year < off_year):
+        st_moves, move_year = live_moves, off_year
+    else:
+        st_moves = st["money_moves"].get(str(move_year), []) if move_year else []
+    return templates.TemplateResponse("nil/league.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        my_team=dyn.coach.team_name, year=y, years=ys, rows=rows,
+        total_budget=sum(budgets), total_spent=sum(r["spent"] for r in rows),
+        budget_low=budgets[0] if budgets else 0, budget_high=budgets[-1] if budgets else 0,
+        budget_mid=budgets[len(budgets) // 2] if budgets else 0,
+        deals=ne.biggest_deals(dyn, y, 25) if y else [],
+        moves=st_moves, move_year=move_year, portal_open=live_moves is not None,
+        kept=st["kept"].get(str(off_year), []) if off_year else [], off_year=off_year,
+        off=st["open"].get(str(off_year), {}) if off_year else {},
+        events=sorted(((int(k), e) for k, evs in st["events"].items() for e in evs
+                       if e.get("kind") != "sc_renewed"),
+                      key=lambda t: -t[0])[:40],
+        has_season=sess.get("season") is not None,
+        why_year=why_year, why_counts=why_counts, why_rows=why_rows[:120], why_total=len(why_rows),
+        franchise_new=ne.franchise_rows(dyn, off_year) if off_year else [],
+        franchise_all=ne.franchise_rows(dyn), franchise_cut=round(100 * ne.FRANCHISE_CUTOFF),
+        franchise_ok=len((st["open"].get(str(off_year), {}) if off_year else {}).get("franchise_ok") or []),
+    ))
+
+
+@router.get("/nil/{session_id}/team/{team_name}", response_class=HTMLResponse)
+def nil_team(request: Request, session_id: str, team_name: str, year: str = ""):
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    if ne.gm_for(dyn, team_name) is None:
+        raise HTTPException(404, f"No front office for '{team_name}'")
+    y, ys = _nil_year(dyn, year)
+    gm, sc = _front_office_ctx(dyn, team_name, dyn.current_year)
+    b = ne.book(dyn, y).get(team_name, {}) if y else {}
+    st = ne.state(dyn)
+    moves = [dict(m, year=int(k)) for k, ms in st["money_moves"].items() for m in ms
+             if m["from"] == team_name or m.get("to") == team_name]
+    moves.sort(key=lambda m: (-m["year"], -m["asking"]))
+    kept = [dict(m, year=int(k)) for k, ms in st["kept"].items() for m in ms if m["team"] == team_name]
+    plan = None
+    for k in sorted(st["open"], key=int, reverse=True):
+        if team_name in (st["open"][k].get("plans") or {}):
+            plan = dict(st["open"][k]["plans"][team_name], year=int(k))
+            break
+    return templates.TemplateResponse("nil/team.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        team_name=team_name, is_mine=(team_name == dyn.coach.team_name),
+        year=y, years=ys, book=b, rows=ne.team_pay_rows(dyn, team_name, y) if y else [],
+        gm=gm, sc=sc, history=ne.team_history(dyn, team_name), moves=moves, kept=kept,
+        plan=plan, fired_this_year=st["user_fired"].get(str(dyn.current_year)) == team_name,
+        has_season=sess.get("season") is not None,
+        market=ne.MARKET_LABEL.get(b.get("market"), ""),
+        at_risk=_at_risk(sess, dyn, team_name),
+        portal_rows=sorted((dict(r, year=int(k)) for k, rs in (st.get("portal_log") or {}).items()
+                            for r in rs if r["from"] == team_name or r.get("to") == team_name),
+                           key=lambda r: (-r["year"], -r["ovr"]))[:60],
+        franchise=[r for r in ne.franchise_rows(dyn) if r["team"] == team_name],
+        seat=_sc_seat_ctx(sess, dyn, team_name),
+    ))
+
+
+@router.get("/nil/{session_id}/team/{team_name}/sc-hire", response_class=HTMLResponse)
+def nil_sc_hire(request: Request, session_id: str, team_name: str):
+    """The head coach's hire page for her strength and conditioning coach."""
+    from engine import nil_economy as ne, front_office as fo
+    sess, dyn = _nil_dynasty(session_id)
+    if team_name != dyn.coach.team_name:
+        raise HTTPException(404, "You can only hire for your own program.")
+    year = dyn.current_year
+    rows = []
+    for r in ne.sc_candidates(dyn, team_name, year):
+        view = fo.sc_view(r["card"], year)
+        rows.append(dict({k: v for k, v in r.items() if k != "card"}, sc=view))
+    _, current = _front_office_ctx(dyn, team_name, year)
+    return templates.TemplateResponse("nil/sc_hire.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        team_name=team_name, year=year, rows=rows, current=current,
+        seat=_sc_seat_ctx(sess, dyn, team_name),
+        prestige=(dyn.team_prestige or {}).get(team_name, 50),
+    ))
+
+
+def _team_pay_section(sess, team_name):
+    """The pay section and front office cards on the college team page.
+    None outside dynasty mode."""
+    try:
+        from engine import nil_economy as ne
+        dyn = sess.get("dynasty")
+        season = sess.get("season")
+        if dyn is None or season is None:
+            return None
+        year = dyn.current_year
+        if str(year) not in ne.state(dyn)["books"]:
+            ne.ensure(dyn, ne.rosters_from_season(season), year, season)
+        b = ne.book(dyn, year).get(team_name)
+        if not b:
+            return None
+        gm, sc = _front_office_ctx(dyn, team_name, year)
+        return {"year": year, "budget": b["budget"], "spent": b["spent"],
+                "rows": ne.team_pay_rows(dyn, team_name, year), "gm": gm, "sc": sc,
+                "is_mine": team_name == dyn.coach.team_name,
+                "seat": _sc_seat_ctx(sess, dyn, team_name),
+                "fired_this_year": ne.state(dyn)["user_fired"].get(str(year)) == team_name}
+    except Exception:
+        return None

@@ -6,6 +6,7 @@ Hierarchy: Conference → Division (State) → Region → National
 
 from __future__ import annotations
 
+from engine import front_ratings as _FR
 import random
 import math
 from dataclasses import dataclass, field, asdict
@@ -62,19 +63,11 @@ class HSPlayer:
 
     @property
     def overall(self) -> int:
-        # Identical position-weighted rating used by Recruit and PlayerCard.
-        from engine.player_card import _get_position_weights
-        weights = _get_position_weights(self.position)
-        # Sum in the same order as Recruit.true_overall and PlayerCard.overall.
-        # Floating point addition depends on order, and a sum that lands on
-        # 46.999 instead of 47.0 truncates to a different overall.
-        order = ("speed", "stamina", "kicking", "lateral_skill", "tackling", "agility",
-                 "power", "awareness", "hands", "kick_power", "kick_accuracy")
-        raw = 0.0
-        for attr in order:
-            raw = raw + getattr(self, attr) * weights[attr]
-        raw = raw / sum(weights.values())
-        return max(10,min(99,int(raw)))
+        # Identical position-weighted rating used by Recruit and PlayerCard
+        # (engine/player_card.position_overall), line play ratings included.
+        from engine.player_card import position_overall, front_for, _OVERALL_ORDER
+        ratings = {a: getattr(self, a) for a in _OVERALL_ORDER}
+        return position_overall(self.position, ratings, front_for(self.name, self.position, ratings))
 
 
 # ──────────────────────────────────────────────
@@ -426,6 +419,7 @@ def _hs_engine_team(team: HSTeam):
             kick_power=p.kick_power, kick_accuracy=p.kick_accuracy,
             year=p.year, potential=p.potential, development=p.development,
             work_rate=getattr(p, "work_rate", 0) or 0,
+            **_FR.front_kwargs(p),
         ))
     n = max(1, len(players))
     avg = lambda attr: int(round(sum(getattr(p, attr) for p in players) / n))
