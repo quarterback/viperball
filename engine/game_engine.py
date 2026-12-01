@@ -494,7 +494,8 @@ class FormationShell(Enum):
 # counters a bad spot changes.
 SPOT_PLAY_TYPES = {"run", "lateral_chain", "kick_pass", "trick_play"}
 SPOT_YARD_COUNTERS = ("game_yards", "game_rushing_yards", "game_lateral_yards",
-                      "game_kick_pass_yards")
+                      "game_kick_pass_yards", "game_kick_pass_passing_yards",
+                      "game_kick_pass_receiving_yards")
 
 # Kicks the receiving team caught and ran back.
 KICK_RETURNED_RESULTS = {"punt", "punt_return_td", "missed_dk_returned", "missed_dk_return_td"}
@@ -1761,7 +1762,12 @@ class Player:
     game_lateral_tds: int = 0
     game_kick_passes_thrown: int = 0
     game_kick_passes_completed: int = 0
+    # Legacy combined counter: passing yards for the kicker plus receiving
+    # yards for the receiver, so it is ambiguous for a player who does both.
+    # Use the two counters below for passing and receiving.
     game_kick_pass_yards: int = 0
+    game_kick_pass_passing_yards: int = 0
+    game_kick_pass_receiving_yards: int = 0
     game_kick_pass_tds: int = 0
     game_kick_pass_receptions: int = 0
     game_kick_pass_interceptions: int = 0
@@ -16532,11 +16538,14 @@ class ViperballEngine:
                         description += " — TURNOVER ON DOWNS"
 
                 kicker.game_kick_pass_yards += total_yards
+                kicker.game_kick_pass_passing_yards += total_yards
                 caught_yards = min(kick_distance, total_yards) if give else total_yards
                 receiver.game_kick_pass_yards += caught_yards
+                receiver.game_kick_pass_receiving_yards += caught_yards
                 receiver.game_yards += caught_yards
                 if give:
                     support.game_kick_pass_yards += total_yards - caught_yards
+                    support.game_kick_pass_receiving_yards += total_yards - caught_yards
                     support.game_yards += total_yards - caught_yards
                     if chain_fumbled:
                         description += " — FUMBLE recovered by offense"
@@ -16635,6 +16644,12 @@ class ViperballEngine:
                     self.state.down += 1
                     self.state.yards_to_go = max(1, self.state.yards_to_go - kick_distance)
                     kicker.game_kick_pass_yards += kick_distance
+                    kicker.game_kick_pass_passing_yards += kick_distance
+                    # The catch counts: the receiver gets the same yards the
+                    # kicker does (she was credited the reception above).
+                    receiver.game_kick_pass_yards += kick_distance
+                    receiver.game_kick_pass_receiving_yards += kick_distance
+                    receiver.game_yards += kick_distance
 
                     if self.state.down > 6:
                         self.change_possession()
@@ -16749,7 +16764,9 @@ class ViperballEngine:
                     description += " — TURNOVER ON DOWNS"
 
             kicker.game_kick_pass_yards += yards_gained
+            kicker.game_kick_pass_passing_yards += yards_gained
             receiver.game_kick_pass_yards += yards_gained
+            receiver.game_kick_pass_receiving_yards += yards_gained
             receiver.game_yards += yards_gained
 
             # Drain energy: kicker, receiver, and tackler all exerted
@@ -19433,7 +19450,12 @@ class ViperballEngine:
 
         def _reconcile_yards(stats, team):
             rush = sum(p.game_rushing_yards for p in team.players)
-            kp = sum(p.game_kick_pass_yards for p in team.players if p.game_kick_pass_receptions > 0)
+            # Team kick pass yards are the receivers' yards, from the
+            # separate receiving counter (the legacy combined counter mixes
+            # in passing yards for a player who also kicks).
+            kp = sum(p.game_kick_pass_receiving_yards for p in team.players)
+            stats["kick_pass_passing_yards"] = sum(
+                p.game_kick_pass_passing_yards for p in team.players)
             lat = sum(p.game_lateral_yards for p in team.players)
             stats["rushing_yards"] = rush
             stats["kick_pass_yards"] = kp
@@ -19842,7 +19864,7 @@ class ViperballEngine:
                         "rushing_tds": p.game_rushing_tds,
                         "lateral_yards": p.game_lateral_yards,
                         "tds": p.game_tds,
-                        "all_purpose_yards": p.game_rushing_yards + p.game_kick_return_yards + p.game_punt_return_yards + p.game_kick_pass_yards,
+                        "all_purpose_yards": p.game_rushing_yards + p.game_kick_return_yards + p.game_punt_return_yards + p.game_kick_pass_receiving_yards,
                         "fumbles": p.game_fumbles,
                         "laterals_thrown": p.game_laterals_thrown,
                         "lateral_receptions": p.game_lateral_receptions,
@@ -19872,6 +19894,8 @@ class ViperballEngine:
                         "kick_passes_thrown": p.game_kick_passes_thrown,
                         "kick_passes_completed": p.game_kick_passes_completed,
                         "kick_pass_yards": p.game_kick_pass_yards,
+                        "kick_pass_passing_yards": p.game_kick_pass_passing_yards,
+                        "kick_pass_receiving_yards": p.game_kick_pass_receiving_yards,
                         "kick_pass_tds": p.game_kick_pass_tds,
                         "kick_pass_receptions": p.game_kick_pass_receptions,
                         "kick_pass_interceptions_thrown": p.game_kick_pass_interceptions,

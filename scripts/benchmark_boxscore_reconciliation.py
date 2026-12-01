@@ -80,6 +80,18 @@ def run(games=8, seed=20261124):
                 value = sum(p.get(player_key, 0) for p in players)
                 if official[key] != value:
                     failures.append((i, side, key, official[key], value))
+            # Passing yards must equal receiving yards, team and players.
+            passing = sum(p.get("kick_pass_passing_yards", 0) for p in players)
+            receiving = sum(p.get("kick_pass_receiving_yards", 0) for p in players)
+            if passing != receiving:
+                failures.append((i, side, "passing yards differ from receiving yards",
+                                 passing, receiving))
+            if official["kick_pass_yards"] != receiving:
+                failures.append((i, side, "team kick pass yards differ from receiving yards",
+                                 official["kick_pass_yards"], receiving))
+            if official.get("kick_pass_passing_yards", passing) != passing:
+                failures.append((i, side, "team passing yards differ from players",
+                                 official.get("kick_pass_passing_yards"), passing))
             if official["kick_passes_completed"] > official["kick_passes_attempted"]:
                 failures.append((i, side, "impossible completion count"))
     return dict(summary), failures

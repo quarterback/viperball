@@ -67,3 +67,16 @@ def test_procedural_scale_is_one_constant():
     assert foul_class("False Start") == "procedural"
     assert foul_class("Unnecessary Roughness") != "procedural"
     assert V2_ENGINE_CONFIG["sack_rate_scale"] == 0.85
+
+
+def test_passing_yards_reconcile_with_receiving_yards():
+    import importlib.util
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..")
+    spec = importlib.util.spec_from_file_location(
+        "recon", os.path.join(root, "scripts", "benchmark_boxscore_reconciliation.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    summary, failures = mod.run(games=4)
+    assert summary["games_sides"] == 8
+    assert failures == []
