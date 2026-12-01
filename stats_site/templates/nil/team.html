@@ -82,6 +82,24 @@
       <p class="vb-body">{% if sc.injury_cut_pct > 0 %}About {{ sc.injury_cut_pct }} percent fewer injuries and returns about {{ sc.recovery_cut_pct }} percent sooner.{% else %}Adds little against injuries.{% endif %} Builds strength and conditioning and speed and agility in every player each offseason; the work builds over seasons, now at {{ sc.tenure_pct }} percent.</p>
       <p class="vb-body">She is the line coach in all but name. Her line play teaching sets most of what the offensive and defensive linemen gain each offseason at pass block, run block, run stop and pass rush. {% if sc.line_sentence %}{{ sc.line_sentence }}.{% else %}Her first offseason of line work here is still to come.{% endif %}</p>
       <p class="vb-meta">{{ sc.seasons }} season{{ '' if sc.seasons == 1 else 's' }} as a strength and conditioning coach · name in the profession {{ sc.reputation }} out of 100</p>
+      {% if sc.salary %}
+      <p class="vb-body">Salary <strong class="vb-num">${{ '{:,}'.format(sc.salary) }}</strong> a year, {{ sc.contract }} of {{ sc.contract_years }} contract years left. Buyout now ${{ '{:,}'.format(sc.buyout) }}. Paid from the coaching payroll, like the coaches, not from the NIL budget.</p>
+      {% endif %}
+      {% if is_mine and seat %}
+      {% if seat.fired_this_year %}
+      <p class="vb-meta">You already fired a strength and conditioning coach this year.</p>
+      {% elif not seat.window %}
+      <p class="vb-meta">You can fire and hire her between seasons, from the end of the season until the next one starts.</p>
+      {% else %}
+      <form method="post" action="/stats/do">
+        <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/front-office/fire-sc">
+        <input type="hidden" name="_back" value="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">
+        <input type="hidden" name="_next" value="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/sc-hire">
+        <input type="hidden" name="_ok" value="Strength and conditioning coach fired. Pick her replacement.">
+        <button class="vb-btn vb-btn-sm" type="submit" onclick="return confirm('Fire {{ sc.name }}? The program owes her buyout of ${{ '{:,}'.format(sc.buyout) }}, and you pick her replacement next.')">Fire S&amp;C coach</button>
+      </form>
+      {% endif %}
+      {% endif %}
       {% if sc.lines %}
       <details><summary class="vb-summary">Her lines, year by year</summary>
         <div class="table-scroll" style="margin-top:8px"><table class="vb-table">
@@ -107,7 +125,19 @@
       {% endif %}
     </section>
     {% endif %}
+    {% if not sc and is_mine and seat and seat.open %}
+    <section class="vb-card nt-card" aria-labelledby="sc-h">
+      <p class="vb-label">Strength and conditioning coach</p>
+      <h3 id="sc-h" style="margin:0">The seat is open</h3>
+      <p class="vb-body">Your linemen get no line work and your players no strength work while the seat is empty. If it is still open when the next season starts, the market fills it for you.</p>
+      <a class="vb-btn vb-btn-sm" href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/sc-hire">Hire an S&amp;C coach</a>
+    </section>
+    {% endif %}
   </div>
+
+  {% if is_mine and seat %}
+  <p class="vb-meta">Staff pay this year: coaches ${{ '{:,}'.format(seat.payroll.coaches) }}, strength and conditioning ${{ '{:,}'.format(seat.payroll.sc) }}, total ${{ '{:,}'.format(seat.payroll.total) }}. This is the coaching payroll, apart from the NIL budget.</p>
+  {% endif %}
 
   {% if years|length > 1 %}
   <nav class="nt-years" aria-label="Season">

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Hire an S&amp;C coach · {{ team_name }} · Viperball Stats{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">NIL</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">{{ team_name }}</a><span class="sep">/</span>S&amp;C market</div></div>
+{% endblock %}
+{% block head %}
+<style>
+.sh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+.sh-card { display: flex; flex-direction: column; gap: 10px; }
+.sh-card h3 { margin: 0; font-size: 19px; }
+.sh-ratings { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+.sh-ratings div { display: flex; justify-content: space-between; gap: 8px; }
+.sh-ratings dt { font-size: 14px; color: var(--fg-mid); }
+.sh-ratings dd { margin: 0; font: 600 15px var(--font-num); color: var(--fg-bright); }
+.sh-pay { font: 600 18px var(--font-num); color: var(--fg-bright); margin: 0; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="vb-page">
+  <section class="vb-stack">
+    <h1 style="margin:0">Hire a strength and conditioning coach</h1>
+    <p class="vb-body">She is the line coach in all but name: her line play teaching sets most of what your linemen gain each offseason, and her physio work cuts injuries. She is paid like a coach, from the coaching payroll and not from the NIL budget. Her asking salary comes from her ratings, her record and her name in the profession, with the same cap by program prestige that position coaches have (prestige {{ prestige }} here). Contracts run two to four years.</p>
+    {% if current %}
+    <div class="vb-card vb-card-tight vb-stack" style="gap:8px">
+      <p class="vb-body">Your seat is filled by <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}#sc-h">{{ current.name }}</a> (overall {{ current.overall }}{% if current.salary %}, ${{ '{:,}'.format(current.salary) }} a year, {{ current.contract }} {{ 'year' if current.contract == 1 else 'years' }} left{% endif %}). Fire her first to hire someone here.</p>
+      {% if seat.window and not seat.fired_this_year %}
+      <form method="post" action="/stats/do">
+        <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/front-office/fire-sc">
+        <input type="hidden" name="_back" value="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/sc-hire">
+        <input type="hidden" name="_ok" value="Strength and conditioning coach fired. Pick her replacement.">
+        <button class="vb-btn vb-btn-sm" type="submit" onclick="return confirm('Fire {{ current.name }}? The program owes her buyout of ${{ '{:,}'.format(current.buyout) }}.')">Fire S&amp;C coach</button>
+      </form>
+      {% elif seat.fired_this_year %}
+      <p class="vb-meta">You already fired a strength and conditioning coach this year.</p>
+      {% endif %}
+    </div>
+    {% else %}
+    <p class="vb-body"><strong>Your seat is open.</strong> Pick a coach below. If the seat is still open when the next season starts, the market fills it for you.</p>
+    {% endif %}
+    {% if not seat.window %}
+    <p class="vb-meta">Staff changes wait until the season is over. You can look now and hire between seasons.</p>
+    {% endif %}
+  </section>
+
+  {% if rows %}
+  <section aria-labelledby="cand-h" class="vb-stack">
+    <h2 id="cand-h" style="margin:0">Candidates ({{ rows|length }})</h2>
+    <p class="vb-meta">Free agents were let go by another program. New to the market have no record yet. Working coaches have a good name at a smaller program; hiring one leaves a seat there that her program fills.</p>
+    <div class="sh-grid">
+      {% for r in rows %}{% set c = r.sc %}
+      <article class="vb-card sh-card">
+        <div>
+          <p class="vb-label">{% if r.source == 'working' %}Working at {{ r.from_team }}{% elif r.source == 'free agent' %}Free agent{% else %}New to the market{% endif %}</p>
+          <h3>{{ c.name }}</h3>
+          <p class="vb-meta">Age {{ c.age }} · overall {{ c.overall }} · name {{ r.reputation }} out of 100</p>
+        </div>
+        <dl class="sh-ratings">
+          {% for x in c.ratings %}<div><dt>{{ x.label }}</dt><dd>{{ x.value }}</dd></div>{% endfor %}
+        </dl>
+        <p class="vb-body">{% if c.seasons %}{{ c.seasons }} {{ 'season' if c.seasons == 1 else 'seasons' }} as an S&amp;C coach{% if c.lines %}. Her linemen gained {{ '%.1f'|format(r.line_points) }} line points a player a year from her work{% endif %}{% if c.lines and c.lines[0].league_injuries %}; injuries ran {{ r.injury_edge_pct|abs }} percent {{ 'under' if r.injury_edge_pct >= 0 else 'over' }} the league{% endif %}.{% else %}No seasons yet as an S&amp;C coach.{% endif %}{% if c.fired %} Fired {{ c.fired }} {{ 'time' if c.fired == 1 else 'times' }}.{% endif %}</p>
+        {% if c.line_sentence %}<p class="vb-meta">{{ c.line_sentence }}.</p>{% endif %}
+        <p class="sh-pay">Asks ${{ '{:,}'.format(r.asking) }} a year</p>
+        {% if seat.open and seat.window %}
+        <form method="post" action="/stats/do">
+          <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/front-office/hire-sc">
+          <input type="hidden" name="sc_id" value="{{ c.id }}">
+          <input type="hidden" name="_back" value="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/sc-hire">
+          <input type="hidden" name="_next" value="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">
+          <input type="hidden" name="_ok" value="{{ c.name }} is your new strength and conditioning coach.">
+          <button class="vb-btn vb-btn-sm" type="submit">Hire for ${{ '{:,}'.format(r.asking) }}</button>
+        </form>
+        {% endif %}
+        {% if c.history %}
+        <details><summary class="vb-summary">Career</summary>
+          <ul class="vb-stack" style="gap:4px;padding-left:20px;margin:8px 0 0">
+            {% for h in c.history %}<li class="vb-meta">{{ h.team }}, {{ h['from'] }} to {{ h.to or 'now' }}{% if h.left %}, {{ h.left }}{% endif %}</li>{% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% else %}
+  <p class="vb-body">Nobody is on the market right now.</p>
+  {% endif %}
+</div>
+{% endblock %}

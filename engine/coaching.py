@@ -1102,33 +1102,48 @@ def calculate_coach_salary(
     if rng is None:
         rng = random.Random()
 
-    # Base from visible score (25-95 range → ~$50k-$300k base)
-    vs = card.visible_score
-    base = int(vs * 2500 + 20_000)
-
-    # Career record multiplier
-    wp = card.win_percentage
-    if card.seasons_coached >= 3:
-        # Proven coaches with winning records command more
-        base = int(base * (0.8 + wp * 0.4))  # 0.8x (0% wp) to 1.2x (100% wp)
-
-    # Championship premium
-    base += card.championships * 25_000
-
     from .coach_career import reputation, veteran_premium
     role = target_role or card.role
-    base = int(base * (1 + (reputation(card)-50)*.004))
     from .coach_roles import POSITION_ROLES, experience
     from .coach_career import ensure
     if role == "head_coach":
-        base = int(base * 1.25)
+        role_mult = HC_SALARY_MULT
     elif role in POSITION_ROLES:
-        years = experience(card,role,ensure(card))
-        base = int(base * (.45 + min(.45, years*.0225)))
+        role_mult = position_salary_mult(experience(card, role, ensure(card)))
     else:
-        base = int(base * (1 + .18*veteran_premium(card)))
+        role_mult = 1 + .18 * veteran_premium(card)
+    return salary_from_record(card.visible_score, card.seasons_coached, card.win_percentage,
+                              card.championships, reputation(card), role_mult, rng)
 
-    # Noise ±8%
+
+HC_SALARY_MULT = 1.25
+
+
+def position_salary_mult(years: float) -> float:
+    """Pay share for a position coach (and the S&C coach): 0.45 for a new
+    one, rising 0.0225 a year in the role to 0.90."""
+    return .45 + min(.45, years * .0225)
+
+
+def salary_from_record(visible_score: float, seasons: int, win_pct: float,
+                       championships: int, reputation: float, role_mult: float,
+                       rng: random.Random) -> int:
+    """The coach pay formula, shared by every coach and by the strength and
+    conditioning coach (engine/front_office.py, sc_salary).
+
+    Base from the visible score (25 to 95 gives about 82k to 257k), a
+    record multiplier of 0.8 to 1.2 once she has three seasons, 25k for
+    each championship, 0.4 percent for each reputation point above or
+    below 50, the role's share, and noise of 8 percent either way (one
+    draw from `rng`).
+    """
+    base = int(visible_score * 2500 + 20_000)
+    if seasons >= 3:
+        # Proven coaches with winning records command more
+        base = int(base * (0.8 + win_pct * 0.4))  # 0.8x (0% wp) to 1.2x (100% wp)
+    base += championships * 25_000
+    base = int(base * (1 + (reputation - 50) * .004))
+    base = int(base * role_mult)
     noise = rng.uniform(0.92, 1.08)
     return int(base * noise)
 

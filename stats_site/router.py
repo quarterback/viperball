@@ -2889,6 +2889,8 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
                 "championships": card.championships,
                 "philosophy": card.philosophy,
                 "coaching_style": card.coaching_style,
+                "salary": card.contract_salary,
+                "years_left": card.contract_years_remaining,
                 "face_src": _coach_face_url_for(card.coach_id, card.gender, team_name, card.age),
             })
 
@@ -9392,10 +9394,28 @@ def _sc_career_view(rec):
                         for k, v in (rec.get("ratings") or {}).items() if k in fo.SC_RATING_LABEL]}
 
 
+def _staff_window(sess):
+    """True from the end of the season until the next one starts: when the
+    head coach may fire and hire her S&C coach (api/main.py, _between_seasons)."""
+    return sess.get("phase") in ("setup", "finalize", "complete", "offseason")
+
+
+def _sc_seat_ctx(sess, dyn, team):
+    """The S&C seat controls for the human's pages."""
+    from engine import nil_economy as ne
+    st = ne.state(dyn)
+    return {"open": ne.sc_for(dyn, team) is None,
+            "fired_this_year": st["user_fired_sc"].get(str(dyn.current_year)) == team,
+            "window": _staff_window(sess),
+            "payroll": ne.staff_payroll(dyn, team)}
+
+
 def _front_office_ctx(dyn, team, year):
     """GM and S&C coach for a team, as the pages show them."""
     from engine import nil_economy as ne, front_office as fo
     gm = fo.gm_view(ne.gm_for(dyn, team), year)
+    # Pay for an S&C coach from before pay existed is priced on first use.
+    fo.ensure_sc_pay(ne.sc_for(dyn, team), team, (dyn.team_prestige or {}).get(team, 50), year)
     sc = fo.sc_view(ne.sc_for(dyn, team), year)
     for card in (gm, sc):
         if card:
@@ -9445,7 +9465,8 @@ def nil_league(request: Request, session_id: str, year: str = ""):
         moves=st_moves, move_year=move_year, portal_open=live_moves is not None,
         kept=st["kept"].get(str(off_year), []) if off_year else [], off_year=off_year,
         off=st["open"].get(str(off_year), {}) if off_year else {},
-        events=sorted(((int(k), e) for k, evs in st["events"].items() for e in evs),
+        events=sorted(((int(k), e) for k, evs in st["events"].items() for e in evs
+                       if e.get("kind") != "sc_renewed"),
                       key=lambda t: -t[0])[:40],
         has_season=sess.get("season") is not None,
         why_year=why_year, why_counts=why_counts, why_rows=why_rows[:120], why_total=len(why_rows),
@@ -9487,6 +9508,28 @@ def nil_team(request: Request, session_id: str, team_name: str, year: str = ""):
                             for r in rs if r["from"] == team_name or r.get("to") == team_name),
                            key=lambda r: (-r["year"], -r["ovr"]))[:60],
         franchise=[r for r in ne.franchise_rows(dyn) if r["team"] == team_name],
+        seat=_sc_seat_ctx(sess, dyn, team_name),
+    ))
+
+
+@router.get("/nil/{session_id}/team/{team_name}/sc-hire", response_class=HTMLResponse)
+def nil_sc_hire(request: Request, session_id: str, team_name: str):
+    """The head coach's hire page for her strength and conditioning coach."""
+    from engine import nil_economy as ne, front_office as fo
+    sess, dyn = _nil_dynasty(session_id)
+    if team_name != dyn.coach.team_name:
+        raise HTTPException(404, "You can only hire for your own program.")
+    year = dyn.current_year
+    rows = []
+    for r in ne.sc_candidates(dyn, team_name, year):
+        view = fo.sc_view(r["card"], year)
+        rows.append(dict({k: v for k, v in r.items() if k != "card"}, sc=view))
+    _, current = _front_office_ctx(dyn, team_name, year)
+    return templates.TemplateResponse("nil/sc_hire.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        team_name=team_name, year=year, rows=rows, current=current,
+        seat=_sc_seat_ctx(sess, dyn, team_name),
+        prestige=(dyn.team_prestige or {}).get(team_name, 50),
     ))
 
 
@@ -9509,6 +9552,7 @@ def _team_pay_section(sess, team_name):
         return {"year": year, "budget": b["budget"], "spent": b["spent"],
                 "rows": ne.team_pay_rows(dyn, team_name, year), "gm": gm, "sc": sc,
                 "is_mine": team_name == dyn.coach.team_name,
+                "seat": _sc_seat_ctx(sess, dyn, team_name),
                 "fired_this_year": ne.state(dyn)["user_fired"].get(str(year)) == team_name}
     except Exception:
         return None

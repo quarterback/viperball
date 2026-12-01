@@ -117,6 +117,9 @@ SC_MOVE_UP_REP = 62.0
 SC_MOVE_UP_SEASONS = 2
 SC_MOVE_UP_GAP = 0.15
 SC_POOL_KEEP = 30            # free S&C coaches the market remembers
+SC_BOARD_NEW = 6             # newly available S&C coaches on the human's hire page
+SC_BOARD_FREE = 8            # free agents shown there, best names first
+SC_BOARD_WORKING = 12        # working coaches shown there, best names first
 
 
 def fmt(amount, short: bool = False) -> str:
@@ -149,6 +152,7 @@ def state(dynasty) -> dict:
         st = {"v": 1, "gms": {}, "scs": {}, "gm_pool": [], "sc_pool": [], "identity": {},
               "books": {}, "pending": {}, "open": {}, "money_moves": {},
               "kept": {}, "events": {}, "user_fired": {},
+              "user_fired_sc": {}, "sc_open": {}, "sc_board": {},
               "franchise": {}, "franchise_deals": {}, "portal_log": {}}
         try:
             dynasty.nil_state = st
@@ -158,6 +162,7 @@ def state(dynasty) -> dict:
                  ("identity", {}), ("books", {}),
                  ("pending", {}), ("open", {}), ("money_moves", {}), ("kept", {}),
                  ("events", {}), ("user_fired", {}), ("franchise", {}),
+                 ("user_fired_sc", {}), ("sc_open", {}), ("sc_board", {}),
                  ("franchise_deals", {}), ("portal_log", {})):
         st.setdefault(k, v)
     return st
@@ -427,13 +432,15 @@ def _staff_up(dynasty, teams: Iterable[str], year: int) -> None:
             gm = fo.new_gm(f"{seed}:{team}:{year}:start", prestige.get(team, 50), year)
             fo.open_stint(gm, team, year, "hired")
             st["gms"][team] = gm
-        if team not in st["scs"]:
+        if team not in st["scs"] and team not in st["sc_open"]:
             sc = fo.new_sc(f"{seed}:{team}:{year}:start", prestige.get(team, 50), year)
             # A program already has its S&C coach in place when the dynasty begins.
             sc["since"] = year - fo.srng("sc-tenure", seed, team).randint(0, 3)
             sc["team"] = team
             sc["history"] = [{"team": team, "from": sc["since"], "to": None}]
             st["scs"][team] = sc
+        # Pay: one from before pay existed is priced here, the same each time.
+        fo.ensure_sc_pay(st["scs"].get(team), team, prestige.get(team, 50), year)
 
 
 def _hc_id(dynasty, team: str) -> Optional[str]:
@@ -476,7 +483,7 @@ def ensure(dynasty, rosters: Dict[str, list], year: Optional[int] = None, season
         b = build_sheet(team, rosters[team], q_of, budget, gm, year, pending.get(team, {}), seed,
                         franchise=deals, pos_view=views.get(team))
         b.update({"market": market, "prestige": prestige.get(team, 50),
-                  "sc": st["scs"][team]["id"], "hc": _hc_id(dynasty, team),
+                  "sc": (st["scs"].get(team) or {}).get("id"), "hc": _hc_id(dynasty, team),
                   "gm_name": fo.gm_name(gm)})
         books[team] = b
     _prune(st, year)
@@ -875,13 +882,14 @@ def _fill_sc_vacancies(dynasty, vacancies: List[str], year: int, move_up: bool =
                 _event(st, year, kind="sc_moved", team=team, sc=fo.sc_name(new), id=sid, old=old)
         else:
             new = fo.new_sc(f"{seed}:{team}:{year}:{gen}:sc", prestige.get(team, 50), year)
-        new.update({"team": team, "since": year,
-                    "contract": fo.srng("sc-contract", new["id"], team, year).randint(2, 4)})
+        new.update({"team": team, "since": year})
+        fo.sign_sc(new, team, prestige.get(team, 50), year)
         new.setdefault("history", []).append({"team": team, "from": year, "to": None, "how": how})
         st["scs"][team] = new
-        hires.append({"team": team, "sc": fo.sc_name(new), "id": new["id"], "how": how})
+        hires.append({"team": team, "sc": fo.sc_name(new), "id": new["id"], "how": how,
+                      "salary": new["salary"], "years": new["contract"]})
         _event(st, year, kind="sc_hired", team=team, sc=fo.sc_name(new), id=new["id"],
-               how=how, why=why)
+               how=how, why=why, salary=new["salary"], years=new["contract"])
     pool = [s for s in pool if s["id"] not in working and s.get("history")]
     pool.sort(key=lambda s: (-fo.sc_reputation(s), s["id"]))
     st["sc_pool"] = pool[:SC_POOL_KEEP]
@@ -890,34 +898,62 @@ def _fill_sc_vacancies(dynasty, vacancies: List[str], year: int, move_up: bool =
     return hires
 
 
+def league_line_mean(dynasty, year: int) -> Optional[float]:
+    """League mean of line points a lineman from S&C work in offseason `year`."""
+    vals = [float(r.get("per_lineman", 0.0)) for team, sc in state(dynasty)["scs"].items()
+            for r in (sc.get("lines") or [])[-1:]
+            if r.get("year") == year and r.get("team") == team and r.get("ol_n", 0) + r.get("dl_n", 0) > 0]
+    return sum(vals) / len(vals) if vals else None
+
+
+def _sc_leaves(st: dict, team: str, sc: dict, year: int, reason: str) -> None:
+    hist = sc.setdefault("history", [])
+    if hist and hist[-1].get("to") is None:
+        hist[-1]["to"] = year
+        hist[-1]["left"] = reason
+    sc["team"] = None
+    del st["scs"][team]
+
+
 def _sc_turnover(dynasty, teams: Iterable[str], year: int) -> None:
+    """Retirements, AI firings for poor results, and contracts that run
+    out. The human's S&C coach is never fired by the AI: the human decides,
+    and her contract is renewed at her new price when it runs out."""
     st = state(dynasty)
-    seed = _seed(dynasty)
+    human = _human(dynasty)
     prestige = getattr(dynasty, "team_prestige", {}) or {}
+    league_line = league_line_mean(dynasty, year - 1)
     vacancies = []
     for team in sorted(teams):
         sc = st["scs"].get(team)
         if sc is None:
             continue
-        reason = None
+        p = prestige.get(team, 50)
+        fo.ensure_sc_pay(sc, team, p, year)
+        reason, kind = None, "sc_out"
         if fo.retires(sc, year):
             reason = "retired"
+        elif team != human and (why := fo.sc_fire_reasons(sc, team, year, league_line)):
+            reason, kind = why, "sc_fired"
         elif sc.get("contract", 1) <= 0:
-            keep = fo.sc_overall(sc) >= 50 and fo.srng("sc-renew", sc["id"], year).random() < 0.8
+            keep = team == human or (fo.sc_overall(sc) >= 50
+                                     and fo.srng("sc-renew", sc["id"], year).random() < 0.8)
             if keep:
-                sc["contract"] = fo.srng("sc-contract", sc["id"], year).randint(2, 4)
+                # Renewed at her price now: the assistants' raise.
+                fo.sign_sc(sc, team, p, year, years=fo.srng("sc-contract", sc["id"], year).randint(2, 4))
+                _event(st, year, kind="sc_renewed", team=team, sc=fo.sc_name(sc), id=sc["id"],
+                       salary=sc["salary"], years=sc["contract"])
             else:
                 reason = "contract not renewed"
         if reason:
-            hist = sc.setdefault("history", [])
-            if hist and hist[-1].get("to") is None:
-                hist[-1]["to"] = year
-                hist[-1]["left"] = reason
-            sc["team"] = None
-            del st["scs"][team]
+            owed = fo.sc_buyout_owed(sc) if kind == "sc_fired" else 0
+            _sc_leaves(st, team, sc, year, f"fired, {reason}" if kind == "sc_fired" else reason)
+            if kind == "sc_fired":
+                sc["fired"] = sc.get("fired", 0) + 1
             if reason != "retired":
                 st["sc_pool"].append(sc)     # free to be hired elsewhere
-            _event(st, year, kind="sc_out", team=team, sc=fo.sc_name(sc), id=sc["id"], why=reason)
+            _event(st, year, kind=kind, team=team, sc=fo.sc_name(sc), id=sc["id"], why=reason,
+                   buyout=owed)
             vacancies.append(team)
     if vacancies:
         _fill_sc_vacancies(dynasty, vacancies, year, move_up=True)
@@ -1542,6 +1578,147 @@ def fire_gm(dynasty, team: str, year: int, by: str = "you") -> dict:
     if b is not None:
         b["gm_name"] = fo.gm_name(new)
     return {"fired": fo.gm_name(gm), "hired": fo.gm_name(new), "gm": fo.gm_view(new, year)}
+
+
+def fire_sc(dynasty, team: str, year: int, by: str = "you") -> dict:
+    """The head coach fires her S&C coach. Once a year, like the GM. The
+    program owes the buyout (half her salary for each year left) from its
+    coaching payroll. The seat stays open until the head coach hires from
+    the S&C market; if it is still open when the next season starts, the
+    market fills it (fill_open_sc)."""
+    st = state(dynasty)
+    if st["user_fired_sc"].get(str(year)) == team:
+        raise ValueError("You already fired a strength and conditioning coach this year.")
+    sc = st["scs"].get(team)
+    if sc is None:
+        raise ValueError("This program has no strength and conditioning coach to fire.")
+    fo.ensure_sc_pay(sc, team, (getattr(dynasty, "team_prestige", {}) or {}).get(team, 50), year)
+    owed = fo.sc_buyout_owed(sc)
+    _sc_leaves(st, team, sc, year, "fired")
+    sc["fired"] = sc.get("fired", 0) + 1
+    if sc.get("history"):
+        sc["history"][-1]["buyout"] = owed
+    st["sc_pool"].append(sc)
+    st["sc_open"][team] = int(year)
+    st["user_fired_sc"][str(year)] = team
+    _event(st, year, kind="sc_fired", team=team, sc=fo.sc_name(sc), id=sc["id"],
+           why="fired by the head coach", by=by, buyout=owed)
+    return {"fired": fo.sc_name(sc), "buyout": owed, "seat_open": True}
+
+
+def _sc_board(dynasty, team: str, year: int) -> List[dict]:
+    """Newly available S&C coaches for the human's hire page this year.
+    Drawn once a year and kept, so the page shows the same names."""
+    st = state(dynasty)
+    board = st["sc_board"].get(team)
+    if not board or board.get("year") != int(year):
+        seed = _seed(dynasty)
+        p = (getattr(dynasty, "team_prestige", {}) or {}).get(team, 50)
+        cards = [fo.new_sc(f"{seed}:{team}:{year}:board:{i}",
+                           max(20, min(95, p - 20 + (i * 41) % 40)), year) for i in range(SC_BOARD_NEW)]
+        board = st["sc_board"][team] = {"year": int(year), "cards": cards}
+    return board["cards"]
+
+
+def sc_candidates(dynasty, team: str, year: int) -> List[dict]:
+    """Who the human can hire as S&C coach: newly available coaches, free
+    agents (S&C coaches let go, not renewed or fired, the one just fired
+    here excepted), and working S&C coaches with a good name at a program
+    well below this one, the same rule the AI market uses for hiring one
+    away. Only S&C cards: a general manager is never a candidate."""
+    st = state(dynasty)
+    prestige = getattr(dynasty, "team_prestige", {}) or {}
+    p = prestige.get(team, 50)
+    rows = []
+
+    def add(sc, source, from_team=None):
+        if not fo.is_sc(sc):
+            return
+        hist = sc.get("history") or []
+        if hist and hist[-1].get("team") == team and hist[-1].get("to") is not None:
+            return   # a program does not rehire the one it just let go
+        rows.append({"card": sc, "source": source, "from_team": from_team,
+                     "asking": fo.sc_salary(sc, p, team, year),
+                     "reputation": round(fo.sc_reputation(sc)),
+                     "line_points": round(fo.sc_line_results(sc), 2),
+                     "injury_edge_pct": round(100 * fo.sc_injury_edge(sc)),
+                     "record_share": fo.sc_record_share(sc)})
+
+    free = sorted((s for s in st["sc_pool"] if fo.is_sc(s) and s.get("age", 45) < 62),
+                  key=lambda s: (-fo.sc_reputation(s), s["id"]))[:SC_BOARD_FREE]
+    for s in free:
+        add(s, "free agent")
+    for s in _sc_board(dynasty, team, year):
+        add(s, "new to the market")
+    here = prestige_rank(dynasty, team)
+    working = [(other, s) for other, s in sorted(st["scs"].items())
+               if other != team and fo.is_sc(s) and s.get("age", 45) < 60
+               and fo.sc_reputation(s) >= SC_MOVE_UP_REP
+               and year - int(s.get("since", year)) >= SC_MOVE_UP_SEASONS
+               and here - prestige_rank(dynasty, other) >= SC_MOVE_UP_GAP]
+    working.sort(key=lambda t: (-fo.sc_reputation(t[1]), t[1]["id"]))
+    for other, s in working[:SC_BOARD_WORKING]:
+        add(s, "working", other)
+    rows.sort(key=lambda r: (-(fo.sc_overall(r["card"]) + 0.35 * r["reputation"]), r["card"]["id"]))
+    return rows
+
+
+def hire_sc(dynasty, team: str, sc_id: str, year: int) -> dict:
+    """The head coach hires an S&C coach into her open seat, at the
+    coach's asking salary, on the coaches' contract model. One hired from
+    another program leaves a seat there, filled from the market."""
+    st = state(dynasty)
+    if team in st["scs"]:
+        raise ValueError("The seat is not open. Fire your strength and conditioning coach first.")
+    row = next((r for r in sc_candidates(dynasty, team, year) if r["card"]["id"] == sc_id), None)
+    if row is None:
+        raise ValueError("That strength and conditioning coach is not available.")
+    sc = row["card"]
+    p = (getattr(dynasty, "team_prestige", {}) or {}).get(team, 50)
+    how = "hired"
+    if row["source"] == "working":
+        old = row["from_team"]
+        _sc_leaves(st, old, sc, year, f"moved up to {team}")
+        how = f"hired away from {old}"
+        _event(st, year, kind="sc_moved", team=team, sc=fo.sc_name(sc), id=sc_id, old=old)
+        _fill_sc_vacancies(dynasty, [old], year, why="her coach was hired away")
+    elif row["source"] == "free agent":
+        st["sc_pool"] = [s for s in st["sc_pool"] if s.get("id") != sc_id]
+    else:
+        board = st["sc_board"].get(team) or {}
+        board["cards"] = [s for s in board.get("cards", []) if s.get("id") != sc_id]
+    sc.update({"team": team, "since": int(year)})
+    fo.sign_sc(sc, team, p, year)
+    sc.setdefault("history", []).append({"team": team, "from": int(year), "to": None, "how": how})
+    st["scs"][team] = sc
+    st["sc_open"].pop(team, None)
+    _event(st, year, kind="sc_hired", team=team, sc=fo.sc_name(sc), id=sc_id, how=how,
+           why="hired by the head coach", salary=sc["salary"], years=sc["contract"])
+    return {"hired": fo.sc_name(sc), "salary": sc["salary"], "years": sc["contract"],
+            "how": how, "sc": fo.sc_view(sc, year)}
+
+
+def fill_open_sc(dynasty, year: int) -> List[dict]:
+    """A seat the head coach left open is filled from the market when the
+    season starts, so no program plays a season without one."""
+    st = state(dynasty)
+    open_seats = [t for t in st["sc_open"] if t not in st["scs"]]
+    hires = _fill_sc_vacancies(dynasty, open_seats, year, why="the seat was still open") if open_seats else []
+    for t in list(st["sc_open"]):
+        if t in st["scs"]:
+            del st["sc_open"][t]
+    return hires
+
+
+def staff_payroll(dynasty, team: str) -> dict:
+    """What the program pays its staff a year: every coach's salary and
+    the S&C coach's. This is the coaching payroll, apart from the NIL
+    budget the GM runs."""
+    staff = (getattr(dynasty, "_coaching_staffs", {}) or {}).get(team) or {}
+    coaches = sum(int(getattr(c, "contract_salary", 0) or 0) for c in staff.values())
+    sc = state(dynasty)["scs"].get(team) or {}
+    return {"coaches": coaches, "sc": int(sc.get("salary", 0) or 0),
+            "total": coaches + int(sc.get("salary", 0) or 0)}
 
 
 # --- views for the stats site --------------------------------------------------------

@@ -3107,6 +3107,9 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
     # strength and conditioning coach sets the injury rate and recovery.
     from engine import nil_economy
     from engine.front_office import sc_recovery_mult
+    # A strength and conditioning seat the head coach left open is filled
+    # from the market now, so no program plays a season without one.
+    nil_economy.fill_open_sc(dynasty, dynasty.current_year)
     nil_economy.ensure(dynasty, nil_economy.rosters_from_season(season), dynasty.current_year, season)
     session["injury_tracker"].team_injury_mult = nil_economy.injury_mults(dynasty, season.teams, dynasty.current_year)
     session["injury_tracker"].team_recovery_mult = {
@@ -3500,6 +3503,87 @@ def dynasty_fire_gm(session_id: str):
         result = nil_economy.fire_gm(dynasty, team, dynasty.current_year)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    db_save_dynasty(dynasty, save_key=session_id)
+    return result
+
+
+def _between_seasons(session) -> bool:
+    """The staff changes window: from the end of the season until the next
+    one starts. The AI carousel changes coaches and S&C coaches in that
+    window too, and an S&C seat still open when the season starts is
+    filled from the market (nil_economy.fill_open_sc)."""
+    return session.get("phase") in ("setup", "finalize", "complete", "offseason")
+
+
+def _front_office_ready(session):
+    from engine import nil_economy
+    dynasty = _require_dynasty(session)
+    season = session.get("season")
+    team = dynasty.coach.team_name
+    if nil_economy.gm_for(dynasty, team) is None and season is not None:
+        nil_economy.ensure(dynasty, nil_economy.rosters_from_season(season), dynasty.current_year, season)
+    return dynasty, team
+
+
+@app.post("/sessions/{session_id}/dynasty/front-office/fire-sc")
+def dynasty_fire_sc(session_id: str):
+    """The head coach fires the strength and conditioning coach, between
+    seasons and once a year. The program owes her buyout from its coaching
+    payroll. The seat stays open until the head coach hires a new one."""
+    from engine import nil_economy
+    from engine.db import save_dynasty as db_save_dynasty
+    session = _get_session(session_id)
+    dynasty, team = _front_office_ready(session)
+    if not _between_seasons(session):
+        raise HTTPException(status_code=400, detail="Staff changes wait until the season is over.")
+    try:
+        result = nil_economy.fire_sc(dynasty, team, dynasty.current_year)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    db_save_dynasty(dynasty, save_key=session_id)
+    return result
+
+
+@app.get("/sessions/{session_id}/dynasty/front-office/sc-candidates")
+def dynasty_sc_candidates(session_id: str):
+    """Who the head coach can hire as strength and conditioning coach, with
+    ratings, record and asking salary."""
+    from engine import nil_economy, front_office as fo
+    session = _get_session(session_id)
+    dynasty, team = _front_office_ready(session)
+    year = dynasty.current_year
+    rows = []
+    for r in nil_economy.sc_candidates(dynasty, team, year):
+        view = fo.sc_view(r["card"], year)
+        rows.append({k: v for k, v in r.items() if k != "card"} | {"sc": view})
+    return {"team": team, "year": year, "seat_open": nil_economy.sc_for(dynasty, team) is None,
+            "window_open": _between_seasons(session), "candidates": rows}
+
+
+class ScHireRequest(BaseModel):
+    sc_id: str
+
+
+@app.post("/sessions/{session_id}/dynasty/front-office/hire-sc")
+def dynasty_hire_sc(session_id: str, req: ScHireRequest):
+    """The head coach hires a strength and conditioning coach into her open
+    seat at the coach's asking salary."""
+    from engine import nil_economy
+    from engine.db import save_dynasty as db_save_dynasty
+    session = _get_session(session_id)
+    dynasty, team = _front_office_ready(session)
+    if not _between_seasons(session):
+        raise HTTPException(status_code=400, detail="Staff changes wait until the season is over.")
+    try:
+        result = nil_economy.hire_sc(dynasty, team, req.sc_id, dynasty.current_year)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    season = session.get("season")
+    tracker = session.get("injury_tracker")
+    if tracker is not None and season is not None:
+        from engine.front_office import sc_recovery_mult
+        tracker.team_injury_mult = nil_economy.injury_mults(dynasty, season.teams, dynasty.current_year)
+        tracker.team_recovery_mult = {t: sc_recovery_mult(nil_economy.sc_for(dynasty, t)) for t in season.teams}
     db_save_dynasty(dynasty, save_key=session_id)
     return result
 

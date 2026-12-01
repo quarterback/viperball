@@ -242,7 +242,7 @@
     <summary class="vb-summary">Coaching Staff records, reputation and composure</summary>
     <div class="table-scroll">
     <table class="vb-table">
-      <thead><tr><th>Role</th><th>Name</th><th class="num">Overall</th><th class="num">Reputation</th><th>Calls</th><th>Style</th><th>Composure</th><th class="num">Won and lost</th><th class="num">Win rate</th></tr></thead>
+      <thead><tr><th>Role</th><th>Name</th><th class="num">Overall</th><th class="num">Reputation</th><th>Calls</th><th>Style</th><th>Composure</th><th class="num">Won and lost</th><th class="num">Win rate</th><th class="num">Salary</th><th class="num">Years left</th></tr></thead>
       <tbody>
       {% for c in coaching_staff %}
       <tr>
@@ -255,8 +255,22 @@
         <td>{{ c.composure_label }}</td>
         <td class="num">{{ c.career_wins }} and {{ c.career_losses }}</td>
         <td class="num">{{ '%.3f'|format(c.win_pct) }}</td>
+        <td class="num" data-sort="{{ c.salary or 0 }}">{% if c.salary %}${{ '{:,}'.format(c.salary) }}{% endif %}</td>
+        <td class="num">{{ c.years_left }}</td>
       </tr>
       {% endfor %}
+      {% if nil and nil.sc %}
+      <tr>
+        <td>Strength and conditioning</td>
+        <td><a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}#sc-h">{{ nil.sc.name }}</a></td>
+        <td class="num">{{ nil.sc.overall }}</td>
+        <td class="num">{{ nil.sc.reputation }}</td>
+        <td>None</td><td>Lines and conditioning</td><td></td>
+        <td class="num">{{ nil.sc.seasons }} {{ 'season' if nil.sc.seasons == 1 else 'seasons' }}</td><td></td>
+        <td class="num" data-sort="{{ nil.sc.salary or 0 }}">{% if nil.sc.salary %}${{ '{:,}'.format(nil.sc.salary) }}{% endif %}</td>
+        <td class="num">{{ nil.sc.contract }}</td>
+      </tr>
+      {% endif %}
       </tbody>
     </table>
     </div>
@@ -280,10 +294,34 @@
         <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}#{{ seat }}-h">{{ card.name }}</a>
         <p class="vb-meta">{% if seat == 'gm' %}{{ card.persona }} · {{ card.overall }}{% else %}{{ card.overall }} · {{ card.injury_cut_pct }} percent fewer injuries{% endif %}</p>
         {% if seat == 'sc' and card.line_sentence %}<p class="vb-meta">{{ card.line_sentence }}</p>{% endif %}
+        {% if seat == 'sc' and card.salary %}<p class="vb-meta">${{ '{:,}'.format(card.salary) }} a year · {{ card.contract }} {{ 'year' if card.contract == 1 else 'years' }} left</p>{% endif %}
       </div>
     </div>
     {% endfor %}
   </div>
+  {% if nil.is_mine and nil.seat %}
+  <div class="vb-card vb-card-tight vb-stack" style="gap:10px">
+    {% if nil.seat.open %}
+    <p class="vb-body">Your strength and conditioning seat is open. Your linemen get no line work while it is empty, and the market fills it when the next season starts.</p>
+    {% else %}
+    <p class="vb-body">Your strength and conditioning coach is paid like a coach, from the coaching payroll. You can fire her and hire a new one between seasons, once a year.</p>
+    {% endif %}
+    <div class="ck-inline" style="display:flex;flex-wrap:wrap;gap:8px">
+      {% if nil.seat.window and not nil.seat.open and not nil.seat.fired_this_year and nil.sc %}
+      <form method="post" action="/stats/do" class="ck-inline">
+        <input type="hidden" name="_path" value="/sessions/{{ session_id }}/dynasty/front-office/fire-sc">
+        <input type="hidden" name="_back" value="/stats/college/{{ session_id }}/team/{{ team_name|urlencode }}#office-h">
+        <input type="hidden" name="_next" value="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/sc-hire">
+        <input type="hidden" name="_ok" value="Strength and conditioning coach fired. Pick her replacement.">
+        <button class="vb-btn vb-btn-sm" type="submit" onclick="return confirm('Fire {{ nil.sc.name }}? The program owes her buyout of ${{ '{:,}'.format(nil.sc.buyout) }}, and you pick her replacement next.')">Fire S&amp;C coach</button>
+      </form>
+      {% endif %}
+      <a class="vb-btn vb-btn-sm" href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/sc-hire">{{ 'Hire an S&C coach' if nil.seat.open else 'S&C market' }}</a>
+    </div>
+    {% if not nil.seat.window %}<p class="vb-meta">Staff changes wait until the season is over.</p>{% elif nil.seat.fired_this_year and not nil.seat.open %}<p class="vb-meta">You already fired a strength and conditioning coach this year.</p>{% endif %}
+    <p class="vb-meta">Staff pay this year: coaches ${{ '{:,}'.format(nil.seat.payroll.coaches) }}, strength and conditioning ${{ '{:,}'.format(nil.seat.payroll.sc) }}.</p>
+  </div>
+  {% endif %}
   {% if nil.is_mine and nil.gm %}
   <div class="vb-card vb-card-tight vb-stack" style="gap:10px">
     <p class="vb-body">Your general manager runs the money on their own: the budget, every player's pay, and whether a player who wants more gets it. You choose the players you want; the GM decides what gets funded. Your one say is firing the GM.</p>

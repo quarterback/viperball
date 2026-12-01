@@ -442,6 +442,109 @@ def sc_reputation(sc: Optional[dict]) -> float:
     return round(max(0.0, min(100.0, rep)), 1)
 
 
+# --- her pay (the coaches' salary and contract model) -------------------------
+#
+# She is paid exactly as a line position coach is (engine/coaching.py,
+# salary_from_record, and engine/position_staff.py, salary_cap): the same
+# base from her visible ratings, the same record multiplier once she has
+# three seasons, the same reputation term, the position coach's share for
+# her seasons in the job, the same noise, and the same cap by the program's
+# prestige. Her record is her lines and her injuries, read as a share from
+# 0 to 1 the way a coach's win percentage is read. Contracts run 2 to 4
+# years, the buyout is half the salary times the years, and a renewal is
+# priced afresh (the assistants' raise). Pay comes from the program's
+# coaching payroll, the same place coach salaries do, never from the NIL
+# budget.
+
+SC_PAY_LINE_MID = 2.0     # line points a lineman that reads as a .500 record
+SC_PAY_LINE_W = 0.12      # record share for each line point above or below that
+SC_PAY_INJURY_W = 0.25    # record share for her injury edge (minus 1 to 1)
+SC_CONTRACT_YEARS = (2, 4)
+SC_BUYOUT_SHARE = 0.5
+
+
+def sc_record_share(sc: Optional[dict]) -> float:
+    """Her record for pay, 0 to 1: her lines' gains and her injuries
+    against the league over her last three offseasons."""
+    v = (0.5 + SC_PAY_LINE_W * (sc_line_results(sc) - SC_PAY_LINE_MID)
+         + SC_PAY_INJURY_W * sc_injury_edge(sc))
+    return round(max(0.0, min(1.0, v)), 4)
+
+
+def sc_salary(sc: dict, prestige: float, *salt) -> int:
+    """Her market salary at a program of this prestige. The same coach at
+    the same program in the same year always asks the same amount."""
+    from .coaching import position_salary_mult, salary_from_record
+    from .position_staff import salary_cap
+    seasons = int(sc.get("seasons", 0))
+    pay = salary_from_record(sc_overall(sc), seasons, sc_record_share(sc), 0,
+                             sc_reputation(sc), position_salary_mult(seasons),
+                             srng("sc-pay", sc.get("id"), *salt))
+    return int(min(salary_cap(int(prestige)), pay))
+
+
+def sign_sc(sc: dict, team: str, prestige: float, year: int, years: Optional[int] = None) -> dict:
+    """A new contract (a hire or a renewal) at her current price."""
+    salary = sc_salary(sc, prestige, team, year)
+    if years is None:
+        years = srng("sc-contract", sc.get("id"), team, year).randint(*SC_CONTRACT_YEARS)
+    sc.update({"salary": salary, "contract": int(years), "contract_years": int(years),
+               "buyout": int(salary * years * SC_BUYOUT_SHARE), "signed": int(year)})
+    return sc
+
+
+def ensure_sc_pay(sc: Optional[dict], team: str, prestige: float, year: int) -> Optional[dict]:
+    """An S&C coach from before pay existed gets her contract here, priced
+    as of when she was hired and the same every time. The years left on
+    her card stay as they are."""
+    if not sc or isinstance(sc.get("salary"), int):
+        return sc
+    since = int(sc.get("since", year) or year)
+    left = int(sc.get("contract", 2))
+    total = max(left, srng("sc-contract", sc.get("id"), team, since).randint(*SC_CONTRACT_YEARS))
+    salary = sc_salary(sc, prestige, team, since)
+    sc.update({"salary": salary, "contract_years": total,
+               "buyout": int(salary * total * SC_BUYOUT_SHARE), "signed": since})
+    return sc
+
+
+#: An AI program fires its S&C coach the way it fires a coordinator: a poor
+#: result over two offseasons, then a one in four draw.
+SC_FIRE_TENURE = 2           # offseasons at the program before she can be fired
+SC_FIRE_LINE_SHARE = 0.5     # her lines gained under half the league's, two years running
+SC_FIRE_INJURY_OVER = 0.15   # her program's injuries ran 15 percent over the league, two years running
+SC_FIRE_CHANCE = 0.25        # the coordinators' firing chance
+
+
+def sc_fire_reasons(sc: dict, team: str, year: int, league_line: Optional[float]) -> Optional[str]:
+    """Does an AI program fire its S&C coach this offseason? Returns the
+    reason in plain words, or None. `league_line` is the league mean of
+    line points a lineman last offseason. A stable draw decides."""
+    if year - int(sc.get("since", year)) < SC_FIRE_TENURE:
+        return None
+    rows = [r for r in (sc.get("lines") or []) if r.get("team") == team][-2:]
+    if len(rows) < 2:
+        return None
+    roll = srng("sc-fire", team, sc.get("id"), year).random()
+    if roll >= SC_FIRE_CHANCE:
+        return None
+    if league_line and all(r.get("ol_n", 0) + r.get("dl_n", 0) > 0
+                           and float(r.get("per_lineman", 0.0)) < SC_FIRE_LINE_SHARE * league_line
+                           for r in rows):
+        return "her lines did not improve"
+    if all(r.get("league_injuries") and r.get("injuries") is not None
+           and r["injuries"] > (1 + SC_FIRE_INJURY_OVER) * r["league_injuries"] for r in rows):
+        return "injuries ran above the league"
+    return None
+
+
+def sc_buyout_owed(sc: Optional[dict]) -> int:
+    """What firing her costs now: half her salary for each year left."""
+    if not sc:
+        return 0
+    return int(int(sc.get("salary", 0) or 0) * max(0, int(sc.get("contract", 0))) * SC_BUYOUT_SHARE)
+
+
 def sc_line_sentence(row: Optional[dict]) -> str:
     """One plain sentence for a year of her line work, for the staff views."""
     if not row:
@@ -481,6 +584,11 @@ def sc_view(sc: Optional[dict], year: Optional[int] = None) -> Optional[dict]:
             "seasons": sc.get("seasons", 0), "reputation": round(sc_reputation(sc)),
             "line_sentence": rows[0]["sentence"] if rows else "",
             "lines": rows,
+            "salary": sc.get("salary"), "contract": sc.get("contract"),
+            "contract_years": sc.get("contract_years"), "buyout": sc_buyout_owed(sc),
+            "fired": sc.get("fired", 0),
+            "line_points": round(sc_line_results(sc), 2),
+            "injury_edge_pct": round(100 * sc_injury_edge(sc)),
             "history": list(reversed(sc.get("history") or []))}
 
 

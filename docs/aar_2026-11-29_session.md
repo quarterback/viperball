@@ -119,3 +119,4 @@
    and coaches stay separate careers, now checked in the markets. The game engine was
    not touched. Record:
    [aar_2026-11-30_sc_coach_lines_and_careers.md](aar_2026-11-30_sc_coach_lines_and_careers.md).
+11. **S&C coaches paid, fired and hired.** Strength and conditioning coaches now use the coaches' salary and contract model, the human can fire and hire hers, and AI programs fire for poor line results. Stopped by the owner before its league measurement; 17 targeted tests pass. Record: the last section of [aar_2026-11-30_sc_coach_lines_and_careers.md](aar_2026-11-30_sc_coach_lines_and_careers.md).

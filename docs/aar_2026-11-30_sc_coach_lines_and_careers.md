@@ -205,3 +205,14 @@ Because S&C coaches now do cross into coaching, the rule is now enforced: `front
 * The human player has no control over her own S&C coach yet (no hire or fire button), and her S&C coach is never hired away. That is unchanged.
 * S&C coaches have no pay. If the staff budget should include her, that is a separate piece of work.
 * The carousel has no page of its own on the stats site; coaching moves by S&C coaches are listed with the front office moves on the NIL page.
+
+## Follow up: pay, hiring and firing (December 1)
+
+The owner asked that strength and conditioning coaches be paid like other coaches and be fireable and hireable. The build was stopped by the owner before it finished its own checks, so this section records what was in place at that point.
+
+* **Pay.** `front_office.sc_salary` uses the coaches' own formula (`coaching.salary_from_record`, `position_salary_mult`, capped by `position_staff.salary_cap` for the program's prestige), the same as a line position coach. The inputs are her overall from her four ratings, her seasons, a record share and her name in the profession. Her record share is `0.5 + SC_PAY_LINE_W (0.12) * (line points a lineman from her work - SC_PAY_LINE_MID (2.0))`, plus `SC_PAY_INJURY_W (0.25)` times her injury edge, and it only counts once she has three seasons. Contracts run `SC_CONTRACT_YEARS` (2 to 4) years; the buyout is `SC_BUYOUT_SHARE` (0.5) times salary times years left. Old saves sign every S&C coach once, on first use, the same way every time (`ensure_sc_pay`).
+* **The human.** Can fire the program's S&C coach and hire from the S&C market on a new hiring page (`stats_site/templates/nil/sc_hire.html`), and always renews when a contract is up.
+* **AI programs.** Pay their S&C coach, fire for poor line results, and renew at her new price when a contract ends.
+* **General managers and coaches** stay separate, as before.
+
+Checked: the modules import, and 17 tests pass (`tests/test_sc_pay_and_hiring.py`, 6 new, and `tests/test_sc_lines_and_careers.py`): her pay is the position coach formula, contracts and old saves, every program pays its S&C coach and AI programs fire for poor lines, renewals, the human firing and hiring, and the pages and routes render. Not measured: the salary range across a league, and how many S&C coaches are fired and hired per offseason, because the run that would have measured them was stopped.
