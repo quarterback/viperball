@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_career_kit.html" import kit_css %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Search{% if query %}: {{ query }}{% endif %} · Viperball Stats{% endblock %}
 {% block head %}{{ kit_css() }}{% endblock %}
 
@@ -32,8 +33,9 @@
 
 {# ── College Teams ── #}
 {% if results.college_teams %}
-<h2 style="margin:24px 0 0">College teams <span class="vb-meta" style="display:inline;font-size:18px">{{ results.college_teams|length }}</span></h2>
-<div class="table-scroll"><table class="vb-table">
+<h2 id="sr-ct" style="margin:24px 0 0">College teams <span class="vb-meta" style="display:inline;font-size:18px">{{ pagers.college_teams.total }}</span></h2>
+{{ pg.pager(pagers.college_teams, 'Teams', 'College teams pages') }}
+<div class="table-scroll"><table class="vb-table"{% if pagers.college_teams.pages > 1 %} data-paged{% endif %}>
   <thead><tr><th>Team</th><th>Mascot</th><th>Conference</th><th>Record</th><th>Season</th></tr></thead>
   <tbody>
   {% for t in results.college_teams %}
@@ -51,11 +53,12 @@
 
 {# ── College Players ── #}
 {% if results.college_players %}
-<h2 style="margin:24px 0 0">College players <span class="vb-meta" style="display:inline;font-size:18px">{{ results.college_players|length }}</span></h2>
-<div class="table-scroll"><table class="vb-table">
+<h2 id="sr-cp" style="margin:24px 0 0">College players <span class="vb-meta" style="display:inline;font-size:18px">{{ pagers.college_players.total }}</span></h2>
+{{ pg.pager(pagers.college_players, 'Players', 'College players pages') }}
+<div class="table-scroll"><table class="vb-table"{% if pagers.college_players.pages > 1 %} data-paged{% endif %}>
   <thead><tr><th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th>Year</th><th class="num">OVR</th><th>Season</th></tr></thead>
   <tbody>
-  {% for p in results.college_players|sort(attribute='overall', reverse=true) %}
+  {% for p in results.college_players %}
   <tr>
     <td class="num">{{ p.number }}</td>
     <td><a href="/stats/college/{{ p.session_id }}/player/{{ p.team_name }}/{{ p.name }}">{{ p.name }}</a></td>
@@ -126,11 +129,12 @@
 
 {# ── WVL Players ── #}
 {% if results.wvl_players %}
-<h2 style="margin:24px 0 0">WVL players <span class="vb-meta" style="display:inline;font-size:18px">{{ results.wvl_players|length }}</span></h2>
-<div class="table-scroll"><table class="vb-table">
+<h2 id="sr-wp" style="margin:24px 0 0">WVL players <span class="vb-meta" style="display:inline;font-size:18px">{{ pagers.wvl_players.total }}</span></h2>
+{{ pg.pager(pagers.wvl_players, 'Players', 'WVL players pages') }}
+<div class="table-scroll"><table class="vb-table"{% if pagers.wvl_players.pages > 1 %} data-paged{% endif %}>
   <thead><tr><th>Name</th><th>Team</th><th>Pos</th><th class="num">OVR</th><th>Tier</th><th>Season</th></tr></thead>
   <tbody>
-  {% for p in results.wvl_players|sort(attribute='overall', reverse=true) %}
+  {% for p in results.wvl_players %}
   <tr class="vb-hover">
     <td>{{ p.name }}</td>
     <td><a href="/stats/wvl/{{ p.session_id }}/team/{{ p.team_key }}">{{ p.team_name }}</a></td>

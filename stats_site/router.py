@@ -1106,7 +1106,15 @@ def saves_page(request: Request):
         sep = d["id"].find("::")
         d["type"], d["key"] = d["id"][:sep], d["id"][sep + 2:]
         rows.append(d)
-    return templates.TemplateResponse("saves.html", _ctx(request, section="saves", saves=rows))
+    # Each row holds its own edit form, so 25 to a page.
+    modes = sorted({(r.get("mode") or "") for r in rows} - {""})
+    mode = request.query_params.get("mode", "")
+    if mode:
+        rows = [r for r in rows if r.get("mode") == mode]
+    page_rows, pager = _paginate(rows, request, per_page=25)
+    return templates.TemplateResponse("saves.html", _ctx(
+        request, section="saves", saves=page_rows, pager=pager,
+        modes=[(m, m.capitalize()) for m in modes], mode=mode))
 
 
 # ── College season controls (replace the /app workbench's League hub) ──
@@ -6356,7 +6364,9 @@ def pro_season(request: Request, league: str, session_id: str):
 
 
 @router.get("/pro/{league}/{session_id}/schedule", response_class=HTMLResponse)
-def pro_schedule(request: Request, league: str, session_id: str, week: int = 0):
+def pro_schedule(request: Request, league: str, session_id: str, week: str = ""):
+    # week is a number or "all" (every week on one page).
+    week = int(week) if week.isdigit() else 0
     api = _get_api()
     key = f"{league.lower()}_{session_id}"
     season = api["pro_sessions"].get(key)
@@ -6949,12 +6959,32 @@ def wvl_schedule(request: Request, league_id: str):
 
 
 @router.get("/wvl/{league_id}/players", response_class=HTMLResponse)
-def wvl_players(request: Request, league_id: str):
+def wvl_players(request: Request, league_id: str, sort: str = "career_yards", dir: str = "",
+                q: str = "", club: str = "", status: str = ""):
     league = _get_wvl_league(league_id)
+    players = league.players_view(include_retired=True)
+    clubs = sorted({p.get("club") for p in players if p.get("club")})
+    if club:
+        players = [p for p in players if p.get("club") == club]
+    if status in ("active", "retired"):
+        players = [p for p in players if (p.get("status") == "retired") == (status == "retired")]
+    else:
+        status = ""
+    if q.strip():
+        t = q.strip().lower()
+        players = [p for p in players if t in str(p.get("name", "")).lower() or t in str(p.get("club", "")).lower()]
+    sample = players[0] if players else {}
+    if sort not in sample:
+        sort = "career_yards"
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort in ("name", "position", "club", "status", "age") else "desc"
+    players = _sort_rows(players, sort, desc=(dir == "desc"))
+    page_rows, pager = _paginate(players, request)
     return templates.TemplateResponse("wvl/players.html", _ctx(
         request, section="wvl", league_id=league_id,
         status=league.status(),
-        players=league.players_view(include_retired=True),
+        players=page_rows, pager=pager, sort=sort, dir=dir, q=q.strip(),
+        clubs=clubs, club=club, status_pick=status,
     ))
 
 
@@ -7013,14 +7043,33 @@ def intl_index(request: Request):
 
 
 @router.get("/international/rankings", response_class=HTMLResponse)
-def intl_rankings(request: Request):
+def intl_rankings(request: Request, conf: str = "", q: str = ""):
     fiv_rankings = _get_fiv_rankings()
     rankings_list = []
     if fiv_rankings:
         rankings_list = fiv_rankings.get_ranked_list()
+    total = len(rankings_list)
+
+    # Confederations play the part of conferences: filter, search, then page.
+    nations, confs = {}, []
+    try:
+        from engine.fiv import _load_all_nations, _load_config
+        nations = _load_all_nations()
+        confs = [(cid, c.get("full_name", cid.upper())) for cid, c in _load_config()["confederations"].items()]
+    except Exception:
+        pass
+    if conf:
+        rankings_list = [r for r in rankings_list if getattr(nations.get(r[1]), "confederation", "") == conf]
+    if q.strip():
+        t = q.strip().lower()
+        rankings_list = [r for r in rankings_list
+                         if t in r[1].lower() or t in getattr(nations.get(r[1]), "name", "").lower()]
+    page_rows, pager = _paginate(rankings_list, request)
 
     return templates.TemplateResponse("international/rankings.html", _ctx(
-        request, section="international", rankings=rankings_list,
+        request, section="international", rankings=page_rows, pager=pager, total_nations=total,
+        confederations=confs, conf=conf, q=q.strip(),
+        nation_names={code: n.name for code, n in nations.items()},
     ))
 
 
@@ -7671,8 +7720,17 @@ def search(request: Request, q: str = ""):
                             "tier": tier_num,
                         })
 
+    # Long result groups page on their own, 50 at a time, best first.
+    pagers = {}
+    for key, param, anchor in (("college_teams", "tpage", "#sr-ct"), ("college_players", "cpage", "#sr-cp"),
+                               ("wvl_players", "wpage", "#sr-wp")):
+        rows = results[key]
+        if key.endswith("players"):
+            rows = sorted(rows, key=lambda r: -(r.get("overall") or 0))
+        results[key], pagers[key] = _paginate(rows, request, param=param, anchor=anchor)
+
     return templates.TemplateResponse("search.html", _ctx(
-        request, section="search", query=q, results=results, searched=True,
+        request, section="search", query=q, results=results, searched=True, pagers=pagers,
     ))
 
 
