@@ -1287,6 +1287,10 @@ class Season:
     # Coaching staffs: team_name -> { role -> CoachCard }
     coaching_staffs: Dict[str, dict] = field(default_factory=dict)
 
+    # Strength and conditioning coaches: team_name -> front office S&C card.
+    # The game engine's line coach (engine/game_management.py).
+    sc_coaches: Dict[str, dict] = field(default_factory=dict)
+
     # CCH-04 team installations: team_name -> installation record. A dynasty
     # attaches its own dict so records carry from season to season.
     team_installations: Dict[str, dict] = field(default_factory=dict)
@@ -2063,6 +2067,11 @@ class Season:
                 coaching_kwargs["away_coaching"] = away_staff
             if "game_week" not in injury_kwargs:
                 coaching_kwargs["game_week"] = game.week
+        _sc = getattr(self, "sc_coaches", None) or {}
+        if _sc.get(game.home_team):
+            coaching_kwargs["home_sc"] = _sc[game.home_team]
+        if _sc.get(game.away_team):
+            coaching_kwargs["away_sc"] = _sc[game.away_team]
 
         # CCH-04: bring each team's installation in line with its staff and
         # books, then hand it to the engine on the team object.
