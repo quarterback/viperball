@@ -263,6 +263,29 @@
 </table></div>
 {% endif %}
 
+{# Contract: pay now, extensions, promotions and booster money #}
+{% if money_now %}
+<h2>Contract</h2>
+<p class="sk-note">{{ money_now.salary|bucks }} a year from the coaching pool{% if money_now.booster %}, plus {{ money_now.booster|bucks }} a year from a booster{% endif %}, {{ money_now.years }} {{ 'year' if money_now.years == 1 else 'years' }} left.{% if money_now.ext_years %} Last season earned her {{ money_now.ext_years }} more {{ 'year' if money_now.ext_years == 1 else 'years' }} ({{ money_now.ext_why }}).{% endif %}{% if money_now.appeal and role != 'head_coach' %} Appeal for head coaching jobs from her years on staff: {{ money_now.appeal }} of 10.{% endif %}</p>
+{% endif %}
+{% if money_moves %}
+<div class="table-scroll"><table>
+  <thead><tr><th>Year</th><th>Move</th><th>Team</th><th>Details</th><th class="num">Pay</th><th class="num">Booster</th></tr></thead>
+  <tbody>
+  {% for m in money_moves %}
+  <tr>
+    <td>{{ m.year }}</td>
+    <td>{{ m.label }}</td>
+    <td>{{ m.team }}</td>
+    <td>{{ m.what }}{% if m.years %}, {{ m.years }} {{ 'year' if m.years == 1 else 'years' }}{% endif %}</td>
+    <td class="num">{% if m.salary %}{{ m.salary|bucks }}{% endif %}</td>
+    <td class="num">{% if m.booster %}{{ m.booster|bucks }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+
 {% if career_evidence %}
 <h2>Season-by-season Career Evidence</h2>
 <div class="table-scroll"><table><thead><tr><th>Year</th><th>Program</th><th>Role</th><th>W-L</th><th>Expected W</th><th>Reputation</th></tr></thead><tbody>

@@ -82,16 +82,25 @@
   {% if show_staff %}
   <section aria-labelledby="st-h">
     <h2 id="st-h">Coaches</h2>
-    <p class="vb-meta">Coach salaries come from the athletic department, not the NIL budget. Total {{ staff_total|bucks }} this season.</p>
+    <p class="vb-meta">Coach salaries come from the program's coaching pool, not the NIL budget. Total {{ staff_total|bucks }} this season{% if staff_booster %}, and {{ staff_booster|bucks }} from boosters outside the pool{% endif %}.</p>
+    {% if pool.has %}
+    <dl class="pr-sum" aria-label="Coaching pool, {{ pool_year }}">
+      <div><dt>Starting pool</dt><dd>{{ pool.start|bucks }}<span class="pr-sub">set when the program was first seen</span></dd></div>
+      <div><dt>Pool, {{ pool_year }}</dt><dd>{{ pool.pool|bucks }}<span class="pr-sub">grows with prestige, never under the start</span></dd></div>
+      <div><dt>Committed</dt><dd>{{ pool.committed|bucks }}<span class="pr-sub">salaries this season</span></dd></div>
+      <div><dt>{{ 'Room left' if pool.room >= 0 else 'Over the pool' }}</dt><dd>{{ (pool.room if pool.room >= 0 else -pool.room)|bucks }}</dd></div>
+    </dl>
+    {% endif %}
     {% if coaches %}
     <div class="table-scroll"><table class="vb-table">
-      <thead><tr><th scope="col">Coach</th><th scope="col">Role</th><th scope="col" class="num">Salary</th><th scope="col" class="num">Years left</th></tr></thead>
+      <thead><tr><th scope="col">Coach</th><th scope="col">Role</th><th scope="col" class="num">Salary</th><th scope="col" class="num">Booster</th><th scope="col" class="num">Years left</th><th scope="col">Extension last season</th></tr></thead>
       <tbody>
       {% for c in coaches %}
-      <tr class="vb-hover"><th scope="row" class="vb-name">{{ c.name }}</th><td>{{ c.role }}</td><td class="num" data-sort="{{ c.salary }}">{{ c.salary|bucks }}</td><td class="num">{{ c.years }}</td></tr>
+      <tr class="vb-hover"><th scope="row" class="vb-name">{% if has_season and c.role_key %}<a href="/stats/college/{{ session_id }}/coach/{{ team_name|urlencode }}/{{ c.role_key }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</th><td>{{ c.role }}</td><td class="num" data-sort="{{ c.salary }}">{{ c.salary|bucks }}</td><td class="num" data-sort="{{ c.booster }}">{% if c.booster %}{{ c.booster|bucks }}{% endif %}</td><td class="num">{{ c.years }}</td><td data-sort="{{ c.ext_years }}">{% if c.ext_years %}{{ c.ext_years }} {{ 'year' if c.ext_years == 1 else 'years' }}: {{ c.ext_why }}{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table></div>
+    <p class="vb-meta">A head coach's contract grows by itself after a season: one year for a conference title or a bowl win, one for a playoff trip, and two for a semifinal, three for a final or five for a national title, by the deepest round. Booster money is paid outside the pool.</p>
     {% else %}
     <p class="vb-body">No staff on record.</p>
     {% endif %}

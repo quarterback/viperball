@@ -201,6 +201,7 @@ def populate_coaching_portal(
     human_team: str = "",
     rng: Optional[random.Random] = None,
     retired_ids: Optional[set] = None,
+    money=None,
 ) -> None:
     """
     Populate the coaching portal with available coaches.
@@ -229,6 +230,9 @@ def populate_coaching_portal(
 
     if fired_roles is None:
         fired_roles = {}
+    # money: an engine.coach_money.Market. With it, renewals are priced at the
+    # coach's market ask against the program's pool (a booster can pay a
+    # head coach's gap), and sitting head coaches can be pursued.
 
     retired_ids = retired_ids or set()
     all_team_names = list(coaching_staffs.keys())
@@ -255,6 +259,8 @@ def populate_coaching_portal(
                     extended = try_hc_contract_extension(
                         card, tp, tw, tl, portal.year, rng=rng,
                     )
+                    if extended and money is not None:
+                        extended = money.renew(card, team_name, role, card.contract_years_remaining)
                     if not extended:
                         reason = "contract_expired"
                 else:
@@ -272,6 +278,8 @@ def populate_coaching_portal(
                         card.contract_salary = salary
                         card.contract_buyout = int(salary * years * 0.5)
                         card.year_signed = portal.year
+                        if money is not None and not money.renew(card, team_name, role, years):
+                            reason = "contract_expired"
 
             if reason is not None:
                 # Determine what roles they'll accept.
@@ -319,7 +327,9 @@ def populate_coaching_portal(
             # HC meter 90+ = hot name, always enters pool (if overall ok)
             # HC meter 75-89 = wants it, needs overall 65+ and 30% chance
             from .coach_career import reputation
-            if card.hc_meter >= 75 and (card.overall >= 60 or reputation(card)>=65):
+            from .coach_money import appeal, APPEAL_HOT
+            hot = card.hc_meter >= 75 or (money is not None and appeal(card) >= APPEAL_HOT)
+            if hot and (card.overall >= 60 or reputation(card)>=65):
                 entry = CoachingPortalEntry(
                     coach=card,
                     origin_team=team_name,
@@ -338,6 +348,27 @@ def populate_coaching_portal(
                 )
                 portal.add_entry(entry)
                 # Note: no vacancy created — their team keeps them unless matched
+
+    # ── 2b. Sitting head coaches a bigger program can pursue ──
+    # Only with the coaching money on: her program may counter
+    # (engine/coach_money.Market.counter) before she goes.
+    if money is not None:
+        from .coach_career import reputation
+        from .coach_money import PURSUIT_REP, PURSUIT_SEASONS
+        from .lifer import tenure
+        for team_name, staff in sorted(coaching_staffs.items()):
+            card = staff.get("head_coach")
+            if (team_name == human_team or card is None or card.coach_id in retired_ids
+                    or any(e.coach_id == card.coach_id for e in portal.entries)):
+                continue
+            if card.contract_years_remaining <= 0 or reputation(card) < PURSUIT_REP:
+                continue
+            if tenure(card, team_name, portal.year) < PURSUIT_SEASONS:
+                continue
+            if compute_hc_ambition(card) <= team_prestige.get(team_name, 50):
+                continue
+            portal.add_entry(CoachingPortalEntry(coach=card, origin_team=team_name, reason="pursued",
+                                                 year_entered=portal.year, seeking_roles=["head_coach"]))
 
     # ── 3. Generated free agents ──
     # Ensure the portal has enough coaches to fill vacancies
@@ -456,6 +487,10 @@ def _team_score_coach(
             hot_name_bonus = 8
         elif coach.hc_meter >= 75:
             hot_name_bonus = 4
+        # The promotion annuity (engine/coach_money.py): years served as an
+        # assistant, compounding, more at a winning program.
+        from .coach_money import appeal
+        hot_name_bonus += appeal(coach)
 
     # Noise
     noise = rng.uniform(-4, 4)
@@ -580,6 +615,7 @@ def _build_preference_lists(
     max_rank: int = 5,
     rng: Optional[random.Random] = None,
     coaching_staffs: Optional[Dict[str, Dict[str, CoachCard]]] = None,
+    money=None,
 ) -> Tuple[
     Dict[Tuple[str, str], List[str]],  # team_prefs: (team, role) -> [coach_ids]
     Dict[str, Dict[Tuple[str, str], float]],  # coach_prefs: coach_id -> {(team, role): score}
@@ -648,6 +684,12 @@ def _build_preference_lists(
             for entry in candidates:
                 if not eligible(entry,team_name,role):
                     continue
+                if not _pursuit_ok(entry, team_name, team_prestige):
+                    continue
+                # A program only goes after coaches it can pay (from its
+                # pool, or for a head coach with a booster's help).
+                if money is not None and not money.afford(team_name, role, entry.coach):
+                    continue
                 score = _team_score_coach(
                     entry.coach, role,
                     team_prestige.get(team_name, 50),
@@ -669,6 +711,8 @@ def _build_preference_lists(
         for team_name, roles in portal.vacancies.items():
             for role in roles:
                 if role not in entry.seeking_roles or not eligible(entry,team_name,role):
+                    continue
+                if not _pursuit_ok(entry, team_name, team_prestige):
                     continue
                 # Get roster data
                 all_ovrs, area_ovrs = roster_data.get(team_name, ([], {}))
@@ -694,6 +738,99 @@ def _build_preference_lists(
         }
 
     return team_prefs, coach_prefs
+
+
+def _pursuit_ok(entry, team_name, team_prestige) -> bool:
+    """A sitting head coach only listens to a clearly bigger program."""
+    if entry.reason != "pursued":
+        return True
+    from .coach_money import PURSUIT_GAP
+    return (team_name != entry.origin_team and team_prestige.get(team_name, 50)
+            >= team_prestige.get(entry.origin_team, 50) + PURSUIT_GAP)
+
+
+def _internal_first_look(portal, coaching_staffs, team_prestige, year, money, seats,
+                         human_team="", taken=None) -> List[dict]:
+    """When a seat opens, the program's own staff get the first look.
+
+    For each open seat, the best insider (a coordinator for head coach, a
+    position coach of that side for a coordinator, the kicking coach for
+    special teams) is scored the way the program scores any candidate. She
+    gets the job if the program can pay her ask and her score is within
+    INTERNAL_MARGIN of the best outside candidate the program could pay (or
+    there is no such candidate). Her old seat then gets the same look.
+    Scores use a stable stream per seat, not the carousel's.
+    """
+    from .coach_money import feeders, insider_ok, INTERNAL_MARGIN, INTERNAL_PCT, _log
+    from .coach_roles import stable_rng
+    from .coach_career import appoint, reputation
+    taken = taken if taken is not None else set()
+    work = sorted(seats)
+    done = set()
+    made = []
+    while work:
+        team, role = work.pop(0)
+        if (team, role) in done or team == human_team:
+            continue
+        done.add((team, role))
+        staff = coaching_staffs.get(team)
+        if not staff or role not in portal.vacancies.get(team, []):
+            continue
+        open_roles = set(portal.vacancies.get(team, []))
+        prestige = team_prestige.get(team, 50)
+        rng = stable_rng(f"vb-internal-v1:{year}:{team}:{role}")
+        inside = []
+        for seat in feeders(role):
+            card = staff.get(seat)
+            if (card is None or seat in open_roles or card.coach_id in taken
+                    or not insider_ok(card, role)):
+                continue
+            score = _team_score_coach(card, role, prestige, rng)
+            if money.afford(team, role, card):
+                inside.append((score, seat, card))
+        if not inside:
+            continue
+        score, seat, card = max(inside, key=lambda t: (t[0], t[1]))
+        outside = [_team_score_coach(e.coach, role, prestige, rng)
+                   for e in portal.get_by_role(role)
+                   if e.origin_team != team and e.coach_id not in taken
+                   and _pursuit_ok(e, team, team_prestige) and money.afford(team, role, e.coach)]
+        best_out = max(outside) if outside else None
+        if outside:
+            outside.sort()
+            bar = outside[min(len(outside) - 1, int(INTERNAL_PCT * len(outside)))]
+            if score < best_out - INTERNAL_MARGIN and score < bar:
+                continue
+        # Promote her. The seat's old holder (fired, out of contract or
+        # retired) is already in the portal or gone.
+        previous_role = card.role
+        del staff[seat]
+        staff[role] = card
+        portal.vacancies[team].remove(role)
+        portal.add_vacancy(team, seat)
+        work.append((team, seat))
+        appoint(card, role)
+        years = rng.randint(3, 5) if role == "head_coach" else rng.randint(2, 4)
+        row = money.sign(card, team, role, years, kind="promotion")
+        card.career_development["money"]["log"][-1]["from_role"] = previous_role
+        _log(money.d, year, kind="promotion", team=team, coach=card.full_name, coach_id=card.coach_id,
+             role=role, from_role=previous_role, salary=row["salary"], booster=row["booster"],
+             years=years, score=round(score, 1),
+             best_outside=round(best_out, 1) if best_out is not None else None)
+        for e in portal.entries:
+            if e.coach_id == card.coach_id:
+                e.matched_to, e.matched_role = team, role
+        taken.add(card.coach_id)
+        portal.hires.append({
+            "coach_name": card.full_name, "coach_id": card.coach_id, "from_team": team,
+            "to_team": team, "role": role, "previous_role": previous_role,
+            "reputation": reputation(card), "reason": "internal_promotion",
+            "former_player_id": card.former_player_id, "salary": row["salary"],
+            "booster": row["booster"], "years": years,
+            "development": card.development, "overall": card.overall,
+        })
+        made.append({"team": team, "role": role, "from_role": previous_role, "coach_id": card.coach_id})
+    return made
 
 
 def _gale_shapley(
@@ -788,9 +925,16 @@ def run_coaching_match(
     conferences: Optional[Dict[str, List[str]]] = None,
     year: int = 2026,
     rng: Optional[random.Random] = None,
+    money=None,
+    human_team: str = "",
 ) -> Dict[str, Dict[str, CoachCard]]:
     """
     Run the full coaching portal matching cycle.
+
+    With `money` (an engine.coach_money.Market) the program's own staff get
+    the first look at every open seat before the portal, programs only go
+    after coaches they can pay, and a pursued head coach's program can
+    counter before she leaves.
 
     1. Builds mutual preference lists.
     2. Runs Gale-Shapley matching.
@@ -817,10 +961,22 @@ def run_coaching_match(
         portal.resolved = True
         return {}
 
+    changes: Dict[str, Dict[str, CoachCard]] = {}
+    looked = set()
+    promoted_ids: set = set()
+    if money is not None:
+        first = [(t, r) for t, roles in portal.vacancies.items() for r in roles]
+        looked.update(first)
+        for row in _internal_first_look(portal, coaching_staffs, team_prestige, year, money, first,
+                                        human_team=human_team, taken=promoted_ids):
+            looked.add((row["team"], row["from_role"]))
+            changes.setdefault(row["team"], {})[row["role"]] = coaching_staffs[row["team"]][row["role"]]
+        portal.vacancies = {t: roles for t, roles in portal.vacancies.items() if roles}
+
     # Build preference lists
     team_prefs, coach_prefs = _build_preference_lists(
         portal, team_prestige, team_rosters, conferences,
-        max_rank=5, rng=rng, coaching_staffs=coaching_staffs,
+        max_rank=5, rng=rng, coaching_staffs=coaching_staffs, money=money,
     )
 
     # Run matching
@@ -831,7 +987,20 @@ def run_coaching_match(
         e.coach_id: e for e in portal.entries
     }
 
-    changes: Dict[str, Dict[str, CoachCard]] = {}
+    # A sitting head coach a bigger program matched: her program may keep
+    # her by beating the price (engine/coach_money.Market.counter).
+    if money is not None:
+        for key, cid in sorted(matches.items()):
+            entry = coach_lookup.get(cid)
+            if entry is not None and entry.reason == "pursued":
+                if money.counter(entry.coach, entry.origin_team, key[0]):
+                    del matches[key]
+                    portal.hires.append({"coach_name": entry.coach.full_name, "coach_id": cid,
+                                         "from_team": entry.origin_team, "to_team": entry.origin_team,
+                                         "role": "head_coach", "previous_role": "head_coach",
+                                         "reason": "kept_by_counter", "pursuer": key[0],
+                                         "salary": entry.coach.contract_salary,
+                                         "years": entry.coach.contract_years_remaining})
     # Detach all departures before assigning any new jobs. A still-employed
     # assistant only leaves if matched; an advertised vacant job is vacated
     # even if its former coach goes unmatched. Use the original staff slots,
@@ -899,14 +1068,32 @@ def run_coaching_match(
     # qualified, currently unemployed portal candidates before generating.
     from .coach_career import requires_calls, active_management
     active_ids = {c.coach_id for staff in coaching_staffs.values() for c in staff.values()}
-    for team_name, role in sorted(vacancies):
+    work = sorted(vacancies)
+    hired_now = set(incoming) | promoted_ids
+    while work:
+        team_name, role = work.pop(0)
         if role in coaching_staffs.get(team_name, {}):
             continue
+        if money is not None and (team_name, role) not in looked:
+            # A seat opened by a departure in the match: the staff get the
+            # first look here too, and a promotion opens her old seat.
+            looked.add((team_name, role))
+            portal.add_vacancy(team_name, role)
+            rows = _internal_first_look(portal, coaching_staffs, team_prestige, year, money,
+                                        [(team_name, role)], human_team=human_team, taken=hired_now)
+            for row in rows:
+                looked.add((row["team"], row["from_role"]))
+                changes.setdefault(row["team"], {})[row["role"]] = coaching_staffs[row["team"]][row["role"]]
+                work.append((row["team"], row["from_role"]))
+            if role in coaching_staffs.get(team_name, {}):
+                continue
         prestige = team_prestige.get(team_name, 40)
         hc = coaching_staffs.get(team_name,{}).get("head_coach")
         candidates = [entry for entry in portal.get_by_role(role)
                       if entry.coach_id not in active_ids and not (
                           requires_calls(entry.coach,role) and active_management(hc).get("retained_call")==role)]
+        if money is not None:
+            candidates = [e for e in candidates if money.afford(team_name, role, e.coach)]
         if candidates:
             entry = max(candidates,key=lambda e: _team_score_coach(e.coach,role,prestige,rng))
             install_match(team_name,role,entry)

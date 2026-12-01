@@ -3266,7 +3266,55 @@ def college_coach(request: Request, session_id: str, team_name: str, coach_role:
         offense_school=offense_school, defense_school=defense_school,
         postseason_apps=postseason_apps, postseason_wins=postseason_wins,
         face_src=_coach_face_url_for(card.coach_id, card.gender, team_name, card.age),
+        money_moves=_coach_money_moves(card),
+        money_now=_coach_money_now(card, sess),
     ))
+
+
+_MONEY_KIND = {"extension": "Extension", "promotion": "Promoted from the staff", "hired": "Hired",
+               "free_agent": "Hired", "fired": "Hired", "contract_expired": "Hired",
+               "seeking_hc": "Hired away", "seeking_coordinator": "Hired away", "pursued": "Hired away",
+               "generated_fill": "Hired", "alumni_entry": "Hired", "sc_move": "Hired from S&C",
+               "renewed": "New contract", "kept": "Kept against a bigger offer",
+               "priced_out": "Priced out"}
+
+
+def _coach_money_moves(card):
+    """Her contract record: new deals, extensions with their reasons,
+    promotions from inside the staff, and booster money."""
+    from engine import coach_money as cmy
+    from engine.coach_roles import POSITION_LABELS
+    names = {"head_coach": "head coach", "oc": "offensive coordinator", "dc": "defensive coordinator",
+             "stc": "special teams coordinator"}
+    rows = []
+    for r in cmy.career_moves(card):
+        kind = r.get("kind", "")
+        role = names.get(r.get("role"), POSITION_LABELS.get(r.get("role"), str(r.get("role") or "")).lower() + " coach")
+        if kind == "extension":
+            what = (f"{r.get('years', 0)} more {'year' if r.get('years') == 1 else 'years'} for the "
+                    + ", ".join(r.get("reasons") or []) + f" in {r.get('season')}")
+        elif kind == "promotion":
+            frm = r.get("from_role")
+            what = f"to {role}, from {names.get(frm, POSITION_LABELS.get(frm, str(frm)).lower() + ' coach')}"
+        elif kind == "priced_out":
+            what = f"asked {r.get('ask', 0):,} bucks, {r.get('team')} could pay {r.get('cap', 0):,}"
+        else:
+            what = role
+        rows.append({"year": r.get("year"), "label": _MONEY_KIND.get(kind, kind.replace("_", " ").capitalize()),
+                     "team": r.get("team"), "what": what, "salary": r.get("salary_after") if kind == "extension" else r.get("salary"),
+                     "booster": r.get("booster", 0), "years": r.get("years") if kind != "extension" else None,
+                     "kind": kind})
+    return rows
+
+
+def _coach_money_now(card, sess):
+    from engine import coach_money as cmy
+    dyn = sess.get("dynasty")
+    year = getattr(dyn, "current_year", 0) if dyn is not None else 0
+    row = cmy.coach_row(card, year)
+    row["salary"] = int(getattr(card, "contract_salary", 0) or 0)
+    row["years"] = int(getattr(card, "contract_years_remaining", 0) or 0)
+    return row
 
 
 def _defensive_call_log(fr, side):
@@ -9471,6 +9519,8 @@ def nil_league(request: Request, session_id: str, year: str = ""):
     off_year = max((int(k) for k in st["open"] if st["open"][k].get("plans")), default=None)
     live_moves = _live_money_moves(sess)
     why_year, why_counts, why_rows = _portal_why(sess, st)
+    from engine import coach_money as _cmy
+    _coach_news = _cmy.news(dyn)
     if live_moves is not None and off_year and (move_year is None or move_year < off_year):
         st_moves, move_year = live_moves, off_year
     else:
@@ -9493,7 +9543,16 @@ def nil_league(request: Request, session_id: str, year: str = ""):
         franchise_new=ne.franchise_rows(dyn, off_year) if off_year else [],
         franchise_all=ne.franchise_rows(dyn), franchise_cut=round(100 * ne.FRANCHISE_CUTOFF),
         franchise_ok=len((st["open"].get(str(off_year), {}) if off_year else {}).get("franchise_ok") or []),
+        coach_news_year=_coach_news[0], coach_news=_coach_news[1][:80],
+        coach_news_counts=_news_counts(_coach_news[1]),
     ))
+
+
+def _news_counts(rows):
+    out = {}
+    for r in rows:
+        out[r["kind"]] = out.get(r["kind"], 0) + 1
+    return out
 
 
 @router.get("/nil/{session_id}/team/{team_name}", response_class=HTMLResponse)
@@ -9539,8 +9598,10 @@ _YR = {"Freshman": "Fr.", "Sophomore": "So.", "Junior": "Jr.", "Senior": "Sr.", 
 
 def _staff_pay(dyn, team, year):
     """Coach salaries for a program: head coach, coordinators, position coaches
-    and the S&C coach. The general manager has no salary in the game."""
-    from engine import nil_economy as ne, front_office as fo
+    and the S&C coach, with booster money on a head coach's deal and the
+    extension her last season earned. The general manager has no salary in
+    the game."""
+    from engine import nil_economy as ne, front_office as fo, coach_money as cmy
     rows = []
     staff = (getattr(dyn, "_coaching_staffs", {}) or {}).get(team) or {}
     names = {"head_coach": "Head coach", "oc": "Offensive coordinator",
@@ -9550,15 +9611,19 @@ def _staff_pay(dyn, team, year):
     except Exception:
         _PL = {}
     for role, card in staff.items():
+        money = cmy.coach_row(card, year)
+        salary = int(getattr(card, "contract_salary", 0) or 0)
         rows.append({"name": card.full_name, "role": names.get(role, _PL.get(role, role.replace("_", " ").capitalize())),
-                     "salary": int(getattr(card, "contract_salary", 0) or 0),
-                     "years": int(getattr(card, "contract_years_remaining", 0) or 0)})
+                     "role_key": role, "salary": salary, "total": salary + money["booster"],
+                     "years": int(getattr(card, "contract_years_remaining", 0) or 0), **money})
     sc = ne.sc_for(dyn, team)
     if sc:
         fo.ensure_sc_pay(sc, team, (dyn.team_prestige or {}).get(team, 50), year)
+        sal = int(sc.get("salary", 0) or 0)
         rows.append({"name": fo.sc_view(sc, year).get("name", ""), "role": "Strength and conditioning",
-                     "salary": int(sc.get("salary", 0) or 0), "years": int(sc.get("contract", 0) or 0)})
-    rows.sort(key=lambda r: -r["salary"])
+                     "role_key": None, "salary": sal, "total": sal, "booster": 0, "ext_years": 0,
+                     "ext_why": "", "years": int(sc.get("contract", 0) or 0)})
+    rows.sort(key=lambda r: -r["total"])
     return rows
 
 
@@ -9593,6 +9658,8 @@ def nil_payroll(request: Request, session_id: str, team_name: str, year: str = "
     rank = next((i + 1 for i, (t, _) in enumerate(league) if t == team_name), None)
     show_staff = staff == "1"
     coaches = _staff_pay(dyn, team_name, dyn.current_year) if show_staff else []
+    from engine import coach_money as cmy
+    pool = cmy.pool_view(dyn, team_name, dyn.current_year)
     return templates.TemplateResponse("nil/payroll.html", _ctx(
         request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
         team_name=team_name, year=y, years=ys, rows=rows, groups=groups,
@@ -9600,6 +9667,8 @@ def nil_payroll(request: Request, session_id: str, team_name: str, year: str = "
         booster=sum(r.get("booster", 0) or 0 for r in rows),
         gm_name=b.get("gm_name", ""), market=ne.MARKET_LABEL.get(b.get("market"), ""),
         show_staff=show_staff, coaches=coaches, staff_total=sum(c["salary"] for c in coaches),
+        staff_booster=sum(c["booster"] for c in coaches), pool=pool, pool_year=dyn.current_year,
+        has_season=sess.get("season") is not None,
         rank=rank, programs=len(league),
     ))
 

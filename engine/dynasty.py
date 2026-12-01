@@ -1287,6 +1287,18 @@ class Dynasty:
         coaching_changes: Dict[str, list] = {}
         fired_roles: Dict[str, List[str]] = {}
 
+        # Coach money (engine/coach_money.py): this year's coaching pools,
+        # the market built from every contract now signed, and the head
+        # coaches' automatic extensions for last season, before contracts
+        # tick down. No draw here touches `rng`.
+        from engine import coach_money
+        _money_season = self.seasons.get(prev_year)
+        coach_money.open_books(self, year, _money_season)
+        _money_prestige = coach_money.prestige_now(self, _money_season)
+        coaching_pools = coach_money.ensure_pools(self, year, _money_prestige, active_staffs.keys())
+        money_market = coach_money.Market(self, year, _money_prestige, active_staffs)
+        extensions = coach_money.apply_extensions(self, money_market, prev_year, active_staffs.keys())
+
         # Career W/L and seasons are credited in advance_season, including
         # fired coaches. This phase only ages staff and ticks contracts once.
         for team_name, staff in active_staffs.items():
@@ -1347,6 +1359,14 @@ class Dynasty:
                     self.team_prestige.get(team_name,50))
                 if event is not None:
                     career_events.append(event)
+                    # The promotion annuity: a season served as an assistant.
+                    if role != "head_coach":
+                        from engine.nil_economy import season_success
+                        _succ = season_success(self, team_name, prev_year)
+                        coach_money.annuity_season(
+                            card, role, prev_year, 0.5 if _succ is None else _succ,
+                            conference=won_conf, playoff=made_playoff,
+                            champion=bool(sr.get("champion")))
                 # Advance HC meter for assistants
                 meter_before = card.hc_meter
                 if role != "head_coach":
@@ -1432,6 +1452,7 @@ class Dynasty:
             fired_roles=fired_roles,
             human_team=human_team,
             rng=rng, retired_ids=retired_ids,
+            money=money_market,
         )
 
         conf_dict = self.get_conferences_dict() if self.conferences else None
@@ -1443,6 +1464,8 @@ class Dynasty:
             conferences=conf_dict,
             year=year,
             rng=rng,
+            money=money_market,
+            human_team=human_team,
         )
 
         # Strength and conditioning coaches with the record for it contest
@@ -1478,8 +1501,14 @@ class Dynasty:
                 config[f"{change['side']}_style"] = change["to"]
                 school_changes.append(change)
         new_positions = ensure_position_staff(self._coaching_staffs,self.team_prestige,year,active_staffs)
+        # Every deal the carousel signed is priced from the market and the pools.
+        money_signed = coach_money.settle_new(self, money_market, active_staffs, coaching_portal.hires)
         from engine.program_policy import program_report
         self.coaching_history[year] = {
+            "money": {"pools": coaching_pools, "extensions": extensions,
+                      "signed": len(money_signed),
+                      "internal_promotions": [h for h in coaching_portal.hires
+                                              if h.get("reason") == "internal_promotion"]},
             "program_policies": {team:program_report(staff,player_cards.get(team,[]))
                                  for team,staff in active_staffs.items()},
             "changes": coaching_changes,
