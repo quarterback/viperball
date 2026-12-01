@@ -44,3 +44,39 @@ Ceiling for the season, then the drawn lift for game day, development and retent
 ## Also in this run: the player page header
 
 The owner said the player page should read like a real college roster page or ESPN player page, that the sentences under the name were unnecessary and unrealistic, and that NIL pay was nowhere to be seen. The sentences (role and hometown as prose, what she cares about, the list of moves) are replaced by a compact bio strip in `college/player.html`: position with her role, class, height, weight, hometown with miles from campus, high school, previous school (with the year and draft pick when she was drafted), her NIL deal on the newest pay sheet with any booster top up and how she got it (`router._player_nil`), and "Franchise player" when it applies. What she cares about was left off the player page on the owner's ruling, following Football Manager and Front Office Football College Years, where a player's wants show on recruiting and transfer screens rather than the profile header; the recruiting and portal rows still show it. The pass rusher sentence in the ratings became "Rush style: Technique" or "Power". Checked by rendering a fresh season's player page through the app: the bio strip and the NIL deal in bucks show.
+
+## Also in this run: team payroll and the highest paid list
+
+The owner asked for a page per team that shows its whole NIL budget and every player's salary for the season, with a toggle to see coach salaries too, and a national list of the highest paid players. The references checked were Spotrac's team cap pages (a summary of the budget and what is committed, the roster table with each player's cap hit and share of the cap, and a breakdown by position group), On3's NIL 100 (a ranked national list by NIL value) and Football Manager's finances screens (player wages and staff wages kept apart).
+
+* **Team payroll**, `/stats/nil/{session}/payroll/{team}`: a summary (NIL budget, paid to players with the program's rank in the nation, room left or over budget, booster money outside the budget, players paid); a sortable player table (player, position, class, overall, NIL, booster, total, share of the budget, deal type, franchise mark); a table by position (players, paid, average, share of payroll); a season switcher. The "Players and coaches" toggle adds a coach table: head coach, coordinators, position coaches and the S&C coach, with salary and years left, and a note that coach pay comes from the athletic department, not the NIL budget. General managers have no salary in the game, so none is shown.
+* **Highest paid**, `/stats/nil/{session}/top-paid`: rank, player (linked to her page), school (linked to its payroll), position, class, overall, NIL, booster and deal, with Top 25, 50 and 100 buttons.
+* **Links:** the team page's pay section, the NIL team page and the NIL page's programs table (the spending column) link to the payroll; the NIL page's biggest deals section links to the highest paid list.
+
+Checked on a fresh season through the app: every page returns and fills (37 players on Rutgers' payroll, 9 coaches with the toggle, from a ₳428,443 head coach down to a ₳62,924 S&C coach; 25 and 100 rows on the highest paid list). Not checked at phone width.
+
+## Also in this run: coach pay raised
+
+The payroll page showed coach salaries far below the NIL money (a ₳428,443 head coach beside NIL budgets up to ₳20,000,000), and the owner asked for coach pay to go up. Every coach money amount is now multiplied by one constant, `coaching.COACH_PAY_SCALE` = 6: the coach pay formula (`salary_from_record`, which the S&C coach shares), the program coaching budgets (`COACHING_SALARY_TIERS` and their win and bonus steps), the minimum salary for an emergency fill, and the per position payroll allowance (`position_staff.salary_cap`). Because everything moves together, who can afford whom is unchanged.
+
+A fresh league of 204 programs after the change:
+
+| Role | Lowest | Middle | Highest |
+|---|---|---|---|
+| Head coach | ₳1,104,240 | ₳2,223,451 | ₳3,841,266 |
+| Coordinator | ₳814,168 | ₳1,403,332 | ₳2,891,376 |
+| Position coach | ₳357,196 | ₳763,390 | ₳1,050,000 |
+| Strength and conditioning | ₳248,396 | ₳383,571 | ₳559,524 |
+
+The middle NIL budget is ₳816,000. The 81 coach, staff and pay tests pass. Contracts already signed in an existing save keep their old amounts until they are renewed or replaced. Head coach pay does not depend on the size of the program beyond the cap on position coaches, so the best paid head coach is under ₳4,000,000.
+
+## Also in this run: the transfer portal tracker
+
+The owner shared 247Sports' transfer portal page and transferportl.com as references. The new page, `/stats/nil/{session}/portal`, follows 247's layout:
+
+* Filters across the top for year, school, status and position (the status choices are Committed, Drafted, Returned and In portal), and Latest, Top and Position views.
+* Each player on one row: her face with her position badge under it, her name linking to her player page, star rating, overall, class, her draft pick if she was drafted, why she left, and her old school's crest, an arrow and her new school's crest (or a mark for returned or undecided). Crests are the school's colors and abbreviation; tapping one filters the page to that school.
+* Latest groups players by how the move happened, in the order the offseason runs: still in the portal, committed, the portal draft in pick order, returned. Top lists the best 100 by overall. Position groups them by position.
+* Stars rate each player against the rest of that portal, the way recruiting sites rate transfers: five stars for the top 2 percent, four for the next 10, three for the next 40, two for the rest.
+
+The NIL page links to it from its "Why players left" section.

@@ -450,11 +450,17 @@ DEFAULT_THERMOSTAT_BAND = (10, 18)
 # SALARY TIERS  (coaching budget, not NIL)
 # ──────────────────────────────────────────────
 
+#: Every coach dollar amount is multiplied by this, so coach pay sits at the
+#: scale of the NIL budgets (bucks, up to 20 million) and of real college
+#: staffs: head coaches in the millions, coordinators near a million,
+#: position and strength coaches in the hundreds of thousands.
+COACH_PAY_SCALE = 6
+
 COACHING_SALARY_TIERS: Dict[str, Tuple[int, int]] = {
-    "small":  (150_000, 300_000),
-    "medium": (250_000, 500_000),
-    "large":  (400_000, 750_000),
-    "mega":   (600_000, 1_200_000),
+    "small":  (150_000 * COACH_PAY_SCALE, 300_000 * COACH_PAY_SCALE),
+    "medium": (250_000 * COACH_PAY_SCALE, 500_000 * COACH_PAY_SCALE),
+    "large":  (400_000 * COACH_PAY_SCALE, 750_000 * COACH_PAY_SCALE),
+    "mega":   (600_000 * COACH_PAY_SCALE, 1_200_000 * COACH_PAY_SCALE),
 }
 
 
@@ -972,11 +978,11 @@ def generate_coaching_budget(
 
     # Win bonus
     if previous_season_wins > 5:
-        base += (previous_season_wins - 5) * 10_000
+        base += (previous_season_wins - 5) * 10_000 * COACH_PAY_SCALE
 
     # Championship bonus
     if championship:
-        base += 150_000
+        base += 150_000 * COACH_PAY_SCALE
 
     # Random noise ±10%
     noise = rng.uniform(0.90, 1.10)
@@ -1131,7 +1137,8 @@ def salary_from_record(visible_score: float, seasons: int, win_pct: float,
     """The coach pay formula, shared by every coach and by the strength and
     conditioning coach (engine/front_office.py, sc_salary).
 
-    Base from the visible score (25 to 95 gives about 82k to 257k), a
+    Base from the visible score (25 to 95 gives about 82k to 257k, before
+    COACH_PAY_SCALE), a
     record multiplier of 0.8 to 1.2 once she has three seasons, 25k for
     each championship, 0.4 percent for each reputation point above or
     below 50, the role's share, and noise of 8 percent either way (one
@@ -1145,7 +1152,7 @@ def salary_from_record(visible_score: float, seasons: int, win_pct: float,
     base = int(base * (1 + (reputation - 50) * .004))
     base = int(base * role_mult)
     noise = rng.uniform(0.92, 1.08)
-    return int(base * noise)
+    return int(base * noise * COACH_PAY_SCALE)
 
 
 # ──────────────────────────────────────────────
@@ -1777,7 +1784,7 @@ def ai_fill_vacancies(
                 year=year,
                 rng=rng,
             )
-            fill.contract_salary = max(50_000, salary_pool.available // 2)
+            fill.contract_salary = max(50_000 * COACH_PAY_SCALE, salary_pool.available // 2)
             fill.contract_years_remaining = 1
             fill.contract_buyout = 0
             staff[role] = fill

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Highest paid players · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}The {{ n }} highest paid players in the nation{% if year %} in {{ year }}{% endif %}, by NIL deal.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">NIL</a><span class="sep">/</span>Highest paid</div></div>
+{% endblock %}
+{% block content %}
+<div class="vb-page">
+  <header class="vb-stack" style="gap:8px">
+    <h1>Highest paid players{% if year %}, {{ year }}{% endif %}</h1>
+    <p class="vb-meta">Ranked by NIL deal in bucks (₳). Booster money is shown beside it.</p>
+  </header>
+  <nav class="vb-chips" aria-label="How many">
+    {% for k in (25, 50, 100) %}<a class="vb-btn vb-btn-sm{% if n == k %} vb-btn-ink{% endif %}" href="?n={{ k }}{% if year %}&year={{ year }}{% endif %}"{% if n == k %} aria-current="true"{% endif %}>Top {{ k }}</a>{% endfor %}
+  </nav>
+  {% if rows %}
+  <div class="table-scroll"><table class="vb-table">
+    <thead><tr><th scope="col" class="num">Rank</th><th scope="col">Player</th><th scope="col">School</th><th scope="col">Pos</th><th scope="col">Class</th><th scope="col" class="num">Ovr</th><th scope="col" class="num">NIL</th><th scope="col" class="num">Booster</th><th scope="col">Deal</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr class="vb-hover">
+      <td class="num">{{ loop.index }}</td>
+      <th scope="row" class="vb-name"><a href="/stats/college/{{ session_id }}/player/{{ r.team|urlencode }}/{{ r.name|urlencode }}">{{ r.name }}</a></th>
+      <td><a href="/stats/nil/{{ session_id }}/payroll/{{ r.team|urlencode }}">{{ r.team }}</a></td>
+      <td>{{ r.pos }}</td><td>{{ r.cls }}</td><td class="num">{{ r.ovr }}</td>
+      <td class="num" data-sort="{{ r.amount }}">{{ r.amount|bucks }}</td>
+      <td class="num" data-sort="{{ r.booster or 0 }}">{% if r.booster %}{{ r.booster|bucks }}{% endif %}</td>
+      <td>{{ r.deal }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="vb-body">No pay sheets yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

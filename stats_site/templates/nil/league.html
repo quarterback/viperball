@@ -52,7 +52,7 @@
       <tr class="vb-hover">
         <th scope="row"><a class="vb-name{% if r.team == my_team %} nl-mine{% endif %}" href="/stats/nil/{{ session_id }}/team/{{ r.team|urlencode }}?year={{ year }}">{{ r.team }}</a></th>
         <td class="num" data-sort="{{ r.budget }}">{{ r.budget|bucks }}</td>
-        <td class="num" data-sort="{{ r.spent }}">{{ r.spent|bucks }}</td>
+        <td class="num" data-sort="{{ r.spent }}"><a href="/stats/nil/{{ session_id }}/payroll/{{ r.team|urlencode }}?year={{ year }}">{{ r.spent|bucks }}</a></td>
         <td class="num" data-sort="{{ r.pct }}">{{ r.pct }}%</td>
         <td>{{ r.market }}</td>
         <td data-sort="{{ r.gm }}">{{ r.gm }}{% if r.gm_overall %} <span class="vb-meta">{{ r.gm_overall }}</span>{% endif %}</td>
@@ -66,6 +66,7 @@
 
   <section aria-labelledby="deals-h">
     <h2 id="deals-h">Biggest deals</h2>
+    <p class="vb-meta"><a href="/stats/nil/{{ session_id }}/top-paid">Highest paid in the nation, top 25, 50 or 100</a></p>
     <div class="table-scroll">
     <table class="vb-table">
       <thead><tr><th scope="col">Player</th><th scope="col">Program</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col" class="num">Pay</th></tr></thead>
@@ -109,6 +110,7 @@
   {% if why_year %}
   <section aria-labelledby="why-h" id="why">
     <h2 id="why-h">Why players left, {{ why_year }} portal</h2>
+    <p class="vb-meta"><a href="/stats/nil/{{ session_id }}/portal">Transfer portal tracker: every player, where from and where to</a></p>
     <p class="vb-body">Each player makes one decision after the season, and it can have several reasons: money, playing time, a scheme that does not suit her, being far from home, or wanting a stronger program. The reason that weighed most is named here. The general manager can only answer the money. {{ why_total }} players entered the portal.</p>
     <div class="table-scroll">
     <table class="vb-table">
@@ -181,12 +183,27 @@
   </section>
   {% endif %}
 
+  {% if coach_news %}
+  <section aria-labelledby="cn-h" id="coach-money">
+    <h2 id="cn-h">Coaching carousel and contracts, {{ coach_news_year }} offseason</h2>
+    <p class="vb-body">Small programs are proving grounds, mid tier programs and coordinator jobs at power programs are launchpads, and the biggest programs are destinations. A bigger program with an open head coaching job goes after the sitting head coaches below it who win above their program's means, and the coordinators of the biggest programs. Her program can try to keep her by matching the offer.{% if coach_news_counts %} This offseason: {{ coach_news_counts.get('poached', 0) }} head {{ 'coach' if coach_news_counts.get('poached', 0) == 1 else 'coaches' }} hired away, {{ coach_news_counts.get('coord_hired', 0) }} {{ 'coordinator' if coach_news_counts.get('coord_hired', 0) == 1 else 'coordinators' }} hired straight to head jobs, {{ coach_news_counts.get('lateral', 0) }} {{ 'step' if coach_news_counts.get('lateral', 0) == 1 else 'steps' }} down to a coordinator job.{% endif %}</p>
+    <p class="vb-body">Head coaches earn extensions after a season. When a program in the upper half of the league cannot meet its head coach's asking salary from its coaching pool, a booster can pay the gap, once a season. When a seat opens, the staff already there get the first look.{% if coach_news_counts %} This offseason: {{ coach_news_counts.get('extension', 0) }} {{ 'extension' if coach_news_counts.get('extension', 0) == 1 else 'extensions' }}, {{ coach_news_counts.get('booster', 0) }} booster gap {{ 'fill' if coach_news_counts.get('booster', 0) == 1 else 'fills' }}, {{ coach_news_counts.get('promotion', 0) }} internal {{ 'promotion' if coach_news_counts.get('promotion', 0) == 1 else 'promotions' }}.{% endif %}</p>
+    <ul class="vb-stack" style="gap:6px;padding-left:20px;margin:0">
+      {% for e in coach_news %}
+      {% set tier_words = {1: 'proving ground', 2: 'launchpad', 3: 'destination'} %}
+      {% set track_words = {'stair_step': 'stair step climb', 'hybrid': 'hybrid climb', 'coordinator': 'coordinator to head coach', 'in_place': 'promoted in place', 'lateral': 'lateral step down'} %}
+      <li class="vb-body">{% if e.kind == 'poached' %}{{ e.coach }} left {{ e.from_team }} for {{ e.team }} as head coach, {{ (e.salary + (e.booster or 0))|bucks }} a year ({{ track_words.get(e.track, '') }}, {{ tier_words.get(e.from_tier, '') }} to {{ tier_words.get(e.to_tier, '') }}).{% elif e.kind == 'coord_hired' %}{{ e.coach }}, {{ {'oc': 'offensive coordinator', 'dc': 'defensive coordinator'}.get(e.from_role, e.from_role) }} at {{ e.from_team }}, became head coach at {{ e.team }}, {{ (e.salary + (e.booster or 0))|bucks }} a year ({{ track_words.get(e.track, '') }}).{% elif e.kind == 'lateral' %}{{ e.coach }} left the head coaching job at {{ e.from_team }} to be {{ {'oc': 'offensive coordinator', 'dc': 'defensive coordinator'}.get(e.role, e.role) }} at {{ e.team }}, {{ e.salary|bucks }} a year ({{ track_words.get(e.track, '') }}).{% elif e.kind == 'upgrade' %}{{ e.team }} let head coach {{ e.coach }} go to make room for a bigger hire.{% elif e.kind == 'stayed' %}{{ e.team }} head coach {{ e.coach }} turned down {{ e.pursuer }}{% if e.offer %} and its offer of {{ e.offer|bucks }} a year{% endif %}.{% elif e.kind == 'extension' %}{{ e.team }} head coach {{ e.coach }} earned {{ e.years }} more {{ 'year' if e.years == 1 else 'years' }} ({{ e.reasons|join(', ') }}), now {{ e.salary_after|bucks }} a year.{% elif e.kind == 'booster' %}A booster at {{ e.team }} pays {{ e.booster|bucks }} a year toward {{ e.coach }}'s deal as head coach ({% if e.why == 'keep' %}to keep her when her contract ran out{% elif e.why == 'counter' %}to keep her from {{ e.pursuer }}{% elif e.why == 'extension' %}the raise on her extension{% elif e.why == 'promotion' %}to promote her from the staff{% else %}to hire her{% endif %}); the pool pays {{ e.salary|bucks }}.{% elif e.kind == 'promotion' %}{{ e.team }} promoted {{ e.coach }} from inside the staff to {{ {'head_coach': 'head coach', 'oc': 'offensive coordinator', 'dc': 'defensive coordinator', 'stc': 'special teams coordinator'}.get(e.role, e.role) }}, {{ e.salary|bucks }} a year.{% elif e.kind == 'kept' %}{{ e.team }} kept head coach {{ e.coach }} from {{ e.pursuer }} with a raise to {{ e.salary|bucks }}.{% elif e.kind == 'priced_out' %}{{ e.team }} could not meet {{ e.coach }}'s ask of {{ e.ask|bucks }} and she went to the market.{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
   {% if events %}
   <section aria-labelledby="ev-h">
     <h2 id="ev-h">Front office moves</h2>
     <ul class="vb-stack" style="gap:6px;padding-left:20px;margin:0">
       {% for y, e in events %}
-      <li class="vb-body">{{ y }}: {% if e.kind == 'fired' %}{{ e.team }} fired general manager {{ e.gm }} ({{ e.why }}).{% elif e.kind == 'moved' %}{{ e.gm }} moved up from {{ e.old }} to be general manager at {{ e.team }}.{% elif e.kind == 'hired' %}{{ e.team }} hired general manager {{ e.gm }}{% if e.how and 'away' in e.how %} ({{ e.how }}){% endif %}.{% elif e.kind == 'retired' %}{{ e.team }} general manager {{ e.gm }} retired.{% elif e.kind == 'sc' %}{{ e.team }} replaced strength coach {{ e.out }} with {{ e.into }} ({{ e.why }}).{% elif e.kind == 'sc_coach' %}{{ e.sc }}, strength and conditioning coach at {{ e.old }}, became {{ e.role_label }} at {{ e.team }}.{% elif e.kind == 'sc_moved' %}{{ e.sc }} moved up from {{ e.old }} to be strength and conditioning coach at {{ e.team }}.{% elif e.kind == 'sc_out' %}{{ e.team }} strength and conditioning coach {{ e.sc }} left ({{ e.why }}).{% elif e.kind == 'sc_hired' %}{{ e.team }} hired strength and conditioning coach {{ e.sc }}{% if e.how and 'away' in e.how %} ({{ e.how }}){% elif e.why %} ({{ e.why }}){% endif %}{% if e.salary %}, ${{ '{:,}'.format(e.salary) }} a year for {{ e.years }} {{ 'year' if e.years == 1 else 'years' }}{% endif %}.{% elif e.kind == 'sc_fired' %}{{ e.team }} fired strength and conditioning coach {{ e.sc }} ({{ e.why }}){% if e.buyout %}, owing a buyout of ${{ '{:,}'.format(e.buyout) }}{% endif %}.{% elif e.kind == 'sc_renewed' %}{{ e.team }} kept strength and conditioning coach {{ e.sc }}, ${{ '{:,}'.format(e.salary) }} a year for {{ e.years }} more {{ 'year' if e.years == 1 else 'years' }}.{% endif %}</li>
+      <li class="vb-body">{{ y }}: {% if e.kind == 'fired' %}{{ e.team }} fired general manager {{ e.gm }} ({{ e.why }}).{% elif e.kind == 'moved' %}{{ e.gm }} moved up from {{ e.old }} to be general manager at {{ e.team }}.{% elif e.kind == 'hired' %}{{ e.team }} hired general manager {{ e.gm }}{% if e.how and 'away' in e.how %} ({{ e.how }}){% endif %}.{% elif e.kind == 'retired' %}{{ e.team }} general manager {{ e.gm }} retired.{% elif e.kind == 'sc' %}{{ e.team }} replaced strength coach {{ e.out }} with {{ e.into }} ({{ e.why }}).{% elif e.kind == 'sc_coach' %}{{ e.sc }}, strength and conditioning coach at {{ e.old }}, became {{ e.role_label }} at {{ e.team }}.{% elif e.kind == 'sc_moved' %}{{ e.sc }} moved up from {{ e.old }} to be strength and conditioning coach at {{ e.team }}.{% elif e.kind == 'sc_out' %}{{ e.team }} strength and conditioning coach {{ e.sc }} left ({{ e.why }}).{% elif e.kind == 'sc_hired' %}{{ e.team }} hired strength and conditioning coach {{ e.sc }}{% if e.how and 'away' in e.how %} ({{ e.how }}){% elif e.why %} ({{ e.why }}){% endif %}{% if e.salary %}, {{ e.salary|bucks }} a year for {{ e.years }} {{ 'year' if e.years == 1 else 'years' }}{% endif %}.{% elif e.kind == 'sc_fired' %}{{ e.team }} fired strength and conditioning coach {{ e.sc }} ({{ e.why }}){% if e.buyout %}, owing a buyout of {{ e.buyout|bucks }}{% endif %}.{% elif e.kind == 'sc_renewed' %}{{ e.team }} kept strength and conditioning coach {{ e.sc }}, {{ e.salary|bucks }} a year for {{ e.years }} more {{ 'year' if e.years == 1 else 'years' }}.{% endif %}</li>
       {% endfor %}
     </ul>
   </section>

@@ -13,9 +13,12 @@ def desired_positions(prestige):
 
 
 def salary_cap(prestige):
-    # Incremental per-position payroll allowance. Existing senior payroll
-    # is unchanged; this is not a claim that the legacy salary pool clears.
-    return int(85000 + 1800 * max(0, min(100, prestige)))
+    # The most a position coach (or the S&C coach) is paid at a program of
+    # this prestige: the position seat's share of the coaching pool such a
+    # program starts with (engine/coach_money.py), in a middle market, with
+    # the same stretch every seat has.
+    from .coach_money import pool_target, ROLE_SHARE, ROLE_STRETCH
+    return int(pool_target(max(0, min(100, prestige))) * ROLE_SHARE["position"] * ROLE_STRETCH)
 
 
 def position_salary(card, prestige, rng, role=None):

@@ -3266,7 +3266,103 @@ def college_coach(request: Request, session_id: str, team_name: str, coach_role:
         offense_school=offense_school, defense_school=defense_school,
         postseason_apps=postseason_apps, postseason_wins=postseason_wins,
         face_src=_coach_face_url_for(card.coach_id, card.gender, team_name, card.age),
+        money_moves=_coach_money_moves(card),
+        money_now=_coach_money_now(card, sess),
+        profile=_coach_profile(card, sess, season, team_name, coach_role),
     ))
+
+
+def _coach_profile(card, sess, season, team_name, coach_role):
+    """The career profile: the bio strip's facts, one row per season
+    grouped by school, expected against actual wins, and the moves."""
+    from engine import coach_ladder as cl
+    from engine import coach_money as cmy
+    dyn = sess.get("dynasty")
+    year = getattr(dyn, "current_year", None) if dyn is not None else None
+    rec = (getattr(season, "standings", {}) or {}).get(team_name)
+    live = None
+    done = any(r.get("year") == (year or 0) - 1 and r.get("team") == team_name
+               and r.get("wins") == getattr(rec, "wins", None) and r.get("losses") == getattr(rec, "losses", None)
+               for r in cl.seasons_of(card))   # the offseason: that season is already on her card
+    if year is not None and rec is not None and not done:
+        poll = season.get_latest_poll() if hasattr(season, "get_latest_poll") else None
+        rank = next((r.rank for r in (poll.rankings if poll else []) if r.team_name == team_name), None)
+        live = {"year": year, "team": team_name, "role": coach_role, "wins": rec.wins,
+                "losses": rec.losses, "conf_wins": getattr(rec, "conf_wins", None),
+                "conf_losses": getattr(rec, "conf_losses", None), "rank": rank,
+                "conference": getattr(rec, "conference", "")}
+    coy = {}
+    for y, aw in (getattr(dyn, "awards_history", {}) or {}).items() if dyn is not None else []:
+        team = (getattr(aw, "honors", None) or {}).get("coach_of_year_team")
+        if team:
+            coy[int(y)] = team
+    prof = cl.career_profile(card, live=live, coy_teams=coy)
+    prof["tenure"] = cl.tenure_words(card, team_name, coach_role, year)
+    # Head coaching record only. The card's career totals count every
+    # season on a staff; they stand for a head coach who never coached
+    # under anyone in the seasons recorded here.
+    hw, hl = sum(s["wins"] for s in prof["split"]), sum(s["losses"] for s in prof["split"])
+    if coach_role == "head_coach" and all(r["hc"] for r in prof["rows"]) and not any(
+            e["role"] != "head_coach" for e in prof["earlier"]):
+        tot = _live_career(card, sess, team_name)
+        hw, hl = max(hw, tot["wins"]), max(hl, tot["losses"])
+    prof["hc_wins"], prof["hc_losses"] = hw, hl
+    prof["hc_pct"] = hw / (hw + hl) if hw + hl else None
+    prof["salary"] = int(getattr(card, "contract_salary", 0) or 0)
+    prof["booster"] = cmy.booster_of(card)
+    prof["years_left"] = int(getattr(card, "contract_years_remaining", 0) or 0)
+    prof["buyout"] = int(getattr(card, "contract_buyout", 0) or 0)
+    tree = [t for t in (getattr(card, "coaching_tree", None) or []) if t.get("coach_id") != card.coach_id]
+    prof["mentor"] = tree[-1] if tree else None
+    prof["tree_size"] = len(tree)
+    return prof
+
+
+_MONEY_KIND = {"extension": "Extension", "promotion": "Promoted from the staff", "hired": "Hired",
+               "free_agent": "Hired", "fired": "Hired", "contract_expired": "Hired",
+               "seeking_hc": "Hired away", "seeking_coordinator": "Hired away", "pursued": "Hired away",
+               "generated_fill": "Hired", "alumni_entry": "Hired", "sc_move": "Hired from S&C",
+               "renewed": "New contract", "kept": "Kept against a bigger offer",
+               "priced_out": "Priced out", "poached": "Hired away", "coord_hired": "Hired as head coach",
+               "lateral": "Stepped down to coordinator"}
+
+
+def _coach_money_moves(card):
+    """Her contract record: new deals, extensions with their reasons,
+    promotions from inside the staff, and booster money."""
+    from engine import coach_money as cmy
+    from engine.coach_roles import POSITION_LABELS
+    names = {"head_coach": "head coach", "oc": "offensive coordinator", "dc": "defensive coordinator",
+             "stc": "special teams coordinator"}
+    rows = []
+    for r in cmy.career_moves(card):
+        kind = r.get("kind", "")
+        role = names.get(r.get("role"), POSITION_LABELS.get(r.get("role"), str(r.get("role") or "")).lower() + " coach")
+        if kind == "extension":
+            what = (f"{r.get('years', 0)} more {'year' if r.get('years') == 1 else 'years'} for the "
+                    + ", ".join(r.get("reasons") or []) + f" in {r.get('season')}")
+        elif kind == "promotion":
+            frm = r.get("from_role")
+            what = f"to {role}, from {names.get(frm, POSITION_LABELS.get(frm, str(frm)).lower() + ' coach')}"
+        elif kind == "priced_out":
+            what = f"asked {r.get('ask', 0):,} bucks, {r.get('team')} could pay {r.get('cap', 0):,}"
+        else:
+            what = role
+        rows.append({"year": r.get("year"), "label": _MONEY_KIND.get(kind, kind.replace("_", " ").capitalize()),
+                     "team": r.get("team"), "what": what, "salary": r.get("salary_after") if kind == "extension" else r.get("salary"),
+                     "booster": r.get("booster", 0), "years": r.get("years") if kind != "extension" else None,
+                     "kind": kind})
+    return rows
+
+
+def _coach_money_now(card, sess):
+    from engine import coach_money as cmy
+    dyn = sess.get("dynasty")
+    year = getattr(dyn, "current_year", 0) if dyn is not None else 0
+    row = cmy.coach_row(card, year)
+    row["salary"] = int(getattr(card, "contract_salary", 0) or 0)
+    row["years"] = int(getattr(card, "contract_years_remaining", 0) or 0)
+    return row
 
 
 def _defensive_call_log(fr, side):
@@ -9471,6 +9567,8 @@ def nil_league(request: Request, session_id: str, year: str = ""):
     off_year = max((int(k) for k in st["open"] if st["open"][k].get("plans")), default=None)
     live_moves = _live_money_moves(sess)
     why_year, why_counts, why_rows = _portal_why(sess, st)
+    from engine import coach_money as _cmy
+    _coach_news = _cmy.news(dyn)
     if live_moves is not None and off_year and (move_year is None or move_year < off_year):
         st_moves, move_year = live_moves, off_year
     else:
@@ -9493,7 +9591,16 @@ def nil_league(request: Request, session_id: str, year: str = ""):
         franchise_new=ne.franchise_rows(dyn, off_year) if off_year else [],
         franchise_all=ne.franchise_rows(dyn), franchise_cut=round(100 * ne.FRANCHISE_CUTOFF),
         franchise_ok=len((st["open"].get(str(off_year), {}) if off_year else {}).get("franchise_ok") or []),
+        coach_news_year=_coach_news[0], coach_news=_coach_news[1][:80],
+        coach_news_counts=_news_counts(_coach_news[1]),
     ))
+
+
+def _news_counts(rows):
+    out = {}
+    for r in rows:
+        out[r["kind"]] = out.get(r["kind"], 0) + 1
+    return out
 
 
 @router.get("/nil/{session_id}/team/{team_name}", response_class=HTMLResponse)
@@ -9530,6 +9637,204 @@ def nil_team(request: Request, session_id: str, team_name: str, year: str = ""):
         franchise=[r for r in ne.franchise_rows(dyn) if r["team"] == team_name],
         seat=_sc_seat_ctx(sess, dyn, team_name),
     ))
+
+
+_KIND = {"base": "Set by the GM", "kept": "Raise to stay", "transfer": "Transfer deal",
+         "draft": "Portal draft slot", "recruit": "Recruit deal"}
+_YR = {"Freshman": "Fr.", "Sophomore": "So.", "Junior": "Jr.", "Senior": "Sr.", "Graduate": "Gr."}
+
+
+def _staff_pay(dyn, team, year):
+    """Coach salaries for a program: head coach, coordinators, position coaches
+    and the S&C coach, with booster money on a head coach's deal and the
+    extension her last season earned. The general manager has no salary in
+    the game."""
+    from engine import nil_economy as ne, front_office as fo, coach_money as cmy
+    rows = []
+    staff = (getattr(dyn, "_coaching_staffs", {}) or {}).get(team) or {}
+    names = {"head_coach": "Head coach", "oc": "Offensive coordinator",
+             "dc": "Defensive coordinator", "stc": "Special teams coordinator"}
+    try:
+        from engine.coach_roles import POSITION_LABELS as _PL
+    except Exception:
+        _PL = {}
+    for role, card in staff.items():
+        money = cmy.coach_row(card, year)
+        salary = int(getattr(card, "contract_salary", 0) or 0)
+        rows.append({"name": card.full_name, "role": names.get(role, _PL.get(role, role.replace("_", " ").capitalize())),
+                     "role_key": role, "salary": salary, "total": salary + money["booster"],
+                     "years": int(getattr(card, "contract_years_remaining", 0) or 0), **money})
+    sc = ne.sc_for(dyn, team)
+    if sc:
+        fo.ensure_sc_pay(sc, team, (dyn.team_prestige or {}).get(team, 50), year)
+        sal = int(sc.get("salary", 0) or 0)
+        rows.append({"name": fo.sc_view(sc, year).get("name", ""), "role": "Strength and conditioning",
+                     "role_key": None, "salary": sal, "total": sal, "booster": 0, "ext_years": 0,
+                     "ext_why": "", "years": int(sc.get("contract", 0) or 0)})
+    rows.sort(key=lambda r: -r["total"])
+    return rows
+
+
+@router.get("/nil/{session_id}/payroll/{team_name}", response_class=HTMLResponse)
+def nil_payroll(request: Request, session_id: str, team_name: str, year: str = "", staff: str = ""):
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    if ne.gm_for(dyn, team_name) is None:
+        raise HTTPException(404, f"No front office for '{team_name}'")
+    y, ys = _nil_year(dyn, year)
+    b = ne.book(dyn, y).get(team_name, {}) if y else {}
+    rows = []
+    for r in (ne.team_pay_rows(dyn, team_name, y) if y else []):
+        rows.append(dict(r, cls=_YR.get(r.get("year"), r.get("year", "")),
+                         deal=_KIND.get(r.get("kind"), r.get("kind", "")),
+                         total=int(r.get("amount", 0)) + int(r.get("booster", 0) or 0)))
+    budget, spent = int(b.get("budget", 0)), int(b.get("spent", 0))
+    groups = {}
+    for r in rows:
+        g = groups.setdefault(r["pos"], {"pos": r["pos"], "n": 0, "pay": 0})
+        g["n"] += 1
+        g["pay"] += r["amount"]
+    groups = sorted(groups.values(), key=lambda g: -g["pay"])
+    for g in groups:
+        g["share"] = round(100.0 * g["pay"] / spent, 1) if spent else 0.0
+        g["avg"] = int(g["pay"] / g["n"]) if g["n"] else 0
+    for r in rows:
+        r["pct"] = round(100.0 * r["amount"] / budget, 1) if budget else 0.0
+    # Where the program ranks in the league by what it spends.
+    league = sorted(((t, bk.get("spent", 0)) for t, bk in (ne.book(dyn, y) if y else {}).items()),
+                    key=lambda kv: -kv[1])
+    rank = next((i + 1 for i, (t, _) in enumerate(league) if t == team_name), None)
+    show_staff = staff == "1"
+    coaches = _staff_pay(dyn, team_name, dyn.current_year) if show_staff else []
+    from engine import coach_money as cmy
+    pool = cmy.pool_view(dyn, team_name, dyn.current_year)
+    return templates.TemplateResponse("nil/payroll.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        team_name=team_name, year=y, years=ys, rows=rows, groups=groups,
+        budget=budget, spent=spent, room=budget - spent,
+        booster=sum(r.get("booster", 0) or 0 for r in rows),
+        gm_name=b.get("gm_name", ""), market=ne.MARKET_LABEL.get(b.get("market"), ""),
+        show_staff=show_staff, coaches=coaches, staff_total=sum(c["salary"] for c in coaches),
+        staff_booster=sum(c["booster"] for c in coaches), pool=pool, pool_year=dyn.current_year,
+        has_season=sess.get("season") is not None,
+        rank=rank, programs=len(league),
+    ))
+
+
+def _team_chip(team, season=None):
+    if not team:
+        return None
+    t = (season.teams.get(team) if season is not None and hasattr(season, "teams") else None)
+    abbr = (getattr(t, "abbreviation", "") or "") if t is not None else ""
+    if not abbr:
+        abbr = "".join(w[0] for w in team.split() if w[:1].isalpha())[:4].upper() or team[:3].upper()
+    cols = _team_colors(team) or ["#3a3f48"]
+    return {"name": team, "abbr": abbr, "c1": cols[0], "c2": cols[1] if len(cols) > 1 else "#e9ebef"}
+
+
+def _portal_stars(rows):
+    """Transfer stars from where she ranks in this portal by overall, the way
+    recruiting sites rate transfers: five stars for the top 2 percent, four
+    for the next 10, three for the next 40, two for the rest."""
+    order = sorted(range(len(rows)), key=lambda i: -rows[i]["ovr"])
+    n = max(1, len(rows))
+    for rank, i in enumerate(order):
+        share = rank / n
+        rows[i]["stars"] = 5 if share < 0.02 else 4 if share < 0.12 else 3 if share < 0.52 else 2
+
+
+@router.get("/nil/{session_id}/portal", response_class=HTMLResponse)
+def nil_portal(request: Request, session_id: str, year: str = "", view: str = "latest",
+               school: str = "", status: str = "", position: str = ""):
+    """The transfer portal tracker: every player who entered, where from and
+    where to, with filters and Latest, Top and Position views."""
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    season = sess.get("season")
+    st = ne.state(dyn)
+    log = st.get("portal_log") or {}
+    years = sorted((int(k) for k in log), reverse=True)
+    portal = (sess.get("offseason") or {}).get("portal")
+    open_rows = []
+    if portal is not None and not getattr(portal, "resolved", False):
+        open_rows = [{"player": e.player_name, "pid": getattr(e.player_card, "player_id", ""),
+                      "pos": e.position, "ovr": e.overall, "year": getattr(e.player_card, "year", ""),
+                      "from": e.origin_team, "to": None, "why": e.reason_text, "open": True}
+                     for e in portal.entries]
+        if portal.year not in years:
+            years.insert(0, portal.year)
+    try:
+        y = int(year) if year else (years[0] if years else None)
+    except ValueError:
+        y = years[0] if years else None
+    if open_rows and portal is not None and y == portal.year:
+        rows = [dict(r) for r in open_rows]
+    else:
+        rows = [dict(r) for r in (log.get(str(y)) or [])] if y else []
+    _portal_stars(rows)
+    for r in rows:
+        r["cls"] = _YR.get(r.get("year"), r.get("year", ""))
+        r["status"] = ("In portal" if r.get("open") else "Drafted" if r.get("draft")
+                       else "Committed" if r.get("to") else "Returned")
+        r["src"] = r["from"]
+        r["dst"] = r.get("to")
+        r["from_chip"] = _team_chip(r["from"], season)
+        r["to_chip"] = _team_chip(r.get("to"), season)
+        try:
+            r["face"] = _face_url_for(r.get("pid"), r.get("to") or r["from"]) if r.get("pid") else None
+        except Exception:
+            r["face"] = None
+    schools = sorted({r["from"] for r in rows} | {r["to"] for r in rows if r.get("to")})
+    positions = sorted({r["pos"] for r in rows})
+    if school:
+        rows = [r for r in rows if r["from"] == school or r.get("to") == school]
+    if status:
+        rows = [r for r in rows if r["status"] == status]
+    if position:
+        rows = [r for r in rows if r["pos"] == position]
+    view = view if view in ("latest", "top", "position") else "latest"
+    groups = []
+    if view == "top":
+        groups = [{"label": "Top transfers", "rows": sorted(rows, key=lambda r: -r["ovr"])[:100]}]
+    elif view == "position":
+        for pos in sorted({r["pos"] for r in rows}):
+            groups.append({"label": pos, "rows": sorted((r for r in rows if r["pos"] == pos), key=lambda r: -r["ovr"])})
+    else:
+        # Latest: grouped by how the move happened, in the order the
+        # offseason runs (offers first, then the portal draft, then returns).
+        for label, test in (("Still in the portal", lambda r: r["status"] == "In portal"),
+                            ("Committed", lambda r: r["status"] == "Committed"),
+                            ("Portal draft", lambda r: r["status"] == "Drafted"),
+                            ("Returned to their school", lambda r: r["status"] == "Returned")):
+            g = [r for r in rows if test(r)]
+            if g:
+                if label == "Portal draft":
+                    g.sort(key=lambda r: r.get("draft") or 0)
+                else:
+                    g.sort(key=lambda r: -r["ovr"])
+                groups.append({"label": label, "rows": g})
+    counts = {k: 0 for k in ("In portal", "Committed", "Drafted", "Returned")}
+    for r in rows:
+        counts[r["status"]] += 1
+    return templates.TemplateResponse("nil/portal.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        year=y, years=years, view=view, groups=groups, total=len(rows), counts=counts,
+        schools=schools, positions=positions, school=school, status=status, position=position))
+
+
+@router.get("/nil/{session_id}/top-paid", response_class=HTMLResponse)
+def nil_top_paid(request: Request, session_id: str, year: str = "", n: int = 25):
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    n = max(10, min(100, int(n)))
+    rows = []
+    for r in (ne.biggest_deals(dyn, y, n=n) if y else []):
+        rows.append(dict(r, cls=_YR.get(r.get("year"), r.get("year", "")),
+                         deal=_KIND.get(r.get("kind"), r.get("kind", ""))))
+    return templates.TemplateResponse("nil/top_paid.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        year=y, years=ys, rows=rows, n=n))
 
 
 @router.get("/nil/{session_id}/team/{team_name}/sc-hire", response_class=HTMLResponse)

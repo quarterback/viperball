@@ -9,6 +9,23 @@
 .sk td .vb-meter > b { width: 30px; }
 .aw-nat { color: var(--accent); font-weight: 700; }
 .aw-season { color: var(--green); font-weight: 700; }
+.pl-bio { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 24px; margin: 4px 0 0; }
+.pl-bio div { min-width: 0; }
+.pl-bio dt { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-dim); }
+.pl-bio dd { margin: 2px 0 0; font-size: 17px; font-weight: 600; color: var(--fg-bright); overflow-wrap: anywhere; }
+.pl-bio .pl-sub { display: block; font-size: 13px; font-weight: 400; color: var(--fg-mid); }
+.ch-head { display: flex; gap: 28px; align-items: center; min-width: 0; margin: 8px 0 24px; }
+.ch-head .player-card-frame { flex-shrink: 0; }
+.ch-head h1 { margin: 0; overflow-wrap: anywhere; }
+.ch-kicker { font-size: 16px; font-weight: 600; color: var(--fg-mid); margin: 0; }
+.ch-wide { grid-column: 1 / -1; }
+.ch-career td, .ch-career th { white-space: nowrap; }
+.ch-career td.ch-notes { white-space: normal; min-width: 220px; }
+.ch-career tr.ch-sub td { font-weight: 700; border-top: 1px solid var(--line, #ddd); background: var(--chip); }
+.ch-over { color: var(--green); font-weight: 700; }
+.ch-under { color: var(--red, #b33); }
+.ch-moves li { margin: 0 0 6px; }
+@media (max-width: 640px) { .ch-head { flex-direction: column; align-items: flex-start; } }
 </style>
 {% endblock %}
 
@@ -19,38 +36,98 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header sk-person">
+{% set P = profile %}
+{% set role_word = {'head_coach': 'Head coach', 'oc': 'Offensive coordinator', 'dc': 'Defensive coordinator', 'stc': 'Special teams coordinator'}.get(role, role_label) %}
+<div class="ch-head">
   {% if face_src %}
   <div class="player-card-frame">
-    <img src="{{ face_src }}" alt="{{ coach.full_name }}" class="player-card-face">
+    <img src="{{ face_src }}" alt="Portrait of {{ coach.full_name }}" class="player-card-face">
     <span class="player-card-number">{{ role_label }}</span>
   </div>
   {% endif %}
-  <div>
-  <h1>{{ coach.full_name }}</h1>
-  <div class="subtitle">
-    <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a>
-    <span class="vb-chip">{{ role_label }}</span>
-    {% if coach.classification_label %}<span>{{ coach.classification_label }}</span>{% endif %}
-    {% if coach.sub_archetype_label %}<span>{{ coach.sub_archetype_label }}</span>{% endif %}
-    <span>Age {{ coach.age }}</span>
-    <span>{{ season_record }}</span>
-  </div>
+  <div class="vb-stack" style="gap:10px;min-width:0">
+    <p class="ch-kicker">{{ role_word }} · <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a></p>
+    <h1>{{ coach.full_name }}</h1>
+    <dl class="pl-bio">
+      <div><dt>Age</dt><dd>{{ coach.age }}</dd></div>
+      <div><dt>School and role</dt><dd>{{ team_name }} <span class="pl-sub">{{ role_word }}, {{ P.tenure }}</span></dd></div>
+      <div><dt>Contract</dt><dd>{% if P.salary %}{{ P.salary|bucks }} a year{% else %}Not set{% endif %}
+        <span class="pl-sub">{{ P.years_left }} {{ 'year' if P.years_left == 1 else 'years' }} left{% if P.buyout %}, buyout {{ P.buyout|bucks }}{% endif %}</span>
+        {% if P.booster %}<span class="pl-sub">plus {{ P.booster|bucks }} a year from a booster</span>{% endif %}</dd></div>
+      {% if P.mentor %}<div><dt>Coaching tree</dt><dd>{{ P.mentor.get('coach_name', P.mentor.get('name', '')) }} <span class="pl-sub">at {{ P.mentor.get('team_name', P.mentor.get('team', '')) }}{% if P.tree_size > 1 %}, {{ P.tree_size }} head coaches in all{% endif %}</span></dd></div>{% endif %}
+      <div><dt>Head coach record</dt><dd>{% if P.hc_pct is not none %}{{ P.hc_wins }} and {{ P.hc_losses }} <span class="pl-sub">{{ '%.3f'|format(P.hc_pct) }} winning percentage</span>{% else %}None yet{% endif %}</dd></div>
+      {% if P.split %}<div class="ch-wide"><dt>By school</dt><dd>{% for s in P.split %}{{ s.team }} {{ s.wins }} and {{ s.losses }}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+      <div class="ch-wide"><dt>Honors</dt><dd>
+        {% set t = P.titles if P.titles else [] %}
+        {% if t %}{{ t|length }} national {{ 'title' if t|length == 1 else 'titles' }} ({{ t|join(', ') }}){% else %}No national titles{% endif %},
+        {{ [P.conf_titles, coach.conference_titles]|max }} conference {{ 'title' if [P.conf_titles, coach.conference_titles]|max == 1 else 'titles' }},
+        {{ [P.playoffs, coach.playoff_appearances]|max }} playoff {{ 'appearance' if [P.playoffs, coach.playoff_appearances]|max == 1 else 'appearances' }},
+        {{ [P.bowls, postseason_apps - coach.playoff_appearances]|max }} bowl {{ 'appearance' if [P.bowls, postseason_apps - coach.playoff_appearances]|max == 1 else 'appearances' }}{% if P.coy %}, coach of the year ({{ P.coy|join(', ') }}){% endif %}
+      </dd></div>
+    </dl>
   </div>
 </div>
 
+<section aria-labelledby="car-h">
+<h2 id="car-h">Career by season</h2>
+{% if P.rows or P.earlier %}
+<p class="vb-body">One row for each season she has coached, grouped by school. Official records count head coaching seasons only, so an assistant season shows her side of the ball's national rank instead. Expected wins are what the program's place in the league's prestige order before the season predicts, from how programs around that place did that year.</p>
+<div class="table-scroll"><table class="ch-career no-sort">
+  <thead><tr><th scope="col">Season</th><th scope="col">School</th><th scope="col">Conference</th><th scope="col">Role</th>
+    <th scope="col" class="num">Record</th><th scope="col" class="num">Conf.</th><th scope="col" class="num">Expected W</th><th scope="col" class="num">Actual W</th>
+    <th scope="col">Postseason</th><th scope="col" class="num">Final rank</th><th scope="col">Unit rank</th><th scope="col">Notes</th></tr></thead>
+  <tbody>
+  {% for e in P.earlier %}
+  <tr><td>{{ e.first }}{% if e.last != e.first %} to {{ e.last }}{% endif %}</td><td>{{ e.team }}</td><td></td><td>{{ e.role_short }}</td>
+    <td class="num">{% if e.role == 'head_coach' %}{{ e.wins }} and {{ e.losses }}{% else %}&mdash;{% endif %}</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td></td><td></td><td></td>
+    <td class="ch-notes">Earlier record, by stint</td></tr>
+  {% endfor %}
+  {% for s in P.stints %}
+    {% for r in s.rows %}
+    <tr>
+      <td>{{ r.year }}</td><td>{{ r.team }}</td><td>{{ r.conference or '' }}</td><td>{{ r.role_short }}</td>
+      {% if r.hc %}
+      <td class="num">{{ r.wins }} and {{ r.losses }}</td>
+      <td class="num">{% if r.conf_wins is not none %}{{ r.conf_wins }} and {{ r.conf_losses }}{% else %}&mdash;{% endif %}</td>
+      <td class="num">{% if r.expected_wins is not none %}{{ '%.1f'|format(r.expected_wins) }}{% else %}&mdash;{% endif %}</td>
+      <td class="num {% if r.expected_wins is not none and r.wins >= r.expected_wins + 1.5 %}ch-over{% elif r.expected_wins is not none and r.wins <= r.expected_wins - 1.5 %}ch-under{% endif %}">{{ r.wins }}</td>
+      {% else %}
+      <td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">&mdash;</td>
+      {% endif %}
+      <td>{{ r.postseason or '' }}</td>
+      <td class="num">{{ r.rank or '' }}</td>
+      <td>{% if not r.hc %}{{ r.unit_words or '&mdash;'|safe }}{% endif %}</td>
+      <td class="ch-notes">{{ r.notes|join('. ') }}</td>
+    </tr>
+    {% endfor %}
+    <tr class="ch-sub">
+      <td colspan="4">{{ s.team }}, {{ s.years }} {{ 'season' if s.years == 1 else 'seasons' }}</td>
+      <td class="num">{% if s.hc_seasons %}{{ s.wins }} and {{ s.losses }}{% else %}&mdash;{% endif %}</td>
+      <td></td><td></td>
+      <td class="num">{% if s.pct is not none %}{{ '%.3f'|format(s.pct) }}{% endif %}</td>
+      <td colspan="4"></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p class="vb-body">Her season by season record starts with the first offseason this save plays.</p>
+{% endif %}
+</section>
+
+{% set feed = P.earlier + P.stints %}
+{% if feed %}
+<section aria-labelledby="mov-h">
+<h2 id="mov-h">Career moves</h2>
+<ul class="ch-moves vb-body" style="padding-left:20px">
+  {% for s in feed %}
+  <li>{{ s.first }}{% if s.last != s.first %} to {{ s.last }}{% endif %}: {{ s.team }}, {{ s.roles|join(' then ') }}{% if s.role == 'head_coach' or s.hc_seasons %}, {{ s.wins }} and {{ s.losses }}{% endif %}{% if s.ended %}. {{ s.ended }}{% elif loop.last %}, now{% endif %}.</li>
+  {% endfor %}
+</ul>
+</section>
+{% endif %}
+
 <div class="sk">
-<h2 class="sk-first">Career record</h2>
-<dl class="sk-figs">
-  <div><dt>Wins</dt><dd>{{ record.wins }}</dd></div>
-  <div><dt>Losses</dt><dd>{{ record.losses }}</dd></div>
-  <div><dt>Win pct</dt><dd class="{% if record.pct >= 0.600 %}stat-elite{% elif record.pct >= 0.500 %}stat-good{% endif %}">{{ '%.3f'|format(record.pct) }}</dd></div>
-  <div><dt>Championships</dt><dd class="{% if coach.championships > 0 %}stat-elite{% endif %}">{{ coach.championships }}</dd></div>
-  <div><dt>Seasons</dt><dd>{{ coach.seasons_coached }}</dd></div>
-  <div><dt>Conference titles</dt><dd class="{% if coach.conference_titles > 0 %}stat-good{% endif %}">{{ coach.conference_titles }}</dd></div>
-  <div><dt>Postseason trips</dt><dd>{{ postseason_apps }}</dd></div>
-  <div><dt>Postseason wins</dt><dd class="{% if postseason_wins > 0 %}stat-good{% endif %}">{{ postseason_wins }}</dd></div>
-</dl>
 <div class="sk-cols">
 
 {# ── Left column: Info + Attributes ── #}
@@ -212,7 +289,7 @@
   <tr><th scope="row">Team</th><td><a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a></td></tr>
   <tr><th scope="row">Record</th><td class="sk-strong">{{ season_record }}</td></tr>
   {% if coach.contract_salary %}
-  <tr><th scope="row">Salary</th><td>${{ '{:,}'.format(coach.contract_salary) }}</td></tr>
+  <tr><th scope="row">Salary</th><td>{{ coach.contract_salary|bucks }}</td></tr>
   {% endif %}
   {% if coach.contract_years_remaining %}
   <tr><th scope="row">Contract</th><td>{{ coach.contract_years_remaining }} year{{ 's' if coach.contract_years_remaining != 1 else '' }} remaining</td></tr>
@@ -241,22 +318,23 @@
 {% endif %}
 {% endif %}
 
-{# Career History #}
-{% if career_history %}
-<h2>Career history</h2>
+{# Contract: pay now, extensions, promotions and booster money #}
+{% if money_now %}
+<h2>Contract</h2>
+<p class="sk-note">{{ money_now.salary|bucks }} a year from the coaching pool{% if money_now.booster %}, plus {{ money_now.booster|bucks }} a year from a booster{% endif %}, {{ money_now.years }} {{ 'year' if money_now.years == 1 else 'years' }} left.{% if money_now.ext_years %} Last season earned her {{ money_now.ext_years }} more {{ 'year' if money_now.ext_years == 1 else 'years' }} ({{ money_now.ext_why }}).{% endif %}{% if money_now.appeal and role != 'head_coach' %} Appeal for head coaching jobs from her years on staff: {{ money_now.appeal }} of 10.{% endif %}</p>
+{% endif %}
+{% if money_moves %}
 <div class="table-scroll"><table>
-  <thead>
-    <tr><th>Years</th><th>Team</th><th>Role</th><th class="num">W</th><th class="num">L</th><th class="num">Champs</th></tr>
-  </thead>
+  <thead><tr><th>Year</th><th>Move</th><th>Team</th><th>Details</th><th class="num">Pay</th><th class="num">Booster</th></tr></thead>
   <tbody>
-  {% for stop in career_history %}
+  {% for m in money_moves %}
   <tr>
-    <td>{{ stop.year_start }}{% if stop.year_end %} to {{ stop.year_end }}{% else %} to now{% endif %}</td>
-    <td>{{ stop.team_name }}</td>
-    <td><span class="tag">{{ {"head_coach": "HC", "oc": "OC", "dc": "DC", "stc": "STC"}.get(stop.role, stop.role) }}</span></td>
-    <td class="num">{{ stop.wins }}</td>
-    <td class="num">{{ stop.losses }}</td>
-    <td class="num {% if stop.championships > 0 %}stat-elite{% endif %}">{{ stop.championships }}</td>
+    <td>{{ m.year }}</td>
+    <td>{{ m.label }}</td>
+    <td>{{ m.team }}</td>
+    <td>{{ m.what }}{% if m.years %}, {{ m.years }} {{ 'year' if m.years == 1 else 'years' }}{% endif %}</td>
+    <td class="num">{% if m.salary %}{{ m.salary|bucks }}{% endif %}</td>
+    <td class="num">{% if m.booster %}{{ m.booster|bucks }}{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>

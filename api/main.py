@@ -3111,7 +3111,11 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
     # from the market now, so no program plays a season without one.
     nil_economy.fill_open_sc(dynasty, dynasty.current_year)
     nil_economy.ensure(dynasty, nil_economy.rosters_from_season(season), dynasty.current_year, season)
-    session["injury_tracker"].team_injury_mult = nil_economy.injury_mults(dynasty, season.teams, dynasty.current_year)
+    # Coaching pools (engine/coach_money.py): set the first season, with the
+    # opening staffs priced from them, and this year's pool for any new program.
+    from engine import coach_money
+    coach_money.season_open(dynasty, dynasty.current_year, season)
+    session["injury_tracker"].team_injury_mult =nil_economy.injury_mults(dynasty, season.teams, dynasty.current_year)
     session["injury_tracker"].team_recovery_mult = {
         t: sc_recovery_mult(nil_economy.sc_for(dynasty, t)) for t in season.teams}
 

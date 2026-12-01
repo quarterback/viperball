@@ -82,11 +82,11 @@
   <div class="pl-id">
     {% if face_src %}<img class="pl-face" src="{{ face_src }}" alt="Portrait of {{ player.name }}" width="160" height="160">{% endif %}
     <div class="vb-stack" style="gap:10px;min-width:0">
-      <p class="pl-kicker">No. {{ player.number }}{% if record %} · <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a>, {{ record.wins }} and {{ record.losses }}{% endif %}</p>
+      <p class="pl-kicker">No. {{ player.number }} · <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a></p>
       <h1>{{ player.name }}{% set _flag = player.hometown_country|flag %}{% if not _flag %}{% set _flag = player.hometown_state|flag %}{% endif %}{% if _flag %} {{ _flag }}{% endif %}</h1>
       <dl class="pl-bio">
         <div><dt>Position</dt><dd>{{ player.position_full }}{% if arch %} <span class="pl-sub">{{ role }}</span>{% endif %}</dd></div>
-        <div><dt>Class</dt><dd>{% if player.redshirt %}RS {{ player.year }}{% else %}{{ player.year }}{% endif %}</dd></div>
+        {% set yr = {'Freshman': 'Fr.', 'Sophomore': 'So.', 'Junior': 'Jr.', 'Senior': 'Sr.', 'Graduate': 'Gr.'}.get(player.year, player.year) %}<div><dt>Class</dt><dd>{% if player.redshirt %}RS {{ yr }}{% else %}{{ yr }}{% endif %}</dd></div>
         {% if player.height %}<div><dt>Height</dt><dd>{{ player.height|replace('-', "'") }}{{ '"' }}</dd></div>{% endif %}
         {% if player.weight %}<div><dt>Weight</dt><dd>{{ player.weight }} lbs</dd></div>{% endif %}
         {% if home %}<div><dt>Hometown</dt><dd>{{ home }}{% if cares and cares.miles %} <span class="pl-sub">{{ '{:,}'.format(cares.miles) }} mi</span>{% endif %}</dd></div>{% endif %}

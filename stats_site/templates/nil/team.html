@@ -147,6 +147,7 @@
 
   <section aria-labelledby="pay-h">
     <h2 id="pay-h">Pay{% if year %}, {{ year }}{% endif %}</h2>
+    <p class="vb-meta"><a href="/stats/nil/{{ session_id }}/payroll/{{ team_name|urlencode }}{% if year %}?year={{ year }}{% endif %}">Full payroll, with coach salaries</a></p>
     {% if rows %}
     <p class="vb-meta">Tap a column to sort.</p>
     <div class="table-scroll">
