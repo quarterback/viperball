@@ -4709,11 +4709,17 @@ def _player_tape(season, team_name, player_name, session_id=None, limit=40):
             offense = play_text.side_of(p) == side
             pen = p.get("penalty") if isinstance(p.get("penalty"), dict) else {}
             mine = [play_text.plain(x) for x in (p.get("players") if offense else p.get("defenders")) or ()]
+            # The player who marks an interception is named in the mark record.
+            im = p.get("interception_mark") if isinstance(p.get("interception_mark"), dict) else {}
+            if not offense and im.get("marker"):
+                mine.append(play_text.plain(im["marker"]))
             if player_name not in mine and not (pen.get("on_team") == side and pen.get("player_name") == player_name):
                 continue
             ptype, result = p.get("play_type") or "", p.get("result") or ""
             if result in _TAPE_SCORES and (offense or result in ("int_return_td", "punt_return_td")):
                 kind = "scores"
+            elif result == "interception_mark":
+                kind = "scores" if im.get("made") else "kicks"
             elif not offense:
                 kind = "defense"
             elif ptype in ("run", "trick_play"):
