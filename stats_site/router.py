@@ -998,8 +998,7 @@ async def stats_do(request: Request):
         return RedirectResponse(f"{target}{'&' if '?' in target else '?'}err={quote(str(msg or f'Error {code}'))}", status_code=303)
     m = re.match(r"/sessions/([0-9a-f-]{36})(/|$)", path)
     if m and method != "DELETE":
-        from starlette.concurrency import run_in_threadpool
-        await run_in_threadpool(_save_session, m.group(1))
+        _save_in_background(m.group(1))
     nxt = form.get("_next")
     target = nxt.format(**{k: quote(str(v), safe='') for k, v in fill.items()}) if nxt else back
     ok = form.get("_ok")
@@ -1473,18 +1472,8 @@ async def dynasty_new_submit(request: Request):
         return RedirectResponse(f"/stats/dynasty/new?err={quote(str(data.get('detail', code)))}", status_code=303)
     # The dynasty exists once the API call returns. Writing the save can be
     # slow or fail on a small server; never let it stop the player from
-    # reaching the new dynasty. It saves in the background and again when
-    # the season starts.
-    import asyncio
-    from starlette.concurrency import run_in_threadpool
-
-    async def _save_later():
-        try:
-            await run_in_threadpool(_save_session, sid)
-        except Exception:
-            import logging
-            logging.getLogger("viperball").exception("Saving new dynasty %s failed", sid)
-    asyncio.get_event_loop().create_task(_save_later())
+    # reaching the next step.
+    _save_in_background(sid)
     return RedirectResponse(f"/stats/dynasty/{sid}/", status_code=303)
 
 
@@ -1600,7 +1589,7 @@ async def college_advance(request: Request, session_id: str):
             A.season_portal_skip(session_id)
         except HTTPException as exc:
             return RedirectResponse(f"{back}?err={quote(str(exc.detail))}", status_code=303)
-        await run_in_threadpool(_save_session, session_id)
+        _save_in_background(session_id)
     elif what in sim_jobs.LABELS:
         sim_jobs.clear(session_id)
         sim_jobs.start(session_id, what)
@@ -1625,7 +1614,7 @@ async def college_play_by_play(request: Request, session_id: str):
     sess = await run_in_threadpool(A._get_session, session_id)
     season = A._require_season(sess)
     season.keep_play_by_play = form.get("keep") == "1"
-    await run_in_threadpool(_save_session, session_id)
+    _save_in_background(session_id)
     return RedirectResponse(f"/stats/college/{session_id}/", status_code=303)
 
 
@@ -1661,6 +1650,28 @@ def _job_landing(session_id, job):
 def _live_career(card, sess, team_name):
     from api.main import _live_career as live
     return live(card, sess, team_name)
+
+
+def _save_in_background(session_id: str) -> None:
+    """Write the live save without holding up the page. A failed save is
+    logged with its full trace and never turns a finished action into an
+    error page."""
+    import asyncio
+    import logging
+    from starlette.concurrency import run_in_threadpool
+
+    async def _run():
+        try:
+            await run_in_threadpool(_save_session, session_id)
+        except Exception:
+            logging.getLogger("viperball").exception("Saving session %s failed", session_id)
+    try:
+        asyncio.get_running_loop().create_task(_run())
+    except RuntimeError:
+        try:
+            _save_session(session_id)
+        except Exception:
+            logging.getLogger("viperball").exception("Saving session %s failed", session_id)
 
 
 def _save_session(session_id: str):
