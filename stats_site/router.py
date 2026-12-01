@@ -5021,7 +5021,8 @@ def _build_alumni_list(dynasty) -> list:
 
 
 @router.get("/college/{session_id}/alumni", response_class=HTMLResponse)
-def college_alumni(request: Request, session_id: str, sort: str = "yards", conference: str = ""):
+def college_alumni(request: Request, session_id: str, sort: str = "yards", conference: str = "",
+                   dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
@@ -5038,22 +5039,26 @@ def college_alumni(request: Request, session_id: str, sort: str = "yards", confe
 
     # Sort
     sort_keys = {
-        "yards": lambda a: -a["career_yards"],
-        "tds": lambda a: -a["career_tds"],
-        "overall": lambda a: -a["peak_overall"],
-        "tackles": lambda a: -a["career_tackles"],
-        "name": lambda a: a["name"],
-        "team": lambda a: a["college_team"],
-        "year": lambda a: -a["graduation_year"],
+        "yards": "career_yards", "tds": "career_tds", "overall": "peak_overall",
+        "tackles": "career_tackles", "name": "name", "team": "college_team",
+        "year": "graduation_year", "position": "position", "conference": "conference",
+        "seasons": "college_seasons_count", "games": "career_games",
     }
-    key_fn = sort_keys.get(sort, sort_keys["yards"])
-    alumni.sort(key=key_fn)
+    if sort not in sort_keys:
+        sort = "yards"
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort in ("name", "team", "position", "conference") else "desc"
+    if q.strip():
+        t = q.strip().lower()
+        alumni = [a for a in alumni if t in a["name"].lower() or t in (a["college_team"] or "").lower()]
+    alumni = _sort_rows(alumni, sort_keys[sort], desc=(dir == "desc"))
+    page_rows, pager = _paginate(alumni, request)
 
     conferences = sorted(dynasty.conferences.keys()) if dynasty.conferences else []
 
     return templates.TemplateResponse("college/alumni.html", _ctx(
         request, section="college", session_id=session_id,
-        alumni=alumni, sort=sort, conference=conference,
+        alumni=page_rows, pager=pager, sort=sort, dir=dir, q=q.strip(), conference=conference,
         conferences=conferences,
         season_name=getattr(season, "name", "Season"),
         dynasty=dynasty,
