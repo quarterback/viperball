@@ -73,3 +73,14 @@ The owner judged that kneeling out up to four minutes was wrong: victory formati
 Smoke run, 30 games: kneels fell from about 4.5 to 1.2 a game, every kneel ended its half or game, points about 81 a game. Targeted tests: `tests/test_game_management.py` (21) and `tests/test_offensive_concepts.py` pass. The full suite was not run, at the owner's request.
 
 PR #445 changes the same 6th down function (`_sixth_down_value_choice`, its own `_scoring_kick_value`) and adds receiver coverage inside the coordinator monitor. Whichever merges second needs those two places reconciled: keep #445's kick values and route the choice through `GameManager.sixth_down`, and keep one receiver focus (the #445 monitor) with this shadow mark as its marking.
+
+## Merge with PR #445
+
+PR #445 (engine tuning batch) and then the discount and interception mark rule reached main first, so this branch merged main.
+
+- **6th down.** One kick formula: #445's `_scoring_kick_value` values every kick. With game management on, the list of viable kicks (`_sixth_down_kicks`) feeds that formula and the head coach makes the call through `GameManager.sixth_down`, which still blends in the chance to win late. With it off, #445's path is untouched, including its rule that a trailing team in the fourth takes the better kick. The merged signature takes both #445's `dk_ok` and `pk_ok` and this branch's `alternatives`; without that, the auto merged call would have crashed on the path with game management off.
+- **Dominant receivers.** #445 added an extra defender on a dominant receiver inside the coordinator monitor (`_cover_focus`). That is now the only coverage system. This branch's shadow mark through the Triangle and two marking was removed so the defense does not answer the same receiver twice. The offensive coordinator reads `_cover_focus` and looks to other receivers when an extra defender is on her.
+- **Box threshold.** The offensive counters and the clock burn countermeasures read #445's `dc_front_threshold` (0.05) instead of their own 0.08.
+- **Constructor.** The engine takes `bonus_possessions` from #445 and `home_sc` and `away_sc` from this branch.
+- **README.** The 6th down rule keeps #445's sentence on weighing each kick and replaces "a trailing team never punts" with the chance to win rule.
+- **Discounts and marks.** Interception returns for a touchdown now score 6 and an interceptor may mark for a free kick. No coaching change was needed here: the possession model works from drive values, and marks never earn a bonus possession, which `bonus_pending` already reflects.

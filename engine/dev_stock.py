@@ -267,8 +267,12 @@ def portfolio(role: str, coach) -> Dict[str, float]:
     return out
 
 
-def reach(role: str, position: str) -> float:
-    """How much of a coach's teaching reaches a player at this position."""
+def reach(role: str, position: str, card=None) -> float:
+    """How much of a coach's teaching reaches a player at this position.
+    The special teams coordinator speaks to Keepers, and to defensive backs
+    who show some kicking, with a full coordinator's voice
+    (engine/kicking_specialists.py): she brings on the defenders who can
+    turn an interception mark into points."""
     if role == "head_coach":
         return HEAD_W
     if role == "oc":
@@ -276,6 +280,11 @@ def reach(role: str, position: str) -> float:
     if role == "dc":
         return COORD_W * (1.0 if position in DEFENSE else OFF_SIDE)
     if role == "stc":
+        if card is not None:
+            from .kicking_specialists import stc_reach
+            special = stc_reach(position, card)
+            if special is not None:
+                return COORD_W * special
         return COORD_W * STC_REACH
     if role == "pos_kicks":
         return POS_W if position in ("Zeroback", "Keeper") else 0.0
@@ -320,7 +329,7 @@ def season_offers(card, staff: dict, profile: dict, season: int,
     for role, coach in sorted((staff or {}).items()):
         if coach is None or not hasattr(coach, "development"):
             continue
-        r = reach(role, position)
+        r = reach(role, position, card)
         if r <= 0:
             continue
         cid = getattr(coach, "coach_id", role)

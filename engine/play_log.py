@@ -47,6 +47,8 @@ _COLS = (("q", "quarter"), ("t", "time_remaining"), ("dn", "down"), ("tg", "yard
 _PEN_KEYS = ("name", "yards", "on_team", "player", "player_name", "declined", "nullified", "phase")
 _WIDTH_KEYS = ("snap_x", "end_x", "side_label", "hash")
 _READ_KEYS = ("read_defender", "defender_took", "correct")
+# Interception mark (the player who marked, free kick distance, made, the
+# Delta spot her team kept the ball at): column "im".
 
 
 def trim(fr: dict) -> dict:
@@ -122,7 +124,7 @@ def encode_tape(plays) -> str:
         return lineups[key]
 
     cols: dict = {k: [] for k, _ in _COLS}
-    for k in ("P", "D", "pen", "w", "or", "lo", "ld"):
+    for k in ("P", "D", "pen", "w", "or", "lo", "ld", "im"):
         cols[k] = []
     for p in plays or ():
         if not isinstance(p, dict):
@@ -141,6 +143,9 @@ def encode_tape(plays) -> str:
         o = p.get("option_read")
         cols["or"].append([nm(o.get("read_defender")), o.get("defender_took"), o.get("correct")]
                           if isinstance(o, dict) and o.get("read_defender") else None)
+        im = p.get("interception_mark")
+        cols["im"].append([nm(im.get("marker")), im.get("distance"), bool(im.get("made")),
+                           im.get("delta_spot")] if isinstance(im, dict) else None)
         lu = p.get("snap_lineup") or {}
         cols["lo"].append(lineup(lu.get("offense")))
         cols["ld"].append(lineup(lu.get("defense")))
@@ -175,7 +180,7 @@ def tape_plays(tape) -> list:
         return [x for x in (label(i) for i in ids or ()) if x]
 
     plain = [(src, col(k)) for k, src in _COLS]
-    P, D, pen, w, orr, lo, ld = (col(k) for k in ("P", "D", "pen", "w", "or", "lo", "ld"))
+    P, D, pen, w, orr, lo, ld, im = (col(k) for k in ("P", "D", "pen", "w", "or", "lo", "ld", "im"))
     out = []
     for i in range(n):
         p = {src: c[i] for src, c in plain}
@@ -188,6 +193,9 @@ def tape_plays(tape) -> list:
         p["width"] = dict(zip(_WIDTH_KEYS, w[i])) if w[i] else None
         p["option_read"] = ({"read_defender": label(orr[i][0]), "defender_took": orr[i][1],
                              "correct": orr[i][2]} if orr[i] else None)
+        if im[i]:
+            p["interception_mark"] = {"marker": label(im[i][0]), "distance": im[i][1],
+                                      "made": im[i][2], "delta_spot": im[i][3]}
         lineup = {}
         for key, ids in (("offense", lo[i]), ("defense", ld[i])):
             if isinstance(ids, int) and 0 <= ids < len(lineups):

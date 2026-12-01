@@ -1,6 +1,7 @@
 """Official box-score scoring ledger derived from finalized play scoreboard changes.
 
-The possession of a play is not necessarily the scoring team: pick-sixes,
+The possession of a play is not necessarily the scoring team: discounts,
+interception free kicks,
 blocked kicks, returns and safeties can credit the defense. Score deltas are
 authoritative; the result label determines the scoring *method* only.
 Bonus possessions are a source of opportunity, never an extra score.
@@ -10,15 +11,21 @@ from __future__ import annotations
 from collections import defaultdict
 
 METHODS = (
-    "rush_td", "lateral_td", "kp_td", "return_td",
-    "dk", "pk", "safety", "pindown", "bell", "other",
+    "rush_td", "lateral_td", "kp_td", "return_td", "discount",
+    "dk", "pk", "free_kick", "safety", "pindown", "bell", "other",
 )
+
+# A discount (DTD) is an interception returned for a touchdown: 6 points.
+# An interception free kick is the unopposed snap kick after a mark: 5.
+DISCOUNT_POINTS = 6.0
+FREE_KICK_POINTS = 5.0
 
 
 def scoring_ledger(plays, final_scores=None, *, events=None):
     """Return per-side counts, actual points and any reconciliation gap.
 
-    A play can award a touchdown and a bell (9.5), and its scoring team
+    A play can award a touchdown and a bell (9.5), a discount (6) or an
+    interception free kick (5), and its scoring team
     can differ from its pre-snap possession. For historical play lists
     without after-score values, return None instead of guessing.
     """
@@ -60,14 +67,24 @@ def scoring_ledger(plays, final_scores=None, *, events=None):
                     events.append((index, side, method, points))
                 remaining = round((remaining - points) * 2) / 2
 
+            # Every return touchdown is a discount: interceptions, punts,
+            # missed kicks and blocked kicks returned all the way.
+            if remaining >= DISCOUNT_POINTS and result in (
+                    "int_return_td", "punt_return_td", "kick_return_td",
+                    "missed_dk_return_td") or (
+                    remaining >= DISCOUNT_POINTS and result == "blocked_kick" and side != snap):
+                add("discount", DISCOUNT_POINTS)
+            if (remaining >= FREE_KICK_POINTS and result == "interception_mark"
+                    and (p.get("interception_mark") or {}).get("made", True)):
+                add("free_kick", FREE_KICK_POINTS)
             # A defensive recovery may accompany a 9-point return touchdown.
             if remaining >= 9 and result in (
                 "touchdown", "punt_return_td", "kick_return_td",
-                "missed_dk_return_td", "int_return_td", "blocked_kick",
+                "missed_dk_return_td", "blocked_kick",
             ):
                 if side != snap or result in (
                     "punt_return_td", "kick_return_td", "missed_dk_return_td",
-                    "int_return_td", "blocked_kick",
+                    "blocked_kick",
                 ):
                     method = "return_td"
                     kind = result if result != "touchdown" else "defensive_td"

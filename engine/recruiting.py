@@ -2180,6 +2180,7 @@ def auto_recruit_team(
 
     # Resolve the calling staff once, not for every prospect.
     from engine.coach_recruiting_fit import recruiting_preferences, recruiting_fit
+    from engine.kicking_specialists import recruit_kicking_fit
     preferences = recruiting_preferences(coaching_staff, style_config)
     from engine.position_staff import recruiting_multiplier
     from engine.program_policy import program_policy, roster_horizon, recruit_preference
@@ -2241,6 +2242,9 @@ def auto_recruit_team(
         if world is not None:
             # Programs recruit players who fit what they run.
             fit *= BOARD_FIT_PULL
+        # Kicking where it matters: Keepers, defensive backs, kicking
+        # archetypes, the odd lineman (engine/kicking_specialists.py).
+        fit += recruit_kicking_fit(recruit)
         score = (base * star_match * geo * need_mult * (1 + fit)
                  * recruiting_multiplier(position_staff, recruit)
                  * recruit_preference(recruit, policy, horizon) + rng.uniform(-5, 5))
@@ -3147,3 +3151,28 @@ class HSRecruitingPipeline:
                 "sleeper_count": sleepers,
             }
         return summary
+
+
+def class_record(pool, signed_by_team=None) -> list:
+    """A compact, permanent record of one year's recruits: every recruit in
+    the pool with her national rank, stars, position, home, rating and where
+    she signed. Stored in the dynasty's recruiting history so past classes
+    can be looked up by season. Ranked by stars, then overall."""
+    signed_to = {}
+    for team, recruits in (signed_by_team or {}).items():
+        for r in recruits:
+            signed_to[getattr(r, "recruit_id", id(r))] = team
+    rows = []
+    for r in pool or []:
+        rid = getattr(r, "recruit_id", "")
+        team = signed_to.get(rid) or (getattr(r, "committed_to", None) if getattr(r, "signed", False) else None)
+        rows.append({"id": rid, "name": f"{getattr(r, 'first_name', '')} {getattr(r, 'last_name', '')}".strip(),
+                     "pos": getattr(r, "position", ""), "stars": int(getattr(r, "stars", 0) or 0),
+                     "ovr": int(getattr(r, "true_overall", 0) or 0),
+                     "pot": int(getattr(r, "true_potential", 0) or 0),
+                     "home": getattr(r, "hometown", ""), "hs": getattr(r, "high_school", ""),
+                     "to": team, "walkon": bool(getattr(r, "is_walkon", False))})
+    rows.sort(key=lambda x: (-x["stars"], -x["ovr"], x["name"]))
+    for i, row in enumerate(rows, 1):
+        row["rank"] = i
+    return rows

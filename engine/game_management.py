@@ -14,7 +14,8 @@ Who says what:
 * Offensive coordinator: play calling stays hers. She recommends whether to
   go for it and leans her calls away from what the defense is winning with.
 * Defensive coordinator: play calling stays hers. She adjusts to plays that
-  keep working, shadows a receiver who is taking over the game, and backs off
+  keep working, puts an extra defender on a receiver who is taking over the game
+  (the coordinator monitor in the engine), and backs off
   a pressure call that is not getting home.
 * Special teams coordinator: recommends the kick, with an estimate whose
   error shrinks with her experience.
@@ -71,10 +72,6 @@ GM_CONFIG = {
     # Scheme reset: plays the adjustment lasts and how far it moves calls.
     "reset_plays": 3,
     "reset_avoid_mult": 0.55,
-    # Dominant receiver: catches and yards before a coordinator can see it.
-    "dominant_catches": 4,
-    "dominant_yards": 45,
-    "dominant_share": 0.35,
     # Line rotation and decisive possessions.
     "decisive_seconds": 300,
     "decisive_margin": 9,
@@ -166,6 +163,23 @@ CLOCK_BURN = ("consume_clock", "close_out", "sustain_possession")
 # Possession scoring shape: share of a drive's expected points that comes
 # from each score, before scaling to the drive value at the start spot.
 _SCORE_SHAPE = ((9, .19), (5, .12), (3, .10))
+
+
+def _front_threshold() -> float:
+    """When a box counts as loaded: the coordinator monitor's own setting."""
+    try:
+        from .game_engine import V2_ENGINE_CONFIG
+        return float(V2_ENGINE_CONFIG.get("dc_front_threshold", 0.08))
+    except Exception:
+        return 0.08
+
+
+def _label(player) -> str:
+    try:
+        from .game_engine import player_label
+        return player_label(player)
+    except Exception:
+        return getattr(player, "name", "")
 
 
 def clip(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -347,7 +361,6 @@ class GameManager:
         self.objective_changes = {"home": [], "away": []}
         self.resets = {"home": None, "away": None}
         self.receivers = {"home": {}, "away": {}}   # keyed by defending side
-        self.shadow = {"home": None, "away": None}  # defending side -> receiver
         self.counts = {"home": {}, "away": {}}
         self.log: List[dict] = []
 
@@ -622,7 +635,8 @@ class GameManager:
         reach = 0.4 + 0.6 * prof["oc_quality"]
         out: Dict[str, float] = {}
         protecting = self.objective.get(side) in CLOCK_BURN
-        if front >= 0.08 and protecting:
+        loaded = _front_threshold()
+        if front >= loaded and protecting:
             # A stacked box against a team running out the clock: stay on
             # the ground but go around and behind it with counters, draws
             # and edge runs, not more straight ahead carries. Nothing that
@@ -630,7 +644,7 @@ class GameManager:
             k = min(1.0, front / 0.25) * reach
             out.update(counter=0.30 * k, draw=0.20 * k, sweep_option=0.18 * k,
                        speed_option=0.12 * k, power=-0.22 * k, dive_option=-0.25 * k)
-        elif front >= 0.08:
+        elif front >= loaded:
             # A loaded box: take it outside and over the top.
             out.update(kick_pass=0.25 * front * reach, sweep_option=0.20 * front * reach,
                        lateral_spread=0.15 * front * reach, power=-0.25 * front * reach,
@@ -1107,31 +1121,19 @@ class GameManager:
         row[0] += 1
         row[1] += yards
 
-    def shadow_target(self, def_side: str) -> Optional[str]:
-        """The receiver the DC has decided to shadow, once she sees it."""
-        if self.shadow[def_side]:
-            return self.shadow[def_side]
-        rows = self.receivers[def_side]
-        if not rows:
-            return None
-        total = sum(r[1] for r in rows.values())
-        name, (catches, yards) = max(rows.items(), key=lambda kv: kv[1][1])
-        cfg = self.cfg
-        if (catches >= cfg["dominant_catches"] and yards >= cfg["dominant_yards"]
-                and total > 0 and yards / total >= cfg["dominant_share"]):
-            sees = 0.20 + 0.50 * self.staff[def_side]["dc_quality"]
-            if self.rng[def_side].random() < sees:
-                self.shadow[def_side] = name
-                self._count(def_side, "shadow")
-                self.note("shadow", def_side, receiver=name, catches=catches, yards=round(yards))
-                return name
-        return None
+    def coverage_focus(self, def_side: str) -> Optional[str]:
+        """The receiver the defense has an extra defender on, from the
+        coordinator's own monitor (engine/game_engine.py, _cover_focus). That
+        monitor is the one coverage system; this only reads it."""
+        name, strength = (getattr(self.engine, "_cover_focus", {}) or {}).get(def_side, (None, 0.0))
+        return name if name and strength >= 0.05 else None
 
     def receiver_lean(self, off_side: str, receivers, weights):
-        """The OC feeds the receiver who keeps winning, unless shadowed."""
+        """The OC feeds the receiver who keeps winning, unless the defense
+        has an extra defender on her."""
         rows = self.receivers[self.other(off_side)]
-        shadowed = self.shadow[self.other(off_side)]
-        if not rows:
+        covered = self.coverage_focus(self.other(off_side))
+        if not rows and not covered:
             return weights
         reach = 0.3 + 0.7 * self.staff[off_side]["oc_quality"]
         out = []
@@ -1140,7 +1142,8 @@ class GameManager:
             lean = 1.0
             if catches >= 2 and yards / max(1, catches) >= 9:
                 lean += 0.25 * reach
-            if shadowed == r.name:
+            if covered is not None and covered in (r.name, _label(r)):
+                # The defense has an extra defender on her: look elsewhere.
                 lean -= 0.25 * reach
             out.append(max(0.05, w * lean))
         return out
@@ -1194,6 +1197,6 @@ class GameManager:
             "objective_counts": {s: dict(c) for s, c in self.objective_counts.items()},
             "objective_changes": {s: list(c) for s, c in self.objective_changes.items()},
             "decisions": {s: dict(c) for s, c in self.counts.items()},
-            "shadow": dict(self.shadow),
+            "coverage_focus": {s: self.coverage_focus(s) for s in ("home", "away")},
             "log": list(self.log),
         }

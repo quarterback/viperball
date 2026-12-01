@@ -1,0 +1,38 @@
+{# Shared top of every Finances & NIL page: title, dynasty, season picker,
+   the national strip and the section tabs. Set `page_h` (the view's name)
+   and `keep` (query values the season picker should carry) before including. #}
+{% set ybit = ('?year=' ~ year) if year else '' %}
+<div class="fin-head">
+  <div class="fin-title">
+    <h1>Finances &amp; NIL{% if page_h %} <span class="fin-sub">· {{ page_h }}</span>{% endif %}</h1>
+    <span class="fin-dyn">{{ dynasty_name }}</span>
+    {% if years %}
+    <form method="get" class="fin-season">
+      {% for k, v in (keep or {}).items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <label for="fin-year">Season</label>
+      <select id="fin-year" name="year" data-autosubmit>{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+      <noscript><button type="submit" class="fin-btn">Show</button></noscript>
+    </form>
+    {% endif %}
+    <nav class="fin-links" aria-label="More money pages">
+      <a href="/stats/nil/{{ session_id }}/portal{{ ybit }}">Transfer portal</a>
+      <a href="/stats/nil/{{ session_id }}/recruits{{ ybit }}">Recruiting classes</a>
+      <a href="/stats/nil/{{ session_id }}/moves{{ ybit }}"{% if page_h == 'Offseason moves' %} aria-current="page"{% endif %}>Offseason moves</a>
+      <a href="/stats/nil/{{ session_id }}/help{{ ybit }}"{% if page_h == 'How it works' %} aria-current="page"{% endif %}>How NIL works</a>
+    </nav>
+  </div>
+  {% if nat %}
+  <h2 class="sr-only" id="fin-nat-h">National totals, {{ year }}</h2>
+  <dl class="fin-strip" id="fin-nat">
+    <div><dt>NIL budget</dt><dd title="{{ nat.budget|bucks }}">{{ nat.budget|bucks(true) }}</dd></div>
+    <div><dt>NIL spending</dt><dd title="{{ nat.spent|bucks }}">{{ nat.spent|bucks(true) }}</dd></div>
+    <div><dt>Net balance</dt><dd title="{{ nat.net|bucks }}"{% if nat.net < 0 %} class="fin-neg"{% endif %}>{{ nat.net|bucks(true) }} <small>({{ nat.unspent|bucks(true) }} unspent at {{ nat.unspent_n }}, {{ nat.deficit|bucks(true) }} over at {{ nat.deficit_n }})</small></dd></div>
+    <div><dt>Median budget</dt><dd title="{{ nat.median|bucks }}">{{ nat.median|bucks(true) }}</dd></div>
+    <div><dt>Budget used</dt><dd>{{ nat.used|pct }}</dd></div>
+    <div><dt>Over budget</dt><dd>{{ nat.over }} of {{ nat.programs }}</dd></div>
+  </dl>
+  {% endif %}
+  <nav class="fin-tabs" aria-label="Finances and NIL views">
+    {% for key, label, path in fin_tabs %}<a href="/stats/nil/{{ session_id }}/{{ path }}{{ ybit }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+</div>

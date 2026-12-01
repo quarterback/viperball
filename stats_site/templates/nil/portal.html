@@ -2,9 +2,10 @@
 {% block title %}{{ year }} transfer portal · {{ dynasty_name }} · Viperball Stats{% endblock %}
 {% block description %}Every player in the {{ year }} transfer portal: where she came from, where she went and why.{% endblock %}
 {% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">NIL</a><span class="sep">/</span>Transfer portal</div></div>
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>Transfer portal</div></div>
 {% endblock %}
 {% block head %}
+<link rel="stylesheet" href="/stats/static/finance.css">
 <style>
 .tp-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .tp-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--fg-dim); text-transform: uppercase; letter-spacing: .04em; }
@@ -36,10 +37,11 @@
 </style>
 {% endblock %}
 {% block content %}
-<div class="vb-page">
+{% set fin_here = 'portal' %}{% include "nil/_finnav.html" %}
+<div class="vb-page" style="margin-top:14px">
   <header class="vb-stack" style="gap:8px">
     <h1>{{ year }} transfer portal</h1>
-    <p class="vb-meta">{{ total }} players. {{ counts['Committed'] }} committed, {{ counts['Drafted'] }} drafted, {{ counts['Returned'] }} returned{% if counts['In portal'] %}, {{ counts['In portal'] }} still in the portal{% endif %}. Stars rate each player against the rest of this portal.</p>
+    <p class="vb-meta">{{ total }} players. {{ counts['Committed'] }} committed, {{ counts['Drafted'] }} drafted, {{ counts['Returned'] }} returned{% if counts['In portal'] %}, {{ counts['In portal'] }} still in the portal{% endif %}. Stars rate each player against the rest of this portal. <a href="/stats/nil/{{ session_id }}/recruits{% if year %}?year={{ year }}{% endif %}">Recruiting class for this year</a></p>
   </header>
 
   <form class="tp-filters" method="get" aria-label="Filter the portal">

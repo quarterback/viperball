@@ -220,6 +220,7 @@ button.tp-cell:hover { filter: brightness(.95); }
   .tp-drive button { grid-template-columns: 44px 1fr 64px; }
   .gm-tabs [role=tab] { padding: 0 12px; font-size: 15px; }
 }
+.gm-band-rec { display: block; font-size: 14px; font-weight: 600; opacity: .85; margin-top: 2px; letter-spacing: 0; }
 </style>
 {% endblock %}
 
@@ -274,9 +275,9 @@ button.tp-cell:hover { filter: brightness(.95); }
 <section class="gm-band" style="--away:{{ ac }};--home:{{ hc }}" aria-label="Final score">
   <p class="gm-band-meta">{% if oneoff %}One off game{% elif bowl_name %}{{ bowl_name }}{% elif is_playoff %}Playoff{% else %}Week {{ week }}{% endif %}{% if game.is_conference_game %} · Conference game{% endif %}{% if tp.weather %} · {{ tp.weather }}{% endif %}</p>
   <div class="gm-band-row">
-    <div class="gm-band-team{% if done and home_won %} lost{% endif %}"><span class="gm-band-name">{{ game.away_team }}</span><span class="gm-band-score vb-state">{% if done %}{{ sc(game.away_score) }}{% endif %}</span></div>
+    <div class="gm-band-team{% if done and home_won %} lost{% endif %}"><span class="gm-band-name">{{ game.away_team }}{% if records and records.away %}<span class="gm-band-rec vb-num">{{ records.away }}</span>{% endif %}</span><span class="gm-band-score vb-state">{% if done %}{{ sc(game.away_score) }}{% endif %}</span></div>
     <span class="gm-band-ft">{% if done %}FT{% else %}vs{% endif %}</span>
-    <div class="gm-band-team home{% if done and not home_won and game.home_score != game.away_score %} lost{% endif %}"><span class="gm-band-score vb-state">{% if done %}{{ sc(game.home_score) }}{% endif %}</span><span class="gm-band-name">{{ game.home_team }}</span></div>
+    <div class="gm-band-team home{% if done and not home_won and game.home_score != game.away_score %} lost{% endif %}"><span class="gm-band-score vb-state">{% if done %}{{ sc(game.home_score) }}{% endif %}</span><span class="gm-band-name">{{ game.home_team }}{% if records and records.home %}<span class="gm-band-rec vb-num">{{ records.home }}</span>{% endif %}</span></div>
   </div>
 </section>
 <div class="gm-hero">
@@ -838,7 +839,7 @@ button.tp-cell:hover { filter: brightness(.95); }
   {% endfor %}
   {% endif %}
   {% endfor %}
-  {% for label, key in [('Bells', 'bell'), ('Safeties', 'safety'), ('Return touchdowns', 'return_td'), ('Pindowns outside drives', 'pindown'), ('Rushing TD outside drives', 'rush_td'), ('Lateral TD outside drives', 'lateral_td'), ('Kick-pass TD outside drives', 'kp_td'), ('Snap kicks outside drives', 'dk'), ('Place kicks outside drives', 'pk'), ('Unclassified scoring method', 'other')] %}
+  {% for label, key in [('Bells', 'bell'), ('Safeties', 'safety'), ('Return touchdowns', 'return_td'), ('Discounts (DTD)', 'discount'), ('Interception free kicks', 'free_kick'), ('Pindowns outside drives', 'pindown'), ('Rushing TD outside drives', 'rush_td'), ('Lateral TD outside drives', 'lateral_td'), ('Kick-pass TD outside drives', 'kp_td'), ('Snap kicks outside drives', 'dk'), ('Place kicks outside drives', 'pk'), ('Unclassified scoring method', 'other')] %}
   {% set amethod = ar.get('non_drive_by_method', {}).get(key) %}
   {% set hmethod = hr.get('non_drive_by_method', {}).get(key) %}
   {% if key in ['bell', 'safety', 'return_td', 'pindown'] or amethod or hmethod %}
@@ -856,7 +857,7 @@ button.tp-cell:hover { filter: brightness(.95); }
     <td class="num{% if key == 'unreconciled_points' and hr and not hr.get('score_consistent') %} stat-bad{% endif %}">{{ ('%.1f'|format(hr[key])) if key in hr else '—' }}</td>
   </tr>
   {% endfor %}
-  <tr><td colspan="3" style="font-size:11px;color:var(--fg-dim);">Pindowns on the team's own punts count as drive points. Bells, safeties and return TDs count as non-drive points.</td></tr>
+  <tr><td colspan="3" style="font-size:11px;color:var(--fg-dim);">Pindowns on the team's own punts count as drive points. Bells, safeties, return TDs, discounts and interception free kicks count as non-drive points.</td></tr>
   {% else %}
   <tr><td colspan="3" style="font-size:11px;color:var(--fg-dim);">Scoring reconciliation unavailable for this game. Older drive totals may include non-drive scores.</td></tr>
   {% endif %}
@@ -1006,7 +1007,7 @@ button.tp-cell:hover { filter: brightness(.95); }
     <tr>
       <th>Tag</th><th>Name</th>
       <th class="num">TKL</th><th class="num">TFL</th><th class="num">SCK</th>
-      <th class="num">HUR</th><th class="num">INT</th><th class="num">INT-TD</th>
+      <th class="num">HUR</th><th class="num">INT</th><th class="num" title="Discounts: interceptions returned for a touchdown, 6 points">DTD</th><th class="num" title="Interception marks claimed">MK</th><th class="num" title="Interception free kicks made and attempted">FK</th>
       <th class="num">DEFL</th><th class="num">BELLS</th><th class="num">K-TKL</th>
       <th class="num">BLK</th><th class="num">WPA</th>
     </tr>
@@ -1023,6 +1024,8 @@ button.tp-cell:hover { filter: brightness(.95); }
     {% set d_int = p.get('def_ints', p.get('kick_pass_ints', 0)) %}
     <td class="num {% if d_int > 0 %}stat-elite{% endif %}">{{ d_int }}</td>
     <td class="num {% if p.get('int_return_tds', 0) > 0 %}stat-elite{% endif %}">{{ p.get('int_return_tds', 0) }}</td>
+    <td class="num">{{ p.get('marks', 0) }}</td>
+    <td class="num {% if p.get('free_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ p.get('free_kicks_made', 0) }}/{{ p.get('free_kicks_attempted', 0) }}</td>
     <td class="num">{{ p.get('kick_deflections', 0) }}</td>
     <td class="num">{{ p.get('keeper_bells', 0) }}</td>
     <td class="num">{{ p.get('keeper_tackles', 0) }}</td>
@@ -1615,7 +1618,7 @@ button.tp-cell:hover { filter: brightness(.95); }
     <tr><th class="num">{{ game.away_team[:20] }}</th><th>Scoring Method</th><th class="num">{{ game.home_team[:20] }}</th></tr>
   </thead>
   <tbody>
-    {% set rk_labels = {'int_return_td': 'Interception return TDs', 'kick_return_td': 'Kick return TDs', 'punt_return_td': 'Punt return TDs', 'missed_dk_return_td': 'Missed kick return TDs', 'blocked_kick': 'Blocked kick return TDs', 'defensive_td': 'Fumble return TDs'} %}
+    {% set rk_labels = {'kick_return_td': 'Kick return TDs', 'punt_return_td': 'Punt return TDs', 'missed_dk_return_td': 'Missed kick return TDs', 'blocked_kick': 'Blocked kick return TDs', 'defensive_td': 'Fumble return TDs'} %}
     {% set split_returns = asp.get('return_kinds') is not none and hsp.get('return_kinds') is not none %}
     {% macro sp_cell(sp, n, pts) %}<td class="num">{{ n }}{% if n %} <span style="color:var(--fg-dim);font-size:12px;">· {{ pts|stat(1) }} pts ({{ '%.0f'|format(pts / sp.total_pts * 100 if sp.get('total_pts') else 0) }}%)</span>{% endif %}</td>{% endmacro %}
     {% for label, count_key, pts_key in [
@@ -1625,6 +1628,8 @@ button.tp-cell:hover { filter: brightness(.95); }
       ('Drop Kicks', 'dk_made', 'dk_pts'),
       ('Place Kicks', 'pk_made', 'pk_pts'),
       ('Return TDs', 'return_tds', 'return_td_pts'),
+      ('Discounts (DTD)', 'discounts', 'discount_pts'),
+      ('Interception free kicks', 'free_kicks_made', 'free_kick_pts'),
       ('Safeties', 'safeties', 'safety_pts'),
       ('Pindowns', 'pindowns', 'pindown_pts'),
       ('Bells', 'bells', 'bell_pts'),

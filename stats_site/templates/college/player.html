@@ -93,7 +93,7 @@
         {% if home %}<div><dt>Hometown</dt><dd>{{ home }}{% if cares and cares.miles %} <span class="pl-sub">{{ '{:,}'.format(cares.miles) }} mi</span>{% endif %}</dd></div>{% endif %}
         {% if player.high_school %}<div><dt>High school</dt><dd>{{ player.high_school }}</dd></div>{% endif %}
         {% if moves %}<div><dt>Previous school</dt><dd>{{ moves[-1].from }} <span class="pl-sub">{{ moves[-1].year }}{% if moves[-1].how == 'draft' %}, draft pick {{ moves[-1].pick }}{% endif %}</span></dd></div>{% endif %}
-        {% if nil %}<div><dt>NIL {{ nil.year }}</dt><dd>{{ nil.amount|bucks }}{% if nil.booster %} <span class="pl-sub">+ {{ nil.booster|bucks }} booster</span>{% endif %}{% if nil.kind %} <span class="pl-sub">{{ nil.kind }}</span>{% endif %}</dd></div>{% endif %}
+        {% if nil %}<div><dt>NIL {{ nil.year }}</dt><dd>{{ nil.amount|bucks }}{% if nil.booster %} <span class="pl-sub">+ {{ nil.booster|bucks }} booster</span>{% endif %}{% if nil.kind %} <span class="pl-sub">{{ nil.kind }}</span>{% endif %}{% if nil.rank %} <span class="pl-sub"><a href="/stats/nil/{{ session_id }}/players?year={{ nil.year }}&amp;team={{ team_name|urlencode }}">{{ nil.rank }} of {{ nil.of }} nationally</a>{% if nil.share is not none %}, {{ nil.share|pct }} of her program's payroll{% endif %}</span>{% endif %}</dd></div>{% endif %}
         {% if cares and cares.franchise %}<div><dt>Status</dt><dd>Franchise player</dd></div>{% endif %}
       </dl>
     </div>
@@ -286,11 +286,15 @@
   {% if st.laterals_thrown > 0 or st.lateral_receptions > 0 %}<tr><th scope="row">Laterals</th><td class="num">{{ st.laterals_thrown }} thrown, {{ st.lateral_receptions }} caught{% if st.lateral_tds > 0 %}, {{ st.lateral_tds }} TD{% endif %}</td></tr>{% endif %}
 </tbody></table></div>
 {% endif %}
-{% if st.kick_att > 0 %}
+{% set fk_att = st.get('free_kicks_attempted', 0) %}
+{% if st.kick_att > 0 or fk_att > 0 %}
 <div><h3>Kicking</h3><table class="vb-table"><tbody>
+  {% if st.kick_att > 0 %}
   <tr><th scope="row">Kicks made</th><td class="num">{{ st.kick_made }} of {{ st.kick_att }} ({{ st.kick_pct }}%)</td></tr>
   <tr><th scope="row">Place kicks</th><td class="num">{{ st.pk_made }} of {{ st.pk_att }}</td></tr>
   <tr><th scope="row">Drop kicks</th><td class="num">{{ st.dk_made }} of {{ st.dk_att }}</td></tr>
+  {% endif %}
+  {% if fk_att > 0 %}<tr><th scope="row">Interception free kicks</th><td class="num">{{ st.get('free_kicks_made', 0) }} of {{ fk_att }}</td></tr>{% endif %}
 </tbody></table></div>
 {% endif %}
 {% if st.kick_passes_thrown > 0 or st.kick_pass_receptions > 0 %}
@@ -309,13 +313,16 @@
   {% endif %}
 </tbody></table></div>
 {% endif %}
-{% if st.tackles > 0 or st.sacks > 0 %}
+{% if st.tackles > 0 or st.sacks > 0 or st.get('marks', 0) > 0 or st.get('discounts', 0) > 0 %}
 <div><h3>Defense</h3><table class="vb-table"><tbody>
   <tr><th scope="row">Tackles</th><td class="num">{{ st.tackles }}</td></tr>
   <tr><th scope="row">Tackles for loss</th><td class="num">{{ st.tfl }}</td></tr>
   <tr><th scope="row">Sacks</th><td class="num">{{ st.sacks }}</td></tr>
   <tr><th scope="row">Hurries</th><td class="num">{{ st.hurries }}</td></tr>
   {% if st.kick_pass_ints > 0 %}<tr><th scope="row">Interceptions</th><td class="num">{{ st.kick_pass_ints }}</td></tr>{% endif %}
+  {% if st.get('discounts', 0) > 0 %}<tr><th scope="row">Discounts (DTD)</th><td class="num">{{ st.discounts }}</td></tr>{% endif %}
+  {% if st.get('marks', 0) > 0 %}<tr><th scope="row">Interception marks</th><td class="num">{{ st.marks }}</td></tr>
+  <tr><th scope="row">Interception free kicks made</th><td class="num">{{ st.get('free_kicks_made', 0) }} of {{ st.get('free_kicks_attempted', 0) }}</td></tr>{% endif %}
 </tbody></table></div>
 {% endif %}
 {% if st.kick_returns > 0 or st.punt_returns > 0 or st.st_tackles > 0 %}

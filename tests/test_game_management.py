@@ -234,13 +234,16 @@ def test_scheme_reset_buys_an_adjustment():
     assert "power" not in gm.unit_bias("home", "offense")
 
 
-def test_dominant_receiver_gets_shadowed():
-    gm = _manager(_state(quarter=2, time_remaining=400), away={"dc_quality": 1.0})
-    for _ in range(5):
-        gm.note_catch("away", "Star Viper", 14)
-    gm.note_catch("away", "Other", 6)
-    names = {gm.shadow_target("away") for _ in range(10)}
-    assert "Star Viper" in names
+def test_oc_reads_the_coordinator_monitor_coverage_focus():
+    """One coverage system: the engine's coordinator monitor picks the
+    receiver; the OC looks elsewhere when an extra defender is on her."""
+    gm = _manager(_state(quarter=2, time_remaining=400), home={"oc_quality": 1.0})
+    star = SimpleNamespace(name="Star Viper", number=1, position="Viper")
+    other = SimpleNamespace(name="Other", number=2, position="Wingback")
+    gm.engine._cover_focus = {"home": (None, 0.0), "away": ("Star Viper", 0.6)}
+    assert gm.coverage_focus("away") == "Star Viper"
+    w = gm.receiver_lean("home", [star, other], [1.0, 1.0])
+    assert w[0] < w[1]
 
 
 def test_line_rotations_belong_to_sc_coach():

@@ -1,8 +1,8 @@
 {# Shared matchup layout. One source of score, opponent, metadata and links
    for desktop and mobile; no alternate data feed or truncated team names. #}
-{% macro matchups(games, session_id) %}
+{% macro matchups(games, session_id, paged=False) %}
 <div class="matchup-list">
-<table class="matchups" role="table" aria-label="Matchups" data-copy-label="Copy results">
+<table class="matchups" role="table" aria-label="Matchups" data-copy-label="Copy results"{% if paged %} data-paged{% endif %}>
   <thead role="rowgroup"><tr role="row">
     <th scope="col" role="columnheader">Week</th>
     <th scope="col" role="columnheader">Away</th>

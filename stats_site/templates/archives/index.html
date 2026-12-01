@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_career_kit.html" import kit_css %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Season archives · Viperball Stats{% endblock %}
 {% block head %}{{ kit_css() }}{% endblock %}
 {% block breadcrumb %}
@@ -15,7 +16,8 @@
 {% if archives %}
 <section class="ck-sec" aria-labelledby="arch-h">
   <h2 id="arch-h" class="sr-only">Archived seasons</h2>
-  <div class="table-scroll"><table class="vb-table">
+  {{ pg.pager(pager, 'Seasons', 'Archive pages, top') }}
+  <div class="table-scroll"><table class="vb-table"{% if pager.pages > 1 %} data-paged{% endif %}>
     <thead><tr><th>Season</th><th>Type</th><th class="num">Teams</th><th>Champion</th></tr></thead>
     <tbody>
     {% for a in archives %}
@@ -28,6 +30,7 @@
     {% endfor %}
     </tbody>
   </table></div>
+  {{ pg.pager(pager, 'Seasons', 'Archive pages, bottom') }}
 </section>
 {% else %}
 <p class="ck-note">No archived seasons yet. Finish a season and choose Archive this season on its page to keep it here.</p>

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Conferences, NIL {{ year or '' }} · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}Conference NIL rankings{% if year %} for {{ year }}{% endif %}: total and median budgets, spending, balance and the gap between the richest and poorest member.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>Conferences</div></div>
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
+{% block content %}
+{% set page_h = 'Conferences' %}{% set ybit = ('?year=' ~ year) if year else '' %}
+<div class="fin">
+  {% include "nil/_head.html" %}
+  {% if not crows %}
+  <p class="fin-empty">No pay sheets yet. They are set when a season starts.</p>
+  {% else %}
+  <section aria-labelledby="conf-h">
+    <h2 id="conf-h">Conference rankings, {{ year }}</h2>
+    <div class="fin-scroll short">
+    <table class="fin-table" data-ranked aria-labelledby="conf-h">
+      <thead><tr>
+        <th scope="col" class="num c-rank">Rank</th>
+        <th scope="col" class="c-id">Conference</th>
+        <th scope="col" class="num" data-key="members" data-label="Members">Members</th>
+        <th scope="col" class="num sort-desc" aria-sort="descending" data-key="budget" data-label="Total budget">Total budget</th>
+        <th scope="col" class="num" data-key="share" data-label="National share">National share</th>
+        <th scope="col" class="num" data-key="avg" data-label="Average budget">Average budget</th>
+        <th scope="col" class="num" data-key="med" data-label="Median budget">Median budget</th>
+        <th scope="col" class="num" data-key="spent" data-label="Total spending">Total spending</th>
+        <th scope="col" class="num" data-key="balance" data-label="Balance">Balance</th>
+        <th scope="col" class="num" data-key="used" data-label="Budget used">Budget used</th>
+        <th scope="col">Largest budget</th>
+        <th scope="col">Smallest budget</th>
+        <th scope="col" class="num" data-key="disparity" data-label="Disparity">Disparity</th>
+        <th scope="col" class="num" data-key="over" data-label="Over budget">Over budget</th>
+        <th scope="col" class="num" data-key="perf" data-label="Win percentage">Win pct</th>
+      </tr></thead>
+      <tbody>
+      {% for c in crows %}
+      <tr{% for k, v in (c.rk or {}).items() if v %} data-rk-{{ k }}="{{ v }}"{% endfor %}>
+        <td class="num c-rank">{{ c.rk.budget if c.rk else '' }}</td>
+        <th scope="row" class="c-id">{% if c.independent %}{{ c.conf }} <span class="sub">not ranked</span>{% else %}<a href="/stats/nil/{{ session_id }}/conference/{{ c.conf|urlencode }}{{ ybit }}">{{ c.conf }}</a>{% endif %}</th>
+        <td class="num">{{ c.members }}</td>
+        <td class="num" data-sort="{{ c.budget }}" title="{{ c.budget|bucks }}">{{ c.budget|bucks(true) }}</td>
+        <td class="num" data-sort="{{ c.share or 0 }}">{{ c.share|pct }}</td>
+        <td class="num" data-sort="{{ c.avg }}" title="{{ c.avg|bucks }}">{{ c.avg|bucks(true) }}</td>
+        <td class="num" data-sort="{{ c.med }}" title="{{ c.med|bucks }}">{{ c.med|bucks(true) }}</td>
+        <td class="num" data-sort="{{ c.spent }}" title="{{ c.spent|bucks }}">{{ c.spent|bucks(true) }}</td>
+        <td class="num{% if c.balance < 0 %} neg{% endif %}" data-sort="{{ c.balance }}" title="{{ c.balance|bucks }}">{{ c.balance|bucks(true) }}</td>
+        <td class="num" data-sort="{{ c.used or 0 }}"><span class="fin-used"><span class="fin-bar{% if c.used and c.used > 1 %} over{% endif %}" aria-hidden="true"><i style="width:{{ [100, (c.used or 0) * 100]|min }}%"></i></span>{{ c.used|pct }}</span></td>
+        <td data-sort="{{ c.hi.budget }}"><a href="/stats/nil/{{ session_id }}/team/{{ c.hi.team|urlencode }}{{ ybit }}">{{ c.hi.team }}</a> <span class="sub">{{ c.hi.budget|bucks(true) }}</span></td>
+        <td data-sort="{{ c.lo.budget }}"><a href="/stats/nil/{{ session_id }}/team/{{ c.lo.team|urlencode }}{{ ybit }}">{{ c.lo.team }}</a> <span class="sub">{{ c.lo.budget|bucks(true) }}</span></td>
+        <td class="num" data-sort="{{ c.disparity or 0 }}">{% if c.disparity %}{{ '%.1f'|format(c.disparity) }}x{% else %}n/a{% endif %}</td>
+        <td class="num">{{ c.over }}</td>
+        <td class="num" data-sort="{{ c.pct if c.pct is not none else -1 }}">{% if c.pct is not none %}{{ '%.3f'|format(c.pct) }}{% else %}n/a{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="fin-note">Budget used is the conference's total spending over its total budget. Disparity is the largest member budget divided by the smallest. Sort by median or average budget to compare conferences of different sizes. Independent programs are listed apart and not ranked. Conferences do not change members in a dynasty, so these groups hold for every season.</p>
+  </section>
+
+  <div class="fin-grid">
+    <section aria-labelledby="share-h">
+      <h2 id="share-h">Share of the national NIL budget</h2>
+      {{ share_svg }}
+    </section>
+    <section aria-labelledby="box-h">
+      <h2 id="box-h">Program budgets within each conference</h2>
+      <p class="fin-note">Box from the lower to the upper quarter, line at the median, whiskers to the smallest and largest budget. Log scale.</p>
+      {{ box_svg }}
+    </section>
+  </div>
+  {% endif %}
+</div>
+<script src="/stats/static/finance.js" defer></script>
+{% endblock %}

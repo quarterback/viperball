@@ -30,7 +30,8 @@ def _drive_label(d):
     r = d.get("result") or ""
     if r == "successful_kick":
         return ("Snap kick" if d.get("scoring_channel") == "drop_kick" else "FG"), "kick"
-    labels = {"touchdown": ("TD", "td"), "int_return_td": ("Pick 6", "def"), "punt_return_td": ("Return TD", "def"),
+    labels = {"touchdown": ("TD", "td"), "int_return_td": ("DTD", "def"),
+              "interception_mark": ("Int mark", "none"), "punt_return_td": ("Return TD", "def"),
               "missed_dk_return_td": ("Return TD", "def"), "kick_pass_intercepted": ("Pick", "none"),
               "lateral_intercepted": ("Pick", "none"), "fumble": ("Fumble", "none"),
               "turnover_on_downs": ("Downs", "none"), "punt": ("Punt", "none"), "stall": ("Stall", "none"),
@@ -229,7 +230,9 @@ def _recap(game, fr, names, plays, leaders):
     st = fr.get("stats") or {}
     ws, ls = st.get(w) or {}, st.get(l) or {}
     def_tds = [p for p in plays if p.get("result") in DEFENSE_TD and _side(p) == l]
-    pick6 = [p for p in def_tds if p.get("result") == "int_return_td"]
+    discounts = [p for p in def_tds if p.get("result") == "int_return_td"]
+    free_kicks = [p for p in plays if p.get("result") == "interception_mark"
+                  and (p.get("interception_mark") or {}).get("made") and _side(p) == l]
     # Did the winner trail in the fourth quarter?
     trailed = any(int(p.get("quarter") or 0) >= 4 and
                   ((p.get("home_score") or 0) - (p.get("away_score") or 0)) * (1 if w == "home" else -1) < 0 for p in plays)
@@ -238,8 +241,10 @@ def _recap(game, fr, names, plays, leaders):
     for p in (fr.get("player_stats") or {}).get(w) or []:
         if isinstance(p, dict) and rusher and p.get("name") == rusher["name"]:
             rush_tds = p.get("rushing_tds") or 0
-    if len(pick6) >= 2:
-        head = f"{word(len(pick6), True)} pick sixes carry {W} past {L}"
+    if len(discounts) >= 2:
+        head = f"{word(len(discounts), True)} discounts carry {W} past {L}"
+    elif len(free_kicks) >= 2:
+        head = f"{word(len(free_kicks), True)} interception free kicks carry {W} past {L}"
     elif len(def_tds) >= 2:
         head = f"{word(len(def_tds), True)} defensive scores carry {W} past {L}"
     elif trailed and margin <= 12:
@@ -263,10 +268,13 @@ def _recap(game, fr, names, plays, leaders):
         sents.append(f"{W} outgained {L}, {wy} yards to {ly}.")
     if lt > wt and not (ly > wy):
         sents.append(f"{L} turned it over {lt} time{'s' if lt != 1 else ''} to {W}'s {wt}.")
-    if pick6:
-        sents.append(f"{W} took {word(len(pick6))} of those back for touchdowns." if len(pick6) > 1 and lt > 1 and ly > wy
-                     else f"{W} returned {word(len(pick6))} interception{'s' if len(pick6) != 1 else ''} for touchdowns." if len(pick6) > 1
-                     else f"{W} returned an interception for a touchdown.")
+    if discounts:
+        sents.append(f"{W} took {word(len(discounts))} of those back for discounts." if len(discounts) > 1 and lt > 1 and ly > wy
+                     else f"{W} returned {word(len(discounts))} interceptions for discounts." if len(discounts) > 1
+                     else f"{W} returned an interception for a discount.")
+    elif free_kicks:
+        sents.append(f"{W} marked {word(len(free_kicks))} interceptions and kicked the free kicks." if len(free_kicks) > 1
+                     else f"{W} marked an interception and kicked the free kick.")
     if rusher and rush_tds >= 2 and "runs for" not in head:
         sents.append(f"{rusher['name']} ran for {word(rush_tds)} scores.")
     elif not rusher or rush_tds < 2:

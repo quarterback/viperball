@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Player earnings{% if view == 'breakdown' %} by position and class{% elif view == 'value' %}, pay against ability{% endif %}, {{ year or '' }} · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}What every player in the nation is paid{% if year %} in {{ year }}{% endif %}: program NIL, booster money and the share of her program's payroll.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>Player earnings</div></div>
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
+{% block content %}
+{% import "nil/_macros.html" as m with context %}{% set page_h = 'Player Earnings' %}{% set keep = f %}{% set ybit = ('?year=' ~ year) if year else '' %}
+{% set fq %}{% for k, v in f.items() if v and k != 'view' %}&amp;{{ k }}={{ v|urlencode }}{% endfor %}{% endset %}
+<div class="fin">
+  {% include "nil/_head.html" %}
+  <nav class="fin-subtabs" aria-label="Player earnings views">
+    <a href="/stats/nil/{{ session_id }}/players?year={{ year }}{{ fq }}"{% if view == 'list' %} aria-current="page"{% endif %}>Leaderboard</a>
+    <a href="/stats/nil/{{ session_id }}/players?year={{ year }}&amp;view=breakdown{{ fq }}"{% if view == 'breakdown' %} aria-current="page"{% endif %}>By position and class</a>
+    <a href="/stats/nil/{{ session_id }}/players?year={{ year }}&amp;view=value{{ fq }}"{% if view == 'value' %} aria-current="page"{% endif %}>Pay against ability</a>
+  </nav>
+  <form method="get" class="fin-filters" aria-label="Filter players">
+    <input type="hidden" name="year" value="{{ year }}">{% if f.view %}<input type="hidden" name="view" value="{{ f.view }}">{% endif %}
+    <label>Conference <select class="fin-ctl" name="conf" data-autosubmit><option value="">All</option>{% for c in confs %}<option{% if f.conf == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <label>Program <select class="fin-ctl" name="team" data-autosubmit><option value="">All</option>{% for t in teams %}<option{% if f.team == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Position <select class="fin-ctl" name="pos" data-autosubmit><option value="">All</option>{% for p in poss %}<option{% if f.pos == p %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+    <label>Class <select class="fin-ctl" name="cls" data-autosubmit><option value="">All</option>{% for c in clss %}<option{% if f.cls == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <button class="fin-btn" type="submit">Apply</button>
+    {% if f.conf or f.team or f.pos or f.cls %}<a href="/stats/nil/{{ session_id }}/players?year={{ year }}{% if f.view %}&amp;view={{ f.view }}{% endif %}">Clear</a>{% endif %}
+    <span class="fin-note">{{ total_players }} players.</span>{% if f.sort %}<input type="hidden" name="sort" value="{{ f.sort }}"><input type="hidden" name="dir" value="{{ f.dir }}">{% endif %}
+  </form>
+
+  {% macro pname(p) %}{% if can_link %}<a href="/stats/college/{{ session_id }}/player/{{ p.team|urlencode }}/{{ p.name|urlencode }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}{% endmacro %}
+  {% macro tlink(t) %}<a href="/stats/nil/{{ session_id }}/team/{{ t|urlencode }}{{ ybit }}">{{ t }}</a>{% endmacro %}
+
+  {% if view == 'list' %}
+  <section aria-labelledby="pl-h">
+    <h2 id="pl-h" class="sr-only">Player earnings leaderboard, {{ year }}</h2>
+    {% if players %}
+    <div class="fin-scroll">
+    <table class="fin-table no-sort" aria-labelledby="pl-h">
+      <thead><tr>
+        <th scope="col" class="num c-rank">Rank</th>
+        {{ m.sth('name', 'Player', 'c-id', 'asc') }}
+        {{ m.sth('team', 'Program', '', 'asc') }}
+        {{ m.sth('conf', 'Conference', '', 'asc') }}
+        {{ m.sth('pos', 'Pos', '', 'asc') }}
+        {{ m.sth('cls', 'Class', '', 'asc') }}
+        {{ m.sth('ovr', 'OVR', 'num') }}
+        {{ m.sth('amount', 'Program NIL', 'num') }}
+        {{ m.sth('booster', 'Booster', 'num') }}
+        {{ m.sth('total', 'Total', 'num') }}
+        {{ m.sth('share', 'Share of payroll', 'num') }}
+        {{ m.sth('vs_peer', 'Against peers', 'num') }}
+        {% if has_wpa %}{{ m.sth('wpa', 'WPA', 'num') }}{% endif %}
+        <th scope="col">Deal</th>
+      </tr></thead>
+      <tbody>
+      {% for p in players %}
+      <tr{% if p.team == my_team %} class="mine"{% endif %}{% for k, v in p.rk.items() if v %} data-rk-{{ k }}="{{ v }}"{% endfor %}>
+        <td class="num c-rank">{{ p.rk.get(sort_key) or '' }}</td>
+        <th scope="row" class="c-id">{{ pname(p) }}</th>
+        <td>{{ tlink(p.team) }}</td>
+        <td>{% if p.conf %}<a href="/stats/nil/{{ session_id }}/conference/{{ p.conf|urlencode }}{{ ybit }}">{{ p.conf }}</a>{% else %}<span class="sub">Independent</span>{% endif %}</td>
+        <td>{{ p.pos }}</td><td>{{ p.cls }}</td>
+        <td class="num">{{ p.ovr }}</td>
+        <td class="num" data-sort="{{ p.amount }}">{{ p.amount|bucks }}</td>
+        <td class="num" data-sort="{{ p.booster }}">{% if p.booster %}{{ p.booster|bucks }}{% endif %}</td>
+        <td class="num" data-sort="{{ p.total }}">{{ p.total|bucks }}</td>
+        <td class="num" data-sort="{{ p.share or 0 }}">{{ p.share|pct }}</td>
+        <td class="num" data-sort="{{ p.vs_peer or 0 }}" title="{% if p.peer %}Median for a {{ p.pos }} within two overall points: {{ p.peer|bucks }}{% endif %}">{% if p.vs_peer %}{{ '%.1f'|format(p.vs_peer) }}x{% else %}n/a{% endif %}</td>
+        {% if has_wpa %}<td class="num" data-sort="{{ p.wpa if p.wpa is not none else -99 }}">{% if p.wpa is not none %}{{ '%.2f'|format(p.wpa) }}{% endif %}</td>{% endif %}
+        <td>{{ p.deal }}{% if p.franchise %} <span class="sub">franchise</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {{ m.pager('players') }}
+    <p class="fin-note">Program NIL is paid from the budget; booster money is paid outside it. Share of payroll is her program NIL over everything her program spent. Against peers is her pay over the median for her position within two overall points, nationally. WPA is win probability added this season.</p>
+    {% else %}
+    <p class="fin-empty">No paid players match these filters.</p>
+    {% endif %}
+  </section>
+
+  {% elif view == 'breakdown' %}
+  {% macro breakdown(rows, title, hid) %}
+  <section aria-labelledby="{{ hid }}">
+    <h2 id="{{ hid }}">{{ title }}</h2>
+    <div class="fin-scroll short">
+    <table class="fin-table" aria-labelledby="{{ hid }}">
+      <thead><tr><th scope="col" class="c-id">{{ title.split(' ')[-1]|capitalize }}</th><th scope="col" class="num">Paid players</th><th scope="col" class="num">Total</th><th scope="col" class="num">Average</th><th scope="col" class="num">Median</th><th scope="col" class="num">Largest</th><th scope="col" class="num">Share</th><th scope="col"><span class="sr-only">Share bar</span></th></tr></thead>
+      <tbody>
+      {% for g in rows %}
+      <tr><th scope="row" class="c-id">{{ g.name }}</th><td class="num">{{ g.n }}</td><td class="num" data-sort="{{ g.total }}">{{ g.total|bucks(true) }}</td><td class="num" data-sort="{{ g.avg }}">{{ g.avg|bucks }}</td><td class="num" data-sort="{{ g.med }}">{{ g.med|bucks }}</td><td class="num" data-sort="{{ g.max }}">{{ g.max|bucks }}</td><td class="num" data-sort="{{ g.share or 0 }}">{{ g.share|pct }}</td><td style="width:120px"><span class="fin-hbar" style="width:{{ (g.share or 0) * 100 }}%" aria-hidden="true"></span></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endmacro %}
+  {% if by_pos %}
+  <div class="fin-grid">
+    {{ breakdown(by_pos, 'Pay by position', 'bp-h') }}
+    {{ breakdown(by_cls, 'Pay by class', 'bc-h') }}
+  </div>
+  <p class="fin-note">Program NIL only, players paid more than nothing. Booster money is not included.</p>
+  {% else %}
+  <p class="fin-empty">No paid players match these filters.</p>
+  {% endif %}
+
+  {% else %}
+  {% macro vtable(rows, title, hid, col) %}
+  <section aria-labelledby="{{ hid }}">
+    <h2 id="{{ hid }}">{{ title }}</h2>
+    {% if rows %}
+    <div class="fin-scroll short">
+    <table class="fin-table" aria-labelledby="{{ hid }}">
+      <thead><tr><th scope="col" class="c-id">Player</th><th scope="col">Program</th><th scope="col">Pos</th><th scope="col" class="num">OVR</th><th scope="col" class="num">Program NIL</th>{% if col == 'peer' %}<th scope="col" class="num">Peer median</th><th scope="col" class="num">Against peers</th>{% else %}<th scope="col" class="num">WPA</th><th scope="col" class="num">Pay per WPA</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for p in rows %}
+      <tr{% if p.team == my_team %} class="mine"{% endif %}><th scope="row" class="c-id">{{ pname(p) }}</th><td>{{ tlink(p.team) }}</td><td>{{ p.pos }}</td><td class="num">{{ p.ovr }}</td><td class="num" data-sort="{{ p.amount }}">{{ p.amount|bucks }}</td>
+      {% if col == 'peer' %}<td class="num" data-sort="{{ p.peer }}">{{ p.peer|bucks }}</td><td class="num" data-sort="{{ p.vs_peer }}">{{ '%.2f'|format(p.vs_peer) }}x</td>{% else %}<td class="num">{{ '%.2f'|format(p.wpa) }}</td><td class="num" data-sort="{{ p.per_wpa }}">{{ p.per_wpa|bucks }}</td>{% endif %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="fin-empty">{% if col == 'peer' %}Not enough players to compare.{% else %}No game production on record for this season yet.{% endif %}</p>
+    {% endif %}
+  </section>
+  {% endmacro %}
+  <div class="fin-grid">
+    {{ vtable(value.over, 'Paid most above her peers', 'vo-h', 'peer') }}
+    {{ vtable(value.under, 'Paid most below her peers, overall 70 or more', 'vu-h', 'peer') }}
+    {{ vtable(value.per_wpa_hi, 'Most pay per win probability added', 'wh-h', 'wpa') }}
+    {{ vtable(value.per_wpa_lo, 'Least pay per win probability added', 'wl-h', 'wpa') }}
+  </div>
+  <p class="fin-note">Peers are players at the same position within two overall points, across the nation; at least three are needed. Production is win probability added over the season being played; players under 0.05 are left out.</p>
+  {% endif %}
+</div>
+<script src="/stats/static/finance.js" defer></script>
+{% endblock %}

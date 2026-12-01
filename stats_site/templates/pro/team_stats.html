@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Team stats · {{ league_name }} · Viperball Stats{% endblock %}
 {% block head %}{% include "_league_style.html" %}
 <style>
@@ -62,12 +63,7 @@
   {% endfor %}
 </nav>
 {% if divisions %}
-<label class="vb-field ts-filter" style="margin-top:18px"><span>Division</span>
-  <select onchange="location.href = this.value">
-    <option value="{{ base_url }}?sort={{ sort }}">Every division</option>
-    {% for d in divisions %}<option value="{{ base_url }}?sort={{ sort }}&division={{ d|urlencode }}"{% if division == d %} selected{% endif %}>{{ d }}</option>{% endfor %}
-  </select>
-</label>
+<div class="ts-filter" style="margin-top:18px">{{ pg.select_form('division', 'Division', divisions, division, 'Every division') }}</div>
 {% endif %}
 </div>
 

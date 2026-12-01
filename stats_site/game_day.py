@@ -120,13 +120,14 @@ def live_payload(fr: dict, home: str, away: str, home_abbr: str = "", away_abbr:
         at = fp if off_side == "home" else 100 - fp
         goal = min(100, fp + ytg) if ytg else fp
         counts = pt in T.SCRIMMAGE and res != "penalty" and not ln["nullified"]
-        turnover = res in ("fumble", "kick_pass_intercepted", "lateral_intercepted", "int_return_td")
+        turnover = res in ("fumble", "kick_pass_intercepted", "lateral_intercepted", "int_return_td",
+                           "interception_mark")
         if res == "fumble" and i + 1 < len(raw):
             turnover = (T.side_of(raw[i + 1]) != off_side) or (delta > 0 and ln["by"] != off_side)
         st = {"s": off_side, "pl": 1 if counts else 0, "yd": y if counts else 0,
               "ru": y if counts and pt in ("run", "lateral_chain", "trick_play") else 0,
               "ka": 1 if counts and pt == "kick_pass" else 0,
-              "kc": 1 if counts and pt == "kick_pass" and res not in ("kick_pass_incomplete", "kick_pass_intercepted", "lateral_intercepted", "int_return_td") else 0,
+              "kc": 1 if counts and pt == "kick_pass" and res not in ("kick_pass_incomplete", "kick_pass_intercepted", "lateral_intercepted", "int_return_td", "interception_mark") else 0,
               "ky": y if counts and pt == "kick_pass" else 0,
               "to": 1 if turnover else 0}
         sit = ln["sit"] or (f"{team[off_side]} ball" if pt == "bonus_possession"

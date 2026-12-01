@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
+{% import "_pager.html" as pg with context %}
 {% from "college/_matchups.html" import matchups %}
 {% block title %}Schedule · {{ season_name }} · Viperball Stats{% endblock %}
 
@@ -44,23 +45,30 @@
 {% set wi = weeks.index(selected_week) if selected_week in weeks else -1 %}
 <div class="sk-tools">
   <form class="schedule-filter" method="get" action="/stats/college/{{ session_id }}/schedule">
+    {% if conference %}<input type="hidden" name="conference" value="{{ conference }}">{% endif %}
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
     <div class="sc-week">
-      {% if wi > 0 %}<a class="sc-arrow" href="?week={{ weeks[wi - 1] }}" aria-label="Previous week">&lsaquo;</a>{% else %}<span class="sc-arrow off" aria-hidden="true">&lsaquo;</span>{% endif %}
+      {% if wi > 0 %}<a class="sc-arrow" href="{{ qs(request, week=weeks[wi - 1], page=None) }}" aria-label="Previous week">&lsaquo;</a>{% else %}<span class="sc-arrow off" aria-hidden="true">&lsaquo;</span>{% endif %}
       <label class="vb-field"><span>Week</span>
         <select id="schedule-week" name="week" onchange="this.form.submit()">
           <option value="0" {% if selected_week == 0 %}selected{% endif %}>All weeks</option>
           {% for w in weeks %}<option value="{{ w }}" {% if selected_week == w %}selected{% endif %}>{% if week_labels.get(w,w|string) == w|string %}Week {% endif %}{{ week_labels.get(w,w) }}</option>{% endfor %}
         </select>
       </label>
-      {% if wi >= 0 and wi < weeks|length - 1 %}<a class="sc-arrow" href="?week={{ weeks[wi + 1] }}" aria-label="Next week">&rsaquo;</a>{% elif wi < 0 and weeks %}<a class="sc-arrow" href="?week={{ weeks[0] }}" aria-label="First week">&rsaquo;</a>{% else %}<span class="sc-arrow off" aria-hidden="true">&rsaquo;</span>{% endif %}
+      {% if wi >= 0 and wi < weeks|length - 1 %}<a class="sc-arrow" href="{{ qs(request, week=weeks[wi + 1], page=None) }}" aria-label="Next week">&rsaquo;</a>{% elif wi < 0 and weeks %}<a class="sc-arrow" href="{{ qs(request, week=weeks[0], page=None) }}" aria-label="First week">&rsaquo;</a>{% else %}<span class="sc-arrow off" aria-hidden="true">&rsaquo;</span>{% endif %}
     </div>
     <noscript><button class="vb-btn" type="submit">Show</button></noscript>
   </form>
-  {{ kit.finder() }}
+  {% if conferences %}{{ pg.conf_form(conferences, conference, independents=independents) }}{% endif %}
+  {{ pg.search_form(q, 'Find a team', 'School name') }}
 </div>
-<p class="vb-meta sk-none" id="sk-none" hidden>No games match that team.</p>
 
-{{ matchups(games, session_id) }}
+{{ pg.pager(pager, 'Games', 'Game pages, top') }}
+{% if games %}
+{{ matchups(games, session_id, paged=(pager.pages > 1)) }}
+{% else %}
+<p class="empty">{% if q or conference %}No games match these choices. Pick another conference or team.{% else %}No games scheduled yet.{% endif %}</p>
+{% endif %}
+{{ pg.pager(pager, 'Games', 'Game pages, bottom') }}
 </div>
-{{ kit.filter_js() }}
 {% endblock %}

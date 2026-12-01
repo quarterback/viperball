@@ -113,49 +113,28 @@ class BoxScoreGenerator:
         # ══════════════════════════════════════════════════════════
         lines.append("## SCORING BREAKDOWN")
         lines.append("")
-        home_all_td = 0
-        away_all_td = 0
-        away_pindowns = 0
-        home_pindowns = 0
-        away_safeties = 0
-        home_safeties = 0
-        away_bells = 0
-        home_bells = 0
-        for play in self.game_data['play_by_play']:
-            r = play['result']
-            pos = play['possession']
-            if r in ('touchdown', 'punt_return_td', 'int_return_td', 'missed_dk_return_td'):
-                if pos == 'home':
-                    home_all_td += 1
-                else:
-                    away_all_td += 1
-            elif r == 'pindown':
-                if pos == 'home':
-                    home_pindowns += 1
-                else:
-                    away_pindowns += 1
-            elif r == 'safety':
-                if pos == 'home':
-                    away_safeties += 1
-                else:
-                    home_safeties += 1
-            elif r == 'fumble':
-                if pos == 'home':
-                    home_bells += 1
-                else:
-                    away_bells += 1
-
+        # Every scoring channel from the official scoring ledger, so the
+        # lines add up to the final score (engine/box_score_ledger.py).
+        from .box_score_ledger import scoring_ledger
+        ledger = scoring_ledger(self.game_data.get('play_by_play') or [],
+                                {"home": home_score, "away": away_score})
         lines.append(f"| Category | {away_name} | {home_name} |")
         lines.append(f"|----------|" + "-" * (len(away_name) + 2) + "|" + "-" * (len(home_name) + 2) + "|")
-        lines.append(f"| Touchdowns (9 pts) | {away_all_td} ({away_all_td * 9} pts) | {home_all_td} ({home_all_td * 9} pts) |")
-        lines.append(f"| Snap Kicks (5 pts) | {self.away_stats['drop_kicks_made']} ({self.away_stats['drop_kicks_made'] * 5} pts) | {self.home_stats['drop_kicks_made']} ({self.home_stats['drop_kicks_made'] * 5} pts) |")
-        lines.append(f"| Field Goals (3 pts) | {self.away_stats['place_kicks_made']} ({self.away_stats['place_kicks_made'] * 3} pts) | {self.home_stats['place_kicks_made']} ({self.home_stats['place_kicks_made'] * 3} pts) |")
-        if away_safeties or home_safeties:
-            lines.append(f"| Safeties (2 pts) | {away_safeties} ({away_safeties * 2} pts) | {home_safeties} ({home_safeties * 2} pts) |")
-        if away_pindowns or home_pindowns:
-            lines.append(f"| Pindowns (1 pt) | {away_pindowns} ({away_pindowns} pts) | {home_pindowns} ({home_pindowns} pts) |")
-        if away_bells or home_bells:
-            lines.append(f"| Bells (½ pt) | {away_bells} ({_fmt_pts(away_bells * 0.5)} pts) | {home_bells} ({_fmt_pts(home_bells * 0.5)} pts) |")
+        if ledger is not None:
+            rows = (("rush_td", "Rushing touchdowns (9 pts)"), ("lateral_td", "Lateral touchdowns (9 pts)"),
+                    ("kp_td", "Kick pass touchdowns (9 pts)"), ("return_td", "Return touchdowns (9 pts)"),
+                    ("discount", "Discounts, DTD (6 pts)"), ("dk", "Snap kicks (5 pts)"),
+                    ("pk", "Field goals (3 pts)"), ("free_kick", "Interception free kicks (5 pts)"),
+                    ("safety", "Safeties (2 pts)"), ("pindown", "Pindowns (1 pt)"),
+                    ("bell", "Bells (½ pt)"), ("other", "Other"))
+            a, h = ledger["away"], ledger["home"]
+            for key, label in rows:
+                if a["counts"][key] or h["counts"][key] or key in ("dk", "pk"):
+                    lines.append(f"| {label} | {a['counts'][key]} ({_fmt_pts(a['points'][key])} pts) "
+                                 f"| {h['counts'][key]} ({_fmt_pts(h['points'][key])} pts) |")
+        else:
+            lines.append(f"| Snap Kicks (5 pts) | {self.away_stats['drop_kicks_made']} | {self.home_stats['drop_kicks_made']} |")
+            lines.append(f"| Field Goals (3 pts) | {self.away_stats['place_kicks_made']} | {self.home_stats['place_kicks_made']} |")
         lines.append("")
         lines.append("---")
         lines.append("")
@@ -430,7 +409,8 @@ class BoxScoreGenerator:
 
         key_plays = []
         for play in self.game_data['play_by_play']:
-            if play['result'] in ('touchdown', 'punt_return_td', 'int_return_td', 'missed_dk_return_td'):
+            if play['result'] in ('touchdown', 'punt_return_td', 'int_return_td', 'missed_dk_return_td',
+                                  'interception_mark'):
                 key_plays.append(play)
             elif play.get('yards', 0) >= 20:
                 key_plays.append(play)

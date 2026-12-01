@@ -23,9 +23,13 @@ import re
 
 from engine.play_log import tape_plays
 
+# int_return_td is a discount (DTD): an interception returned for a
+# touchdown, 6 points. interception_mark is an interception the player
+# marked for a free kick; her team keeps the ball at its Delta spot.
 SCORE_RESULTS = {"touchdown", "successful_kick", "punt_return_td", "int_return_td", "missed_dk_return_td"}
 DEFENSE_TD = {"int_return_td", "punt_return_td", "missed_dk_return_td"}
-TURNOVERS = {"fumble", "kick_pass_intercepted", "lateral_intercepted", "int_return_td", "muffed_punt"}
+TURNOVERS = {"fumble", "kick_pass_intercepted", "lateral_intercepted", "int_return_td",
+             "interception_mark", "muffed_punt"}
 SCRIMMAGE = ("run", "lateral_chain", "trick_play", "kick_pass")
 WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
 
@@ -191,6 +195,21 @@ def _ret(ret, who="the return"):
     return " There is no return." if ret == 0 else f" {_cap(who)} goes {yards(ret)}."
 
 
+def _mark(p, lead, def_team, D, say):
+    """An interception mark: who marked, her free kick, and where her team
+    keeps the ball. `lead` holds {M} where the marker's name goes."""
+    im = p.get("interception_mark") or {}
+    M = say(im["marker"]) if im.get("marker") else D
+    d = im.get("distance")
+    dist = f"{word(d)} yard " if d else ""
+    made = im.get("made")
+    spot = im.get("delta_spot")
+    keep = f" {def_team} keeps the ball at its own {spot}." if spot else f" {def_team} keeps the ball."
+    kick = f"Her {dist}free kick is good." if made else f"Her {dist}free kick misses."
+    head = f"Interception free kick good, {def_team}" if made else "Interception mark, free kick missed"
+    return head, lead.format(M=M) + ", marks the interception and takes a free kick. " + kick + keep
+
+
 def _last(name):
     """A defender's surname for a short headline ("Thompson")."""
     return name.split()[-1] if name else name
@@ -344,7 +363,9 @@ def describe(p, names, say):
             return "Lateral picked off", f"{K}{aim}, and {D} picks off a lateral in the chain." + _ret(ret)
         if res == "int_return_td":
             back = f" {yards(ret)}" if ret else ""
-            return f"Pick six, {def_team}", f"{K}{aim}, and {D} picks it off and takes it back{back} for a touchdown."
+            return f"Discount, {def_team}", f"{K}{aim}, and {D} picks it off and takes it back{back} for a discount."
+        if res == "interception_mark":
+            return _mark(p, f"{K}{aim}, and {{M}} intercepts it", def_team, D, say)
         if res == "fumble":
             return "Fumble", f"{K}{aim}, and the ball comes loose. {def_team} recovers."
         hands = ""
@@ -380,7 +401,9 @@ def describe(p, names, say):
         start = f"{P0} starts a lateral chain"
         if res == "int_return_td":
             back = f" {yards(ret)}" if ret else ""
-            return f"Pick six, {def_team}", f"{D} steps in front of {_a(team)} {team} lateral and runs it back{back} for a touchdown."
+            return f"Discount, {def_team}", f"{D} steps in front of {_a(team)} {team} lateral and runs it back{back} for a discount."
+        if res == "interception_mark":
+            return _mark(p, f"{{M}} steps in front of {_a(team)} {team} lateral", def_team, D, say)
         if res == "lateral_intercepted":
             return "Lateral picked off", f"{start}, and {D} picks off a lateral." + _ret(ret)
         if res == "fumble":

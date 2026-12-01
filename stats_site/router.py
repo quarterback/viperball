@@ -640,6 +640,92 @@ def _ctx(request, **kwargs):
     return kwargs
 
 
+# ── Shared pagination (templates/_pager.html renders it) ──
+# Sort the whole list first, then cut one page out of it, so page 2 is
+# always the next rows of the full sorted list. Every other query parameter
+# (filters, sort, view, year) is kept in the Previous and Next links.
+
+LIST_PAGE = 50
+
+
+def _qs(request, _extra=None, **changes) -> str:
+    """The current query string with some parameters changed. A value of
+    None or "" removes that parameter. _extra is a dict of more changes.
+    Returns "?a=1&b=2" or "?"."""
+    from urllib.parse import urlencode
+    if _extra:
+        changes = {**_extra, **changes}
+    params = [(k, v) for k, v in request.query_params.multi_items() if k not in changes]
+    for k, v in changes.items():
+        if v is not None and v != "":
+            params.append((k, v))
+    return "?" + urlencode(params)
+
+
+templates.env.globals["qs"] = _qs
+
+
+def _paginate(rows, request, per_page: int = LIST_PAGE, param: str = "page", anchor: str = ""):
+    """Cut one page out of an already sorted list.
+
+    Reads the page number from the query parameter `param` (bad or out of
+    range values fall back to the nearest real page). Returns the rows on
+    this page and a dict for the pager macro: page, pages, total, first,
+    last, offset (add to loop.index for a rank), prev_url and next_url."""
+    rows = list(rows)
+    total = len(rows)
+    pages = max(1, -(-total // per_page))
+    try:
+        page = int(request.query_params.get(param, "1") or 1)
+    except (TypeError, ValueError):
+        page = 1
+    page = min(max(page, 1), pages)
+    start = (page - 1) * per_page
+    chunk = rows[start:start + per_page]
+
+    def url(n):
+        return _qs(request, **{param: n if n > 1 else None}) + anchor
+
+    return chunk, {
+        "page": page, "pages": pages, "total": total, "per_page": per_page,
+        "offset": start, "first": start + 1 if chunk else 0, "last": start + len(chunk),
+        "prev_url": url(page - 1) if page > 1 else "",
+        "next_url": url(page + 1) if page < pages else "",
+        "param": param,
+    }
+
+
+def _conf_rows(rows, conference, known, key: str = "conference"):
+    """Filter rows to one conference. "Independent" picks rows whose
+    conference is blank or not one of the league's conferences. Returns
+    (rows, has_independents) so the select only offers independents when
+    the league has some."""
+    known = set(known or [])
+
+    def conf_of(r):
+        return (r.get(key) if isinstance(r, dict) else getattr(r, key, "")) or ""
+
+    has_ind = any(conf_of(r) not in known for r in rows)
+    if not conference:
+        return list(rows), has_ind
+    if conference == "Independent":
+        return [r for r in rows if conf_of(r) not in known], has_ind
+    return [r for r in rows if conf_of(r) == conference], has_ind
+
+
+def _sort_rows(rows, key, desc: bool = True):
+    """Sort dict rows by key at full precision. Missing or text values sort
+    after numbers, so blanks never jump to the top."""
+    def k(r):
+        v = r.get(key) if isinstance(r, dict) else getattr(r, key, None)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return (0, -v if desc else v, "")
+        if v is None or v == "":
+            return (2, 0, "")
+        return (1, 0, str(v).lower())
+    return sorted(rows, key=k)
+
+
 def _cached_season_awards(season):
     """Return cached compute_season_awards result, computing once per season state."""
     cached = _cache_get(season, "awards")
@@ -955,7 +1041,9 @@ def _form_to_body(form):
 async def _api_call(method, path, body=None):
     import httpx
     from api.main import app as api_app
-    transport = httpx.ASGITransport(app=api_app)
+    # An error inside the API comes back as a 500 response the page can
+    # report, not an exception that breaks the page.
+    transport = httpx.ASGITransport(app=api_app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://internal", timeout=None) as c:
         kw = {"json": body} if (body is not None and method != "GET") else {}
         r = await c.request(method, path, **kw)
@@ -998,8 +1086,7 @@ async def stats_do(request: Request):
         return RedirectResponse(f"{target}{'&' if '?' in target else '?'}err={quote(str(msg or f'Error {code}'))}", status_code=303)
     m = re.match(r"/sessions/([0-9a-f-]{36})(/|$)", path)
     if m and method != "DELETE":
-        from starlette.concurrency import run_in_threadpool
-        await run_in_threadpool(_save_session, m.group(1))
+        _save_in_background(m.group(1))
     nxt = form.get("_next")
     target = nxt.format(**{k: quote(str(v), safe='') for k, v in fill.items()}) if nxt else back
     ok = form.get("_ok")
@@ -1019,7 +1106,15 @@ def saves_page(request: Request):
         sep = d["id"].find("::")
         d["type"], d["key"] = d["id"][:sep], d["id"][sep + 2:]
         rows.append(d)
-    return templates.TemplateResponse("saves.html", _ctx(request, section="saves", saves=rows))
+    # Each row holds its own edit form, so 25 to a page.
+    modes = sorted({(r.get("mode") or "") for r in rows} - {""})
+    mode = request.query_params.get("mode", "")
+    if mode:
+        rows = [r for r in rows if r.get("mode") == mode]
+    page_rows, pager = _paginate(rows, request, per_page=25)
+    return templates.TemplateResponse("saves.html", _ctx(
+        request, section="saves", saves=page_rows, pager=pager,
+        modes=[(m, m.capitalize()) for m in modes], mode=mode))
 
 
 # ── College season controls (replace the /app workbench's League hub) ──
@@ -1239,6 +1334,7 @@ async def college_new_submit(request: Request):
         playbooks=playbooks,
         computer_playbooks=form.get("computer_playbooks") == "1",
         keep_play_by_play=form.get("keep_play_by_play") == "1",
+        bonus_possessions=form.get("bonus_possessions") == "1",
         conferences=confs,
         num_conferences=len(confs) if confs else 10,
     )
@@ -1458,6 +1554,7 @@ async def dynasty_new_submit(request: Request):
         "coach_team": form.get("coach_team"),
         "playbooks": _book_choices(form),
         "computer_playbooks": form.get("computer_playbooks") == "1",
+        "bonus_possessions": form.get("bonus_possessions") == "1",
         "starting_year": _form_int(form, "starting_year", 2026),
         "program_archetype": form.get("program_archetype") or None,
         "history_years": _form_int(form, "history_years", 0),
@@ -1470,9 +1567,12 @@ async def dynasty_new_submit(request: Request):
     sid = create_session()["session_id"]
     code, data = await _api_call("POST", f"/sessions/{sid}/dynasty", body)
     if code >= 400:
-        return RedirectResponse(f"/stats/dynasty/new?err={quote(str(data.get('detail', code)))}", status_code=303)
-    from starlette.concurrency import run_in_threadpool
-    await run_in_threadpool(_save_session, sid)
+        msg = data.get("detail", code) if isinstance(data, dict) else code
+        return RedirectResponse(f"/stats/dynasty/new?err={quote(str(msg))}", status_code=303)
+    # The dynasty exists once the API call returns. Writing the save can be
+    # slow or fail on a small server; never let it stop the player from
+    # reaching the next step.
+    _save_in_background(sid)
     return RedirectResponse(f"/stats/dynasty/{sid}/", status_code=303)
 
 
@@ -1588,7 +1688,7 @@ async def college_advance(request: Request, session_id: str):
             A.season_portal_skip(session_id)
         except HTTPException as exc:
             return RedirectResponse(f"{back}?err={quote(str(exc.detail))}", status_code=303)
-        await run_in_threadpool(_save_session, session_id)
+        _save_in_background(session_id)
     elif what in sim_jobs.LABELS:
         sim_jobs.clear(session_id)
         sim_jobs.start(session_id, what)
@@ -1613,7 +1713,7 @@ async def college_play_by_play(request: Request, session_id: str):
     sess = await run_in_threadpool(A._get_session, session_id)
     season = A._require_season(sess)
     season.keep_play_by_play = form.get("keep") == "1"
-    await run_in_threadpool(_save_session, session_id)
+    _save_in_background(session_id)
     return RedirectResponse(f"/stats/college/{session_id}/", status_code=303)
 
 
@@ -1649,6 +1749,28 @@ def _job_landing(session_id, job):
 def _live_career(card, sess, team_name):
     from api.main import _live_career as live
     return live(card, sess, team_name)
+
+
+def _save_in_background(session_id: str) -> None:
+    """Write the live save without holding up the page. A failed save is
+    logged with its full trace and never turns a finished action into an
+    error page."""
+    import asyncio
+    import logging
+    from starlette.concurrency import run_in_threadpool
+
+    async def _run():
+        try:
+            await run_in_threadpool(_save_session, session_id)
+        except Exception:
+            logging.getLogger("viperball").exception("Saving session %s failed", session_id)
+    try:
+        asyncio.get_running_loop().create_task(_run())
+    except RuntimeError:
+        try:
+            _save_session(session_id)
+        except Exception:
+            logging.getLogger("viperball").exception("Saving session %s failed", session_id)
 
 
 def _save_session(session_id: str):
@@ -1859,6 +1981,36 @@ def _scoreboard_games(season, week):
         return out, "Bowl games"
     games, label, names = _week_games(season, week)
     return [(g, week, i, names.get(id(g))) for i, g in enumerate(games)], label
+
+
+def _records_through(season, game, week):
+    """Each team's won and lost record after this game, as box scores show
+    it (later games do not count). Returns {"home": "6-3", "away": "4-5"}."""
+    out = {}
+    try:
+        page_wk = _page_week(week)
+        for side in ("home", "away"):
+            team = getattr(game, f"{side}_team")
+            w = l = t = 0
+            for g in _all_college_games(season):
+                if not g.completed or g.home_score is None or g.away_score is None:
+                    continue
+                if team not in (g.home_team, g.away_team):
+                    continue
+                if g.week > week and _page_week(g.week) != page_wk:
+                    continue
+                mine, theirs = ((g.home_score, g.away_score) if g.home_team == team
+                                else (g.away_score, g.home_score))
+                if mine > theirs:
+                    w += 1
+                elif mine < theirs:
+                    l += 1
+                else:
+                    t += 1
+            out[side] = f"{w}-{l}" + (f"-{t}" if t else "")
+    except Exception:
+        return {}
+    return out
 
 
 def _week_report(season, week):
@@ -2237,6 +2389,7 @@ def college_standings(request: Request, session_id: str):
         standings=standings, conferences=conferences, extra=extra,
         human_teams=set(season.human_teams or []),
         season_name=getattr(season, "name", "Season"),
+        nil_session=sess.get("dynasty") is not None,
     ))
 
 
@@ -2292,36 +2445,49 @@ def _standings_extra(season):
 
 
 @router.get("/college/{session_id}/kenpom", response_class=HTMLResponse)
-def college_kenpom(request: Request, session_id: str, sort: str = "raw_o", conference: str = ""):
+def college_kenpom(request: Request, session_id: str, sort: str = "raw_o", conference: str = "",
+                   dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
     standings = api["serialize_standings"](season)
 
-    if conference:
-        standings = [s for s in standings if s.get("conference") == conference]
+    standings, independents = _conf_rows(standings, conference, season.conferences.keys())
+    if q.strip():
+        standings = [s for s in standings if q.strip().lower() in str(s.get("team_name", "")).lower()]
 
-    # Sort by KenPom metric
-    reverse = sort not in ("raw_d", "to_pct", "opp_ek_pct", "opp_rle", "opp_kp_pct")
-    standings.sort(key=lambda s: s.get("kenpom", {}).get(sort, 0), reverse=reverse)
+    # Sort the whole list by a KenPom metric (or name, conference, wins),
+    # then cut the page.
+    text = sort in ("team_name", "conference")
+    if dir not in ("asc", "desc"):
+        dir = "asc" if (text or sort in ("raw_d", "to_pct", "opp_ek_pct", "opp_rle", "opp_kp_pct")) else "desc"
+    if sort in ("team_name", "conference", "wins"):
+        standings = _sort_rows(standings, sort, desc=(dir == "desc"))
+    else:
+        standings.sort(key=lambda s: s.get("kenpom", {}).get(sort, 0) or 0, reverse=(dir == "desc"))
+    page_rows, pager = _paginate(standings, request)
 
     conferences = sorted(season.conferences.keys())
     return templates.TemplateResponse("college/kenpom.html", _ctx(
         request, section="college", session_id=session_id,
-        standings=standings, conferences=conferences, sort=sort, conference=conference,
+        standings=page_rows, pager=pager, dir=dir, q=q.strip(), independents=independents,
+        conferences=conferences, sort=sort, conference=conference,
         season_name=getattr(season, "name", "Season"),
     ))
 
 
 @router.get("/college/{session_id}/luck", response_class=HTMLResponse)
-def college_luck(request: Request, session_id: str, sort: str = "dtw_luck", conference: str = ""):
+def college_luck(request: Request, session_id: str, sort: str = "dtw_luck", conference: str = "",
+                 dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
     standings = api["serialize_standings"](season)
 
-    if conference:
-        standings = [s for s in standings if s.get("conference") == conference]
+    standings, independents = _conf_rows(standings, conference, season.conferences.keys())
+    all_standings = list(standings)
+    if q.strip():
+        standings = [s for s in standings if q.strip().lower() in str(s.get("team_name", "")).lower()]
 
     # Sort mappings — most pull from dtw sub-dict, some from kenpom
     _SORT_MAP = {
@@ -2332,22 +2498,33 @@ def college_luck(request: Request, session_id: str, sort: str = "dtw_luck", conf
         "pk_eff": lambda s: s.get("dtw", {}).get("avg_pk_efficiency", 0),
         "mess_rate": lambda s: s.get("dtw", {}).get("avg_mess_rate", 0),
         "pythag_luck": lambda s: s.get("kenpom", {}).get("luck", 0),
+        "xwin_pct": lambda s: s.get("dtw", {}).get("expected_win_pct", 0),
+        "pythag_wp": lambda s: s.get("kenpom", {}).get("pythag_wp", 0),
+        "wins": lambda s: s.get("wins", 0),
+        "team_name": lambda s: str(s.get("team_name", "")).lower(),
+        "conference": lambda s: str(s.get("conference", "")).lower(),
     }
-    sort_fn = _SORT_MAP.get(sort, _SORT_MAP["dtw_luck"])
+    if sort not in _SORT_MAP:
+        sort = "dtw_luck"
+    sort_fn = _SORT_MAP[sort]
     # Lower is "unluckier" for luck, but higher is better for most — sort descending
-    reverse = sort not in ("mess_rate", "unlucky_losses")
-    standings.sort(key=sort_fn, reverse=reverse)
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort in ("mess_rate", "unlucky_losses", "team_name", "conference") else "desc"
+    standings.sort(key=lambda s: sort_fn(s) or 0, reverse=(dir == "desc"))
+    page_rows, pager = _paginate(standings, request)
 
     conferences = sorted(season.conferences.keys())
     return templates.TemplateResponse("college/luck.html", _ctx(
         request, section="college", session_id=session_id,
-        standings=standings, conferences=conferences, sort=sort, conference=conference,
+        standings=page_rows, all_standings=all_standings, pager=pager, dir=dir, q=q.strip(),
+        independents=independents,
+        conferences=conferences, sort=sort, conference=conference,
         season_name=getattr(season, "name", "Season"),
     ))
 
 
 @router.get("/college/{session_id}/schedule", response_class=HTMLResponse)
-def college_schedule(request: Request, session_id: str, week: int = 0):
+def college_schedule(request: Request, session_id: str, week: int = 0, conference: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
@@ -2409,10 +2586,26 @@ def college_schedule(request: Request, session_id: str, week: int = 0):
         else:
             week_labels[w] = str(w)
 
+    # Conference and team filters run after the box score indexes are set,
+    # so every link still points at the right game. Then cut the page.
+    known = list(season.conferences.keys())
+    team_conf = {t: c for c, ts in season.conferences.items() for t in ts}
+    independents = any(t not in team_conf for g in serialized for t in (g["home_team"], g["away_team"]))
+    if conference:
+        def in_conf(t):
+            c = team_conf.get(t, "")
+            return (c not in known) if conference == "Independent" else c == conference
+        serialized = [g for g in serialized if in_conf(g["home_team"]) or in_conf(g["away_team"])]
+    if q.strip():
+        t = q.strip().lower()
+        serialized = [g for g in serialized if t in g["home_team"].lower() or t in g["away_team"].lower()]
+    page_rows, pager = _paginate(serialized, request)
+
     return templates.TemplateResponse("college/schedule.html", _ctx(
         request, section="college", session_id=session_id,
-        games=serialized, weeks=weeks, week_labels=week_labels,
-        selected_week=week,
+        games=page_rows, pager=pager, weeks=weeks, week_labels=week_labels,
+        selected_week=week, conference=conference, q=q.strip(),
+        conferences=sorted(known), independents=independents,
         season_name=getattr(season, "name", "Season"),
     ))
 
@@ -2710,6 +2903,7 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
                     "keeper_tackles": 0, "kick_deflections": 0,
                     "coverage_snaps": 0, "blocks": 0, "pancakes": 0,
                     "wpa": 0.0, "plays_involved": 0,
+                    "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
                 }
             agg = player_season_stats[key]
             agg["games_played"] += 1
@@ -2734,6 +2928,7 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
                 "keeper_tackles", "kick_deflections",
                 "coverage_snaps", "blocks", "pancakes",
                 "plays_involved",
+                "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
             ]:
                 agg[stat] += p.get(stat, 0)
             agg["wpa"] += p.get("wpa", 0.0)
@@ -2808,6 +3003,7 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
         "kick_pct": "kick_pct", "punting": "punting",
         "tackles": "tackles", "tfl": "tfl", "sacks": "sacks",
         "hurries": "hurries", "def_ints": "kick_pass_ints",
+        "dtd": "discounts", "marks": "marks", "fk": "free_kicks_made",
         "kr_yds": "kick_return_yards", "pr_yds": "punt_return_yards",
         "st_tackles": "st_tackles",
         "bells": "keeper_bells", "deflections": "kick_deflections",
@@ -3593,6 +3789,7 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
 
     return templates.TemplateResponse("college/game.html", _ctx(
         request, section="college", session_id=session_id,
+        records=_records_through(season, game, week),
         game=game_data, week=week, game_idx=game_idx,
         bowl_name=bowl_name, is_playoff=is_playoff,
         analysis_text=analysis_text, tactics=tactics,
@@ -4020,6 +4217,7 @@ def _aggregate_player_season_totals(season, team_name, player_name):
         "blocks": 0, "pancakes": 0,
         "offensive_snaps": 0, "defensive_snaps": 0,
         "wpa": 0.0, "plays_involved": 0,
+        "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
     }
     for game in _all_college_games(season):
         if not game.completed or not getattr(game, "full_result", None):
@@ -4055,6 +4253,7 @@ def _aggregate_player_season_totals(season, team_name, player_name):
                     "blocks", "pancakes",
                     "offensive_snaps", "defensive_snaps",
                     "wpa", "plays_involved",
+                    "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
                 ]:
                     season_totals[stat] += pg.get(stat, 0)
                 break
@@ -4279,6 +4478,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
         "offensive_snaps": 0, "defensive_snaps": 0,
         # Impact
         "wpa": 0.0, "plays_involved": 0,
+        "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
     }
     for game in _all_college_games(season):
         if not game.completed or not getattr(game, "full_result", None):
@@ -4326,6 +4526,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
                     "blocks", "pancakes",
                     "offensive_snaps", "defensive_snaps",
                     "wpa", "plays_involved",
+                    "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
                 ]:
                     season_totals[stat] += pg.get(stat, 0)
                 break
@@ -4508,11 +4709,17 @@ def _player_tape(season, team_name, player_name, session_id=None, limit=40):
             offense = play_text.side_of(p) == side
             pen = p.get("penalty") if isinstance(p.get("penalty"), dict) else {}
             mine = [play_text.plain(x) for x in (p.get("players") if offense else p.get("defenders")) or ()]
+            # The player who marks an interception is named in the mark record.
+            im = p.get("interception_mark") if isinstance(p.get("interception_mark"), dict) else {}
+            if not offense and im.get("marker"):
+                mine.append(play_text.plain(im["marker"]))
             if player_name not in mine and not (pen.get("on_team") == side and pen.get("player_name") == player_name):
                 continue
             ptype, result = p.get("play_type") or "", p.get("result") or ""
             if result in _TAPE_SCORES and (offense or result in ("int_return_td", "punt_return_td")):
                 kind = "scores"
+            elif result == "interception_mark":
+                kind = "scores" if im.get("made") else "kicks"
             elif not offense:
                 kind = "defense"
             elif ptype in ("run", "trick_play"):
@@ -4595,6 +4802,7 @@ def _cached_college_player_agg(season):
                         "keeper_tackles": 0, "kick_deflections": 0,
                         "coverage_snaps": 0, "blocks": 0, "pancakes": 0,
                         "wpa": 0.0, "plays_involved": 0,
+                        "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
                         "run_stuffs": 0, "disruption": 0.0, "pressures": 0,
                     }
                 agg = player_agg[key]
@@ -4624,6 +4832,7 @@ def _cached_college_player_agg(season):
                     "keeper_tackles", "kick_deflections",
                     "coverage_snaps", "blocks", "pancakes",
                     "plays_involved",
+                    "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
                 ]:
                     agg[stat] += p.get(stat, 0)
                 agg["wpa"] += p.get("wpa", 0.0)
@@ -4667,7 +4876,7 @@ def _cached_college_player_agg(season):
 # ── Referee Pages ────────────────────────────────────────────
 
 @router.get("/college/{session_id}/referees", response_class=HTMLResponse)
-def college_referees(request: Request, session_id: str, sort: str = "games"):
+def college_referees(request: Request, session_id: str, sort: str = "games", dir: str = "", q: str = ""):
     """Listing page for all referees with game activity."""
     api = _get_api()
     sess = api["get_session"](session_id)
@@ -4677,7 +4886,7 @@ def college_referees(request: Request, session_id: str, sort: str = "games"):
     if pool is None:
         return templates.TemplateResponse("college/referees.html", _ctx(
             request, section="college", session_id=session_id,
-            referees=[], sort=sort,
+            referees=[], sort=sort, dir="desc", q=q, pager=_paginate([], request)[1],
         ))
 
     refs = []
@@ -4703,14 +4912,21 @@ def college_referees(request: Request, session_id: str, sort: str = "games"):
         "blown": "blown_calls",
         "playoff": "playoff_games",
         "exp": "years_experience",
+        "bcpg": "blown_calls_per_game",
     }
-    sort_key = sort_map.get(sort, "games")
-    reverse = sort != "name"
-    refs.sort(key=lambda r: r.get(sort_key, 0), reverse=reverse)
+    if sort not in sort_map:
+        sort = "games"
+    sort_key = sort_map[sort]
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort == "name" else "desc"
+    if q.strip():
+        refs = [r for r in refs if q.strip().lower() in r["name"].lower()]
+    refs = _sort_rows(refs, sort_key, desc=(dir == "desc"))
+    page_rows, pager = _paginate(refs, request)
 
     return templates.TemplateResponse("college/referees.html", _ctx(
         request, section="college", session_id=session_id,
-        referees=refs, sort=sort,
+        referees=page_rows, pager=pager, sort=sort, dir=dir, q=q.strip(),
     ))
 
 
@@ -4739,18 +4955,30 @@ def college_referee_profile(request: Request, session_id: str, referee_name: str
     ))
 
 
+_PLAYER_CATS = {
+    "offense": ("yards", ["yards", "tds", "touches", "rush_carries", "rushing_tds", "ypc", "fumbles"]),
+    "lateral": ("laterals", ["laterals", "lateral_rec", "lateral_tds"]),
+    "kickpass": ("kick_pass_yards", ["kick_pass_yards", "kp_tds", "kp_pct", "kp_ints", "kp_rec"]),
+    "kicking": ("kick_pct", ["kick_pct"]),
+    "defense": ("tackles", ["tackles", "tfl", "sacks", "hurries", "def_ints", "disruption", "pressures", "run_stuffs",
+                            "dtd", "marks", "fk"]),
+    "special": ("kr_yds", ["kr_yds", "pr_yds", "st_tackles"]),
+    "keeper": ("bells", ["bells", "deflections"]),
+    "line": ("blocks", ["blocks", "pancakes"]),
+    "impact": ("wpa", ["wpa", "war", "zbr", "vpr"]),
+}
+
+
 @router.get("/college/{session_id}/players", response_class=HTMLResponse)
-def college_players(request: Request, session_id: str, sort: str = "yards", conference: str = ""):
+def college_players(request: Request, session_id: str, sort: str = "yards", conference: str = "",
+                    cat: str = "", dir: str = "desc", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
 
     # Use cached aggregation, then filter by conference
     all_players = _cached_college_player_agg(season)
-    if conference:
-        players = [p for p in all_players if p.get("conference") == conference]
-    else:
-        players = list(all_players)
+    players, independents = _conf_rows(all_players, conference, season.conferences.keys())
 
     # Sort
     valid_sorts = {
@@ -4770,6 +4998,7 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         # Defense
         "tackles": "tackles", "tfl": "tfl", "sacks": "sacks",
         "hurries": "hurries", "def_ints": "kick_pass_ints",
+        "dtd": "discounts", "marks": "marks", "fk": "free_kicks_made",
         "disruption": "disruption", "pressures": "pressures", "run_stuffs": "run_stuffs",
         # Special Teams
         "kr_yds": "kick_return_yards", "pr_yds": "punt_return_yards",
@@ -4783,15 +5012,34 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         # Analytics
         "war": "war", "zbr": "zbr", "vpr": "vpr",
     }
-    sort_key = valid_sorts.get(sort, "yards")
-    players.sort(key=lambda x: x.get(sort_key, 0), reverse=True)
+    # The category picks the table; a sort from another category (or none)
+    # falls back to that category's first stat.
+    sort_cat = {k: c for c, (_d, ks) in _PLAYER_CATS.items() for k in ks}
+    if cat not in _PLAYER_CATS:
+        cat = sort_cat.get(sort, "offense")
+    if not sort or (sort in sort_cat and sort_cat[sort] != cat):
+        sort = _PLAYER_CATS[cat][0]
+    # Any column in the table can sort the whole list from its header.
+    sample = all_players[0] if all_players else {}
+    if sort in valid_sorts:
+        sort_key = valid_sorts[sort]
+    elif sort in sample and sort not in ("face_src",):
+        sort_key = sort
+    else:
+        sort, sort_key = _PLAYER_CATS[cat][0], valid_sorts[_PLAYER_CATS[cat][0]]
+    dir = "asc" if dir == "asc" else "desc"
+    if q.strip():
+        t = q.strip().lower()
+        players = [p for p in players if t in str(p.get("name", "")).lower() or t in str(p.get("team", "")).lower()]
+    players = _sort_rows(players, sort_key, desc=(dir == "desc"))
+    page_rows, pager = _paginate(players, request)
 
     conferences = sorted(season.conferences.keys())
 
     return templates.TemplateResponse("college/players.html", _ctx(
         request, section="college", session_id=session_id,
-        players=players, sort=sort, conference=conference,
-        conferences=conferences,
+        players=page_rows, pager=pager, sort=sort, dir=dir, cat=cat, q=q.strip(),
+        conference=conference, conferences=conferences, independents=independents,
         season_name=getattr(season, "name", "Season"),
     ))
 
@@ -4832,7 +5080,8 @@ def _build_alumni_list(dynasty) -> list:
 
 
 @router.get("/college/{session_id}/alumni", response_class=HTMLResponse)
-def college_alumni(request: Request, session_id: str, sort: str = "yards", conference: str = ""):
+def college_alumni(request: Request, session_id: str, sort: str = "yards", conference: str = "",
+                   dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
@@ -4849,22 +5098,26 @@ def college_alumni(request: Request, session_id: str, sort: str = "yards", confe
 
     # Sort
     sort_keys = {
-        "yards": lambda a: -a["career_yards"],
-        "tds": lambda a: -a["career_tds"],
-        "overall": lambda a: -a["peak_overall"],
-        "tackles": lambda a: -a["career_tackles"],
-        "name": lambda a: a["name"],
-        "team": lambda a: a["college_team"],
-        "year": lambda a: -a["graduation_year"],
+        "yards": "career_yards", "tds": "career_tds", "overall": "peak_overall",
+        "tackles": "career_tackles", "name": "name", "team": "college_team",
+        "year": "graduation_year", "position": "position", "conference": "conference",
+        "seasons": "college_seasons_count", "games": "career_games",
     }
-    key_fn = sort_keys.get(sort, sort_keys["yards"])
-    alumni.sort(key=key_fn)
+    if sort not in sort_keys:
+        sort = "yards"
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort in ("name", "team", "position", "conference") else "desc"
+    if q.strip():
+        t = q.strip().lower()
+        alumni = [a for a in alumni if t in a["name"].lower() or t in (a["college_team"] or "").lower()]
+    alumni = _sort_rows(alumni, sort_keys[sort], desc=(dir == "desc"))
+    page_rows, pager = _paginate(alumni, request)
 
     conferences = sorted(dynasty.conferences.keys()) if dynasty.conferences else []
 
     return templates.TemplateResponse("college/alumni.html", _ctx(
         request, section="college", session_id=session_id,
-        alumni=alumni, sort=sort, conference=conference,
+        alumni=page_rows, pager=pager, sort=sort, dir=dir, q=q.strip(), conference=conference,
         conferences=conferences,
         season_name=getattr(season, "name", "Season"),
         dynasty=dynasty,
@@ -5253,13 +5506,17 @@ def _cached_composite_rankings(season):
 
 
 @router.get("/college/{session_id}/ratings", response_class=HTMLResponse)
-def college_ratings(request: Request, session_id: str, top: int = 50, sort: str = "composite", dir: str = ""):
+def college_ratings(request: Request, session_id: str, top: int = 50, sort: str = "composite", dir: str = "",
+                   conference: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
 
-    composites = _cached_composite_rankings(season)
+    composites = list(_cached_composite_rankings(season))
     conf_rankings = _cache_get(season, "conference_rankings") or []
+    conferences = sorted(season.conferences.keys())
+    if conference:
+        composites = [c for c in composites if c.get("conference") == conference]
 
     from engine.ranking_composite import METHOD_KEYS
 
@@ -5295,10 +5552,13 @@ def college_ratings(request: Request, session_id: str, top: int = 50, sort: str 
 
     # Clamp top parameter
     top = max(10, min(len(composites), top)) if composites else 0
+    shown = composites[:top]
+    page_rows, pager = _paginate(shown, request)
 
     return templates.TemplateResponse("college/ratings.html", _ctx(
         request, section="college", session_id=session_id,
-        composites=composites[:top],
+        composites=page_rows, all_composites=shown, pager=pager,
+        conferences=conferences, conference=conference,
         total_teams=len(composites),
         top=top,
         sort=sort,
@@ -5653,17 +5913,15 @@ def _cached_college_team_agg(season):
 
 
 @router.get("/college/{session_id}/team-stats", response_class=HTMLResponse)
-def college_team_stats(request: Request, session_id: str, sort: str = "total_yards", conference: str = ""):
+def college_team_stats(request: Request, session_id: str, sort: str = "total_yards", conference: str = "",
+                       cat: str = "", dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
 
     # Use cached aggregation, then filter by conference
     all_teams = _cached_college_team_agg(season)
-    if conference:
-        teams = [t for t in all_teams if t.get("conference") == conference]
-    else:
-        teams = list(all_teams)
+    teams, independents = _conf_rows(all_teams, conference, season.conferences.keys())
 
     # ── Sorting ──
     # Some defensive categories are "lower is better" — reverse=False for those
@@ -5706,9 +5964,21 @@ def college_team_stats(request: Request, session_id: str, sort: str = "total_yar
         "delta_yards": "delta_yards",
         "bonus_possessions": "bonus_possessions",
     }
-    sort_key = valid_sorts.get(sort, "total_yards")
-    reverse = sort_key not in _LOWER_IS_BETTER
-    teams.sort(key=lambda x: x.get(sort_key, 0), reverse=reverse)
+    # Any column header can sort the whole list; lower is better columns
+    # start low to high unless the reader flips them.
+    sample = all_teams[0] if all_teams else {}
+    if sort in valid_sorts:
+        sort_key = valid_sorts[sort]
+    elif sort in sample and isinstance(sample.get(sort), (int, float, str)):
+        sort_key = sort
+    else:
+        sort = sort_key = "total_yards"
+    if dir not in ("asc", "desc"):
+        text_col = isinstance(sample.get(sort_key), str)
+        dir = "asc" if (sort_key in _LOWER_IS_BETTER or text_col) else "desc"
+    if q.strip():
+        teams = [t for t in teams if q.strip().lower() in str(t.get("team", "")).lower()]
+    teams = _sort_rows(teams, sort_key, desc=(dir == "desc"))
 
     conferences = sorted(season.conferences.keys())
 
@@ -5717,9 +5987,12 @@ def college_team_stats(request: Request, session_id: str, sort: str = "total_yar
         "yards_per_play", "total_yards", "avg_yards",
     ])
 
+    page_rows, pager = _paginate(teams, request)
+
     return templates.TemplateResponse("college/team_stats.html", _ctx(
         request, section="college", session_id=session_id,
-        teams=teams, sort=sort, conference=conference,
+        teams=page_rows, pager=pager, sort=sort, dir=dir, cat=cat, q=q.strip(),
+        conference=conference, independents=independents,
         conferences=conferences,
         season_name=getattr(season, "name", "Season"),
         benchmarks=benchmarks,
@@ -5727,7 +6000,7 @@ def college_team_stats(request: Request, session_id: str, sort: str = "total_yar
 
 
 @router.get("/college/{session_id}/injuries", response_class=HTMLResponse)
-def college_injuries(request: Request, session_id: str):
+def college_injuries(request: Request, session_id: str, conference: str = "", show: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
@@ -5760,9 +6033,22 @@ def college_injuries(request: Request, session_id: str):
     if tracker:
         summary["season_total"] = len(tracker.season_log)
 
+    # One row per team, in conference then team order; filter, then page
+    # through 25 teams at a time (each team holds its own injury table).
+    team_rows = [{"conference": c, "team": t, "injuries": inj}
+                 for c, ts in conferences.items() for t, inj in ts.items()]
+    if conference:
+        team_rows = [r for r in team_rows if r["conference"] == conference]
+    if show != "all":
+        team_rows = [r for r in team_rows if r["injuries"]]
+    if q.strip():
+        team_rows = [r for r in team_rows if q.strip().lower() in r["team"].lower()]
+    page_rows, pager = _paginate(team_rows, request, per_page=25)
+
     return templates.TemplateResponse("college/injuries.html", _ctx(
         request, section="college", session_id=session_id,
-        conferences=conferences,
+        conferences=conferences, conference_names=sorted(conferences), conference=conference,
+        show=("all" if show == "all" else ""), q=q.strip(), team_rows=page_rows, pager=pager,
         summary=summary,
         current_week=current_week,
         season_name=getattr(season, "name", "Season"),
@@ -6129,7 +6415,9 @@ def pro_season(request: Request, league: str, session_id: str):
 
 
 @router.get("/pro/{league}/{session_id}/schedule", response_class=HTMLResponse)
-def pro_schedule(request: Request, league: str, session_id: str, week: int = 0):
+def pro_schedule(request: Request, league: str, session_id: str, week: str = ""):
+    # week is a number or "all" (every week on one page).
+    week = int(week) if week.isdigit() else 0
     api = _get_api()
     key = f"{league.lower()}_{session_id}"
     season = api["pro_sessions"].get(key)
@@ -6577,6 +6865,7 @@ def pro_player(request: Request, league: str, session_id: str, team_key: str, pl
         "blocks": 0, "pancakes": 0,
         "offensive_snaps": 0, "defensive_snaps": 0,
         "wpa": 0.0, "plays_involved": 0,
+        "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
     }
     game_log = []
     _ACCUM_STATS = [
@@ -6602,6 +6891,7 @@ def pro_player(request: Request, league: str, session_id: str, team_key: str, pl
         "blocks", "pancakes",
         "offensive_snaps", "defensive_snaps",
         "wpa", "plays_involved",
+        "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
     ]
     for week_num, week_games in season.results.items():
         for matchup_key, game_data in week_games.items():
@@ -6722,12 +7012,32 @@ def wvl_schedule(request: Request, league_id: str):
 
 
 @router.get("/wvl/{league_id}/players", response_class=HTMLResponse)
-def wvl_players(request: Request, league_id: str):
+def wvl_players(request: Request, league_id: str, sort: str = "career_yards", dir: str = "",
+                q: str = "", club: str = "", status: str = ""):
     league = _get_wvl_league(league_id)
+    players = league.players_view(include_retired=True)
+    clubs = sorted({p.get("club") for p in players if p.get("club")})
+    if club:
+        players = [p for p in players if p.get("club") == club]
+    if status in ("active", "retired"):
+        players = [p for p in players if (p.get("status") == "retired") == (status == "retired")]
+    else:
+        status = ""
+    if q.strip():
+        t = q.strip().lower()
+        players = [p for p in players if t in str(p.get("name", "")).lower() or t in str(p.get("club", "")).lower()]
+    sample = players[0] if players else {}
+    if sort not in sample:
+        sort = "career_yards"
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort in ("name", "position", "club", "status", "age") else "desc"
+    players = _sort_rows(players, sort, desc=(dir == "desc"))
+    page_rows, pager = _paginate(players, request)
     return templates.TemplateResponse("wvl/players.html", _ctx(
         request, section="wvl", league_id=league_id,
         status=league.status(),
-        players=league.players_view(include_retired=True),
+        players=page_rows, pager=pager, sort=sort, dir=dir, q=q.strip(),
+        clubs=clubs, club=club, status_pick=status,
     ))
 
 
@@ -6786,14 +7096,33 @@ def intl_index(request: Request):
 
 
 @router.get("/international/rankings", response_class=HTMLResponse)
-def intl_rankings(request: Request):
+def intl_rankings(request: Request, conf: str = "", q: str = ""):
     fiv_rankings = _get_fiv_rankings()
     rankings_list = []
     if fiv_rankings:
         rankings_list = fiv_rankings.get_ranked_list()
+    total = len(rankings_list)
+
+    # Confederations play the part of conferences: filter, search, then page.
+    nations, confs = {}, []
+    try:
+        from engine.fiv import _load_all_nations, _load_config
+        nations = _load_all_nations()
+        confs = [(cid, c.get("full_name", cid.upper())) for cid, c in _load_config()["confederations"].items()]
+    except Exception:
+        pass
+    if conf:
+        rankings_list = [r for r in rankings_list if getattr(nations.get(r[1]), "confederation", "") == conf]
+    if q.strip():
+        t = q.strip().lower()
+        rankings_list = [r for r in rankings_list
+                         if t in r[1].lower() or t in getattr(nations.get(r[1]), "name", "").lower()]
+    page_rows, pager = _paginate(rankings_list, request)
 
     return templates.TemplateResponse("international/rankings.html", _ctx(
-        request, section="international", rankings=rankings_list,
+        request, section="international", rankings=page_rows, pager=pager, total_nations=total,
+        confederations=confs, conf=conf, q=q.strip(),
+        nation_names={code: n.name for code, n in nations.items()},
     ))
 
 
@@ -6916,7 +7245,7 @@ def intl_confederation_stats(request: Request, conf: str):
 
 
 @router.get("/international/team-stats", response_class=HTMLResponse)
-def intl_team_stats(request: Request, sort: str = "total_yards"):
+def intl_team_stats(request: Request, sort: str = "total_yards", conf: str = ""):
     fiv_data = _get_fiv_data()
     if not fiv_data:
         return templates.TemplateResponse("international/team_stats.html", _ctx(
@@ -7020,13 +7349,18 @@ def intl_team_stats(request: Request, sort: str = "total_yards"):
     }
     sort_key = valid_sorts.get(sort, "total_yards")
     teams.sort(key=lambda x: x.get(sort_key, 0), reverse=True)
+    confederations = sorted({t.get("confederation", "") for t in teams} - {""})
+    if conf:
+        teams = [t for t in teams if t.get("confederation") == conf]
 
     benchmarks = _compute_benchmarks(teams, [
         "epa", "avg_epa", "avg_team_rating", "avg_viper_eff",
     ])
 
     return templates.TemplateResponse("international/team_stats.html", _ctx(
-        request, section="international", teams=teams, sort=sort,
+        request, section="international", sort=sort, conf=conf,
+        confederations=[(c, c.upper()) for c in confederations],
+        **dict(zip(("teams", "pager"), _paginate(teams, request))),
         benchmarks=benchmarks,
     ))
 
@@ -7444,8 +7778,17 @@ def search(request: Request, q: str = ""):
                             "tier": tier_num,
                         })
 
+    # Long result groups page on their own, 50 at a time, best first.
+    pagers = {}
+    for key, param, anchor in (("college_teams", "tpage", "#sr-ct"), ("college_players", "cpage", "#sr-cp"),
+                               ("wvl_players", "wpage", "#sr-wp")):
+        rows = results[key]
+        if key.endswith("players"):
+            rows = sorted(rows, key=lambda r: -(r.get("overall") or 0))
+        results[key], pagers[key] = _paginate(rows, request, param=param, anchor=anchor)
+
     return templates.TemplateResponse("search.html", _ctx(
-        request, section="search", query=q, results=results, searched=True,
+        request, section="search", query=q, results=results, searched=True, pagers=pagers,
     ))
 
 
@@ -7532,9 +7875,15 @@ def archives_index(request: Request):
     archives = []
     list_fn, _ = _get_archives()
     meta_fn = _get_archive_meta()
+    # Cut the page from the saved list first, so only 50 summaries load.
+    try:
+        save_rows = list(list_fn()) if list_fn else []
+    except Exception:
+        save_rows = []
+    save_rows, pager = _paginate(save_rows, request)
     if list_fn:
         try:
-            for save_row in list_fn():
+            for save_row in save_rows:
                 key = save_row["save_key"]
                 label = save_row.get("label", key)
                 # Use lightweight meta blob instead of loading full 50MB archive
@@ -7566,7 +7915,7 @@ def archives_index(request: Request):
             pass
 
     return templates.TemplateResponse("archives/index.html", _ctx(
-        request, section="archives", archives=archives,
+        request, section="archives", archives=archives, pager=pager,
     ))
 
 
@@ -9245,7 +9594,16 @@ def high_school_index(request: Request):
                        "champion": league.state_champions.get(code, ""),
                        "champion_key": league.state_champion_keys.get(code, "")})
     tracked = {p.recruit.recruit_id for rows in dynasty._hs_pipeline.classes.values() for p in rows}
-    seniors = sorted((p for t in teams for p in t.seniors), key=lambda p: -p.overall)[:25]
+    # Team rankings and seniors page through everyone, 25 at a time, and
+    # can narrow to one state.
+    state_pick = request.query_params.get("state", "").upper()
+    if state_pick not in STATES:
+        state_pick = ""
+    pick_teams = [t for t in ranked if not state_pick or t.state == state_pick]
+    team_page, team_pager = _paginate(pick_teams, request, per_page=25, param="tpage", anchor="#t25-h")
+    seniors = sorted((p for t in teams for p in t.seniors if not state_pick or p.state == state_pick),
+                     key=lambda p: -p.overall)
+    seniors, senior_pager = _paginate(seniors, request, per_page=25, param="spage", anchor="#sr-h")
     senior_rows = []
     for p in seniors:
         row = _hs_player_row(p)
@@ -9265,8 +9623,9 @@ def high_school_index(request: Request):
         regions=[{"name": r, "champion": league.region_champions.get(r, ""),
                   "champion_key": league.region_champion_keys.get(r, ""),
                   "states": REGIONS.get(r, [])} for r in REGIONS],
-        states=states, top_teams=[_hs_team_row(t) for t in ranked[:25]],
-        top_seniors=senior_rows, team_count=len(teams),
+        states=states, top_teams=[_hs_team_row(t) for t in team_page], team_pager=team_pager,
+        top_seniors=senior_rows, senior_pager=senior_pager, team_count=len(teams),
+        state_pick=state_pick, state_choices=[(st["code"], st["name"]) for st in states],
         player_count=sum(len(t.players) for t in teams),
         game_count=len(league.schedule),
     ))
@@ -9366,8 +9725,14 @@ def college_newspaper(request: Request, session_id: str, week: int = 0, region: 
 # ──────────────────────────────────────────────────────────────────────
 
 def _bucks(amount, short=False):
+    """₳1,234,567 or ₳1.2M; a negative amount gets a minus sign in front
+    of the sign, as in −₳45,000."""
     from engine.nil_economy import fmt
-    return fmt(amount, short=short)
+    try:
+        neg = float(amount or 0) < 0
+    except (TypeError, ValueError):
+        neg = False
+    return ("\u2212" + fmt(-float(amount), short=short)) if neg else fmt(amount, short=short)
 
 
 templates.env.filters["bucks"] = _bucks
@@ -9385,8 +9750,14 @@ def _player_nil(obj, team, dyn):
             return None
         kind = {"base": "Set by the GM", "kept": "Raise to stay", "transfer": "Transfer deal",
                 "draft": "Portal draft slot", "recruit": "Recruit deal"}.get(row.get("kind"), "")
-        return {"amount": int(row.get("amount", 0)), "booster": int(row.get("booster", 0) or 0),
-                "kind": kind, "year": y}
+        amt = int(row.get("amount", 0))
+        b = ne.book(dyn, y)
+        higher = sum(1 for bk in b.values() for r in (bk.get("pay") or {}).values() if r.get("amount", 0) > amt)
+        players = sum(len(bk.get("pay") or {}) for bk in b.values())
+        spent = float((b.get(team) or {}).get("spent", 0) or 0)
+        return {"amount": amt, "booster": int(row.get("booster", 0) or 0),
+                "kind": kind, "year": y, "rank": higher + 1, "of": players,
+                "share": (amt / spent) if spent > 0 else None}
     except Exception:
         return None
 
@@ -9550,6 +9921,502 @@ def _front_office_ctx(dyn, team, year):
     return gm, sc
 
 
+# ── Finances & NIL: shared numbers for every view ──────────────────────
+# Everything here is derived from the pay sheets (nil_economy books), the
+# GM cards and the season records. Program NIL (what the GM pays from the
+# budget), booster money (outside the budget) and coach salaries (the
+# coaching pool, engine/coach_money.py) are kept apart in every total.
+# Ranks and statuses use the unrounded numbers; only the page rounds.
+
+FIN_TABS = (("programs", "Programs", ""), ("conferences", "Conferences", "conferences"),
+            ("players", "Player Earnings", "players"), ("gms", "General Managers", "gms"),
+            ("history", "History", "history"))
+FIN_INDEPENDENT = "Independents"
+templates.env.globals["fin_tabs"] = FIN_TABS
+
+
+def _fin_median(vals):
+    v = sorted(vals)
+    n = len(v)
+    if not n:
+        return None
+    return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+
+
+def _fin_quartiles(vals):
+    v = sorted(vals)
+    if not v:
+        return None
+    def q(p):
+        k = (len(v) - 1) * p
+        lo = int(k)
+        hi = min(lo + 1, len(v) - 1)
+        return v[lo] + (v[hi] - v[lo]) * (k - lo)
+    return {"min": v[0], "q1": q(0.25), "med": q(0.5), "q3": q(0.75), "max": v[-1]}
+
+
+def _fin_rank(rows, key, reverse=True, getter=None):
+    """Competition ranks (1, 2, 2, 4) by `key`, highest first. Rows with no
+    value get no rank."""
+    get = getter or (lambda r: r.get(key))
+    vals = [(get(r), i) for i, r in enumerate(rows) if get(r) is not None]
+    vals.sort(key=lambda t: t[0], reverse=reverse)
+    out = {}
+    prev, rank = object(), 0
+    for n, (v, i) in enumerate(vals, 1):
+        if v != prev:
+            rank, prev = n, v
+        out[i] = rank
+    return out
+
+
+def _fin_confs(dyn, season=None):
+    """Team to conference. Conferences are fixed in a dynasty (there is no
+    realignment), so today's membership is every season's membership."""
+    confs = {}
+    try:
+        src = dyn.get_conferences_dict() if getattr(dyn, "conferences", None) else {}
+    except Exception:
+        src = {}
+    if not src and season is not None:
+        src = getattr(season, "conferences", {}) or {}
+    for c, teams in src.items():
+        for t in teams or []:
+            confs[t] = c
+    return confs
+
+
+def _fin_results(sess, dyn, year):
+    """Wins and losses by team for a season: the season records once a
+    season is booked, the live standings for the season being played."""
+    out = {}
+    for t, h in (getattr(dyn, "team_histories", {}) or {}).items():
+        recs = getattr(h, "season_records", {}) or {}
+        rec = recs.get(year) or recs.get(str(year))
+        if rec and (rec.get("wins", 0) + rec.get("losses", 0)):
+            out[t] = (int(rec.get("wins", 0)), int(rec.get("losses", 0)))
+    season = sess.get("season") if sess else None
+    if not out and season is not None and year == getattr(dyn, "current_year", None):
+        for t, rec in (getattr(season, "standings", {}) or {}).items():
+            w, l = int(getattr(rec, "wins", 0) or 0), int(getattr(rec, "losses", 0) or 0)
+            if w + l:
+                out[t] = (w, l)
+    return out
+
+
+def _fin_gm_index(st):
+    """Every general manager the game remembers, by id: those in a seat and
+    those on the market."""
+    idx = {}
+    for g in st.get("gm_pool") or []:
+        if isinstance(g, dict) and g.get("id"):
+            idx[g["id"]] = g
+    for g in (st.get("gms") or {}).values():
+        if isinstance(g, dict) and g.get("id"):
+            idx[g["id"]] = g
+    return idx
+
+
+def _fin_pay_list(b):
+    """A program's pay rows for a season, or None when the full sheet was
+    pruned (seasons older than four keep only the three biggest deals)."""
+    pay = b.get("pay")
+    if pay is None:
+        return None
+    return [dict(r, key=k) for k, r in pay.items()]
+
+
+def _fin_rows(sess, dyn, y):
+    """One row per program for season `y`, with national and conference
+    ranks. Every number is unrounded."""
+    from engine import nil_economy as ne, front_office as fo
+    if not y:
+        return []
+    st = ne.state(dyn)
+    confs = _fin_confs(dyn, sess.get("season") if sess else None)
+    res = _fin_results(sess, dyn, y)
+    gms = _fin_gm_index(st)
+    rows = []
+    for team, b in ne.book(dyn, y).items():
+        budget = float(b.get("budget", 0) or 0)
+        spent = float(b.get("spent", 0) or 0)
+        pay = _fin_pay_list(b)
+        if pay is not None:
+            amounts = sorted((float(r.get("amount", 0) or 0) for r in pay), reverse=True)
+            paid = [a for a in amounts if a > 0]
+            top = max(pay, key=lambda r: r.get("amount", 0)) if pay else None
+            booster = float(sum(float(r.get("booster", 0) or 0) for r in pay))
+        else:
+            amounts, paid = None, None
+            top = (b.get("top") or [None])[0]
+            booster = float(b.get("booster", 0) or 0)
+        gm = gms.get(b.get("gm"))
+        w, l = res.get(team, (None, None))
+        row = {
+            "team": team, "conf": confs.get(team, ""),
+            "market": ne.MARKET_LABEL.get(b.get("market"), b.get("market", "") or ""),
+            "budget": budget, "spent": spent, "balance": budget - spent,
+            "used": (spent / budget) if budget > 0 else None,
+            "over": spent > budget,
+            "paid": len(paid) if paid is not None else None,
+            "avg": (sum(paid) / len(paid)) if paid else None,
+            "med": _fin_median(paid) if paid else None,
+            "top": top, "top_amount": float(top.get("amount", 0)) if top else None,
+            "top_share": (float(top.get("amount", 0)) / spent) if top and spent > 0 else None,
+            "top5": (sum(paid[:5]) / spent) if paid and spent > 0 else None,
+            "booster": booster,
+            "gm_id": b.get("gm"), "gm_name": b.get("gm_name") or fo.gm_name(gm),
+            "gm_ovr": fo.gm_overall(gm) if gm else None,
+            "w": w, "l": l,
+            "pct": (w / (w + l)) if w is not None and (w + l) else None,
+            "per_win": (spent / w) if w else None,
+            "prestige": b.get("prestige"),
+        }
+        rows.append(row)
+    rows.sort(key=lambda r: -r["budget"])
+    for key in ("budget", "spent", "balance", "used", "paid", "avg", "top_amount", "gm_ovr",
+                "top5", "top_share", "per_win", "booster"):
+        rk = _fin_rank(rows, key)
+        for i, r in enumerate(rows):
+            r.setdefault("rk", {})[key] = rk.get(i)
+    perf = _fin_rank(rows, "pct", getter=lambda r: (r["pct"], r["w"]) if r["pct"] is not None else None)
+    for i, r in enumerate(rows):
+        r["rk"]["perf"] = perf.get(i)
+        r["rk_gap"] = (r["rk"]["perf"] - r["rk"]["budget"]) if r["rk"]["perf"] else None
+    by_conf = {}
+    for i, r in enumerate(rows):
+        by_conf.setdefault(r["conf"], []).append(r)
+    for members in by_conf.values():
+        for key in ("budget", "spent"):
+            rk = _fin_rank(members, key)
+            for i, r in enumerate(members):
+                r.setdefault("crk", {})[key] = rk.get(i)
+        r_n = len(members)
+        for r in members:
+            r["conf_n"] = r_n
+    return rows
+
+
+def _fin_national(rows):
+    """The national strip. Net balance is budgets minus spending across the
+    nation; money left at one program cannot cover another's deficit, so
+    the unspent money and the deficits are also given apart."""
+    if not rows:
+        return None
+    budget = sum(r["budget"] for r in rows)
+    spent = sum(r["spent"] for r in rows)
+    left = [r["balance"] for r in rows if r["balance"] > 0]
+    short = [r["balance"] for r in rows if r["balance"] < 0]
+    return {"programs": len(rows), "budget": budget, "spent": spent, "net": budget - spent,
+            "median": _fin_median([r["budget"] for r in rows]),
+            "used": (spent / budget) if budget > 0 else None,
+            "over": sum(1 for r in rows if r["over"]),
+            "unspent": sum(left), "unspent_n": len(left),
+            "deficit": sum(short), "deficit_n": len(short),
+            "booster": sum(r["booster"] for r in rows)}
+
+
+def _fin_conf_rows(rows):
+    """Conference totals. Utilization is total spending over total budget,
+    never an average of the programs' percentages. Independents are kept
+    apart and not ranked."""
+    nat = sum(r["budget"] for r in rows) or 0
+    groups = {}
+    for r in rows:
+        groups.setdefault(r["conf"] or FIN_INDEPENDENT, []).append(r)
+    out = []
+    for conf, members in groups.items():
+        budgets = [m["budget"] for m in members]
+        budget = sum(budgets)
+        spent = sum(m["spent"] for m in members)
+        hi = max(members, key=lambda m: m["budget"])
+        lo = min(members, key=lambda m: m["budget"])
+        pcts = [m for m in members if m["pct"] is not None]
+        w = sum(m["w"] for m in pcts)
+        l = sum(m["l"] for m in pcts)
+        out.append({
+            "conf": conf, "independent": conf == FIN_INDEPENDENT, "members": len(members),
+            "budget": budget, "share": (budget / nat) if nat > 0 else None,
+            "avg": budget / len(members), "med": _fin_median(budgets), "spent": spent,
+            "balance": budget - spent, "used": (spent / budget) if budget > 0 else None,
+            "hi": hi, "lo": lo,
+            "disparity": (hi["budget"] / lo["budget"]) if lo["budget"] > 0 else None,
+            "over": sum(1 for m in members if m["over"]), "box": _fin_quartiles(budgets),
+            "w": w, "l": l, "pct": (w / (w + l)) if (w + l) else None,
+            "booster": sum(m["booster"] for m in members),
+        })
+    ranked = [c for c in out if not c["independent"]]
+    for key in ("budget", "share", "avg", "med", "spent", "balance", "used", "disparity", "over", "members"):
+        rk = _fin_rank(ranked, key)
+        for i, c in enumerate(ranked):
+            c.setdefault("rk", {})[key] = rk.get(i)
+    perf = _fin_rank(ranked, "pct")
+    for i, c in enumerate(ranked):
+        c["rk"]["perf"] = perf.get(i)
+    ranked.sort(key=lambda c: -c["budget"])
+    return ranked + [c for c in out if c["independent"]]
+
+
+def _fin_players(sess, dyn, y, rows=None):
+    """Every paid player in the nation for season `y`, with the program's
+    payroll share and how her pay compares with players of her position
+    and overall (within two points)."""
+    from engine import nil_economy as ne
+    if not y:
+        return []
+    confs = _fin_confs(dyn, sess.get("season") if sess else None)
+    out = []
+    for team, b in ne.book(dyn, y).items():
+        pay = _fin_pay_list(b)
+        if pay is None:
+            pay = [dict(r, key="", partial=True) for r in (b.get("top") or [])]
+        spent = float(b.get("spent", 0) or 0)
+        for r in pay:
+            amt = float(r.get("amount", 0) or 0)
+            boo = float(r.get("booster", 0) or 0)
+            out.append({"name": r.get("name", ""), "team": team, "conf": confs.get(team, ""),
+                        "pos": r.get("pos", ""), "cls": _YR.get(r.get("year"), r.get("year", "") or ""),
+                        "year_full": r.get("year", ""), "ovr": int(r.get("ovr", 0) or 0),
+                        "amount": amt, "booster": boo, "total": amt + boo,
+                        "share": (amt / spent) if spent > 0 else None,
+                        "deal": _KIND.get(r.get("kind"), r.get("kind", "") or ""),
+                        "franchise": bool(r.get("franchise"))})
+    # Peer pay: the median for her position within two overall points.
+    buckets = {}
+    for p in out:
+        buckets.setdefault(p["pos"], {}).setdefault(p["ovr"], []).append(p["amount"])
+    for p in out:
+        pool = []
+        for o in range(p["ovr"] - 2, p["ovr"] + 3):
+            pool.extend(buckets.get(p["pos"], {}).get(o, []))
+        med = _fin_median(pool) if len(pool) >= 3 else None
+        p["peer"] = med
+        p["vs_peer"] = (p["amount"] / med) if med else None
+    wpa = _fin_wpa(sess, dyn, y)
+    for p in out:
+        v = wpa.get((p["team"], p["name"])) if wpa else None
+        p["wpa"] = v
+        p["per_wpa"] = (p["amount"] / v) if v and v > 0.05 else None
+    out.sort(key=lambda p: (-p["total"], -p["amount"]))
+    for key in ("total", "amount", "booster", "share", "ovr", "vs_peer", "wpa"):
+        rk = _fin_rank(out, key)
+        for i, p in enumerate(out):
+            p.setdefault("rk", {})[key] = rk.get(i)
+    return out
+
+
+def _fin_wpa(sess, dyn, y):
+    """Win probability added by player for the season being played: the
+    production number the player page already shows. Empty for earlier
+    seasons, whose game logs are not kept."""
+    season = sess.get("season") if sess else None
+    if season is None or y != getattr(dyn, "current_year", None):
+        return {}
+    cached = _cache_get(season, "fin-wpa")
+    if cached is not None:
+        return cached
+    out = {}
+    for g in _all_college_games(season):
+        if not g.completed or not getattr(g, "full_result", None):
+            continue
+        for side, team in (("home", g.home_team), ("away", g.away_team)):
+            for pg in (g.full_result.get("player_stats", {}) or {}).get(side, []) or []:
+                k = (team, pg.get("name"))
+                out[k] = out.get(k, 0.0) + float(pg.get("wpa", 0) or 0)
+    _cache_set(season, "fin-wpa", out)
+    return out
+
+
+FIN_PAGE = 50
+
+
+def _fin_sort(items, key, direction, allowed, default):
+    """Sort the full list on the server before it is cut into pages.
+    Missing values go last either way. Returns (items, key, direction)."""
+    key = key if key in allowed else default
+    direction = "asc" if direction == "asc" else "desc"
+    have = [i for i in items if i.get(key) is not None]
+    none = [i for i in items if i.get(key) is None]
+    have.sort(key=lambda i: i[key], reverse=(direction == "desc"))
+    return have + none, key, direction
+
+
+def _fin_paginate(items, page, per=FIN_PAGE):
+    """One page of a list, and what the pager shows."""
+    total = len(items)
+    pages = max(1, -(-total // per))
+    try:
+        page = int(page or 1)
+    except (TypeError, ValueError):
+        page = 1
+    page = max(1, min(pages, page))
+    lo = (page - 1) * per
+    chunk = items[lo:lo + per]
+    return chunk, {"page": page, "pages": pages, "total": total,
+                   "first": lo + 1 if chunk else 0, "last": lo + len(chunk)}
+
+
+def _fin_query(**kw):
+    """Query string of the values set, for pager and sort links."""
+    from urllib.parse import urlencode
+    return urlencode({k: v for k, v in kw.items() if v not in (None, "")})
+
+
+
+def _fin_ctx(request, sess, dyn, session_id, y, ys, tab, rows=None, **kw):
+    """What every Finances & NIL page shares: the dynasty, the season
+    picker, the national strip and the tabs."""
+    if rows is None:
+        rows = _fin_rows(sess, dyn, y)
+    return _ctx(request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+                my_team=dyn.coach.team_name, year=y, years=ys, tab=tab, fin_tabs=FIN_TABS,
+                rows=rows, nat=_fin_national(rows), has_season=sess.get("season") is not None,
+                live_year=(y == dyn.current_year and sess.get("season") is not None), **kw)
+
+
+def _fin_pct(v, digits=1):
+    return "" if v is None else f"{100 * v:.{digits}f}%"
+
+
+templates.env.filters["pct"] = _fin_pct
+
+
+def _fin_pctchg(v, digits=1):
+    """A change in percent with a plus or a minus sign: +4.2%, \u22121.1%."""
+    if v is None:
+        return ""
+    x = 100 * v
+    return ("+" if x >= 0 else "\u2212") + f"{abs(x):.{digits}f}%"
+
+
+def _fin_signed(v):
+    try:
+        v = int(v)
+    except (TypeError, ValueError):
+        return ""
+    return ("+" if v > 0 else "\u2212" if v < 0 else "") + str(abs(v))
+
+
+templates.env.filters["pctchg"] = _fin_pctchg
+templates.env.filters["signed"] = _fin_signed
+
+
+def _fin_standings_anchor(season, conf):
+    """The id of a conference's table on the standings page."""
+    try:
+        names = sorted((getattr(season, "conferences", {}) or {}).keys())
+        return f"#st-{names.index(conf) + 1}"
+    except (ValueError, AttributeError):
+        return ""
+
+
+# ── Charts (inline SVG, theme colors through CSS) ──────────────────────
+
+def _svg_esc(s):
+    from markupsafe import escape
+    return str(escape(str(s)))
+
+
+def _svg_hbars(items, label, fmt=lambda v: f"{v:.1f}%", width=520, row=18):
+    """Horizontal bars: items are (name, value, title)."""
+    from markupsafe import Markup
+    if not items:
+        return ""
+    top = max(v for _, v, _ in items) or 1
+    lw, vw = 170, 56
+    pw = width - lw - vw
+    h = row * len(items) + 4
+    parts = [f'<svg class="fin-svg" viewBox="0 0 {width} {h}" width="100%" role="img" aria-label="{_svg_esc(label)}" preserveAspectRatio="xMinYMin meet">']
+    for i, (name, v, title) in enumerate(items):
+        y = 2 + i * row
+        w = max(1.0, pw * v / top)
+        parts.append(f'<g><title>{_svg_esc(title)}</title>'
+                     f'<text x="{lw - 6}" y="{y + row * 0.68:.1f}" text-anchor="end" class="lbl">{_svg_esc(name)}</text>'
+                     f'<rect x="{lw}" y="{y + 3}" width="{w:.1f}" height="{row - 7}" rx="2" class="bar"/>'
+                     f'<text x="{lw + w + 4:.1f}" y="{y + row * 0.68:.1f}" class="val">{_svg_esc(fmt(v))}</text></g>')
+    parts.append("</svg>")
+    return Markup("".join(parts))
+
+
+def _svg_boxes(items, label, width=520, row=20):
+    """Horizontal box plots on a log scale: items are (name, quartiles, title)."""
+    import math
+    from markupsafe import Markup
+    from engine.nil_economy import fmt
+    items = [it for it in items if it[1]]
+    if not items:
+        return ""
+    lo = min(it[1]["min"] for it in items)
+    hi = max(it[1]["max"] for it in items)
+    lo, hi = max(1.0, lo * 0.9), max(hi * 1.1, lo * 2)
+    lw = 170
+    pw = width - lw - 12
+    def x(v):
+        return lw + pw * (math.log10(max(v, 1.0)) - math.log10(lo)) / (math.log10(hi) - math.log10(lo))
+    h = row * len(items) + 22
+    parts = [f'<svg class="fin-svg" viewBox="0 0 {width} {h}" width="100%" role="img" aria-label="{_svg_esc(label)}" preserveAspectRatio="xMinYMin meet">']
+    tick = 10 ** math.floor(math.log10(lo))
+    while tick <= hi:
+        for m in (1, 3):
+            t = tick * m
+            if lo <= t <= hi:
+                parts.append(f'<line x1="{x(t):.1f}" x2="{x(t):.1f}" y1="0" y2="{h - 16}" class="grid"/>'
+                             f'<text x="{x(t):.1f}" y="{h - 4}" text-anchor="middle" class="tick">{_svg_esc(fmt(t, short=True))}</text>')
+        tick *= 10
+    for i, (name, q, title) in enumerate(items):
+        y = 2 + i * row
+        mid = y + row / 2 - 1
+        parts.append(f'<g><title>{_svg_esc(title)}</title>'
+                     f'<text x="{lw - 6}" y="{y + row * 0.66:.1f}" text-anchor="end" class="lbl">{_svg_esc(name)}</text>'
+                     f'<line x1="{x(q["min"]):.1f}" x2="{x(q["max"]):.1f}" y1="{mid:.1f}" y2="{mid:.1f}" class="whisk"/>'
+                     f'<rect x="{x(q["q1"]):.1f}" y="{y + 4}" width="{max(1.5, x(q["q3"]) - x(q["q1"])):.1f}" height="{row - 9}" rx="2" class="box"/>'
+                     f'<line x1="{x(q["med"]):.1f}" x2="{x(q["med"]):.1f}" y1="{y + 3}" y2="{y + row - 4}" class="med"/></g>')
+    parts.append("</svg>")
+    return Markup("".join(parts))
+
+
+def _svg_lines(years, series, label, width=640, height=200, fmt=None):
+    """A line chart over seasons. `series` is a list of (name, values, css
+    class); values may hold None. Nothing is drawn for fewer than two seasons."""
+    from markupsafe import Markup
+    from engine.nil_economy import fmt as bfmt
+    fmt = fmt or (lambda v: bfmt(v, short=True))
+    if len(years) < 2:
+        return ""
+    vals = [v for _, vs, _ in series for v in vs if v is not None]
+    if not vals:
+        return ""
+    lo = min(0.0, min(vals))
+    hi = max(vals) * 1.08 or 1
+    l, r, t, b = 62, 90, 8, 22
+    pw, ph = width - l - r, height - t - b
+    def X(i):
+        return l + (pw * i / (len(years) - 1))
+    def Y(v):
+        return t + ph * (1 - (v - lo) / (hi - lo))
+    parts = [f'<svg class="fin-svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="{_svg_esc(label)}" preserveAspectRatio="xMinYMin meet">']
+    for k in range(5):
+        v = lo + (hi - lo) * k / 4
+        parts.append(f'<line x1="{l}" x2="{l + pw}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="grid"/>'
+                     f'<text x="{l - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" class="tick">{_svg_esc(fmt(v))}</text>')
+    step = max(1, len(years) // 8)
+    for i, yv in enumerate(years):
+        if i % step == 0 or i == len(years) - 1:
+            parts.append(f'<text x="{X(i):.1f}" y="{height - 6}" text-anchor="middle" class="tick">{yv}</text>')
+    for name, vs, cls in series:
+        pts = [(X(i), Y(v), v, years[i]) for i, v in enumerate(vs) if v is not None]
+        if not pts:
+            continue
+        d = " ".join(f"{'M' if j == 0 else 'L'}{px:.1f},{py:.1f}" for j, (px, py, _, _) in enumerate(pts))
+        parts.append(f'<path d="{d}" class="ln {cls}"/>')
+        for px, py, v, yr in pts:
+            parts.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4" class="pt {cls}"><title>{_svg_esc(name)}, {yr}: {_svg_esc(fmt(v))}</title></circle>')
+        px, py, v, _ = pts[-1]
+        parts.append(f'<text x="{px + 8:.1f}" y="{py + 4:.1f}" class="lbl">{_svg_esc(name)}</text>')
+    parts.append("</svg>")
+    return Markup("".join(parts))
+
+
 @router.get("/nil/", response_class=HTMLResponse)
 def nil_index(request: Request):
     from starlette.responses import RedirectResponse
@@ -9563,13 +10430,189 @@ def nil_index(request: Request):
 
 
 @router.get("/nil/{session_id}/", response_class=HTMLResponse)
-def nil_league(request: Request, session_id: str, year: str = ""):
+def nil_league(request: Request, session_id: str, year: str = "", q: str = "", conf: str = "",
+               market: str = "", status: str = "", sort: str = "", dir: str = "", page: int = 1):
+    """Programs: the national table of program finances, the section's
+    default view."""
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    rows = _fin_rows(sess, dyn, y)
+    confs = sorted({r["conf"] for r in rows if r["conf"]})
+    markets = [m for m in ("Major", "Large", "Medium", "Small") if any(r["market"] == m for r in rows)]
+    shown = rows
+    if q.strip():
+        ql = q.strip().lower()
+        shown = [r for r in shown if ql in r["team"].lower()]
+    if conf:
+        shown = [r for r in shown if (r["conf"] or FIN_INDEPENDENT) == conf]
+    if market:
+        shown = [r for r in shown if r["market"] == market]
+    if status == "over":
+        shown = [r for r in shown if r["over"]]
+    elif status == "under":
+        shown = [r for r in shown if not r["over"]]
+    shown, sort, dir = _fin_sort(shown, sort, dir, ("budget", "spent", "balance", "used", "paid", "avg",
+                                                    "top_amount", "gm_ovr", "team", "conf", "market", "gm_name"), "budget")
+    total_shown = len(shown)
+    shown, pg = _fin_paginate(shown, page)
+    f = {"q": q, "conf": conf, "market": market, "status": status, "sort": sort, "dir": dir}
+    return templates.TemplateResponse("nil/league.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "programs", rows=rows,
+        rows_shown=shown, total_shown=total_shown, confs=confs, markets=markets,
+        has_indep=any(not r["conf"] for r in rows), f=f, pg=pg, sort_key=sort, sort_dir=dir,
+        base_q=_fin_query(year=y, **f), sort_q=_fin_query(year=y, q=q, conf=conf, market=market, status=status),
+        season=sess.get("season")))
+
+
+@router.get("/nil/{session_id}/leaders", response_class=HTMLResponse)
+def nil_leaders(request: Request, session_id: str, year: str = ""):
+    """Programs that stand out: deficits, unspent money, concentrated
+    payrolls, spending per win, budget against results, and the biggest
+    changes from the season before."""
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    rows = _fin_rows(sess, dyn, y)
+    prev = {r["team"]: r for r in _fin_rows(sess, dyn, y - 1)} if y and (y - 1) in ys else {}
+    changes = []
+    for r in rows:
+        p = prev.get(r["team"])
+        if p:
+            d = r["budget"] - p["budget"]
+            changes.append(dict(r, prev_budget=p["budget"], d=d,
+                                dp=(d / p["budget"]) if p["budget"] > 0 else None))
+    def top(key, rev=True, src=None, n=10, keep=None):
+        src = rows if src is None else src
+        vals = [r for r in src if r.get(key) is not None and (keep is None or keep(r))]
+        return sorted(vals, key=lambda r: r[key], reverse=rev)[:n]
+    boards = {
+        "deficit": top("balance", rev=False, keep=lambda r: r["balance"] < 0),
+        "left": top("balance", keep=lambda r: r["balance"] > 0),
+        "top5": top("top5"),
+        "top_share": top("top_share"),
+        "per_win_hi": top("per_win"),
+        "per_win_lo": top("per_win", rev=False),
+        "over_perf": top("rk_gap", rev=False, keep=lambda r: r["rk_gap"] is not None and r["rk_gap"] < 0),
+        "under_perf": top("rk_gap", keep=lambda r: r["rk_gap"] is not None and r["rk_gap"] > 0),
+        "gain": top("d", src=changes, keep=lambda r: r["d"] > 0),
+        "loss": top("d", rev=False, src=changes, keep=lambda r: r["d"] < 0),
+    }
+    return templates.TemplateResponse("nil/leaders.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "programs", rows=rows, boards=boards,
+        has_results=any(r["pct"] is not None for r in rows), has_prev=bool(prev)))
+
+
+@router.get("/nil/{session_id}/conferences", response_class=HTMLResponse)
+def nil_conferences(request: Request, session_id: str, year: str = ""):
+    """Conference financial rankings with the share and spread charts."""
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    rows = _fin_rows(sess, dyn, y)
+    crows = _fin_conf_rows(rows)
+    ranked = [c for c in crows if not c["independent"]]
+    share_svg = _svg_hbars([(c["conf"], 100 * (c["share"] or 0),
+                             f'{c["conf"]}: {100 * (c["share"] or 0):.1f}% of the national NIL budget')
+                            for c in crows],
+                           f"Share of the national NIL budget by conference, {y}")
+    box_svg = _svg_boxes(sorted([(c["conf"], c["box"],
+                                  f'{c["conf"]}: smallest {_bucks(c["box"]["min"], True)}, middle {_bucks(c["box"]["med"], True)}, largest {_bucks(c["box"]["max"], True)}')
+                                 for c in crows], key=lambda t: -t[1]["med"]),
+                         f"Program budgets within each conference, {y}, log scale")
+    return templates.TemplateResponse("nil/conferences.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "conferences", rows=rows, crows=crows,
+        share_svg=share_svg, box_svg=box_svg, n_ranked=len(ranked)))
+
+
+@router.get("/nil/{session_id}/players", response_class=HTMLResponse)
+def nil_players(request: Request, session_id: str, year: str = "", conf: str = "", team: str = "",
+                pos: str = "", cls: str = "", n: int = 100, view: str = "list",
+                sort: str = "", dir: str = "", page: int = 1):
+    """Player earnings: the national pay leaderboard, the breakdowns by
+    position and class, and pay against ability and production."""
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    rows = _fin_rows(sess, dyn, y)
+    allp = _fin_players(sess, dyn, y)
+    teams = sorted({p["team"] for p in allp})
+    confs = sorted({p["conf"] for p in allp if p["conf"]})
+    poss = sorted({p["pos"] for p in allp if p["pos"]})
+    clss = [c for c in ("Fr.", "So.", "Jr.", "Sr.", "Gr.") if any(p["cls"] == c for p in allp)]
+    ps = allp
+    if conf:
+        ps = [p for p in ps if (p["conf"] or FIN_INDEPENDENT) == conf]
+    if team:
+        ps = [p for p in ps if p["team"] == team]
+    if pos:
+        ps = [p for p in ps if p["pos"] == pos]
+    if cls:
+        ps = [p for p in ps if p["cls"] == cls]
+    view = view if view in ("list", "breakdown", "value") else "list"
+    def group(key, order=None):
+        g = {}
+        for p in ps:
+            if p["amount"] > 0:
+                g.setdefault(p[key] or "Unknown", []).append(p["amount"])
+        total = sum(sum(v) for v in g.values()) or 0
+        out = [{"name": k, "n": len(v), "total": sum(v), "avg": sum(v) / len(v),
+                "med": _fin_median(v), "max": max(v), "share": (sum(v) / total) if total else None}
+               for k, v in g.items()]
+        if order:
+            out.sort(key=lambda r: order.index(r["name"]) if r["name"] in order else 99)
+        else:
+            out.sort(key=lambda r: -r["total"])
+        return out
+    by_pos = group("pos") if view == "breakdown" else []
+    by_cls = group("cls", ["Fr.", "So.", "Jr.", "Sr.", "Gr."]) if view == "breakdown" else []
+    value = {}
+    if view == "value":
+        rated = [p for p in ps if p["vs_peer"] is not None and p["amount"] >= 1000]
+        value["over"] = sorted(rated, key=lambda p: -p["vs_peer"])[:25]
+        value["under"] = sorted((p for p in rated if p["ovr"] >= 70), key=lambda p: p["vs_peer"])[:25]
+        prod = [p for p in ps if p["per_wpa"] is not None]
+        value["per_wpa_hi"] = sorted(prod, key=lambda p: -p["per_wpa"])[:25]
+        value["per_wpa_lo"] = sorted(prod, key=lambda p: p["per_wpa"])[:25]
+    ps_sorted, sort, dir = _fin_sort(ps, sort, dir, ("total", "amount", "booster", "share", "ovr",
+                                                     "vs_peer", "wpa", "name", "team", "conf", "pos", "cls"), "total")
+    chunk, pg = _fin_paginate(ps_sorted, page)
+    f = {"conf": conf, "team": team, "pos": pos, "cls": cls, "view": view if view != "list" else "",
+         "sort": sort if view == "list" else "", "dir": dir if view == "list" else ""}
+    return templates.TemplateResponse("nil/players.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "players", rows=rows,
+        players=chunk, total_players=len(ps), view=view, by_pos=by_pos, by_cls=by_cls,
+        value=value, has_wpa=any(p["wpa"] is not None for p in allp),
+        teams=teams, confs=confs, poss=poss, clss=clss, pg=pg, sort_key=sort, sort_dir=dir,
+        base_q=_fin_query(year=y, **f), sort_q=_fin_query(year=y, conf=conf, team=team, pos=pos, cls=cls),
+        f=f,
+        can_link=(y == dyn.current_year and sess.get("season") is not None)))
+
+
+@router.get("/nil/{session_id}/top-paid")
+def nil_top_paid(request: Request, session_id: str, year: str = "", n: int = 25):
+    """The old highest paid page lives on as the player earnings board."""
+    return RedirectResponse(f"/stats/nil/{session_id}/players" + (f"?year={year}" if year else ""),
+                            status_code=301)
+
+
+@router.get("/nil/{session_id}/help", response_class=HTMLResponse)
+def nil_help(request: Request, session_id: str, year: str = ""):
+    """How NIL works: the mechanics, kept off the main pages."""
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    return templates.TemplateResponse("nil/help.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "", franchise_cut=round(100 * ne.FRANCHISE_CUTOFF),
+        budget_min=ne.BUDGET_MIN, budget_max=ne.BUDGET_MAX, player_cap=round(100 * ne.PLAYER_CAP)))
+
+
+@router.get("/nil/{session_id}/moves", response_class=HTMLResponse)
+def nil_moves(request: Request, session_id: str, year: str = ""):
+    """The offseason: franchise players, why players left, who left for
+    money, who was kept with a raise, the coaching carousel and front
+    office moves. This was the bottom half of the old NIL page."""
     from engine import nil_economy as ne
     sess, dyn = _nil_dynasty(session_id)
     y, ys = _nil_year(dyn, year)
     st = ne.state(dyn)
-    rows = ne.league_rows(dyn, y) if y else []
-    budgets = sorted(r["budget"] for r in rows)
     move_year = max((int(k) for k in st["money_moves"]), default=None)
     off_year = max((int(k) for k in st["open"] if st["open"][k].get("plans")), default=None)
     live_moves = _live_money_moves(sess)
@@ -9580,27 +10623,28 @@ def nil_league(request: Request, session_id: str, year: str = ""):
         st_moves, move_year = live_moves, off_year
     else:
         st_moves = st["money_moves"].get(str(move_year), []) if move_year else []
-    return templates.TemplateResponse("nil/league.html", _ctx(
-        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
-        my_team=dyn.coach.team_name, year=y, years=ys, rows=rows,
-        total_budget=sum(budgets), total_spent=sum(r["spent"] for r in rows),
-        budget_low=budgets[0] if budgets else 0, budget_high=budgets[-1] if budgets else 0,
-        budget_mid=budgets[len(budgets) // 2] if budgets else 0,
-        deals=ne.biggest_deals(dyn, y, 25) if y else [],
+    return templates.TemplateResponse("nil/moves.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "",
         moves=st_moves, move_year=move_year, portal_open=live_moves is not None,
         kept=st["kept"].get(str(off_year), []) if off_year else [], off_year=off_year,
         off=st["open"].get(str(off_year), {}) if off_year else {},
         events=sorted(((int(k), e) for k, evs in st["events"].items() for e in evs
                        if e.get("kind") != "sc_renewed"),
                       key=lambda t: -t[0])[:40],
-        has_season=sess.get("season") is not None,
         why_year=why_year, why_counts=why_counts, why_rows=why_rows[:120], why_total=len(why_rows),
         franchise_new=ne.franchise_rows(dyn, off_year) if off_year else [],
         franchise_all=ne.franchise_rows(dyn), franchise_cut=round(100 * ne.FRANCHISE_CUTOFF),
         franchise_ok=len((st["open"].get(str(off_year), {}) if off_year else {}).get("franchise_ok") or []),
         coach_news_year=_coach_news[0], coach_news=_coach_news[1][:80],
         coach_news_counts=_news_counts(_coach_news[1]),
+        gm_ids=_fin_gm_names(st),
     ))
+
+
+def _fin_gm_names(st):
+    """GM name to id, for linking names in the event log."""
+    from engine import front_office as fo
+    return {fo.gm_name(g): gid for gid, g in _fin_gm_index(st).items()}
 
 
 def _news_counts(rows):
@@ -9610,33 +10654,95 @@ def _news_counts(rows):
     return out
 
 
+def _fin_team_or_404(dyn, team_name):
+    from engine import nil_economy as ne
+    if ne.gm_for(dyn, team_name) is None and not any(team_name in b for b in ne.state(dyn)["books"].values()):
+        raise HTTPException(404, f"No front office for '{team_name}'")
+
+
+def _fin_team_history(sess, dyn, team, ys):
+    """A program's season by season money, with national ranks and the
+    change from the season before. Oldest first."""
+    out = []
+    for y in sorted(ys):
+        rows = _fin_rows(sess, dyn, y)
+        r = next((x for x in rows if x["team"] == team), None)
+        if r:
+            out.append(dict(r, year=y, n=len(rows)))
+    for i, r in enumerate(out):
+        p = out[i - 1] if i and out[i - 1]["year"] == r["year"] - 1 else None
+        r["d_budget"] = (r["budget"] - p["budget"]) if p else None
+        r["dp_budget"] = ((r["budget"] - p["budget"]) / p["budget"]) if p and p["budget"] > 0 else None
+        r["d_spent"] = (r["spent"] - p["spent"]) if p else None
+        r["dp_spent"] = ((r["spent"] - p["spent"]) / p["spent"]) if p and p["spent"] > 0 else None
+    return out
+
+
 @router.get("/nil/{session_id}/team/{team_name}", response_class=HTMLResponse)
 def nil_team(request: Request, session_id: str, team_name: str, year: str = ""):
+    """A program's finances: budget and spending with national and
+    conference ranks, payroll spread, and money against results."""
+    from engine import nil_economy as ne, coach_money as cmy
+    sess, dyn = _nil_dynasty(session_id)
+    _fin_team_or_404(dyn, team_name)
+    y, ys = _nil_year(dyn, year)
+    rows = _fin_rows(sess, dyn, y)
+    me = next((r for r in rows if r["team"] == team_name), None)
+    pay = ne.team_pay_rows(dyn, team_name, y) if y else []
+    groups = {}
+    for p in pay:
+        g = groups.setdefault(p.get("pos", ""), {"pos": p.get("pos", ""), "n": 0, "pay": 0.0})
+        g["n"] += 1
+        g["pay"] += float(p.get("amount", 0) or 0)
+    spent = me["spent"] if me else 0
+    groups = sorted(groups.values(), key=lambda g: -g["pay"])
+    for g in groups:
+        g["share"] = (g["pay"] / spent) if spent > 0 else None
+        g["avg"] = g["pay"] / g["n"] if g["n"] else 0
+    wpa = _fin_wpa(sess, dyn, y)
+    prod = []
+    for p in pay[:15]:
+        v = wpa.get((team_name, p.get("name"))) if wpa else None
+        prod.append(dict(p, cls=_YR.get(p.get("year"), p.get("year", "")), wpa=v,
+                         per_wpa=(p["amount"] / v) if v and v > 0.05 else None))
+    staff = ne.staff_payroll(dyn, team_name)
+    plan = None
+    st = ne.state(dyn)
+    for k in sorted(st["open"], key=int, reverse=True):
+        if team_name in (st["open"][k].get("plans") or {}):
+            plan = dict(st["open"][k]["plans"][team_name], year=int(k))
+            break
+    hist = _fin_team_history(sess, dyn, team_name, ys)
+    return templates.TemplateResponse("nil/team.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "programs", rows=rows,
+        team_name=team_name, is_mine=(team_name == dyn.coach.team_name), sub="finances",
+        me=me, groups=groups, prod=prod if wpa else [], staff=staff, plan=plan,
+        hist=hist[-6:], season=sess.get("season"),
+        standings_anchor=_fin_standings_anchor(sess.get("season"), me["conf"]) if me and me["conf"] else ""))
+
+
+@router.get("/nil/{session_id}/team/{team_name}/front-office", response_class=HTMLResponse)
+def nil_team_office(request: Request, session_id: str, team_name: str, year: str = ""):
+    """A program's front office: the GM and S&C coach, and the player
+    moves the money touched."""
     from engine import nil_economy as ne
     sess, dyn = _nil_dynasty(session_id)
     if ne.gm_for(dyn, team_name) is None:
         raise HTTPException(404, f"No front office for '{team_name}'")
     y, ys = _nil_year(dyn, year)
     gm, sc = _front_office_ctx(dyn, team_name, dyn.current_year)
-    b = ne.book(dyn, y).get(team_name, {}) if y else {}
     st = ne.state(dyn)
     moves = [dict(m, year=int(k)) for k, ms in st["money_moves"].items() for m in ms
              if m["from"] == team_name or m.get("to") == team_name]
     moves.sort(key=lambda m: (-m["year"], -m["asking"]))
     kept = [dict(m, year=int(k)) for k, ms in st["kept"].items() for m in ms if m["team"] == team_name]
-    plan = None
-    for k in sorted(st["open"], key=int, reverse=True):
-        if team_name in (st["open"][k].get("plans") or {}):
-            plan = dict(st["open"][k]["plans"][team_name], year=int(k))
-            break
-    return templates.TemplateResponse("nil/team.html", _ctx(
-        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
-        team_name=team_name, is_mine=(team_name == dyn.coach.team_name),
-        year=y, years=ys, book=b, rows=ne.team_pay_rows(dyn, team_name, y) if y else [],
-        gm=gm, sc=sc, history=ne.team_history(dyn, team_name), moves=moves, kept=kept,
-        plan=plan, fired_this_year=st["user_fired"].get(str(dyn.current_year)) == team_name,
-        has_season=sess.get("season") is not None,
-        market=ne.MARKET_LABEL.get(b.get("market"), ""),
+    rows = _fin_rows(sess, dyn, y)
+    return templates.TemplateResponse("nil/front_office.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "programs", rows=rows,
+        me=next((r for r in rows if r["team"] == team_name), None),
+        team_name=team_name, is_mine=(team_name == dyn.coach.team_name), sub="office",
+        gm=gm, sc=sc, moves=moves, kept=kept,
+        fired_this_year=st["user_fired"].get(str(dyn.current_year)) == team_name,
         at_risk=_at_risk(sess, dyn, team_name),
         portal_rows=sorted((dict(r, year=int(k)) for k, rs in (st.get("portal_log") or {}).items()
                             for r in rs if r["from"] == team_name or r.get("to") == team_name),
@@ -9644,6 +10750,293 @@ def nil_team(request: Request, session_id: str, team_name: str, year: str = ""):
         franchise=[r for r in ne.franchise_rows(dyn) if r["team"] == team_name],
         seat=_sc_seat_ctx(sess, dyn, team_name),
     ))
+
+
+@router.get("/nil/{session_id}/team/{team_name}/history", response_class=HTMLResponse)
+def nil_team_history(request: Request, session_id: str, team_name: str, year: str = "", page: int = 1):
+    """A program's money across the dynasty."""
+    sess, dyn = _nil_dynasty(session_id)
+    _fin_team_or_404(dyn, team_name)
+    y, ys = _nil_year(dyn, year)
+    hist = _fin_team_history(sess, dyn, team_name, ys)
+    me = next((h for h in hist if h["year"] == y), None)
+    yrs = [h["year"] for h in hist]
+    chart = _svg_lines(yrs, [("Budget", [h["budget"] for h in hist], "s1"),
+                             ("Spending", [h["spent"] for h in hist], "s2")],
+                       f"{team_name} NIL budget and spending by season")
+    rank_chart = _svg_lines(yrs, [("Budget rank", [h["rk"]["budget"] for h in hist], "s1")],
+                            f"{team_name} national budget rank by season", height=150,
+                            fmt=lambda v: f"{v:.0f}")
+    return templates.TemplateResponse("nil/team_history.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "programs",
+        team_name=team_name, is_mine=(team_name == dyn.coach.team_name), sub="history", me=me,
+        hist=_fin_paginate(list(reversed(hist)), page)[0], pg=_fin_paginate(list(reversed(hist)), page)[1],
+        base_q=_fin_query(year=y), chart=chart, rank_chart=rank_chart))
+
+
+def _fin_gm_row(gm, year, books_year, confs):
+    from engine import front_office as fo
+    team = gm.get("team")
+    b = books_year.get(team) if team else None
+    budget = float(b.get("budget", 0) or 0) if b else None
+    spent = float(b.get("spent", 0) or 0) if b else None
+    ja, jp = gm.get("judging_ability", 50), gm.get("judging_potential", 50)
+    return {"id": gm["id"], "name": fo.gm_name(gm), "team": team, "conf": confs.get(team, "") if team else "",
+            "ovr": fo.gm_overall(gm), "negotiation": gm.get("negotiation", 50),
+            "talent": (ja + jp) / 2, "ja": ja, "jp": jp, "youngsters": gm.get("youngsters", 50),
+            "budgeting": gm.get("budgeting", 50), "boosters": gm.get("boosters", 50),
+            "reputation": float(gm.get("reputation", 50) or 0), "budget": budget, "spent": spent,
+            "used": (spent / budget) if budget else None,
+            "tenure": (max(0, year - int(gm.get("since", year))) + 1) if team else None,
+            "seasons": int(gm.get("seasons", 0) or 0), "wins": int(gm.get("wins", 0) or 0),
+            "losses": int(gm.get("losses", 0) or 0), "fired": int(gm.get("fired", 0) or 0),
+            "age": gm.get("age"), "persona": fo.gm_persona(gm)["label"],
+            "stints": len(gm.get("history") or [])}
+
+
+@router.get("/nil/{session_id}/gms", response_class=HTMLResponse)
+def nil_gms(request: Request, session_id: str, year: str = "", who: str = "working", conf: str = "",
+            sort: str = "", dir: str = "", page: int = 1):
+    """The national directory of general managers."""
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    st = ne.state(dyn)
+    confs = _fin_confs(dyn, sess.get("season"))
+    cur = ne.book(dyn, dyn.current_year) or ne.book(dyn, y)
+    allg = [_fin_gm_row(g, dyn.current_year, cur, confs) for g in _fin_gm_index(st).values()]
+    who = who if who in ("working", "free", "all") else "working"
+    gl = [g for g in allg if (who == "all") or (who == "working" and g["team"]) or (who == "free" and not g["team"])]
+    if conf:
+        gl = [g for g in gl if (g["conf"] or FIN_INDEPENDENT) == conf]
+    gl.sort(key=lambda g: (-g["ovr"], g["name"]))
+    for key in ("ovr", "negotiation", "talent", "budgeting", "boosters", "reputation", "budget", "spent", "used", "tenure"):
+        rk = _fin_rank(gl, key)
+        for i, g in enumerate(gl):
+            g.setdefault("rk", {})[key] = rk.get(i)
+    gl, sort, dir = _fin_sort(gl, sort, dir, ("ovr", "negotiation", "talent", "budgeting", "boosters",
+                                              "reputation", "budget", "spent", "used", "tenure", "wins",
+                                              "name", "team", "conf"), "ovr")
+    total_gms = len(gl)
+    gl, pg = _fin_paginate(gl, page)
+    return templates.TemplateResponse("nil/gms.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "gms", gms=gl, who=who, conf=conf, pg=pg,
+        sort_key=sort, sort_dir=dir, total_gms=total_gms,
+        base_q=_fin_query(year=y, who=who if who != "working" else "", conf=conf, sort=sort, dir=dir),
+        sort_q=_fin_query(year=y, who=who if who != "working" else "", conf=conf),
+        confs=sorted({c for c in confs.values() if c}),
+        counts={"working": sum(1 for g in allg if g["team"]), "free": sum(1 for g in allg if not g["team"])},
+        cur_year=dyn.current_year))
+
+
+@router.get("/nil/{session_id}/gm/{gm_id}", response_class=HTMLResponse)
+def nil_gm(request: Request, session_id: str, gm_id: str, year: str = ""):
+    """A general manager's career: her appointments, and the money and
+    results of every program season she ran."""
+    from engine import nil_economy as ne, front_office as fo
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    st = ne.state(dyn)
+    gm = _fin_gm_index(st).get(gm_id)
+    if gm is None:
+        raise HTTPException(404, "That general manager is no longer in the game.")
+    view = fo.gm_view(gm, dyn.current_year)
+    try:
+        view["face_src"] = _coach_face_url_for(gm["id"], gm.get("gender") or "neutral",
+                                               gm.get("team") or "", gm.get("age") or 45)
+    except Exception:
+        view["face_src"] = None
+    seasons = []
+    by_year = {yy: _fin_rows(sess, dyn, yy) for yy in ys}
+    for yy in sorted(ys):
+        rows = by_year[yy]
+        for r in rows:
+            if r["gm_id"] == gm_id:
+                seasons.append(dict(r, year=yy, n=len(rows)))
+    for i, s in enumerate(seasons):
+        prev = next((p for p in by_year.get(s["year"] - 1, []) if p["team"] == s["team"]), None)
+        s["prev_budget"] = prev["budget"] if prev else None
+        s["d_budget"] = (s["budget"] - prev["budget"]) if prev else None
+        s["dp_budget"] = ((s["budget"] - prev["budget"]) / prev["budget"]) if prev and prev["budget"] > 0 else None
+    # Change over each stint with books: first season to last season.
+    stints = []
+    for h in reversed(gm.get("history") or []):
+        ss = [s for s in seasons if s["team"] == h.get("team") and s["year"] >= int(h.get("from", 0))
+              and (h.get("to") is None or s["year"] <= int(h["to"]))]
+        first, last = (ss[0], ss[-1]) if ss else (None, None)
+        stints.append(dict(h, books=len(ss), first=first, last=last,
+                           d_budget=(last["budget"] - (first["prev_budget"] if first["prev_budget"] is not None else first["budget"])) if ss else None,
+                           base=(first["prev_budget"] if ss and first["prev_budget"] is not None else (first["budget"] if ss else None)),
+                           conf=_fin_confs(dyn).get(h.get("team"), "")))
+    return templates.TemplateResponse("nil/gm.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "gms", gm=view, gm_id=gm_id, seasons=list(reversed(seasons)),
+        stints=stints, row=_fin_gm_row(gm, dyn.current_year, ne.book(dyn, dyn.current_year), _fin_confs(dyn)),
+        events=[(int(k), e) for k, evs in sorted(st["events"].items(), key=lambda kv: -int(kv[0])) for e in evs
+                if e.get("gm") == view["name"]]))
+
+
+@router.get("/nil/{session_id}/history", response_class=HTMLResponse)
+def nil_history(request: Request, session_id: str, year: str = "", team: str = "", conf: str = "",
+                page: int = 1):
+    """Money across the dynasty: national totals by season with the change
+    from the season before, conference and program rankings by season,
+    all time records and each program's or conference's path."""
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    seasons = sorted(ys)
+    by_year = {yy: _fin_rows(sess, dyn, yy) for yy in seasons}
+    nat = []
+    for yy in seasons:
+        n = _fin_national(by_year[yy])
+        if n:
+            nat.append(dict(n, year=yy))
+    for i, n in enumerate(nat):
+        p = nat[i - 1] if i and nat[i - 1]["year"] == n["year"] - 1 else None
+        for k in ("budget", "spent", "median"):
+            n["d_" + k] = (n[k] - p[k]) if p else None
+            n["dp_" + k] = ((n[k] - p[k]) / p[k]) if p and p[k] else None
+    nat_chart = _svg_lines([n["year"] for n in nat], [("Budget", [n["budget"] for n in nat], "s1"),
+                                                      ("Spending", [n["spent"] for n in nat], "s2")],
+                           "National NIL budget and spending by season")
+    conf_by_year = {yy: [c for c in _fin_conf_rows(by_year[yy]) if not c["independent"]] for yy in seasons}
+    conf_names = sorted({c["conf"] for cs in conf_by_year.values() for c in cs},
+                        key=lambda c: -next((x["budget"] for x in conf_by_year[seasons[-1]] if x["conf"] == c), 0)) if seasons else []
+    conf_matrix = [{"conf": c, "cells": [next((x for x in conf_by_year[yy] if x["conf"] == c), None) for yy in reversed(seasons)]}
+                   for c in conf_names]
+    leaders = [{"year": yy, "top": by_year[yy][:3]} for yy in reversed(seasons) if by_year[yy]]
+    # All time records. Older seasons keep only their three biggest deals,
+    # which is enough for the top of every deal board.
+    deals = []
+    for yy in seasons:
+        for t, b in ne.book(dyn, yy).items():
+            src = list((b.get("pay") or {}).values()) if b.get("pay") is not None else list(b.get("top") or [])
+            for r in src:
+                deals.append({"year": yy, "team": t, "name": r.get("name", ""), "pos": r.get("pos", ""),
+                              "ovr": r.get("ovr", 0), "amount": float(r.get("amount", 0) or 0),
+                              "share": (float(r.get("amount", 0) or 0) / b["spent"]) if b.get("spent") else None})
+    deals.sort(key=lambda d: -d["amount"])
+    top_by_season = []
+    for yy in reversed(seasons):
+        ds = [d for d in deals if d["year"] == yy][:3]
+        if ds:
+            top_by_season.append({"year": yy, "deals": ds})
+    budgets = sorted((dict(r, year=yy) for yy in seasons for r in by_year[yy]), key=lambda r: -r["budget"])
+    changes = []
+    for yy in seasons:
+        prev = {r["team"]: r for r in by_year.get(yy - 1, [])}
+        for r in by_year[yy]:
+            p = prev.get(r["team"])
+            if p:
+                d = r["budget"] - p["budget"]
+                changes.append({"year": yy, "team": r["team"], "prev": p["budget"], "budget": r["budget"], "d": d,
+                                "dp": (d / p["budget"]) if p["budget"] > 0 else None, "gm_id": r["gm_id"],
+                                "gm_name": r["gm_name"]})
+    unequal = sorted((dict(c, year=yy) for yy in seasons for c in conf_by_year[yy] if c["disparity"]),
+                     key=lambda c: -c["disparity"])[:15]
+    st = ne.state(dyn)
+    gms = []
+    for g in _fin_gm_index(st).values():
+        row = _fin_gm_row(g, dyn.current_year, ne.book(dyn, dyn.current_year), _fin_confs(dyn))
+        ran = [r for yy in seasons for r in by_year[yy] if r["gm_id"] == g["id"]]
+        row["book_seasons"] = len(ran)
+        row["overs"] = sum(1 for r in ran if r["over"])
+        row["avg_used"] = (sum(r["spent"] for r in ran) / sum(r["budget"] for r in ran)) if ran and sum(r["budget"] for r in ran) else None
+        row["pct"] = (row["wins"] / (row["wins"] + row["losses"])) if (row["wins"] + row["losses"]) else None
+        gms.append(row)
+    gms.sort(key=lambda g: (-g["seasons"], -(g["pct"] or 0), -g["reputation"]))
+    # A chosen program or conference: its path across the dynasty.
+    path, path_chart, path_name = [], "", ""
+    if team:
+        path_name = team
+        path = [dict(r, year=yy) for yy in seasons for r in by_year[yy] if r["team"] == team]
+    elif conf:
+        path_name = conf
+        path = [dict(c, year=yy) for yy in seasons for c in conf_by_year[yy] if c["conf"] == conf]
+    for i, r in enumerate(path):
+        p = path[i - 1] if i and path[i - 1]["year"] == r["year"] - 1 else None
+        r["d_budget"] = (r["budget"] - p["budget"]) if p else None
+        r["dp_budget"] = ((r["budget"] - p["budget"]) / p["budget"]) if p and p["budget"] > 0 else None
+    if path:
+        path_chart = _svg_lines([r["year"] for r in path], [("Budget", [r["budget"] for r in path], "s1"),
+                                                            ("Spending", [r["spent"] for r in path], "s2")],
+                                f"{path_name} NIL budget and spending by season")
+    top_bars = _svg_hbars([(f'{r["team"]} {r["year"]}', r["budget"], f'{r["team"]}, {r["year"]}: {_bucks(r["budget"])}')
+                           for r in budgets[:10]], "Largest program budgets in dynasty history",
+                          fmt=lambda v: _bucks(v, True))
+    return templates.TemplateResponse("nil/history.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "history", rows=by_year.get(y, []),
+        seasons=list(reversed(seasons)), nat_hist=_fin_paginate(list(reversed(nat)), page)[0],
+        pg=_fin_paginate(list(reversed(nat)), page)[1], base_q=_fin_query(year=y, team=team, conf=conf),
+        nat_chart=nat_chart,
+        conf_matrix=conf_matrix, leaders=leaders, deals=deals[:25], top_by_season=top_by_season,
+        budgets=budgets[:25], top_bars=top_bars,
+        gains=sorted((c for c in changes if c["d"] > 0), key=lambda c: -c["d"])[:15],
+        losses=sorted((c for c in changes if c["d"] < 0), key=lambda c: c["d"])[:15],
+        gains_pct=sorted((c for c in changes if c["dp"] is not None and c["dp"] > 0), key=lambda c: -c["dp"])[:15],
+        losses_pct=sorted((c for c in changes if c["dp"] is not None and c["dp"] < 0), key=lambda c: c["dp"])[:15],
+        unequal=unequal, gms=gms[:30], path=list(reversed(path)), path_chart=path_chart, path_name=path_name,
+        team=team, conf=conf, teams=sorted({r["team"] for yy in seasons for r in by_year[yy]}),
+        confs=[c for c in conf_names]))
+
+
+@router.get("/nil/{session_id}/conference/{conf}", response_class=HTMLResponse)
+def nil_conference(request: Request, session_id: str, conf: str, year: str = ""):
+    """A conference's money: its members by budget and by spending, its
+    best paid players, pay by position, its GMs, the gap between its
+    richest and poorest, its history, and money against results."""
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    rows = _fin_rows(sess, dyn, y)
+    members = [r for r in rows if (r["conf"] or FIN_INDEPENDENT) == conf]
+    if not members and conf not in _fin_confs(dyn).values():
+        raise HTTPException(404, f"No conference named '{conf}'")
+    crows = _fin_conf_rows(rows)
+    crow = next((c for c in crows if c["conf"] == conf), None)
+    by_spent = sorted(members, key=lambda r: -r["spent"])
+    players = [p for p in _fin_players(sess, dyn, y) if (p["conf"] or FIN_INDEPENDENT) == conf]
+    pos = {}
+    for p in players:
+        if p["amount"] > 0:
+            pos.setdefault(p["pos"], []).append(p["amount"])
+    ptotal = sum(sum(v) for v in pos.values())
+    by_pos = sorted(({"name": k, "n": len(v), "total": sum(v), "avg": sum(v) / len(v), "med": _fin_median(v),
+                      "max": max(v), "share": sum(v) / ptotal if ptotal else None} for k, v in pos.items()),
+                    key=lambda g: -g["total"])
+    gms = sorted((r for r in members if r["gm_id"]), key=lambda r: -(r["gm_ovr"] or 0))
+    st = ne.state(dyn)
+    gidx = _fin_gm_index(st)
+    gm_rows = []
+    for r in gms:
+        g = gidx.get(r["gm_id"])
+        if g:
+            gm_rows.append(dict(_fin_gm_row(g, dyn.current_year, ne.book(dyn, y), _fin_confs(dyn)), team=r["team"],
+                                budget=r["budget"], spent=r["spent"], used=r["used"]))
+    hist = []
+    for yy in sorted(ys):
+        c = next((c for c in _fin_conf_rows(_fin_rows(sess, dyn, yy)) if c["conf"] == conf), None)
+        if c:
+            hist.append(dict(c, year=yy))
+    for i, h in enumerate(hist):
+        p = hist[i - 1] if i and hist[i - 1]["year"] == h["year"] - 1 else None
+        h["d_budget"] = (h["budget"] - p["budget"]) if p else None
+        h["dp_budget"] = ((h["budget"] - p["budget"]) / p["budget"]) if p and p["budget"] > 0 else None
+    chart = _svg_lines([h["year"] for h in hist], [("Budget", [h["budget"] for h in hist], "s1"),
+                                                     ("Spending", [h["spent"] for h in hist], "s2")],
+                       f"{conf} total NIL budget and spending by season")
+    budget_bars = _svg_hbars([(r["team"], r["budget"], f'{r["team"]}: {_bucks(r["budget"])}') for r in members],
+                             f"{conf} program budgets, {y}", fmt=lambda v: _bucks(v, True))
+    perf = sorted((r for r in members if r["pct"] is not None), key=lambda r: (-r["pct"], -(r["w"] or 0)))
+    for i, r in enumerate(perf):
+        r["crk_perf"] = i + 1
+    return templates.TemplateResponse("nil/conference.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "conferences", rows=rows, conf=conf, crow=crow,
+        n_ranked=sum(1 for c in crows if not c["independent"]),
+        members=members, by_spent=by_spent, players=players[:25], by_pos=by_pos, gm_rows=gm_rows,
+        hist=list(reversed(hist)), chart=chart, budget_bars=budget_bars, perf=perf,
+        standings_anchor=_fin_standings_anchor(sess.get("season"), conf),
+        can_link=(y == dyn.current_year and sess.get("season") is not None)))
 
 
 _KIND = {"base": "Set by the GM", "kept": "Raise to stay", "transfer": "Transfer deal",
@@ -9684,10 +11077,11 @@ def _staff_pay(dyn, team, year):
 
 @router.get("/nil/{session_id}/payroll/{team_name}", response_class=HTMLResponse)
 def nil_payroll(request: Request, session_id: str, team_name: str, year: str = "", staff: str = ""):
+    """A program's full payroll. Coach salaries show only on request and
+    are totalled apart from NIL."""
     from engine import nil_economy as ne
     sess, dyn = _nil_dynasty(session_id)
-    if ne.gm_for(dyn, team_name) is None:
-        raise HTTPException(404, f"No front office for '{team_name}'")
+    _fin_team_or_404(dyn, team_name)
     y, ys = _nil_year(dyn, year)
     b = ne.book(dyn, y).get(team_name, {}) if y else {}
     rows = []
@@ -9703,28 +11097,26 @@ def nil_payroll(request: Request, session_id: str, team_name: str, year: str = "
         g["pay"] += r["amount"]
     groups = sorted(groups.values(), key=lambda g: -g["pay"])
     for g in groups:
-        g["share"] = round(100.0 * g["pay"] / spent, 1) if spent else 0.0
-        g["avg"] = int(g["pay"] / g["n"]) if g["n"] else 0
+        g["share"] = (g["pay"] / spent) if spent else None
+        g["avg"] = (g["pay"] / g["n"]) if g["n"] else 0
     for r in rows:
-        r["pct"] = round(100.0 * r["amount"] / budget, 1) if budget else 0.0
-    # Where the program ranks in the league by what it spends.
-    league = sorted(((t, bk.get("spent", 0)) for t, bk in (ne.book(dyn, y) if y else {}).items()),
-                    key=lambda kv: -kv[1])
-    rank = next((i + 1 for i, (t, _) in enumerate(league) if t == team_name), None)
+        r["pct"] = (r["amount"] / budget) if budget else None
+        r["share"] = (r["amount"] / spent) if spent else None
+    fin_rows = _fin_rows(sess, dyn, y)
+    me = next((r for r in fin_rows if r["team"] == team_name), None)
     show_staff = staff == "1"
     coaches = _staff_pay(dyn, team_name, dyn.current_year) if show_staff else []
     from engine import coach_money as cmy
     pool = cmy.pool_view(dyn, team_name, dyn.current_year)
-    return templates.TemplateResponse("nil/payroll.html", _ctx(
-        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
-        team_name=team_name, year=y, years=ys, rows=rows, groups=groups,
+    return templates.TemplateResponse("nil/payroll.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "programs", rows=fin_rows, sub="payroll",
+        team_name=team_name, is_mine=(team_name == dyn.coach.team_name), me=me,
+        pay_rows=rows, groups=groups,
         budget=budget, spent=spent, room=budget - spent,
         booster=sum(r.get("booster", 0) or 0 for r in rows),
-        gm_name=b.get("gm_name", ""), market=ne.MARKET_LABEL.get(b.get("market"), ""),
+        gm_name=b.get("gm_name", ""), gm_id=b.get("gm"), market=ne.MARKET_LABEL.get(b.get("market"), ""),
         show_staff=show_staff, coaches=coaches, staff_total=sum(c["salary"] for c in coaches),
         staff_booster=sum(c["booster"] for c in coaches), pool=pool, pool_year=dyn.current_year,
-        has_season=sess.get("season") is not None,
-        rank=rank, programs=len(league),
     ))
 
 
@@ -9807,6 +11199,8 @@ def nil_portal(request: Request, session_id: str, year: str = "", view: str = "l
         y = int(year) if year else (years[0] if years else None)
     except ValueError:
         y = years[0] if years else None
+    if years and y not in years:
+        y = years[0]
     if open_rows and portal is not None and y == portal.year:
         rows = [dict(r) for r in open_rows]
     else:
@@ -9875,19 +11269,81 @@ def nil_portal(request: Request, session_id: str, year: str = "", view: str = "l
         schools=schools, positions=positions, school=school, status=status, position=position))
 
 
-@router.get("/nil/{session_id}/top-paid", response_class=HTMLResponse)
-def nil_top_paid(request: Request, session_id: str, year: str = "", n: int = 25):
-    from engine import nil_economy as ne
+@router.get("/nil/{session_id}/recruits", response_class=HTMLResponse)
+def nil_recruits(request: Request, session_id: str, year: str = "", view: str = "top",
+                 school: str = "", position: str = "", stars: str = "", status: str = "", page: int = 1):
+    """Recruiting classes by year: every recruit in a year's pool, where she
+    signed, and the team class rankings, with past years in a dropdown."""
     sess, dyn = _nil_dynasty(session_id)
-    y, ys = _nil_year(dyn, year)
-    n = max(10, min(100, int(n)))
-    rows = []
-    for r in (ne.biggest_deals(dyn, y, n=n) if y else []):
-        rows.append(dict(r, cls=_YR.get(r.get("year"), r.get("year", "")),
-                         deal=_KIND.get(r.get("kind"), r.get("kind", ""))))
-    return templates.TemplateResponse("nil/top_paid.html", _ctx(
+    season = sess.get("season")
+    hist = getattr(dyn, "recruiting_history", {}) or {}
+    years = sorted((int(y) for y in hist), reverse=True)
+    try:
+        y = int(year) if year else (years[0] if years else None)
+    except ValueError:
+        y = years[0] if years else None
+    if years and y not in years:
+        y = years[0]
+    rec = hist.get(y) or hist.get(str(y)) or {} if y is not None else {}
+    rows = [dict(r) for r in (rec.get("recruits") or [])]
+    recorded = bool(rec.get("recruits"))
+    for r in rows:
+        r["status"] = "Signed" if r.get("to") else "Unsigned"
+        r["to_chip"] = _team_chip(r.get("to"), season)
+    schools = sorted({r["to"] for r in rows if r.get("to")})
+    positions = sorted({r["pos"] for r in rows if r.get("pos")})
+    if school:
+        rows = [r for r in rows if r.get("to") == school]
+    if position:
+        rows = [r for r in rows if r["pos"] == position]
+    if stars:
+        rows = [r for r in rows if str(r["stars"]) == stars]
+    if status:
+        rows = [r for r in rows if r["status"] == status]
+    view = view if view in ("top", "teams", "position") else "top"
+    team_rows = []
+    if view == "teams":
+        by = {}
+        for r in rows:
+            if r.get("to") and not r.get("walkon"):
+                by.setdefault(r["to"], []).append(r)
+        for team, rs in by.items():
+            rs.sort(key=lambda x: x["rank"])
+            team_rows.append({"team": team, "chip": _team_chip(team, season), "n": len(rs),
+                              "avg": round(sum(x["stars"] for x in rs) / len(rs), 2),
+                              "five": sum(1 for x in rs if x["stars"] == 5),
+                              "four": sum(1 for x in rs if x["stars"] == 4),
+                              "best": rs[0]})
+        team_rows.sort(key=lambda t: (-t["avg"], -t["n"], t["team"]))
+        flat_n = len(team_rows)
+    groups = []
+    if view == "top":
+        groups = [{"label": "National rankings", "rows": rows}]
+    elif view == "position":
+        for pos in sorted({r["pos"] for r in rows}):
+            groups.append({"label": pos, "rows": [r for r in rows if r["pos"] == pos]})
+    flat = [(g["label"], r) for g in groups for r in g["rows"]] if view != "teams" else []
+    total = len(flat) if view != "teams" else flat_n
+    pages = max(1, -(-total // PORTAL_PAGE))
+    page = max(1, min(pages, int(page or 1)))
+    lo, hi = (page - 1) * PORTAL_PAGE, page * PORTAL_PAGE
+    if view == "teams":
+        team_rows = team_rows[lo:hi]
+        groups = []
+    else:
+        chunk = flat[lo:hi]
+        groups = []
+        for label, r in chunk:
+            if not groups or groups[-1]["label"] != label:
+                full = next((len(rs) for lb, rs in _group_sizes(flat) if lb == label), 0)
+                groups.append({"label": label, "rows": [], "full": full})
+            groups[-1]["rows"].append(r)
+    return templates.TemplateResponse("nil/recruits.html", _ctx(
         request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
-        year=y, years=ys, rows=rows, n=n))
+        year=y, years=years, view=view, groups=groups, team_rows=team_rows, total=total,
+        recorded=recorded, rankings=rec.get("class_rankings") or [],
+        schools=schools, positions=positions, school=school, position=position, stars=stars,
+        status=status, page=page, pages=pages, first=lo + 1 if total else 0, last=min(hi, total)))
 
 
 @router.get("/nil/{session_id}/team/{team_name}/sc-hire", response_class=HTMLResponse)
@@ -9927,7 +11383,16 @@ def _team_pay_section(sess, team_name):
         if not b:
             return None
         gm, sc = _front_office_ctx(dyn, team_name, year)
-        return {"year": year, "budget": b["budget"], "spent": b["spent"],
+        ranks = None
+        try:
+            frows = _fin_rows(sess, dyn, year)
+            me = next((r for r in frows if r["team"] == team_name), None)
+            if me:
+                ranks = {"budget": me["rk"]["budget"], "spent": me["rk"]["spent"], "n": len(frows),
+                         "conf": me["conf"], "conf_budget": me["crk"]["budget"], "conf_n": me["conf_n"]}
+        except Exception:
+            ranks = None
+        return {"year": year, "budget": b["budget"], "spent": b["spent"], "ranks": ranks,
                 "rows": ne.team_pay_rows(dyn, team_name, year), "gm": gm, "sc": sc,
                 "is_mine": team_name == dyn.coach.team_name,
                 "seat": _sc_seat_ctx(sess, dyn, team_name),

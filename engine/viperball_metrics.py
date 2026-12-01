@@ -197,7 +197,8 @@ def calculate_lateral_pct(plays: List[Dict], team: str) -> float:
     successful = sum(
         1 for p in lateral_plays
         if not p.get("fumble")
-        and p.get("result") not in ("lateral_intercepted", "int_return_td")
+        and p.get("result") not in ("lateral_intercepted", "int_return_td",
+                                    "interception_mark")
     )
 
     return round((successful / len(lateral_plays)) * 100, 1)
@@ -216,12 +217,12 @@ def calculate_explosive_plays(plays: List[Dict], team: str) -> int:
 def calculate_to_margin(plays: List[Dict], team: str) -> int:
     """Turnovers forced minus lost, attributed to the team at the snap.
 
-    Kick-pass and lateral interceptions, including pick-sixes, count once.
+    Kick-pass and lateral interceptions, including discounts and marks, count once.
     Safeties are points, not turnovers in this measure.
     """
     results = {
         "fumble", "turnover_on_downs", "kick_pass_intercepted",
-        "lateral_intercepted", "int_return_td",
+        "lateral_intercepted", "int_return_td", "interception_mark",
     }
     lost = 0
     forced = 0
@@ -395,11 +396,13 @@ def calculate_scoring_profile(plays: List[Dict], drives: List[Dict],
         return {
             "rush_tds": count["rush_td"], "lateral_tds": count["lateral_td"],
             "kp_tds": count["kp_td"], "return_tds": count["return_td"],
+            "discounts": count["discount"], "free_kicks_made": count["free_kick"],
             "dk_made": count["dk"], "pk_made": count["pk"],
             "safeties": count["safety"], "pindowns": count["pindown"],
             "bells": count["bell"], "bonus_scores": bonus_scores,
             "rush_td_pts": points["rush_td"], "lateral_td_pts": points["lateral_td"],
             "kp_td_pts": points["kp_td"], "return_td_pts": points["return_td"],
+            "discount_pts": points["discount"], "free_kick_pts": points["free_kick"],
             "dk_pts": points["dk"], "pk_pts": points["pk"],
             "safety_pts": points["safety"], "pindown_pts": points["pindown"],
             "bell_pts": points["bell"], "other_pts": points["other"],
@@ -409,6 +412,7 @@ def calculate_scoring_profile(plays: List[Dict], drives: List[Dict],
             "total_pts": total,
             "rush_pct": pct(points["rush_td"]), "lateral_pct": pct(points["lateral_td"]),
             "kp_pct": pct(points["kp_td"]), "return_pct": pct(points["return_td"]),
+            "discount_pct": pct(points["discount"]), "free_kick_pct": pct(points["free_kick"]),
             "dk_pct": pct(points["dk"]), "pk_pct": pct(points["pk"]),
             "snapkick_pct": pct(points["dk"] + points["pk"]),
             "safety_pct": pct(points["safety"]), "pindown_pct": pct(points["pindown"]),
@@ -431,13 +435,18 @@ def calculate_scoring_profile(plays: List[Dict], drives: List[Dict],
     pk_made = sum(1 for p in team_plays if p.get("play_type") == "place_kick"
                   and p.get("result") == "successful_kick")
     return_tds = sum(1 for p in team_plays if p.get("result") in (
-        "punt_return_td", "kick_return_td", "missed_dk_return_td", "int_return_td"))
-    total = 9 * (rush_tds + lateral_tds + kp_tds + return_tds) + 5 * dk_made + 3 * pk_made
+        "punt_return_td", "kick_return_td", "missed_dk_return_td"))
+    discounts = sum(1 for p in team_plays if p.get("result") == "int_return_td")
+    total = (9 * (rush_tds + lateral_tds + kp_tds + return_tds) + 6 * discounts
+             + 5 * dk_made + 3 * pk_made)
     def pct(value):
         return round(value / total * 100, 1) if total else 0.0
     return {
         "rush_tds": rush_tds, "lateral_tds": lateral_tds, "kp_tds": kp_tds,
         "return_tds": return_tds, "dk_made": dk_made, "pk_made": pk_made,
+        "discounts": discounts, "discount_pts": 6 * discounts,
+        "discount_pct": pct(6 * discounts),
+        "free_kicks_made": 0, "free_kick_pts": 0, "free_kick_pct": 0,
         "rush_td_pts": 9 * rush_tds, "lateral_td_pts": 9 * lateral_tds,
         "kp_td_pts": 9 * kp_tds, "return_td_pts": 9 * return_tds,
         "dk_pts": 5 * dk_made, "pk_pts": 3 * pk_made,
@@ -501,7 +510,8 @@ def calculate_defensive_impact(plays: List[Dict], drives: List[Dict],
     fumbles_forced = sum(1 for p in opponent_plays if p.get("result") == "fumble")
     tod_forced = sum(1 for p in opponent_plays if p.get("result") == "turnover_on_downs")
     ints_forced = sum(1 for p in opponent_plays
-                      if p.get("result") in ("kick_pass_intercepted", "lateral_intercepted", "int_return_td"))
+                      if p.get("result") in ("kick_pass_intercepted", "lateral_intercepted",
+                                             "int_return_td", "interception_mark"))
     total_turnovers_forced = fumbles_forced + tod_forced + ints_forced
 
     # Defensive stops: opponent drives that did NOT score

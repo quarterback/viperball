@@ -89,6 +89,9 @@ Main sources:
    keyboard focus and has a name, so keyboard users can scroll it. Source:
    [WCAG 2.1.1](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html),
    [WCAG 1.4.10](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html).
+6. A long list pages at 50 rows with the shared pager (`_paginate` in the router and
+   `templates/_pager.html`), sorts the whole list on the server before the page is cut, and
+   keeps its filters, such as the conference menu, in the address on every page.
 
 ## Color and contrast
 

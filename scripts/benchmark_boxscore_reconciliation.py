@@ -50,6 +50,9 @@ def run(games=8, seed=20261124):
             summary["points_x2"] += round(float(final[side]) * 2)
             summary["unclassified_x2"] += round(row["points"]["other"] * 2)
             summary["scoring_events"] += sum(row["counts"].values())
+            summary["discounts"] += row["counts"]["discount"]
+            summary["interception_marks"] += official.get("interception_marks", 0)
+            summary["free_kicks_made"] += row["counts"]["free_kick"]
             if not row["score_consistent"]:
                 prior = 0.0
                 regressions = []
@@ -80,6 +83,30 @@ def run(games=8, seed=20261124):
                 value = sum(p.get(player_key, 0) for p in players)
                 if official[key] != value:
                     failures.append((i, side, key, official[key], value))
+            # Passing yards must equal receiving yards, team and players.
+            passing = sum(p.get("kick_pass_passing_yards", 0) for p in players)
+            receiving = sum(p.get("kick_pass_receiving_yards", 0) for p in players)
+            if passing != receiving:
+                failures.append((i, side, "passing yards differ from receiving yards",
+                                 passing, receiving))
+            if official["kick_pass_yards"] != receiving:
+                failures.append((i, side, "team kick pass yards differ from receiving yards",
+                                 official["kick_pass_yards"], receiving))
+            if official.get("kick_pass_passing_yards", passing) != passing:
+                failures.append((i, side, "team passing yards differ from players",
+                                 official.get("kick_pass_passing_yards"), passing))
+            # Discounts and interception free kicks: the scoring ledger, the
+            # team line and the players agree.
+            for method, team_key, player_key in (
+                ("discount", "discounts", "discounts"),
+                ("free_kick", "free_kicks_made", "free_kicks_made"),
+            ):
+                value = sum(p.get(player_key, 0) for p in players)
+                if not (row["counts"][method] == official.get(team_key, 0) == value):
+                    failures.append((i, side, method, row["counts"][method],
+                                     official.get(team_key), value))
+            if official.get("free_kicks_attempted", 0) != official.get("interception_marks", 0):
+                failures.append((i, side, "marks differ from free kick attempts"))
             if official["kick_passes_completed"] > official["kick_passes_attempted"]:
                 failures.append((i, side, "impossible completion count"))
     return dict(summary), failures

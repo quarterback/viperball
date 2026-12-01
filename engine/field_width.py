@@ -344,7 +344,7 @@ def return_end(landing_x: float, plan: Dict, return_yards: int, rng=random) -> f
 # ── Where the play ends ───────────────────────────────────────────────
 
 SCORE_RESULTS = ("touchdown", "successful_kick", "safety", "pindown", "punt_return_td",
-                 "int_return_td", "missed_dk_return_td")
+                 "int_return_td", "missed_dk_return_td", "interception_mark")
 
 
 def end_spot(x0: float, ctx: Optional[Dict], play, rng=random) -> Tuple[float, bool]:
@@ -384,7 +384,8 @@ def end_spot(x0: float, ctx: Optional[Dict], play, rng=random) -> Tuple[float, b
         x = x0 + sign * rng.uniform(lo, hi) + rng.uniform(-3, 3)
         if sign == 0:
             x = x0 + rng.uniform(-8, 8)
-        if result in ("kick_pass_intercepted", "lateral_intercepted", "int_return_td"):
+        if result in ("kick_pass_intercepted", "lateral_intercepted", "int_return_td",
+                      "interception_mark"):
             return max(1.0, min(FIELD_WIDTH - 1, x)), False
         # Run after catch keeps going away from the middle a little.
         x += sign * rng.uniform(0, 4)

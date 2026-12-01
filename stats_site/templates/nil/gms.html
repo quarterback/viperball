@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}General managers · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}Every general manager in the game: ratings, reputation, program budget and spending, and tenure.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>General managers</div></div>
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
+{% block content %}
+{% import "nil/_macros.html" as m with context %}{% set page_h = 'General Managers' %}{% set ybit = ('?year=' ~ year) if year else '' %}{% set keep = {'who': who if who != 'working' else '', 'conf': conf} %}
+<div class="fin">
+  {% include "nil/_head.html" %}
+  <nav class="fin-subtabs" aria-label="Which general managers">
+    <a href="?year={{ year }}"{% if who == 'working' %} aria-current="page"{% endif %}>In a seat ({{ counts.working }})</a>
+    <a href="?year={{ year }}&amp;who=free"{% if who == 'free' %} aria-current="page"{% endif %}>On the market ({{ counts.free }})</a>
+    <a href="?year={{ year }}&amp;who=all"{% if who == 'all' %} aria-current="page"{% endif %}>All</a>
+  </nav>
+  <form method="get" class="fin-filters" aria-label="Filter general managers">
+    <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="who" value="{{ who }}">
+    <label>Conference <select class="fin-ctl" name="conf" data-autosubmit><option value="">All</option>{% for c in confs %}<option{% if conf == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <button class="fin-btn" type="submit">Apply</button>
+    {% if sort_key != 'ovr' or sort_dir != 'desc' %}<input type="hidden" name="sort" value="{{ sort_key }}"><input type="hidden" name="dir" value="{{ sort_dir }}">{% endif %}<span class="fin-note">Ratings and seats as of {{ cur_year }}. Talent evaluation is the average of judging ability and judging potential. Rank is the rank among the general managers listed, for the sorted column.</span>
+  </form>
+  <section aria-labelledby="gm-h">
+    <h2 id="gm-h" class="sr-only">General managers</h2>
+    {% if gms %}
+    <div class="fin-scroll">
+    <table class="fin-table no-sort" aria-labelledby="gm-h">
+      <thead><tr>
+        <th scope="col" class="num c-rank">Rank</th>
+        {{ m.sth('name', 'General manager', 'c-id', 'asc') }}
+        {{ m.sth('team', 'Program', '', 'asc') }}{{ m.sth('conf', 'Conference', '', 'asc') }}
+        {{ m.sth('ovr', 'OVR', 'num') }}
+        {{ m.sth('negotiation', 'Negotiation', 'num') }}
+        {{ m.sth('talent', 'Talent evaluation', 'num') }}
+        {{ m.sth('budgeting', 'Budgeting', 'num') }}
+        {{ m.sth('boosters', 'Booster relations', 'num') }}
+        {{ m.sth('reputation', 'Reputation', 'num') }}
+        {{ m.sth('budget', 'Program budget', 'num') }}
+        {{ m.sth('spent', 'Program spending', 'num') }}
+        {{ m.sth('used', 'Budget used', 'num') }}
+        {{ m.sth('tenure', 'Tenure', 'num') }}
+        {{ m.sth('wins', 'Career record', 'num') }}
+      </tr></thead>
+      <tbody>
+      {% for g in gms %}
+      <tr{% if g.team == my_team %} class="mine"{% endif %}{% for k, v in g.rk.items() if v %} data-rk-{{ k }}="{{ v }}"{% endfor %}>
+        <td class="num c-rank">{{ g.rk.get(sort_key) or '' }}</td>
+        <th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/gm/{{ g.id }}{{ ybit }}">{{ g.name }}</a></th>
+        <td>{% if g.team %}<a href="/stats/nil/{{ session_id }}/team/{{ g.team|urlencode }}{{ ybit }}">{{ g.team }}</a>{% else %}<span class="sub">On the market</span>{% endif %}</td>
+        <td>{% if g.conf %}<a href="/stats/nil/{{ session_id }}/conference/{{ g.conf|urlencode }}{{ ybit }}">{{ g.conf }}</a>{% endif %}</td>
+        <td class="num">{{ g.ovr }}</td>
+        <td class="num">{{ g.negotiation }}</td>
+        <td class="num" data-sort="{{ g.talent }}" title="Judging ability {{ g.ja }}, judging potential {{ g.jp }}">{{ '%.1f'|format(g.talent) }}</td>
+        <td class="num">{{ g.budgeting }}</td>
+        <td class="num">{{ g.boosters }}</td>
+        <td class="num" data-sort="{{ g.reputation }}">{{ g.reputation|round|int }}</td>
+        <td class="num" data-sort="{{ g.budget or -1 }}">{% if g.budget is not none %}{{ g.budget|bucks(true) }}{% endif %}</td>
+        <td class="num" data-sort="{{ g.spent or -1 }}">{% if g.spent is not none %}{{ g.spent|bucks(true) }}{% endif %}</td>
+        <td class="num" data-sort="{{ g.used or -1 }}">{% if g.used is not none %}{{ g.used|pct }}{% endif %}</td>
+        <td class="num" data-sort="{{ g.tenure or 0 }}">{% if g.tenure %}{{ g.tenure }} {{ 'season' if g.tenure == 1 else 'seasons' }}{% endif %}</td>
+        <td class="num" data-sort="{{ g.wins }}">{{ g.wins }} and {{ g.losses }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {{ m.pager('general managers') }}
+    {% else %}
+    <p class="fin-empty">No general managers match.</p>
+    {% endif %}
+  </section>
+</div>
+<script src="/stats/static/finance.js" defer></script>
+{% endblock %}

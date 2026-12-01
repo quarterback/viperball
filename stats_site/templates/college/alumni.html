@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Alumni · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block head %}
@@ -24,40 +25,40 @@
 
 {% set cq = '&conference=' ~ (conference|urlencode) if conference else '' %}
 <div class="sk-tools">
-  {% if conferences %}{{ kit.conf_form('/stats/college/' ~ session_id ~ '/alumni', conferences, conference, {'sort': sort}) }}{% endif %}
-  {{ kit.finder(label='Find a player', placeholder='Name or team') }}
+  {% if conferences %}{{ pg.conf_form(conferences, conference) }}{% endif %}
+  {{ pg.search_form(q, 'Find a player', 'Name or team') }}
 </div>
 {% set items = [] %}
 {% for key, label in [('yards', 'Yards'), ('tds', 'TDs'), ('overall', 'Overall'), ('tackles', 'Tackles'), ('year', 'Class year'), ('name', 'Name')] %}
-{% set _ = items.append(('/stats/college/' ~ session_id ~ '/alumni?sort=' ~ key ~ cq, label, sort == key)) %}
+{% set _ = items.append(('/stats/college/' ~ session_id ~ '/alumni' ~ qs(request, sort=key, dir=None, page=None), label, sort == key)) %}
 {% endfor %}
 {{ kit.pills('Sort by', items, 'Sort alumni') }}
-<p class="vb-meta sk-none" id="sk-none" hidden>No alumni match.</p>
 
 {% if alumni %}
+{{ pg.pager(pager, 'Alumni', 'Alumni pages, top') }}
 <div class="table-scroll">
-<table>
+<table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead>
     <tr>
       <th class="num">#</th>
-      <th class="sk-team">Name</th>
-      <th>Pos</th>
-      <th>Team</th>
-      <th>Conf</th>
-      <th class="num">Class</th>
-      <th class="num">Yrs</th>
-      <th class="num">OVR</th>
-      <th class="num">GP</th>
-      <th class="num">YDS</th>
-      <th class="num">TD</th>
-      <th class="num">TKL</th>
+      {{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}
+      {{ pg.th('Pos', 'position', sort, dir, num=False, first='asc') }}
+      {{ pg.th('Team', 'team', sort, dir, num=False, first='asc') }}
+      {{ pg.th('Conf', 'conference', sort, dir, num=False, first='asc') }}
+      {{ pg.th('Class', 'year', sort, dir) }}
+      {{ pg.th('Yrs', 'seasons', sort, dir) }}
+      {{ pg.th('OVR', 'overall', sort, dir) }}
+      {{ pg.th('GP', 'games', sort, dir) }}
+      {{ pg.th('YDS', 'yards', sort, dir) }}
+      {{ pg.th('TD', 'tds', sort, dir) }}
+      {{ pg.th('TKL', 'tackles', sort, dir) }}
       <th>Intl</th>
     </tr>
   </thead>
   <tbody>
     {% for a in alumni %}
     <tr data-sk-row="{{ a.name }} {{ a.college_team }}">
-      <td class="num rank">{{ loop.index }}</td>
+      <td class="num rank">{{ pager.offset + loop.index }}</td>
       <td class="sk-team"><a href="/stats/college/{{ session_id }}/alumni/{{ a.name }}">{{ a.name }}</a></td>
       <td><span class="tag tag-pos">{{ a.position }}</span></td>
       <td><a href="/stats/college/{{ session_id }}/team/{{ a.college_team }}">{{ a.college_team }}</a></td>
@@ -75,9 +76,11 @@
   </tbody>
 </table>
 </div>
+{{ pg.pager(pager, 'Alumni', 'Alumni pages, bottom') }}
+{% elif q or conference %}
+<p class="empty">No alumni match these choices. Pick another conference or name.</p>
 {% else %}
 <p class="empty">No alumni yet. Finish at least one dynasty season to see graduated players here.</p>
 {% endif %}
 </div>
-{{ kit.filter_js() }}
 {% endblock %}

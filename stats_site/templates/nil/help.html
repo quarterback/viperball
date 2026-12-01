@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}How NIL works · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}How NIL budgets, pay, general managers, franchise players and coach salaries work in a Viperball dynasty.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>How NIL works</div></div>
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
+{% block content %}
+{% set page_h = 'How it works' %}{% set ybit = ('?year=' ~ year) if year else '' %}
+<div class="fin">
+  {% include "nil/_head.html" %}
+  <div class="vb-stack" style="gap:18px;max-width:78ch">
+  <section aria-labelledby="h-budget">
+    <h2 id="h-budget">Budgets and pay</h2>
+    <p class="vb-body">Each program's general manager runs its NIL money: the budget, what every player is paid, and whether a player who wants more is kept. Budgets run from {{ budget_min|bucks }} to {{ budget_max|bucks }} a year and come from prestige, the home market, last season's results and the boosters the GM brings in. Money is counted in bucks (₳) and never touches a game.</p>
+    <p class="vb-body">When a season starts the GM sets the pay sheet: promises made in the offseason first (players kept with a raise, transfers and recruits at what they signed for), then the rest spread over the roster by quality and position. No player takes more than {{ player_cap }} percent of a budget. A GM plans to spend about 95 percent of the budget; how close she lands depends on her budgeting. Spending over the budget takes up to a tenth off the next year's budget.</p>
+  </section>
+  <section aria-labelledby="h-terms">
+    <h2 id="h-terms">What the numbers mean</h2>
+    <ul class="vb-body">
+      <li><strong>NIL budget</strong>: the money the program gives its GM for the season.</li>
+      <li><strong>NIL spending</strong>: what the GM pays players from that budget.</li>
+      <li><strong>Balance</strong>: budget minus spending. A minus sign means the program is over budget. Money left at one program never covers another's deficit, so the national strip gives the unspent money and the deficits apart from the net balance.</li>
+      <li><strong>Budget used</strong>: spending over budget. For a conference or the nation it is total spending over total budget, not an average of the programs' percentages.</li>
+      <li><strong>Booster money</strong>: paid by a booster to a franchise player or to keep a star, outside the budget. It is never counted as NIL spending.</li>
+      <li><strong>Coach salaries</strong>: paid from the program's coaching pool, apart from NIL. They show on a program's payroll page only when you ask for coaches.</li>
+      <li><strong>Against peers</strong>: a player's pay over the median pay for her position within two overall points, across the nation.</li>
+    </ul>
+  </section>
+  <section aria-labelledby="leaving">
+    <h2 id="leaving">Why players leave</h2>
+    <p class="vb-body">Each player makes one decision after the season, and it can have several reasons: money, playing time, a scheme that does not suit her, being far from home, or wanting a stronger program. The general manager can only answer the money. Each player weighs her pay against what the portal market pays players like her. A player who wants more asks her GM. If the GM does not meet the demand, she enters the portal asking that amount.</p>
+  </section>
+  <section aria-labelledby="franchise">
+    <h2 id="franchise">Franchise players</h2>
+    <p class="vb-body">A program in the lower {{ franchise_cut }} percent of the league, by prestige and by budget, may add one franchise player each offseason. A booster pays the gap between what the general manager can pay and what she costs, to keep her or to land her from the portal or the recruiting class. The booster's money is not NIL budget, and it lasts while she stays. Bigger programs never get one, but their boosters pay the raises that keep a few stars who asked for more.</p>
+  </section>
+  <section aria-labelledby="gms">
+    <h2 id="gms">General managers</h2>
+    <p class="vb-body">A GM has six ratings: judging ability and judging potential (talent evaluation), negotiation, working with young players, budgeting and booster relations. Her overall is their average. Reputation moves with her record against what her program was expected to win and with overspending. Head coaches fire GMs whose results or spending were bad, and a GM with a good name at a smaller program can be hired away by a bigger one. In your own program, your one say is firing the GM.</p>
+  </section>
+  <section aria-labelledby="coaches">
+    <h2 id="coaches">Coach salaries and the carousel</h2>
+    <p class="vb-body">Small programs are proving grounds, mid tier programs and coordinator jobs at power programs are launchpads, and the biggest programs are destinations. A bigger program with an open head coaching job goes after the sitting head coaches below it who win above their program's means, and the coordinators of the biggest programs. Her program can try to keep her by matching the offer. Head coaches earn extensions after a season. When a program in the upper half of the league cannot meet its head coach's asking salary from its coaching pool, a booster can pay the gap, once a season.</p>
+  </section>
+  <section aria-labelledby="history">
+    <h2 id="history">What history is kept</h2>
+    <p class="vb-body">Every program's budget, spending and general manager are kept for every season. Full pay sheets are kept for the last five seasons; older seasons keep their three biggest deals. Conferences do not change members in a dynasty. Production (win probability added) is shown for the season being played.</p>
+  </section>
+  </div>
+</div>
+{% endblock %}
