@@ -44,20 +44,83 @@ def test_sc_card_drives_line_judgment():
     assert good["sc_judgment"] > poor["sc_judgment"]
 
 
-def test_victory_formation_counts_downs_timeouts_and_clock():
-    # No defensive timeouts, 1st down: six kneels and the play clock cover
-    # well over three minutes.
+def test_victory_formation_waits_for_the_window():
+    # Kneels could run out 200 seconds, but victory formation waits until
+    # the clock is under the play clock or 25 seconds, whichever is lower.
     gm = _manager(_state(home_score=10, time_remaining=200, away_timeouts=0))
-    assert gm.should_kneel()
-    # The same clock with four defensive timeouts left cannot be killed.
-    gm = _manager(_state(home_score=10, time_remaining=200, away_timeouts=4))
+    assert gm.kneel_window() == 25
     assert not gm.should_kneel()
-    # Late downs and a few seconds: kneel even against timeouts.
-    gm = _manager(_state(home_score=3, time_remaining=30, down=5, away_timeouts=3))
+    gm = _manager(_state(home_score=10, time_remaining=30, away_timeouts=0))
+    assert not gm.should_kneel()
+
+
+def test_victory_formation_counts_downs_timeouts_and_clock():
+    # Inside the window: downs and timeouts still have to cover the clock.
+    gm = _manager(_state(home_score=3, time_remaining=24, down=5, away_timeouts=3))
     assert gm.should_kneel()
+    gm = _manager(_state(home_score=3, time_remaining=24, down=6, away_timeouts=3),
+                  clock_stopped=True)
+    assert not gm.should_kneel()
     # Never kneel while trailing or tied in the fourth.
     gm = _manager(_state(home_score=0, away_score=0, time_remaining=20, away_timeouts=0))
     assert not gm.should_kneel()
+
+
+def test_leading_carrier_goes_down_short_only_before_the_final_kneel():
+    gm = _manager(_state(home_score=4, time_remaining=28, down=2, away_timeouts=0),
+                  home={"clock": 1.0})
+    assert gm.go_down_short("home", first_down=True)
+    # With a minute and a half left she scores: the offense still has to
+    # run its offense, and victory formation is not available yet.
+    gm = _manager(_state(home_score=4, time_remaining=90, down=2, away_timeouts=0),
+                  home={"clock": 1.0})
+    assert not gm.go_down_short("home", first_down=True)
+    # Trailing or tied: always score.
+    gm = _manager(_state(home_score=0, away_score=2, time_remaining=20, away_timeouts=0))
+    assert not gm.go_down_short("home", first_down=True)
+
+
+def _burning(dc_quality=1.0):
+    gm = _manager(_state(home_score=5, time_remaining=200, possession="home"),
+                  away={"dc_quality": dc_quality})
+    gm.objective["home"] = "consume_clock"
+    gm._evaluated["home"] = (1, "home", 4)
+    gm.engine._front_adjust = {"home": 0.0, "away": 0.0}
+    gm.engine._pass_adjust = {"home": 0.0, "away": 0.0}
+    gm.engine._opp_kick_log = {"home": [], "away": []}
+    return gm
+
+
+def test_defense_loads_the_box_against_a_clock_burn():
+    gm = _burning()
+    assert gm.clock_burn_read("away") > 0.7
+    assert gm.effective_front("away") > 0.15
+    bias = gm.unit_bias("away", "defense")
+    assert bias["stacked"] > 0 and bias["spread"] < 0
+    # A slow staff sees it later and loads less.
+    assert _burning(0.0).effective_front("away") < gm.effective_front("away")
+
+
+def test_offense_answers_a_stacked_box_with_counters_not_more_dives():
+    gm = _burning()
+    counter = gm.offense_counter_bias("home")
+    assert counter["counter"] > 0 and counter["draw"] > 0
+    assert counter["dive_option"] < 0 and counter["power"] < 0
+    assert "kick_pass" not in counter and "lateral_spread" not in counter
+
+
+def test_bonus_possession_rule_shapes_possessions_and_ball_security():
+    gm = _burning()
+    gm.engine.bonus_possessions_enabled = True
+    on = gm.unit_bias("home", "offense")["kick_pass"]
+    gm.engine.bonus_possessions_enabled = False
+    off = gm.unit_bias("home", "offense")["kick_pass"]
+    assert on < off < 0
+    assert gm.split_possessions(4, True, "home") == (2, 2)
+    gm.engine._bonus_recipient = "home"
+    gm.engine._bonus_drives_remaining = 1
+    assert gm.split_possessions(4, True, "home") == (3, 2)
+    assert gm.split_possessions(4, False, "away") == (2, 3)
 
 
 def test_kneel_clock_runs_only_when_clock_was_running():

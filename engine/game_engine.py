@@ -5855,6 +5855,13 @@ class ViperballEngine:
         front = getattr(self, "_front_adjust", {}).get(def_side, 0.0)
         passing = getattr(self, "_pass_adjust", {}).get(def_side, 0.0)
         reason = None
+        gm = getattr(self, "_gm", None)
+        if gm is not None and gm.clock_burn_read(def_side):
+            # The defense sees the clock being run out and loads the box.
+            burn_front = gm.effective_front(def_side)
+            if burn_front > front:
+                front = burn_front
+                reason = "box loaded against the clock burn"
         weights = dict(weights)
         if front >= .08:
             for key, mult in (("stacked", 1 + 2.5*front), ("aggressive", 1 + 1.0*front),
@@ -5862,7 +5869,7 @@ class ViperballEngine:
                 if key in weights:
                     weights[key] *= mult
             runs = self._opp_run_log[def_side][-6:]
-            reason = f"box loaded after {len(runs)} runs for {sum(runs)} yards"
+            reason = reason or f"box loaded after {len(runs)} runs for {sum(runs)} yards"
         if passing <= -.08 and "spread" in weights:
             weights["spread"] *= 1 + 1.2*abs(passing)
             reason = reason or "coverage shell after completions"
@@ -15253,7 +15260,18 @@ class ViperballEngine:
                 fatigue=round(stamina, 1),
             )
 
-        if new_position >= 100 or self._red_zone_td_check(new_position, yards_gained, team):
+        is_td = new_position >= 100 or self._red_zone_td_check(new_position, yards_gained, team)
+        goal_line_note = ""
+        _gm = getattr(self, "_gm", None)
+        if _gm is not None and yards_gained > 0:
+            # Goal line choices late in a game (engine/game_management.py).
+            if is_td and _gm.go_down_short(
+                    self.state.possession, 99 - self.state.field_position >= self.state.yards_to_go):
+                is_td = False
+                new_position = 99
+                yards_gained = 99 - self.state.field_position
+                goal_line_note = " (goes down at the 1 to run out the clock)"
+        if is_td:
             result = PlayResult.TOUCHDOWN
             yards_gained = 100 - self.state.field_position
             self.add_score(9)
@@ -15261,7 +15279,7 @@ class ViperballEngine:
             player.game_rushing_tds += 1
             player.game_yards += yards_gained
             player.game_rushing_yards += yards_gained
-            description = f"{ptag} {action} → {yards_gained} — TOUCHDOWN!{mech_tag}"
+            description = f"{ptag} {action} → {yards_gained} — TOUCHDOWN!{goal_line_note}{mech_tag}"
         elif yards_gained >= self.state.yards_to_go:
             result = PlayResult.FIRST_DOWN
             self.state.field_position = new_position
@@ -15270,7 +15288,7 @@ class ViperballEngine:
             self.state.kick_mode = False
             player.game_yards += yards_gained
             player.game_rushing_yards += yards_gained
-            description = f"{ptag} {action} → {yards_gained} — FIRST DOWN{mech_tag}"
+            description = f"{ptag} {action} → {yards_gained} — FIRST DOWN{goal_line_note}{mech_tag}"
         else:
             result = PlayResult.GAIN
             self.state.field_position = new_position
@@ -15278,7 +15296,7 @@ class ViperballEngine:
             self.state.yards_to_go -= yards_gained
             player.game_yards += yards_gained
             player.game_rushing_yards += yards_gained
-            description = f"{ptag} {action} → {yards_gained}{mech_tag}"
+            description = f"{ptag} {action} → {yards_gained}{goal_line_note}{mech_tag}"
             if self.state.down > 6:
                 result = PlayResult.TURNOVER_ON_DOWNS
                 self.change_possession()

@@ -57,6 +57,10 @@ GM_CONFIG = {
     "win_points": 24.0,
     # One score: the most a single possession can produce.
     "one_score": 9,
+    # Victory formation waits until the game clock is under the play clock
+    # or under this many seconds, whichever is lower. Before that the clock
+    # management and goal line choices run the end of the game.
+    "kneel_max_seconds": 25,
     # Victory formation seconds (clock stopped, clock running).
     "kneel_stopped_seconds": (2, 4),
     "kneel_running_seconds": (35, 40),
@@ -76,6 +80,12 @@ GM_CONFIG = {
     "decisive_margin": 9,
     "close_game_ride": 10.0,
     "diagnostic_entries": 80,
+    # Box the defense shows at full recognition of a clock burning offense
+    # (same scale as the coordinator's run adjustment).
+    "burn_front": 0.22,
+    # How much more a team protecting the ball avoids kick passes, laterals
+    # and trick plays when interceptions earn bonus possessions.
+    "bonus_turnover_weight": 1.35,
 }
 
 OBJECTIVES = (
@@ -149,6 +159,9 @@ OBJECTIVE_PACE = {
 }
 
 LINE_GROUPS = ("Offensive Line", "Defensive Line", "two_way")
+
+# Objectives in which an offense is running out the clock.
+CLOCK_BURN = ("consume_clock", "close_out", "sustain_possession")
 
 # Possession scoring shape: share of a drive's expected points that comes
 # from each score, before scaling to the drive value at the start spot.
@@ -402,12 +415,33 @@ class GameManager:
             pace *= max(0.6, 1.0 + self.rng[side].gauss(0.0, 0.22 * (1.0 - judgment)))
         return max(0.0, secs / pace)
 
-    def split_possessions(self, total: float, has_ball: bool) -> Tuple[int, int]:
-        """(own, opponent) possessions after the current one ends."""
+    def bonus_rule(self) -> bool:
+        """Whether interceptions earn a bonus possession in this game. The
+        rule is optional; an engine without the setting always had it on."""
+        return bool(getattr(self.engine, "bonus_possessions_enabled", True))
+
+    def bonus_pending(self, side: str) -> bool:
+        eng = self.engine
+        if (getattr(eng, "_bonus_recipient", "") == side
+                and getattr(eng, "_bonus_drives_remaining", -1) >= 0):
+            return True
+        return getattr(self.state, "bonus_possession_team", "") == side
+
+    def split_possessions(self, total: float, has_ball: bool,
+                          side: Optional[str] = None) -> Tuple[int, int]:
+        """(own, opponent) possessions after the current one ends. A pending
+        bonus possession is one more drive for the team that holds it."""
         n = int(math.floor(total + 0.35))
         if has_ball:
-            return n // 2, (n + 1) // 2
-        return (n + 1) // 2, n // 2
+            own, opp = n // 2, (n + 1) // 2
+        else:
+            own, opp = (n + 1) // 2, n // 2
+        if side is not None and n > 0:
+            if self.bonus_pending(side):
+                own += 1
+            elif self.bonus_pending(self.other(side)):
+                opp += 1
+        return own, opp
 
     # ── objectives ──
     def current_objective(self, side: str) -> str:
@@ -449,7 +483,7 @@ class GameManager:
         q = st.quarter
         one = self.cfg["one_score"]
         total = self.possessions_left(side, noisy=True)
-        own, opp = self.split_possessions(total, has_ball)
+        own, opp = self.split_possessions(total, has_ball, side)
         risk = prof["risk"]
         late = q >= 4 and total <= self.cfg["late_possessions"]
         critical = (q >= 4 and st.time_remaining <= 180) or (q == 2 and st.time_remaining <= 120)
@@ -550,6 +584,25 @@ class GameManager:
         if unit == "offense":
             for k, v in self.offense_counter_bias(side).items():
                 out[k] = out.get(k, 0.0) + v
+            if obj in CLOCK_BURN or obj == "protect_ball":
+                # With bonus possessions on, a turnover hands over two drives,
+                # so a team protecting the ball is warier of the air and of
+                # lateral chains.
+                risk_mult = self.cfg["bonus_turnover_weight"] if self.bonus_rule() else 1.0
+                for k in ("kick_pass", "lateral_spread", "trick_play"):
+                    if out.get(k, 0.0) < 0:
+                        out[k] *= risk_mult
+        if unit == "defense":
+            read = self.clock_burn_read(side)
+            if read:
+                # Goal line countermeasures against clock burning: load the
+                # box and attack the interior gaps.
+                out["stacked"] = out.get("stacked", 0.0) + 0.30 * read
+                out["aggressive"] = out.get("aggressive", 0.0) + 0.12 * read
+                out["spread"] = out.get("spread", 0.0) - 0.25 * read
+            if obj == "force_possession_change" and self.bonus_rule():
+                # An interception is worth an extra drive: hunt for it.
+                out["aggressive"] = out.get("aggressive", 0.0) + 0.06
         return {k: clip(v, -0.6, 0.6) for k, v in out.items() if v}
 
     def offense_counter_bias(self, side: str) -> Dict[str, float]:
@@ -562,13 +615,22 @@ class GameManager:
         eng = self.engine
         prof = self.staff[side]
         d = self.other(side)
-        front = (getattr(eng, "_front_adjust", {}) or {}).get(d, 0.0)
+        front = self.effective_front(d)
         passing = (getattr(eng, "_pass_adjust", {}) or {}).get(d, 0.0)
         log = (getattr(eng, "_opp_kick_log", {}) or {}).get(d, [])[-8:]
         sacks = sum(1 for e in log if e[2])
         reach = 0.4 + 0.6 * prof["oc_quality"]
         out: Dict[str, float] = {}
-        if front >= 0.08:
+        protecting = self.objective.get(side) in CLOCK_BURN
+        if front >= 0.08 and protecting:
+            # A stacked box against a team running out the clock: stay on
+            # the ground but go around and behind it with counters, draws
+            # and edge runs, not more straight ahead carries. Nothing that
+            # puts the ball in the air or behind the line.
+            k = min(1.0, front / 0.25) * reach
+            out.update(counter=0.30 * k, draw=0.20 * k, sweep_option=0.18 * k,
+                       speed_option=0.12 * k, power=-0.22 * k, dive_option=-0.25 * k)
+        elif front >= 0.08:
             # A loaded box: take it outside and over the top.
             out.update(kick_pass=0.25 * front * reach, sweep_option=0.20 * front * reach,
                        lateral_spread=0.15 * front * reach, power=-0.25 * front * reach,
@@ -584,6 +646,28 @@ class GameManager:
             out["power"] = out.get("power", 0.0) + 0.20 * abs(passing) * reach
             out["dive_option"] = out.get("dive_option", 0.0) + 0.15 * abs(passing) * reach
         return {k: clip(v, -0.25, 0.25) for k, v in out.items()}
+
+    def clock_burn_read(self, def_side: str) -> float:
+        """How clearly the defense sees the other team running out the clock,
+        0 to 1. Its coordinator's experience and the head coach's instincts
+        decide how soon it recognizes the tactic."""
+        st = self.state
+        off = self.other(def_side)
+        if st.possession != off or self.lead(def_side) >= 0:
+            return 0.0
+        if self.current_objective(off) not in CLOCK_BURN:
+            return 0.0
+        prof = self.staff[def_side]
+        return clip(0.35 + 0.40 * prof["dc_quality"] + 0.25 * prof["instincts"])
+
+    def effective_front(self, def_side: str) -> float:
+        """The box the defense shows: its run adjustment, or more when it is
+        loading up against a clock burning offense."""
+        front = (getattr(self.engine, "_front_adjust", {}) or {}).get(def_side, 0.0)
+        read = self.clock_burn_read(def_side)
+        if read:
+            front = max(front, self.cfg["burn_front"] * read)
+        return front
 
     def tick_reset(self, side: str):
         reset = self.resets.get(side)
@@ -625,6 +709,8 @@ class GameManager:
                 return False
         elif lead <= 0:
             return False
+        if st.time_remaining > self.kneel_window():
+            return False
         burn = self.kneel_burn()
         prof = self.staff[side]
         # The coach needs to see the clock run out. A loose clock manager
@@ -635,11 +721,24 @@ class GameManager:
             self.note("kneel", side, burn=round(burn), lead=lead)
         return go
 
-    def kneel_burn(self) -> float:
+    @staticmethod
+    def play_clock() -> int:
+        try:
+            from .game_engine import V2_ENGINE_CONFIG
+            return V2_ENGINE_CONFIG.get("play_clock_limit", 40)
+        except Exception:
+            return 40
+
+    def kneel_window(self) -> float:
+        """Victory formation starts once the game clock is under the play
+        clock or under kneel_max_seconds, whichever is lower."""
+        return float(min(self.play_clock(), self.cfg["kneel_max_seconds"]))
+
+    def kneel_burn(self, down: Optional[int] = None, clock_running: Optional[bool] = None) -> float:
         """Seconds the offense can run off by kneeling out its downs."""
         st = self.state
         side = st.possession
-        kneels = max(1, 6 - st.down + 1)
+        kneels = max(1, 6 - (st.down if down is None else down) + 1)
         opp_to = self.timeouts(self.other(side))
         lo, hi = self.cfg["kneel_stopped_seconds"]
         stopped = (lo + hi) / 2.0
@@ -651,7 +750,9 @@ class GameManager:
             play_clock = V2_ENGINE_CONFIG.get("play_clock_limit", 40)
         except Exception:
             pass
-        burn = stopped if getattr(self.engine, "_game_clock_stopped", False) else running
+        if clock_running is None:
+            clock_running = not getattr(self.engine, "_game_clock_stopped", False)
+        burn = running if clock_running else stopped
         if (st.quarter in (2, 4) and not st.three_min_warning_triggered
                 and st.time_remaining > 180):
             # The 3-minute warning will stop the clock once on the way.
@@ -666,6 +767,31 @@ class GameManager:
             # With nothing left to stop it, the play clock finishes the game.
             burn += play_clock
         return burn
+
+    # ── goal line ──
+    def go_down_short(self, side: str, first_down: bool) -> bool:
+        """A leading ball carrier about to score goes down at the 1 when the
+        next snap is victory formation and it finishes the game. The score
+        would only hand the other team the ball back."""
+        st = self.state
+        if st.quarter < 4 or self.lead(side) <= 0:
+            return False
+        down = 1 if first_down else st.down + 1
+        if down > 6:
+            return False
+        # Only when victory formation is the next snap: the clock will be
+        # inside the kneel window and the kneels will finish it.
+        after = st.time_remaining - 6
+        if after > self.kneel_window():
+            return False
+        if self.kneel_burn(down=down, clock_running=True) < after:
+            return False
+        prof = self.staff[side]
+        if self.rng[side].random() >= 0.55 + 0.45 * prof["clock"]:
+            return False
+        self._count(side, "goal_line:down_short")
+        self.note("goal_line", side, choice="down_short", lead=self.lead(side))
+        return True
 
     def kneel_seconds(self) -> int:
         lo, hi = (self.cfg["kneel_stopped_seconds"]
@@ -856,7 +982,7 @@ class GameManager:
         if deficit <= points:
             return False
         total = self.possessions_left(side, noisy=True)
-        own, _ = self.split_possessions(total, True)
+        own, _ = self.split_possessions(total, True, side)
         return own == 0
 
     def clock_forces_kick(self, side: str) -> bool:
@@ -904,7 +1030,7 @@ class GameManager:
         detail = {}
         if w > 0:
             total = max(0.0, self.possessions_left(side) - 0.5)
-            own, opp = self.split_possessions(total, True)
+            own, opp = self.split_possessions(total, True, side)
             base = ctx.get("baseline", 20)
             later_own = [base] * own
             later_opp = [base] * max(0, opp - 1)

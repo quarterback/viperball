@@ -58,3 +58,18 @@ README: the 6th down rule, the futile kick rule, the S&C coach's game day role, 
 - No calibration was done, by request. The `GM_CONFIG` values are first settings.
 - Without the S&C card (exhibitions, old season saves) the line coach is an average stand in until the next season start passes cards in.
 - With game management off, the old timeout clock defect remains, so that setting stays a true control.
+
+## Follow up: victory formation as a terminal action
+
+The owner judged that kneeling out up to four minutes was wrong: victory formation should end a game, not consume it. Changes:
+
+- **Eligibility.** A kneel is allowed only once the clock is under 25 seconds or under the play clock, whichever is lower (`kneel_max_seconds` in `GM_CONFIG`), and only when downs, opponent timeouts and clock status still show the kneels finish the game. The clock calculations and the rest of the clock management are unchanged.
+- **Clock management before that.** The consume clock and close out objectives keep the deliberate pace and conservative, secure calls.
+- **Defensive countermeasures.** A trailing defense facing a clock burning offense reads it (`clock_burn_read`, from its coordinator's experience and the head coach's instincts), loads the box through the existing front adjustment (`effective_front`, up to `burn_front` 0.22), leans to stacked and aggressive fronts, and uses its timeouts on a running clock as before.
+- **Offensive countermeasures.** Against a stacked box while protecting a lead, the OC leans to counters, draws and edge runs and away from dives and power, without putting the ball in the air.
+- **Goal line.** A leading carrier goes down at the 1 only when the next snap is the final kneel. A brief idea of a trailing defense letting a score in was removed before commit; it was not asked for.
+- **Bonus possessions (PR #445 makes them optional, off by default).** Coaches read `bonus_possessions_enabled` when the engine has it (an engine without it always had the rule on). A pending bonus counts as one more drive in the possession read; with the rule on, a team protecting the ball avoids kick passes, laterals and trick plays more (`bonus_turnover_weight` 1.35), and a trailing defense hunting a turnover leans a little more aggressive.
+
+Smoke run, 30 games: kneels fell from about 4.5 to 1.2 a game, every kneel ended its half or game, points about 81 a game. Targeted tests: `tests/test_game_management.py` (21) and `tests/test_offensive_concepts.py` pass. The full suite was not run, at the owner's request.
+
+PR #445 changes the same 6th down function (`_sixth_down_value_choice`, its own `_scoring_kick_value`) and adds receiver coverage inside the coordinator monitor. Whichever merges second needs those two places reconciled: keep #445's kick values and route the choice through `GameManager.sixth_down`, and keep one receiver focus (the #445 monitor) with this shadow mark as its marking.
