@@ -24,15 +24,18 @@ def game_plays(*events):
 def test_return_td_and_bell_are_credited_to_defender_only_once():
     plays = game_plays(
         ("touchdown", "run", "home", "home", 9),
-        ("int_return_td", "kick_pass", "home", "away", 9),
+        ("int_return_td", "kick_pass", "home", "away", 6),
         ("fumble", "run", "home", "away", 0.5),
         ("successful_kick", "drop_kick", "away", "away", 5),
     )
-    ledger = scoring_ledger(plays, {"home": 9, "away": 14.5})
+    ledger = scoring_ledger(plays, {"home": 9, "away": 11.5})
     assert ledger["home"]["counts"]["rush_td"] == 1
-    assert ledger["away"]["counts"]["return_td"] == 1
+    # An interception returned for a touchdown is a discount: 6 points.
+    assert ledger["away"]["counts"]["discount"] == 1
+    assert ledger["away"]["points"]["discount"] == 6
+    assert ledger["away"]["counts"]["return_td"] == 0
     assert ledger["away"]["points"]["bell"] == 0.5
-    assert ledger["away"]["score_from_plays"] == 14.5
+    assert ledger["away"]["score_from_plays"] == 11.5
     assert ledger["away"]["score_consistent"]
     assert calculate_to_margin(plays, "home") == -2
 

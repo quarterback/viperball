@@ -22,7 +22,7 @@ def _value(play):
     # Bound outliers; measure a scrimmage advance relative to the task.
     # Turnover labels get no credit, even if the ball traveled downfield.
     if play.get("result") in ("fumble", "kick_pass_intercepted", "lateral_intercepted",
-                              "int_return_td", "turnover_on_downs"):
+                              "int_return_td", "interception_mark", "turnover_on_downs"):
         return -1.0
     if play.get("result") in ("first_down", "touchdown"):
         return 1.0

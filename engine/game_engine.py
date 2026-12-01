@@ -288,9 +288,52 @@ V2_ENGINE_CONFIG = {
     # agility on every path. The kick lateral path (a lateral intercepted
     # after a kick pass catch) used a flat gauss(35, 18) with no talent;
     # it now uses the ordinary lateral formula.
-    "int_return_kick_pass": (18, 15, 15),
-    "int_return_lateral": (20, 18, 15),
-    "int_return_kick_lateral": (20, 18, 15),
+    # Discount and Interception Mark Rule, 2026-12-01: shorter returns.
+    # Before: kick pass (18, 15, 15), lateral and kick lateral (20, 18, 15).
+    "int_return_kick_pass": (11, 9, 13),
+    "int_return_lateral": (12, 10, 14),
+    "int_return_kick_lateral": (12, 10, 14),
+    # Pursuit: the team that lost the ball chases with its three fastest
+    # players on the field. The return loses 15 percent to the chase when
+    # they are as fast as the interceptor, and `pursuit` more of it for each
+    # point of speed they have on her (0 to 100 scale), up to `pursuit_cap`;
+    # a faster interceptor loses less, down to a 10 percent gain. Containment: yards past
+    # `open_field` are kept at `open_field_keep`, so open field runs stay
+    # short. Interception frequency is not changed.
+    "int_return_pursuit": 0.012,
+    "int_return_pursuit_cap": 0.35,
+    "int_return_open_field": 18,
+    "int_return_open_field_keep": 0.70,
+    # A discount (an interception returned for a touchdown) scores this.
+    "discount_points": 6,
+    # Interception mark: the player who intercepts may mark the ball and
+    # take a free kick, an unopposed snap kick (5 points) with the normal
+    # distance, angle, skill and weather model and no rush or block. Made
+    # or missed, her team keeps the ball at its Delta spot. Always on; not
+    # part of the bonus possession setting.
+    "interception_mark_enabled": True,
+    # No mark from farther than this (kick distance, yards).
+    "interception_mark_max_distance": 60,
+    # Special teams coordinator's kicking preference: points added to the
+    # value of marking. `stc_base` is the ordinary coordinator's lean toward
+    # the set shot; each unit of her field position bias (a careful one
+    # banks points) adds `stc_weight`. The lean is full out to
+    # `stc_full_distance` yards and fades to nothing at max_distance. By the
+    # engine's drive values alone, playing on is worth 2 to 3 points more
+    # than marking at 20 to 40 yards for a typical defender, so without this
+    # lean a mark is almost never taken.
+    "interception_mark_stc_base": 3.0,
+    "interception_mark_stc_weight": 1.0,
+    "interception_mark_stc_full_distance": 40,
+    # Head coach: points added to playing on per unit of risk tolerance
+    # above 1.0, doubled late in a game the team trails by more than 5.
+    "interception_mark_risk_weight": 1.5,
+    # Late in a game she leads: points added to marking (bank the points
+    # and keep the ball).
+    "interception_mark_lead_bonus": 0.5,
+    # Her read: noise in points on the decision for a player with no read.
+    # Awareness and her team's composure sharpen the read.
+    "interception_mark_read_noise": 1.0,
     # Coordinator response to one dominant receiver, inside the existing in
     # game adjustment (_note_offense_result). When one receiver has at least
     # min_targets targets, min_yards yards, `share` of the receiving yards
@@ -544,7 +587,8 @@ class PlayResult(Enum):
     KICK_PASS_COMPLETE = "kick_pass_complete"
     KICK_PASS_INCOMPLETE = "kick_pass_incomplete"
     KICK_PASS_INTERCEPTED = "kick_pass_intercepted"
-    INT_RETURN_TD = "int_return_td"
+    INT_RETURN_TD = "int_return_td"  # a discount
+    INTERCEPTION_MARK = "interception_mark"
     LATERAL_INTERCEPTED = "lateral_intercepted"
 
 
@@ -1781,7 +1825,10 @@ class Player:
     game_kick_laterals_thrown: int = 0
     game_kick_laterals_completed: int = 0
     game_lateral_interceptions: int = 0
-    game_int_return_tds: int = 0
+    game_int_return_tds: int = 0       # discounts
+    game_marks: int = 0                 # interception marks claimed
+    game_free_kick_attempts: int = 0    # interception free kicks
+    game_free_kick_makes: int = 0
     game_kick_returns: int = 0
     game_kick_return_yards: int = 0
     game_kick_return_tds: int = 0
@@ -5338,15 +5385,202 @@ class ViperballEngine:
         speed and agility, then the live return modifiers in
         _turnover_return. Tuning: V2_ENGINE_CONFIG int_return_<path>."""
         base, per_talent, spread = V2_ENGINE_CONFIG.get(
-            f"int_return_{path}", (20, 18, 15))
+            f"int_return_{path}", (12, 10, 14))
         if interceptor is not None:
             int_speed = interceptor.speed
             int_agility = getattr(interceptor, 'agility', 75)
             return_talent = (scale_rating(int_speed * 0.6 + int_agility * 0.4, "rescale_yac") - 60) / 40
         else:
             return_talent = 0.0
-        yards = max(0, int(random.gauss(base + return_talent * per_talent, spread)))
-        return self._turnover_return(yards)
+        yards = max(0.0, random.gauss(base + return_talent * per_talent, spread))
+        yards = self._interception_pursuit(interceptor, yards)
+        return self._turnover_return(int(yards))
+
+    def _interception_pursuers(self):
+        """The three fastest players on the field for the team that lost the
+        ball (state.possession has already changed to the interceptors)."""
+        if not hasattr(self, "state") or not hasattr(self, "home_team"):
+            return []
+        losing = self.away_team if self.state.possession == "home" else self.home_team
+        try:
+            on = self._on_field(losing, self._unavailable_in_game(losing), "offense")
+        except Exception:
+            on = []
+        pool = on or [p for p in losing.players
+                      if p.name not in self._unavailable_in_game(losing)]
+        return sorted(pool, key=lambda p: p.speed, reverse=True)[:3]
+
+    def _interception_pursuit(self, interceptor, yards):
+        """Pursuit and containment on an interception return. The team that
+        lost the ball chases with its fastest players: their speed edge over
+        the interceptor takes yards away. Yards past the open field mark are
+        mostly cut off by the covering players. Settings: int_return_pursuit,
+        int_return_pursuit_cap, int_return_open_field,
+        int_return_open_field_keep."""
+        cfg = V2_ENGINE_CONFIG
+        pursuers = self._interception_pursuers()
+        if pursuers and interceptor is not None:
+            chase = sum(p.speed for p in pursuers) / len(pursuers)
+            edge = chase - interceptor.speed
+            cut = max(-0.10, min(cfg.get("int_return_pursuit_cap", 0.35),
+                                 0.15 + edge * cfg.get("int_return_pursuit", 0.012)))
+            yards *= 1.0 - cut
+        open_field = cfg.get("int_return_open_field", 18)
+        if yards > open_field:
+            yards = open_field + (yards - open_field) * cfg.get("int_return_open_field_keep", 0.70)
+        return yards
+
+    # ── Discount and Interception Mark Rule (2026-12-01) ──
+
+    def _interception_return_talent(self, interceptor) -> float:
+        if interceptor is None:
+            return 0.0
+        int_agility = getattr(interceptor, 'agility', 75)
+        return (scale_rating(interceptor.speed * 0.6 + int_agility * 0.4, "rescale_yac") - 60) / 40
+
+    def _free_kick_chance(self, kicker, distance, expected=True):
+        """Make chance of an interception free kick: the snap kick model
+        (distance, angle, skill, archetype, offensive style and weather) with
+        no rush, no pressure and no block. With expected=False, returns the
+        execution chance and the weather miss chance separately."""
+        execution = (self._drop_kick_success_base(distance, self._kick_skill(kicker.kicking))
+                     * self._kick_angle(distance))
+        kick_acc = self._current_style().get("kick_accuracy_bonus", 0.0)
+        arch_bonus = get_archetype_info(kicker.archetype).get("kick_accuracy_bonus", 0.0)
+        execution = max(0.04, min(0.97, execution * (1.0 + kick_acc + arch_bonus)))
+        weather = self._snap_kick_miss_factors(distance, expected=True)["weather"]
+        if expected:
+            return execution * (1.0 - weather)
+        return execution, weather
+
+    def _interception_mark_choice(self, interceptor, raw_fp, return_yards, path):
+        """The interceptor decides at once, with no sideline conference,
+        whether to mark the ball and take a free kick or to play on.
+
+        Marking is worth the make chance times 5 plus the possession at the
+        Delta spot (after the kick's points). Playing on is worth the
+        possession at the end of the return she sees, or a discount (6, then
+        the other team's possession at its Delta spot) if she sees a clear
+        run to goal. Possessions that she keeps are followed by the other
+        team's next drive, so those carry its value as a cost. Possession values are the engine's fitted
+        drive values (punting.DRIVE_VALUE). Her kicking sets the make chance;
+        her speed, the chasers around her and her return talent set the
+        return; awareness and her team's composure sharpen her read of the
+        open field. The special teams coordinator sets how readily she marks
+        and the head coach's risk tolerance, with the score and the clock,
+        leans her toward playing on or banking the points. Returns
+        (mark: bool, detail: dict)."""
+        cfg = V2_ENGINE_CONFIG
+        if interceptor is None or not cfg.get("interception_mark_enabled", True):
+            return False, None
+        distance = (100 - raw_fp) + 10
+        if distance > cfg.get("interception_mark_max_distance", 60):
+            return False, None
+        side = self.state.possession
+        own = self.state.home_score if side == "home" else self.state.away_score
+        opp = self.state.away_score if side == "home" else self.state.home_score
+        diff = own - opp
+        points = 5.0
+        disc = float(cfg.get("discount_points", 6))
+        p = self._free_kick_chance(interceptor, distance)
+        # Every outcome but a discount keeps the ball, and the other team's
+        # next drive follows hers; a discount hands the ball over at once.
+        follow = PUNT.drive_value(V2_ENGINE_CONFIG.get("starting_yard_line", 20))
+        mark_ev = (p * (points + PUNT.drive_value(self._delta_spot(diff + points)))
+                   + (1 - p) * PUNT.drive_value(self._delta_spot(diff))) - follow
+
+        # Her read of the return: what a return usually brings for her,
+        # against the chasers, moved toward what is really in front of her.
+        base, per_talent, _spread = cfg.get(f"int_return_{path}", (12, 10, 14))
+        expected = self._interception_pursuit(
+            interceptor, max(0.0, base + self._interception_return_talent(interceptor) * per_talent))
+        aware = max(0.0, min(1.0, (getattr(interceptor, "awareness", 50) - 20) / 70.0))
+        comp = self.state.home_composure if side == "home" else self.state.away_composure
+        comp = max(-1.0, min(1.0, (comp - 100.0) / 40.0))
+        read = max(0.1, min(1.0, 0.35 + 0.5 * aware + 0.15 * comp))
+        seen = expected + read * (return_yards - expected)
+        spot = raw_fp + seen
+        if spot >= 100:
+            play_on_ev = disc - PUNT.drive_value(self._delta_spot(-(diff + disc)))
+        else:
+            play_on_ev = PUNT.drive_value(spot) - follow
+
+        # Coaching. The special teams coordinator's kicking preference: how
+        # readily to mark at this distance. A careful one banks points more.
+        stc = self._st_preferences(self.get_offensive_team()) or {}
+        full = cfg.get("interception_mark_stc_full_distance", 40)
+        far = cfg.get("interception_mark_max_distance", 60)
+        reach = 1.0 if distance <= full else max(0.0, (far - distance) / max(1.0, far - full))
+        stc_lean = reach * (cfg.get("interception_mark_stc_base", 3.0)
+                            + cfg.get("interception_mark_stc_weight", 1.0)
+                            * stc.get("field_position_bias", 0.0))
+        if spot >= 100:
+            # A clear run to goal: no coordinator talks her out of a discount.
+            stc_lean = 0.0
+        # The head coach: risk tolerance, with the score and the clock.
+        risk = self._coaching_mods().get("personality_factors", {}).get("risk_tolerance", 1.0)
+        late = self.state.quarter >= 5 or (self.state.quarter == 4 and self.state.time_remaining <= 300)
+        risk_lean = cfg.get("interception_mark_risk_weight", 1.5) * (risk - 1.0)
+        lead_lean = 0.0
+        if late and diff < -points:
+            risk_lean *= 2.0
+        elif late and diff > 0:
+            lead_lean = cfg.get("interception_mark_lead_bonus", 0.5)
+        noise = random.gauss(0, cfg.get("interception_mark_read_noise", 1.0) * (1.0 - read))
+        mark_score = mark_ev + stc_lean + lead_lean + noise
+        play_score = play_on_ev + risk_lean
+        detail = {
+            "distance": distance, "make_chance": round(p, 3),
+            "mark_value": round(mark_ev, 2), "play_on_value": round(play_on_ev, 2),
+            "return_seen": round(seen, 1), "read": round(read, 2),
+            "stc_lean": round(stc_lean, 2), "risk_lean": round(risk_lean, 2),
+            "lead_lean": round(lead_lean, 2),
+        }
+        return mark_score > play_score, detail
+
+    def _interception_mark_play(self, interceptor, raw_fp, throwing_team, detail,
+                                lead_text, play_kwargs):
+        """Resolve an interception mark: the free kick, then possession at
+        the Delta spot for her team, made or missed. A dead ball: no return,
+        no pindown, no further turnover, and no bonus possession."""
+        side = self.state.possession
+        distance = detail["distance"]
+        self.state.field_position = raw_fp
+        execution, weather = self._free_kick_chance(interceptor, distance, expected=False)
+        misses = []
+        if random.random() >= execution:
+            misses.append("execution")
+        if random.random() < weather:
+            misses.append("weather")
+        made = not misses
+        interceptor.game_marks += 1
+        interceptor.game_free_kick_attempts += 1
+        if made:
+            interceptor.game_free_kick_makes += 1
+            self.add_score(5)
+        # Her team keeps the ball at its Delta spot (after the kick's points).
+        self.kickoff(side)
+        team = self.home_team if side == "home" else self.away_team
+        spot = self.state.field_position
+        self.apply_stamina_drain(3)
+        stamina = self.state.home_stamina if side == "home" else self.state.away_stamina
+        tag = player_tag(interceptor)
+        outcome = "GOOD! +5" if made else "NO GOOD"
+        description = (f"{lead_text} — INTERCEPTED by {tag}, who marks it and takes a free kick: "
+                       f"{distance} yd {outcome}. {team.name} keeps the ball at its own {spot}")
+        play = Play(
+            play_number=self.state.play_number, quarter=self.state.quarter,
+            time=self.state.time_remaining, possession=throwing_team,
+            field_position=spot, down=1, yards_to_go=20,
+            yards_gained=0, result=PlayResult.INTERCEPTION_MARK.value,
+            description=description, fatigue=round(stamina, 1),
+            **play_kwargs,
+        )
+        play.interception_mark = dict(detail, marker=player_label(interceptor),
+                                      marker_side=side, mark_spot=raw_fp,
+                                      made=made, miss=misses or None,
+                                      delta_spot=spot)
+        return play
 
     def _turnover_return(self, yards):
         """A live interception return. The team that lost the ball tackles
@@ -8440,6 +8674,16 @@ class ViperballEngine:
         self.state.kick_mode = False
         self._next_drive_origin = "second_half"
 
+    @staticmethod
+    def _delta_spot(point_differential: float) -> int:
+        """The Delta spot: the receiving team's own 20, back a yard for each
+        point it leads by and forward a yard for each point it trails by.
+        Capped at its own 1 and the opponent's 20 (field position 80)."""
+        baseline = V2_ENGINE_CONFIG.get("starting_yard_line", 20)
+        if not V2_ENGINE_CONFIG.get("delta_restarts_enabled", True):
+            return max(1, min(80, int(baseline)))
+        return max(1, min(80, int(baseline - point_differential)))
+
     def kickoff(self, receiving_team: str):
         """Dynamic field position system — no traditional kickoff.
 
@@ -8466,11 +8710,7 @@ class ViperballEngine:
             opp_score = self.state.home_score
 
         point_differential = their_score - opp_score  # positive = leading
-        # Cap at opponent's 20 (field position 80) — even in a blowout,
-        # the trailing team never starts past the opp 20.
-        start_position = (max(1, min(80, int(baseline - point_differential)))
-                          if V2_ENGINE_CONFIG.get("delta_restarts_enabled", True)
-                          else max(1, min(80, int(baseline))))
+        start_position = self._delta_spot(point_differential)
 
         # Track delta yards — field position cost of the score-differential kickoff system
         # Leading teams start drives further back; delta yards = yards lost to this mechanic
@@ -8790,6 +9030,7 @@ class ViperballEngine:
                             and play.result not in (
                                 "touchdown", "successful_kick", "safety",
                                 "punt_return_td", "int_return_td",
+                                "interception_mark",
                                 "missed_dk_return_td", "turnover_on_downs",
                                 "punt", "pindown", "missed_kick")):
                         self._pending_delay_of_game = {
@@ -8833,6 +9074,8 @@ class ViperballEngine:
             scoring_results = (
                 "touchdown", "successful_kick", "safety", "pindown",
                 "punt_return_td", "int_return_td", "missed_dk_return_td",
+                # A mark stops play for the free kick.
+                "interception_mark",
             )
             # Out of bounds stops the clock only in the last 2 minutes of a
             # half (RULES.md, Running clock). Incomplete kick passes do not
@@ -8989,7 +9232,7 @@ class ViperballEngine:
                     self._next_drive_origin = "turnover"
                     break
 
-            if play.result in ["touchdown", "turnover_on_downs", "fumble", "successful_kick", "missed_kick", "punt", "pindown", "punt_return_td", "int_return_td", "chaos_recovery", "safety", "lateral_intercepted", "kick_pass_intercepted", "missed_dk_returned", "missed_dk_return_td"]:
+            if play.result in ["touchdown", "turnover_on_downs", "fumble", "successful_kick", "missed_kick", "punt", "pindown", "punt_return_td", "int_return_td", "chaos_recovery", "safety", "lateral_intercepted", "kick_pass_intercepted", "missed_dk_returned", "missed_dk_return_td", "interception_mark"]:
                 drive_result = play.result
 
                 # ── V2: Composure events ──
@@ -8998,7 +9241,8 @@ class ViperballEngine:
                 if play.result == "touchdown":
                     self._adjust_composure(off_team, "touchdown_scored")
                     self._adjust_composure(def_team_side, "touchdown_allowed")
-                elif play.result in ("fumble", "lateral_intercepted", "kick_pass_intercepted"):
+                elif play.result in ("fumble", "lateral_intercepted", "kick_pass_intercepted",
+                                     "interception_mark"):
                     self._adjust_composure(off_team, "turnover_committed")
                     self._adjust_composure(def_team_side, "turnover_forced")
                 elif play.result == "turnover_on_downs":
@@ -9052,7 +9296,8 @@ class ViperballEngine:
                 # (fumble OR interception) while a bonus is pending or
                 # active cancels/waives it — like a power-play goal
                 # releasing the man from the penalty box.
-                is_interception = play.result in ("lateral_intercepted", "kick_pass_intercepted", "int_return_td")
+                is_interception = play.result in ("lateral_intercepted", "kick_pass_intercepted",
+                                                  "int_return_td", "interception_mark")
                 is_fumble = play.result == "fumble"
                 has_pending_bonus = (
                     (self._bonus_recipient and self._bonus_drives_remaining >= 0)
@@ -9067,9 +9312,11 @@ class ViperballEngine:
                     self._bonus_recipient = ""
                     self._bonus_drives_remaining = -1
                     self.state.bonus_possession_team = ""
-                elif is_interception and self.bonus_possessions_enabled:
+                elif (is_interception and self.bonus_possessions_enabled
+                      and play.result != "interception_mark"):
                     # Fresh INT with no bonus context — grant bonus
-                    # possession to the intercepting team (defense).
+                    # possession to the intercepting team (defense). A mark
+                    # never earns one: the free kick possession is its own.
                     intercepting_team = "away" if drive_team == "home" else "home"
                     self.state.bonus_possession_team = intercepting_team
 
@@ -15665,15 +15912,26 @@ class ViperballEngine:
                 return_yards = self._interception_return_yards(interceptor, "lateral")
                 new_fp = min(100, raw_fp + return_yards)
 
+                # Interception mark: she may mark and take a free kick.
+                marks, mark_detail = self._interception_mark_choice(
+                    interceptor, raw_fp, return_yards, "lateral")
+                if marks:
+                    throwing_side = "away" if self.state.possession == "home" else "home"
+                    return self._interception_mark_play(
+                        interceptor, raw_fp, throwing_side, mark_detail,
+                        f"{chain_tags} lateral",
+                        dict(play_type="lateral_chain", play_family=family.value,
+                             players_involved=chain_labels, laterals=chain_length))
+
                 self.apply_stamina_drain(4)
                 stamina = self.state.home_stamina if self.state.possession == "home" else self.state.away_stamina
 
                 if new_fp >= 100:
-                    # Pick-six from lateral interception
+                    # A discount: lateral interception returned for a touchdown
                     self.state.field_position = 25
                     self.state.down = 1
                     self.state.yards_to_go = 20
-                    self.add_score(9)
+                    self.add_score(V2_ENGINE_CONFIG.get("discount_points", 6))
                     interceptor.game_int_return_tds += 1
                     return Play(
                         play_number=self.state.play_number,
@@ -15688,7 +15946,7 @@ class ViperballEngine:
                         players_involved=chain_labels,
                         yards_gained=0,
                         result=PlayResult.INT_RETURN_TD.value,
-                        description=f"{chain_tags} lateral — INTERCEPTED by {int_tag}! Returned {return_yards} for TOUCHDOWN!",
+                        description=f"{chain_tags} lateral — INTERCEPTED by {int_tag}! Returned {return_yards} yards for a DISCOUNT! +{V2_ENGINE_CONFIG.get('discount_points', 6)}",
                         fatigue=round(stamina, 1),
                         laterals=chain_length,
                     )
@@ -16451,11 +16709,22 @@ class ViperballEngine:
                         # completed kick pass. Do not also charge a
                         # kick-pass interception to the Zeroback.
 
+                        marks, mark_detail = self._interception_mark_choice(
+                            kl_interceptor, raw_fp, int_return, "kick_lateral")
+                        if marks:
+                            return self._interception_mark_play(
+                                kl_interceptor, raw_fp, throwing_team_int, mark_detail,
+                                f"{kicker_tag} kick lateral: {' → '.join(chain_tags)}",
+                                dict(play_type="kick_pass", play_family=family.value,
+                                     kick_pass_subfamily=subfamily.value,
+                                     players_involved=participants,
+                                     laterals=1 if give else 0))
+
                         if new_fp >= 100:
                             self.state.field_position = 25
                             self.state.down = 1
                             self.state.yards_to_go = 20
-                            self.add_score(9)
+                            self.add_score(V2_ENGINE_CONFIG.get("discount_points", 6))
                             if kl_interceptor is not None:
                                 kl_interceptor.game_int_return_tds += 1
                             self.apply_stamina_drain(4)
@@ -16467,7 +16736,7 @@ class ViperballEngine:
                                 play_type="kick_pass", play_family=family.value, kick_pass_subfamily=subfamily.value,
                                 players_involved=participants, laterals=1 if give else 0,
                                 yards_gained=0, result=PlayResult.INT_RETURN_TD.value,
-                                description=f"{kicker_tag} kick lateral: {' → '.join(chain_tags)} — LATERAL INTERCEPTED! Returned for TOUCHDOWN!",
+                                description=f"{kicker_tag} kick lateral: {' → '.join(chain_tags)} — LATERAL INTERCEPTED{' by ' + player_tag(kl_interceptor) if kl_interceptor is not None else ''}! Returned {int_return} yards for a DISCOUNT! +{V2_ENGINE_CONFIG.get('discount_points', 6)}",
                                 fatigue=round(stamina, 1),
                             )
                         else:
@@ -16867,11 +17136,21 @@ class ViperballEngine:
             return_yards = self._interception_return_yards(interceptor, "kick_pass")
             new_fp = min(100, raw_fp + return_yards)
 
+            marks, mark_detail = self._interception_mark_choice(
+                interceptor, raw_fp, return_yards, "kick_pass")
+            if marks:
+                return self._interception_mark_play(
+                    interceptor, raw_fp, throwing_team, mark_detail,
+                    f"{kicker_tag} {sf_label}",
+                    dict(play_type="kick_pass", play_family=family.value,
+                         kick_pass_subfamily=subfamily.value,
+                         players_involved=[kicker_lbl, receiver_lbl]))
+
             if new_fp >= 100:
                 self.state.field_position = 25
                 self.state.down = 1
                 self.state.yards_to_go = 20
-                self.add_score(9)
+                self.add_score(V2_ENGINE_CONFIG.get("discount_points", 6))
                 interceptor.game_int_return_tds += 1
 
                 self.apply_stamina_drain(4)
@@ -16890,7 +17169,7 @@ class ViperballEngine:
                     players_involved=[kicker_lbl, receiver_lbl],
                     yards_gained=0,
                     result=PlayResult.INT_RETURN_TD.value,
-                    description=f"{kicker_tag} {sf_label} — INTERCEPTED by {int_tag}! Returned {return_yards} yards for a TOUCHDOWN!",
+                    description=f"{kicker_tag} {sf_label} — INTERCEPTED by {int_tag}! Returned {return_yards} yards for a DISCOUNT! +{V2_ENGINE_CONFIG.get('discount_points', 6)}",
                     fatigue=round(stamina, 1),
                 )
             else:
@@ -19471,6 +19750,11 @@ class ViperballEngine:
             stats["kick_pass_interceptions"] = sum(p.game_kick_pass_interceptions for p in team.players)
             opponent = self.away_team if team is self.home_team else self.home_team
             stats["lateral_interceptions"] = sum(p.game_lateral_interceptions for p in opponent.players)
+            # Discounts, marks and free kicks belong to the intercepting team.
+            stats["discounts"] = sum(p.game_int_return_tds for p in team.players)
+            stats["interception_marks"] = sum(p.game_marks for p in team.players)
+            stats["free_kicks_attempted"] = sum(p.game_free_kick_attempts for p in team.players)
+            stats["free_kicks_made"] = sum(p.game_free_kick_makes for p in team.players)
             # Both kicker and target receive a personal KP TD credit;
             # team touchdowns must count the scoring event only once.
             stats["kick_pass_tds"] = sum(
@@ -19911,7 +20195,11 @@ class ViperballEngine:
                         "kick_pass_ints": p.game_kick_pass_ints,
                         "lateral_ints": p.game_lateral_interceptions,
                         "def_ints": p.game_kick_pass_ints + p.game_lateral_interceptions,
-                        "int_return_tds": p.game_int_return_tds,
+                        "int_return_tds": p.game_int_return_tds,  # discounts (DTD)
+                        "discounts": p.game_int_return_tds,
+                        "marks": p.game_marks,
+                        "free_kicks_attempted": p.game_free_kick_attempts,
+                        "free_kicks_made": p.game_free_kick_makes,
                         "wpa": round(p.game_wpa, 2),
                         "plays_involved": p.game_plays_involved,
                         "wpa_per_play": round(p.game_wpa / max(1, p.game_plays_involved), 3),
@@ -20380,6 +20668,7 @@ class ViperballEngine:
             "option_read": getattr(play, "option_read", None),
             "script": getattr(play, "script", None),
             "kick_miss": getattr(play, "kick_miss", None),
+            "interception_mark": getattr(play, "interception_mark", None),
             "motion": getattr(play, "motion", None),
             "defense_personnel": getattr(play, "defense_personnel", None),
             "defense_personnel_planned": getattr(play, "defense_personnel_planned", None),
