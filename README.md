@@ -20,6 +20,7 @@ Open [http://localhost:5000/stats/](http://localhost:5000/stats/). Use College o
 - [Analytics](ANALYTICS.md) — the portal, formulas, scoring and model limitations.
 - [Coaching](COACHING_SPEC.md) and [tactical schools](docs/OFFENSE_SCHEMAS.md) — game plans, staff and careers.
 - [Engine](ENGINE_README.md), [application architecture](ARCHITECTURE_STATS_SITE_AND_RECRUITING.md) and [stats-site guide](docs/stats-site.md) — for developers.
+- [Interface rules](docs/ui_guidelines.md): the accessibility and usability rules every stats site page follows.
 - [Documentation index](docs/README.md) and [current development plan](docs/DEVELOPMENT_PLAN.md) — current references and unresolved validation.
 
 ## Playbook Cookbook
