@@ -255,7 +255,8 @@ V2_ENGINE_CONFIG = {
     "penalty_rate_scale": 1.0,
     # Share of the rush contest's pressure that ends in a sack (see the kick
     # pass rush check).  Pressure itself is unchanged.
-    "sack_rate_scale": 1.1,
+    # 2026-12-01: 1.1 -> 0.85.
+    "sack_rate_scale": 0.85,
     # Candidate: resolve a defeated run front before positive yardage floors.
     "run_penetration_enabled": True,
     # Line play contests (engine/front_ratings.py). The sack chance scales
