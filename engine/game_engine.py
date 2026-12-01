@@ -284,6 +284,34 @@ V2_ENGINE_CONFIG = {
     "int_return_kick_pass": (18, 15, 15),
     "int_return_lateral": (20, 18, 15),
     "int_return_kick_lateral": (20, 18, 15),
+    # Coordinator response to one dominant receiver, inside the existing in
+    # game adjustment (_note_offense_result). When one receiver has at least
+    # min_targets targets, min_yards yards, `share` of the receiving yards
+    # and `lead` times the next receiver, the coordinator moves an extra
+    # defender onto her, with the same lag as the other adjustments. At full
+    # strength her completion chance drops by `cap` (a share of it) and her
+    # yards after the catch by `yac_cut`; the other receivers gain
+    # `others_bump` completion chance.
+    "dc_receiver_focus_enabled": True,
+    "dc_receiver_focus_min_targets": 4,
+    "dc_receiver_focus_min_yards": 40,
+    "dc_receiver_focus_share": 0.40,
+    "dc_receiver_focus_lead": 1.6,
+    "dc_receiver_focus_cap": 0.25,
+    "dc_receiver_focus_yac_cut": 0.25,
+    "dc_receiver_focus_others_bump": 0.03,
+    # Run recognition (defensive_commitments.front_target). Before
+    # 2026-12-01: heat_ypc 4.0, success_par 0.5, success_weight 0.5, rate
+    # scale 1.0, front threshold 0.08, stacked weight 2.5, no wall package
+    # preference. Run play resolution itself is unchanged.
+    "dc_run_heat_ypc": 3.5,
+    "dc_run_success_yards": 4,
+    "dc_run_success_par": 0.40,
+    "dc_run_success_weight": 0.80,
+    "dc_run_rate_scale": 1.5,
+    "dc_front_threshold": 0.05,
+    "dc_front_stacked_weight": 3.5,
+    "dc_run_counter_package_weight": 2.0,
 }
 
 
@@ -4580,6 +4608,12 @@ class ViperballEngine:
         self._opp_run_log = {"home": [], "away": []}
         self._pass_adjust = {"home": 0.0, "away": 0.0}
         self._front_adjust = {"home": 0.0, "away": 0.0}
+        # Kick pass targets and receiving yards by receiver label, keyed by
+        # the defending side, and the coordinator's extra coverage on one
+        # receiver: (receiver label or None, smoothed strength 0 to 1).
+        self._opp_recv_targets = {"home": {}, "away": {}}
+        self._opp_recv_yards = {"home": {}, "away": {}}
+        self._cover_focus = {"home": (None, 0.0), "away": (None, 0.0)}
         self._defensive_package_usage = {side: {"eligible": {}, "selected": {}, "secondary_selected": {}}
                                          for side in ("home", "away")}
         self._defensive_package_rng = {
@@ -5787,6 +5821,14 @@ class ViperballEngine:
                 "situations": sorted(situations)}
         if front_reason:
             call["front_reason"] = front_reason
+        focus_name, focus_strength = getattr(self, "_cover_focus", {}).get(def_side, (None, 0.0))
+        if focus_name and focus_strength >= .05:
+            t = self._opp_recv_targets[def_side].get(focus_name, 0)
+            y = self._opp_recv_yards[def_side].get(focus_name, 0)
+            call["coverage_reason"] = (f"extra defender on {focus_name} after "
+                                       f"{t} targets for {y} yards")
+            call["coverage_focus"] = focus_name
+            call["coverage_focus_strength"] = round(focus_strength, 3)
         if hasattr(self, "_defensive_commitment_rng"):
             from .defensive_commitments import rush_call
             intended, reason, lean = rush_call(self._defensive_commitment_rng[def_side],
@@ -5838,8 +5880,9 @@ class ViperballEngine:
         passing = getattr(self, "_pass_adjust", {}).get(def_side, 0.0)
         reason = None
         weights = dict(weights)
-        if front >= .08:
-            for key, mult in (("stacked", 1 + 2.5*front), ("aggressive", 1 + 1.0*front),
+        stacked_w = V2_ENGINE_CONFIG.get("dc_front_stacked_weight", 2.5)
+        if front >= V2_ENGINE_CONFIG.get("dc_front_threshold", .08):
+            for key, mult in (("stacked", 1 + stacked_w*front), ("aggressive", 1 + 1.0*front),
                               ("spread", max(.25, 1 - 1.2*front))):
                 if key in weights:
                     weights[key] *= mult
@@ -5858,10 +5901,11 @@ class ViperballEngine:
         faster, stubborn ones slower, so the reaction lags the evidence.
         """
         from .defensive_commitments import (opponent_passing, pressure_target,
-                                            adjustment_rate, front_target)
+                                            adjustment_rate, front_target, receiver_focus)
         tactics = getattr(self, f"{def_side}_dc_tactics", None) or {}
         rate = adjustment_rate(tactics)
         yards = play.yards_gained or 0
+        cfg = V2_ENGINE_CONFIG
         if play.play_type == "kick_pass":
             rush = getattr(play, "rush_event", None) or {}
             log = self._opp_kick_log[def_side]
@@ -5869,12 +5913,39 @@ class ViperballEngine:
             del log[:-16]
             target = pressure_target(opponent_passing(log), tactics)
             self._pass_adjust[def_side] += rate * (target - self._pass_adjust[def_side])
+            # Dominant receiver: the same monitor, the same lag.
+            involved = getattr(play, "players_involved", None) or []
+            if (cfg.get("dc_receiver_focus_enabled", True) and len(involved) >= 2
+                    and rush.get("outcome") != "sack"):
+                recv = involved[1]
+                tg, yd = self._opp_recv_targets[def_side], self._opp_recv_yards[def_side]
+                tg[recv] = tg.get(recv, 0) + 1
+                if rush.get("completed"):
+                    yd[recv] = yd.get(recv, 0) + yards
+                name, aim, _, _ = receiver_focus(
+                    tg, yd, cfg.get("dc_receiver_focus_min_targets", 4),
+                    cfg.get("dc_receiver_focus_min_yards", 40),
+                    cfg.get("dc_receiver_focus_share", .40),
+                    cfg.get("dc_receiver_focus_lead", 1.6))
+                cur_name, cur = self._cover_focus[def_side]
+                if name is None:
+                    self._cover_focus[def_side] = (cur_name, cur + rate * (0.0 - cur))
+                elif name != cur_name:
+                    # A new focus starts from nothing: the lag applies again.
+                    self._cover_focus[def_side] = (name, rate * aim)
+                else:
+                    self._cover_focus[def_side] = (name, cur + rate * (aim - cur))
         elif play.play_type == "run":
             log = self._opp_run_log[def_side]
             log.append(yards)
             del log[:-16]
-            target = front_target(log, tactics)
-            self._front_adjust[def_side] += rate * (target - self._front_adjust[def_side])
+            target = front_target(log, tactics,
+                                  heat_ypc=cfg.get("dc_run_heat_ypc", 4.0),
+                                  success_yards=cfg.get("dc_run_success_yards", 4),
+                                  success_par=cfg.get("dc_run_success_par", .5),
+                                  success_weight=cfg.get("dc_run_success_weight", .5))
+            run_rate = min(.60, rate * cfg.get("dc_run_rate_scale", 1.0))
+            self._front_adjust[def_side] += run_rate * (target - self._front_adjust[def_side])
 
     _DEFENSIVE_PACKAGE_POSTURES = {
         "fortress_goal_line_stand": ("stacked", -0.04, ["dive_option", "power"]),
@@ -5913,7 +5984,7 @@ class ViperballEngine:
             context = self._package_context(diff if side == "home" else -diff)
         if situations is None:
             situations = active_situations(context)
-        from .defensive_commitments import eligibility, execution_strength, PRESS_PACKAGES, COVER_PACKAGES
+        from .defensive_commitments import eligibility, execution_strength, PRESS_PACKAGES, COVER_PACKAGES, WALL_PACKAGES
         # Existing alignments have real run-direction costs. The focus is a
         # finite read allocation, not a universal defense multiplier.
         from .delta_playbook import POSTURES, PK, weight as delta_weight
@@ -5941,6 +6012,10 @@ class ViperballEngine:
             strength = execution_strength(familiarity, context.get("defense_energy"), tactics.get("authority", .65))
             pressure = tactics.get("pressure_bias", 0.0)
             preference = 1 + (3*pressure if pid in PRESS_PACKAGES else -3*pressure if pid in COVER_PACKAGES else 2*tactics.get("run_support_bias",0.0))
+            if pid in WALL_PACKAGES:
+                # Runs keep gaining: the coordinator reaches for a box package.
+                preference *= 1 + (V2_ENGINE_CONFIG.get("dc_run_counter_package_weight", 0.0)
+                                   * float(context.get("front_adjust", 0.0) or 0.0))
             if pid in PK:
                 preference *= delta_weight(pid, context)
             choices.append({"package_id": pid, "familiarity": familiarity, "strength": strength,
@@ -16043,6 +16118,18 @@ class ViperballEngine:
         if _ctx and (receiver.name in _ctx["mover_names"]
                      or (_ctx["seagull_slide"] and receiver.name == _ctx["seagull_line"])):
             completion_prob = min(0.92, completion_prob + V2_ENGINE_CONFIG.get("motion_route_start", 0.03))
+        # Coordinator's extra defender on a dominant receiver (_note_offense_result).
+        _focus_yac_mult = 1.0
+        _fdef = "away" if self.state.possession == "home" else "home"
+        _fname, _fstr = getattr(self, "_cover_focus", {}).get(_fdef, (None, 0.0))
+        if _fname and _fstr > 0.02:
+            if player_label(receiver) == _fname:
+                completion_prob = max(0.08, completion_prob * (
+                    1 - V2_ENGINE_CONFIG.get("dc_receiver_focus_cap", 0.25) * _fstr))
+                _focus_yac_mult = 1 - V2_ENGINE_CONFIG.get("dc_receiver_focus_yac_cut", 0.25) * _fstr
+            else:
+                completion_prob = min(0.92, completion_prob
+                    + V2_ENGINE_CONFIG.get("dc_receiver_focus_others_bump", 0.03) * _fstr)
 
         kicker.game_kick_passes_thrown += 1
         kicker.game_touches += 1
@@ -16472,6 +16559,8 @@ class ViperballEngine:
                 ec_yac_bonus = style.get("yac_bonus", 0.0)
                 if ec_yac_bonus > 0:
                     yac = int(yac * (1.0 + ec_yac_bonus))
+            if _focus_yac_mult != 1.0 and yac > 0:
+                yac = int(yac * _focus_yac_mult)
 
             fumble_on_catch = 0.008
             fumble_on_catch -= (_old(receiver.hands) / 100) * 0.004  # old scale (SCALE-01)

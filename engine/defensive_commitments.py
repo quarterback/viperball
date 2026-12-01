@@ -150,12 +150,14 @@ def pressure_target(seen, tactics):
     return hot * direction
 
 
-def front_target(run_yards, tactics, window=6):
+def front_target(run_yards, tactics, window=6, heat_ypc=4.0, success_yards=4,
+                 success_par=.5, success_weight=.5):
     """How far toward a loaded box the coordinator wants to go after runs.
 
     Zero while the runs are being held; up to one when the last few carries
     average well over five yards. A coordinator who favors run support
-    moves further.
+    moves further. The engine passes the thresholds from V2_ENGINE_CONFIG
+    (dc_run_*); the defaults here are the values used before 2026-12-01.
     """
     recent = run_yards[-window:]
     if len(recent) < 3:
@@ -163,10 +165,33 @@ def front_target(run_yards, tactics, window=6):
     # Trim the single longest carry so one breakaway does not decide it.
     trimmed = sorted(recent)[:-1] if len(recent) >= 5 else recent
     ypc = sum(trimmed) / len(trimmed)
-    success = sum(1 for y in recent if y >= 4) / len(recent)
-    heat = max(0.0, (ypc - 4.0) / 4.0) + max(0.0, (success - .5) / .5) * .5
+    success = sum(1 for y in recent if y >= success_yards) / len(recent)
+    heat = (max(0.0, (ypc - heat_ypc) / 4.0)
+            + max(0.0, (success - success_par) / max(.05, 1 - success_par)) * success_weight)
     support = 1 + .8*tactics.get("run_support_bias", 0.0)
     return max(0.0, min(1.0, heat * support))
+
+
+def receiver_focus(targets, yards, min_targets=4, min_yards=40, share=.40, lead=1.6):
+    """Whether one receiver is carrying the offense's kick pass game.
+
+    targets and yards count this offense's kick passes by receiver this
+    game. Returns (receiver, target strength 0 to 1, targets, yards) for a
+    receiver with at least min_targets targets and min_yards yards who has
+    at least `share` of the receiving yards and `lead` times the next
+    receiver's yards; otherwise (None, 0.0, 0, 0).
+    """
+    if not yards:
+        return None, 0.0, 0, 0
+    ranked = sorted(yards.items(), key=lambda kv: -kv[1])
+    name, top = ranked[0]
+    second = ranked[1][1] if len(ranked) > 1 else 0
+    total = sum(max(0, y) for y in yards.values())
+    if (top < min_yards or targets.get(name, 0) < min_targets or total <= 0
+            or top / total < share or top < lead * max(1, second)):
+        return None, 0.0, 0, 0
+    strength = min(1.0, .4 + (top / total - share) / .25)
+    return name, strength, targets.get(name, 0), top
 
 
 def adjustment_rate(tactics):
