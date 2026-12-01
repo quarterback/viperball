@@ -6,6 +6,7 @@
 {% endblock %}
 {% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
 {% block content %}
+{% import "nil/_macros.html" as m with context %}
 {% set page_h = team_name %}{% set ybit = ('?year=' ~ year) if year else '' %}
 <div class="fin">
   {% include "nil/_head.html" %}
@@ -64,6 +65,7 @@
       </tbody>
     </table>
     </div>
+    {{ m.pager('seasons') }}
     {% if hist|length < 2 %}<p class="fin-note">Charts and changes appear once there is a second season.</p>{% endif %}
     {% else %}
     <p class="fin-empty">No seasons on record yet.</p>

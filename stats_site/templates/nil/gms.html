@@ -6,7 +6,7 @@
 {% endblock %}
 {% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
 {% block content %}
-{% set page_h = 'General Managers' %}{% set ybit = ('?year=' ~ year) if year else '' %}{% set keep = {'who': who if who != 'working' else '', 'conf': conf} %}
+{% import "nil/_macros.html" as m with context %}{% set page_h = 'General Managers' %}{% set ybit = ('?year=' ~ year) if year else '' %}{% set keep = {'who': who if who != 'working' else '', 'conf': conf} %}
 <div class="fin">
   {% include "nil/_head.html" %}
   <nav class="fin-subtabs" aria-label="Which general managers">
@@ -18,33 +18,33 @@
     <input type="hidden" name="year" value="{{ year }}"><input type="hidden" name="who" value="{{ who }}">
     <label>Conference <select class="fin-ctl" name="conf" data-autosubmit><option value="">All</option>{% for c in confs %}<option{% if conf == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
     <button class="fin-btn" type="submit">Apply</button>
-    <span class="fin-note">Ratings and seats as of {{ cur_year }}. Talent evaluation is the average of judging ability and judging potential. Rank is the rank among the general managers listed, for the sorted column.</span>
+    {% if sort_key != 'ovr' or sort_dir != 'desc' %}<input type="hidden" name="sort" value="{{ sort_key }}"><input type="hidden" name="dir" value="{{ sort_dir }}">{% endif %}<span class="fin-note">Ratings and seats as of {{ cur_year }}. Talent evaluation is the average of judging ability and judging potential. Rank is the rank among the general managers listed, for the sorted column.</span>
   </form>
   <section aria-labelledby="gm-h">
     <h2 id="gm-h" class="sr-only">General managers</h2>
     {% if gms %}
     <div class="fin-scroll">
-    <table class="fin-table" data-ranked aria-labelledby="gm-h">
+    <table class="fin-table no-sort" aria-labelledby="gm-h">
       <thead><tr>
         <th scope="col" class="num c-rank">Rank</th>
-        <th scope="col" class="c-id">General manager</th>
-        <th scope="col">Program</th><th scope="col">Conference</th>
-        <th scope="col" class="num sort-desc" aria-sort="descending" data-key="ovr" data-label="Overall">OVR</th>
-        <th scope="col" class="num" data-key="negotiation" data-label="Negotiation">Negotiation</th>
-        <th scope="col" class="num" data-key="talent" data-label="Talent evaluation">Talent evaluation</th>
-        <th scope="col" class="num" data-key="budgeting" data-label="Budgeting">Budgeting</th>
-        <th scope="col" class="num" data-key="boosters" data-label="Booster relations">Booster relations</th>
-        <th scope="col" class="num" data-key="reputation" data-label="Reputation">Reputation</th>
-        <th scope="col" class="num" data-key="budget" data-label="Program budget">Program budget</th>
-        <th scope="col" class="num" data-key="spent" data-label="Program spending">Program spending</th>
-        <th scope="col" class="num" data-key="used" data-label="Budget used">Budget used</th>
-        <th scope="col" class="num" data-key="tenure" data-label="Tenure">Tenure</th>
-        <th scope="col" class="num">Career record</th>
+        {{ m.sth('name', 'General manager', 'c-id', 'asc') }}
+        {{ m.sth('team', 'Program', '', 'asc') }}{{ m.sth('conf', 'Conference', '', 'asc') }}
+        {{ m.sth('ovr', 'OVR', 'num') }}
+        {{ m.sth('negotiation', 'Negotiation', 'num') }}
+        {{ m.sth('talent', 'Talent evaluation', 'num') }}
+        {{ m.sth('budgeting', 'Budgeting', 'num') }}
+        {{ m.sth('boosters', 'Booster relations', 'num') }}
+        {{ m.sth('reputation', 'Reputation', 'num') }}
+        {{ m.sth('budget', 'Program budget', 'num') }}
+        {{ m.sth('spent', 'Program spending', 'num') }}
+        {{ m.sth('used', 'Budget used', 'num') }}
+        {{ m.sth('tenure', 'Tenure', 'num') }}
+        {{ m.sth('wins', 'Career record', 'num') }}
       </tr></thead>
       <tbody>
       {% for g in gms %}
       <tr{% if g.team == my_team %} class="mine"{% endif %}{% for k, v in g.rk.items() if v %} data-rk-{{ k }}="{{ v }}"{% endfor %}>
-        <td class="num c-rank">{{ g.rk.ovr }}</td>
+        <td class="num c-rank">{{ g.rk.get(sort_key) or '' }}</td>
         <th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/gm/{{ g.id }}{{ ybit }}">{{ g.name }}</a></th>
         <td>{% if g.team %}<a href="/stats/nil/{{ session_id }}/team/{{ g.team|urlencode }}{{ ybit }}">{{ g.team }}</a>{% else %}<span class="sub">On the market</span>{% endif %}</td>
         <td>{% if g.conf %}<a href="/stats/nil/{{ session_id }}/conference/{{ g.conf|urlencode }}{{ ybit }}">{{ g.conf }}</a>{% endif %}</td>
@@ -64,6 +64,7 @@
       </tbody>
     </table>
     </div>
+    {{ m.pager('general managers') }}
     {% else %}
     <p class="fin-empty">No general managers match.</p>
     {% endif %}

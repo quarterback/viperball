@@ -6,7 +6,7 @@
 {% endblock %}
 {% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
 {% block content %}
-{% set page_h = 'Programs' %}{% set keep = f %}{% set ybit = ('?year=' ~ year) if year else '' %}
+{% import "nil/_macros.html" as m with context %}{% set page_h = 'Programs' %}{% set keep = f %}{% set ybit = ('?year=' ~ year) if year else '' %}
 <div class="fin" data-fin-programs>
   {% include "nil/_head.html" %}
   <nav class="fin-subtabs" aria-label="Programs views">
@@ -28,31 +28,31 @@
       <label>Budget status <select class="fin-ctl" name="status" data-autosubmit><option value="">All</option><option value="over"{% if f.status == 'over' %} selected{% endif %}>Over budget</option><option value="under"{% if f.status == 'under' %} selected{% endif %}>Within budget</option></select></label>
       <button class="fin-btn" type="submit">Apply</button>
       {% if f.q or f.conf or f.market or f.status %}<a href="/stats/nil/{{ session_id }}/{{ ybit }}">Clear</a>{% endif %}
-      <span class="fin-note">{{ rows_shown|length }} of {{ rows|length }} programs. Rank is the national rank for the sorted column.</span>
+      <span class="fin-note">{{ total_shown }} of {{ rows|length }} programs. Rank is the national rank for the sorted column.</span>
     </form>
     {% if rows_shown %}
     <div class="fin-scroll">
-    <table class="fin-table" data-ranked aria-labelledby="prog-h">
+    <table class="fin-table no-sort" aria-labelledby="prog-h">
       <thead><tr>
         <th scope="col" class="num c-rank">Rank</th>
-        <th scope="col" class="c-id">Program</th>
-        <th scope="col">Conference</th>
-        <th scope="col">Market</th>
-        <th scope="col" class="num sort-desc" aria-sort="descending" data-key="budget" data-label="NIL budget">NIL budget</th>
-        <th scope="col" class="num" data-key="spent" data-label="NIL spending">NIL spending</th>
-        <th scope="col" class="num" data-key="balance" data-label="Balance">Balance</th>
-        <th scope="col" class="num" data-key="used" data-label="Budget used">Budget used</th>
-        <th scope="col" class="num" data-key="paid" data-label="Players paid">Players paid</th>
-        <th scope="col" class="num" data-key="avg" data-label="Average deal">Average deal</th>
-        <th scope="col" class="num" data-key="top_amount" data-label="Largest deal">Largest deal</th>
+        {{ m.sth('team', 'Program', 'c-id', 'asc') }}
+        {{ m.sth('conf', 'Conference', '', 'asc') }}
+        {{ m.sth('market', 'Market', '', 'asc') }}
+        {{ m.sth('budget', 'NIL budget', 'num') }}
+        {{ m.sth('spent', 'NIL spending', 'num') }}
+        {{ m.sth('balance', 'Balance', 'num') }}
+        {{ m.sth('used', 'Budget used', 'num') }}
+        {{ m.sth('paid', 'Players paid', 'num') }}
+        {{ m.sth('avg', 'Average deal', 'num') }}
+        {{ m.sth('top_amount', 'Largest deal', 'num') }}
         <th scope="col">Largest deal, player</th>
-        <th scope="col">General manager</th>
-        <th scope="col" class="num" data-key="gm_ovr" data-label="GM overall">GM OVR</th>
+        {{ m.sth('gm_name', 'General manager', '', 'asc') }}
+        {{ m.sth('gm_ovr', 'GM OVR', 'num') }}
       </tr></thead>
       <tbody>
       {% for r in rows_shown %}
       <tr{% if r.team == my_team %} class="mine"{% endif %}{% for k, v in r.rk.items() if v %} data-rk-{{ k }}="{{ v }}"{% endfor %}>
-        <td class="num c-rank">{{ r.rk.budget }}</td>
+        <td class="num c-rank">{{ r.rk.get(sort_key, '') if r.rk.get(sort_key) else '' }}</td>
         <th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/team/{{ r.team|urlencode }}{{ ybit }}">{{ r.team }}</a></th>
         <td>{% if r.conf %}<a href="/stats/nil/{{ session_id }}/conference/{{ r.conf|urlencode }}{{ ybit }}">{{ r.conf }}</a>{% else %}<span class="sub">Independent</span>{% endif %}</td>
         <td>{{ r.market }}</td>
@@ -71,6 +71,7 @@
       </tbody>
     </table>
     </div>
+    {{ m.pager('programs') }}
     <p class="fin-note">Amounts are short; hover for the exact figure, or open a program for its full payroll. NIL spending is what the program pays from its budget. Booster money and coach salaries are counted apart. Players paid and average deal need the full pay sheet, which is kept for the last five seasons.</p>
     {% else %}
     <p class="fin-empty">No program matches these filters.</p>

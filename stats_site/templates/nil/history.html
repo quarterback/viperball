@@ -6,6 +6,7 @@
 {% endblock %}
 {% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
 {% block content %}
+{% import "nil/_macros.html" as m with context %}
 {% set page_h = 'History' %}{% set ybit = ('?year=' ~ year) if year else '' %}{% set keep = {'team': team, 'conf': conf} %}
 {% macro tl(t, yy=None) %}<a href="/stats/nil/{{ session_id }}/team/{{ t|urlencode }}{% if yy %}?year={{ yy }}{% endif %}">{{ t }}</a>{% endmacro %}
 {% macro yl(yy) %}<a href="/stats/nil/{{ session_id }}/?year={{ yy }}">{{ yy }}</a>{% endmacro %}
@@ -60,6 +61,7 @@
         </tbody>
       </table>
       </div>
+    {{ m.pager('seasons') }}
     </section>
     <section aria-labelledby="lead-h">
       <h2 id="lead-h">Largest budgets each season</h2>

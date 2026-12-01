@@ -110,6 +110,6 @@ def test_every_view_renders(tmp_path, monkeypatch):
         assert "Over budget</dt><dd>2 of 4" in html
         assert 'aria-sort="descending"' in html and "−₳" in html
         r = c.get(f"/stats/nil/{sid}/top-paid?n=25", follow_redirects=False)
-        assert r.status_code == 301 and r.headers["location"].endswith("/players?n=50")
+        assert r.status_code == 301 and r.headers["location"].endswith("/players")
     finally:
         sessions.pop(sid, None)

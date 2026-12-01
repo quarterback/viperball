@@ -6,7 +6,7 @@
 {% endblock %}
 {% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
 {% block content %}
-{% set page_h = 'Player Earnings' %}{% set keep = f %}{% set ybit = ('?year=' ~ year) if year else '' %}
+{% import "nil/_macros.html" as m with context %}{% set page_h = 'Player Earnings' %}{% set keep = f %}{% set ybit = ('?year=' ~ year) if year else '' %}
 {% set fq %}{% for k, v in f.items() if v and k != 'view' %}&amp;{{ k }}={{ v|urlencode }}{% endfor %}{% endset %}
 <div class="fin">
   {% include "nil/_head.html" %}
@@ -21,10 +21,9 @@
     <label>Program <select class="fin-ctl" name="team" data-autosubmit><option value="">All</option>{% for t in teams %}<option{% if f.team == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
     <label>Position <select class="fin-ctl" name="pos" data-autosubmit><option value="">All</option>{% for p in poss %}<option{% if f.pos == p %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
     <label>Class <select class="fin-ctl" name="cls" data-autosubmit><option value="">All</option>{% for c in clss %}<option{% if f.cls == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
-    {% if view == 'list' %}<label>Show <select class="fin-ctl" name="n" data-autosubmit>{% for k in (50, 100, 250, 500, 1000) %}<option value="{{ k }}"{% if n == k %} selected{% endif %}>Top {{ k }}</option>{% endfor %}</select></label>{% endif %}
     <button class="fin-btn" type="submit">Apply</button>
     {% if f.conf or f.team or f.pos or f.cls %}<a href="/stats/nil/{{ session_id }}/players?year={{ year }}{% if f.view %}&amp;view={{ f.view }}{% endif %}">Clear</a>{% endif %}
-    <span class="fin-note">{{ total_players }} players{% if view == 'list' and total_players > n %}, top {{ n }} shown{% endif %}.</span>
+    <span class="fin-note">{{ total_players }} players.</span>{% if f.sort %}<input type="hidden" name="sort" value="{{ f.sort }}"><input type="hidden" name="dir" value="{{ f.dir }}">{% endif %}
   </form>
 
   {% macro pname(p) %}{% if can_link %}<a href="/stats/college/{{ session_id }}/player/{{ p.team|urlencode }}/{{ p.name|urlencode }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}{% endmacro %}
@@ -35,27 +34,27 @@
     <h2 id="pl-h" class="sr-only">Player earnings leaderboard, {{ year }}</h2>
     {% if players %}
     <div class="fin-scroll">
-    <table class="fin-table" data-ranked aria-labelledby="pl-h">
+    <table class="fin-table no-sort" aria-labelledby="pl-h">
       <thead><tr>
         <th scope="col" class="num c-rank">Rank</th>
-        <th scope="col" class="c-id">Player</th>
-        <th scope="col">Program</th>
-        <th scope="col">Conference</th>
-        <th scope="col">Pos</th>
-        <th scope="col">Class</th>
-        <th scope="col" class="num" data-key="ovr" data-label="Overall">OVR</th>
-        <th scope="col" class="num" data-key="amount" data-label="Program NIL">Program NIL</th>
-        <th scope="col" class="num" data-key="booster" data-label="Booster">Booster</th>
-        <th scope="col" class="num sort-desc" aria-sort="descending" data-key="total" data-label="Total">Total</th>
-        <th scope="col" class="num" data-key="share" data-label="Share of payroll">Share of payroll</th>
-        <th scope="col" class="num" data-key="vs_peer" data-label="Pay against peers">Against peers</th>
-        {% if has_wpa %}<th scope="col" class="num" data-key="wpa" data-label="WPA">WPA</th>{% endif %}
+        {{ m.sth('name', 'Player', 'c-id', 'asc') }}
+        {{ m.sth('team', 'Program', '', 'asc') }}
+        {{ m.sth('conf', 'Conference', '', 'asc') }}
+        {{ m.sth('pos', 'Pos', '', 'asc') }}
+        {{ m.sth('cls', 'Class', '', 'asc') }}
+        {{ m.sth('ovr', 'OVR', 'num') }}
+        {{ m.sth('amount', 'Program NIL', 'num') }}
+        {{ m.sth('booster', 'Booster', 'num') }}
+        {{ m.sth('total', 'Total', 'num') }}
+        {{ m.sth('share', 'Share of payroll', 'num') }}
+        {{ m.sth('vs_peer', 'Against peers', 'num') }}
+        {% if has_wpa %}{{ m.sth('wpa', 'WPA', 'num') }}{% endif %}
         <th scope="col">Deal</th>
       </tr></thead>
       <tbody>
       {% for p in players %}
       <tr{% if p.team == my_team %} class="mine"{% endif %}{% for k, v in p.rk.items() if v %} data-rk-{{ k }}="{{ v }}"{% endfor %}>
-        <td class="num c-rank">{{ p.rk.total }}</td>
+        <td class="num c-rank">{{ p.rk.get(sort_key) or '' }}</td>
         <th scope="row" class="c-id">{{ pname(p) }}</th>
         <td>{{ tlink(p.team) }}</td>
         <td>{% if p.conf %}<a href="/stats/nil/{{ session_id }}/conference/{{ p.conf|urlencode }}{{ ybit }}">{{ p.conf }}</a>{% else %}<span class="sub">Independent</span>{% endif %}</td>
@@ -73,6 +72,7 @@
       </tbody>
     </table>
     </div>
+    {{ m.pager('players') }}
     <p class="fin-note">Program NIL is paid from the budget; booster money is paid outside it. Share of payroll is her program NIL over everything her program spent. Against peers is her pay over the median for her position within two overall points, nationally. WPA is win probability added this season.</p>
     {% else %}
     <p class="fin-empty">No paid players match these filters.</p>

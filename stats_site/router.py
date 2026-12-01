@@ -9895,6 +9895,42 @@ def _fin_wpa(sess, dyn, y):
     return out
 
 
+FIN_PAGE = 50
+
+
+def _fin_sort(items, key, direction, allowed, default):
+    """Sort the full list on the server before it is cut into pages.
+    Missing values go last either way. Returns (items, key, direction)."""
+    key = key if key in allowed else default
+    direction = "asc" if direction == "asc" else "desc"
+    have = [i for i in items if i.get(key) is not None]
+    none = [i for i in items if i.get(key) is None]
+    have.sort(key=lambda i: i[key], reverse=(direction == "desc"))
+    return have + none, key, direction
+
+
+def _fin_paginate(items, page, per=FIN_PAGE):
+    """One page of a list, and what the pager shows."""
+    total = len(items)
+    pages = max(1, -(-total // per))
+    try:
+        page = int(page or 1)
+    except (TypeError, ValueError):
+        page = 1
+    page = max(1, min(pages, page))
+    lo = (page - 1) * per
+    chunk = items[lo:lo + per]
+    return chunk, {"page": page, "pages": pages, "total": total,
+                   "first": lo + 1 if chunk else 0, "last": lo + len(chunk)}
+
+
+def _fin_query(**kw):
+    """Query string of the values set, for pager and sort links."""
+    from urllib.parse import urlencode
+    return urlencode({k: v for k, v in kw.items() if v not in (None, "")})
+
+
+
 def _fin_ctx(request, sess, dyn, session_id, y, ys, tab, rows=None, **kw):
     """What every Finances & NIL page shares: the dynasty, the season
     picker, the national strip and the tabs."""
@@ -10063,7 +10099,7 @@ def nil_index(request: Request):
 
 @router.get("/nil/{session_id}/", response_class=HTMLResponse)
 def nil_league(request: Request, session_id: str, year: str = "", q: str = "", conf: str = "",
-               market: str = "", status: str = "", sort: str = "", dir: str = ""):
+               market: str = "", status: str = "", sort: str = "", dir: str = "", page: int = 1):
     """Programs: the national table of program finances, the section's
     default view."""
     sess, dyn = _nil_dynasty(session_id)
@@ -10083,10 +10119,16 @@ def nil_league(request: Request, session_id: str, year: str = "", q: str = "", c
         shown = [r for r in shown if r["over"]]
     elif status == "under":
         shown = [r for r in shown if not r["over"]]
+    shown, sort, dir = _fin_sort(shown, sort, dir, ("budget", "spent", "balance", "used", "paid", "avg",
+                                                    "top_amount", "gm_ovr", "team", "conf", "market", "gm_name"), "budget")
+    total_shown = len(shown)
+    shown, pg = _fin_paginate(shown, page)
+    f = {"q": q, "conf": conf, "market": market, "status": status, "sort": sort, "dir": dir}
     return templates.TemplateResponse("nil/league.html", _fin_ctx(
         request, sess, dyn, session_id, y, ys, "programs", rows=rows,
-        rows_shown=shown, confs=confs, markets=markets, has_indep=any(not r["conf"] for r in rows),
-        f={"q": q, "conf": conf, "market": market, "status": status, "sort": sort, "dir": dir},
+        rows_shown=shown, total_shown=total_shown, confs=confs, markets=markets,
+        has_indep=any(not r["conf"] for r in rows), f=f, pg=pg, sort_key=sort, sort_dir=dir,
+        base_q=_fin_query(year=y, **f), sort_q=_fin_query(year=y, q=q, conf=conf, market=market, status=status),
         season=sess.get("season")))
 
 
@@ -10151,7 +10193,8 @@ def nil_conferences(request: Request, session_id: str, year: str = ""):
 
 @router.get("/nil/{session_id}/players", response_class=HTMLResponse)
 def nil_players(request: Request, session_id: str, year: str = "", conf: str = "", team: str = "",
-                pos: str = "", cls: str = "", n: int = 100, view: str = "list"):
+                pos: str = "", cls: str = "", n: int = 100, view: str = "list",
+                sort: str = "", dir: str = "", page: int = 1):
     """Player earnings: the national pay leaderboard, the breakdowns by
     position and class, and pay against ability and production."""
     sess, dyn = _nil_dynasty(session_id)
@@ -10171,7 +10214,6 @@ def nil_players(request: Request, session_id: str, year: str = "", conf: str = "
         ps = [p for p in ps if p["pos"] == pos]
     if cls:
         ps = [p for p in ps if p["cls"] == cls]
-    n = n if n in (50, 100, 250, 500, 1000) else 100
     view = view if view in ("list", "breakdown", "value") else "list"
     def group(key, order=None):
         g = {}
@@ -10197,22 +10239,26 @@ def nil_players(request: Request, session_id: str, year: str = "", conf: str = "
         prod = [p for p in ps if p["per_wpa"] is not None]
         value["per_wpa_hi"] = sorted(prod, key=lambda p: -p["per_wpa"])[:25]
         value["per_wpa_lo"] = sorted(prod, key=lambda p: p["per_wpa"])[:25]
+    ps_sorted, sort, dir = _fin_sort(ps, sort, dir, ("total", "amount", "booster", "share", "ovr",
+                                                     "vs_peer", "wpa", "name", "team", "conf", "pos", "cls"), "total")
+    chunk, pg = _fin_paginate(ps_sorted, page)
+    f = {"conf": conf, "team": team, "pos": pos, "cls": cls, "view": view if view != "list" else "",
+         "sort": sort if view == "list" else "", "dir": dir if view == "list" else ""}
     return templates.TemplateResponse("nil/players.html", _fin_ctx(
         request, sess, dyn, session_id, y, ys, "players", rows=rows,
-        players=ps[:n], total_players=len(ps), n=n, view=view, by_pos=by_pos, by_cls=by_cls,
+        players=chunk, total_players=len(ps), view=view, by_pos=by_pos, by_cls=by_cls,
         value=value, has_wpa=any(p["wpa"] is not None for p in allp),
-        teams=teams, confs=confs, poss=poss, clss=clss,
-        f={"conf": conf, "team": team, "pos": pos, "cls": cls, "n": n if n != 100 else "", "view": view if view != "list" else ""},
+        teams=teams, confs=confs, poss=poss, clss=clss, pg=pg, sort_key=sort, sort_dir=dir,
+        base_q=_fin_query(year=y, **f), sort_q=_fin_query(year=y, conf=conf, team=team, pos=pos, cls=cls),
+        f=f,
         can_link=(y == dyn.current_year and sess.get("season") is not None)))
 
 
 @router.get("/nil/{session_id}/top-paid")
 def nil_top_paid(request: Request, session_id: str, year: str = "", n: int = 25):
     """The old highest paid page lives on as the player earnings board."""
-    q = [f"n={min((k for k in (50, 100, 250, 500, 1000) if k >= n), default=1000)}"]
-    if year:
-        q.append(f"year={year}")
-    return RedirectResponse(f"/stats/nil/{session_id}/players?{'&'.join(q)}", status_code=301)
+    return RedirectResponse(f"/stats/nil/{session_id}/players" + (f"?year={year}" if year else ""),
+                            status_code=301)
 
 
 @router.get("/nil/{session_id}/help", response_class=HTMLResponse)
@@ -10375,7 +10421,7 @@ def nil_team_office(request: Request, session_id: str, team_name: str, year: str
 
 
 @router.get("/nil/{session_id}/team/{team_name}/history", response_class=HTMLResponse)
-def nil_team_history(request: Request, session_id: str, team_name: str, year: str = ""):
+def nil_team_history(request: Request, session_id: str, team_name: str, year: str = "", page: int = 1):
     """A program's money across the dynasty."""
     sess, dyn = _nil_dynasty(session_id)
     _fin_team_or_404(dyn, team_name)
@@ -10392,7 +10438,8 @@ def nil_team_history(request: Request, session_id: str, team_name: str, year: st
     return templates.TemplateResponse("nil/team_history.html", _fin_ctx(
         request, sess, dyn, session_id, y, ys, "programs",
         team_name=team_name, is_mine=(team_name == dyn.coach.team_name), sub="history", me=me,
-        hist=list(reversed(hist)), chart=chart, rank_chart=rank_chart))
+        hist=_fin_paginate(list(reversed(hist)), page)[0], pg=_fin_paginate(list(reversed(hist)), page)[1],
+        base_q=_fin_query(year=y), chart=chart, rank_chart=rank_chart))
 
 
 def _fin_gm_row(gm, year, books_year, confs):
@@ -10416,7 +10463,8 @@ def _fin_gm_row(gm, year, books_year, confs):
 
 
 @router.get("/nil/{session_id}/gms", response_class=HTMLResponse)
-def nil_gms(request: Request, session_id: str, year: str = "", who: str = "working", conf: str = ""):
+def nil_gms(request: Request, session_id: str, year: str = "", who: str = "working", conf: str = "",
+            sort: str = "", dir: str = "", page: int = 1):
     """The national directory of general managers."""
     from engine import nil_economy as ne
     sess, dyn = _nil_dynasty(session_id)
@@ -10434,8 +10482,16 @@ def nil_gms(request: Request, session_id: str, year: str = "", who: str = "worki
         rk = _fin_rank(gl, key)
         for i, g in enumerate(gl):
             g.setdefault("rk", {})[key] = rk.get(i)
+    gl, sort, dir = _fin_sort(gl, sort, dir, ("ovr", "negotiation", "talent", "budgeting", "boosters",
+                                              "reputation", "budget", "spent", "used", "tenure", "wins",
+                                              "name", "team", "conf"), "ovr")
+    total_gms = len(gl)
+    gl, pg = _fin_paginate(gl, page)
     return templates.TemplateResponse("nil/gms.html", _fin_ctx(
-        request, sess, dyn, session_id, y, ys, "gms", gms=gl, who=who, conf=conf,
+        request, sess, dyn, session_id, y, ys, "gms", gms=gl, who=who, conf=conf, pg=pg,
+        sort_key=sort, sort_dir=dir, total_gms=total_gms,
+        base_q=_fin_query(year=y, who=who if who != "working" else "", conf=conf, sort=sort, dir=dir),
+        sort_q=_fin_query(year=y, who=who if who != "working" else "", conf=conf),
         confs=sorted({c for c in confs.values() if c}),
         counts={"working": sum(1 for g in allg if g["team"]), "free": sum(1 for g in allg if not g["team"])},
         cur_year=dyn.current_year))
@@ -10488,7 +10544,8 @@ def nil_gm(request: Request, session_id: str, gm_id: str, year: str = ""):
 
 
 @router.get("/nil/{session_id}/history", response_class=HTMLResponse)
-def nil_history(request: Request, session_id: str, year: str = "", team: str = "", conf: str = ""):
+def nil_history(request: Request, session_id: str, year: str = "", team: str = "", conf: str = "",
+                page: int = 1):
     """Money across the dynasty: national totals by season with the change
     from the season before, conference and program rankings by season,
     all time records and each program's or conference's path."""
@@ -10577,7 +10634,9 @@ def nil_history(request: Request, session_id: str, year: str = "", team: str = "
                           fmt=lambda v: _bucks(v, True))
     return templates.TemplateResponse("nil/history.html", _fin_ctx(
         request, sess, dyn, session_id, y, ys, "history", rows=by_year.get(y, []),
-        seasons=list(reversed(seasons)), nat_hist=list(reversed(nat)), nat_chart=nat_chart,
+        seasons=list(reversed(seasons)), nat_hist=_fin_paginate(list(reversed(nat)), page)[0],
+        pg=_fin_paginate(list(reversed(nat)), page)[1], base_q=_fin_query(year=y, team=team, conf=conf),
+        nat_chart=nat_chart,
         conf_matrix=conf_matrix, leaders=leaders, deals=deals[:25], top_by_season=top_by_season,
         budgets=budgets[:25], top_bars=top_bars,
         gains=sorted((c for c in changes if c["d"] > 0), key=lambda c: -c["d"])[:15],
