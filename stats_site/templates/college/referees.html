@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Referees · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
@@ -23,24 +24,24 @@
 <div class="sk">
 {% set items = [] %}
 {% for label, key in [('Games', 'games'), ('Name', 'name'), ('Penalties per game', 'ppg'), ('Blown calls', 'blown'), ('Playoff games', 'playoff'), ('Experience', 'exp')] %}
-{% set _ = items.append(('/stats/college/' ~ session_id ~ '/referees?sort=' ~ key, label, sort == key)) %}
+{% set _ = items.append(('/stats/college/' ~ session_id ~ '/referees' ~ qs(request, sort=key, dir=None, page=None), label, sort == key)) %}
 {% endfor %}
-<div class="sk-tools">{{ kit.finder(label='Find an official', placeholder='Name') }}</div>
+<div class="sk-tools">{{ pg.search_form(q, 'Find an official', 'Name') }}</div>
 {{ kit.pills('Sort by', items, 'Sort officials') }}
-<p class="vb-meta sk-none" id="sk-none" hidden>No officials match.</p>
 
 {% if referees %}
+{{ pg.pager(pager, 'Officials', 'Official pages, top') }}
 <div class="table-scroll">
-<table>
+<table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead>
     <tr>
-      <th class="sk-team">Name</th>
-      <th class="num">Experience</th>
-      <th class="num">Games</th>
-      <th class="num">Pen/G</th>
-      <th class="num">Blown calls</th>
-      <th class="num">BC/G</th>
-      <th class="num">Playoff</th>
+      {{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}
+      {{ pg.th('Experience', 'exp', sort, dir) }}
+      {{ pg.th('Games', 'games', sort, dir) }}
+      {{ pg.th('Pen/G', 'ppg', sort, dir) }}
+      {{ pg.th('Blown calls', 'blown', sort, dir) }}
+      {{ pg.th('BC/G', 'bcpg', sort, dir) }}
+      {{ pg.th('Playoff', 'playoff', sort, dir) }}
     </tr>
   </thead>
   <tbody>
@@ -58,9 +59,11 @@
   </tbody>
 </table>
 </div>
+{{ pg.pager(pager, 'Officials', 'Official pages, bottom') }}
+{% elif q %}
+<p class="empty">No officials match "{{ q }}". Try another name.</p>
 {% else %}
 <p class="empty">No referee data yet. Simulate some games first.</p>
 {% endif %}
 </div>
-{{ kit.filter_js() }}
 {% endblock %}

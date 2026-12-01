@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Ratings · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block head %}
@@ -27,7 +28,7 @@
 {% macro sort_link(key, label, cls="num") %}
 {% set next_dir = "asc" if sort == key and sort_dir == "desc" else "desc" %}
 {% set arrow = " ▲" if sort == key and sort_dir == "asc" else (" ▼" if sort == key else "") %}
-<th class="{{ cls }}"><a href="/stats/college/{{ session_id }}/ratings?sort={{ key }}&dir={{ next_dir }}&top={{ top }}" {% if sort == key %} class="on"{% endif %}>{{ label }}{{ arrow }}</a></th>
+<th class="{{ cls }}"{% if sort == key %} aria-sort="{{ 'ascending' if sort_dir == 'asc' else 'descending' }}"{% endif %}><a class="vb-th-link{% if sort == key %} on{% endif %}" href="{{ qs(request, sort=key, dir=next_dir, page=None) }}">{{ label }}{{ arrow }}</a></th>
 {% endmacro %}
 
 <div class="page-header">
@@ -43,19 +44,20 @@
 
 <p class="sk-note">Each column is its own ranking system. Pick a column heading to sort by that system. The σ column measures disagreement: a high σ means the systems argue about that team.</p>
 {{ kit.pills('Show', [
-  ('/stats/college/' ~ session_id ~ '/ratings?sort=' ~ sort ~ '&dir=' ~ sort_dir ~ '&top=25', 'Top 25', top == 25),
-  ('/stats/college/' ~ session_id ~ '/ratings?sort=' ~ sort ~ '&dir=' ~ sort_dir ~ '&top=50', 'Top 50', top == 50),
-  ('/stats/college/' ~ session_id ~ '/ratings?sort=' ~ sort ~ '&dir=' ~ sort_dir ~ '&top=100', 'Top 100', top == 100),
-  ('/stats/college/' ~ session_id ~ '/ratings?sort=' ~ sort ~ '&dir=' ~ sort_dir ~ '&top=' ~ total_teams, 'All ' ~ total_teams, top == total_teams),
+  ('/stats/college/' ~ session_id ~ '/ratings' ~ qs(request, top=25, page=None), 'Top 25', top == 25),
+  ('/stats/college/' ~ session_id ~ '/ratings' ~ qs(request, top=50, page=None), 'Top 50', top == 50),
+  ('/stats/college/' ~ session_id ~ '/ratings' ~ qs(request, top=100, page=None), 'Top 100', top == 100),
+  ('/stats/college/' ~ session_id ~ '/ratings' ~ qs(request, top=total_teams, page=None), 'All ' ~ total_teams, top == total_teams),
   ('/stats/college/ratings-glossary', 'Glossary', false),
 ], 'How many teams') }}
-<div class="sk-tools">{{ kit.finder() }}</div>
-<p class="vb-meta sk-none" id="sk-none" hidden>No teams match.</p>
+<div class="sk-tools">{{ pg.conf_form(conferences, conference) }}{{ kit.finder(label='Find a team on this page') }}</div>
+<p class="vb-meta sk-none" id="sk-none" hidden>No teams on this page match.</p>
+{{ pg.pager(pager, 'Teams', 'Team pages, top') }}
 
 {# ── Summary table: Composite + metadata ── #}
 <h2 class="sk-first">Composite rankings, top {{ top }}</h2>
 <div class="table-scroll">
-<table>
+<table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead>
     <tr>
       <th class="num">#</th>
@@ -73,7 +75,7 @@
   <tbody>
   {% for c in composites %}
   <tr data-sk-row="{{ c.team }}">
-    <td class="num rank">{{ loop.index }}</td>
+    <td class="num rank">{{ pager.offset + loop.index }}</td>
     <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ c.team }}">{{ c.team }}</a></td>
     <td class="num record">{{ c.wins }}-{{ c.losses }}</td>
     <td>{{ conf_abbrev(c.conference) }}</td>
@@ -90,6 +92,7 @@
 </div>
 
 {# ── Full comparison grid: one column per ranking system ── #}
+{{ pg.pager(pager, 'Teams', 'Team pages, after composite') }}
 <h2>Rank in each system</h2>
 <p class="sk-note">
   Pick a system heading to sort the table by it. Colors: <span class="stat-elite">top 5</span>, <span class="stat-good">top 25</span>, <span class="stat-bad">below 50</span>.
@@ -121,7 +124,7 @@
 ] %}
 
 <div class="table-scroll">
-<table class="rt-grid">
+<table class="rt-grid"{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead>
     {# Category row #}
     <tr class="sk-band">
@@ -152,7 +155,7 @@
   <tbody>
   {% for c in composites %}
   <tr data-sk-row="{{ c.team }}">
-    <td class="num rank">{{ loop.index }}</td>
+    <td class="num rank">{{ pager.offset + loop.index }}</td>
     <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ c.team }}">{{ c.team }}</a></td>
     <td class="num record">{{ c.wins }}-{{ c.losses }}</td>
     <td class="num sk-strong">{{ "%.1f"|format(c.mean_rank) }}</td>
@@ -169,7 +172,7 @@
 </div>
 
 {# ── Most controversial teams ── #}
-{% set controversial = composites|sort(attribute='std_dev', reverse=true) %}
+{% set controversial = all_composites|sort(attribute='std_dev', reverse=true) %}
 {% if controversial|length > 5 %}
 <h2>Most argued about teams</h2>
 <p class="sk-note">The highest spread across ranking systems. The systems disagree most about these teams.</p>

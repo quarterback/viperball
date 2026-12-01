@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
+{% import "_pager.html" as pg with context %}
 {% block title %}KenPom · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block head %}
@@ -23,10 +24,9 @@
 <div class="sk">
 
 <div class="sk-tools">
-  {% if conferences %}{{ kit.conf_form('/stats/college/' ~ session_id ~ '/kenpom', conferences, conference, {'sort': sort}) }}{% endif %}
-  {{ kit.finder() }}
+  {% if conferences %}{{ pg.conf_form(conferences, conference, independents=independents) }}{% endif %}
+  {{ pg.search_form(q, 'Find a team', 'School name') }}
 </div>
-<p class="vb-meta sk-none" id="sk-none" hidden>No teams match.</p>
 
 <nav class="sk-pills" aria-label="Sort teams">
   <span class="vb-label">Sort by</span>
@@ -34,29 +34,30 @@
   {% endfor %}
 </nav>
 
+{{ pg.pager(pager, 'Teams', 'Team pages, top') }}
 <div class="table-scroll">
-<table>
+<table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead>
     <tr>
-      <th class="num">#</th><th class="sk-team">Team</th><th>Conf</th><th>W-L</th>
-      <th class="num stat-tip" data-tip="Raw O minus Raw D">Net</th>
-      <th class="num">Raw O</th><th class="num">Raw D</th>
-      <th class="num stat-tip" data-tip="Pythagorean expected win%">Pyth%</th>
-      <th class="num stat-tip" data-tip="Actual wins minus Pythagorean expected wins">Luck</th>
-      <th class="num stat-tip" data-tip="DTW expected wins from game quality">xW</th>
-      <th class="num stat-tip" data-tip="Actual wins minus DTW expected wins">DTW Lk</th>
-      <th class="num">EK%</th><th class="num">Opp EK%</th>
-      <th class="num">TO%</th><th class="num">TOD%</th>
-      <th class="num">LR%</th><th class="num">FDR</th>
-      <th class="num">RLE</th><th class="num">Opp RLE</th>
-      <th class="num">KP%</th><th class="num">Opp KP%</th>
-      <th class="num">Tempo</th>
+      <th class="num">#</th>{{ pg.th('Team', 'team_name', sort, dir, num=False, first='asc', cls='sk-team') }}{{ pg.th('Conf', 'conference', sort, dir, num=False, first='asc') }}{{ pg.th('W-L', 'wins', sort, dir, num=False) }}
+      {{ pg.th('Net', 'net_rating', sort, dir, tip='Raw O minus Raw D') }}
+      {{ pg.th('Raw O', 'raw_o', sort, dir) }}{{ pg.th('Raw D', 'raw_d', sort, dir, first='asc') }}
+      {{ pg.th('Pyth%', 'pythag_wp', sort, dir, tip='Pythagorean expected win%') }}
+      {{ pg.th('Luck', 'luck', sort, dir, tip='Actual wins minus Pythagorean expected wins') }}
+      {{ pg.th('xW', 'dtw_xwins', sort, dir, tip='DTW expected wins from game quality') }}
+      {{ pg.th('DTW Lk', 'dtw_luck', sort, dir, tip='Actual wins minus DTW expected wins') }}
+      {{ pg.th('EK%', 'ek_pct', sort, dir) }}{{ pg.th('Opp EK%', 'opp_ek_pct', sort, dir, first='asc') }}
+      {{ pg.th('TO%', 'to_pct', sort, dir, first='asc') }}{{ pg.th('TOD%', 'tod_pct', sort, dir) }}
+      {{ pg.th('LR%', 'lr_pct', sort, dir) }}{{ pg.th('FDR', 'fdr', sort, dir) }}
+      {{ pg.th('RLE', 'rle', sort, dir) }}{{ pg.th('Opp RLE', 'opp_rle', sort, dir, first='asc') }}
+      {{ pg.th('KP%', 'kp_pct', sort, dir) }}{{ pg.th('Opp KP%', 'opp_kp_pct', sort, dir, first='asc') }}
+      {{ pg.th('Tempo', 'adj_tempo', sort, dir) }}
     </tr>
   </thead>
   <tbody>
   {% for s in standings %}
   <tr data-sk-row="{{ s.team_name }}">
-    <td class="num rank">{{ loop.index }}</td>
+    <td class="num rank">{{ pager.offset + loop.index }}</td>
     <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
     <td>{{ s.conference }}</td>
     <td class="num record"><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span></td>
@@ -83,6 +84,8 @@
   </tbody>
 </table>
 </div>
+{{ pg.pager(pager, 'Teams', 'Team pages, bottom') }}
+{% if not standings %}<p class="empty">{% if q %}No teams match "{{ q }}". Try another school name.{% else %}No teams to show yet.{% endif %}</p>{% endif %}
 
 <h2>Glossary</h2>
 <dl class="sk-gloss">
@@ -102,6 +105,5 @@
   <div><dt>Tempo</dt><dd>Plays per game</dd></div>
 </dl>
 </div>
-{{ kit.filter_js() }}
 
 {% endblock %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Team stats · International · Viperball Stats{% endblock %}
 {% block head %}{% include "_league_style.html" %}
 <style>
@@ -34,13 +35,15 @@
     ('Rating', 'avg_team_rating'), ('Viper efficiency', 'avg_viper_eff'),
     ('Delta yards', 'delta_yards'), ('Fumbles', 'fumbles'),
   ] %}
-    <a href="/stats/international/team-stats?sort={{ key }}" {% if sort == key %}class="on"{% endif %}>{{ label }}</a>
+    <a href="/stats/international/team-stats{{ qs(request, sort=key, page=None) }}" {% if sort == key %}class="on" aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
 </div>
 
+{% if confederations %}<div class="lg-tools">{{ pg.select_form('conf', 'Confederation', confederations, conf, 'All confederations') }}</div>{% endif %}
 {% if teams %}
+{{ pg.pager(pager, 'Nations', 'Nation pages, top') }}
 <div class="table-scroll">
-<table class="lg-table lg-norank">
+<table class="lg-table lg-norank"{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead>
     <tr>
       <th class="num">#</th>
@@ -66,7 +69,7 @@
   <tbody>
   {% for t in teams %}
   <tr>
-    <td class="num lg-dim">{{ loop.index }}</td>
+    <td class="num lg-dim">{{ pager.offset + loop.index }}</td>
     <td><a class="vb-name" href="/stats/international/team/{{ t.code }}">{{ t.name }}</a> <span class="vb-meta">{{ t.code }}</span></td>
     <td>{% if t.tier %}<span class="its-tier {{ t.tier }}">{{ t.tier | capitalize }}</span>{% endif %}</td>
     <td>{{ t.confederation|upper if t.confederation else '' }}</td>
@@ -88,6 +91,7 @@
   </tbody>
 </table>
 </div>
+{{ pg.pager(pager, 'Nations', 'Nation pages, bottom') }}
 {% else %}
 {% if no_cycle %}
 <section class="vb-card lg-empty">

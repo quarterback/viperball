@@ -640,6 +640,92 @@ def _ctx(request, **kwargs):
     return kwargs
 
 
+# ── Shared pagination (templates/_pager.html renders it) ──
+# Sort the whole list first, then cut one page out of it, so page 2 is
+# always the next rows of the full sorted list. Every other query parameter
+# (filters, sort, view, year) is kept in the Previous and Next links.
+
+LIST_PAGE = 50
+
+
+def _qs(request, _extra=None, **changes) -> str:
+    """The current query string with some parameters changed. A value of
+    None or "" removes that parameter. _extra is a dict of more changes.
+    Returns "?a=1&b=2" or "?"."""
+    from urllib.parse import urlencode
+    if _extra:
+        changes = {**_extra, **changes}
+    params = [(k, v) for k, v in request.query_params.multi_items() if k not in changes]
+    for k, v in changes.items():
+        if v is not None and v != "":
+            params.append((k, v))
+    return "?" + urlencode(params)
+
+
+templates.env.globals["qs"] = _qs
+
+
+def _paginate(rows, request, per_page: int = LIST_PAGE, param: str = "page", anchor: str = ""):
+    """Cut one page out of an already sorted list.
+
+    Reads the page number from the query parameter `param` (bad or out of
+    range values fall back to the nearest real page). Returns the rows on
+    this page and a dict for the pager macro: page, pages, total, first,
+    last, offset (add to loop.index for a rank), prev_url and next_url."""
+    rows = list(rows)
+    total = len(rows)
+    pages = max(1, -(-total // per_page))
+    try:
+        page = int(request.query_params.get(param, "1") or 1)
+    except (TypeError, ValueError):
+        page = 1
+    page = min(max(page, 1), pages)
+    start = (page - 1) * per_page
+    chunk = rows[start:start + per_page]
+
+    def url(n):
+        return _qs(request, **{param: n if n > 1 else None}) + anchor
+
+    return chunk, {
+        "page": page, "pages": pages, "total": total, "per_page": per_page,
+        "offset": start, "first": start + 1 if chunk else 0, "last": start + len(chunk),
+        "prev_url": url(page - 1) if page > 1 else "",
+        "next_url": url(page + 1) if page < pages else "",
+        "param": param,
+    }
+
+
+def _conf_rows(rows, conference, known, key: str = "conference"):
+    """Filter rows to one conference. "Independent" picks rows whose
+    conference is blank or not one of the league's conferences. Returns
+    (rows, has_independents) so the select only offers independents when
+    the league has some."""
+    known = set(known or [])
+
+    def conf_of(r):
+        return (r.get(key) if isinstance(r, dict) else getattr(r, key, "")) or ""
+
+    has_ind = any(conf_of(r) not in known for r in rows)
+    if not conference:
+        return list(rows), has_ind
+    if conference == "Independent":
+        return [r for r in rows if conf_of(r) not in known], has_ind
+    return [r for r in rows if conf_of(r) == conference], has_ind
+
+
+def _sort_rows(rows, key, desc: bool = True):
+    """Sort dict rows by key at full precision. Missing or text values sort
+    after numbers, so blanks never jump to the top."""
+    def k(r):
+        v = r.get(key) if isinstance(r, dict) else getattr(r, key, None)
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return (0, -v if desc else v, "")
+        if v is None or v == "":
+            return (2, 0, "")
+        return (1, 0, str(v).lower())
+    return sorted(rows, key=k)
+
+
 def _cached_season_awards(season):
     """Return cached compute_season_awards result, computing once per season state."""
     cached = _cache_get(season, "awards")
@@ -1020,7 +1106,15 @@ def saves_page(request: Request):
         sep = d["id"].find("::")
         d["type"], d["key"] = d["id"][:sep], d["id"][sep + 2:]
         rows.append(d)
-    return templates.TemplateResponse("saves.html", _ctx(request, section="saves", saves=rows))
+    # Each row holds its own edit form, so 25 to a page.
+    modes = sorted({(r.get("mode") or "") for r in rows} - {""})
+    mode = request.query_params.get("mode", "")
+    if mode:
+        rows = [r for r in rows if r.get("mode") == mode]
+    page_rows, pager = _paginate(rows, request, per_page=25)
+    return templates.TemplateResponse("saves.html", _ctx(
+        request, section="saves", saves=page_rows, pager=pager,
+        modes=[(m, m.capitalize()) for m in modes], mode=mode))
 
 
 # ── College season controls (replace the /app workbench's League hub) ──
@@ -2349,36 +2443,49 @@ def _standings_extra(season):
 
 
 @router.get("/college/{session_id}/kenpom", response_class=HTMLResponse)
-def college_kenpom(request: Request, session_id: str, sort: str = "raw_o", conference: str = ""):
+def college_kenpom(request: Request, session_id: str, sort: str = "raw_o", conference: str = "",
+                   dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
     standings = api["serialize_standings"](season)
 
-    if conference:
-        standings = [s for s in standings if s.get("conference") == conference]
+    standings, independents = _conf_rows(standings, conference, season.conferences.keys())
+    if q.strip():
+        standings = [s for s in standings if q.strip().lower() in str(s.get("team_name", "")).lower()]
 
-    # Sort by KenPom metric
-    reverse = sort not in ("raw_d", "to_pct", "opp_ek_pct", "opp_rle", "opp_kp_pct")
-    standings.sort(key=lambda s: s.get("kenpom", {}).get(sort, 0), reverse=reverse)
+    # Sort the whole list by a KenPom metric (or name, conference, wins),
+    # then cut the page.
+    text = sort in ("team_name", "conference")
+    if dir not in ("asc", "desc"):
+        dir = "asc" if (text or sort in ("raw_d", "to_pct", "opp_ek_pct", "opp_rle", "opp_kp_pct")) else "desc"
+    if sort in ("team_name", "conference", "wins"):
+        standings = _sort_rows(standings, sort, desc=(dir == "desc"))
+    else:
+        standings.sort(key=lambda s: s.get("kenpom", {}).get(sort, 0) or 0, reverse=(dir == "desc"))
+    page_rows, pager = _paginate(standings, request)
 
     conferences = sorted(season.conferences.keys())
     return templates.TemplateResponse("college/kenpom.html", _ctx(
         request, section="college", session_id=session_id,
-        standings=standings, conferences=conferences, sort=sort, conference=conference,
+        standings=page_rows, pager=pager, dir=dir, q=q.strip(), independents=independents,
+        conferences=conferences, sort=sort, conference=conference,
         season_name=getattr(season, "name", "Season"),
     ))
 
 
 @router.get("/college/{session_id}/luck", response_class=HTMLResponse)
-def college_luck(request: Request, session_id: str, sort: str = "dtw_luck", conference: str = ""):
+def college_luck(request: Request, session_id: str, sort: str = "dtw_luck", conference: str = "",
+                 dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
     standings = api["serialize_standings"](season)
 
-    if conference:
-        standings = [s for s in standings if s.get("conference") == conference]
+    standings, independents = _conf_rows(standings, conference, season.conferences.keys())
+    all_standings = list(standings)
+    if q.strip():
+        standings = [s for s in standings if q.strip().lower() in str(s.get("team_name", "")).lower()]
 
     # Sort mappings — most pull from dtw sub-dict, some from kenpom
     _SORT_MAP = {
@@ -2389,22 +2496,33 @@ def college_luck(request: Request, session_id: str, sort: str = "dtw_luck", conf
         "pk_eff": lambda s: s.get("dtw", {}).get("avg_pk_efficiency", 0),
         "mess_rate": lambda s: s.get("dtw", {}).get("avg_mess_rate", 0),
         "pythag_luck": lambda s: s.get("kenpom", {}).get("luck", 0),
+        "xwin_pct": lambda s: s.get("dtw", {}).get("expected_win_pct", 0),
+        "pythag_wp": lambda s: s.get("kenpom", {}).get("pythag_wp", 0),
+        "wins": lambda s: s.get("wins", 0),
+        "team_name": lambda s: str(s.get("team_name", "")).lower(),
+        "conference": lambda s: str(s.get("conference", "")).lower(),
     }
-    sort_fn = _SORT_MAP.get(sort, _SORT_MAP["dtw_luck"])
+    if sort not in _SORT_MAP:
+        sort = "dtw_luck"
+    sort_fn = _SORT_MAP[sort]
     # Lower is "unluckier" for luck, but higher is better for most — sort descending
-    reverse = sort not in ("mess_rate", "unlucky_losses")
-    standings.sort(key=sort_fn, reverse=reverse)
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort in ("mess_rate", "unlucky_losses", "team_name", "conference") else "desc"
+    standings.sort(key=lambda s: sort_fn(s) or 0, reverse=(dir == "desc"))
+    page_rows, pager = _paginate(standings, request)
 
     conferences = sorted(season.conferences.keys())
     return templates.TemplateResponse("college/luck.html", _ctx(
         request, section="college", session_id=session_id,
-        standings=standings, conferences=conferences, sort=sort, conference=conference,
+        standings=page_rows, all_standings=all_standings, pager=pager, dir=dir, q=q.strip(),
+        independents=independents,
+        conferences=conferences, sort=sort, conference=conference,
         season_name=getattr(season, "name", "Season"),
     ))
 
 
 @router.get("/college/{session_id}/schedule", response_class=HTMLResponse)
-def college_schedule(request: Request, session_id: str, week: int = 0):
+def college_schedule(request: Request, session_id: str, week: int = 0, conference: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
@@ -2466,10 +2584,26 @@ def college_schedule(request: Request, session_id: str, week: int = 0):
         else:
             week_labels[w] = str(w)
 
+    # Conference and team filters run after the box score indexes are set,
+    # so every link still points at the right game. Then cut the page.
+    known = list(season.conferences.keys())
+    team_conf = {t: c for c, ts in season.conferences.items() for t in ts}
+    independents = any(t not in team_conf for g in serialized for t in (g["home_team"], g["away_team"]))
+    if conference:
+        def in_conf(t):
+            c = team_conf.get(t, "")
+            return (c not in known) if conference == "Independent" else c == conference
+        serialized = [g for g in serialized if in_conf(g["home_team"]) or in_conf(g["away_team"])]
+    if q.strip():
+        t = q.strip().lower()
+        serialized = [g for g in serialized if t in g["home_team"].lower() or t in g["away_team"].lower()]
+    page_rows, pager = _paginate(serialized, request)
+
     return templates.TemplateResponse("college/schedule.html", _ctx(
         request, section="college", session_id=session_id,
-        games=serialized, weeks=weeks, week_labels=week_labels,
-        selected_week=week,
+        games=page_rows, pager=pager, weeks=weeks, week_labels=week_labels,
+        selected_week=week, conference=conference, q=q.strip(),
+        conferences=sorted(known), independents=independents,
         season_name=getattr(season, "name", "Season"),
     ))
 
@@ -4725,7 +4859,7 @@ def _cached_college_player_agg(season):
 # ── Referee Pages ────────────────────────────────────────────
 
 @router.get("/college/{session_id}/referees", response_class=HTMLResponse)
-def college_referees(request: Request, session_id: str, sort: str = "games"):
+def college_referees(request: Request, session_id: str, sort: str = "games", dir: str = "", q: str = ""):
     """Listing page for all referees with game activity."""
     api = _get_api()
     sess = api["get_session"](session_id)
@@ -4735,7 +4869,7 @@ def college_referees(request: Request, session_id: str, sort: str = "games"):
     if pool is None:
         return templates.TemplateResponse("college/referees.html", _ctx(
             request, section="college", session_id=session_id,
-            referees=[], sort=sort,
+            referees=[], sort=sort, dir="desc", q=q, pager=_paginate([], request)[1],
         ))
 
     refs = []
@@ -4761,14 +4895,21 @@ def college_referees(request: Request, session_id: str, sort: str = "games"):
         "blown": "blown_calls",
         "playoff": "playoff_games",
         "exp": "years_experience",
+        "bcpg": "blown_calls_per_game",
     }
-    sort_key = sort_map.get(sort, "games")
-    reverse = sort != "name"
-    refs.sort(key=lambda r: r.get(sort_key, 0), reverse=reverse)
+    if sort not in sort_map:
+        sort = "games"
+    sort_key = sort_map[sort]
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort == "name" else "desc"
+    if q.strip():
+        refs = [r for r in refs if q.strip().lower() in r["name"].lower()]
+    refs = _sort_rows(refs, sort_key, desc=(dir == "desc"))
+    page_rows, pager = _paginate(refs, request)
 
     return templates.TemplateResponse("college/referees.html", _ctx(
         request, section="college", session_id=session_id,
-        referees=refs, sort=sort,
+        referees=page_rows, pager=pager, sort=sort, dir=dir, q=q.strip(),
     ))
 
 
@@ -4797,18 +4938,29 @@ def college_referee_profile(request: Request, session_id: str, referee_name: str
     ))
 
 
+_PLAYER_CATS = {
+    "offense": ("yards", ["yards", "tds", "touches", "rush_carries", "rushing_tds", "ypc", "fumbles"]),
+    "lateral": ("laterals", ["laterals", "lateral_rec", "lateral_tds"]),
+    "kickpass": ("kick_pass_yards", ["kick_pass_yards", "kp_tds", "kp_pct", "kp_ints", "kp_rec"]),
+    "kicking": ("kick_pct", ["kick_pct"]),
+    "defense": ("tackles", ["tackles", "tfl", "sacks", "hurries", "def_ints", "disruption", "pressures", "run_stuffs"]),
+    "special": ("kr_yds", ["kr_yds", "pr_yds", "st_tackles"]),
+    "keeper": ("bells", ["bells", "deflections"]),
+    "line": ("blocks", ["blocks", "pancakes"]),
+    "impact": ("wpa", ["wpa", "war", "zbr", "vpr"]),
+}
+
+
 @router.get("/college/{session_id}/players", response_class=HTMLResponse)
-def college_players(request: Request, session_id: str, sort: str = "yards", conference: str = ""):
+def college_players(request: Request, session_id: str, sort: str = "yards", conference: str = "",
+                    cat: str = "", dir: str = "desc", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
 
     # Use cached aggregation, then filter by conference
     all_players = _cached_college_player_agg(season)
-    if conference:
-        players = [p for p in all_players if p.get("conference") == conference]
-    else:
-        players = list(all_players)
+    players, independents = _conf_rows(all_players, conference, season.conferences.keys())
 
     # Sort
     valid_sorts = {
@@ -4841,15 +4993,34 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         # Analytics
         "war": "war", "zbr": "zbr", "vpr": "vpr",
     }
-    sort_key = valid_sorts.get(sort, "yards")
-    players.sort(key=lambda x: x.get(sort_key, 0), reverse=True)
+    # The category picks the table; a sort from another category (or none)
+    # falls back to that category's first stat.
+    sort_cat = {k: c for c, (_d, ks) in _PLAYER_CATS.items() for k in ks}
+    if cat not in _PLAYER_CATS:
+        cat = sort_cat.get(sort, "offense")
+    if not sort or (sort in sort_cat and sort_cat[sort] != cat):
+        sort = _PLAYER_CATS[cat][0]
+    # Any column in the table can sort the whole list from its header.
+    sample = all_players[0] if all_players else {}
+    if sort in valid_sorts:
+        sort_key = valid_sorts[sort]
+    elif sort in sample and sort not in ("face_src",):
+        sort_key = sort
+    else:
+        sort, sort_key = _PLAYER_CATS[cat][0], valid_sorts[_PLAYER_CATS[cat][0]]
+    dir = "asc" if dir == "asc" else "desc"
+    if q.strip():
+        t = q.strip().lower()
+        players = [p for p in players if t in str(p.get("name", "")).lower() or t in str(p.get("team", "")).lower()]
+    players = _sort_rows(players, sort_key, desc=(dir == "desc"))
+    page_rows, pager = _paginate(players, request)
 
     conferences = sorted(season.conferences.keys())
 
     return templates.TemplateResponse("college/players.html", _ctx(
         request, section="college", session_id=session_id,
-        players=players, sort=sort, conference=conference,
-        conferences=conferences,
+        players=page_rows, pager=pager, sort=sort, dir=dir, cat=cat, q=q.strip(),
+        conference=conference, conferences=conferences, independents=independents,
         season_name=getattr(season, "name", "Season"),
     ))
 
@@ -4890,7 +5061,8 @@ def _build_alumni_list(dynasty) -> list:
 
 
 @router.get("/college/{session_id}/alumni", response_class=HTMLResponse)
-def college_alumni(request: Request, session_id: str, sort: str = "yards", conference: str = ""):
+def college_alumni(request: Request, session_id: str, sort: str = "yards", conference: str = "",
+                   dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
@@ -4907,22 +5079,26 @@ def college_alumni(request: Request, session_id: str, sort: str = "yards", confe
 
     # Sort
     sort_keys = {
-        "yards": lambda a: -a["career_yards"],
-        "tds": lambda a: -a["career_tds"],
-        "overall": lambda a: -a["peak_overall"],
-        "tackles": lambda a: -a["career_tackles"],
-        "name": lambda a: a["name"],
-        "team": lambda a: a["college_team"],
-        "year": lambda a: -a["graduation_year"],
+        "yards": "career_yards", "tds": "career_tds", "overall": "peak_overall",
+        "tackles": "career_tackles", "name": "name", "team": "college_team",
+        "year": "graduation_year", "position": "position", "conference": "conference",
+        "seasons": "college_seasons_count", "games": "career_games",
     }
-    key_fn = sort_keys.get(sort, sort_keys["yards"])
-    alumni.sort(key=key_fn)
+    if sort not in sort_keys:
+        sort = "yards"
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort in ("name", "team", "position", "conference") else "desc"
+    if q.strip():
+        t = q.strip().lower()
+        alumni = [a for a in alumni if t in a["name"].lower() or t in (a["college_team"] or "").lower()]
+    alumni = _sort_rows(alumni, sort_keys[sort], desc=(dir == "desc"))
+    page_rows, pager = _paginate(alumni, request)
 
     conferences = sorted(dynasty.conferences.keys()) if dynasty.conferences else []
 
     return templates.TemplateResponse("college/alumni.html", _ctx(
         request, section="college", session_id=session_id,
-        alumni=alumni, sort=sort, conference=conference,
+        alumni=page_rows, pager=pager, sort=sort, dir=dir, q=q.strip(), conference=conference,
         conferences=conferences,
         season_name=getattr(season, "name", "Season"),
         dynasty=dynasty,
@@ -5311,13 +5487,17 @@ def _cached_composite_rankings(season):
 
 
 @router.get("/college/{session_id}/ratings", response_class=HTMLResponse)
-def college_ratings(request: Request, session_id: str, top: int = 50, sort: str = "composite", dir: str = ""):
+def college_ratings(request: Request, session_id: str, top: int = 50, sort: str = "composite", dir: str = "",
+                   conference: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
 
-    composites = _cached_composite_rankings(season)
+    composites = list(_cached_composite_rankings(season))
     conf_rankings = _cache_get(season, "conference_rankings") or []
+    conferences = sorted(season.conferences.keys())
+    if conference:
+        composites = [c for c in composites if c.get("conference") == conference]
 
     from engine.ranking_composite import METHOD_KEYS
 
@@ -5353,10 +5533,13 @@ def college_ratings(request: Request, session_id: str, top: int = 50, sort: str 
 
     # Clamp top parameter
     top = max(10, min(len(composites), top)) if composites else 0
+    shown = composites[:top]
+    page_rows, pager = _paginate(shown, request)
 
     return templates.TemplateResponse("college/ratings.html", _ctx(
         request, section="college", session_id=session_id,
-        composites=composites[:top],
+        composites=page_rows, all_composites=shown, pager=pager,
+        conferences=conferences, conference=conference,
         total_teams=len(composites),
         top=top,
         sort=sort,
@@ -5711,17 +5894,15 @@ def _cached_college_team_agg(season):
 
 
 @router.get("/college/{session_id}/team-stats", response_class=HTMLResponse)
-def college_team_stats(request: Request, session_id: str, sort: str = "total_yards", conference: str = ""):
+def college_team_stats(request: Request, session_id: str, sort: str = "total_yards", conference: str = "",
+                       cat: str = "", dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
 
     # Use cached aggregation, then filter by conference
     all_teams = _cached_college_team_agg(season)
-    if conference:
-        teams = [t for t in all_teams if t.get("conference") == conference]
-    else:
-        teams = list(all_teams)
+    teams, independents = _conf_rows(all_teams, conference, season.conferences.keys())
 
     # ── Sorting ──
     # Some defensive categories are "lower is better" — reverse=False for those
@@ -5764,9 +5945,21 @@ def college_team_stats(request: Request, session_id: str, sort: str = "total_yar
         "delta_yards": "delta_yards",
         "bonus_possessions": "bonus_possessions",
     }
-    sort_key = valid_sorts.get(sort, "total_yards")
-    reverse = sort_key not in _LOWER_IS_BETTER
-    teams.sort(key=lambda x: x.get(sort_key, 0), reverse=reverse)
+    # Any column header can sort the whole list; lower is better columns
+    # start low to high unless the reader flips them.
+    sample = all_teams[0] if all_teams else {}
+    if sort in valid_sorts:
+        sort_key = valid_sorts[sort]
+    elif sort in sample and isinstance(sample.get(sort), (int, float, str)):
+        sort_key = sort
+    else:
+        sort = sort_key = "total_yards"
+    if dir not in ("asc", "desc"):
+        text_col = isinstance(sample.get(sort_key), str)
+        dir = "asc" if (sort_key in _LOWER_IS_BETTER or text_col) else "desc"
+    if q.strip():
+        teams = [t for t in teams if q.strip().lower() in str(t.get("team", "")).lower()]
+    teams = _sort_rows(teams, sort_key, desc=(dir == "desc"))
 
     conferences = sorted(season.conferences.keys())
 
@@ -5775,9 +5968,12 @@ def college_team_stats(request: Request, session_id: str, sort: str = "total_yar
         "yards_per_play", "total_yards", "avg_yards",
     ])
 
+    page_rows, pager = _paginate(teams, request)
+
     return templates.TemplateResponse("college/team_stats.html", _ctx(
         request, section="college", session_id=session_id,
-        teams=teams, sort=sort, conference=conference,
+        teams=page_rows, pager=pager, sort=sort, dir=dir, cat=cat, q=q.strip(),
+        conference=conference, independents=independents,
         conferences=conferences,
         season_name=getattr(season, "name", "Season"),
         benchmarks=benchmarks,
@@ -5785,7 +5981,7 @@ def college_team_stats(request: Request, session_id: str, sort: str = "total_yar
 
 
 @router.get("/college/{session_id}/injuries", response_class=HTMLResponse)
-def college_injuries(request: Request, session_id: str):
+def college_injuries(request: Request, session_id: str, conference: str = "", show: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
@@ -5818,9 +6014,22 @@ def college_injuries(request: Request, session_id: str):
     if tracker:
         summary["season_total"] = len(tracker.season_log)
 
+    # One row per team, in conference then team order; filter, then page
+    # through 25 teams at a time (each team holds its own injury table).
+    team_rows = [{"conference": c, "team": t, "injuries": inj}
+                 for c, ts in conferences.items() for t, inj in ts.items()]
+    if conference:
+        team_rows = [r for r in team_rows if r["conference"] == conference]
+    if show != "all":
+        team_rows = [r for r in team_rows if r["injuries"]]
+    if q.strip():
+        team_rows = [r for r in team_rows if q.strip().lower() in r["team"].lower()]
+    page_rows, pager = _paginate(team_rows, request, per_page=25)
+
     return templates.TemplateResponse("college/injuries.html", _ctx(
         request, section="college", session_id=session_id,
-        conferences=conferences,
+        conferences=conferences, conference_names=sorted(conferences), conference=conference,
+        show=("all" if show == "all" else ""), q=q.strip(), team_rows=page_rows, pager=pager,
         summary=summary,
         current_week=current_week,
         season_name=getattr(season, "name", "Season"),
@@ -6187,7 +6396,9 @@ def pro_season(request: Request, league: str, session_id: str):
 
 
 @router.get("/pro/{league}/{session_id}/schedule", response_class=HTMLResponse)
-def pro_schedule(request: Request, league: str, session_id: str, week: int = 0):
+def pro_schedule(request: Request, league: str, session_id: str, week: str = ""):
+    # week is a number or "all" (every week on one page).
+    week = int(week) if week.isdigit() else 0
     api = _get_api()
     key = f"{league.lower()}_{session_id}"
     season = api["pro_sessions"].get(key)
@@ -6780,12 +6991,32 @@ def wvl_schedule(request: Request, league_id: str):
 
 
 @router.get("/wvl/{league_id}/players", response_class=HTMLResponse)
-def wvl_players(request: Request, league_id: str):
+def wvl_players(request: Request, league_id: str, sort: str = "career_yards", dir: str = "",
+                q: str = "", club: str = "", status: str = ""):
     league = _get_wvl_league(league_id)
+    players = league.players_view(include_retired=True)
+    clubs = sorted({p.get("club") for p in players if p.get("club")})
+    if club:
+        players = [p for p in players if p.get("club") == club]
+    if status in ("active", "retired"):
+        players = [p for p in players if (p.get("status") == "retired") == (status == "retired")]
+    else:
+        status = ""
+    if q.strip():
+        t = q.strip().lower()
+        players = [p for p in players if t in str(p.get("name", "")).lower() or t in str(p.get("club", "")).lower()]
+    sample = players[0] if players else {}
+    if sort not in sample:
+        sort = "career_yards"
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort in ("name", "position", "club", "status", "age") else "desc"
+    players = _sort_rows(players, sort, desc=(dir == "desc"))
+    page_rows, pager = _paginate(players, request)
     return templates.TemplateResponse("wvl/players.html", _ctx(
         request, section="wvl", league_id=league_id,
         status=league.status(),
-        players=league.players_view(include_retired=True),
+        players=page_rows, pager=pager, sort=sort, dir=dir, q=q.strip(),
+        clubs=clubs, club=club, status_pick=status,
     ))
 
 
@@ -6844,14 +7075,33 @@ def intl_index(request: Request):
 
 
 @router.get("/international/rankings", response_class=HTMLResponse)
-def intl_rankings(request: Request):
+def intl_rankings(request: Request, conf: str = "", q: str = ""):
     fiv_rankings = _get_fiv_rankings()
     rankings_list = []
     if fiv_rankings:
         rankings_list = fiv_rankings.get_ranked_list()
+    total = len(rankings_list)
+
+    # Confederations play the part of conferences: filter, search, then page.
+    nations, confs = {}, []
+    try:
+        from engine.fiv import _load_all_nations, _load_config
+        nations = _load_all_nations()
+        confs = [(cid, c.get("full_name", cid.upper())) for cid, c in _load_config()["confederations"].items()]
+    except Exception:
+        pass
+    if conf:
+        rankings_list = [r for r in rankings_list if getattr(nations.get(r[1]), "confederation", "") == conf]
+    if q.strip():
+        t = q.strip().lower()
+        rankings_list = [r for r in rankings_list
+                         if t in r[1].lower() or t in getattr(nations.get(r[1]), "name", "").lower()]
+    page_rows, pager = _paginate(rankings_list, request)
 
     return templates.TemplateResponse("international/rankings.html", _ctx(
-        request, section="international", rankings=rankings_list,
+        request, section="international", rankings=page_rows, pager=pager, total_nations=total,
+        confederations=confs, conf=conf, q=q.strip(),
+        nation_names={code: n.name for code, n in nations.items()},
     ))
 
 
@@ -6974,7 +7224,7 @@ def intl_confederation_stats(request: Request, conf: str):
 
 
 @router.get("/international/team-stats", response_class=HTMLResponse)
-def intl_team_stats(request: Request, sort: str = "total_yards"):
+def intl_team_stats(request: Request, sort: str = "total_yards", conf: str = ""):
     fiv_data = _get_fiv_data()
     if not fiv_data:
         return templates.TemplateResponse("international/team_stats.html", _ctx(
@@ -7078,13 +7328,18 @@ def intl_team_stats(request: Request, sort: str = "total_yards"):
     }
     sort_key = valid_sorts.get(sort, "total_yards")
     teams.sort(key=lambda x: x.get(sort_key, 0), reverse=True)
+    confederations = sorted({t.get("confederation", "") for t in teams} - {""})
+    if conf:
+        teams = [t for t in teams if t.get("confederation") == conf]
 
     benchmarks = _compute_benchmarks(teams, [
         "epa", "avg_epa", "avg_team_rating", "avg_viper_eff",
     ])
 
     return templates.TemplateResponse("international/team_stats.html", _ctx(
-        request, section="international", teams=teams, sort=sort,
+        request, section="international", sort=sort, conf=conf,
+        confederations=[(c, c.upper()) for c in confederations],
+        **dict(zip(("teams", "pager"), _paginate(teams, request))),
         benchmarks=benchmarks,
     ))
 
@@ -7502,8 +7757,17 @@ def search(request: Request, q: str = ""):
                             "tier": tier_num,
                         })
 
+    # Long result groups page on their own, 50 at a time, best first.
+    pagers = {}
+    for key, param, anchor in (("college_teams", "tpage", "#sr-ct"), ("college_players", "cpage", "#sr-cp"),
+                               ("wvl_players", "wpage", "#sr-wp")):
+        rows = results[key]
+        if key.endswith("players"):
+            rows = sorted(rows, key=lambda r: -(r.get("overall") or 0))
+        results[key], pagers[key] = _paginate(rows, request, param=param, anchor=anchor)
+
     return templates.TemplateResponse("search.html", _ctx(
-        request, section="search", query=q, results=results, searched=True,
+        request, section="search", query=q, results=results, searched=True, pagers=pagers,
     ))
 
 
@@ -7590,9 +7854,15 @@ def archives_index(request: Request):
     archives = []
     list_fn, _ = _get_archives()
     meta_fn = _get_archive_meta()
+    # Cut the page from the saved list first, so only 50 summaries load.
+    try:
+        save_rows = list(list_fn()) if list_fn else []
+    except Exception:
+        save_rows = []
+    save_rows, pager = _paginate(save_rows, request)
     if list_fn:
         try:
-            for save_row in list_fn():
+            for save_row in save_rows:
                 key = save_row["save_key"]
                 label = save_row.get("label", key)
                 # Use lightweight meta blob instead of loading full 50MB archive
@@ -7624,7 +7894,7 @@ def archives_index(request: Request):
             pass
 
     return templates.TemplateResponse("archives/index.html", _ctx(
-        request, section="archives", archives=archives,
+        request, section="archives", archives=archives, pager=pager,
     ))
 
 
@@ -9303,7 +9573,16 @@ def high_school_index(request: Request):
                        "champion": league.state_champions.get(code, ""),
                        "champion_key": league.state_champion_keys.get(code, "")})
     tracked = {p.recruit.recruit_id for rows in dynasty._hs_pipeline.classes.values() for p in rows}
-    seniors = sorted((p for t in teams for p in t.seniors), key=lambda p: -p.overall)[:25]
+    # Team rankings and seniors page through everyone, 25 at a time, and
+    # can narrow to one state.
+    state_pick = request.query_params.get("state", "").upper()
+    if state_pick not in STATES:
+        state_pick = ""
+    pick_teams = [t for t in ranked if not state_pick or t.state == state_pick]
+    team_page, team_pager = _paginate(pick_teams, request, per_page=25, param="tpage", anchor="#t25-h")
+    seniors = sorted((p for t in teams for p in t.seniors if not state_pick or p.state == state_pick),
+                     key=lambda p: -p.overall)
+    seniors, senior_pager = _paginate(seniors, request, per_page=25, param="spage", anchor="#sr-h")
     senior_rows = []
     for p in seniors:
         row = _hs_player_row(p)
@@ -9323,8 +9602,9 @@ def high_school_index(request: Request):
         regions=[{"name": r, "champion": league.region_champions.get(r, ""),
                   "champion_key": league.region_champion_keys.get(r, ""),
                   "states": REGIONS.get(r, [])} for r in REGIONS],
-        states=states, top_teams=[_hs_team_row(t) for t in ranked[:25]],
-        top_seniors=senior_rows, team_count=len(teams),
+        states=states, top_teams=[_hs_team_row(t) for t in team_page], team_pager=team_pager,
+        top_seniors=senior_rows, senior_pager=senior_pager, team_count=len(teams),
+        state_pick=state_pick, state_choices=[(st["code"], st["name"]) for st in states],
         player_count=sum(len(t.players) for t in teams),
         game_count=len(league.schedule),
     ))

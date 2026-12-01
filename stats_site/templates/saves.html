@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_career_kit.html" import kit_css %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Saves · Viperball Stats{% endblock %}
 {% block head %}
 {{ kit_css() }}
@@ -41,7 +42,9 @@
     <h2 id="sv-h">Your saves</h2>
     {% if saves %}
     <p class="vb-meta">Open a save's name to rename it, tag it or add notes.</p>
-    <div class="table-scroll"><table class="vb-table sv-table">
+    {% if modes|length > 1 %}<div class="lg-tools">{{ pg.select_form('mode', 'Mode', modes, mode, 'Every mode') }}</div>{% endif %}
+    {{ pg.pager(pager, 'Saves', 'Save pages, top') }}
+    <div class="table-scroll"><table class="vb-table sv-table"{% if pager.pages > 1 %} data-paged{% endif %}>
       <thead><tr><th>Name</th><th>Mode</th><th>Teams</th><th>Progress</th><th class="num">Seed</th><th>Tags</th><th>Last simmed</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>
       {% for sv in saves %}
@@ -109,6 +112,7 @@
       {% endfor %}
       </tbody>
     </table></div>
+    {{ pg.pager(pager, 'Saves', 'Save pages, bottom') }}
     {% else %}
     <p class="ck-note">No saves yet. Start a season or a dynasty.</p>
     {% endif %}
