@@ -1113,11 +1113,30 @@ POSITION_ARCHETYPES = {
             "tackle_bonus": 0.15,
             "muff_rate": 0.12,
         },
+        # Ball playing Keeper (December 2026): coverage, ball skills and
+        # kicking together. An interception she marks is a real shot at a
+        # free kick. No kick accuracy bonus: her kicking ratings do the work
+        # (engine/kicking_specialists.py).
+        "ball_playing_keeper": {
+            "label": "Ball Playing Keeper",
+            "description": "Covers, catches and kicks: her interception marks are real scoring chances",
+            "return_yards_modifier": 0.95,
+            "deflection_bonus": 0.05,
+            "tackle_bonus": 0.0,
+            "muff_rate": 0.05,
+        },
     },
     # Line archetypes are read from the line ratings (engine/front_ratings.py)
     # and carry no play modifiers: the ratings themselves do the work.
     "line": {k: dict(v) for k, v in _FR.LINE_ARCHETYPES.items()},
 }
+
+
+# Ball playing Keeper cutoffs, old scale (current 45 kicking, 35 coverage).
+# Her kicking must also match her tackling: a kicker who covers, not an
+# all round star who happens to kick.
+BALL_PLAYING_KEEPER_KICK = 77.5
+BALL_PLAYING_KEEPER_COVER = 70.0
 
 
 def assign_archetype(player) -> str:
@@ -1159,6 +1178,14 @@ def assign_archetype(player) -> str:
         else:
             return "reliable_flanker"
     elif "Keeper" in pos:
+        # Ball playing Keeper: kicking well above a median player (current
+        # 45, old 77.5) and at least her tackling, with coverage and ball
+        # skills at least median.
+        kick_skill = _old((player.kicking + getattr(player, "kick_accuracy", player.kicking)) / 2)
+        cover = _old((getattr(player, "awareness", 35) + getattr(player, "hands", 35)) / 2)
+        if (kick_skill >= BALL_PLAYING_KEEPER_KICK and cover >= BALL_PLAYING_KEEPER_COVER
+                and kick_skill >= tck):
+            return "ball_playing_keeper"
         if spd >= 90 and spd > tck:
             return "return_keeper"
         elif lat >= 85 and stam >= 85:
@@ -21045,6 +21072,8 @@ def generate_team_on_the_fly(
             position,
             attrs["speed"], attrs["stamina"],
             attrs["kicking"], attrs["lateral_skill"], attrs["tackling"],
+            kick_accuracy=attrs["kick_accuracy"], awareness=attrs["awareness"],
+            hands=attrs["hands"],
         )
         hometown = name_data.get("hometown", {})
 
