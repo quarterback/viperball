@@ -86,7 +86,8 @@ V2_ENGINE_CONFIG = {
     "snap_kick_drop_far": 0.0128,
     # Coaches' snap kick bars, as a share of the bars they used when a snap
     # kick went in about 85% of the time.
-    "snap_kick_bar_scale": 0.40,
+    # 2026-12-01: 0.40 -> 0.55 (coaches want a surer snap kick).
+    "snap_kick_bar_scale": 0.55,
     "snap_kick_base_pressure": 0.03,
     "snap_kick_pressured_live": 0.30,
     # Rule study: a missed snap kick on any down turns the ball over, as it
@@ -9685,7 +9686,7 @@ class ViperballEngine:
         dk_success = self._drop_kick_success(fg_distance, kicker_skill)
         # The snap kick bars below were set when a snap kick went in about
         # 85% of the time; scale them to the current accuracy model.
-        scale = V2_ENGINE_CONFIG.get("snap_kick_bar_scale", 0.40)
+        scale = V2_ENGINE_CONFIG.get("snap_kick_bar_scale", 0.55)
 
         def bar(x):
             return x * scale
@@ -9919,11 +9920,17 @@ class ViperballEngine:
 
         # ── Down 6: kick, punt or go for it (punting.py) ──
         if down == 6:
+            # Both scoring kicks are weighed on their own merits below; no
+            # kick is preselected by gross points.
+            dk_ok = not dk_futile and dk_success >= bar(0.40)
+            pk_ok = not pk_futile and pk_success >= 0.20
             # Trailing in the fourth quarter, or by more than a touchdown in
             # the third, a punt gives the game away: kick or go.
             if score_diff < 0 and (quarter == 4 or (quarter == 3 and score_diff < -9)):
-                if best_kick:
-                    return best_kick
+                kicks = {k: self._scoring_kick_value(k, dk_success, pk_success, score_diff)
+                         for k, ok in ((PlayType.DROP_KICK, dk_ok), (PlayType.PLACE_KICK, pk_ok)) if ok}
+                if kicks:
+                    return max(kicks, key=kicks.get)
                 return None
             # A practiced corner punt can compete with a low value scoring
             # attempt, unless the head coach never punts.
@@ -9933,37 +9940,45 @@ class ViperballEngine:
                 if (self._active_offensive_plan or {}).get("package_id") == CORNER_CHASE:
                     return PlayType.PUNT
             return self._sixth_down_value_choice(fp, ytg, best_kick, pk_success, dk_success,
-                                                 kicker_skill, score_diff, go_lean)
+                                                 kicker_skill, score_diff, go_lean,
+                                                 dk_ok=dk_ok, pk_ok=pk_ok)
 
         return None
 
+    def _scoring_kick_value(self, kick, dk_success, pk_success, score_diff):
+        """Expected points of one scoring kick on 6th down: the points
+        times the make chance, less what the opponent's next drive is worth
+        after a make (from the delta restart spot) or a miss (from the 20)."""
+        baseline = V2_ENGINE_CONFIG.get("starting_yard_line", 20)
+        pts, p = (5.0, dk_success) if kick == PlayType.DROP_KICK else (3.0, pk_success)
+        restart = max(1, min(80, baseline + score_diff + pts))
+        return p * (pts - PUNT.drive_value(restart)) - (1 - p) * PUNT.drive_value(20)
+
     def _sixth_down_value_choice(self, fp, ytg, best_kick, pk_success, dk_success,
-                                 kicker_skill, score_diff, go_lean):
-        """Weigh a 6th down punt against going for it and kicking.
+                                 kicker_skill, score_diff, go_lean, dk_ok=None, pk_ok=None):
+        """Weigh a 6th down punt against going for it and each scoring kick.
 
         Values are points for this offense from this exchange, using what a
-        drive is worth from each spot (punting.DRIVE_VALUE). The head coach's
-        punting philosophy then adds to the punt. Returns a PlayType, or None
-        to go for it.
+        drive is worth from each spot (punting.DRIVE_VALUE). The snap kick
+        and the place kick are each valued on their own when available
+        (dk_ok, pk_ok); without those flags only best_kick is valued, as
+        before. The head coach's punting philosophy then adds to the punt.
+        Returns a PlayType, or None to go for it.
         """
         phil = self._punt_philosophy()
         team = self.get_offensive_team()
-        baseline = V2_ENGINE_CONFIG.get("starting_yard_line", 20)
-
-        def restart_after(points):
-            # Delta restarts: the team that falls further behind starts
-            # further up the field.
-            return max(1, min(80, baseline + score_diff + points))
 
         p_go = PUNT.sixth_down_conversion(ytg)
         p_go = max(0.03, min(0.95, p_go * (1 + 0.6 * go_lean)))
         go_value = (p_go * PUNT.drive_value(min(95, fp + ytg + 3))
                     - (1 - p_go) * PUNT.drive_value(100 - fp))
         values = {None: go_value}
-        if best_kick is not None:
-            pts, p = (5.0, dk_success) if best_kick == PlayType.DROP_KICK else (3.0, pk_success)
-            values[best_kick] = (p * (pts - PUNT.drive_value(restart_after(pts)))
-                                 - (1 - p) * PUNT.drive_value(20))
+        if dk_ok is None and pk_ok is None:
+            kicks = [best_kick] if best_kick is not None else []
+        else:
+            kicks = [k for k, ok in ((PlayType.DROP_KICK, dk_ok), (PlayType.PLACE_KICK, pk_ok)) if ok]
+        for kick in kicks:
+            values[kick] = self._scoring_kick_value(kick, dk_success, pk_success, score_diff)
         if phil > -0.95:
             punter, prof = self._punter(team)
             kind = PUNT.choose_type(fp, prof, self._tailwind(), self._def_sig("kick_rush"))

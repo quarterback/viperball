@@ -47,3 +47,15 @@ def test_run_recognition_reacts_sooner_with_new_settings():
     # Held runs still draw no response.
     assert front_target([1, 0, 2, -1, 1], {}, heat_ypc=3.5, success_par=.4,
                         success_weight=.8) == 0.0
+
+
+def test_both_scoring_kicks_are_valued_on_their_own():
+    from engine.game_engine import PlayType
+    assert V2_ENGINE_CONFIG["snap_kick_bar_scale"] == 0.55
+    eng = _bare_engine()
+    weak_snap = eng._scoring_kick_value(PlayType.DROP_KICK, 0.30, 0.90, 0)
+    sure_place = eng._scoring_kick_value(PlayType.PLACE_KICK, 0.30, 0.90, 0)
+    assert sure_place > weak_snap
+    good_snap = eng._scoring_kick_value(PlayType.DROP_KICK, 0.80, 0.85, 0)
+    place = eng._scoring_kick_value(PlayType.PLACE_KICK, 0.80, 0.85, 0)
+    assert good_snap > place
