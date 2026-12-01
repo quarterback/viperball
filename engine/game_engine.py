@@ -253,6 +253,11 @@ V2_ENGINE_CONFIG = {
     # Penalty level.  1.0 gave about 14 accepted flags and 135 yards per team
     # per game, more than twice the NCAA's 6 (Action Network, 2020 to 2024).
     "penalty_rate_scale": 1.0,
+    # Procedural fouls (false start, offsides, delay of game, illegal
+    # formation and the rest of officiating.py's "procedural" class) happen
+    # this much as often. 2026-12-01: 0.85, a 15 percent cut. Personal
+    # fouls, blocking and coverage fouls are not touched.
+    "procedural_penalty_scale": 0.85,
     # Share of the rush contest's pressure that ends in a sack (see the kick
     # pass rush check).  Pressure itself is unchanged.
     # 2026-12-01: 1.1 -> 0.85.
@@ -8766,6 +8771,10 @@ class ViperballEngine:
                 clock_mgmt = off_mods.get("clock_management", 0.5)
                 # avoidance_chance: 0.55 at clock_mgmt=0.0, 0.95 at clock_mgmt=1.0
                 avoidance_chance = 0.55 + 0.40 * clock_mgmt
+                # Delay of game is a procedural foul: procedural_penalty_scale
+                # scales how often it happens.
+                avoidance_chance = 1 - (1 - avoidance_chance) * V2_ENGINE_CONFIG.get(
+                    "procedural_penalty_scale", 1.0)
                 if random.random() > avoidance_chance:
                     # Delay of game.  The play that just ran stands; the
                     # violation is on the NEXT snap, so it is queued and
@@ -10362,10 +10371,14 @@ class ViperballEngine:
 
         from engine.discipline import misconduct_kind, occurrence_multiplier
         from engine.presnap import presnap_foul_scale
+        from engine.officiating import foul_class
+        procedural_scale = V2_ENGINE_CONFIG.get("procedural_penalty_scale", 1.0)
         presnap_ctx = getattr(self, "_presnap_ctx", None) if phase == "pre_snap" else None
         for pen_def in penalties:
             kind = misconduct_kind(pen_def["name"])
             prob = pen_def["prob"] * rate_scale * occurrence_multiplier(kind)
+            if foul_class(pen_def["name"]) == "procedural":
+                prob *= procedural_scale
             if presnap_ctx is not None:
                 prob *= presnap_foul_scale(pen_def["name"], presnap_ctx)
             if self.state.quarter == 4 and self.state.time_remaining < 300:

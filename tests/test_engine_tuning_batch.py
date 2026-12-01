@@ -59,3 +59,11 @@ def test_both_scoring_kicks_are_valued_on_their_own():
     good_snap = eng._scoring_kick_value(PlayType.DROP_KICK, 0.80, 0.85, 0)
     place = eng._scoring_kick_value(PlayType.PLACE_KICK, 0.80, 0.85, 0)
     assert good_snap > place
+
+
+def test_procedural_scale_is_one_constant():
+    from engine.officiating import foul_class
+    assert V2_ENGINE_CONFIG["procedural_penalty_scale"] == 0.85
+    assert foul_class("False Start") == "procedural"
+    assert foul_class("Unnecessary Roughness") != "procedural"
+    assert V2_ENGINE_CONFIG["sack_rate_scale"] == 0.85
