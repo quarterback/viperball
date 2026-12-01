@@ -316,6 +316,9 @@
   <tr><th scope="row">Sacks</th><td class="num">{{ st.sacks }}</td></tr>
   <tr><th scope="row">Hurries</th><td class="num">{{ st.hurries }}</td></tr>
   {% if st.kick_pass_ints > 0 %}<tr><th scope="row">Interceptions</th><td class="num">{{ st.kick_pass_ints }}</td></tr>{% endif %}
+  {% if st.get('discounts', 0) > 0 %}<tr><th scope="row">Discounts (DTD)</th><td class="num">{{ st.discounts }}</td></tr>{% endif %}
+  {% if st.get('marks', 0) > 0 %}<tr><th scope="row">Interception marks</th><td class="num">{{ st.marks }}</td></tr>
+  <tr><th scope="row">Interception free kicks made</th><td class="num">{{ st.get('free_kicks_made', 0) }} of {{ st.get('free_kicks_attempted', 0) }}</td></tr>{% endif %}
 </tbody></table></div>
 {% endif %}
 {% if st.kick_returns > 0 or st.punt_returns > 0 or st.st_tackles > 0 %}

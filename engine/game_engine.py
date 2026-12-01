@@ -20529,7 +20529,8 @@ class ViperballEngine:
         laterals = [p for p in plays if p.laterals > 0]
         total_laterals = sum(p.laterals for p in laterals)
         successful_laterals = sum(1 for p in laterals if not p.fumble
-                                  and p.result not in ("lateral_intercepted", "int_return_td"))
+                                  and p.result not in ("lateral_intercepted", "int_return_td",
+                                                       "interception_mark"))
 
         drop_kicks = [p for p in plays if p.play_type == "drop_kick" and p.result == "successful_kick"]
         # Accepted live-ball fouls can wipe out a kick, restoring player

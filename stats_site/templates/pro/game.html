@@ -169,6 +169,8 @@
       ('Drop kicks', 'dk_made', 'dk_pct'),
       ('Place kicks', 'pk_made', 'pk_pct'),
       ('Return TDs', 'return_tds', 'return_pct'),
+      ('Discounts (DTD)', 'discounts', 'discount_pct'),
+      ('Interception free kicks', 'free_kicks_made', 'free_kick_pct'),
       ('Safeties', 'safeties', 'safety_pct'),
       ('Pindowns', 'pindowns', 'pindown_pct'),
       ('Bells', 'bells', 'bell_pct'),
@@ -707,7 +709,7 @@
     <tr>
       <th>Tag</th><th>Name</th>
       <th class="num">Tkl</th><th class="num">TFL</th><th class="num">Sck</th>
-      <th class="num">Hur</th><th class="num">INT</th><th class="num">INT-TD</th>
+      <th class="num">Hur</th><th class="num">INT</th><th class="num" title="Discounts: interceptions returned for a touchdown, 6 points">DTD</th><th class="num" title="Interception marks claimed">MK</th><th class="num" title="Interception free kicks made and attempted">FK</th>
       <th class="num">Defl</th><th class="num">Bells</th><th class="num">K-Tkl</th>
       <th class="num">Blk</th><th class="num">Wpa</th>
     </tr>
@@ -724,6 +726,8 @@
     {% set d_int = p.get('def_ints', p.get('kick_pass_ints', 0)) %}
     <td class="num {% if d_int > 0 %}stat-elite{% endif %}">{{ d_int }}</td>
     <td class="num {% if p.get('int_return_tds', 0) > 0 %}stat-elite{% endif %}">{{ p.get('int_return_tds', 0) }}</td>
+    <td class="num">{{ p.get('marks', 0) }}</td>
+    <td class="num {% if p.get('free_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ p.get('free_kicks_made', 0) }}/{{ p.get('free_kicks_attempted', 0) }}</td>
     <td class="num">{{ p.get('kick_deflections', 0) }}</td>
     <td class="num">{{ p.get('keeper_bells', 0) }}</td>
     <td class="num">{{ p.get('keeper_tackles', 0) }}</td>

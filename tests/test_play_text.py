@@ -23,7 +23,7 @@ CASES = {
     "punt": lambda p: p["play_type"] == "punt",
     "penalty": lambda p: p["play_type"] == "penalty",
     "interception": lambda p: p["result"] in ("kick_pass_intercepted", "lateral_intercepted"),
-    "pick six": lambda p: p["result"] == "int_return_td",
+    "discount": lambda p: p["result"] == "int_return_td",
     "fumble": lambda p: p["result"] == "fumble",
     "turnover on downs": lambda p: p["result"] == "turnover_on_downs",
 }
@@ -96,8 +96,8 @@ def test_wording(games):
         assert o["head"].startswith("Field goal, ")
     for p, o in by_case["snap kick"]:
         assert "snap kick through." in o["text"] and o["head"].startswith("Snap kick, ")
-    for p, o in by_case["pick six"]:
-        assert o["head"].startswith("Pick six, ") and o["text"].endswith("for a touchdown.")
+    for p, o in by_case.get("discount", []):
+        assert o["head"].startswith("Discount, ") and o["text"].endswith("for a discount.")
     for p, o in by_case["turnover on downs"]:
         assert o["head"] == "Turnover on downs" and "takes over on downs." in o["text"]
     for p, o in by_case["penalty"]:
