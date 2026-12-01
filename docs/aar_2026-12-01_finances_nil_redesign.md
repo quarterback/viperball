@@ -32,7 +32,7 @@ static files, `stats_site/static/finance.css` and `stats_site/static/finance.js`
   paid, average deal, largest deal and its player, GM and GM overall. It starts sorted by budget.
   The Rank column follows the sorted column and shows the national rank for that number. Filters
   for name, conference (with Independents), market and budget status live in the address, as do
-  the sort and its direction; returning from a program page brings back the filters, the sort and
+  the sort, its direction and the page; returning from a program page brings back the filters, the sort and
   the scroll position of the page and the table box. Negative balances carry a minus sign and the
   theme's red. Short amounts show the exact figure on hover.
 * Leaders and outliers (`/leaders`) is a second view under Programs: largest deficits, largest
@@ -48,7 +48,7 @@ static files, `stats_site/static/finance.css` and `stats_site/static/finance.js`
   position, class, overall, program NIL, booster money, total, share of her program's payroll,
   pay against peers (her pay over the median for her position within two overall points) and win
   probability added for the season being played. Filters for conference, program, position and
-  class, and top 50 to 1000. Two more views: pay by position and by class (paid players, total,
+  class, 50 players a page. Two more views: pay by position and by class (paid players, total,
   average, median, largest, share), and pay against ability (most above and below peers, most and
   least pay per win probability added). The old highest paid page (`/top-paid`) now redirects
   here.
@@ -96,6 +96,19 @@ static files, `stats_site/static/finance.css` and `stats_site/static/finance.js`
 * Line charts are drawn only when there are two or more seasons. In the first season the page
   says when they will appear.
 
+### Pagination (owner rule sent mid run)
+
+The owner asked that every list paginate and that Programs, Player Earnings and General Managers
+have a conference filter (all three have one). Programs, Player Earnings and General Managers now
+show 50 rows a page. Their headers are links that sort the whole list on the server before it is
+cut into pages, with `aria-sort` on the sorted column, and the pager links keep the season, the
+filters and the sort. The nation by season table on History and a program's season by season
+table also page at 50. Tables that are bounded by nature have no pager: a conference's members
+(at most 16), the conference rankings (17 rows) and the top 25 or 30 record boards. The pager
+markup follows the portal tracker's (`tp-pager`) and can move to the shared `_pager.html` partial
+when it reaches the branch. The old top 1000 option on Player Earnings is gone; `/top-paid` lands
+on page one of the board.
+
 ### Merged from the coordinator during the run
 
 The recruiting classes page (`/recruits`) and the full portal history arrived on the branch
@@ -107,7 +120,7 @@ one. Their URLs did not change.
 
 Kept with the same meaning: `/stats/nil/`, `/stats/nil/{sid}/`, `/team/{team}`,
 `/payroll/{team}`, `/portal`, `/recruits`, `/team/{team}/sc-hire`. Redirected: `/top-paid` to
-`/players` (301, keeping the season and the count). New: `/leaders`, `/conferences`,
+`/players` (301, keeping the season). New: `/leaders`, `/conferences`,
 `/conference/{name}`, `/players`, `/gms`, `/gm/{id}`, `/team/{team}/front-office`,
 `/team/{team}/history`, `/history`, `/moves`, `/help`.
 
