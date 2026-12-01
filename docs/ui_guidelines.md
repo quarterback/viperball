@@ -190,4 +190,4 @@ and play a week. Then, with Playwright in Chromium, load each page at 1440 and 3
 in the Viperball and Bloomberg dark themes, run axe-core with the `wcag2a`, `wcag2aa`,
 `wcag21aa`, `wcag22aa` and `best-practice` tags, tab through the first stops to see the focus
 ring, and measure `scrollWidth` at 390 for sideways scroll. The scripts used for the last pass
-are described in the record linked at the top.
+are in `scripts/a11y/`: `serve.py` starts the app with a dynasty and a played week, `audit.js` runs axe-core and the scripted checks on each page, `func.js` checks keyboard and menu behavior, and `contrast.py` measures theme colors.
