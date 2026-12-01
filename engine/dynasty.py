@@ -307,6 +307,9 @@ class Dynasty:
     games_per_team: int = 12
     playoff_size: int = 8
     bowl_count: int = 4
+    # Bonus possessions after an interception, copied to every season.
+    # Off by default.
+    bonus_possessions: bool = False
 
     # Team NIL programs for current year (not serialised, rebuilt each offseason)
     _nil_programs: Dict[str, NILProgram] = field(default_factory=dict, repr=False)
@@ -2529,6 +2532,7 @@ class Dynasty:
             "team_installations": dict(getattr(self, "_team_installations", {}) or {}),
             "playbook_assignments": self.playbook_assignments,
             "pending_computer_books": self.pending_computer_books,
+            "bonus_possessions": bool(getattr(self, "bonus_possessions", False)),
             "dev_stock_ledger": self.dev_ledger(),
             "nil_state": getattr(self, "nil_state", None) or {},
         }
@@ -2587,6 +2591,7 @@ class Dynasty:
         from engine.team_installation import ensure_installation
         dynasty.playbook_assignments = data.get("playbook_assignments") or {}
         dynasty.pending_computer_books = data.get("pending_computer_books") or []
+        dynasty.bonus_possessions = bool(data.get("bonus_possessions", False))
         dynasty.dev_stock_ledger = data.get("dev_stock_ledger") or {}
         dynasty.nil_state = data.get("nil_state") or {}
         dynasty._team_installations = {

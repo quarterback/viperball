@@ -1334,6 +1334,7 @@ async def college_new_submit(request: Request):
         playbooks=playbooks,
         computer_playbooks=form.get("computer_playbooks") == "1",
         keep_play_by_play=form.get("keep_play_by_play") == "1",
+        bonus_possessions=form.get("bonus_possessions") == "1",
         conferences=confs,
         num_conferences=len(confs) if confs else 10,
     )
@@ -1553,6 +1554,7 @@ async def dynasty_new_submit(request: Request):
         "coach_team": form.get("coach_team"),
         "playbooks": _book_choices(form),
         "computer_playbooks": form.get("computer_playbooks") == "1",
+        "bonus_possessions": form.get("bonus_possessions") == "1",
         "starting_year": _form_int(form, "starting_year", 2026),
         "program_archetype": form.get("program_archetype") or None,
         "history_years": _form_int(form, "history_years", 0),

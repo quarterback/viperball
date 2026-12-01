@@ -271,6 +271,11 @@ V2_ENGINE_CONFIG = {
     "front_run_base": 0.110,
     "penalty_bad_weather_scale": 1.2,
     "penalty_heat_scale": 1.1,
+    # ── Engine tuning batch, 2026-12-01 (provisional values) ──
+    # Bonus possessions: an interception gives the intercepting team a
+    # bonus possession (two drives in a row). Off by default; a season or
+    # dynasty turns it on with its own setting, which overrides this.
+    "bonus_possessions": False,
 }
 
 
@@ -4215,7 +4220,8 @@ class ViperballEngine:
                  home_turnover_machine: bool = False,
                  away_turnover_machine: bool = False,
                  referee_crew: Optional["RefereeCrew"] = None,
-                 officiating_level: str = "college"):
+                 officiating_level: str = "college",
+                 bonus_possessions: Optional[bool] = None):
         # Seed before ALL pregame player/archetype/variance rolls, not only
         # after they have already consumed global RNG. Matched coach-only
         # benchmarks rely on the no-coach-tactics control being identical.
@@ -4290,6 +4296,11 @@ class ViperballEngine:
         self._current_drive_delta = False
         self._current_drive_delta_cost = 0
         self._bonus_recipient = ""  # Defensive bonus possession recipient
+        # Bonus possessions are optional (off by default). None follows
+        # V2_ENGINE_CONFIG; a season or dynasty passes its own setting.
+        self.bonus_possessions_enabled = bool(
+            V2_ENGINE_CONFIG.get("bonus_possessions", False)
+            if bonus_possessions is None else bonus_possessions)
         self._bonus_drives_remaining = -1  # Countdown: -1 = inactive, 0 = trigger next, 1 = one drive left
 
         # V2.5: Film Study Escalation — offenses earn yard bonuses as the game
@@ -8940,7 +8951,7 @@ class ViperballEngine:
                     self._bonus_recipient = ""
                     self._bonus_drives_remaining = -1
                     self.state.bonus_possession_team = ""
-                elif is_interception:
+                elif is_interception and self.bonus_possessions_enabled:
                     # Fresh INT with no bonus context — grant bonus
                     # possession to the intercepting team (defense).
                     intercepting_team = "away" if drive_team == "home" else "home"

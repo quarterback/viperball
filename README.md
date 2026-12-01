@@ -540,7 +540,9 @@ A kick pass or lateral intercepted by a defender results in an immediate change 
 
 #### Bonus Possession
 
-An interception also earns the intercepting team a **bonus possession**, a borrowed idea from pesäpallo and the hockey power play. After the intercepting team finishes the drive that follows its interception, it gets the ball again for an extra drive starting from its own 20-yard line, before the opponent's next possession. Any fumble or interception while a bonus is pending cancels it, and an interception during a bonus drive does not earn another one. A pending bonus does not carry over past halftime or the end of the game.
+Bonus possessions are an optional rule, off by default. Each new college season or dynasty has a box for it on its start page. With the rule off, an interception is a normal change of possession.
+
+With the rule on, an interception also earns the intercepting team a **bonus possession**, a borrowed idea from pesäpallo and the hockey power play. After the intercepting team finishes the drive that follows its interception, it gets the ball again for an extra drive starting from its own 20-yard line, before the opponent's next possession. Any fumble or interception while a bonus is pending cancels it, and an interception during a bonus drive does not earn another one. A pending bonus does not carry over past halftime or the end of the game.
 
 ### Turnover on Downs
 
@@ -927,7 +929,7 @@ Teams maintain a **36-player active game-day roster**. All active players are el
 
 **Chain Gang** — An offensive scheme that maximizes lateral chains on every play. High-variance, high-entertainment football.
 
-**Bonus Possession** — An extra drive, from the team's own 20-yard line, awarded to a team after it intercepts a kick pass or lateral. See [Interceptions](#interceptions).
+**Bonus Possession** — An optional rule, off by default. When on, an extra drive, from the team's own 20-yard line, awarded to a team after it intercepts a kick pass or lateral. See [Interceptions](#interceptions).
 
 **Delta Yards** — The restart rule after a score: the receiving team starts at its own 20, minus its lead or plus its deficit in yards. Leading teams start deeper; trailing teams start closer.
 

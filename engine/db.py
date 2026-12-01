@@ -1406,6 +1406,7 @@ def serialize_dynasty(dynasty) -> dict:
     # Preserve learned coordinator and package familiarity in real app saves.
     data["playbook_assignments"] = dynasty.playbook_assignments
     data["pending_computer_books"] = dynasty.pending_computer_books
+    data["bonus_possessions"] = bool(getattr(dynasty, "bonus_possessions", False))
     data["team_installations"] = dict(getattr(dynasty, "_team_installations", {}) or {})
 
     # Preserve prospective recruits and their development across reloads.
@@ -1520,6 +1521,7 @@ def deserialize_dynasty(data: dict):
     from engine.team_installation import ensure_installation
     dynasty.playbook_assignments = data.get("playbook_assignments") or {}
     dynasty.pending_computer_books = data.get("pending_computer_books") or []
+    dynasty.bonus_possessions = bool(data.get("bonus_possessions", False))
     dynasty._team_installations = {
         name: ensure_installation(rec, name)
         for name, rec in (data.get("team_installations") or {}).items() if rec
