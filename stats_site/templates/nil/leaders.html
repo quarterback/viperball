@@ -37,7 +37,7 @@
     {% macro v_tops(r) %}{{ r.top_share|pct }} <span class="sub">{{ r.top.name }}</span>{% endmacro %}
     {% macro v_pw(r) %}{{ r.per_win|bucks }} <span class="sub">{{ r.w }} {{ "win" if r.w == 1 else "wins" }}</span>{% endmacro %}
     {% macro v_gap(r) %}{{ r.rk.budget }} budget, {{ r.rk.perf }} results{% endmacro %}
-    {% macro v_d(r) %}{{ r.d|bucks }} <span class="sub">{% if r.dp is not none %}{{ '%+.1f'|format(100 * r.dp) }}%{% endif %}</span>{% endmacro %}
+    {% macro v_d(r) %}{{ r.d|bucks }} <span class="sub">{% if r.dp is not none %}{{ (r.dp)|pctchg }}{% endif %}</span>{% endmacro %}
     {{ board(boards.deficit, 'Largest deficits', 'b-def', v_bal, 'Balance', 'No program is over budget.') }}
     {{ board(boards.left, 'Largest balances left', 'b-left', v_bal, 'Balance', 'No program has money left.') }}
     {{ board(boards.top5, 'Most concentrated payrolls', 'b-top5', v_top5, 'Top five share', 'Needs full pay sheets.') }}

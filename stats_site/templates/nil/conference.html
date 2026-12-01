@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}{{ conf }} finances{% if year %}, {{ year }}{% endif %} · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}{{ conf }} NIL budgets, spending, best paid players, general managers and history{% if year %} in {{ year }}{% endif %}.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/conferences{% if year %}?year={{ year }}{% endif %}">Conferences</a><span class="sep">/</span>{{ conf }}</div></div>
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
+{% block content %}
+{% set page_h = conf %}{% set ybit = ('?year=' ~ year) if year else '' %}
+{% macro tl(t) %}<a href="/stats/nil/{{ session_id }}/team/{{ t|urlencode }}{{ ybit }}">{{ t }}</a>{% endmacro %}
+<div class="fin">
+  {% include "nil/_head.html" %}
+  {% if crow %}
+  <dl class="fin-strip">
+    <div><dt>Members</dt><dd>{{ crow.members }}</dd></div>
+    <div><dt>Total budget</dt><dd title="{{ crow.budget|bucks }}">{{ crow.budget|bucks(true) }}{% if crow.rk %} <small>({{ crow.rk.budget }} of {{ n_ranked }})</small>{% endif %}</dd></div>
+    <div><dt>National share</dt><dd>{{ crow.share|pct }}</dd></div>
+    <div><dt>Median budget</dt><dd>{{ crow.med|bucks(true) }}</dd></div>
+    <div><dt>Spending</dt><dd>{{ crow.spent|bucks(true) }}</dd></div>
+    <div><dt>Balance</dt><dd{% if crow.balance < 0 %} class="fin-neg"{% endif %}>{{ crow.balance|bucks(true) }}</dd></div>
+    <div><dt>Budget used</dt><dd>{{ crow.used|pct }}</dd></div>
+    <div><dt>Disparity</dt><dd>{% if crow.disparity %}{{ '%.1f'|format(crow.disparity) }}x{% else %}n/a{% endif %}</dd></div>
+    <div><dt>Over budget</dt><dd>{{ crow.over }}</dd></div>
+    {% if standings_anchor and has_season %}<div><dt>Standings</dt><dd><a href="/stats/college/{{ session_id }}/standings{{ standings_anchor }}">{{ conf }} standings</a></dd></div>{% endif %}
+  </dl>
+  {% endif %}
+  {% if not members %}
+  <p class="fin-empty">No pay sheets for {{ conf }} in {{ year }}.</p>
+  {% else %}
+  <div class="fin-grid">
+    <section aria-labelledby="mb-h">
+      <h2 id="mb-h">Members by budget</h2>
+      <div class="fin-scroll short">
+      <table class="fin-table" aria-labelledby="mb-h">
+        <thead><tr><th scope="col" class="num c-rank">Rank</th><th scope="col" class="c-id">Program</th><th scope="col" class="num sort-desc" aria-sort="descending">NIL budget</th><th scope="col" class="num">National rank</th><th scope="col" class="num">Spending</th><th scope="col" class="num">Balance</th><th scope="col" class="num">Budget used</th><th scope="col">Market</th></tr></thead>
+        <tbody>
+        {% for r in members %}
+        <tr{% if r.team == my_team %} class="mine"{% endif %}><td class="num c-rank">{{ r.crk.budget }}</td><th scope="row" class="c-id">{{ tl(r.team) }}</th><td class="num" data-sort="{{ r.budget }}">{{ r.budget|bucks }}</td><td class="num">{{ r.rk.budget }}</td><td class="num" data-sort="{{ r.spent }}">{{ r.spent|bucks }}</td><td class="num{% if r.balance < 0 %} neg{% endif %}" data-sort="{{ r.balance }}">{{ r.balance|bucks }}</td><td class="num" data-sort="{{ r.used or 0 }}">{{ r.used|pct }}</td><td>{{ r.market }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+    <section aria-labelledby="ms-h">
+      <h2 id="ms-h">Members by spending</h2>
+      <div class="fin-scroll short">
+      <table class="fin-table" aria-labelledby="ms-h">
+        <thead><tr><th scope="col" class="num c-rank">Rank</th><th scope="col" class="c-id">Program</th><th scope="col" class="num sort-desc" aria-sort="descending">NIL spending</th><th scope="col" class="num">National rank</th><th scope="col" class="num">Players paid</th><th scope="col" class="num">Average deal</th><th scope="col" class="num">Top five share</th></tr></thead>
+        <tbody>
+        {% for r in by_spent %}
+        <tr{% if r.team == my_team %} class="mine"{% endif %}><td class="num c-rank">{{ r.crk.spent }}</td><th scope="row" class="c-id">{{ tl(r.team) }}</th><td class="num" data-sort="{{ r.spent }}">{{ r.spent|bucks }}</td><td class="num">{{ r.rk.spent }}</td><td class="num">{% if r.paid is not none %}{{ r.paid }}{% else %}n/a{% endif %}</td><td class="num" data-sort="{{ r.avg or 0 }}">{% if r.avg %}{{ r.avg|bucks }}{% else %}n/a{% endif %}</td><td class="num" data-sort="{{ r.top5 or 0 }}">{{ r.top5|pct }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="dis-h">
+      <h2 id="dis-h">Spread of budgets</h2>
+      {% if crow %}<p class="fin-note">Largest {{ crow.hi.team }} at {{ crow.hi.budget|bucks }}, smallest {{ crow.lo.team }} at {{ crow.lo.budget|bucks }}{% if crow.disparity %}, {{ '%.1f'|format(crow.disparity) }} times as much{% endif %}. Middle half of members between {{ crow.box.q1|bucks(true) }} and {{ crow.box.q3|bucks(true) }}.</p>{% endif %}
+      {{ budget_bars }}
+    </section>
+
+    <section aria-labelledby="perf-h">
+      <h2 id="perf-h">Money against results, {{ year }}</h2>
+      {% if perf %}
+      <div class="fin-scroll short">
+      <table class="fin-table" aria-labelledby="perf-h">
+        <thead><tr><th scope="col" class="c-id">Program</th><th scope="col" class="num">Record</th><th scope="col" class="num">Results rank in conference</th><th scope="col" class="num">Budget rank in conference</th><th scope="col" class="num">Difference</th><th scope="col" class="num">Spending per win</th></tr></thead>
+        <tbody>
+        {% for r in perf %}
+        <tr><th scope="row" class="c-id">{{ tl(r.team) }}</th><td class="num" data-sort="{{ r.pct }}">{{ r.w }} and {{ r.l }}</td><td class="num">{{ r.crk_perf }}</td><td class="num">{{ r.crk.budget }}</td><td class="num" data-sort="{{ r.crk.budget - r.crk_perf }}">{{ (r.crk.budget - r.crk_perf)|signed }}</td><td class="num" data-sort="{{ r.per_win or 0 }}">{% if r.per_win %}{{ r.per_win|bucks(true) }}{% else %}no wins{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <p class="fin-note">A positive difference means results above what the budget rank would suggest.</p>
+      {% else %}<p class="fin-empty">No games played in {{ year }} yet.</p>{% endif %}
+    </section>
+
+    <section aria-labelledby="pl-h">
+      <h2 id="pl-h">Best paid players</h2>
+      <div class="fin-scroll short">
+      <table class="fin-table" aria-labelledby="pl-h">
+        <thead><tr><th scope="col" class="c-id">Player</th><th scope="col">Program</th><th scope="col">Pos</th><th scope="col">Class</th><th scope="col" class="num">OVR</th><th scope="col" class="num">Program NIL</th><th scope="col" class="num">Booster</th><th scope="col" class="num sort-desc" aria-sort="descending">Total</th></tr></thead>
+        <tbody>
+        {% for p in players %}
+        <tr><th scope="row" class="c-id">{% if can_link %}<a href="/stats/college/{{ session_id }}/player/{{ p.team|urlencode }}/{{ p.name|urlencode }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}</th><td>{{ tl(p.team) }}</td><td>{{ p.pos }}</td><td>{{ p.cls }}</td><td class="num">{{ p.ovr }}</td><td class="num" data-sort="{{ p.amount }}">{{ p.amount|bucks }}</td><td class="num" data-sort="{{ p.booster }}">{% if p.booster %}{{ p.booster|bucks }}{% endif %}</td><td class="num" data-sort="{{ p.total }}">{{ p.total|bucks }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <p class="fin-note"><a href="/stats/nil/{{ session_id }}/players?year={{ year }}&amp;conf={{ conf|urlencode }}">Every paid player in {{ conf }}</a></p>
+    </section>
+
+    <section aria-labelledby="pp-h">
+      <h2 id="pp-h">Pay by position</h2>
+      <table class="fin-table" aria-labelledby="pp-h">
+        <thead><tr><th scope="col" class="c-id">Position</th><th scope="col" class="num">Paid players</th><th scope="col" class="num">Total</th><th scope="col" class="num">Average</th><th scope="col" class="num">Median</th><th scope="col" class="num">Largest</th><th scope="col" class="num">Share</th></tr></thead>
+        <tbody>
+        {% for g in by_pos %}
+        <tr><th scope="row" class="c-id">{{ g.name }}</th><td class="num">{{ g.n }}</td><td class="num" data-sort="{{ g.total }}">{{ g.total|bucks(true) }}</td><td class="num" data-sort="{{ g.avg }}">{{ g.avg|bucks }}</td><td class="num" data-sort="{{ g.med }}">{{ g.med|bucks }}</td><td class="num" data-sort="{{ g.max }}">{{ g.max|bucks }}</td><td class="num" data-sort="{{ g.share or 0 }}">{{ g.share|pct }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section aria-labelledby="gm-h">
+      <h2 id="gm-h">General managers</h2>
+      <div class="fin-scroll short">
+      <table class="fin-table" aria-labelledby="gm-h">
+        <thead><tr><th scope="col" class="c-id">General manager</th><th scope="col">Program</th><th scope="col" class="num sort-desc" aria-sort="descending">OVR</th><th scope="col" class="num">Negotiation</th><th scope="col" class="num">Talent evaluation</th><th scope="col" class="num">Budgeting</th><th scope="col" class="num">Booster relations</th><th scope="col" class="num">Reputation</th><th scope="col" class="num">Budget used</th><th scope="col" class="num">Tenure</th></tr></thead>
+        <tbody>
+        {% for g in gm_rows %}
+        <tr><th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/gm/{{ g.id }}">{{ g.name }}</a></th><td>{{ tl(g.team) }}</td><td class="num">{{ g.ovr }}</td><td class="num">{{ g.negotiation }}</td><td class="num" data-sort="{{ g.talent }}">{{ '%.1f'|format(g.talent) }}</td><td class="num">{{ g.budgeting }}</td><td class="num">{{ g.boosters }}</td><td class="num" data-sort="{{ g.reputation }}">{{ g.reputation|round|int }}</td><td class="num" data-sort="{{ g.used or 0 }}">{{ g.used|pct }}</td><td class="num">{% if g.tenure %}{{ g.tenure }}{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="hi-h">
+      <h2 id="hi-h">History</h2>
+      {% if chart %}<p class="fin-legend"><span><i></i>Budget</span><span><i class="s2"></i>Spending</span></p>{{ chart }}{% endif %}
+      <div class="fin-scroll short">
+      <table class="fin-table" aria-labelledby="hi-h">
+        <thead><tr><th scope="col" class="c-id sort-desc" aria-sort="descending">Season</th><th scope="col" class="num">Total budget</th><th scope="col" class="num">Change</th><th scope="col" class="num">National rank</th><th scope="col" class="num">Spending</th><th scope="col" class="num">Budget used</th><th scope="col" class="num">Disparity</th><th scope="col" class="num">Win pct</th></tr></thead>
+        <tbody>
+        {% for h in hist %}
+        <tr><th scope="row" class="c-id"><a href="?year={{ h.year }}">{{ h.year }}</a></th><td class="num" data-sort="{{ h.budget }}">{{ h.budget|bucks(true) }}</td><td class="num{% if h.d_budget is not none and h.d_budget < 0 %} neg{% endif %}" data-sort="{{ h.d_budget or 0 }}">{% if h.d_budget is not none %}{{ h.d_budget|bucks(true) }} <span class="sub">{% if h.dp_budget is not none %}{{ (h.dp_budget)|pctchg }}{% endif %}</span>{% endif %}</td><td class="num">{{ h.rk.budget if h.rk else '' }}</td><td class="num" data-sort="{{ h.spent }}">{{ h.spent|bucks(true) }}</td><td class="num">{{ h.used|pct }}</td><td class="num">{% if h.disparity %}{{ '%.1f'|format(h.disparity) }}x{% endif %}</td><td class="num">{% if h.pct is not none %}{{ '%.3f'|format(h.pct) }}{% else %}n/a{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+  </div>
+  {% endif %}
+</div>
+<script src="/stats/static/finance.js" defer></script>
+{% endblock %}

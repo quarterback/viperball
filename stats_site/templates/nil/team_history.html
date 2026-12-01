@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ team_name }} money history · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}{{ team_name }} NIL budget, spending, national ranks and records for every season of the dynasty.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/" data-fin-back>Finances &amp; NIL</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">{{ team_name }}</a><span class="sep">/</span>History</div></div>
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
+{% block content %}
+{% set page_h = team_name %}{% set ybit = ('?year=' ~ year) if year else '' %}
+<div class="fin">
+  {% include "nil/_head.html" %}
+  {% include "nil/_team_nav.html" %}
+  {% if chart %}
+  <div class="fin-grid">
+    <section aria-labelledby="ch-h">
+      <h2 id="ch-h">Budget and spending</h2>
+      <p class="fin-legend"><span><i></i>Budget</span><span><i class="s2"></i>Spending</span></p>
+      {{ chart }}
+    </section>
+    <section aria-labelledby="rk-h">
+      <h2 id="rk-h">National budget rank</h2>
+      <p class="fin-note">Lower is richer: rank 1 has the largest budget.</p>
+      {{ rank_chart }}
+    </section>
+  </div>
+  {% endif %}
+  <section aria-labelledby="t-h">
+    <h2 id="t-h">Season by season</h2>
+    {% if hist %}
+    <div class="fin-scroll short">
+    <table class="fin-table" aria-labelledby="t-h">
+      <thead><tr>
+        <th scope="col" class="c-id sort-desc" aria-sort="descending">Season</th>
+        <th scope="col" class="num">Budget</th><th scope="col" class="num">Change</th><th scope="col" class="num">Change %</th>
+        <th scope="col" class="num">Budget rank</th>
+        <th scope="col" class="num">Spending</th><th scope="col" class="num">Spending change</th>
+        <th scope="col" class="num">Spending rank</th>
+        <th scope="col" class="num">Balance</th><th scope="col" class="num">Budget used</th>
+        <th scope="col" class="num">Largest deal</th>
+        <th scope="col">General manager</th>
+        <th scope="col" class="num">Record</th><th scope="col" class="num">Results rank</th>
+        <th scope="col" class="num">Spending per win</th>
+      </tr></thead>
+      <tbody>
+      {% for h in hist %}
+      <tr>
+        <th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}?year={{ h.year }}">{{ h.year }}</a></th>
+        <td class="num" data-sort="{{ h.budget }}">{{ h.budget|bucks }}</td>
+        <td class="num{% if h.d_budget is not none and h.d_budget < 0 %} neg{% endif %}" data-sort="{{ h.d_budget or 0 }}">{% if h.d_budget is not none %}{{ h.d_budget|bucks(true) }}{% endif %}</td>
+        <td class="num" data-sort="{{ h.dp_budget or 0 }}">{% if h.dp_budget is not none %}{{ (h.dp_budget)|pctchg }}{% endif %}</td>
+        <td class="num">{{ h.rk.budget }} of {{ h.n }}</td>
+        <td class="num" data-sort="{{ h.spent }}">{{ h.spent|bucks }}</td>
+        <td class="num" data-sort="{{ h.d_spent or 0 }}">{% if h.d_spent is not none %}{{ h.d_spent|bucks(true) }} <span class="sub">{% if h.dp_spent is not none %}{{ (h.dp_spent)|pctchg }}{% endif %}</span>{% endif %}</td>
+        <td class="num">{{ h.rk.spent }}</td>
+        <td class="num{% if h.balance < 0 %} neg{% endif %}" data-sort="{{ h.balance }}">{{ h.balance|bucks }}</td>
+        <td class="num" data-sort="{{ h.used or 0 }}">{{ h.used|pct }}</td>
+        <td class="num" data-sort="{{ h.top_amount or 0 }}">{% if h.top %}{{ h.top.amount|bucks(true) }} <span class="sub">{{ h.top.name }}</span>{% endif %}</td>
+        <td>{% if h.gm_id %}<a href="/stats/nil/{{ session_id }}/gm/{{ h.gm_id }}">{{ h.gm_name }}</a>{% else %}{{ h.gm_name }}{% endif %}</td>
+        <td class="num" data-sort="{{ h.pct if h.pct is not none else -1 }}">{% if h.w is not none %}{{ h.w }} and {{ h.l }}{% else %}n/a{% endif %}</td>
+        <td class="num">{{ h.rk.perf or '' }}</td>
+        <td class="num" data-sort="{{ h.per_win or 0 }}">{% if h.per_win %}{{ h.per_win|bucks(true) }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if hist|length < 2 %}<p class="fin-note">Charts and changes appear once there is a second season.</p>{% endif %}
+    {% else %}
+    <p class="fin-empty">No seasons on record yet.</p>
+    {% endif %}
+  </section>
+</div>
+<script src="/stats/static/finance.js" defer></script>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ gm.name }}, general manager · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}{{ gm.name }}: ratings, career, every program season she ran and how the money changed on her watch.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/gms">General managers</a><span class="sep">/</span>{{ gm.name }}</div></div>
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
+{% block content %}
+{% set page_h = gm.name %}{% set ybit = ('?year=' ~ year) if year else '' %}
+<div class="fin">
+  {% include "nil/_head.html" %}
+  <div class="fin-grid">
+    <section aria-labelledby="who-h">
+      <div class="fin-who">
+        {% if gm.face_src %}<img src="{{ gm.face_src }}" alt="" width="56" height="56" loading="lazy">{% else %}<span class="fin-noface"></span>{% endif %}
+        <div>
+          <h2 id="who-h" style="margin:0">{{ gm.name }}</h2>
+          <p class="fin-note">{% if gm.team %}General manager at <a href="/stats/nil/{{ session_id }}/team/{{ gm.team|urlencode }}">{{ gm.team }}</a> since {{ gm.since }}{% else %}On the market{% endif %} · age {{ gm.age }} · {{ gm.persona }} · {{ gm.background }}</p>
+        </div>
+      </div>
+      <dl class="fin-kv" style="margin-top:8px">
+        <div><dt>Overall</dt><dd>{{ gm.overall }}</dd></div>
+        {% for r in gm.ratings %}<div title="{{ r.help }}"><dt>{{ r.label }}</dt><dd>{{ r.value }}</dd></div>{% endfor %}
+        <div><dt>Reputation</dt><dd>{{ gm.reputation }}</dd></div>
+        <div><dt>Seasons as a GM</dt><dd>{{ gm.seasons }}</dd></div>
+        <div><dt>Career record</dt><dd>{{ gm.wins }} and {{ gm.losses }}</dd></div>
+        <div><dt>Times fired</dt><dd>{{ gm.fired }}</dd></div>
+        {% if gm.team %}<div><dt>Contract years left</dt><dd>{{ gm.contract }}</dd></div>{% endif %}
+      </dl>
+    </section>
+
+    <section aria-labelledby="car-h">
+      <h2 id="car-h">Appointments</h2>
+      {% if stints %}
+      <table class="fin-table" aria-labelledby="car-h">
+        <thead><tr><th scope="col" class="c-id">Program</th><th scope="col">Conference</th><th scope="col" class="num">From</th><th scope="col" class="num">To</th><th scope="col" class="num">Record</th><th scope="col" class="num">Budget before</th><th scope="col" class="num">Budget last</th><th scope="col" class="num">Change</th><th scope="col">How it ended</th></tr></thead>
+        <tbody>
+        {% for h in stints %}
+        <tr>
+          <th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/team/{{ h.team|urlencode }}/history">{{ h.team }}</a></th>
+          <td>{% if h.conf %}<a href="/stats/nil/{{ session_id }}/conference/{{ h.conf|urlencode }}">{{ h.conf }}</a>{% endif %}</td>
+          <td class="num">{{ h['from'] }}</td><td class="num">{{ h.to or 'now' }}</td>
+          <td class="num">{{ h.wins }} and {{ h.losses }}</td>
+          <td class="num">{% if h.base is not none %}{{ h.base|bucks(true) }}{% else %}n/a{% endif %}</td>
+          <td class="num">{% if h.last %}{{ h.last.budget|bucks(true) }}{% else %}n/a{% endif %}</td>
+          <td class="num{% if h.d_budget is not none and h.d_budget < 0 %} neg{% endif %}">{% if h.d_budget is not none %}{{ h.d_budget|bucks(true) }}{% if h.base %} <span class="sub">{{ (h.d_budget / h.base)|pctchg }}</span>{% endif %}{% endif %}</td>
+          <td class="wrap">{{ h.left or ('in the seat' if not h.to else '') }}{% if h.how and h.how != 'hired' %} <span class="sub">({{ h.how }})</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="fin-note">Budget before is the program's budget the season before she arrived, or her first season when no earlier one is on record.</p>
+      {% else %}
+      <p class="fin-empty">No appointments on record.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section aria-labelledby="ss-h">
+    <h2 id="ss-h">Program seasons she ran</h2>
+    {% if seasons %}
+    <div class="fin-scroll short">
+    <table class="fin-table" aria-labelledby="ss-h">
+      <thead><tr><th scope="col" class="c-id sort-desc" aria-sort="descending">Season</th><th scope="col">Program</th><th scope="col" class="num">Budget</th><th scope="col" class="num">Change</th><th scope="col" class="num">Budget rank</th><th scope="col" class="num">Spending</th><th scope="col" class="num">Balance</th><th scope="col" class="num">Budget used</th><th scope="col" class="num">Record</th><th scope="col" class="num">Results rank</th><th scope="col" class="num">Spending per win</th></tr></thead>
+      <tbody>
+      {% for s in seasons %}
+      <tr>
+        <th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/?year={{ s.year }}">{{ s.year }}</a></th>
+        <td><a href="/stats/nil/{{ session_id }}/team/{{ s.team|urlencode }}?year={{ s.year }}">{{ s.team }}</a></td>
+        <td class="num" data-sort="{{ s.budget }}">{{ s.budget|bucks }}</td>
+        <td class="num{% if s.d_budget is not none and s.d_budget < 0 %} neg{% endif %}" data-sort="{{ s.d_budget or 0 }}">{% if s.d_budget is not none %}{{ s.d_budget|bucks(true) }} <span class="sub">{% if s.dp_budget is not none %}{{ (s.dp_budget)|pctchg }}{% endif %}</span>{% endif %}</td>
+        <td class="num">{{ s.rk.budget }} of {{ s.n }}</td>
+        <td class="num" data-sort="{{ s.spent }}">{{ s.spent|bucks }}</td>
+        <td class="num{% if s.balance < 0 %} neg{% endif %}" data-sort="{{ s.balance }}">{{ s.balance|bucks }}</td>
+        <td class="num" data-sort="{{ s.used or 0 }}">{{ s.used|pct }}</td>
+        <td class="num">{% if s.w is not none %}{{ s.w }} and {{ s.l }}{% else %}n/a{% endif %}</td>
+        <td class="num">{{ s.rk.perf or '' }}</td>
+        <td class="num" data-sort="{{ s.per_win or 0 }}">{% if s.per_win %}{{ s.per_win|bucks(true) }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="fin-empty">She has not run a program season that is on the books.</p>
+    {% endif %}
+  </section>
+
+  {% if events %}
+  <section aria-labelledby="ev-h">
+    <h2 id="ev-h">Front office moves</h2>
+    <ul class="fin-note" style="padding-left:18px;margin:0">
+      {% for y, e in events %}<li>{{ y }}: {% if e.kind == 'fired' %}fired by {{ e.team }} ({{ e.why }}){% elif e.kind == 'moved' %}moved up from {{ e.old }} to {{ e.team }}{% elif e.kind == 'hired' %}hired by {{ e.team }}{% if e.how %} ({{ e.how }}){% endif %}{% elif e.kind == 'retired' %}retired from {{ e.team }}{% else %}{{ e.kind }} at {{ e.team }}{% endif %}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
+<script src="/stats/static/finance.js" defer></script>
+{% endblock %}

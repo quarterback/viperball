@@ -29,6 +29,7 @@
 .fin-note { font-size: 13px; color: var(--fg-dim); margin: 0; }
 .fin-note a { text-decoration: underline; text-underline-offset: 3px; }
 .fin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px 28px; align-items: start; }
+.fin-grid-main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr); gap: 18px 28px; align-items: start; }
 .fin-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px 24px; align-items: start; }
 
 /* Tables */
@@ -89,7 +90,7 @@
   .fin-tabs a, .fin-subtabs a, .fin-links a, .fin-ctl, .fin-btn, .fin-season select { min-height: 44px; }
   .fin-links a { display: inline-flex; align-items: center; }
   .fin-links { margin-left: 0; }
-  .fin-grid { grid-template-columns: 1fr; }
+  .fin-grid, .fin-grid-main { grid-template-columns: 1fr; }
   .fin-scroll { max-height: 75vh; }
   .fin-table td.wrap { min-width: 180px; }
 }

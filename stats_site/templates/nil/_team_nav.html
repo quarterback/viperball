@@ -1,0 +1,12 @@
+{# A program's money pages: Finances | Payroll | Front Office | History. #}
+{% set tq = ('?year=' ~ year) if year else '' %}
+<div class="fin-title" style="gap:4px 14px">
+  <span class="fin-dyn">{% if me and me.conf %}<a href="/stats/nil/{{ session_id }}/conference/{{ me.conf|urlencode }}{{ tq }}">{{ me.conf }}</a>{% elif me %}Independent{% endif %}{% if me and me.market %} · {{ me.market }} market{% endif %}</span>
+  {% if has_season %}<a class="fin-note" href="/stats/college/{{ session_id }}/team/{{ team_name|urlencode }}">{{ team_name }} team page</a>{% endif %}
+</div>
+<nav class="fin-subtabs" aria-label="{{ team_name }} money views">
+  <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}{{ tq }}"{% if sub == 'finances' %} aria-current="page"{% endif %}>Finances</a>
+  <a href="/stats/nil/{{ session_id }}/payroll/{{ team_name|urlencode }}{{ tq }}"{% if sub == 'payroll' %} aria-current="page"{% endif %}>Payroll</a>
+  <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/front-office{{ tq }}"{% if sub == 'office' %} aria-current="page"{% endif %}>Front Office</a>
+  <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/history{{ tq }}"{% if sub == 'history' %} aria-current="page"{% endif %}>History</a>
+</nav>
