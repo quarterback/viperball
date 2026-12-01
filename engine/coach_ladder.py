@@ -71,7 +71,7 @@ POACH_SEASONS = 2           # seasons at her program before she can be hired awa
 POACH_PLACE_GAP = 0.15      # the hiring program stands at least this far above hers
 POACH_TRIES = 3             # candidates a program goes after before it settles
 POACH_RAISE = 1.25          # a bigger program offers at least this times her pay now
-POWER_COORD_BONUS = 4.0     # a coordinator at a destination program
+POWER_COORD_BONUS = 0.0     # a coordinator at a destination program
 POWER_COORD_APPEAL = 4.0    # appeal (or a hot head coach meter) she needs to be pursued
 POWER_COORD_STAR = 9.0      # appeal that gets her pursued even when she is not looking
 INSIDE_MARGIN = -4.0        # an insider must beat the best target by this much (negative) to be promoted instead
@@ -99,12 +99,16 @@ LATERAL_PLACE_GAP = 0.40    # the program stands at least this far above hers
 LATERAL_PAY = 1.10          # the coordinator job pays at least this times her pay now
 LATERAL_ACCEPT = 0.60       # chance she takes it when it is offered
 
+# --- destination jobs ---
+DEST_RENEW_YEARS = 4        # a destination head coach whose deal ends is offered this many years
+DEST_RENEW_UNDER = -0.05    # unless her recent win share is further than this under expectation
+
 # --- firing, against expectation ---
 FIRE_SEASONS = 3            # seasons at the program before she can be fired
-FIRE_GAP = 0.20             # three season win share this far under expectation
-FIRE_LAST_GAP = 0.10        # and the last season this far under
-FIRE_SLOW_SEASONS = 5       # a long serving coach a little under expectation
-FIRE_SLOW_GAP = 0.10
+FIRE_GAP = 0.12             # three season win share this far under expectation
+FIRE_LAST_GAP = 0.05        # and the last season this far under
+FIRE_SLOW_SEASONS = 4       # a long serving coach a little under expectation
+FIRE_SLOW_GAP = 0.05
 FIRE_SLOW_CHANCE = 0.30
 
 TRACKS = {
@@ -419,6 +423,19 @@ def ladder_value(dynasty, card, team, year, places) -> Tuple[float, dict]:
     v = OVER_SCALE * over + brk + RECORD_SCALE * max(0.0, wp - 0.5) + REP_SCALE * (reputation(card) - 50)
     return v, {"over": round(over, 3), "breakthrough": round(brk, 1), "win_pct": round(wp, 3),
                "seasons": len(rows)}
+
+
+def renews_at_destination(money, card, team: str, year: int) -> bool:
+    """A destination is where coaches stay: when a destination program's
+    head coach comes to the end of her deal and she is not clearly under
+    its expectation (DEST_RENEW_UNDER), it offers her DEST_RENEW_YEARS more
+    instead of letting her test the market."""
+    teams = list((getattr(money.d, "_coaching_staffs", {}) or {}).keys())
+    places = ladder_places(money.d, money.year, teams)
+    if tier_of(places.get(team, 0.0)) < 3:
+        return False
+    over = overachievement(recent(money.d, card, team, year, places))
+    return over is None or over >= DEST_RENEW_UNDER
 
 
 def fires(dynasty, card, team, year, places) -> bool:

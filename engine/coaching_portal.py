@@ -259,6 +259,12 @@ def populate_coaching_portal(
                     extended = try_hc_contract_extension(
                         card, tp, tw, tl, portal.year, rng=rng,
                     )
+                    if not extended and money is not None:
+                        from . import coach_ladder
+                        if coach_ladder.LADDER and coach_ladder.renews_at_destination(
+                                money, card, team_name, portal.year):
+                            card.contract_years_remaining = coach_ladder.DEST_RENEW_YEARS
+                            extended = True
                     if extended and money is not None:
                         extended = money.renew(card, team_name, role, card.contract_years_remaining)
                     if not extended:
