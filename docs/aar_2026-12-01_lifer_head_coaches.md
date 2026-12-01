@@ -1,0 +1,42 @@
+# Lifer head coaches
+
+1 December 2026. The owner asked for one last addition to the run: a "lifer" head coach. Once a head coach has spent ten or more seasons with one program, the program gets a small bonus that stands for the stability long tenured staffs have in the real game. It shows up as a small lift across everything the coach does, between 0.9 and 5.5 percent, sized like the annuity in the owner's tennis game. Head coaches only. Success does not matter.
+
+## Where it came from
+
+The owner's tennis game (`tennis-team-manager`, `app/jhsaa_coaches.py`) has a bond annuity: a head coach over 40 with more than ten straight seasons at one school earns 25 percent extra credit on successful years, and it resets when she moves. Viperball keeps the ten seasons, the reset on moving and the compounding idea, and drops the age rule and the link to success, as the owner asked.
+
+## How it works
+
+`engine/lifer.py`:
+
+* **Tenure.** `tenure(hc, team, year)` counts the seasons in a row she has been head coach at her current program, from her career record (the dynasty keeps one stint per program and role and extends it each season). If she signed with the program before the record began, the years since `year_signed` count too.
+* **The annuity.** `ceiling(years)` is 0 before `LIFER_YEARS` (10). From then it is `LIFER_FLOOR * LIFER_GROWTH ** (years - 10)`, capped at `LIFER_CAP`: 0.9 percent at ten seasons, growing by a fifth (`LIFER_GROWTH` 1.20) each season, reaching the 5.5 percent cap in her twentieth.
+* **The jitter.** `lift(hc, area, year, team)` draws each area's lift for the season between `LIFER_JITTER` (80 percent) of the ceiling and the ceiling, never under the floor. The draw is seeded on her id, the program, the season and the area, so it is the same every time.
+* **Where it lands** (`AREAS`):
+  * Game day: `coaching.compute_gameday_modifiers` multiplies the staff's instincts, leadership and composure by `1 + lift` before they become the game day factors.
+  * Development: `Dynasty.advance_season` multiplies the head coach's bond with each player (`dev_stock` `hc_multiplier`, inside its 0.85 to 1.15 band) by `1 + lift`.
+  * Retention: `motivation.offseason_decisions` adds the lift to the team's hold on each player when she weighs leaving for a reason other than money (`leave_decisions` `lifer_keep`). Leaving for money is unaffected; only the general manager answers that.
+* Only a card whose role is head coach qualifies. It belongs to the program: a head coach who moves starts over at her new one.
+
+## The lift by tenure
+
+Ceiling for the season, then the drawn lift for game day, development and retention for one sample coach:
+
+| Seasons at the program | Ceiling | Game day, development, retention |
+|---|---|---|
+| 10 | 0.90% | 0.90%, 0.90%, 0.90% |
+| 11 | 1.08% | 0.90%, 1.01%, 0.95% |
+| 12 | 1.30% | 1.21%, 1.06%, 1.14% |
+| 13 | 1.56% | 1.43%, 1.39%, 1.33% |
+| 14 | 1.87% | 1.66%, 1.74%, 1.61% |
+| 15 | 2.24% | 2.12%, 1.82%, 2.18% |
+| 16 | 2.69% | 2.56%, 2.39%, 2.51% |
+| 17 | 3.22% | 2.71%, 2.86%, 3.08% |
+| 18 | 3.87% | 3.43%, 3.30%, 3.83% |
+| 19 | 4.64% | 3.83%, 4.63%, 3.86% |
+| 20 | 5.50% | 4.64%, 4.45%, 4.58% |
+
+## Checked
+
+`tests/test_lifer.py`, 4 new tests: no lift before ten seasons; the lift starts at the floor and compounds to the cap, and every draw sits between them; the lift repeats exactly and ends when she moves; assistants never get it. They pass with `tests/test_motivation.py` and `tests/test_sc_lines_and_careers.py`, 25 tests in all. The modules import. Not measured: how many lifers a league has after a long save, and the lift's effect on results in games, development or portal entries. In a new save nobody qualifies until a head coach reaches ten seasons with her program.

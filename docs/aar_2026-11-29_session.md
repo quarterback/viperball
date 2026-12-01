@@ -120,3 +120,4 @@
    not touched. Record:
    [aar_2026-11-30_sc_coach_lines_and_careers.md](aar_2026-11-30_sc_coach_lines_and_careers.md).
 11. **S&C coaches paid, fired and hired.** Strength and conditioning coaches now use the coaches' salary and contract model, the human can fire and hire hers, and AI programs fire for poor line results. Stopped by the owner before its league measurement; 17 targeted tests pass. Record: the last section of [aar_2026-11-30_sc_coach_lines_and_careers.md](aar_2026-11-30_sc_coach_lines_and_careers.md).
+12. **Lifer head coaches.** A head coach with ten or more seasons in a row at one program lifts game day, development and player retention by 0.9 percent, compounding by a fifth each season to 5.5 percent, with a small yearly jitter. Success does not matter. Record: [aar_2026-12-01_lifer_head_coaches.md](aar_2026-12-01_lifer_head_coaches.md).

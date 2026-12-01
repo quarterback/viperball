@@ -1011,6 +1011,7 @@ class Dynasty:
                         mentor_mult = sub_fx.get("development_bonus_multiplier", 1.0)
                         team_dev_boost *= mentor_mult
                 from engine import dev_stock
+                from engine.lifer import factor as _lifer_f
                 if dev_stock.ENABLED:
                     # Staff teaching from a finite stock (engine/dev_stock.py),
                     # then the strength and conditioning coach's own pass.
@@ -1019,7 +1020,7 @@ class Dynasty:
                     sc = sc_for(self, team_name)
                     report = dev_stock.develop_team(cards, unit_staff, season=year,
                         ledger=self.dev_ledger(), rng=dev_rng, dq_boost=dq_boost,
-                        team=team_name, hc_multiplier=mentor_mult,
+                        team=team_name, hc_multiplier=mentor_mult * _lifer_f(unit_staff, "development", year, team_name),
                         sc=sc, sc_tenure=sc_tenure_factor(sc, year + 1))
                     # Her line work and her program's injuries go on her record.
                     from engine.front_office import record_sc_lines

@@ -1560,3 +1560,21 @@ Because S&C coaches now do cross into coaching, the rule is now enforced: `front
 * The human player has no control over her own S&C coach yet (no hire or fire button), and her S&C coach is never hired away. That is unchanged.
 * S&C coaches have no pay. If the staff budget should include her, that is a separate piece of work.
 * The carousel has no page of its own on the stats site; coaching moves by S&C coaches are listed with the front office moves on the NIL page.
+
+## Lifer head coaches
+
+Added 1 December. See [aar_2026-12-01_lifer_head_coaches.md](aar_2026-12-01_lifer_head_coaches.md) for the full mechanic. In short: ten or more seasons in a row as head coach at one program gives a lift of 0.9 percent, growing by a fifth each season to a 5.5 percent cap at twenty seasons (`engine/lifer.py`: `LIFER_YEARS` 10, `LIFER_FLOOR` 0.009, `LIFER_GROWTH` 1.20, `LIFER_CAP` 0.055, `LIFER_JITTER` 0.80). It multiplies game day instincts, leadership and composure, the development bond, and adds to player retention for reasons other than money. Seeded on coach, program, season and area. Success does not matter. Taken from the bond annuity in the owner's tennis game, without its age rule or its link to success.
+
+| Seasons | Ceiling | Game day, development, retention |
+|---|---|---|
+| 10 | 0.90% | 0.90%, 0.90%, 0.90% |
+| 11 | 1.08% | 0.90%, 1.01%, 0.95% |
+| 12 | 1.30% | 1.21%, 1.06%, 1.14% |
+| 13 | 1.56% | 1.43%, 1.39%, 1.33% |
+| 14 | 1.87% | 1.66%, 1.74%, 1.61% |
+| 15 | 2.24% | 2.12%, 1.82%, 2.18% |
+| 16 | 2.69% | 2.56%, 2.39%, 2.51% |
+| 17 | 3.22% | 2.71%, 2.86%, 3.08% |
+| 18 | 3.87% | 3.43%, 3.30%, 3.83% |
+| 19 | 4.64% | 3.83%, 4.63%, 3.86% |
+| 20 | 5.50% | 4.64%, 4.45%, 4.58% |

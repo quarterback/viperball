@@ -576,7 +576,8 @@ def leave_decisions(cards: Dict[str, list], world: World, year: int, seed: str, 
                     quality: Dict[int, float], team_records: Dict[str, tuple],
                     new_coach: Iterable[str] = (), retention: Optional[Dict[str, float]] = None,
                     player_retention: Optional[Dict[int, float]] = None,
-                    skip: Iterable[int] = ()) -> Dict[int, dict]:
+                    skip: Iterable[int] = (),
+                    lifer_keep: Optional[Dict[str, float]] = None) -> Dict[int, dict]:
     """Who enters the portal for a reason other than money, and why.
 
     One decision per player: her reasons each carry a chance, the chances
@@ -588,6 +589,7 @@ def leave_decisions(cards: Dict[str, list], world: World, year: int, seed: str, 
     retention = retention or {}
     player_retention = player_retention or {}
     skip = set(skip)
+    lifer_keep = lifer_keep or {}
     out: Dict[int, dict] = {}
     for team in sorted(cards):
         roster = [c for c in cards[team] if getattr(c, "year", "") != "Graduate"]
@@ -607,7 +609,8 @@ def leave_decisions(cards: Dict[str, list], world: World, year: int, seed: str, 
             if not ps:
                 continue
             damp = max(0.25, 1.0 - LOYALTY_DAMP * float(getattr(c, "loyalty", 0.5) or 0))
-            keep = min(0.95, retention.get(team, 0.0) + player_retention.get(id(c), 0.0))
+            keep = min(0.95, retention.get(team, 0.0) + player_retention.get(id(c), 0.0)
+                       + lifer_keep.get(team, 0.0))
             damp *= max(0.3, 1.0 - keep)
             stay = 1.0
             for p in ps.values():
@@ -685,6 +688,21 @@ def _live(dynasty, cards: Dict[str, list]) -> Dict[str, list]:
             for t, cs in cards.items() if t not in retired}
 
 
+def _lifer_keep(dynasty, cards: Dict[str, list], year: int) -> Dict[str, float]:
+    """A lifer head coach (engine/lifer.py) keeps a little more of her roster:
+    her lift is added to the team's hold on every player when the player
+    weighs leaving for a reason other than money."""
+    from .lifer import lift
+    staffs = getattr(dynasty, "_coaching_staffs", {}) or {}
+    out = {}
+    for team in cards:
+        hc = (staffs.get(team) or {}).get("head_coach")
+        v = lift(hc, "retention", year, team)
+        if v:
+            out[team] = v
+    return out
+
+
 def offseason_decisions(dynasty, cards: Dict[str, list], year: int, season=None, *,
                         team_records: Optional[Dict[str, tuple]] = None,
                         retention: Optional[Dict[str, float]] = None,
@@ -699,7 +717,8 @@ def offseason_decisions(dynasty, cards: Dict[str, list], year: int, season=None,
     decisions = leave_decisions(
         live, world, year, nil_economy._seed(dynasty),
         quality=nil_economy.quality_map(live), team_records=team_records or {},
-        new_coach=changed_coach(dynasty, live, year), retention=retention, skip=stay)
+        new_coach=changed_coach(dynasty, live, year), retention=retention, skip=stay,
+        lifer_keep=_lifer_keep(dynasty, live, year))
     return world, decisions
 
 

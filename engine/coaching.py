@@ -2321,6 +2321,7 @@ def compute_gameday_modifiers(
     coaching_staff: Dict[str, CoachCard],
     rng: Optional[random.Random] = None,
     offense_style: str = "balanced",
+    year: Optional[int] = None,
 ) -> Dict[str, float]:
     """
     Compute aggregate gameday modifiers from the full coaching staff.
@@ -2394,6 +2395,13 @@ def compute_gameday_modifiers(
     elif sub_arch == "economist":
         clock_mgmt = min(1.0, clock_mgmt + 0.05)
 
+    # A lifer head coach (engine/lifer.py) lifts what her staff does on game day.
+    if hc is not None:
+        from engine.lifer import factor as _lifer, season_of
+        _lf = _lifer(coaching_staff, "game_day", year if year is not None else season_of(hc))
+        instincts_raw *= _lf
+        leadership_raw *= _lf
+        composure_raw *= _lf
     return {
         "instincts_factor": norm(instincts_raw),
         "leadership_factor": norm(leadership_raw),
