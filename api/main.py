@@ -230,6 +230,23 @@ async def _stats_error_page(request, exc):
         "section": "",
     }, status_code=exc.status_code)
 
+@_stats_app.exception_handler(Exception)
+async def _stats_crash_page(request, exc):
+    """Any error a stats page did not expect: log it in full and show the
+    site's error page with a way back, never the bare server error text."""
+    import logging
+    logging.getLogger("viperball").exception("Stats page failed: %s %s", request.method, request.url.path)
+    wants_html = "text/html" in (request.headers.get("accept") or "") and not request.url.path.endswith(".json")
+    if not wants_html:
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"detail": "Internal error"}, status_code=500)
+    from stats_site.router import templates as _tpl
+    return _tpl.TemplateResponse(request, "error.html", {
+        "request": request, "status": 500,
+        "detail": "Something broke on our side. Use the menu or go back to return to your game",
+        "section": "",
+    }, status_code=500)
+
 # Serve generated pixel-art face images at /stats/static/faces/<player_id>.png
 from starlette.staticfiles import StaticFiles as _StaticFiles
 _STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "stats_site", "static")

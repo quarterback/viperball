@@ -1471,8 +1471,20 @@ async def dynasty_new_submit(request: Request):
     code, data = await _api_call("POST", f"/sessions/{sid}/dynasty", body)
     if code >= 400:
         return RedirectResponse(f"/stats/dynasty/new?err={quote(str(data.get('detail', code)))}", status_code=303)
+    # The dynasty exists once the API call returns. Writing the save can be
+    # slow or fail on a small server; never let it stop the player from
+    # reaching the new dynasty. It saves in the background and again when
+    # the season starts.
+    import asyncio
     from starlette.concurrency import run_in_threadpool
-    await run_in_threadpool(_save_session, sid)
+
+    async def _save_later():
+        try:
+            await run_in_threadpool(_save_session, sid)
+        except Exception:
+            import logging
+            logging.getLogger("viperball").exception("Saving new dynasty %s failed", sid)
+    asyncio.get_event_loop().create_task(_save_later())
     return RedirectResponse(f"/stats/dynasty/{sid}/", status_code=303)
 
 
