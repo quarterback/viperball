@@ -3155,6 +3155,9 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
     session["injury_tracker"].team_injury_mult =nil_economy.injury_mults(dynasty, season.teams, dynasty.current_year)
     session["injury_tracker"].team_recovery_mult = {
         t: sc_recovery_mult(nil_economy.sc_for(dynasty, t)) for t in season.teams}
+    # The S&C coach is the line coach on game day too.
+    season.sc_coaches = {t: nil_economy.sc_for(dynasty, t) for t in season.teams
+                         if nil_economy.sc_for(dynasty, t)}
 
     existing_dq = session.get("dq_manager")
     if existing_dq:
@@ -3625,6 +3628,8 @@ def dynasty_hire_sc(session_id: str, req: ScHireRequest):
         from engine.front_office import sc_recovery_mult
         tracker.team_injury_mult = nil_economy.injury_mults(dynasty, season.teams, dynasty.current_year)
         tracker.team_recovery_mult = {t: sc_recovery_mult(nil_economy.sc_for(dynasty, t)) for t in season.teams}
+        season.sc_coaches = {t: nil_economy.sc_for(dynasty, t) for t in season.teams
+                             if nil_economy.sc_for(dynasty, t)}
     db_save_dynasty(dynasty, save_key=session_id)
     return result
 

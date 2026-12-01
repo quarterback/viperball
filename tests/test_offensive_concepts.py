@@ -2,7 +2,7 @@ import random
 
 import pytest
 
-from engine.game_engine import V2_ENGINE_CONFIG, PlayFamily, ViperballEngine, load_team_from_json
+from engine.game_engine import V2_ENGINE_CONFIG, PlayFamily, PlayType, ViperballEngine, load_team_from_json
 from engine.offensive_concepts import (
     BOUNDARY_SWITCH, CARRY_RELEASE, CORNER_CHASE, KICK_AND_FOLLOW, PROTECT_BONUS,
     sequence_call,
@@ -98,14 +98,18 @@ def test_corner_chase_dispatches_through_the_sixth_down_decision(monkeypatch):
     assert play.special_teams_event["placement"] == "corner"
     assert play.special_teams_event["coverage_runner"]
 
-    # Trailing in the fourth quarter a punt gives the game away (punting.py).
+    # Trailing late in the fourth quarter a punt gives the game away: the
+    # head coach weighs every option by the chance to win
+    # (engine/game_management.py), so with under a minute left she never
+    # punts.
     game.state.possession = "home"
     game.state.quarter = 4
+    game.state.time_remaining = 45
     game.state.away_score = game.state.home_score + 1
     game.state.down = 6
     game.state.yards_to_go = 12
     game.state.field_position = 52
-    assert game.select_kick_decision() is None
+    assert all(game.select_kick_decision() != PlayType.PUNT for _ in range(20))
 
 
 def test_delta_exit_preserves_the_selected_plan_on_a_sixth_down_punt(monkeypatch):
@@ -157,6 +161,9 @@ def test_paired_drive_changes_calls_against_observed_fronts(monkeypatch):
         monkeypatch.setitem(V2_ENGINE_CONFIG, "side_learning_enabled", False)
         # Midgame caller changes and suggestions also change later calls.
         monkeypatch.setitem(V2_ENGINE_CONFIG, "midgame_calls_enabled", False)
+        # Game management changes pace, timeouts and late downs, which moves
+        # the seeded game away from the rare spots this test needs.
+        monkeypatch.setitem(V2_ENGINE_CONFIG, "game_management_enabled", False)
         return paired_engine(defense, tempo=tempo).simulate_game()["play_by_play"]
 
     def calls(plays, status):

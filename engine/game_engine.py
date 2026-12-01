@@ -198,6 +198,9 @@ V2_ENGINE_CONFIG = {
     "shift_rotation_enabled": True,
     # Kick passes and snap kicks come from players on the field (see _live_kicker_candidates).
     "live_kickers_on_field": True,
+    # Game day management: live objectives, clock, timeouts, late downs and
+    # staff recommendations (engine/game_management.py, GM_CONFIG).
+    "game_management_enabled": True,
     "rotation_profiles": {
         "Zeroback":        {"side": "offense", "slots": 1, "out": 46, "back": 72, "rest": 0.02,  "max_swaps": 1, "load": 0.8},
         "Viper":           {"side": "offense", "slots": 1, "out": 58, "back": 80, "rest": 0.05,  "max_swaps": 1, "load": 1.0},
@@ -4373,7 +4376,10 @@ class ViperballEngine:
                  away_turnover_machine: bool = False,
                  referee_crew: Optional["RefereeCrew"] = None,
                  officiating_level: str = "college",
-                 bonus_possessions: Optional[bool] = None):
+                 bonus_possessions: Optional[bool] = None,
+                 # Strength and conditioning coach cards (front office dicts).
+                 home_sc: Optional[Dict] = None,
+                 away_sc: Optional[Dict] = None):
         # Seed before ALL pregame player/archetype/variance rolls, not only
         # after they have already consumed global RNG. Matched coach-only
         # benchmarks rely on the no-coach-tactics control being identical.
@@ -4810,6 +4816,13 @@ class ViperballEngine:
         self.home_lead_mgmt = self.home_coaching_mods.get("lead_management", _default_lead_profile())
         self.away_lead_mgmt = self.away_coaching_mods.get("lead_management", _default_lead_profile())
 
+        # Game day management (engine/game_management.py): the head coach's
+        # live objective, clock, timeouts, late downs and staff advice.
+        self._gm = None
+        if V2_ENGINE_CONFIG.get("game_management_enabled", True):
+            from .game_management import GameManager
+            self._gm = GameManager(self, seed=seed, home_sc=home_sc, away_sc=away_sc)
+
         self.home_game_rhythm = random.gauss(1.0, 0.15)
         self.away_game_rhythm = random.gauss(1.0, 0.15)
         self.home_game_rhythm = max(0.65, min(1.35, self.home_game_rhythm))
@@ -4928,6 +4941,19 @@ class ViperballEngine:
 
     def _program_choice_bias(self, side, unit, weights=None):
         from .program_policy import objective_bias
+        gm = getattr(self, "_gm", None)
+        if gm is not None and (gm.current_objective(side) != "normal"
+                               or (unit == "offense" and gm.unit_bias(side, unit))):
+            # The head coach's live objective replaces the pregame plan's
+            # late overrides; the pregame plan still shapes a normal game.
+            bias = gm.unit_bias(side, unit)
+            if gm.current_objective(side) == "normal":
+                plan_bias = objective_bias(self._program_objective(side), unit)
+                for k, v in plan_bias.items():
+                    bias[k] = bias.get(k, 0.0) + v
+            if weights is None:
+                return bias
+            return {k: v*(1+bias.get(k,0)) if v>0 else v for k,v in weights.items()}
         plan = self._program_objective(side)
         bias = objective_bias(plan,unit)
         if bias and weights is not None:
@@ -6245,6 +6271,13 @@ class ViperballEngine:
         front = getattr(self, "_front_adjust", {}).get(def_side, 0.0)
         passing = getattr(self, "_pass_adjust", {}).get(def_side, 0.0)
         reason = None
+        gm = getattr(self, "_gm", None)
+        if gm is not None and gm.clock_burn_read(def_side):
+            # The defense sees the clock being run out and loads the box.
+            burn_front = gm.effective_front(def_side)
+            if burn_front > front:
+                front = burn_front
+                reason = "box loaded against the clock burn"
         weights = dict(weights)
         stacked_w = V2_ENGINE_CONFIG.get("dc_front_stacked_weight", 2.5)
         if front >= V2_ENGINE_CONFIG.get("dc_front_threshold", .08):
@@ -6253,7 +6286,7 @@ class ViperballEngine:
                 if key in weights:
                     weights[key] *= mult
             runs = self._opp_run_log[def_side][-6:]
-            reason = f"box loaded after {len(runs)} runs for {sum(runs)} yards"
+            reason = reason or f"box loaded after {len(runs)} runs for {sum(runs)} yards"
         if passing <= -.08 and "spread" in weights:
             weights["spread"] *= 1 + 1.2*abs(passing)
             reason = reason or "coverage shell after completions"
@@ -6270,6 +6303,11 @@ class ViperballEngine:
                                             adjustment_rate, front_target, receiver_focus)
         tactics = getattr(self, f"{def_side}_dc_tactics", None) or {}
         rate = adjustment_rate(tactics)
+        gm = getattr(self, "_gm", None)
+        if gm is not None:
+            # Coordinator experience and the head coach's openness to change
+            # set how quickly the defense catches up to the evidence.
+            rate = min(0.6, rate * gm.adaptation_scale(def_side))
         yards = play.yards_gained or 0
         cfg = V2_ENGINE_CONFIG
         if play.play_type == "kick_pass":
@@ -6278,6 +6316,11 @@ class ViperballEngine:
             log.append((bool(rush.get("completed")), yards, rush.get("outcome") == "sack"))
             del log[:-16]
             target = pressure_target(opponent_passing(log), tactics)
+            receiver = getattr(self, "_snap_receiver", None)
+            if gm is not None:
+                target += gm.pressure_correction(def_side, log)
+                if receiver is not None and rush.get("completed", yards > 0):
+                    gm.note_catch(def_side, receiver.name, yards)
             self._pass_adjust[def_side] += rate * (target - self._pass_adjust[def_side])
             # Dominant receiver: the same monitor, the same lag.
             involved = getattr(play, "players_involved", None) or []
@@ -7255,6 +7298,11 @@ class ViperballEngine:
             if not V2_ENGINE_CONFIG.get("defensive_coach_tactics_enabled", True):
                 staff.pop("dc", None)
             cache[sk] = seagull_policy(staff)
+            gm = getattr(self, "_gm", None)
+            if gm is not None:
+                # The S&C coach's view of the line sets how hard the
+                # Seagulls work there.
+                cache[sk] = dict(cache[sk], line_scale=gm.seagull_line_scale(sk, cache[sk]["line_scale"]))
         return cache[sk]
 
     def _seagull_player(self, team, name):
@@ -7679,8 +7727,18 @@ class ViperballEngine:
         return sum(scale_rating(p.overall) * self.player_fatigue_modifier(p)
                    for p in line) / max(1, len(line))
 
-    def _rotation_preference(self, team, unit):
-        """Bounded rest preference from HC and relevant coordinator, neutral without staff."""
+    def _rotation_preference(self, team, unit, group=None):
+        """Bounded rest preference from HC and relevant coordinator, neutral without staff.
+
+        Routine line and two way rotations are the S&C coach's call
+        (engine/game_management.py)."""
+        base = self._staff_rotation_preference(team, unit)
+        gm = getattr(self, "_gm", None)
+        if gm is not None and group is not None:
+            return gm.line_preference(self._side_key(team), group, base)
+        return base
+
+    def _staff_rotation_preference(self, team, unit):
         staff = getattr(self, "_home_coaching_staff" if team is self.home_team else "_away_coaching_staff", None) or {}
         hc = staff.get("head_coach")
         coordinator = staff.get("oc" if unit == "offense" else "dc")
@@ -7783,8 +7841,13 @@ class ViperballEngine:
         for side_key, team in (("home", self.home_team), ("away", self.away_team)):
             resting = self._shift_rest[side_key]
             hard_out = self._hard_out(team) | self._benched_names(team)
+            side_ride = ride
+            if getattr(self, "_gm", None) is not None:
+                # The S&C coach recommends riding the best players on a
+                # decisive possession; the head coach approves.
+                side_ride = self._gm.ride(side_key, V2_ENGINE_CONFIG.get("rotation_close_game_ride", 10))
             if V2_ENGINE_CONFIG.get("midfield_lines_enabled", False):
-                self._rotate_midfield(team, hard_out, ride)
+                self._rotate_midfield(team, hard_out, side_ride)
 
             # 1. Rested players whose energy is back go back on.
             for p in team.players:
@@ -7811,7 +7874,9 @@ class ViperballEngine:
                     if swaps.get(group, 0) >= prof.get("max_swaps", 1):
                         continue
                     wr = scale_rating(p.work_rate_rating)
-                    out_mark = prof["out"] - ride - (wr - 75.0) * wr_w + 6 * preference
+                    group_pref = (self._rotation_preference(team, side, group)
+                                  if getattr(self, "_gm", None) is not None else preference)
+                    out_mark = prof["out"] - side_ride - (wr - 75.0) * wr_w + 6 * group_pref
                     if p.game_energy >= out_mark:
                         continue
                     if p.position == "Zeroback" and self._is_last_kicker(team, p, unavail | {p.name}):
@@ -8873,6 +8938,8 @@ class ViperballEngine:
             self._last_family = {"home": None, "away": None}
             self._drive_probe = None
             self._possession_snap_count = 0
+            if getattr(self, "_gm", None) is not None:
+                self._gm.resets[self.state.possession] = None
             self._analytics_possession_id = getattr(self,"_analytics_possession_id",-1)+1
         self._next_drive_origin = None
         style = self._current_style()
@@ -8985,6 +9052,8 @@ class ViperballEngine:
                 self._decay_solved_families(drive_team, _pf_dc_type)
 
             self._last_play_yards = play.yards_gained
+            if getattr(self, "_gm", None) is not None:
+                self._gm.tick_reset(drive_team)
             if play.yards_gained > 0 and play.play_type not in ["punt"]:
                 drive_yards += play.yards_gained
                 self._drive_yards = drive_yards
@@ -9077,10 +9146,19 @@ class ViperballEngine:
                     else:
                         tempo_mult = tempo_mult / max(0.70, min(1.30, t_mult))
 
+            # ── Game management pace: the live objective sets the snap
+            # timing (hurry-up, clock consumption) in any quarter. Without it,
+            # the old 3-minute warning rule below applies.
+            _gm = getattr(self, "_gm", None)
+            if (_gm is not None and V2_ENGINE_CONFIG.get("top_model_enabled", False)
+                    and self.state.possession == drive_team):
+                base_time = _gm.pace_seconds(
+                    drive_team, base_time, style.get("clock_burn_multiplier", 1.0),
+                    V2_ENGINE_CONFIG.get("play_clock_limit", 40))
             # ── 3-minute warning clock management ──
             is_three_min = (self.state.quarter in (2, 4) and
                             self.state.time_remaining < 180)
-            if is_three_min:
+            if is_three_min and not (_gm is not None and V2_ENGINE_CONFIG.get("top_model_enabled", False)):
                 score_diff = self._get_score_diff()
                 if score_diff < 0:
                     # Trailing: hurry-up, cut clock to minimum
@@ -10086,6 +10164,10 @@ class ViperballEngine:
             # line is within 3 yards (farther for a touchdown first
             # offense). A failed 6th down try scores nothing.
             goal_line_go = 3 + max(0.0, td_lean) * 8 + max(0.0, go_lean) * 4
+            _gm_rz = getattr(self, "_gm", None)
+            if (_gm_rz is not None and down == 6
+                    and _gm_rz.kick_futile(self.state.possession, 5)):
+                return None  # only the touchdown keeps the game alive
             if down == 6 and (100 - fp) > goal_line_go:
                 if dk_success >= bar(0.40):
                     return PlayType.DROP_KICK
@@ -10144,7 +10226,14 @@ class ViperballEngine:
         garbage_trailing = self._is_garbage_time_trailing()
         dk_futile = False
         pk_futile = False
-        if (quarter == 4 and time_left <= 180 and score_diff < 0
+        gm = getattr(self, "_gm", None)
+        if gm is not None and not garbage_trailing:
+            # Futile only when no possession is left after this one in
+            # which the rest of the deficit could still come.
+            side = self.state.possession
+            dk_futile = gm.kick_futile(side, 5)
+            pk_futile = gm.kick_futile(side, 3)
+        elif (quarter == 4 and time_left <= 180 and score_diff < 0
                 and not garbage_trailing):
             deficit = abs(score_diff)
             if deficit > 5:
@@ -10176,6 +10265,18 @@ class ViperballEngine:
         # with under 45 seconds) where there literally isn't time to
         # run more plays.  Even then, only kick on a bonus possession
         # where the drive is "free" anyway.
+        # The clock will run out before 6th down comes: kick now if the
+        # points matter.
+        if (down in (4, 5) and gm is not None and quarter in (2, 4)
+                and (quarter == 2 or score_diff >= -5)
+                and gm.clock_forces_kick(self.state.possession)):
+            if not dk_futile and fg_distance <= dk_comfort * 1.15 and dk_success >= bar(0.35):
+                gm.note("clock_kick", self.state.possession, down=down, kick="drop_kick")
+                return PlayType.DROP_KICK
+            if not pk_futile and pk_success >= 0.35:
+                gm.note("clock_kick", self.state.possession, down=down, kick="place_kick")
+                return PlayType.PLACE_KICK
+
         if down == 4:
             desperation_clock = (
                 (quarter in (2, 4) and time_left <= 45)
@@ -10308,7 +10409,12 @@ class ViperballEngine:
             pk_ok = not pk_futile and pk_success >= 0.20
             # Trailing in the fourth quarter, or by more than a touchdown in
             # the third, a punt gives the game away: kick or go.
-            if score_diff < 0 and (quarter == 4 or (quarter == 3 and score_diff < -9)):
+            if gm is not None:
+                # Go, snap kick, field goal and punt are all weighed in the
+                # value model below; late in the game the head coach also
+                # weighs each option's effect on the chance to win.
+                pass
+            elif score_diff < 0 and (quarter == 4 or (quarter == 3 and score_diff < -9)):
                 kicks = {k: self._scoring_kick_value(k, dk_success, pk_success, score_diff)
                          for k, ok in ((PlayType.DROP_KICK, dk_ok), (PlayType.PLACE_KICK, pk_ok)) if ok}
                 if kicks:
@@ -10316,16 +10422,32 @@ class ViperballEngine:
                 return None
             # A practiced corner punt can compete with a low value scoring
             # attempt, unless the head coach never punts.
+            chasing_late = (gm is not None and score_diff < 0
+                            and gm.late_weight(self.state.possession) > 0.3)
             if (best_kick_ev <= 1.8 and self._offensive_plan_event is None
-                    and self._punt_philosophy() > -0.95):
+                    and self._punt_philosophy() > -0.95 and not chasing_late):
                 self._begin_offensive_plan(action="punt")
                 if (self._active_offensive_plan or {}).get("package_id") == CORNER_CHASE:
                     return PlayType.PUNT
+            if gm is not None:
+                return self._sixth_down_value_choice(
+                    fp, ytg, best_kick, pk_success, dk_success, kicker_skill, score_diff,
+                    go_lean, alternatives=self._sixth_down_kicks(
+                        dk_success, pk_success, dk_futile, pk_futile, bar))
             return self._sixth_down_value_choice(fp, ytg, best_kick, pk_success, dk_success,
                                                  kicker_skill, score_diff, go_lean,
                                                  dk_ok=dk_ok, pk_ok=pk_ok)
 
         return None
+
+    def _sixth_down_kicks(self, dk_success, pk_success, dk_futile, pk_futile, bar):
+        """Every kick worth weighing on 6th down, judged on its own."""
+        kicks = {}
+        if not dk_futile and dk_success >= bar(0.40):
+            kicks[PlayType.DROP_KICK] = dk_success
+        if not pk_futile and pk_success >= 0.20:
+            kicks[PlayType.PLACE_KICK] = pk_success
+        return kicks
 
     def _scoring_kick_value(self, kick, dk_success, pk_success, score_diff):
         """Expected points of one scoring kick on 6th down: the points
@@ -10337,7 +10459,8 @@ class ViperballEngine:
         return p * (pts - PUNT.drive_value(restart)) - (1 - p) * PUNT.drive_value(20)
 
     def _sixth_down_value_choice(self, fp, ytg, best_kick, pk_success, dk_success,
-                                 kicker_skill, score_diff, go_lean, dk_ok=None, pk_ok=None):
+                                 kicker_skill, score_diff, go_lean, dk_ok=None, pk_ok=None,
+                                 alternatives=None):
         """Weigh a 6th down punt against going for it and each scoring kick.
 
         Values are points for this offense from this exchange, using what a
@@ -10355,18 +10478,32 @@ class ViperballEngine:
         go_value = (p_go * PUNT.drive_value(min(95, fp + ytg + 3))
                     - (1 - p_go) * PUNT.drive_value(100 - fp))
         values = {None: go_value}
-        if dk_ok is None and pk_ok is None:
+        if alternatives is not None:
+            kicks = list(alternatives)
+        elif dk_ok is None and pk_ok is None:
             kicks = [best_kick] if best_kick is not None else []
         else:
             kicks = [k for k, ok in ((PlayType.DROP_KICK, dk_ok), (PlayType.PLACE_KICK, pk_ok)) if ok]
         for kick in kicks:
             values[kick] = self._scoring_kick_value(kick, dk_success, pk_success, score_diff)
+        spot = None
         if phil > -0.95:
             punter, prof = self._punter(team)
             kind = PUNT.choose_type(fp, prof, self._tailwind(), self._def_sig("kick_rush"))
             spot, pin = PUNT.expected_opponent_spot(fp, prof, kind)
             values[PlayType.PUNT] = (-PUNT.drive_value(spot) + pin
                                      + PUNT.punt_bias(phil))
+        gm = getattr(self, "_gm", None)
+        if gm is not None and alternatives is not None:
+            choice = gm.sixth_down(values, {
+                "fp": fp, "ytg": ytg, "p_go": p_go, "kicks": dict(alternatives),
+                "baseline": V2_ENGINE_CONFIG.get("starting_yard_line", 20), "punt_spot": spot})
+            if getattr(self, "_offensive_plan_event", None) is not None:
+                self._offensive_plan_event.setdefault("sixth_down", {
+                    "values": {("go" if k is None else k.value): round(v, 2) for k, v in values.items()},
+                    "philosophy": round(phil, 2),
+                })
+            return choice
         # A coach reads the spot by feel: a little noise on every value.
         scored = {k: v + random.gauss(0, 0.25) for k, v in values.items()}
         choice = max(scored, key=scored.get)
@@ -11009,6 +11146,12 @@ class ViperballEngine:
         # Good coaches challenge LESS but succeed MORE.
         coach_trigger = 1.2 - clock_mgmt * 0.6  # 0.6-1.2
 
+        gm = getattr(self, "_gm", None)
+        if gm is not None:
+            # The head coach weighs how much this ruling matters against
+            # keeping the challenge for later.
+            situation = gm.challenge_leverage(challenger)
+
         challenge_prob = base_prob * ref_factor * situation * coach_trigger
         challenge_prob = max(0.01, min(0.25, challenge_prob))
 
@@ -11602,6 +11745,11 @@ class ViperballEngine:
         50 seconds or less remaining in the game.  Never before that.
         This prevents absurd 4-minute kneel-fests.
         """
+        gm = getattr(self, "_gm", None)
+        if gm is not None:
+            # Kneel when the remaining downs, the other team's timeouts and
+            # the clock add up to running out the game (or the half).
+            return gm.should_kneel()
         if self.state.quarter != 4:
             return False
         if self.state.time_remaining > 50:
@@ -11623,8 +11771,22 @@ class ViperballEngine:
         yards_lost = random.randint(1, 2)
         self.state.field_position = max(1, self.state.field_position - yards_lost)
 
-        time_burn = random.randint(35, 40)
+        gm = getattr(self, "_gm", None)
+        if gm is not None:
+            # A stopped clock starts at the snap: only the kneel itself runs.
+            time_burn = gm.kneel_seconds()
+            self._game_clock_stopped = False
+        else:
+            time_burn = random.randint(35, 40)
+        prev_time = self.state.time_remaining
         self.state.time_remaining = max(0, self.state.time_remaining - time_burn)
+        if (gm is not None and self.state.quarter in (2, 4)
+                and not self.state.three_min_warning_triggered
+                and prev_time > 180 >= self.state.time_remaining):
+            # The 3-minute warning stops the clock on a kneel too.
+            self.state.time_remaining = 180
+            self.state.three_min_warning_triggered = True
+            self._game_clock_stopped = True
 
         off_team = self.get_offensive_team()
         team_name = off_team.name
@@ -11691,6 +11853,7 @@ class ViperballEngine:
         self._snap_anchor = None
         self._snap_star = False
         self._snap_marks = None
+        self._snap_receiver = None
         self._snap_monster = None
         self._possession_snap_count += 1
 
@@ -11829,7 +11992,8 @@ class ViperballEngine:
         # Run out the clock: if time remaining < play clock and offense is
         # leading and defense has no timeouts, the game ends without a snap.
         # The play clock expires before the game clock — no kneel needed.
-        if self.state.quarter == 4 and self._get_score_diff() > 0:
+        if (self.state.quarter == 4 and self._get_score_diff() > 0
+                and not (getattr(self, "_gm", None) is not None and self._game_clock_stopped)):
             play_clock = V2_ENGINE_CONFIG.get("play_clock_limit", 40)
             if self.state.time_remaining <= play_clock:
                 def_side = "away" if self.state.possession == "home" else "home"
@@ -15580,7 +15744,18 @@ class ViperballEngine:
                 fatigue=round(stamina, 1),
             )
 
-        if new_position >= 100 or self._red_zone_td_check(new_position, yards_gained, team):
+        is_td = new_position >= 100 or self._red_zone_td_check(new_position, yards_gained, team)
+        goal_line_note = ""
+        _gm = getattr(self, "_gm", None)
+        if _gm is not None and yards_gained > 0:
+            # Goal line choices late in a game (engine/game_management.py).
+            if is_td and _gm.go_down_short(
+                    self.state.possession, 99 - self.state.field_position >= self.state.yards_to_go):
+                is_td = False
+                new_position = 99
+                yards_gained = 99 - self.state.field_position
+                goal_line_note = " (goes down at the 1 to run out the clock)"
+        if is_td:
             result = PlayResult.TOUCHDOWN
             yards_gained = 100 - self.state.field_position
             self.add_score(9)
@@ -15588,7 +15763,7 @@ class ViperballEngine:
             player.game_rushing_tds += 1
             player.game_yards += yards_gained
             player.game_rushing_yards += yards_gained
-            description = f"{ptag} {action} → {yards_gained} — TOUCHDOWN!{mech_tag}"
+            description = f"{ptag} {action} → {yards_gained} — TOUCHDOWN!{goal_line_note}{mech_tag}"
         elif yards_gained >= self.state.yards_to_go:
             result = PlayResult.FIRST_DOWN
             self.state.field_position = new_position
@@ -15597,7 +15772,7 @@ class ViperballEngine:
             self.state.kick_mode = False
             player.game_yards += yards_gained
             player.game_rushing_yards += yards_gained
-            description = f"{ptag} {action} → {yards_gained} — FIRST DOWN{mech_tag}"
+            description = f"{ptag} {action} → {yards_gained} — FIRST DOWN{goal_line_note}{mech_tag}"
         else:
             result = PlayResult.GAIN
             self.state.field_position = new_position
@@ -15605,7 +15780,7 @@ class ViperballEngine:
             self.state.yards_to_go -= yards_gained
             player.game_yards += yards_gained
             player.game_rushing_yards += yards_gained
-            description = f"{ptag} {action} → {yards_gained}{mech_tag}"
+            description = f"{ptag} {action} → {yards_gained}{goal_line_note}{mech_tag}"
             if self.state.down > 6:
                 result = PlayResult.TURNOVER_ON_DOWNS
                 self.change_possession()
@@ -16399,7 +16574,12 @@ class ViperballEngine:
             _recv_weights = apply_featured_position_bias(
                 eligible_receivers, _recv_weights,
                 tactics["featured_position"], tactics["authority"])
+        _gm = getattr(self, "_gm", None)
+        if _gm is not None:
+            # The OC feeds a receiver who keeps winning her matchup.
+            _recv_weights = _gm.receiver_lean(self.state.possession, eligible_receivers, _recv_weights)
         receiver = random.choices(eligible_receivers, weights=_recv_weights, k=1)[0]
+        self._snap_receiver = receiver
         self._touch_star(receiver)
         if tactics and receiver.position == tactics["featured_position"]:
             self._coach_tactics_usage[self.state.possession]["featured_targets"] += 1
@@ -19285,6 +19465,8 @@ class ViperballEngine:
                 self.state.away_timeouts -= 1
                 remaining = self.state.away_timeouts
 
+            if getattr(self, "_gm", None) is not None:
+                self._game_clock_stopped = True
             # Rest the defensive team during the stoppage
             def_team = (self.home_team if def_side == "home"
                         else self.away_team)
@@ -19356,7 +19538,9 @@ class ViperballEngine:
         # Good coaches save 1-2 for Q4, bad coaches burn them all early.
         # The 3-minute warning acts as a "free timeout" so teams can afford
         # to use more TOs during the game than in traditional football.
+        # Each team keeps its own reserve by its own clock management.
         _ideal_reserve = 1 if off_clock_mgmt > 0.5 else 0
+        _def_ideal_reserve = 1 if def_clock_mgmt > 0.5 else 0
 
         # ── Category 1: Injury timeout (official-called, no team charged) ──
         if random.random() < 0.003:
@@ -19376,13 +19560,26 @@ class ViperballEngine:
                 "remaining": None,
                 "play_number": self.state.play_number,
             })
+            if getattr(self, "_gm", None) is not None:
+                self._game_clock_stopped = True
             return True
+
+        # ── Game management: every staff request competes; the head coach
+        # weighs what each would gain against keeping the timeout. ──
+        gm = getattr(self, "_gm", None)
+        if gm is not None:
+            pick = gm.choose_timeout()
+            if pick:
+                caller = pick["side"]
+                caller_category = pick["category"]
+            return self._execute_timeout(caller, caller_category, off_side, def_side,
+                                         quarter, time_left) if caller else False
 
         # ── Category 2: Momentum stop (defense) ──
         # After the opponent scores 2+ consecutive TDs or has a big play,
         # the defensive coach calls timeout to settle the team down.
         # This happens in ANY quarter, not just late game.
-        if caller is None and def_timeouts > _ideal_reserve:
+        if caller is None and def_timeouts > _def_ideal_reserve:
             opp_streak = self._consecutive_opponent_scores.get(def_side, 0)
             # After 2+ consecutive opponent scoring drives
             if opp_streak >= 2:
@@ -19537,7 +19734,11 @@ class ViperballEngine:
                     caller = off_side
                     caller_category = "personnel_regrouping"
 
-        # ── Execute the timeout ──
+        return self._execute_timeout(caller, caller_category, off_side, def_side,
+                                     quarter, time_left) if caller else False
+
+    def _execute_timeout(self, caller, caller_category, off_side, def_side,
+                         quarter, time_left) -> bool:
         if caller:
             if caller == "home":
                 self.state.home_timeouts -= 1
@@ -19564,10 +19765,37 @@ class ViperballEngine:
                 "remaining": remaining,
                 "play_number": self.state.play_number,
             })
+            gm = getattr(self, "_gm", None)
+            if gm is not None:
+                # A timeout stops the clock until the next snap, and buys
+                # the staff an adjustment.
+                self._game_clock_stopped = True
+                gm.after_timeout(caller, caller_category)
 
             return True
 
         return False
+
+    def _catch_up_adjustment(self, def_side):
+        """At a stoppage the defensive coordinator takes one more step
+        toward what the offense has been beating her with."""
+        from .defensive_commitments import (opponent_passing, pressure_target,
+                                            adjustment_rate, front_target)
+        tactics = getattr(self, f"{def_side}_dc_tactics", None) or {}
+        rate = adjustment_rate(tactics)
+        gm = getattr(self, "_gm", None)
+        if gm is not None:
+            rate = min(0.6, rate * gm.adaptation_scale(def_side))
+        kick_log = self._opp_kick_log[def_side]
+        if kick_log:
+            target = pressure_target(opponent_passing(kick_log), tactics)
+            if gm is not None:
+                target += gm.pressure_correction(def_side, kick_log)
+            self._pass_adjust[def_side] += rate * (target - self._pass_adjust[def_side])
+        run_log = self._opp_run_log[def_side]
+        if run_log:
+            target = front_target(run_log, tactics)
+            self._front_adjust[def_side] += rate * (target - self._front_adjust[def_side])
 
     def _apply_rhythm_decay(self, player) -> float:
         """Ball hunger penalty: players who haven't touched the ball
@@ -20484,6 +20712,8 @@ class ViperballEngine:
             "adaptation_log": list(self._adaptation_log),
             # ── Timeout log: every timeout event for post-game audit ──
             "timeout_log": list(self.timeout_log),
+            # ── Game management: internal diagnostics for debugging only ──
+            "game_management": self._gm.diagnostics() if getattr(self, "_gm", None) else {},
             # ── Referee crew: name + challenge stats visible ──
             "referee": {
                 "name": self.referee_crew.name,
