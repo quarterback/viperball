@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Luck rankings · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block head %}
@@ -23,10 +24,9 @@
 <div class="sk">
 
 <div class="sk-tools">
-  {% if conferences %}{{ kit.conf_form('/stats/college/' ~ session_id ~ '/luck', conferences, conference, {'sort': sort}) }}{% endif %}
-  {{ kit.finder() }}
+  {% if conferences %}{{ pg.conf_form(conferences, conference, independents=independents) }}{% endif %}
+  {{ pg.search_form(q, 'Find a team', 'School name') }}
 </div>
-<p class="vb-meta sk-none" id="sk-none" hidden>No teams match.</p>
 
 <nav class="sk-pills" aria-label="Sort teams">
   <span class="vb-label">Sort by</span>
@@ -34,39 +34,40 @@
   {% endfor %}
 </nav>
 
-{% if standings|length > 0 %}
-{% set luckiest = standings|sort(attribute='dtw.luck_differential', reverse=true)|first %}
-{% set unluckiest = standings|sort(attribute='dtw.luck_differential')|first %}
+{% if all_standings|length > 0 %}
+{% set luckiest = all_standings|sort(attribute='dtw.luck_differential', reverse=true)|first %}
+{% set unluckiest = all_standings|sort(attribute='dtw.luck_differential')|first %}
 <dl class="sk-figs">
   <div><dt>Luckiest team</dt><dd class="sk-text"><a href="/stats/college/{{ session_id }}/team/{{ luckiest.team_name }}">{{ luckiest.team_name }}</a><small>{{ luckiest.wins }}-{{ luckiest.losses }} actual · {{ luckiest.dtw.expected_wins }} expected wins · <span class="stat-good">{{ "%+.1f"|format(luckiest.dtw.luck_differential) }} luck</span></small></dd></div>
   <div><dt>Unluckiest team</dt><dd class="sk-text"><a href="/stats/college/{{ session_id }}/team/{{ unluckiest.team_name }}">{{ unluckiest.team_name }}</a><small>{{ unluckiest.wins }}-{{ unluckiest.losses }} actual · {{ unluckiest.dtw.expected_wins }} expected wins · <span class="stat-bad">{{ "%+.1f"|format(unluckiest.dtw.luck_differential) }} luck</span></small></dd></div>
 </dl>
 {% endif %}
 
+{{ pg.pager(pager, 'Teams', 'Team pages, top') }}
 <div class="table-scroll">
-<table>
+<table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead>
     <tr>
       <th class="num">#</th>
-      <th>Team</th>
-      <th>Conf</th>
-      <th>W-L</th>
-      <th class="num stat-tip" data-tip="DTW expected wins based on game quality">xW</th>
+      {{ pg.th('Team', 'team_name', sort, dir, num=False, first='asc') }}
+      {{ pg.th('Conf', 'conference', sort, dir, num=False, first='asc') }}
+      {{ pg.th('W-L', 'wins', sort, dir, num=False) }}
+      {{ pg.th('xW', 'dtw_xwins', sort, dir, tip='DTW expected wins based on game quality') }}
       <th class="num stat-tip" data-tip="DTW expected record">DTW Rec</th>
-      <th class="num stat-tip" data-tip="Actual wins minus DTW expected wins">Luck</th>
-      <th class="num stat-tip" data-tip="Wins where opponent had higher DTW%">Lucky W</th>
-      <th class="num stat-tip" data-tip="Losses where team had higher DTW%">Unlucky L</th>
-      <th class="num stat-tip" data-tip="DTW expected win%">xWin%</th>
-      <th class="num stat-tip" data-tip="Average penalty kill scoring efficiency">PK Eff</th>
-      <th class="num stat-tip" data-tip="Gap between PP and PK scoring rates">Mess%</th>
-      <th class="num stat-tip" data-tip="Pythagorean expected win%">Pyth%</th>
-      <th class="num stat-tip" data-tip="Actual wins minus Pythagorean expected">Pyth Lk</th>
+      {{ pg.th('Luck', 'dtw_luck', sort, dir, tip='Actual wins minus DTW expected wins') }}
+      {{ pg.th('Lucky W', 'lucky_wins', sort, dir, tip='Wins where opponent had higher DTW%') }}
+      {{ pg.th('Unlucky L', 'unlucky_losses', sort, dir, tip='Losses where team had higher DTW%') }}
+      {{ pg.th('xWin%', 'xwin_pct', sort, dir, tip='DTW expected win%') }}
+      {{ pg.th('PK Eff', 'pk_eff', sort, dir, tip='Average penalty kill scoring efficiency') }}
+      {{ pg.th('Mess%', 'mess_rate', sort, dir, first='asc', tip='Gap between PP and PK scoring rates') }}
+      {{ pg.th('Pyth%', 'pythag_wp', sort, dir, tip='Pythagorean expected win%') }}
+      {{ pg.th('Pyth Lk', 'pythag_luck', sort, dir, tip='Actual wins minus Pythagorean expected') }}
     </tr>
   </thead>
   <tbody>
   {% for s in standings %}
   <tr data-sk-row="{{ s.team_name }}">
-    <td class="num rank">{{ loop.index }}</td>
+    <td class="num rank">{{ pager.offset + loop.index }}</td>
     <td class="sk-team"><a href="/stats/college/{{ session_id }}/team/{{ s.team_name }}">{{ s.team_name }}</a></td>
     <td>{{ s.conference }}</td>
     <td class="num record"><span class="w">{{ s.wins }}</span>-<span class="l">{{ s.losses }}</span></td>
@@ -85,6 +86,8 @@
   </tbody>
 </table>
 </div>
+{{ pg.pager(pager, 'Teams', 'Team pages, bottom') }}
+{% if not standings %}<p class="empty">{% if q %}No teams match "{{ q }}". Try another school name.{% else %}No teams to show yet.{% endif %}</p>{% endif %}
 
 <h2>Glossary</h2>
 <dl class="sk-gloss">
@@ -100,6 +103,5 @@
   <div><dt>Pyth Lk</dt><dd>Actual wins minus Pythagorean expected wins</dd></div>
 </dl>
 </div>
-{{ kit.filter_js() }}
 
 {% endblock %}

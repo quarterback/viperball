@@ -2404,36 +2404,49 @@ def _standings_extra(season):
 
 
 @router.get("/college/{session_id}/kenpom", response_class=HTMLResponse)
-def college_kenpom(request: Request, session_id: str, sort: str = "raw_o", conference: str = ""):
+def college_kenpom(request: Request, session_id: str, sort: str = "raw_o", conference: str = "",
+                   dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
     standings = api["serialize_standings"](season)
 
-    if conference:
-        standings = [s for s in standings if s.get("conference") == conference]
+    standings, independents = _conf_rows(standings, conference, season.conferences.keys())
+    if q.strip():
+        standings = [s for s in standings if q.strip().lower() in str(s.get("team_name", "")).lower()]
 
-    # Sort by KenPom metric
-    reverse = sort not in ("raw_d", "to_pct", "opp_ek_pct", "opp_rle", "opp_kp_pct")
-    standings.sort(key=lambda s: s.get("kenpom", {}).get(sort, 0), reverse=reverse)
+    # Sort the whole list by a KenPom metric (or name, conference, wins),
+    # then cut the page.
+    text = sort in ("team_name", "conference")
+    if dir not in ("asc", "desc"):
+        dir = "asc" if (text or sort in ("raw_d", "to_pct", "opp_ek_pct", "opp_rle", "opp_kp_pct")) else "desc"
+    if sort in ("team_name", "conference", "wins"):
+        standings = _sort_rows(standings, sort, desc=(dir == "desc"))
+    else:
+        standings.sort(key=lambda s: s.get("kenpom", {}).get(sort, 0) or 0, reverse=(dir == "desc"))
+    page_rows, pager = _paginate(standings, request)
 
     conferences = sorted(season.conferences.keys())
     return templates.TemplateResponse("college/kenpom.html", _ctx(
         request, section="college", session_id=session_id,
-        standings=standings, conferences=conferences, sort=sort, conference=conference,
+        standings=page_rows, pager=pager, dir=dir, q=q.strip(), independents=independents,
+        conferences=conferences, sort=sort, conference=conference,
         season_name=getattr(season, "name", "Season"),
     ))
 
 
 @router.get("/college/{session_id}/luck", response_class=HTMLResponse)
-def college_luck(request: Request, session_id: str, sort: str = "dtw_luck", conference: str = ""):
+def college_luck(request: Request, session_id: str, sort: str = "dtw_luck", conference: str = "",
+                 dir: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
     standings = api["serialize_standings"](season)
 
-    if conference:
-        standings = [s for s in standings if s.get("conference") == conference]
+    standings, independents = _conf_rows(standings, conference, season.conferences.keys())
+    all_standings = list(standings)
+    if q.strip():
+        standings = [s for s in standings if q.strip().lower() in str(s.get("team_name", "")).lower()]
 
     # Sort mappings — most pull from dtw sub-dict, some from kenpom
     _SORT_MAP = {
@@ -2444,16 +2457,27 @@ def college_luck(request: Request, session_id: str, sort: str = "dtw_luck", conf
         "pk_eff": lambda s: s.get("dtw", {}).get("avg_pk_efficiency", 0),
         "mess_rate": lambda s: s.get("dtw", {}).get("avg_mess_rate", 0),
         "pythag_luck": lambda s: s.get("kenpom", {}).get("luck", 0),
+        "xwin_pct": lambda s: s.get("dtw", {}).get("expected_win_pct", 0),
+        "pythag_wp": lambda s: s.get("kenpom", {}).get("pythag_wp", 0),
+        "wins": lambda s: s.get("wins", 0),
+        "team_name": lambda s: str(s.get("team_name", "")).lower(),
+        "conference": lambda s: str(s.get("conference", "")).lower(),
     }
-    sort_fn = _SORT_MAP.get(sort, _SORT_MAP["dtw_luck"])
+    if sort not in _SORT_MAP:
+        sort = "dtw_luck"
+    sort_fn = _SORT_MAP[sort]
     # Lower is "unluckier" for luck, but higher is better for most — sort descending
-    reverse = sort not in ("mess_rate", "unlucky_losses")
-    standings.sort(key=sort_fn, reverse=reverse)
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort in ("mess_rate", "unlucky_losses", "team_name", "conference") else "desc"
+    standings.sort(key=lambda s: sort_fn(s) or 0, reverse=(dir == "desc"))
+    page_rows, pager = _paginate(standings, request)
 
     conferences = sorted(season.conferences.keys())
     return templates.TemplateResponse("college/luck.html", _ctx(
         request, section="college", session_id=session_id,
-        standings=standings, conferences=conferences, sort=sort, conference=conference,
+        standings=page_rows, all_standings=all_standings, pager=pager, dir=dir, q=q.strip(),
+        independents=independents,
+        conferences=conferences, sort=sort, conference=conference,
         season_name=getattr(season, "name", "Season"),
     ))
 
