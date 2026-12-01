@@ -63,7 +63,9 @@ def _load_config() -> dict:
 # T001 — DATA MODEL
 # ═══════════════════════════════════════════════════════════════
 
-ROSTER_SIZE = 36
+from engine.thirteen import DEPTH, ROSTER_SLOTS, STAT_OFFSETS
+
+ROSTER_SIZE = 36 + len(ROSTER_SLOTS)
 
 # Player attributes on the current rating scale (old 70 to 95 for elite
 # nations is 35 to 85).  Ratings are team strength on the 0 to 99 prestige scale.
@@ -82,6 +84,7 @@ STARTING_ELO = {
 }
 
 POSITION_TEMPLATE = [
+    *ROSTER_SLOTS,
     "Viper", "Viper", "Viper",
     "Zeroback", "Zeroback", "Zeroback",
     "Halfback", "Halfback", "Halfback", "Halfback",
@@ -701,9 +704,9 @@ def _generate_player_for_nation(
     tier_data = TIER_ATTRIBUTES[nation.tier]
     lo, hi = tier_data["attr_lo"], tier_data["attr_hi"]
 
-    def _attr() -> int:
+    def _attr(attr) -> int:
         # Gaussian centered in tier range
-        center = (lo + hi) / 2
+        center = (lo + hi) / 2 + STAT_OFFSETS.get(position, {}).get(attr, 0)
         spread = (hi - lo) / 4
         return max(lo, min(hi, int(rng.gauss(center, spread))))
 
@@ -724,17 +727,17 @@ def _generate_player_for_nation(
 
     player_id = str(uuid.uuid4())[:8]
 
-    speed = _attr()
-    stamina = _attr()
-    kicking = _attr()
-    lateral_skill = _attr()
-    tackling = _attr()
-    agility = _attr()
-    power = _attr()
-    awareness = _attr()
-    hands = _attr()
-    kick_power = _attr()
-    kick_accuracy = _attr()
+    speed = _attr("speed")
+    stamina = _attr("stamina")
+    kicking = _attr("kicking")
+    lateral_skill = _attr("lateral_skill")
+    tackling = _attr("tackling")
+    agility = _attr("agility")
+    power = _attr("power")
+    awareness = _attr("awareness")
+    hands = _attr("hands")
+    kick_power = _attr("kick_power")
+    kick_accuracy = _attr("kick_accuracy")
 
     # Assign archetype based on stats
     try:
@@ -780,7 +783,7 @@ def _generate_full_roster(
     nation: NationInfo,
     rng: random.Random,
 ) -> List[NationalTeamPlayer]:
-    """Generate a full 36-player roster for a nation."""
+    """Generate a full roster for a nation."""
     used_numbers: set = set()
     roster: List[NationalTeamPlayer] = []
 
@@ -839,7 +842,7 @@ def generate_single_national_team(
 ) -> NationalTeam:
     """Generate a single national team by nation code (e.g. ``"USA"``).
 
-    Builds a full 36-player roster and computes team rating.  Intended for
+    Builds a full roster and computes team rating.  Intended for
     quick-game / exhibition use where a full FIV cycle is not needed.
     """
     nations = _load_all_nations()
@@ -902,7 +905,12 @@ def generate_national_teams(
         cvl_pool = cvl_by_nation.get(code, [])
         cvl_roster: List[NationalTeamPlayer] = []
 
-        for p in cvl_pool:
+        roster_order = []
+        for position in DEPTH:
+            roster_order.extend([p for p in cvl_pool if p.position == position][:DEPTH[position]])
+        selected = {id(p) for p in roster_order}
+        roster_order.extend(p for p in cvl_pool if id(p) not in selected)
+        for p in roster_order:
             if p.player_id in claimed_player_ids:
                 continue
             if len(cvl_roster) >= ROSTER_SIZE:
@@ -921,7 +929,10 @@ def generate_national_teams(
         remaining = ROSTER_SIZE - len(cvl_roster)
         if remaining > 0:
             gen = _generate_full_roster(nation_info, rng)
-            cvl_roster.extend(gen[:remaining])
+            want = [p for p in gen if p.player.position in DEPTH
+                    and sum(c.player.position == p.player.position for c in cvl_roster) < DEPTH[p.player.position]]
+            free = [p for p in gen if p not in want]
+            cvl_roster.extend((want + free)[:remaining])
 
         roster = cvl_roster[:ROSTER_SIZE]
         nt = NationalTeam(nation=nation_info, roster=roster)

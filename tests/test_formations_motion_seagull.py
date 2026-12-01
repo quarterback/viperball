@@ -140,7 +140,8 @@ def test_high_school_short_line():
                 lowest = min(lowest, m["on_line"])
             if m.get("short_line"):
                 short += 1
-                assert m["on_line"] == 5 - len(m["short_line"])
+                full_line = 6 + (m["personnel"] == "Split End")
+                assert 3 <= m["on_line"] == full_line - len(m["short_line"]) < full_line
     assert short > 0 and lowest == 3
     for _, r in GAMES:
         assert all(not (p.get("motion") or {}).get("short_line") for p in r["play_by_play"])

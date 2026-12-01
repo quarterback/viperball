@@ -155,7 +155,7 @@ OBJECTIVE_PACE = {
     "damage_limitation": 1.10, "territorial_control": 1.0,
 }
 
-LINE_GROUPS = ("Offensive Line", "Defensive Line", "two_way")
+LINE_GROUPS = ("Offensive Line", "Defensive Line", "Concierge", "two_way")
 
 # Objectives in which an offense is running out the clock.
 CLOCK_BURN = ("consume_clock", "close_out", "sustain_possession")

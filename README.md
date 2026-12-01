@@ -133,7 +133,7 @@ The sport evolved from early American football's pre-forward-pass era, retaining
 
 ## Overview
 
-Viperball is played between two teams of 11 players on a 100-yard field. The objective is to advance the ball into the opposing team's end zone or score through kicking. There is no forward pass. The ball is advanced by running, lateral passing (backward or sideways), and kick passing (a kicked ball to a teammate downfield). Kicking is both an offensive weapon and a scoring method — teams routinely score by drop-kicking the ball through the uprights during live play.
+Viperball is played between two teams of 13 players on a 100-yard field. The objective is to advance the ball into the opposing team's end zone or score through kicking. There is no forward pass. The ball is advanced by running, lateral passing (backward or sideways), and kick passing (a kicked ball to a teammate downfield). Kicking is both an offensive weapon and a scoring method — teams routinely score by drop-kicking the ball through the uprights during live play.
 
 Points come from touchdowns, discounts, snap kicks, interception free kicks, field goals, safeties, pindowns, and bells. How much a game scores comes from the rules and the players. The sport rewards versatile athletes who can run, kick, catch, and tackle — most players contribute on both sides of the ball.
 
@@ -347,9 +347,31 @@ The multi-channel system means games are rarely decided by a single type of play
 
 ## Positions
 
-Viperball uses **11 players per side**. Positions fall into six categories:
+Viperball uses **13 players per side** on ordinary snaps.
 
 ### Offensive Positions
+
+**Concierge (CC)** is the center. She starts every ordinary snap with the ball and delivers it to the Zeroback or another legal recipient. She blocks inside, protects the kicker, and opens rushing lanes. She cannot receive a kick pass while playing Concierge. The S&C coach oversees her line work and rotation. Her archetypes are Anchor, Technician and Road Grader.
+
+The other new offensive slot is chosen before the snap. The **Upback (UB)** lines up in the backfield and can share the field with a Halfback. She lead blocks, protects the Zeroback, runs inside and offers a short outlet. Her archetypes are Lead Blocker, Power Back, Receiving Back and Protector. The **Split End (SE)** lines up wide near the line, stretches the defense and is a downfield receiving threat. Her archetypes are Deep Threat, Possession Receiver, Route Specialist and Contested Catch Specialist. Both can run, take kick passes and join lateral chains.
+
+| Offensive scheme | Upback | Split End |
+|---|---:|---:|
+| Ground Control | 85% | 15% |
+| Stampede | 80% | 20% |
+| Ball Control | 75% | 25% |
+| Slick N Slide | 60% | 40% |
+| Balanced | 50% | 50% |
+| Chain Gang | 45% | 55% |
+| Six Shooter | 40% | 60% |
+| Mismatch | 35% | 65% |
+| East Coast | 30% | 70% |
+| Ghost | 25% | 75% |
+| Boot Raid | 20% | 80% |
+| Quick Strike | 15% | 85% |
+| Shock and Awe | 10% | 90% |
+
+These are starting preferences. Coordinators adjust for down and distance, field position, the opponent, the head coach's objective and the players available to take the snap.
 
 **Zeroback (ZB)** — The most important player on the field. The Zeroback lines up behind the offensive line and receives the snap. They are simultaneously the primary ball carrier, the team's kicker (for snap kicks and kick passes), and the lateral chain initiator. The name "Zeroback" reflects their position at the zero point of the offense — everything flows through them.
 
@@ -378,7 +400,11 @@ Viper archetypes:
 
 ### Defensive Positions
 
-The base defense is five linemen, four defensive backs and two Keepers. A defense may field any 11 active players in any mix of groups; the rules set no count of linemen, backs or Keepers. The engine fields the base defense on every snap for now.
+The base defense is five linemen, four defensive backs, two Keepers, a Wide Monitor and a Rover. The coordinator can change the mix of linemen, backs and Keepers around the two mandatory assignments.
+
+**Wide Monitor (WM)** starts at least 15 yards behind the line of scrimmage. When the goal line is closer, she starts at the goal line. After the snap she can close on the ball or help across the field. She covers deep kick passes, contests the Split End's deep release, pursues breakaways and can claim an interception mark. Her archetypes are Ball Hawk, Lockdown, Sweeper and Playmaker.
+
+**Rover (RV)** has no fixed starting depth. She can contain a run, track supporting runners, cover the intermediate field, spy the carrier or join a pressure call. She lines up closer to the front against an Upback and helps in intermediate coverage against a Split End. Her archetypes are Run Stopper, Pursuit Specialist, Coverage Rover and Disruptor.
 
 **Defensive Line (DL)** — The front line of the defense. DL players rush the Zeroback, stuff the run, and generate tackles for loss, sacks, and hurries.
 
@@ -638,13 +664,13 @@ When a Seagull takes a lineman's place, the offense has one fewer real blocker: 
 
 ### The High School Short Line
 
-High school offenses may line up with three or four on the line. When they do, one or two linemen come off and bench midfielders take their places in the backfield. That gives a lateral chain more handlers and more speed, at the cost of protection and a little on every inside run for each lineman missing. Lateral offenses use the short line most, on about a third of their early down snaps, and power offenses rarely.
+High school offenses may line up with three or four on the line. The Concierge and any Split End count toward the line. Bench midfielders replace linemen in the backfield. That gives a lateral chain more handlers and more speed, at the cost of protection and a little on every inside run for each lineman missing. Lateral offenses use the short line most, on about a third of their early down snaps, and power offenses rarely.
 
 ### The Defense
 
-The defense may line up anywhere on its side of the neutral zone, with no minimum on the line, no required depth and no required Keeper. Defenders may move freely before the snap. The defense declares and reports nothing; a defensive Seagull's jersey is the only label it shows.
+The defense lines up on its side of the neutral zone. The Wide Monitor must reach her required depth by the snap. The rest of the defense can choose its depth and move freely. There is no minimum on the line or required Keeper. The defense declares and reports nothing; a defensive Seagull's jersey is the only label it shows.
 
-Apart from staying out of the neutral zone, the only limit on the defense before the snap is its voice: a defender who calls signals that imitate the offense's snap count or cadence commits **Disconcerting Signals** (5 yards). Movement is never that foul. A defense that touches or moves the ball after the whistle, or stays on the pile to hold up the spot, commits **Delay of Game (Defense)** (5 yards). A defense that is not set when the offense snaps commits no foul; it plays the snap as it stands.
+A defender who calls signals that imitate the offense's snap count or cadence commits **Disconcerting Signals** (5 yards). Movement is never that foul. A defense that touches or moves the ball after the whistle, or stays on the pile to hold up the spot, commits **Delay of Game (Defense)** (5 yards). A defense that is not set when the offense snaps commits no foul; it plays the snap as it stands.
 
 Keepers are optional, and the choice has a cost. A missed snap kick that carries deep, or one hurried by the rush, can be fielded and returned by the defense, usually by a Keeper. A front with no Keeper puts more players on the kick and gives up that return. A front with three Keepers is the prevent. A defender in the neutral zone at the snap is **Offsides** (5 yards), and one who crosses it and contacts an offensive player before the snap commits **Encroachment** (5 yards).
 

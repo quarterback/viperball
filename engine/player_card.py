@@ -474,6 +474,11 @@ def position_overall(position: str, ratings: Dict[str, float], front: Dict[str, 
     """The position weighted overall shared by PlayerCard, Recruit and the
     high school player, so a player reads the same number everywhere.
     ratings holds the eleven base ratings, front the line play ratings."""
+    from .thirteen import PROFILES
+    if position in PROFILES:
+        raw = sum((ratings if attr in ratings else front)[attr] * weight
+                  for attr, weight in PROFILES[position].items())
+        return min(99, max(10, int(raw)))
     w = _get_position_weights(position)
     fw = _FRONT_WEIGHTS.get(position, {})
     raw = 0.0
@@ -506,6 +511,9 @@ def _front_kwargs(p) -> dict:
 
 
 def _get_position_weights(position: str) -> Dict[str, float]:
+    from .thirteen import PROFILES
+    if position in PROFILES:
+        return {attr: PROFILES[position].get(attr, 0.) for attr in _OVERALL_ORDER}
     if position in _POSITION_WEIGHTS:
         return _POSITION_WEIGHTS[position]
     return _POSITION_WEIGHTS["default"]
@@ -604,6 +612,9 @@ class PlayerCard:
     def __post_init__(self):
         from engine.front_ratings import ensure_front_ratings
         ensure_front_ratings(self)
+        from .thirteen import ARCHETYPES, archetype_for
+        if self.position in ARCHETYPES and self.archetype in ("none", "", None):
+            self.archetype = archetype_for(self.position, lambda stat: getattr(self, stat))
 
     # ── Computed ──
     @property

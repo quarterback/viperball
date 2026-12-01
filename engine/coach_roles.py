@@ -17,6 +17,8 @@ POSITION_GROUP = {
     "Zeroback": "pos_zb", "Halfback": "pos_backs", "Wingback": "pos_backs",
     "Slotback": "pos_backs", "Shiftback": "pos_backs", "Viper": "pos_backs",
     "Offensive Line": "pos_ol", "Defensive Line": "pos_dl", "Keeper": "pos_coverage",
+    "Concierge": "pos_ol", "Upback": "pos_backs", "Split End": "pos_backs",
+    "Wide Monitor": "pos_coverage", "Rover": "pos_coverage",
     "Line Anchor": "pos_dl", "Edge Defender": "pos_dl", "Spotback": "pos_coverage",
     "Cornerback": "pos_coverage", "Lastback": "pos_coverage",
 }

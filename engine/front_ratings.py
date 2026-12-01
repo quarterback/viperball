@@ -55,6 +55,11 @@ _POSITION_OFFSETS = {
     "Wingback":       {"pass_rush": -9, "run_stop": -7, "pass_block": -5, "run_block": -6},
     "Slotback":       {"pass_rush": -9, "run_stop": -7, "pass_block": -5, "run_block": -6},
     "Seagull":        {"pass_rush": -6, "run_stop": -5, "pass_block": -4, "run_block": -4},
+    "Concierge":      {"pass_rush": -16, "run_stop": -10, "pass_block": 12, "run_block": 10},
+    "Upback":         {"pass_rush": -8, "run_stop": -4, "pass_block": 5, "run_block": 7},
+    "Rover":          {"pass_rush_technique": 5, "run_stop": 6},
+    "Wide Monitor":   {"pass_rush": -14, "pass_block": -9, "run_block": -10},
+    "Split End":      {"pass_block": -11, "run_block": -9},
 }
 
 # Archetype leanings. The line archetypes are read from these ratings

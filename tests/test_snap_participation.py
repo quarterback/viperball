@@ -25,7 +25,7 @@ def test_full_game_snap_and_rush_ledgers():
         side=snap["offense_side"]
         other="away" if side=="home" else "home"
         for k,owner in (("offense",side),("defense",other)):
-            assert 0 < len(snap[k]) <= 11
+            assert 0 < len(snap[k]) <= 13
             assert len(snap[k])==len(set(snap[k]))
             counts[owner][k]+=len(snap[k])
         rush=p.get("rush_event")
@@ -38,10 +38,10 @@ def test_full_game_snap_and_rush_ledgers():
         assert counts[side]["defense"]==sum(p["defensive_snaps"] for p in rows)
         assert all(p["snaps"]==p["offensive_snaps"]+p["defensive_snaps"] for p in rows)
 
-def test_defensive_pool_uses_current_xi_and_legacy_override():
+def test_defensive_pool_uses_current_thirteen_and_legacy_override():
     e=engine()
     team=e.away_team
     unavailable=e._unavailable_in_game(team)
     on=e._on_field(team,unavailable,"defense")
     assert {player_label(p) for p in e._get_defenders_by_group(team)["all"]}=={player_label(p) for p in on}
-    assert len(on)==11
+    assert len(on)==13

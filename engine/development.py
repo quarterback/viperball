@@ -191,6 +191,9 @@ _FRONT_FOCUS = {
     "Defensive Line": ("pass_rush_technique", "pass_rush_strength", "run_stop"),
     "Offensive Line": ("pass_block", "run_block"),
     "Keeper": ("run_stop",),
+    "Concierge": ("pass_block", "run_block"),
+    "Upback": ("run_block", "pass_block"),
+    "Rover": ("run_stop", "pass_rush_technique"),
 }
 
 
@@ -199,9 +202,12 @@ def _develop_front_ratings(card, rng, gains, ceilings, attr_changes):
     ensure_front_ratings(card)
     lo, _hi = gains["power"]
     top = ceilings["power"]
+    from .thirteen import ARCHETYPES
     focus = _FRONT_FOCUS.get(getattr(card, "position", ""), ())
+    specialties = ARCHETYPES.get(card.position, {}).get(card.archetype, ("", ()))
+    primary = specialties[1]
     for attr in FRONT_ATTRS:
-        rate = 1.0 if attr in focus else 0.5
+        rate = 1.15 if attr in primary else 1.0 if attr in focus else 0.5
         hi = max(float(lo), top * rate)
         raw = rng.uniform(lo, hi) if hi > lo else float(lo)
         delta = int(raw // 1) + (1 if rng.random() < raw - (raw // 1) else 0)
@@ -313,6 +319,18 @@ def apply_offseason_development(
             attr:max(float(gains[attr][0]),gains[attr][1]*base_scale*(1+base_boost/16.)*DEV_GAIN_SCALE)
             for attr in attrs_to_develop}
         ceilings = focus_position_ceiling(ceilings,base_ceilings,position_instruction)
+
+    from .thirteen import ARCHETYPES
+    specialties = ARCHETYPES.get(card.position, {}).get(card.archetype, ("", ()))[1]
+    if specialties:
+        # Put a larger share of the existing development opportunity into
+        # her specialties while keeping the total ceiling budget fixed.
+        flex = {a: max(0., ceilings[a] - gains[a][0]) for a in attrs_to_develop}
+        weighted = {a: v * (1.35 if a in specialties else 1.0) for a, v in flex.items()}
+        total = sum(weighted.values())
+        if total:
+            for a in attrs_to_develop:
+                ceilings[a] = gains[a][0] + weighted[a] / total * sum(flex.values())
 
     for attr in attrs_to_develop:
         lo, hi = gains[attr]

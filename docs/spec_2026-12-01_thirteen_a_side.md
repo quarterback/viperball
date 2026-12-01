@@ -1,7 +1,7 @@
 # Rules committee decision: Viperball expands to 13-a-side
 
 **Decision date: December 1, 2026.**
-**Status: approved design direction; implementation pending.**
+**Status: approved design, implemented on the expansion branch.** See the [measured results](aar_2026-12-01_thirteen_a_side.md).
 
 ## Historical record
 

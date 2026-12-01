@@ -10,6 +10,7 @@ MAX_FIT = .08
 OFFENSE = {
     "vertical_attack": {
         "Zeroback": ("kicking", "kick_power", "kick_accuracy"),
+        "Split End": ("speed", "hands", "agility"), "Concierge": ("agility", "awareness"),
         "Viper": ("speed", "hands", "agility"),
         "Wingback": ("speed", "hands"), "Slotback": ("speed", "hands"),
         "Offensive Line": ("power", "awareness"),
@@ -24,6 +25,7 @@ OFFENSE = {
         "Offensive Line": ("power", "stamina"),
         "Zeroback": ("awareness", "agility", "hands"),
         "Wingback": ("power", "stamina"),
+        "Upback": ("power", "hands"), "Concierge": ("power", "awareness"),
     },
     "spread_motion": {
         "Viper": ("agility", "speed", "lateral_skill"),
@@ -34,9 +36,10 @@ OFFENSE = {
 }
 DEFENSE = {
     "run_wall": {"Defensive Line": ("power", "tackling", "stamina"),
-                 "Keeper": ("tackling", "awareness")},
+                 "Keeper": ("tackling", "awareness"), "Rover": ("tackling", "power")},
     "deep_coverage": {"Defensive Line": ("awareness", "stamina"),
-                      "Keeper": ("speed", "hands", "awareness")},
+                      "Keeper": ("speed", "hands", "awareness"),
+                      "Wide Monitor": ("speed", "hands", "awareness"), "Rover": ("agility", "awareness")},
     "selective_pressure": {"Defensive Line": ("speed", "power", "agility"),
                            "Keeper": ("awareness", "tackling")},
     "pursuit_zone": {"Defensive Line": ("agility", "speed", "tackling"),

@@ -24,7 +24,10 @@ from engine.wvl_config import (
 
 # ── Roster configuration ──
 ROSTER_SIZE = 36
+from engine.thirteen import ROSTER_SLOTS, STAT_OFFSETS
+
 ROSTER_TEMPLATE = [
+    *((pos, False) for pos in ROSTER_SLOTS),
     ("Viper", True), ("Viper", False), ("Viper", False),
     ("Zeroback", False), ("Zeroback", False), ("Zeroback", False),
     ("Halfback", False), ("Halfback", False),
@@ -209,7 +212,9 @@ def generate_player(
 
     name_data = generate_player_name(club.country, rng)
     stats = generate_player_stats(position, club.tier, club.prestige, rng)
-    archetype = rng.choice(POSITION_ARCHETYPES.get(position, ["balanced"]))
+    for attr, offset in STAT_OFFSETS.get(position, {}).items():
+        stats[attr] = min(96, max(10, stats[attr] + offset))
+    archetype = rng.choice(POSITION_ARCHETYPES.get(position, ["none"]))
 
     # Pro players are veterans (aged 22-33)
     age = rng.randint(22, 33)

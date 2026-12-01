@@ -40,7 +40,7 @@ It imagines a timeline where the forward pass never took over, kicking stayed ce
 players kept playing both ways, and the game grew around space, stamina and field
 position.
 
-- Two teams of 11 players.
+- Two teams of 13 players.
 - No forward pass of any kind.
 - The ball moves by running, lateral passing and kick passing.
 - Points come from six channels: touchdowns, snap kicks, field goals, safeties, pindowns
@@ -341,13 +341,16 @@ See [Downs and Possession](#4-downs-and-possession).
 
 ## 11. Players and Positions
 
-Each side fields 11 players. A team carries a 36 player game day roster, and every active
-player may play on any down.
+Each side fields 13 players on ordinary snaps. A standard roster has 46 players.
+Players can cover other assignments according to their skills. A roster may list both an
+Upback and a Split End, but the offense uses only one in the extra slot per snap.
 
 ### Offense
 
 | Position | Count | Role |
 |---|---|---|
+| Concierge | 1 | Starts with the ball, delivers the snap and blocks inside. Ineligible to receive kick passes while assigned here |
+| Upback or Split End | 1 | An eligible backfield runner and blocker or an eligible wide receiver |
 | Offensive Line | 5 | Blocks and protects the kicker; may receive laterals and advance |
 | Zeroback | 1 | Takes the snap; primary runner, kicker and lateral chain starter |
 | Viper | 1 | Free alignment mismatch player |
@@ -355,21 +358,23 @@ player may play on any down.
 
 ### Defense
 
-The table is the base defense. A defense may field any 11 active players in any mix of
-position groups. The rules set no count of linemen, backs or Keepers.
+The Wide Monitor and Rover are mandatory. The remaining 11 slots are assigned
+by the defense. The table shows the base group.
 
 | Position | Base count | Role |
 |---|---|---|
 | Defensive Line | 5 | Rushes the kicker and stops the run |
-| Keeper | 2 | Deepest defenders; field missed kicks and return them |
+| Keeper | 2 | Cover deep space, field missed kicks and return them |
+| Wide Monitor | 1 | Starts at least 15 yards deep, or at the goal line when the line is closer. May move toward the ball after the snap |
+| Rover | 1 | No fixed depth. Covers supporting runners and intermediate routes, contains runs or joins the rush |
 | Defensive backs | 4 | The four best tacklers of the midfield line on the field |
 
 ### Defensive personnel
 
-The table above is the base group. A defense may field any eleven, so between plays the
-defensive coordinator can change how many linemen, defensive backs and Keepers are on the
-field. Substitution rules apply as usual (section 13); a team still changing on the fly after a
-live turnover plays its base group until the next dead ball.
+The counts below cover the 11 slots around the Wide Monitor and Rover. The defensive
+coordinator can change those counts between plays. Substitution rules apply as usual
+(section 13). A team still changing on the fly after a live turnover plays its base group
+until the next dead ball.
 
 | Group | Line | Backs | Keepers | Used for |
 |---|---|---|---|---|
@@ -475,8 +480,8 @@ more than one does.
 
 ### The defense
 
-- The defense may line up anywhere on its side of the neutral zone. It has no minimum on the
-  line, no required depth and no required Keeper.
+- The defense lines up on its side of the neutral zone. The Wide Monitor must reach her
+  required depth by the snap. There is no minimum on the line or required Keeper.
 - Defenders may move freely before the snap, including onto and off the line and across the
   field.
 - The defense declares nothing. It does not report players, groups or roles. A defensive

@@ -28,7 +28,7 @@
 {% if stadium_url %}<div class="lg-hero"><img src="{{ stadium_url }}" alt=""></div>{% endif %}
 {% set _ht = card.get('hometown', {}) if card else {} %}
 {% set st = season_totals %}
-{% set arch = ((player.archetype or '')|replace('_zb', ' zeroback')|replace('_', ' '))|capitalize if player.archetype and player.archetype != 'none' else '' %}
+{% set arch = expansion_archetypes.get(player.archetype) or ((player.archetype or '')|replace('_zb', ' zeroback')|replace('_', ' '))|capitalize if player.archetype and player.archetype != 'none' else '' %}
 <div class="vb-page">
 <div class="page-header lg-ph">
   <div class="lg-player">

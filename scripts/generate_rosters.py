@@ -2,7 +2,7 @@
 """
 Viperball Roster Generator
 
-Generates 36-player rosters for all teams using the name generator
+Generates college rosters for all teams using the name generator
 and team recruiting pipelines.
 
 Usage:
@@ -291,7 +291,10 @@ def _stat_roll_legacy(center, std):
 
 
 # Position-specific center offsets (added to archetype stat_center)
+from engine.thirteen import ROSTER_SLOTS, STAT_OFFSETS
+
 _POSITION_OFFSETS = {
+    **STAT_OFFSETS,
     "Viper":          {'speed': 3, 'agility': 3, 'lateral_skill': 3, 'hands': 2},
     "Halfback":       {'speed': 3, 'agility': 3, 'lateral_skill': 3, 'hands': 2},
     "Wingback":       {'speed': 3, 'agility': 3, 'lateral_skill': 3, 'hands': 2},
@@ -497,6 +500,8 @@ def generate_roster(school_data):
         ("Defensive Line", False), ("Defensive Line", False),
         ("Defensive Line", False),
     ]
+
+    ROSTER_TEMPLATE.extend((position, False) for position in ROSTER_SLOTS)
 
     for i, (position, is_viper) in enumerate(ROSTER_TEMPLATE):
         # Special handling for Viper (jersey #1 or low number)
