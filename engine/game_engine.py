@@ -276,6 +276,14 @@ V2_ENGINE_CONFIG = {
     # bonus possession (two drives in a row). Off by default; a season or
     # dynasty turns it on with its own setting, which overrides this.
     "bonus_possessions": False,
+    # Interception returns by path: (base yards, yards per unit of return
+    # talent, spread). Return talent comes from the interceptor's speed and
+    # agility on every path. The kick lateral path (a lateral intercepted
+    # after a kick pass catch) used a flat gauss(35, 18) with no talent;
+    # it now uses the ordinary lateral formula.
+    "int_return_kick_pass": (18, 15, 15),
+    "int_return_lateral": (20, 18, 15),
+    "int_return_kick_lateral": (20, 18, 15),
 }
 
 
@@ -5276,6 +5284,22 @@ class ViperballEngine:
                 fam = max(0.0, min(1.0, float(p.get("familiarity", 0.0))))
                 return fam * tactics.get("installation_execution_factor", 1.0)
         return 0.0
+
+    def _interception_return_yards(self, interceptor, path):
+        """Return yards for an interception, the same way on all three paths
+        (kick pass, lateral, kick lateral): talent from the interceptor's
+        speed and agility, then the live return modifiers in
+        _turnover_return. Tuning: V2_ENGINE_CONFIG int_return_<path>."""
+        base, per_talent, spread = V2_ENGINE_CONFIG.get(
+            f"int_return_{path}", (20, 18, 15))
+        if interceptor is not None:
+            int_speed = interceptor.speed
+            int_agility = getattr(interceptor, 'agility', 75)
+            return_talent = (scale_rating(int_speed * 0.6 + int_agility * 0.4, "rescale_yac") - 60) / 40
+        else:
+            return_talent = 0.0
+        yards = max(0, int(random.gauss(base + return_talent * per_talent, spread)))
+        return self._turnover_return(yards)
 
     def _turnover_return(self, yards):
         """A live interception return. The team that lost the ball tackles
@@ -15528,11 +15552,7 @@ class ViperballEngine:
 
                 # INT return — laterals intercepted in the open field.
                 # Reduced from 35+talent*25 to rein in pick-six frequency.
-                int_speed = interceptor.speed
-                int_agility = getattr(interceptor, 'agility', 75)
-                return_talent = (scale_rating(int_speed * 0.6 + int_agility * 0.4, "rescale_yac") - 60) / 40
-                return_yards = max(0, int(random.gauss(20 + return_talent * 18, 15)))
-                return_yards = self._turnover_return(return_yards)
+                return_yards = self._interception_return_yards(interceptor, "lateral")
                 new_fp = min(100, raw_fp + return_yards)
 
                 self.apply_stamina_drain(4)
@@ -16303,8 +16323,7 @@ class ViperballEngine:
                         throwing_team_int = self.state.possession
                         self.change_possession()
                         raw_fp = max(1, 100 - int_spot)
-                        int_return = max(0, int(random.gauss(35, 18)))
-                        int_return = self._turnover_return(int_return)
+                        int_return = self._interception_return_yards(kl_interceptor, "kick_lateral")
                         new_fp = min(100, raw_fp + int_return)
                         # This turnover comes on the lateral AFTER a
                         # completed kick pass. Do not also charge a
@@ -16710,11 +16729,7 @@ class ViperballEngine:
             self.drain_player_energy(kicker, "kick_pass")
             self.drain_player_energy(interceptor, "carrier")
 
-            int_speed = interceptor.speed
-            int_agility = getattr(interceptor, 'agility', 75)
-            return_talent = (scale_rating(int_speed * 0.6 + int_agility * 0.4, "rescale_yac") - 60) / 40
-            return_yards = max(0, int(random.gauss(18 + return_talent * 15, 15)))
-            return_yards = self._turnover_return(return_yards)
+            return_yards = self._interception_return_yards(interceptor, "kick_pass")
             new_fp = min(100, raw_fp + return_yards)
 
             if new_fp >= 100:
