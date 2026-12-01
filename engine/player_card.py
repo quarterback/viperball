@@ -435,10 +435,12 @@ _POSITION_WEIGHTS: Dict[str, Dict[str, float]] = {
         "tackling": 1.0, "agility": 0.8, "power": 1.0, "awareness": 1.0,
         "hands": 0.6, "kick_power": 0.3, "kick_accuracy": 0.3,
     },
+    # Kicking is a significant secondary skill for a Keeper since the
+    # interception mark (December 2026): she may take the free kick herself.
     "Keeper": {
-        "speed": 1.2, "stamina": 1.0, "kicking": 0.6, "lateral_skill": 1.0,
+        "speed": 1.2, "stamina": 1.0, "kicking": 0.8, "lateral_skill": 1.0,
         "tackling": 1.3, "agility": 1.1, "power": 0.9, "awareness": 1.3,
-        "hands": 0.9, "kick_power": 0.4, "kick_accuracy": 0.4,
+        "hands": 0.9, "kick_power": 0.5, "kick_accuracy": 0.6,
     },
     "default": {
         "speed": 1.0, "stamina": 1.0, "kicking": 0.8, "lateral_skill": 1.0,

@@ -2180,6 +2180,7 @@ def auto_recruit_team(
 
     # Resolve the calling staff once, not for every prospect.
     from engine.coach_recruiting_fit import recruiting_preferences, recruiting_fit
+    from engine.kicking_specialists import recruit_kicking_fit
     preferences = recruiting_preferences(coaching_staff, style_config)
     from engine.position_staff import recruiting_multiplier
     from engine.program_policy import program_policy, roster_horizon, recruit_preference
@@ -2241,6 +2242,9 @@ def auto_recruit_team(
         if world is not None:
             # Programs recruit players who fit what they run.
             fit *= BOARD_FIT_PULL
+        # Kicking where it matters: Keepers, defensive backs, kicking
+        # archetypes, the odd lineman (engine/kicking_specialists.py).
+        fit += recruit_kicking_fit(recruit)
         score = (base * star_match * geo * need_mult * (1 + fit)
                  * recruiting_multiplier(position_staff, recruit)
                  * recruit_preference(recruit, policy, horizon) + rng.uniform(-5, 5))

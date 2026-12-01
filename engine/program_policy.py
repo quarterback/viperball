@@ -67,6 +67,9 @@ def portal_preference(entry, policy, horizon, preferences):
     player = entry.player_card
     attrs = {("true_"+key):getattr(player,key,None) for key in ATTRS}
     fit = recruiting_fit(SimpleNamespace(position=entry.position,**attrs), preferences)
+    from .kicking_specialists import recruit_kicking_fit
+    if all(v is not None for v in attrs.values()):
+        fit += recruit_kicking_fit(SimpleNamespace(position=entry.position,**attrs))
     info = horizon.get(entry.position,{})
     gap = min(1.,info.get("gap",0)/3)
     experience = {"Freshman":0.,"Sophomore":.33,"Junior":.67,"Senior":1.}.get(getattr(player,"year",""),0.)

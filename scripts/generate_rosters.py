@@ -169,8 +169,11 @@ DEFAULT_ARCHETYPE = "regional_power"
 
 
 def assign_archetype(position: str, speed: int, stamina: int,
-                     kicking: int, lateral_skill: int, tackling: int) -> str:
-    """Assign a gameplay archetype based on position and stats."""
+                     kicking: int, lateral_skill: int, tackling: int,
+                     kick_accuracy=None, awareness=None, hands=None) -> str:
+    """Assign a gameplay archetype based on position and stats. The engine
+    reassigns archetypes at kickoff (game_engine.assign_archetype); this is
+    the label stored with a generated roster."""
     spd, kick, lat, stam, tck = speed, kicking, lateral_skill, stamina, tackling
 
     if "Zeroback" in position:
@@ -201,6 +204,13 @@ def assign_archetype(position: str, speed: int, stamina: int,
         else:
             return "reliable_flanker"
     elif "Keeper" in position:
+        # Ball playing Keeper: the same cutoffs as the engine (kicking and
+        # accuracy average 45 and at least her tackling, awareness and hands
+        # average 35).
+        if (kick_accuracy is not None and awareness is not None and hands is not None
+                and (kick + kick_accuracy) / 2 >= max(45, tck)
+                and (awareness + hands) / 2 >= 35):
+            return "ball_playing_keeper"
         if spd >= 75 and spd > tck:
             return "return_keeper"
         elif lat >= 68 and stam >= 68:
@@ -354,6 +364,12 @@ def generate_player_attributes(position, team_philosophy, year, is_viper=False,
                        + viper_off.get(stat, 0)
                        + year_mod)
         results[stat] = _stat_roll(stat_center, PLAYER_STAT_SPREAD, ceiling=96)
+
+    # Kicking specialists: a few Keepers, defensive backs and the odd
+    # lineman kick well (engine/kicking_specialists.py). Everyone else keeps
+    # her roll, so league kicking rises only for the specialists.
+    from engine.kicking_specialists import apply_specialty
+    apply_specialty(results, position, random, ceiling=96)
 
     # Work rate: how much load she can carry. Leans on stamina but is its own
     # trait, so a modest athlete can be a high work rate player and a star
@@ -517,7 +533,10 @@ def generate_roster(school_data):
             attributes['stamina'],
             attributes['kicking'],
             attributes['lateral_skill'],
-            attributes['tackling']
+            attributes['tackling'],
+            kick_accuracy=attributes['kick_accuracy'],
+            awareness=attributes['awareness'],
+            hands=attributes['hands'],
         )
 
         # Build player data

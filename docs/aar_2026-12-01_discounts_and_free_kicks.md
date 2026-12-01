@@ -113,3 +113,92 @@ The owner ruled that all returned touchdowns are discounts. Punt returns, return
 ## Follow up: marks on player pages
 
 The owner asked for marks on player pages as free kick attempts and made. The player page's Kicking section now shows "Interception free kicks: made of attempted" for any player who has taken one, even a defender with no other kicks, and the Defense section shows her marks and discounts even without a tackle. Her play list now includes the plays where she marked an interception (the marker is named in the mark record, which the play list did not read before); a made free kick files under scores, a missed one under kicks. Checked on a fresh season after two weeks: a defender with one mark shows "Interception free kicks 0 of 1", "Interception marks 1", and the mark in her plays.
+
+
+## Follow up: defensive kicking and the mark decision
+
+### What was asked
+
+The owner asked for two things, keeping the free kick make rate near 23 percent and without raising kicking accuracy:
+
+1. Develop defensive kicking through how players are generated, developed and recruited. Kicking is the Zeroback's primary skill, a significant secondary skill for a Keeper, a valuable secondary skill for a defensive back, archetype dependent for Vipers and flankers, and an occasional lineman specialty. Add the ball playing Keeper (coverage, interceptions and kicking). Let the special teams coordinator help develop these players, and let recruiting value kicking at those positions. League kicking should rise for the specialists, not across the board.
+2. Make the mark decision depend more on the chance of being tackled at once, her kicking, the score and the Delta restart, fatigue and time left, and coaching philosophy, and lean less on the flat 3 point preference, keeping it as a setting.
+
+### Positions as built
+
+Viperball has no separate defensive back position. The Viper and the flankers (Halfback, Wingback, Slotback) play defensive back from the midfield line. Here a Viper or flanker "plays defensive back" when her defensive back skills (`position_fit` profile: tackling, speed, awareness, agility) are at least her skills in her own group; about 42 percent of them do.
+
+### Defensive kicking (`engine/kicking_specialists.py`)
+
+One table says how much kicking matters, from 0 to 1:
+
+| Player | Importance |
+|---|---|
+| Zeroback | 1.0 (no specialty roll; the generation offsets already make her the kicker) |
+| Keeper | 0.6; ball playing Keeper 1.0 |
+| Viper or flanker who plays defensive back | 0.35 |
+| Viper by archetype | Hybrid 0.3, Receiving and Decoy 0.1, Power 0.05 |
+| Flanker by archetype | Diving Wing 0.35, Reliable 0.2, Power 0.1, Speed and Elusive 0.05 |
+| Lineman | 0.05 |
+
+* **Generation.** Every new player, from the opening rosters (`scripts/generate_rosters.generate_player_attributes`, also used for fresh teams and dynasty walk ons) and from `talent.roll_stats` (recruits, high school players, portal players), may be a kicking specialist with a chance of `SPECIALTY_RATE` 0.4 times her importance. A specialist gains about 10 points (sd 3) on kicking and kick accuracy and 7 on kick power. The draw is seeded from her own rolled ratings, not from the generator's stream, so no other roll moved: every seed rolls the same players as before, apart from the specialists' kicking.
+* **The ball playing Keeper** (`game_engine.assign_archetype`). Kicking and kick accuracy average at least 45 (old scale 77.5) and at least her tackling; awareness and hands average at least 35. No kick accuracy bonus. The roster generator's own archetype label uses the same rule.
+* **The overall.** A Keeper's overall weights: kicking 0.6 to 0.8, kick accuracy 0.4 to 0.6, kick power 0.4 to 0.5.
+* **Teaching** (`dev_stock.reach`). The special teams coordinator reaches every Keeper, and every defensive back with kicking of 40 or more (`STC_EYE`), with a full coordinator's voice (`STC_KEEPER_REACH`, `STC_BACK_REACH` 1.0, against the ordinary 0.6). Her portfolio is unchanged (kicking 1.0, movement 0.3), so the extra teaching lands mostly in kicking.
+* **Recruiting.** `recruit_kicking_fit`: (her kicking mean less her other ratings' mean) over 30, from 0 to 1, times her importance, times `RECRUIT_KICK_FIT` 0.10, added to the CPU board's fit in `recruiting.auto_recruit_team` and to `program_policy.portal_preference`. Zerobacks are left to the overall.
+
+### The mark decision (`_interception_mark_choice`)
+
+The drive value comparison is the same. On top of it:
+
+| Factor | How | Setting |
+|---|---|---|
+| Tackled at once | chance = 0.30 + 0.02 per point the chasers are faster than her, less 0.01 per point of agility over 35, moved by her read toward 1 when the return in front of her is 4 yards or less (toward 0 when longer); points to marking = 1.5 times that | `interception_mark_tackle_weight` 1.5, `_tackle_base` 0.30, `_tackle_speed` 0.02, `_tackle_agility` 0.01, `_tackle_yards` 4 |
+| Her kicking | 3.0 times (make chance less 0.22) | `interception_mark_kick_weight` 3.0, `_kick_pivot` 0.22 |
+| Score and Delta restart | 1.5 times (drive value from her Delta spot less drive value from the 20): positive trailing, negative leading | `interception_mark_delta_weight` 1.5 |
+| Fatigue | 2.0 times (1 less her energy share) | `interception_mark_fatigue_weight` 2.0 |
+| Clock | last 240 seconds of a half: every drive value scaled by time left over 240, never below 0.3 | `interception_mark_late_seconds` 240, `_late_floor` 0.3 |
+| Special teams coordinator | 1.5 flat, plus 2.0 per unit of field position bias, less 1.5 per unit of return aggression (each between minus 0.5 and 0.5) | `interception_mark_stc_base` 3.0 to 1.5, `_stc_weight` 1.0 to 2.0, `_stc_return_weight` 1.5 (new) |
+| Head coach | 2.0 per unit of risk tolerance above 1.0 to playing on, doubled late trailing by more than 5 | `interception_mark_risk_weight` 1.5 to 2.0 |
+
+A clear run to goal still drops the coordinator lean, and now the tackle lean too. Every factor lands in the mark record (`tackle_risk`, `tackle_lean`, `kick_lean`, `delta_lean`, `fatigue_lean`, `clock`, `score_diff`).
+
+### Smoke test
+
+A fresh league from `scripts/benchmark_engine.build_matchups` (seed 2026, 205 teams), 30 games (seeds 7000 to 7029), no coaching staffs. Before is `ff2d370`.
+
+Kicking in the fresh league (kicking, kick accuracy, kick power):
+
+| Group | Before | After |
+|---|---|---|
+| Keepers (615) | 36.4, 35.8, 35.8 | 39.5, 38.9, 38.1 |
+| Vipers and flankers (3,075) | 35.0, 34.8, 34.7 | 36.1, 35.9, 35.5 |
+| Linemen (3,075) | 32.0, 32.6, 32.3 | 32.3, 32.8, 32.5 |
+| Zerobacks (615) | 40.4, 38.5, 38.3 | 40.4, 38.5, 38.3 |
+| Ball playing Keepers, share of Keepers | 11.7 percent by ratings alone | 15.8 percent |
+
+Marks, 30 games:
+
+| Measure | Before | After |
+|---|---|---|
+| Interceptions per game | 3.63 | 4.33 |
+| Marks per game | 0.73 | 0.77 |
+| Marks per interception | 0.202 | 0.177 |
+| Free kicks made | 8 of 22 (36 percent) | 8 of 23 (35 percent) |
+| Mean make chance when she marked | 0.221 | 0.206 |
+| Leading: marks of interceptions | 14 of 70 (20 percent) | 9 of 74 (12 percent) |
+| Tied | 4 of 10 | 3 of 10 |
+| Trailing: marks of interceptions | 4 of 29 (14 percent) | 11 of 46 (24 percent) |
+
+Thirty games give only about 22 free kicks, so the made share swings by 10 points either way from run to run; the mean make chance at the moment she marks is the steadier measure, and it stayed near 0.22. With the specialists alone (before the decision change) it was 0.223. As a check of the make rate, one 100 game run of the same kind gave 17 of 74 free kicks made (23 percent, mean chance 0.228; before 21 of 94, 22 percent, mean chance 0.195), 0.74 marks per game (before 0.94), and marks on 11 percent of interceptions by leading teams and 30 percent by trailing teams (before 21 and 31). The games are not the same games before and after (different rosters and decisions change everything after the first mark), which is why interceptions per game differ.
+
+### Tests
+
+New: `tests/test_defensive_kicking.py` (specialists raise kicking for Keepers and not for linemen or Zerobacks, the specialty draw moves no other roll, the ball playing Keeper rule and no accuracy bonus, the importance table and Keeper overall weights, the coordinator's reach, the recruiting fit) and `test_mark_decision_weighs_the_situation` in `tests/test_discounts_and_marks.py`. Run and passing: those, `test_engine_tuning_batch`, `test_talent_ladder`, `test_scouting_dev_stock`, `test_program_policy`, `test_motivation`, `test_kick_accuracy`, `test_dynasty_roster_continuity`, `test_coach_tactics`, `test_rules_doc`, `test_root_opens_stats`, `test_nicegui_frozen` (60 in the main batch). The full suite was not run.
+
+### Left open
+
+* The free kick make rate holds near 23 percent because few specialists are on the field at the moment of an interception. As dynasties run, the coordinator's teaching and recruiting will raise kicking for Keepers and defensive backs over seasons; nobody has measured that drift in a long dynasty yet, and the make rate may creep up. `SPECIALTY_RATE`, `STC_EYE` and `RECRUIT_KICK_FIT` are the levers.
+* Marks per interception fell a little (about 0.24 to 0.18 in the 100 game check, which had no coaching staffs). With staffs, careful coordinators mark more and aggressive ones less. If the owner wants the old share back, `interception_mark_stc_base` 1.75 to 2.0 would do it.
+* The stats site shows the new archetype by name ("Ball playing keeper") wherever archetypes show; there is no page yet that lists kicking specialists or the mark decision's reasons.
+* Pro, WVL and international players are generated by their own code and get no specialty roll.

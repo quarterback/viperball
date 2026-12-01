@@ -314,23 +314,51 @@ V2_ENGINE_CONFIG = {
     "interception_mark_enabled": True,
     # No mark from farther than this (kick distance, yards).
     "interception_mark_max_distance": 60,
-    # Special teams coordinator's kicking preference: points added to the
-    # value of marking. `stc_base` is the ordinary coordinator's lean toward
-    # the set shot; each unit of her field position bias (a careful one
-    # banks points) adds `stc_weight`. The lean is full out to
-    # `stc_full_distance` yards and fades to nothing at max_distance. By the
-    # engine's drive values alone, playing on is worth 2 to 3 points more
-    # than marking at 20 to 40 yards for a typical defender, so without this
-    # lean a mark is almost never taken.
-    "interception_mark_stc_base": 3.0,
-    "interception_mark_stc_weight": 1.0,
+    # The mark decision (refined December 2026): points added to the value
+    # of marking (or, for risk, to playing on), on top of the drive value
+    # comparison in _interception_mark_choice.
+    # Flat lean toward the set shot. By the engine's drive values alone,
+    # playing on is worth 2 to 3 points more than marking at 20 to 40 yards
+    # for a typical defender, so without some lean a mark is almost never
+    # taken. It was 3.0 before the decision weighed the factors below.
+    "interception_mark_stc_base": 1.5,
+    # Special teams coordinator: per unit of her field position bias (a
+    # careful one banks points, -0.5 to 0.5), and against per unit of her
+    # return aggression. Full out to `stc_full_distance` yards, fading to
+    # nothing at max_distance.
+    "interception_mark_stc_weight": 2.0,
+    "interception_mark_stc_return_weight": 1.5,
     "interception_mark_stc_full_distance": 40,
     # Head coach: points added to playing on per unit of risk tolerance
     # above 1.0, doubled late in a game the team trails by more than 5.
-    "interception_mark_risk_weight": 1.5,
+    "interception_mark_risk_weight": 2.0,
     # Late in a game she leads: points added to marking (bank the points
     # and keep the ball).
     "interception_mark_lead_bonus": 0.5,
+    # Tackled at once: the chance is `tackle_base`, plus `tackle_speed` per
+    # point the chasers are faster than her, less `tackle_agility` per point
+    # of agility above 35, moved by her read toward 1 when the return in
+    # front of her is `tackle_yards` or less (toward 0 when longer). Points
+    # added to marking: `tackle_weight` times that chance.
+    "interception_mark_tackle_weight": 1.5,
+    "interception_mark_tackle_base": 0.30,
+    "interception_mark_tackle_speed": 0.02,
+    "interception_mark_tackle_agility": 0.01,
+    "interception_mark_tackle_yards": 4,
+    # Her kicking: weight times (her make chance less the pivot, about a
+    # typical interceptor's chance).
+    "interception_mark_kick_weight": 3.0,
+    "interception_mark_kick_pivot": 0.22,
+    # The score and the Delta restart: weight times (the drive value from
+    # her team's Delta spot less the drive value from the 20). Trailing it
+    # is positive (the restart is up the field), leading negative.
+    "interception_mark_delta_weight": 1.5,
+    # Fatigue: weight times (1 less her energy share).
+    "interception_mark_fatigue_weight": 2.0,
+    # Clock: in the last `late_seconds` of a half, drive values are scaled
+    # by time left over late_seconds, never below `late_floor`.
+    "interception_mark_late_seconds": 240,
+    "interception_mark_late_floor": 0.3,
     # Her read: noise in points on the decision for a player with no read.
     # Awareness and her team's composure sharpen the read.
     "interception_mark_read_noise": 1.0,
@@ -1113,11 +1141,30 @@ POSITION_ARCHETYPES = {
             "tackle_bonus": 0.15,
             "muff_rate": 0.12,
         },
+        # Ball playing Keeper (December 2026): coverage, ball skills and
+        # kicking together. An interception she marks is a real shot at a
+        # free kick. No kick accuracy bonus: her kicking ratings do the work
+        # (engine/kicking_specialists.py).
+        "ball_playing_keeper": {
+            "label": "Ball Playing Keeper",
+            "description": "Covers, catches and kicks: her interception marks are real scoring chances",
+            "return_yards_modifier": 0.95,
+            "deflection_bonus": 0.05,
+            "tackle_bonus": 0.0,
+            "muff_rate": 0.05,
+        },
     },
     # Line archetypes are read from the line ratings (engine/front_ratings.py)
     # and carry no play modifiers: the ratings themselves do the work.
     "line": {k: dict(v) for k, v in _FR.LINE_ARCHETYPES.items()},
 }
+
+
+# Ball playing Keeper cutoffs, old scale (current 45 kicking, 35 coverage).
+# Her kicking must also match her tackling: a kicker who covers, not an
+# all round star who happens to kick.
+BALL_PLAYING_KEEPER_KICK = 77.5
+BALL_PLAYING_KEEPER_COVER = 70.0
 
 
 def assign_archetype(player) -> str:
@@ -1159,6 +1206,14 @@ def assign_archetype(player) -> str:
         else:
             return "reliable_flanker"
     elif "Keeper" in pos:
+        # Ball playing Keeper: kicking well above a median player (current
+        # 45, old 77.5) and at least her tackling, with coverage and ball
+        # skills at least median.
+        kick_skill = _old((player.kicking + getattr(player, "kick_accuracy", player.kicking)) / 2)
+        cover = _old((getattr(player, "awareness", 35) + getattr(player, "hands", 35)) / 2)
+        if (kick_skill >= BALL_PLAYING_KEEPER_KICK and cover >= BALL_PLAYING_KEEPER_COVER
+                and kick_skill >= tck):
+            return "ball_playing_keeper"
         if spd >= 90 and spd > tck:
             return "return_keeper"
         elif lat >= 85 and stam >= 85:
@@ -5463,14 +5518,24 @@ class ViperballEngine:
         possession at the end of the return she sees, or a discount (6, then
         the other team's possession at its Delta spot) if she sees a clear
         run to goal. Possessions that she keeps are followed by the other
-        team's next drive, so those carry its value as a cost. Possession values are the engine's fitted
-        drive values (punting.DRIVE_VALUE). Her kicking sets the make chance;
-        her speed, the chasers around her and her return talent set the
-        return; awareness and her team's composure sharpen her read of the
-        open field. The special teams coordinator sets how readily she marks
-        and the head coach's risk tolerance, with the score and the clock,
-        leans her toward playing on or banking the points. Returns
-        (mark: bool, detail: dict)."""
+        team's next drive, so those carry its value as a cost. Possession
+        values are the engine's fitted drive values (punting.DRIVE_VALUE),
+        shrunk late in a half when a drive has little time to score.
+
+        On top of the points, what she and her coaches weigh (refined
+        December 2026; each a setting in V2_ENGINE_CONFIG):
+        * the chance she is tackled at once: chasers faster than her, her
+          agility, and what she reads of the players in front of her;
+        * her own kicking: a good kicker trusts the set shot;
+        * the score and the Delta restart: trailing, her team's next restart
+          is up the field, so banking the kick costs less; leading, the
+          restart is deep and keeping her field position is worth more;
+        * her fatigue;
+        * the special teams coordinator's kicking preference (careful, or
+          aggressive on returns) and the head coach's risk tolerance, with
+          the score and the clock;
+        * a small flat lean toward the set shot (interception_mark_stc_base).
+        Returns (mark: bool, detail: dict)."""
         cfg = V2_ENGINE_CONFIG
         if interceptor is None or not cfg.get("interception_mark_enabled", True):
             return False, None
@@ -5484,11 +5549,24 @@ class ViperballEngine:
         points = 5.0
         disc = float(cfg.get("discount_points", 6))
         p = self._free_kick_chance(interceptor, distance)
+        baseline = V2_ENGINE_CONFIG.get("starting_yard_line", 20)
+
+        # Late in a half a possession has little time to score, so drive
+        # values shrink and the kick's points count for more.
+        quarter, left = self.state.quarter, self.state.time_remaining
+        late_secs = float(cfg.get("interception_mark_late_seconds", 240))
+        clock = 1.0
+        if (quarter in (2, 4) or quarter >= 5) and late_secs > 0 and left < late_secs:
+            clock = max(cfg.get("interception_mark_late_floor", 0.3), left / late_secs)
+
+        def dv(spot):
+            return clock * PUNT.drive_value(spot)
+
         # Every outcome but a discount keeps the ball, and the other team's
         # next drive follows hers; a discount hands the ball over at once.
-        follow = PUNT.drive_value(V2_ENGINE_CONFIG.get("starting_yard_line", 20))
-        mark_ev = (p * (points + PUNT.drive_value(self._delta_spot(diff + points)))
-                   + (1 - p) * PUNT.drive_value(self._delta_spot(diff))) - follow
+        follow = dv(baseline)
+        mark_ev = (p * (points + dv(self._delta_spot(diff + points)))
+                   + (1 - p) * dv(self._delta_spot(diff))) - follow
 
         # Her read of the return: what a return usually brings for her,
         # against the chasers, moved toward what is really in front of her.
@@ -5501,41 +5579,81 @@ class ViperballEngine:
         read = max(0.1, min(1.0, 0.35 + 0.5 * aware + 0.15 * comp))
         seen = expected + read * (return_yards - expected)
         spot = raw_fp + seen
-        if spot >= 100:
-            play_on_ev = disc - PUNT.drive_value(self._delta_spot(-(diff + disc)))
+        clear_run = spot >= 100
+        if clear_run:
+            play_on_ev = disc - dv(self._delta_spot(-(diff + disc)))
         else:
-            play_on_ev = PUNT.drive_value(spot) - follow
+            play_on_ev = dv(spot) - follow
 
-        # Coaching. The special teams coordinator's kicking preference: how
-        # readily to mark at this distance. A careful one banks points more.
+        # The chance she is tackled at once: chasers faster than her and
+        # her agility set what she expects; her read moves it toward what
+        # is in front of her (a return of a few yards means contact now).
+        pursuers = self._interception_pursuers()
+        chase = (sum(q.speed for q in pursuers) / len(pursuers)) if pursuers else interceptor.speed
+        prior = (cfg.get("interception_mark_tackle_base", 0.30)
+                 + cfg.get("interception_mark_tackle_speed", 0.02) * (chase - interceptor.speed)
+                 - cfg.get("interception_mark_tackle_agility", 0.01)
+                 * (getattr(interceptor, "agility", 35) - 35))
+        prior = max(0.05, min(0.9, prior))
+        now = 1.0 if return_yards <= cfg.get("interception_mark_tackle_yards", 4) else 0.0
+        tackle_risk = prior + read * (now - prior)
+        tackle_lean = cfg.get("interception_mark_tackle_weight", 1.5) * tackle_risk
+
+        # Her own kicking: confidence in the set shot, around a typical
+        # interceptor's make chance.
+        kick_lean = cfg.get("interception_mark_kick_weight", 3.0) * (
+            p - cfg.get("interception_mark_kick_pivot", 0.22))
+
+        # The score and the Delta restart. Trailing, the team's restart after
+        # the kick is up the field (a miss restarts there too), so the set
+        # shot costs little; leading, the restart is deep and the
+        # intercepted field position is worth keeping.
+        delta_lean = cfg.get("interception_mark_delta_weight", 1.5) * (
+            PUNT.drive_value(self._delta_spot(diff)) - PUNT.drive_value(baseline))
+
+        # Fatigue: a tired player banks the kick rather than run.
+        energy = max(0.0, min(100.0, float(getattr(interceptor, "game_energy", 100.0))))
+        fatigue_lean = cfg.get("interception_mark_fatigue_weight", 2.0) * (1.0 - energy / 100.0)
+
+        # Coaching. The special teams coordinator's kicking preference: a
+        # careful one (field position bias) banks points, one who wants
+        # aggressive returns has her players run. Full out to the full
+        # distance, fading to nothing at the longest free kick.
         stc = self._st_preferences(self.get_offensive_team()) or {}
         full = cfg.get("interception_mark_stc_full_distance", 40)
         far = cfg.get("interception_mark_max_distance", 60)
         reach = 1.0 if distance <= full else max(0.0, (far - distance) / max(1.0, far - full))
-        stc_lean = reach * (cfg.get("interception_mark_stc_base", 3.0)
-                            + cfg.get("interception_mark_stc_weight", 1.0)
-                            * stc.get("field_position_bias", 0.0))
-        if spot >= 100:
-            # A clear run to goal: no coordinator talks her out of a discount.
-            stc_lean = 0.0
+        stc_lean = reach * (cfg.get("interception_mark_stc_base", 1.5)
+                            + cfg.get("interception_mark_stc_weight", 2.0)
+                            * stc.get("field_position_bias", 0.0)
+                            - cfg.get("interception_mark_stc_return_weight", 1.5)
+                            * stc.get("return_aggression", 0.0))
         # The head coach: risk tolerance, with the score and the clock.
         risk = self._coaching_mods().get("personality_factors", {}).get("risk_tolerance", 1.0)
         late = self.state.quarter >= 5 or (self.state.quarter == 4 and self.state.time_remaining <= 300)
-        risk_lean = cfg.get("interception_mark_risk_weight", 1.5) * (risk - 1.0)
+        risk_lean = cfg.get("interception_mark_risk_weight", 2.0) * (risk - 1.0)
         lead_lean = 0.0
         if late and diff < -points:
             risk_lean *= 2.0
         elif late and diff > 0:
             lead_lean = cfg.get("interception_mark_lead_bonus", 0.5)
+        if clear_run:
+            # A clear run to goal: no coordinator talks her out of a
+            # discount, and nobody is about to tackle her.
+            stc_lean = tackle_lean = 0.0
         noise = random.gauss(0, cfg.get("interception_mark_read_noise", 1.0) * (1.0 - read))
-        mark_score = mark_ev + stc_lean + lead_lean + noise
+        mark_score = (mark_ev + stc_lean + lead_lean + tackle_lean + kick_lean
+                      + delta_lean + fatigue_lean + noise)
         play_score = play_on_ev + risk_lean
         detail = {
             "distance": distance, "make_chance": round(p, 3),
             "mark_value": round(mark_ev, 2), "play_on_value": round(play_on_ev, 2),
             "return_seen": round(seen, 1), "read": round(read, 2),
             "stc_lean": round(stc_lean, 2), "risk_lean": round(risk_lean, 2),
-            "lead_lean": round(lead_lean, 2),
+            "lead_lean": round(lead_lean, 2), "tackle_risk": round(tackle_risk, 2),
+            "tackle_lean": round(tackle_lean, 2), "kick_lean": round(kick_lean, 2),
+            "delta_lean": round(delta_lean, 2), "fatigue_lean": round(fatigue_lean, 2),
+            "clock": round(clock, 2), "score_diff": diff,
         }
         return mark_score > play_score, detail
 
@@ -21045,6 +21163,8 @@ def generate_team_on_the_fly(
             position,
             attrs["speed"], attrs["stamina"],
             attrs["kicking"], attrs["lateral_skill"], attrs["tackling"],
+            kick_accuracy=attrs["kick_accuracy"], awareness=attrs["awareness"],
+            hands=attrs["hands"],
         )
         hometown = name_data.get("hometown", {})
 
