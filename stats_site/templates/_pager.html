@@ -33,7 +33,7 @@
    of (group label, options) for optgroups (used for independents). #}
 {% macro select_form(name, label, options, current, all_label='All', groups=None, action='') %}
 <form method="get" class="vb-filter-form"{% if action %} action="{{ action }}"{% endif %}>
-  {% for k, v in request.query_params.multi_items() %}{% if k != name and k != 'page' and v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  {% for k, v in request.query_params.multi_items() %}{% if k != name and not k.endswith('page') and v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
   <label class="vb-field"><span>{{ label }}</span>
     <select name="{{ name }}" onchange="this.form.submit()">
       <option value="">{{ all_label }}</option>
@@ -56,7 +56,7 @@
    Search button), keeping the other filters. #}
 {% macro search_form(current, label='Find', placeholder='', name='q') %}
 <form method="get" class="vb-filter-form vb-search-form" role="search">
-  {% for k, v in request.query_params.multi_items() %}{% if k != name and k != 'page' and v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  {% for k, v in request.query_params.multi_items() %}{% if k != name and not k.endswith('page') and v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
   <label class="vb-field sk-q"><span>{{ label }}</span>
     <input type="search" name="{{ name }}" value="{{ current }}" placeholder="{{ placeholder }}" autocomplete="off">
   </label>

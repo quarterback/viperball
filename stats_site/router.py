@@ -9472,7 +9472,16 @@ def high_school_index(request: Request):
                        "champion": league.state_champions.get(code, ""),
                        "champion_key": league.state_champion_keys.get(code, "")})
     tracked = {p.recruit.recruit_id for rows in dynasty._hs_pipeline.classes.values() for p in rows}
-    seniors = sorted((p for t in teams for p in t.seniors), key=lambda p: -p.overall)[:25]
+    # Team rankings and seniors page through everyone, 25 at a time, and
+    # can narrow to one state.
+    state_pick = request.query_params.get("state", "").upper()
+    if state_pick not in STATES:
+        state_pick = ""
+    pick_teams = [t for t in ranked if not state_pick or t.state == state_pick]
+    team_page, team_pager = _paginate(pick_teams, request, per_page=25, param="tpage", anchor="#t25-h")
+    seniors = sorted((p for t in teams for p in t.seniors if not state_pick or p.state == state_pick),
+                     key=lambda p: -p.overall)
+    seniors, senior_pager = _paginate(seniors, request, per_page=25, param="spage", anchor="#sr-h")
     senior_rows = []
     for p in seniors:
         row = _hs_player_row(p)
@@ -9492,8 +9501,9 @@ def high_school_index(request: Request):
         regions=[{"name": r, "champion": league.region_champions.get(r, ""),
                   "champion_key": league.region_champion_keys.get(r, ""),
                   "states": REGIONS.get(r, [])} for r in REGIONS],
-        states=states, top_teams=[_hs_team_row(t) for t in ranked[:25]],
-        top_seniors=senior_rows, team_count=len(teams),
+        states=states, top_teams=[_hs_team_row(t) for t in team_page], team_pager=team_pager,
+        top_seniors=senior_rows, senior_pager=senior_pager, team_count=len(teams),
+        state_pick=state_pick, state_choices=[(st["code"], st["name"]) for st in states],
         player_count=sum(len(t.players) for t in teams),
         game_count=len(league.schedule),
     ))
