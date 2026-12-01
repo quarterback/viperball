@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_league_macros.html" import meter %}
+{% import "_pager.html" as pg with context %}
 {% block title %}WVL {{ status.year }} careers · Viperball Stats{% endblock %}
 {% block head %}{% include "_league_style.html" %}{% endblock %}
 {% block breadcrumb %}{% endblock %}
@@ -14,22 +15,23 @@
 <section class="lg-sec" aria-labelledby="pc-h">
   <h2 id="pc-h">Player careers</h2>
   <p class="vb-meta">College graduates whose careers carry on in the WVL.</p>
-  {% if players %}
-  <label class="vb-field" style="max-width:360px;margin-bottom:16px"><span>Find a player or club</span>
-    <input type="search" id="pc-q" placeholder="Name" autocomplete="off">
-  </label>
-  {% endif %}
+  <div class="lg-tools">
+  {{ pg.select_form('status', 'Status', [('active', 'Active'), ('retired', 'Retired')], status_pick, 'Everyone') }}
+  {% if clubs %}{{ pg.select_form('club', 'Club', clubs, club, 'Every club') }}{% endif %}
+  {{ pg.search_form(q, 'Find a player or club', 'Name') }}
+  </div>
+  {{ pg.pager(pager, 'Players', 'Player pages, top') }}
   <div class="table-scroll">
-  <table class="lg-table">
+  <table class="lg-table"{% if pager.pages > 1 %} data-paged{% endif %}>
     <thead>
       <tr>
-        <th>Player</th><th>Position</th><th>Club</th><th>Overall</th><th class="num">Age</th><th>Status</th>
-        <th class="num">Seasons</th><th class="num">Games</th><th class="num">Career yards</th><th class="num">Career TD</th><th class="num">Yards this year</th>
+        {{ pg.th('Player', 'name', sort, dir, num=False, first='asc') }}{{ pg.th('Position', 'position', sort, dir, num=False, first='asc') }}{{ pg.th('Club', 'club', sort, dir, num=False, first='asc') }}{{ pg.th('Overall', 'overall', sort, dir, num=False) }}{{ pg.th('Age', 'age', sort, dir, first='asc') }}{{ pg.th('Status', 'status', sort, dir, num=False, first='asc') }}
+        {{ pg.th('Seasons', 'career_seasons', sort, dir) }}{{ pg.th('Games', 'career_games', sort, dir) }}{{ pg.th('Career yards', 'career_yards', sort, dir) }}{{ pg.th('Career TD', 'career_touchdowns', sort, dir) }}{{ pg.th('Yards this year', 'season_yards', sort, dir) }}
       </tr>
     </thead>
     <tbody id="pc-body">
     {% for p in players %}
-    <tr data-q="{{ (p.name ~ ' ' ~ p.club)|lower }}">
+    <tr>
       <td><a class="vb-name" href="/stats/wvl/{{ league_id }}/player/{{ p.player_id }}">{{ p.name }}</a></td>
       <td><span class="lg-pos">{{ p.position }}</span></td>
       <td>{{ p.club }}</td>
@@ -43,21 +45,11 @@
       <td class="num">{{ p.season_yards|stat }}</td>
     </tr>
     {% endfor %}
-    {% if not players %}<tr><td colspan="11" class="lg-dim">No careers yet.</td></tr>{% endif %}
+    {% if not players %}<tr><td colspan="11" class="lg-dim">{% if q or club or status_pick %}No players match these choices.{% else %}No careers yet.{% endif %}</td></tr>{% endif %}
     </tbody>
   </table>
   </div>
+  {{ pg.pager(pager, 'Players', 'Player pages, bottom') }}
 </section>
-{% if players %}
-<script>
-(function () {
-  var q = document.getElementById('pc-q');
-  q.addEventListener('input', function () {
-    var t = q.value.trim().toLowerCase();
-    document.querySelectorAll('#pc-body tr').forEach(function (r) { r.hidden = t && r.dataset.q.indexOf(t) < 0; });
-  });
-})();
-</script>
-{% endif %}
 </div>
 {% endblock %}

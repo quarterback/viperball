@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_league_macros.html" import meter %}
+{% import "_pager.html" as pg with context %}
 {% block title %}High school · Viperball Stats{% endblock %}
 {% block head %}{% include "_league_style.html" %}
 <style>
@@ -69,14 +70,16 @@
 </section>
 
 <section class="lg-sec" aria-labelledby="t25-h">
-  <h2 id="t25-h">Top 25 teams</h2>
+  <h2 id="t25-h">{% if state_pick %}{{ state_pick }} team rankings{% else %}Team rankings{% endif %}</h2>
+  <div class="vb-filter-row">{{ pg.select_form('state', 'State', state_choices, state_pick, 'All states', action='#t25-h') }}</div>
+  {{ pg.pager(team_pager, 'Teams', 'Team ranking pages, top') }}
   <div class="table-scroll">
-  <table class="lg-table">
+  <table class="lg-table"{% if team_pager.pages > 1 %} data-paged{% endif %}>
     <thead><tr><th>Team</th><th>State</th><th>Conference</th><th class="num">W-L</th><th class="num">PF</th><th class="num">PA</th><th>Titles</th></tr></thead>
     <tbody>
     {% for t in top_teams %}
     <tr>
-      <td><span class="lg-team"><small>{{ loop.index }}</small><a href="/stats/high-school/team/{{ (t.key)|urlencode }}">{{ t.name }}</a></span></td>
+      <td><span class="lg-team"><small>{{ team_pager.offset + loop.index }}</small><a href="/stats/high-school/team/{{ (t.key)|urlencode }}">{{ t.name }}</a></span></td>
       <td><a href="/stats/high-school/state/{{ t.state }}">{{ t.state }}</a></td>
       <td>{{ t.conference }}</td>
       <td class="num" data-sort="{{ t.wins - t.losses }}">{{ t.wins }}-{{ t.losses }}</td>
@@ -88,18 +91,20 @@
     </tbody>
   </table>
   </div>
+  {{ pg.pager(team_pager, 'Teams', 'Team ranking pages, bottom') }}
 </section>
 
 <section class="lg-sec" aria-labelledby="sr-h">
-  <h2 id="sr-h">Top seniors</h2>
-  <p class="vb-meta">This year's graduating class by rating. They go into college recruiting this offseason. <a href="/stats/recruiting/hs-rankings">Every high school player</a></p>
+  <h2 id="sr-h">Top seniors{% if state_pick %} in {{ state_pick }}{% endif %}</h2>
+  <p class="vb-meta">This year's graduating class by rating. They go into college recruiting this offseason.</p>
+  {{ pg.pager(senior_pager, 'Seniors', 'Senior pages, top') }}
   <div class="table-scroll">
-  <table class="lg-table">
+  <table class="lg-table"{% if senior_pager.pages > 1 %} data-paged{% endif %}>
     <thead><tr><th>Player</th><th>Position</th><th>School</th><th>State</th><th>Overall</th><th class="num">Stars</th><th class="num">Yards</th><th class="num">TD</th><th class="num">Tackles</th></tr></thead>
     <tbody>
     {% for p in top_seniors %}
     <tr>
-      <td><span class="lg-team"><small>{{ loop.index }}</small>{% if p.tracked %}<a href="/stats/recruiting/recruit/{{ p.player_id|urlencode }}">{{ p.name }}</a>{% else %}<b>{{ p.name }}</b>{% endif %}</span></td>
+      <td><span class="lg-team"><small>{{ senior_pager.offset + loop.index }}</small>{% if p.tracked %}<a href="/stats/recruiting/recruit/{{ p.player_id|urlencode }}">{{ p.name }}</a>{% else %}<b>{{ p.name }}</b>{% endif %}</span></td>
       <td><span class="lg-pos">{{ p.position }}</span></td>
       <td><a href="/stats/high-school/team/{{ (p.school ~ "_" ~ p.state)|urlencode }}">{{ p.school }}</a></td>
       <td><a href="/stats/high-school/state/{{ p.state }}">{{ p.state }}</a></td>
@@ -113,6 +118,7 @@
     </tbody>
   </table>
   </div>
+  {{ pg.pager(senior_pager, 'Seniors', 'Senior pages, bottom') }}
 </section>
 
 <section class="lg-sec" aria-labelledby="stt-h">

@@ -38,24 +38,29 @@
 {% if wk_list %}
 {% set cur = schedule.get('current_week', 0) if schedule is mapping else 0 %}
 {% set start = selected_week if selected_week else ([cur, 1]|max if cur else 1) %}
-<form class="lg-tools" role="search" onsubmit="return false">
+{% set wk_nums = wk_list|map('first')|list %}
+{% set pick = request.query_params.get('week', '') %}
+{% set show_wk = 'all' if pick == 'all' else ((pick|int) if (pick|int) in wk_nums else (start if start in wk_nums else (wk_nums[0] if wk_nums else 0))) %}
+{% set wi = wk_nums.index(show_wk) if show_wk in wk_nums else -1 %}
+<form class="lg-tools" role="search" method="get">
   <div class="vb-field"><label for="sc-week">Week</label>
     <div class="lg-weekrow">
-      <button type="button" class="lg-arrow" id="sc-prev" aria-label="Previous week">&#8249;</button>
-      <select id="sc-week">
-        <option value="all">Every week</option>
-        {% for wk, games in wk_list %}<option value="{{ wk }}"{% if wk == start %} selected{% endif %}>Week {{ wk }}</option>{% endfor %}
+      {% if wi > 0 %}<a class="lg-arrow" href="{{ qs(request, week=wk_nums[wi - 1]) }}" aria-label="Previous week">&#8249;</a>{% else %}<span class="lg-arrow" aria-hidden="true">&#8249;</span>{% endif %}
+      <select id="sc-week" name="week" onchange="this.form.submit()">
+        <option value="all"{% if show_wk == 'all' %} selected{% endif %}>Every week</option>
+        {% for wk in wk_nums %}<option value="{{ wk }}"{% if wk == show_wk %} selected{% endif %}>Week {{ wk }}</option>{% endfor %}
       </select>
-      <button type="button" class="lg-arrow" id="sc-next" aria-label="Next week">&#8250;</button>
+      {% if wi >= 0 and wi < wk_nums|length - 1 %}<a class="lg-arrow" href="{{ qs(request, week=wk_nums[wi + 1]) }}" aria-label="Next week">&#8250;</a>{% else %}<span class="lg-arrow" aria-hidden="true">&#8250;</span>{% endif %}
     </div>
   </div>
   <label class="vb-field"><span>Find a team</span>
-    <input type="search" id="sc-q" placeholder="Team name" autocomplete="off">
+    <input type="search" id="sc-q" name="q" value="{{ request.query_params.get('q', '') }}" placeholder="Team name" autocomplete="off">
   </label>
+  <button class="vb-btn vb-btn-sm" type="submit">Apply</button>
 </form>
 
 <div class="vb-stack" style="gap:28px;margin-top:20px" id="sc-list">
-{% for wk, games in wk_list %}
+{% for wk, games in wk_list if show_wk == 'all' or wk == show_wk %}
 {% set played = games|selectattr('home_score', 'defined')|list %}
 <section class="lg-sb" data-week="{{ wk }}" aria-labelledby="wk-{{ wk }}">
   <h2 class="lg-sb-h" id="wk-{{ wk }}">Week {{ wk }} <span class="vb-meta">{% if played|length == games|length and games %}Final{% elif played %}{{ played|length }} of {{ games|length }} played{% else %}Not played yet{% endif %}</span></h2>
@@ -76,29 +81,19 @@
 <p class="vb-body" id="sc-none" hidden>No games match.</p>
 <script>
 (function () {
-  var sel = document.getElementById('sc-week'), q = document.getElementById('sc-q'), none = document.getElementById('sc-none');
+  /* Typing filters the games on this page at once; Apply searches again. */
+  var q = document.getElementById('sc-q'), none = document.getElementById('sc-none');
   var secs = Array.prototype.slice.call(document.querySelectorAll('#sc-list .lg-sb'));
-  var p = new URLSearchParams(location.search);
-  if (p.get('week')) sel.value = p.get('week');
-  if (p.get('q')) q.value = p.get('q');
   function apply() {
-    var w = sel.value, t = q.value.trim().toLowerCase(), any = false;
+    var t = q.value.trim().toLowerCase(), any = false;
     secs.forEach(function (s) {
       var shown = 0;
-      s.querySelectorAll('.lg-card').forEach(function (c) { var k = !t || c.dataset.teams.indexOf(t) >= 0; c.hidden = !k; if (k) shown++; });
-      s.hidden = (w !== 'all' && s.dataset.week !== w) || !shown;
+      s.querySelectorAll('.lg-card').forEach(function (c) { var k = !t || (c.dataset.teams || '').indexOf(t) >= 0; c.hidden = !k; if (k) shown++; });
+      s.hidden = !shown;
       if (!s.hidden) any = true;
     });
     none.hidden = any;
-    var u = new URLSearchParams();
-    if (w !== 'all') u.set('week', w);
-    if (t) u.set('q', q.value.trim());
-    history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
   }
-  function step(d) { var i = sel.selectedIndex + d; if (i >= 1 && i < sel.options.length) { sel.selectedIndex = i; apply(); } }
-  document.getElementById('sc-prev').addEventListener('click', function () { step(-1); });
-  document.getElementById('sc-next').addEventListener('click', function () { step(1); });
-  sel.addEventListener('change', apply);
   q.addEventListener('input', apply);
   apply();
 })();

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ year }} recruiting class · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}Every recruit in the {{ year }} class: national rank, stars, position, home and where she signed.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>Recruiting classes</div></div>
+{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/stats/static/finance.css">
+<style>
+.tp-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.tp-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--fg-dim); text-transform: uppercase; letter-spacing: .04em; }
+.tp-filters select { min-height: 44px; padding: 0 36px 0 16px; border-radius: 999px; border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 600 15px var(--font-ui); }
+.tp-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.tp-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-group h2 { font-size: 22px; padding-bottom: 10px; border-bottom: 1px solid var(--line); margin: 0 0 4px; }
+.tp-list { list-style: none; margin: 0; padding: 0; }
+.tp-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tp-face { position: relative; width: 64px; height: 64px; }
+.tp-face img, .tp-noface { width: 64px; height: 64px; border-radius: 50%; background: var(--chip); object-fit: cover; image-rendering: pixelated; display: block; }
+.tp-pos { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); background: var(--bg-alt); border: 1px solid var(--control-border); border-radius: 4px; padding: 0 5px; font: 600 11px var(--font-ui); color: var(--fg-mid); white-space: nowrap; }
+.tp-who { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tp-who a { font-size: 18px; font-weight: 700; color: var(--accent); text-decoration: none; overflow-wrap: anywhere; }
+.tp-rate { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: var(--fg-mid); }
+.tp-stars { color: #e2a400; letter-spacing: 1px; }
+.tp-stars i { color: var(--line); font-style: normal; }
+.tp-tag { border: 1px solid var(--control-border); border-radius: 4px; padding: 0 5px; font-size: 12px; font-weight: 600; }
+.tp-why { font-size: 13px; color: var(--fg-dim); }
+.tp-move { display: flex; align-items: center; gap: 8px; }
+.tp-crest { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--font-ui); color: var(--ink, var(--c2)); background: var(--c1); border: 2px solid var(--c2); text-decoration: none; }
+.tp-arrow { color: var(--fg-dim); font-size: 20px; }
+.tp-none { width: 44px; height: 44px; border-radius: 50%; border: 1px dashed var(--control-border); display: grid; place-items: center; color: var(--fg-dim); font-size: 12px; }
+@media (max-width: 520px) {
+  .tp-row { grid-template-columns: 56px minmax(0, 1fr); }
+  .tp-face, .tp-face img, .tp-noface { width: 56px; height: 56px; }
+  .tp-move { grid-column: 2; }
+}
+</style>
+{% endblock %}
+{% block content %}
+{% set fin_here = 'recruits' %}{% include "nil/_finnav.html" %}
+<div class="vb-page" style="margin-top:14px">
+  <header class="vb-stack" style="gap:8px">
+    <h1>{% if year %}{{ year }} recruiting class{% else %}Recruiting classes{% endif %}</h1>
+    {% if recorded %}<p class="vb-meta">{{ total }} {{ 'teams' if view == 'teams' else 'recruits' }} shown. Ranked by stars, then rating. <a href="/stats/nil/{{ session_id }}/portal{% if year %}?year={{ year }}{% endif %}">Transfer portal for this year</a></p>{% endif %}
+  </header>
+
+  {% if years %}
+  <form class="tp-filters" method="get" aria-label="Filter the class">
+    <input type="hidden" name="view" value="{{ view }}">
+    <label>Year<select name="year" onchange="this.form.submit()">{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
+    <label>School<select name="school" onchange="this.form.submit()"><option value="">All schools</option>{% for sc in schools %}<option{% if sc == school %} selected{% endif %}>{{ sc }}</option>{% endfor %}</select></label>
+    <label>Stars<select name="stars" onchange="this.form.submit()"><option value="">All</option>{% for k in ('5', '4', '3', '2', '1') %}<option value="{{ k }}"{% if k == stars %} selected{% endif %}>{{ k }} star</option>{% endfor %}</select></label>
+    <label>Position<select name="position" onchange="this.form.submit()"><option value="">All positions</option>{% for p in positions %}<option{% if p == position %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+    <label>Status<select name="status" onchange="this.form.submit()"><option value="">All</option>{% for k in ('Signed', 'Unsigned') %}<option{% if k == status %} selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+    <noscript><button class="vb-btn vb-btn-sm" type="submit">Apply</button></noscript>
+  </form>
+  {% endif %}
+
+  {% set q = '&year=' ~ (year or '') ~ ('&school=' ~ school|urlencode if school else '') ~ ('&stars=' ~ stars if stars else '') ~ ('&position=' ~ position|urlencode if position else '') ~ ('&status=' ~ status if status else '') %}
+  <nav class="tp-tabs" aria-label="View">
+    {% for k, label in (('top', 'Top recruits'), ('teams', 'Team classes'), ('position', 'Position')) %}
+    <a class="vb-btn vb-btn-sm{% if view == k %} vb-btn-ink{% endif %}" href="?view={{ k }}{{ q }}"{% if view == k %} aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  {% if not years %}
+  <p class="vb-body">No recruiting class yet. Classes are saved each year after signing day.</p>
+  {% elif not recorded %}
+  <p class="vb-body">The {{ year }} class was signed before classes were saved by year, so only its team rankings are on record.</p>
+  {% if rankings %}
+  <div class="table-scroll"><table class="vb-table">
+    <thead><tr><th scope="col" class="num">Rank</th><th scope="col">School</th><th scope="col" class="num">Average stars</th><th scope="col" class="num">Signed</th></tr></thead>
+    <tbody>{% for t in rankings %}<tr><td class="num">{{ loop.index }}</td><th scope="row">{{ t[0] }}</th><td class="num">{{ t[1] }}</td><td class="num">{{ t[2] }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% elif view == 'teams' %}
+  <div class="table-scroll"><table class="vb-table">
+    <thead><tr><th scope="col" class="num">Rank</th><th scope="col">School</th><th scope="col" class="num">Signed</th><th scope="col" class="num">Average stars</th><th scope="col" class="num">5 star</th><th scope="col" class="num">4 star</th><th scope="col">Top recruit</th></tr></thead>
+    <tbody>
+    {% for t in team_rows %}
+    <tr class="vb-hover"><td class="num">{{ first + loop.index0 }}</td><th scope="row"><a href="?view=top&year={{ year }}&school={{ t.team|urlencode }}">{{ t.team }}</a></th><td class="num">{{ t.n }}</td><td class="num">{{ t.avg }}</td><td class="num">{{ t.five }}</td><td class="num">{{ t.four }}</td><td>{{ t.best.name }} <span class="vb-meta" style="display:inline">{{ t.best.pos }}, No. {{ t.best.rank }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {% for g in groups %}
+  <section class="tp-group" aria-label="{{ g.label }}">
+    <h2>{{ g.label }} <span class="vb-meta" style="display:inline;font-size:16px">{{ g.full }}</span></h2>
+    <ul class="tp-list">
+    {% for r in g.rows %}
+      <li class="tp-row">
+        <div class="tp-face"><span class="tp-noface" aria-hidden="true"></span><span class="tp-pos">{{ r.pos }}</span></div>
+        <div class="tp-who">
+          {% if r.to %}<a href="/stats/college/{{ session_id }}/player/{{ r.to|urlencode }}/{{ r.name|urlencode }}">{{ r.name }}</a>{% else %}<span style="font-size:18px;font-weight:700">{{ r.name }}</span>{% endif %}
+          <span class="tp-rate"><span class="tp-tag">No. {{ r.rank }}</span><span class="tp-stars" aria-label="{{ r.stars }} stars">{% for i in range(5) %}{% if i < r.stars %}★{% else %}<i>★</i>{% endif %}{% endfor %}</span><b>{{ r.ovr }}</b>{% if r.walkon %}<span class="tp-tag">Walk on</span>{% endif %}</span>
+          <span class="tp-why">{{ r.home }}{% if r.hs %}, {{ r.hs }}{% endif %}</span>
+        </div>
+        <div class="tp-move" aria-label="{{ 'Signed with ' ~ r.to if r.to else 'Unsigned' }}">
+          {% if r.to_chip %}{% set t = r.to_chip %}<a class="tp-crest" style="--c1:{{ t.c1 }};--c2:{{ t.c2 }};{% if t.ink %}color:{{ t.ink }}{% endif %}" href="?view={{ view }}&year={{ year }}&school={{ t.name|urlencode }}" title="{{ t.name }}">{{ t.abbr }}</a>
+          {% else %}<span class="tp-none" title="Unsigned">None</span>{% endif %}
+        </div>
+      </li>
+    {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+  {% endif %}
+
+  {% if pages > 1 %}
+  <nav class="tp-pager" aria-label="Pages">
+    {% if page > 1 %}<a class="vb-btn vb-btn-sm" href="?view={{ view }}{{ q }}&page={{ page - 1 }}">Previous</a>{% endif %}
+    <span class="vb-meta">{{ first }} to {{ last }} of {{ total }}, page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="vb-btn vb-btn-sm" href="?view={{ view }}{{ q }}&page={{ page + 1 }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

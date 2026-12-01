@@ -230,6 +230,23 @@ async def _stats_error_page(request, exc):
         "section": "",
     }, status_code=exc.status_code)
 
+@_stats_app.exception_handler(Exception)
+async def _stats_crash_page(request, exc):
+    """Any error a stats page did not expect: log it in full and show the
+    site's error page with a way back, never the bare server error text."""
+    import logging
+    logging.getLogger("viperball").exception("Stats page failed: %s %s", request.method, request.url.path)
+    wants_html = "text/html" in (request.headers.get("accept") or "") and not request.url.path.endswith(".json")
+    if not wants_html:
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"detail": "Internal error"}, status_code=500)
+    from stats_site.router import templates as _tpl
+    return _tpl.TemplateResponse(request, "error.html", {
+        "request": request, "status": 500,
+        "detail": "Something broke on our side. Use the menu or go back to return to your game",
+        "section": "",
+    }, status_code=500)
+
 # Serve generated pixel-art face images at /stats/static/faces/<player_id>.png
 from starlette.staticfiles import StaticFiles as _StaticFiles
 _STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "stats_site", "static")
@@ -338,6 +355,19 @@ async def _start_session_cleanup():
     asyncio.create_task(_session_cleanup_loop())
 
 
+@app.on_event("startup")
+async def _clear_heavy_history():
+    """Old dynasty saves were copied into history on every write and filled
+    the disk. Clear them in the background at start."""
+    def _run():
+        try:
+            from engine.db import clear_heavy_history
+            clear_heavy_history()
+        except Exception:
+            logging.getLogger("viperball").warning("Clearing save history failed", exc_info=True)
+    asyncio.get_event_loop().run_in_executor(None, _run)
+
+
 class SimulateRequest(BaseModel):
     home: str
     away: str
@@ -364,6 +394,8 @@ class DebugPlayRequest(BaseModel):
 
 class CreateSeasonRequest(BaseModel):
     keep_play_by_play: bool = False
+    # Bonus possession after an interception. Off by default.
+    bonus_possessions: bool = False
     name: str = "2026 CVL Season"
     games_per_team: int = 12
     playoff_size: int = 8
@@ -399,6 +431,8 @@ class CreateDynastyRequest(BaseModel):
     games_per_team: int = 12
     playoff_size: int = 8
     bowl_count: int = 4
+    # Bonus possession after an interception, for every season. Off by default.
+    bonus_possessions: bool = False
 
 
 class SimulateWeekRequest(BaseModel):
@@ -1457,6 +1491,7 @@ def create_season_endpoint(session_id: str, req: CreateSeasonRequest):
 
     season.playbook_assignments = assignments
     season.keep_play_by_play = req.keep_play_by_play
+    season.bonus_possessions = bool(req.bonus_possessions)
 
     history_results = []
     history_years = max(0, min(100, req.history_years))
@@ -2764,6 +2799,7 @@ def create_dynasty_endpoint(session_id: str, req: CreateDynastyRequest):
         playoff_size=req.playoff_size,
         bowl_count=req.bowl_count,
     )
+    dynasty.bonus_possessions = bool(req.bonus_possessions)
 
     if books:
         dynasty.playbook_assignments[req.coach_team] = books
@@ -3091,6 +3127,7 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
     session["season"] = season
     season.human_teams = list(session.get("human_teams", []))
     season.keep_play_by_play = req.keep_play_by_play
+    season.bonus_possessions = bool(getattr(dynasty, "bonus_possessions", False))
     # Attach live prestige tracking so it updates after every game
     dynasty.attach_prestige_to_season(season)
     dynasty.attach_installations_to_season(season)
@@ -4509,6 +4546,7 @@ def offseason_recruiting_resolve(session_id: str):
         "signing_log": phased.get("signing_log", []),
         "phase_summary": phased.get("phase_summary", {}),
         "walkons": {},
+        "recruits": __import__("engine.recruiting", fromlist=["class_record"]).class_record(recruit_pool, signed),
     }
     dynasty._last_recruit_pool = recruit_pool
     dynasty._pending_signed_recruits = signed

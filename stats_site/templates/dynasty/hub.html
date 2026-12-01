@@ -111,7 +111,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
       </ol>
 
     {% if ph == 'nil' and nil %}
-    <p class="vb-body">Your general manager{% if front_gm %}, <a href="/stats/nil/{{ session_id }}/team/{{ c.team|urlencode }}">{{ front_gm.name }}</a>,{% endif %} set this year's NIL budget at <strong class="vb-num">{{ nil.annual_budget|bucks }}</strong>: {{ nil.retention_pool|bucks }} to keep players, {{ nil.portal_pool|bucks }} for the portal and {{ nil.recruiting_pool|bucks }} for recruits. The rest pays the roster.</p>
+    <p class="vb-body">Your general manager{% if front_gm %}, <a href="/stats/nil/{{ session_id }}/gm/{{ front_gm.id }}">{{ front_gm.name }}</a>,{% endif %} set this year's NIL budget at <strong class="vb-num">{{ nil.annual_budget|bucks }}</strong>: {{ nil.retention_pool|bucks }} to keep players, {{ nil.portal_pool|bucks }} for the portal and {{ nil.recruiting_pool|bucks }} for recruits. The rest pays the roster.</p>
     {% if nil.retention_spent %}<p class="vb-body">The GM has already spent {{ nil.retention_spent|bucks }} on raises for players who asked for more.</p>{% endif %}
     <p class="vb-meta">The GM runs the money on their own. You choose who you want in the portal and on signing day; the GM decides what gets funded. <a href="/stats/nil/{{ session_id }}/#portal">See who left for money</a>.</p>
     <form class="ck-form" method="post" action="/stats/do">

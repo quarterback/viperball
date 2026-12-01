@@ -1646,3 +1646,46 @@ Added 1 December. Full mechanic, formulas and measurements: the last section of 
 **Reusing it.** The ladder needs a resource order (the pool), a prestige order before each season, season records with postseason flags and a scoring function for candidates. The neighbour expectation works in any league with enough teams.
 
 **Open.** Power coordinators take a growing share of head jobs as appeal compounds; the human's head coach is never pursued and there is no page to answer an offer; small overruns of a pool are possible when a seat's cap floor exceeds the room left.
+
+
+## The Discount and Interception Mark Rule
+
+Added 1 December. Full rule, settings and measurements: [aar_2026-12-01_discounts_and_free_kicks.md](aar_2026-12-01_discounts_and_free_kicks.md). Code: `_interception_return_yards`, `_interception_pursuit`, `_interception_mark_choice`, `_free_kick_chance`, `_interception_mark_play` and `_delta_spot` in `engine/game_engine.py`; methods `discount` and `free_kick` in `engine/box_score_ledger.py`.
+
+**What it solves.** About one interception in five was returned for a 9 point touchdown, which made the game chaotic in the wrong way. The owner wants slower players, a covered field and the Australian rules mark.
+
+**Where the idea came from.** The rules committee: the Australian rules mark and set shot, and the football free kick after a fair catch, a rule that exists and is almost never used.
+
+**How it works, in order.** (1) An interception happens as before; its frequency is unchanged. (2) The return is rolled: base yards plus the interceptor's speed and agility, less the chase by the other team's three fastest players, with yards past the open field mark mostly cut off. (3) Within 60 yards of kick distance she chooses between marking and playing on by expected points (make chance times 5 plus the Delta spot possession, against the return she sees and the possession where it ends, or a discount on a clear run), with the coordinator's kicking preference, the head coach's risk tolerance, the score and the clock. (4) A mark: an unopposed snap kick by her, then her team's ball at the Delta spot after the kick's points. (5) Playing on: a discount if she reaches the goal (6 points, the other team receives at its Delta spot), otherwise her team's ball at the end of the return. A mark never earns a bonus possession.
+
+**Deterministic.** Uses the game's random stream like every other play; no new stream.
+
+**Constants.** Returns (base, per unit of talent, spread): kick pass (11, 9, 13), lateral and kick lateral (12, 10, 14); chase 15 percent at even speed plus 1.2 percent a point of speed edge, capped at 35 percent; open field 18 yards, kept at 70 percent past it; discount 6; mark range 60 yards; coordinator lean 3.0 plus 1.0 per unit of field position bias, full to 40 yards and gone at 60; risk 1.5 points per unit of risk tolerance above 1, doubled late when trailing by more than 5; leading late 0.5; read noise 1.0 point.
+
+**Measured (100 games, no staffs, bonus possessions off).** Discounts per interception 0.192 to 0.043; marks per interception 0.19; free kicks made 23 percent from an average 41.5 yards; points per game 78.9 to 75.4; interceptions per kick pass 0.0434 to 0.0416 (noise).
+
+**What the site shows.** Play by play ("marks the interception and takes a free kick", made or missed, and where her team keeps the ball), DTD, MK and FK columns, discounts and interception free kicks as scoring reconciliation and scoring profile lines, leaders sorts and the player page.
+
+**Reusing it.** Needs a possession value table by field position, a restart rule and a kick accuracy model. The coordinator lean is the honest knob: without it the value table alone almost never chooses the kick.
+
+**Open.** The mark share depends on the lean; free kicks are mostly taken by weak kickers; player generation does not yet value kicking for defenders; a mark does not show in the marker's own play list.
+
+
+
+## Defensive kicking and the refined mark decision
+
+Added 1 December. Full mechanic, settings and measurements: the last section of [aar_2026-12-01_discounts_and_free_kicks.md](aar_2026-12-01_discounts_and_free_kicks.md). Code: `engine/kicking_specialists.py`; `assign_archetype` and `_interception_mark_choice` in `engine/game_engine.py`; `reach` in `engine/dev_stock.py`; `auto_recruit_team` in `engine/recruiting.py`; `portal_preference` in `engine/program_policy.py`; `roll_stats` in `engine/talent.py`; `generate_player_attributes` in `scripts/generate_rosters.py`.
+
+**What it solves.** Free kicks after a mark went in about one time in four because the players who intercept kick modestly, and the mark decision leaned on a flat 3 point preference.
+
+**How it works, in order.** (1) One table gives kicking's importance from 0 to 1 by position and archetype (Zeroback 1, Keeper 0.6, ball playing Keeper 1, a Viper or flanker who plays defensive back 0.35, other Vipers and flankers by archetype, linemen 0.05). (2) A new player is a kicking specialist with chance 0.4 times importance (not Zerobacks) and gains about 10 on kicking and accuracy and 7 on power. (3) A Keeper whose kicking and accuracy average at least 45 and at least her tackling, with awareness and hands averaging at least 35, is a ball playing Keeper. (4) Keepers weigh kicking more in the overall. (5) The special teams coordinator reaches Keepers, and defensive backs who kick 40 or more, with a full coordinator's voice. (6) CPU recruiting and the portal add up to 10 percent for kicking above a player's other ratings, times importance. (7) The mark decision adds the chance of being tackled at once, her kicking, the Delta restart from the score, fatigue, a clock scale on drive values late in a half, and the coordinator's field position bias and return aggression to the drive value comparison; the flat lean is 1.5.
+
+**Deterministic.** The specialty draw is seeded from the player's own rolled ratings (stable hash), so it moves no other roll; the mark decision uses the game's random stream as before.
+
+**Constants.** Specialty rate 0.4; boosts 10, 10, 7 (sd 3); ball playing cutoffs old scale 77.5 and 70; Keeper overall weights kicking 0.8, accuracy 0.6, power 0.5; coordinator reach 1.0 to Keepers and kicking backs (eye 40), 0.6 otherwise; recruiting fit 0.10. Mark: flat 1.5; coordinator 2.0 per unit of field position bias, less 1.5 per unit of return aggression; risk 2.0; tackle weight 1.5 (base 0.30, 0.02 per point of chaser speed edge, less 0.01 per point of agility over 35, 4 yard contact read); kicking 3.0 times (make chance less 0.22); Delta 1.5 times the drive value difference from the 20; fatigue 2.0; clock from 240 seconds left in a half, floor 0.3.
+
+**Measured (fresh league seed 2026; 30 games, no staffs).** Keeper kicking 36.4 to 39.5, Vipers and flankers 35.0 to 36.1, linemen 32.0 to 32.3, Zerobacks unchanged; ball playing Keepers 16 percent of Keepers. Marks per game 0.73 to 0.77; mean make chance when marking 0.22 to 0.21; trailing teams mark 24 percent of their interceptions, leading teams 12 (before 14 and 20). A 100 game check: free kicks made 23 percent.
+
+**Reusing it.** Any game where a defender can take a shot: one importance table drives generation, teaching and recruiting together, so the specialists appear without raising the whole league.
+
+**Open.** Long dynasty drift of defensive kicking (and so of the make rate) is not measured; pro, WVL and international generators have no specialty roll.

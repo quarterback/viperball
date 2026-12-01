@@ -1304,6 +1304,9 @@ class Season:
     # Keep full play by play for every game, not only human teams' games.
     keep_play_by_play: bool = False
 
+    # Bonus possessions after an interception. Off by default.
+    bonus_possessions: bool = False
+
     # Live prestige — updated after every game via adjust_prestige_postgame.
     # Set by Dynasty at season start; None means prestige tracking is off.
     team_prestige: Optional[Dict[str, int]] = None
@@ -2134,6 +2137,7 @@ class Season:
             neutral_site=is_neutral,
             is_playoff=is_postseason,
             referee_crew=ref_crew_obj,
+            bonus_possessions=bool(getattr(self, "bonus_possessions", False)),
             **injury_kwargs,
             **dq_kwargs,
             **coaching_kwargs,

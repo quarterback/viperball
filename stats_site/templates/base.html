@@ -1600,6 +1600,11 @@ html { scroll-padding-top: 88px; }
 /* Focus is always visible, including on text fields that only changed border color before. */
 :is(select, input, textarea):focus-visible { outline: 2px solid var(--accent) !important; outline-offset: 2px; }
 /* Sort buttons inside table headers look like the header text. */
+.vb-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin: 16px 0; }
+.vb-pager-gap { min-width: 1px; }
+.vb-filter-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 0; }
+a.vb-th-link { display: inline-flex; align-items: center; min-width: 24px; min-height: 24px; color: inherit; text-decoration: none; white-space: nowrap; }
+a.vb-th-link:hover { color: var(--fg-bright); text-decoration: underline; }
 button.th-sort { display: inline-flex; align-items: center; min-width: 24px; min-height: 24px; background: none; border: 0; border-radius: 0; padding: 0; margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; cursor: pointer; }
 button.th-sort:hover { color: var(--fg-bright); }
 /* Scrolling tables that take keyboard focus show it. */
@@ -1642,7 +1647,7 @@ button.th-sort:hover { color: var(--fg-bright); }
     <nav id="main-nav" aria-label="Main">
       <a title="College" href="/stats/college/" {% if section == 'college' %}class="active" aria-current="page"{% endif %}>{{ icon("ball") }}<span>College</span></a>
       <a title="Dynasty" href="/stats/dynasty/" {% if section == 'dynasty' %}class="active" aria-current="page"{% endif %}>{{ icon("crown") }}<span>Dynasty</span></a>
-      <a title="NIL" href="/stats/nil/" {% if section == 'nil' %}class="active" aria-current="page"{% endif %}>{{ icon("coin") }}<span>NIL</span></a>
+      <a title="Finances &amp; NIL" href="/stats/nil/" {% if section == 'nil' %}class="active" aria-current="page"{% endif %}>{{ icon("coin") }}<span>Finances &amp; NIL</span></a>
       <a title="Pro" href="/stats/pro/" {% if section == 'pro' %}class="active" aria-current="page"{% endif %}>{{ icon("trophy") }}<span>Pro</span></a>
       <a title="WVL" href="/stats/wvl/" {% if section == 'wvl' %}class="active" aria-current="page"{% endif %}>{{ icon("planet") }}<span>WVL</span></a>
       <a title="High School" href="/stats/high-school/" {% if section == 'high-school' %}class="active" aria-current="page"{% endif %}>{{ icon("school") }}<span>High School</span></a>
@@ -2013,6 +2018,9 @@ function showToast(msg) {
     if (!tbody) return;
 
     ths.forEach(function(th, colIdx){
+      // A list cut into pages sorts on the server (links in the headers);
+      // sorting one page in the browser would mislead, so skip it.
+      if (table.hasAttribute('data-paged')) return;
       th.classList.add('sortable');
       // The sort control is a real button inside the header cell, so screen
       // readers announce it as a button and the header keeps its name.
@@ -2029,6 +2037,8 @@ function showToast(msg) {
       function syncSortFocus(){ if (sortBtn) sortBtn.tabIndex = table.classList.contains('matchups') && mobile.matches ? -1 : 0; }
       syncSortFocus();
       if (table.classList.contains('matchups')) mobile.addEventListener('change',syncSortFocus);
+      // A header that links to a server sort pages the whole list; leave it be.
+      if (th.querySelector('a.vb-th-link')) return;
       th.addEventListener('click', function(){
         var asc = !th.classList.contains('sort-asc');
         // Clear sort classes from all headers

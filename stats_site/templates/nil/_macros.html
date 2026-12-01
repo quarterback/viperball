@@ -1,0 +1,18 @@
+{# Server side sorting and paging for the long Finances & NIL tables. The
+   whole list is sorted before it is cut into pages, so a header is a link
+   to the sorted list. Import with context. #}
+{% macro sth(key, label, cls='', first='desc') -%}
+{%- set on = sort_key == key -%}
+{%- set nd = ('asc' if sort_dir == 'desc' else 'desc') if on else first -%}
+<th scope="col" class="{{ cls }}{% if on %} sort-{{ sort_dir }}{% endif %}"{% if on %} aria-sort="{{ 'ascending' if sort_dir == 'asc' else 'descending' }}"{% endif %}><a class="th-link" href="?{{ sort_q }}{% if sort_q %}&amp;{% endif %}sort={{ key }}&amp;dir={{ nd }}">{{ label }}</a></th>
+{%- endmacro %}
+
+{% macro pager(noun) -%}
+{% if pg and pg.pages > 1 %}
+<nav class="tp-pager fin-pager" aria-label="Pages">
+  {% if pg.page > 1 %}<a class="fin-btn" href="?{{ base_q }}&amp;page={{ pg.page - 1 }}">Previous</a>{% else %}<span></span>{% endif %}
+  <span class="fin-note">{{ noun|capitalize }} {{ pg.first }} to {{ pg.last }} of {{ pg.total }}, page {{ pg.page }} of {{ pg.pages }}</span>
+  {% if pg.page < pg.pages %}<a class="fin-btn" href="?{{ base_q }}&amp;page={{ pg.page + 1 }}">Next</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}

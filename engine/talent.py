@@ -105,5 +105,9 @@ def roll_stats(level: int, position: str, rng: Optional[random.Random] = None,
     for stat in STAT_KEYS:
         center = level + pos_off.get(stat, 0) + year_mod
         stats[stat] = max(10, min(ceiling, int(round(rng.gauss(center, PLAYER_STAT_SPREAD)))))
+    # Kicking specialists (engine/kicking_specialists.py), the same roll the
+    # opening rosters use.
+    from engine.kicking_specialists import apply_specialty
+    apply_specialty(stats, position, rng, ceiling=ceiling)
     stats["work_rate"] = max(10, min(95, int(round(rng.gauss(stats["stamina"] * 0.5 + 18, 13)))))
     return stats

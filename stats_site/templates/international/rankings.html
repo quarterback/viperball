@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_pager.html" as pg with context %}
 {% block title %}World rankings · International · Viperball Stats{% endblock %}
 {% block head %}{% include "_league_style.html" %}
 <style>
@@ -24,19 +25,22 @@
 <div>
 {% set active = 'rankings' %}{% include "international/_tabs.html" %}
 
-{% if rankings %}
-<label class="vb-field" style="max-width:360px;margin-bottom:20px"><span>Find a nation</span>
-  <input type="search" id="rk-q" placeholder="Nation code" autocomplete="off">
-</label>
+{% if total_nations %}
+<div class="lg-tools">
+  {{ pg.select_form('conf', 'Confederation', confederations, conf, 'All confederations') }}
+  {{ pg.search_form(q, 'Find a nation', 'Name or code') }}
+</div>
+{{ pg.pager(pager, 'Nations', 'Ranking pages, top') }}
+{% if not rankings %}<p class="empty">No nations match these choices.</p>{% endif %}
 <div class="table-scroll">
-<table class="lg-table" style="max-width:760px">
+<table class="lg-table" style="max-width:760px"{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead>
     <tr><th>Nation</th><th class="num">Rating</th><th>Tier</th></tr>
   </thead>
   <tbody id="rk-body">
   {% for rank, code, rating in rankings %}
-  <tr data-q="{{ code|lower }}">
-    <td><span class="lg-team"><small>{{ rank }}</small><a href="/stats/international/team/{{ code }}">{{ code }}</a></span></td>
+  <tr>
+    <td><span class="lg-team"><small>{{ rank }}</small><a href="/stats/international/team/{{ code }}">{{ nation_names.get(code, code) }}</a></span></td>
     <td class="num {% if rank <= 5 %}stat-elite{% elif rank <= 15 %}stat-good{% endif %}">{{ "%.1f"|format(rating) }}</td>
     <td>
       {% if rating >= 1600 %}<span class="rk-tier elite">Elite</span>
@@ -50,15 +54,7 @@
   </tbody>
 </table>
 </div>
-<script>
-(function () {
-  var q = document.getElementById('rk-q');
-  q.addEventListener('input', function () {
-    var t = q.value.trim().toLowerCase();
-    document.querySelectorAll('#rk-body tr').forEach(function (r) { r.hidden = t && r.dataset.q.indexOf(t) < 0; });
-  });
-})();
-</script>
+{{ pg.pager(pager, 'Nations', 'Ranking pages, bottom') }}
 {% else %}
 <div class="empty">No rankings yet. <a href="/stats/international/">Start a cycle</a> to rank the nations.</div>
 {% endif %}

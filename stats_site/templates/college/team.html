@@ -255,19 +255,19 @@
         <td>{{ c.composure_label }}</td>
         <td class="num">{{ c.career_wins }} and {{ c.career_losses }}</td>
         <td class="num">{{ '%.3f'|format(c.win_pct) }}</td>
-        <td class="num" data-sort="{{ c.salary or 0 }}">{% if c.salary %}${{ '{:,}'.format(c.salary) }}{% endif %}</td>
+        <td class="num" data-sort="{{ c.salary or 0 }}">{% if c.salary %}{{ c.salary|bucks }}{% endif %}</td>
         <td class="num">{{ c.years_left }}</td>
       </tr>
       {% endfor %}
       {% if nil and nil.sc %}
       <tr>
         <td>Strength and conditioning</td>
-        <td><a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}#sc-h">{{ nil.sc.name }}</a></td>
+        <td><a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/front-office#sc-h">{{ nil.sc.name }}</a></td>
         <td class="num">{{ nil.sc.overall }}</td>
         <td class="num">{{ nil.sc.reputation }}</td>
         <td>None</td><td>Lines and conditioning</td><td></td>
         <td class="num">{{ nil.sc.seasons }} {{ 'season' if nil.sc.seasons == 1 else 'seasons' }}</td><td></td>
-        <td class="num" data-sort="{{ nil.sc.salary or 0 }}">{% if nil.sc.salary %}${{ '{:,}'.format(nil.sc.salary) }}{% endif %}</td>
+        <td class="num" data-sort="{{ nil.sc.salary or 0 }}">{% if nil.sc.salary %}{{ nil.sc.salary|bucks }}{% endif %}</td>
         <td class="num">{{ nil.sc.contract }}</td>
       </tr>
       {% endif %}
@@ -291,10 +291,10 @@
       {% if card.face_src %}<img src="{{ card.face_src }}" alt="" width="80" height="80" loading="lazy">{% else %}<span class="tm-noface"></span>{% endif %}
       <div class="vb-stack" style="gap:3px">
         <p class="vb-label">{{ label }}</p>
-        <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}#{{ seat }}-h">{{ card.name }}</a>
+        <a href="{% if seat == 'gm' %}/stats/nil/{{ session_id }}/gm/{{ card.id }}{% else %}/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/front-office#sc-h{% endif %}">{{ card.name }}</a>
         <p class="vb-meta">{% if seat == 'gm' %}{{ card.persona }} · {{ card.overall }}{% else %}{{ card.overall }} · {{ card.injury_cut_pct }} percent fewer injuries{% endif %}</p>
         {% if seat == 'sc' and card.line_sentence %}<p class="vb-meta">{{ card.line_sentence }}</p>{% endif %}
-        {% if seat == 'sc' and card.salary %}<p class="vb-meta">${{ '{:,}'.format(card.salary) }} a year · {{ card.contract }} {{ 'year' if card.contract == 1 else 'years' }} left</p>{% endif %}
+        {% if seat == 'sc' and card.salary %}<p class="vb-meta">{{ card.salary|bucks }} a year · {{ card.contract }} {{ 'year' if card.contract == 1 else 'years' }} left</p>{% endif %}
       </div>
     </div>
     {% endfor %}
@@ -313,13 +313,13 @@
         <input type="hidden" name="_back" value="/stats/college/{{ session_id }}/team/{{ team_name|urlencode }}#office-h">
         <input type="hidden" name="_next" value="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/sc-hire">
         <input type="hidden" name="_ok" value="Strength and conditioning coach fired. Pick her replacement.">
-        <button class="vb-btn vb-btn-sm" type="submit" onclick="return confirm('Fire {{ nil.sc.name }}? The program owes her buyout of ${{ '{:,}'.format(nil.sc.buyout) }}, and you pick her replacement next.')">Fire S&amp;C coach</button>
+        <button class="vb-btn vb-btn-sm" type="submit" onclick="return confirm('Fire {{ nil.sc.name }}? The program owes her buyout of {{ nil.sc.buyout|bucks }}, and you pick her replacement next.')">Fire S&amp;C coach</button>
       </form>
       {% endif %}
       <a class="vb-btn vb-btn-sm" href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/sc-hire">{{ 'Hire an S&C coach' if nil.seat.open else 'S&C market' }}</a>
     </div>
     {% if not nil.seat.window %}<p class="vb-meta">Staff changes wait until the season is over.</p>{% elif nil.seat.fired_this_year and not nil.seat.open %}<p class="vb-meta">You already fired a strength and conditioning coach this year.</p>{% endif %}
-    <p class="vb-meta">Staff pay this year: coaches ${{ '{:,}'.format(nil.seat.payroll.coaches) }}, strength and conditioning ${{ '{:,}'.format(nil.seat.payroll.sc) }}.</p>
+    <p class="vb-meta">Staff pay this year: coaches {{ nil.seat.payroll.coaches|bucks }}, strength and conditioning {{ nil.seat.payroll.sc|bucks }}. Coach pay comes from the coaching pool, apart from NIL.</p>
   </div>
   {% endif %}
   {% if nil.is_mine and nil.gm %}
@@ -344,7 +344,7 @@
 
 <section aria-labelledby="pay-h" class="tm-sec">
   <h2 id="pay-h">Pay</h2>
-  <p class="vb-body">{{ nil.year }} NIL budget <strong class="vb-num">{{ nil.budget|bucks }}</strong>, spent <strong class="vb-num">{{ nil.spent|bucks }}</strong>. Set by the general manager. Tap a column to sort. <a href="/stats/nil/{{ session_id }}/payroll/{{ team_name|urlencode }}">Full payroll</a> · <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">Money history</a></p>
+  <p class="vb-body">{{ nil.year }} NIL budget <strong class="vb-num">{{ nil.budget|bucks }}</strong>{% if nil.ranks %} ({{ nil.ranks.budget }} of {{ nil.ranks.n }} nationally{% if nil.ranks.conf %}, {{ nil.ranks.conf_budget }} of {{ nil.ranks.conf_n }} in the {{ nil.ranks.conf }}{% endif %}){% endif %}, spent <strong class="vb-num">{{ nil.spent|bucks }}</strong>{% if nil.ranks %} ({{ nil.ranks.spent }} nationally){% endif %}. Set by the general manager. <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">Finances</a> · <a href="/stats/nil/{{ session_id }}/payroll/{{ team_name|urlencode }}">Full payroll</a> · <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}/history">Money history</a>{% if nil.ranks and nil.ranks.conf %} · <a href="/stats/nil/{{ session_id }}/conference/{{ nil.ranks.conf|urlencode }}">{{ nil.ranks.conf }} finances</a>{% endif %}</p>
   <div class="table-scroll">
   <table class="vb-table">
     <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col">Year</th><th scope="col" class="num">Overall</th><th scope="col" class="num">Pay</th><th scope="col">Deal</th></tr></thead>

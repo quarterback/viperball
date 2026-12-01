@@ -56,13 +56,15 @@ def build_events(game, game_id):
         # specific player. Do not treat players[0] as the scorer.
         unit=("offense" if method in {"rush_td","lateral_td","kp_td"} else
               "special_teams" if method in {"dk","pk","pindown"} else
-              "defense" if method=="safety" else
+              "defense" if method in {"safety","discount","free_kick"} else
               "defense" if method=="return_td" and p.get("result")=="int_return_td" else
               "special_teams" if method=="return_td" and p.get("play_type") in {"punt","drop_kick","place_kick"} else None)
         st=p.get("special_teams_event") or {}
         player_label=None
         if method in {"dk","pk"} and st.get("kicking_side")==side:
             player_label=st.get("kicker")
+        elif method=="free_kick":
+            player_label=(p.get("interception_mark") or {}).get("marker")
         elif method=="return_td" and unit=="special_teams" and st.get("kicking_side")!=side:
             player_label=st.get("returner")
         by_play[i].append({"id":f"{game_id}:p{i}:s{len(by_play[i])}","team":side,

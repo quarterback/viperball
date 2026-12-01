@@ -22,13 +22,13 @@ DRIVE_GROUPS={k:v for k,v in PLAY_GROUPS.items() if k not in ("down","action","f
 DRIVE_GROUPS.update(raw="Individual drives",origin="Possession origin")
 SPLIT_COLS=[("split","Split"),("n","Observations"),("yards","Total yds"),("yards_per","Yds/obs"),("points","Total pts"),("points_per","Pts/obs"),("ep_n","EP n"),("expected","Mean EP"),("epa_n","EPA n"),("epa","Mean EPA")]
 ACTIONS = ("continue","drop_kick","place_kick","punt")
-METHODS = ("rush_td","lateral_td","kp_td","return_td","dk","pk","safety","pindown","bell","other")
+METHODS = ("rush_td","lateral_td","kp_td","return_td","discount","dk","pk","free_kick","safety","pindown","bell","other")
 COLS = {
     "teams":[("team","Team"),("games","G"),("points","PF"),("against","PA"),("ppg","PF/G"),("papg","PA/G"),
              ("drives","Drives"),("ppd","Off PPD"),("opp_ppd","Opp PPD"),("turnover_margin","TO±"),("kick_pct","Kick %")],
     "scoring":[("team","Team"),("games","G"),("audited","Audited G"),("points","PF"),
                ("rush_td","Rush TD pts"),("lateral_td","Lat TD pts"),("kp_td","KP TD pts"),("return_td","Ret TD pts"),
-               ("dk","Snap pts"),("pk","FG pts"),("safety","Safety pts"),("pindown","Pindown pts"),("bell","Bell pts"),
+               ("discount","DTD pts"),("dk","Snap pts"),("pk","FG pts"),("free_kick","Int FK pts"),("safety","Safety pts"),("pindown","Pindown pts"),("bell","Bell pts"),
                ("other","Unknown pts"),("drive_points","Drive pts"),("non_drive_points","Non-drive pts"),("gap","Unaudited pts")],
     "expected":[("team","Team"),("value_n","EP n"),("event_n","Events"),("coverage","EP %"),
                 ("expected","Mean EP"),("realized","Actual net"),("epa","Mean EPA"),("epa_n","EPA n"),("legacy_epa","Legacy EPA/play")],

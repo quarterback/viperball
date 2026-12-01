@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Money history · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}NIL budgets and spending across the dynasty: national totals by season, conference and program rankings, and all time records.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>History</div></div>
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
+{% block content %}
+{% import "nil/_macros.html" as m with context %}
+{% set page_h = 'History' %}{% set ybit = ('?year=' ~ year) if year else '' %}{% set keep = {'team': team, 'conf': conf} %}
+{% macro tl(t, yy=None) %}<a href="/stats/nil/{{ session_id }}/team/{{ t|urlencode }}{% if yy %}?year={{ yy }}{% endif %}">{{ t }}</a>{% endmacro %}
+{% macro yl(yy) %}<a href="/stats/nil/{{ session_id }}/?year={{ yy }}">{{ yy }}</a>{% endmacro %}
+{% macro chg(d, dp) %}{% if d is not none %}<span{% if d < 0 %} class="fin-neg"{% endif %}>{{ d|bucks(true) }}</span> <span class="sub">{{ dp|pctchg }}</span>{% endif %}{% endmacro %}
+<div class="fin">
+  {% include "nil/_head.html" %}
+  {% if not seasons %}
+  <p class="fin-empty">No seasons on the books yet. Pay sheets are set when a season starts.</p>
+  {% else %}
+  <form method="get" class="fin-filters" aria-label="Follow a program or a conference">
+    <input type="hidden" name="year" value="{{ year }}">
+    <label>Program <select class="fin-ctl" name="team" data-autosubmit><option value="">None</option>{% for t in teams %}<option{% if team == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <label>or conference <select class="fin-ctl" name="conf" data-autosubmit><option value="">None</option>{% for c in confs %}<option{% if conf == c %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <button class="fin-btn" type="submit">Show path</button>
+    {% if team or conf %}<a href="/stats/nil/{{ session_id }}/history{{ ybit }}">Back to the nation</a>{% endif %}
+  </form>
+
+  {% if path_name %}
+  <section aria-labelledby="path-h">
+    <h2 id="path-h">{{ path_name }} across the dynasty</h2>
+    {% if path_chart %}<p class="fin-legend"><span><i></i>Budget</span><span><i class="s2"></i>Spending</span></p>{{ path_chart }}{% else %}<p class="fin-note">A chart appears once there is a second season.</p>{% endif %}
+    <div class="fin-scroll short">
+    <table class="fin-table" aria-labelledby="path-h">
+      <thead><tr><th scope="col" class="c-id sort-desc" aria-sort="descending">Season</th><th scope="col" class="num">Budget</th><th scope="col" class="num">Change</th><th scope="col" class="num">National budget rank</th><th scope="col" class="num">Spending</th><th scope="col" class="num">Balance</th><th scope="col" class="num">Budget used</th>{% if team %}<th scope="col">General manager</th><th scope="col" class="num">Record</th>{% else %}<th scope="col" class="num">Disparity</th><th scope="col" class="num">Win pct</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for r in path %}
+      <tr><th scope="row" class="c-id">{% if team %}<a href="/stats/nil/{{ session_id }}/team/{{ team|urlencode }}?year={{ r.year }}">{{ r.year }}</a>{% else %}<a href="/stats/nil/{{ session_id }}/conference/{{ conf|urlencode }}?year={{ r.year }}">{{ r.year }}</a>{% endif %}</th>
+        <td class="num" data-sort="{{ r.budget }}">{{ r.budget|bucks }}</td><td class="num" data-sort="{{ r.d_budget or 0 }}">{{ chg(r.d_budget, r.dp_budget) }}</td>
+        <td class="num">{{ r.rk.budget if r.rk else '' }}</td><td class="num" data-sort="{{ r.spent }}">{{ r.spent|bucks }}</td>
+        <td class="num{% if r.balance < 0 %} neg{% endif %}" data-sort="{{ r.balance }}">{{ r.balance|bucks }}</td><td class="num">{{ r.used|pct }}</td>
+        {% if team %}<td>{% if r.gm_id %}<a href="/stats/nil/{{ session_id }}/gm/{{ r.gm_id }}">{{ r.gm_name }}</a>{% endif %}</td><td class="num">{% if r.w is not none %}{{ r.w }} and {{ r.l }}{% else %}n/a{% endif %}</td>
+        {% else %}<td class="num">{% if r.disparity %}{{ '%.1f'|format(r.disparity) }}x{% endif %}</td><td class="num">{% if r.pct is not none %}{{ '%.3f'|format(r.pct) }}{% else %}n/a{% endif %}</td>{% endif %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <div class="fin-grid">
+    <section aria-labelledby="nat-h">
+      <h2 id="nat-h">The nation by season</h2>
+      {% if nat_chart %}<p class="fin-legend"><span><i></i>Budget</span><span><i class="s2"></i>Spending</span></p>{{ nat_chart }}{% else %}<p class="fin-note">Charts appear once there is a second season.</p>{% endif %}
+      <div class="fin-scroll short">
+      <table class="fin-table" aria-labelledby="nat-h">
+        <thead><tr><th scope="col" class="c-id sort-desc" aria-sort="descending">Season</th><th scope="col" class="num">NIL budget</th><th scope="col" class="num">Change</th><th scope="col" class="num">NIL spending</th><th scope="col" class="num">Change</th><th scope="col" class="num">Net balance</th><th scope="col" class="num">Median budget</th><th scope="col" class="num">Budget used</th><th scope="col" class="num">Over budget</th><th scope="col" class="num">Booster money</th></tr></thead>
+        <tbody>
+        {% for n in nat_hist %}
+        <tr><th scope="row" class="c-id">{{ yl(n.year) }}</th><td class="num" data-sort="{{ n.budget }}" title="{{ n.budget|bucks }}">{{ n.budget|bucks(true) }}</td><td class="num" data-sort="{{ n.d_budget or 0 }}">{{ chg(n.d_budget, n.dp_budget) }}</td><td class="num" data-sort="{{ n.spent }}" title="{{ n.spent|bucks }}">{{ n.spent|bucks(true) }}</td><td class="num" data-sort="{{ n.d_spent or 0 }}">{{ chg(n.d_spent, n.dp_spent) }}</td><td class="num{% if n.net < 0 %} neg{% endif %}" data-sort="{{ n.net }}">{{ n.net|bucks(true) }}</td><td class="num" data-sort="{{ n.median }}">{{ n.median|bucks(true) }}</td><td class="num">{{ n.used|pct }}</td><td class="num">{{ n.over }} of {{ n.programs }}</td><td class="num" data-sort="{{ n.booster }}">{{ n.booster|bucks(true) }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    {{ m.pager('seasons') }}
+    </section>
+    <section aria-labelledby="lead-h">
+      <h2 id="lead-h">Largest budgets each season</h2>
+      <table class="fin-table" aria-labelledby="lead-h">
+        <thead><tr><th scope="col" class="c-id">Season</th><th scope="col">First</th><th scope="col">Second</th><th scope="col">Third</th></tr></thead>
+        <tbody>
+        {% for l in leaders %}
+        <tr><th scope="row" class="c-id">{{ yl(l.year) }}</th>{% for r in l.top %}<td>{{ tl(r.team, l.year) }} <span class="sub">{{ r.budget|bucks(true) }}</span></td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="fin-note">Every program's rank for a season is on the <a href="/stats/nil/{{ session_id }}/{{ ybit }}">Programs table</a>; pick the season at the top.</p>
+    </section>
+  </div>
+
+  <section aria-labelledby="cm-h">
+    <h2 id="cm-h">Conference rankings by season</h2>
+    <div class="fin-scroll short">
+    <table class="fin-table" aria-labelledby="cm-h">
+      <thead><tr><th scope="col" class="c-id">Conference</th>{% for yy in seasons %}<th scope="col" class="num">{{ yy }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in conf_matrix %}
+      <tr><th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/conference/{{ row.conf|urlencode }}{{ ybit }}">{{ row.conf }}</a></th>{% for c in row.cells %}<td class="num" data-sort="{{ c.budget if c else 0 }}">{% if c %}<span title="{{ c.budget|bucks }}">{{ c.rk.budget }}. {{ c.budget|bucks(true) }}</span>{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="fin-note">Rank and total NIL budget of each conference in each season.</p>
+  </section>
+
+  <div class="fin-grid">
+    <section aria-labelledby="deal-h">
+      <h2 id="deal-h">Largest deals in dynasty history</h2>
+      <div class="fin-scroll short">
+      <table class="fin-table" aria-labelledby="deal-h">
+        <thead><tr><th scope="col" class="num c-rank">Rank</th><th scope="col" class="c-id">Player</th><th scope="col">Program</th><th scope="col" class="num">Season</th><th scope="col">Pos</th><th scope="col" class="num">OVR</th><th scope="col" class="num sort-desc" aria-sort="descending">Program NIL</th><th scope="col" class="num">Share of payroll</th></tr></thead>
+        <tbody>
+        {% for d in deals %}
+        <tr><td class="num c-rank">{{ loop.index }}</td><th scope="row" class="c-id">{{ d.name }}</th><td>{{ tl(d.team, d.year) }}</td><td class="num">{{ yl(d.year) }}</td><td>{{ d.pos }}</td><td class="num">{{ d.ovr }}</td><td class="num" data-sort="{{ d.amount }}">{{ d.amount|bucks }}</td><td class="num" data-sort="{{ d.share or 0 }}">{{ d.share|pct }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+    <section aria-labelledby="tps-h">
+      <h2 id="tps-h">Highest paid players by season</h2>
+      <table class="fin-table" aria-labelledby="tps-h">
+        <thead><tr><th scope="col" class="c-id">Season</th><th scope="col">Player</th><th scope="col">Program</th><th scope="col" class="num">Program NIL</th></tr></thead>
+        <tbody>
+        {% for s in top_by_season %}{% for d in s.deals %}
+        <tr><th scope="row" class="c-id">{% if loop.first %}{{ yl(s.year) }}{% else %}<span class="sr-only">{{ s.year }}</span>{% endif %}</th><td>{{ d.name }} <span class="sub">{{ d.pos }}, {{ d.ovr }}</span></td><td>{{ tl(d.team, s.year) }}</td><td class="num" data-sort="{{ d.amount }}">{{ d.amount|bucks }}</td></tr>
+        {% endfor %}{% endfor %}
+        </tbody>
+      </table>
+      <p class="fin-note"><a href="/stats/nil/{{ session_id }}/players{{ ybit }}">Full player earnings for a season</a></p>
+    </section>
+
+    <section aria-labelledby="big-h">
+      <h2 id="big-h">Largest program budgets in dynasty history</h2>
+      {{ top_bars }}
+      <div class="fin-scroll short">
+      <table class="fin-table" aria-labelledby="big-h">
+        <thead><tr><th scope="col" class="num c-rank">Rank</th><th scope="col" class="c-id">Program</th><th scope="col" class="num">Season</th><th scope="col" class="num sort-desc" aria-sort="descending">NIL budget</th><th scope="col" class="num">Spending</th><th scope="col">General manager</th></tr></thead>
+        <tbody>
+        {% for r in budgets %}
+        <tr><td class="num c-rank">{{ loop.index }}</td><th scope="row" class="c-id">{{ tl(r.team, r.year) }}</th><td class="num">{{ yl(r.year) }}</td><td class="num" data-sort="{{ r.budget }}">{{ r.budget|bucks }}</td><td class="num" data-sort="{{ r.spent }}">{{ r.spent|bucks }}</td><td>{% if r.gm_id %}<a href="/stats/nil/{{ session_id }}/gm/{{ r.gm_id }}">{{ r.gm_name }}</a>{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+    <section aria-labelledby="uneq-h">
+      <h2 id="uneq-h">Most unequal conferences</h2>
+      {% if unequal %}
+      <table class="fin-table" aria-labelledby="uneq-h">
+        <thead><tr><th scope="col" class="c-id">Conference</th><th scope="col" class="num">Season</th><th scope="col" class="num sort-desc" aria-sort="descending">Disparity</th><th scope="col">Largest budget</th><th scope="col">Smallest budget</th></tr></thead>
+        <tbody>
+        {% for c in unequal %}
+        <tr><th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/conference/{{ c.conf|urlencode }}?year={{ c.year }}">{{ c.conf }}</a></th><td class="num">{{ yl(c.year) }}</td><td class="num" data-sort="{{ c.disparity }}">{{ '%.1f'|format(c.disparity) }}x</td><td>{{ c.hi.team }} <span class="sub">{{ c.hi.budget|bucks(true) }}</span></td><td>{{ c.lo.team }} <span class="sub">{{ c.lo.budget|bucks(true) }}</span></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p class="fin-note">Disparity is the largest member budget divided by the smallest.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  {% macro changes(rows, title, hid, empty) %}
+  <section aria-labelledby="{{ hid }}">
+    <h2 id="{{ hid }}">{{ title }}</h2>
+    {% if rows %}
+    <table class="fin-table" aria-labelledby="{{ hid }}">
+      <thead><tr><th scope="col" class="c-id">Program</th><th scope="col" class="num">Season</th><th scope="col" class="num">Before</th><th scope="col" class="num">After</th><th scope="col" class="num">Change</th></tr></thead>
+      <tbody>
+      {% for c in rows %}
+      <tr><th scope="row" class="c-id">{{ tl(c.team, c.year) }}</th><td class="num">{{ yl(c.year) }}</td><td class="num" data-sort="{{ c.prev }}">{{ c.prev|bucks(true) }}</td><td class="num" data-sort="{{ c.budget }}">{{ c.budget|bucks(true) }}</td><td class="num" data-sort="{{ c.d }}">{{ chg(c.d, c.dp) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="fin-empty">{{ empty }}</p>{% endif %}
+  </section>
+  {% endmacro %}
+  <div class="fin-grid">
+    {{ changes(gains, 'Largest budget increases', 'gain-h', 'Needs two seasons on the books.') }}
+    {{ changes(losses, 'Largest budget decreases', 'loss-h', 'Needs two seasons on the books.') }}
+    {{ changes(gains_pct, 'Largest increases, percent', 'gainp-h', 'Needs two seasons on the books.') }}
+    {{ changes(losses_pct, 'Largest decreases, percent', 'lossp-h', 'Needs two seasons on the books.') }}
+  </div>
+
+  <section aria-labelledby="gmc-h">
+    <h2 id="gmc-h">General manager career records</h2>
+    <div class="fin-scroll short">
+    <table class="fin-table" aria-labelledby="gmc-h">
+      <thead><tr><th scope="col" class="c-id">General manager</th><th scope="col">Program now</th><th scope="col" class="num sort-desc" aria-sort="descending">Seasons</th><th scope="col" class="num">Record</th><th scope="col" class="num">Win pct</th><th scope="col" class="num">Programs</th><th scope="col" class="num">Times fired</th><th scope="col" class="num">Reputation</th><th scope="col" class="num">Seasons on the books</th><th scope="col" class="num">Budget used, career</th><th scope="col" class="num">Seasons over budget</th><th scope="col" class="num">OVR</th></tr></thead>
+      <tbody>
+      {% for g in gms %}
+      <tr><th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/gm/{{ g.id }}">{{ g.name }}</a></th><td>{% if g.team %}{{ tl(g.team) }}{% else %}<span class="sub">On the market</span>{% endif %}</td><td class="num">{{ g.seasons }}</td><td class="num" data-sort="{{ g.wins }}">{{ g.wins }} and {{ g.losses }}</td><td class="num" data-sort="{{ g.pct or 0 }}">{% if g.pct is not none %}{{ '%.3f'|format(g.pct) }}{% endif %}</td><td class="num">{{ g.stints }}</td><td class="num">{{ g.fired }}</td><td class="num" data-sort="{{ g.reputation }}">{{ g.reputation|round|int }}</td><td class="num">{{ g.book_seasons }}</td><td class="num" data-sort="{{ g.avg_used or 0 }}">{{ g.avg_used|pct }}</td><td class="num">{{ g.overs }}</td><td class="num">{{ g.ovr }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="fin-note">The thirty general managers with the most seasons. Budget used, career, is everything her programs spent over everything they budgeted. <a href="/stats/nil/{{ session_id }}/gms?who=all">Every general manager</a></p>
+  </section>
+  {% endif %}
+</div>
+<script src="/stats/static/finance.js" defer></script>
+{% endblock %}
