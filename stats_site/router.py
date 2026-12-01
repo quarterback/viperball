@@ -2483,7 +2483,7 @@ def college_luck(request: Request, session_id: str, sort: str = "dtw_luck", conf
 
 
 @router.get("/college/{session_id}/schedule", response_class=HTMLResponse)
-def college_schedule(request: Request, session_id: str, week: int = 0):
+def college_schedule(request: Request, session_id: str, week: int = 0, conference: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
@@ -2545,10 +2545,26 @@ def college_schedule(request: Request, session_id: str, week: int = 0):
         else:
             week_labels[w] = str(w)
 
+    # Conference and team filters run after the box score indexes are set,
+    # so every link still points at the right game. Then cut the page.
+    known = list(season.conferences.keys())
+    team_conf = {t: c for c, ts in season.conferences.items() for t in ts}
+    independents = any(t not in team_conf for g in serialized for t in (g["home_team"], g["away_team"]))
+    if conference:
+        def in_conf(t):
+            c = team_conf.get(t, "")
+            return (c not in known) if conference == "Independent" else c == conference
+        serialized = [g for g in serialized if in_conf(g["home_team"]) or in_conf(g["away_team"])]
+    if q.strip():
+        t = q.strip().lower()
+        serialized = [g for g in serialized if t in g["home_team"].lower() or t in g["away_team"].lower()]
+    page_rows, pager = _paginate(serialized, request)
+
     return templates.TemplateResponse("college/schedule.html", _ctx(
         request, section="college", session_id=session_id,
-        games=serialized, weeks=weeks, week_labels=week_labels,
-        selected_week=week,
+        games=page_rows, pager=pager, weeks=weeks, week_labels=week_labels,
+        selected_week=week, conference=conference, q=q.strip(),
+        conferences=sorted(known), independents=independents,
         season_name=getattr(season, "name", "Season"),
     ))
 
