@@ -13,6 +13,15 @@ TAGS = dict(zip(POSITIONS, ("CC", "WM", "RV", "UB", "SE")))
 DEPTH = dict.fromkeys(POSITIONS, 2)
 ROSTER_SLOTS = tuple(position for position, depth in DEPTH.items() for _ in range(depth))
 PLAYERS_PER_SIDE = 13
+
+# Rulebook 3.0 calls the Keeper the Deep End. Saved rosters, game records
+# and the engine keep "Keeper"; a roster written with the new name reads
+# as the same position.
+POSITION_ALIASES = {"Deep End": "Keeper"}
+
+
+def canonical_position(position):
+    return POSITION_ALIASES.get(position, position)
 STANDARD_ROSTER_SIZE = 36 + len(ROSTER_SLOTS)
 
 UPBACK_SHARE = {
@@ -22,6 +31,15 @@ UPBACK_SHARE = {
     "ghost": .25, "boot_raid": .20, "quick_strike": .15, "shock_and_awe": .10,
 }
 PERSONNEL_MODES = ("adaptive", "upback-heavy", "split-end-heavy")
+
+# The head coach's live objective (engine/game_management.py) and the
+# Upback or Split End call: running out the clock and protecting the ball
+# want the extra blocker; a hurry-up or a comeback wants the extra receiver.
+OBJECTIVE_UPBACK = {
+    "consume_clock": .13, "close_out": .15, "sustain_possession": .08, "protect_ball": .08,
+    "territorial_control": .04, "damage_limitation": .04,
+    "hurry_up": -.12, "multi_score_comeback": -.12, "pursue_score": -.05, "extend_lead": -.03,
+}
 
 # Weights use the real ratings the engine already tracks. Line grades
 # contribute directly to assignment fit and to the public position overall.
@@ -92,7 +110,7 @@ def upback_share(style, mode, down, yards_to_go, field_position, quality_edge,
     short = down >= 3 and yards_to_go <= 4
     long = down >= 4 and yards_to_go >= 12
     situation = .23 * short - .18 * long + .10 * (field_position >= 94)
-    situation += .13 * (objective == "consume_clock") - .12 * (objective == "hurry_up")
+    situation += OBJECTIVE_UPBACK.get(objective, 0.0)
     adjustment = (.45 + .55 * adaptability) * (situation + quality_edge / 100 + .16 * recent_deep)
     return min(.95, max(.05, base + adjustment))
 

@@ -1109,9 +1109,11 @@ def generate_quick_portal(
     portal = TransferPortal(year=year, transfer_cap=cap)
 
     # Position pool mirroring recruit generation
+    from .thirteen import POSITIONS as _XIII_POSITIONS
     positions_pool = [
         "Zeroback", "Halfback", "Wingback", "Slotback",
         "Viper", "Keeper", "Offensive Line", "Defensive Line",
+        *_XIII_POSITIONS,
     ]
 
     for i in range(size):
@@ -1229,8 +1231,10 @@ PORTAL_INTAKE = 2
 #: holds this many offers in the round.
 PORTAL_CROWD = 3
 PORTAL_START_BONUS = 20.0
+from .thirteen import DEPTH as _XIII_DEPTH
 _PORTAL_DEPTH = {"Viper": 3, "Zeroback": 3, "Halfback": 4, "Wingback": 4,
-                 "Slotback": 4, "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7}
+                 "Slotback": 4, "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7,
+                 **_XIII_DEPTH}
 
 
 def later_portal_rounds(portal, teams, world, team_prestige, team_regions, year,

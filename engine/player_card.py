@@ -765,7 +765,7 @@ class PlayerCard:
             first_name=d.get("first_name", ""),
             last_name=d.get("last_name", ""),
             number=d.get("number", 0),
-            position=d.get("position", ""),
+            position=_canonical_position(d.get("position", "")),
             archetype=d.get("archetype", "none"),
             nationality=d.get("nationality", "American"),
             hometown_city=hometown.get("city", ""),
@@ -889,13 +889,18 @@ def player_to_card(player, team_name: str = "") -> PlayerCard:
     )
 
 
+def _canonical_position(position):
+    from .thirteen import canonical_position
+    return canonical_position(position)
+
+
 def card_to_player(card: PlayerCard) -> "Player":
     """Convert a PlayerCard back to a game_engine.Player for season simulation."""
     from engine.game_engine import Player
     player = Player(
         number=card.number,
         name=card.full_name,
-        position=card.position,
+        position=_canonical_position(card.position),
         speed=card.speed,
         stamina=card.stamina,
         kicking=card.kicking,

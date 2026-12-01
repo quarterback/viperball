@@ -256,10 +256,13 @@ class WVLCommissionerDynasty:
         summary["development"] = dev_events
 
         # 7. Roster cuts
+        # Thirteen a side: the standard roster has room for the five new
+        # positions (engine/thirteen.py).
+        from engine.thirteen import STANDARD_ROSTER_SIZE
         for team_key, roster in self._team_rosters.items():
-            if len(roster) > 36:
+            if len(roster) > STANDARD_ROSTER_SIZE:
                 roster.sort(key=lambda c: -c.overall)
-                while len(roster) > 36:
+                while len(roster) > STANDARD_ROSTER_SIZE:
                     roster.pop()
 
         # Advance year

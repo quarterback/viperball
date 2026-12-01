@@ -559,7 +559,13 @@ def market_curve(rosters: Dict[str, list], q_of: Dict[int, float], pay_book: Dic
 #: what a GM thinks she is worth and her share of the pay sheet follow the
 #: program's. Draft slots follow the pick number alone. First pass numbers.
 POSITION_VALUE = {"Zeroback": 1.5, "Viper": 1.3, "Halfback": 1.1, "Wingback": 1.1,
-                  "Slotback": 1.1, "Defensive Line": 1.0, "Offensive Line": 0.9, "Keeper": 0.7}
+                  "Slotback": 1.1, "Defensive Line": 1.0, "Offensive Line": 0.9, "Keeper": 0.7,
+                  # Thirteen a side (engine/thirteen.py). A Split End is paid like
+                  # a flanker, an Upback a little under; the Concierge like a
+                  # lineman; the Rover between a lineman and a Keeper; the Wide
+                  # Monitor, the deep cover player, like a Keeper.
+                  "Split End": 1.1, "Upback": 1.0, "Concierge": 0.85, "Rover": 0.85,
+                  "Wide Monitor": 0.75}
 POSITION_YEAR = (0.88, 1.14)
 POSITION_PROGRAM = (0.75, 1.35)
 

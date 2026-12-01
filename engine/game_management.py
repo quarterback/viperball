@@ -931,7 +931,7 @@ class GameManager:
             heat = (getattr(eng, "weather_info", {}) or {}).get("heat_factor", 0.0)
             for side in (off, de):
                 team = eng.home_team if side == "home" else eng.away_team
-                gassed = sum(1 for p in team.players[:8] if p.game_energy < 40)
+                gassed = sum(1 for p in self._on_field(team, side == off) if p.game_energy < 40)
                 if gassed >= 3:
                     prof = self.staff[side]
                     gain = (0.04 + 0.015 * (gassed - 3)) * (0.7 + 0.6 * prof["sc_judgment"])
@@ -939,6 +939,24 @@ class GameManager:
                         gain *= 1.5
                     reqs.append({"side": side, "category": "fresh_legs", "gain": gain})
         return reqs
+
+    def _on_field(self, team, offense: bool):
+        """The players this team has on the field (13 a side), or its first
+        players when the engine cannot say."""
+        eng = self.engine
+        try:
+            unavailable = eng._unavailable_in_game(team)
+            lineup = eng._lineup(team, unavailable, "offense" if offense else "defense")
+            players = [p for p, _role in lineup]
+            if players:
+                return players
+        except Exception:
+            pass
+        try:
+            from .thirteen import PLAYERS_PER_SIDE
+        except Exception:
+            PLAYERS_PER_SIDE = 13
+        return list(team.players[:PLAYERS_PER_SIDE])
 
     def choose_timeout(self) -> Optional[dict]:
         """The head coaches weigh the requests; at most one timeout."""

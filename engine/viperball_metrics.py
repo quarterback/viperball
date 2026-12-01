@@ -740,6 +740,11 @@ _REPLACEMENT_LEVEL = {
     "Keeper": 2.0,
     "Offensive Line": 0.0,
     "Defensive Line": 0.0,
+    "Upback": 3.0,
+    "Split End": 3.4,
+    "Concierge": 0.0,
+    "Rover": 1.0,
+    "Wide Monitor": 2.0,
 }
 
 # Points per yard (league average) — used to convert YAR to wins

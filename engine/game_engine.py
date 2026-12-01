@@ -7040,7 +7040,8 @@ class ViperballEngine:
             on = self._on_field(team, unavailable, "offense")
             if on:
                 return on
-        off = [p for p in team.players if p.position not in ("Defensive Line", "Keeper")
+        off = [p for p in team.players
+               if p.position not in ("Defensive Line", "Keeper", *XIII.DEFENSE)
                and p.name not in unavailable]
         if off:
             return off
@@ -21514,6 +21515,7 @@ def load_team_from_json(filepath: str, fresh: bool = False,
         "Safety": "Keeper",
         "Wedge/Line": "Offensive Line",
         "Lineman": "Offensive Line",
+        **XIII.POSITION_ALIASES,
     }
 
     POSITION_ORDER = {

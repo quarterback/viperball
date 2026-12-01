@@ -85,9 +85,13 @@ PORTAL_REASONS = (
 )
 
 # Position groups for area-of-interest scoring
-_OFFENSE_POSITIONS = {"Zeroback", "Halfback", "Wingback", "Slotback", "Viper", "Offensive Line"}
-_DEFENSE_POSITIONS = {"Defensive Line", "Keeper"}
-_ST_POSITIONS = {"Keeper"}  # kicking duties overlap
+_OFFENSE_POSITIONS = {"Zeroback", "Halfback", "Wingback", "Slotback", "Viper", "Offensive Line",
+                      "Concierge", "Upback", "Split End"}
+_DEFENSE_POSITIONS = {"Defensive Line", "Keeper", "Rover", "Wide Monitor"}
+# Kicking duties overlap; the Wide Monitor is taught by the kicking coach
+# (engine/position_staff.py).
+_ST_POSITIONS = {"Keeper", "Wide Monitor"}
+_KICKING_POSITIONS = ("Zeroback", "Keeper", "Wide Monitor")
 
 
 @dataclass
@@ -527,7 +531,7 @@ def _get_area_positions(role: str) -> set:
     """Which player positions a coach cares about for area scoring."""
     from .coach_roles import POSITION_ROLES, position_role
     if role in POSITION_ROLES:
-        return {p for p in _OFFENSE_POSITIONS | _DEFENSE_POSITIONS if position_role(p)==role or (role=="pos_kicks" and p in ("Zeroback","Keeper"))}
+        return {p for p in _OFFENSE_POSITIONS | _DEFENSE_POSITIONS if position_role(p)==role or (role=="pos_kicks" and p in _KICKING_POSITIONS)}
     if role in ("oc", "head_coach"):
         return _OFFENSE_POSITIONS
     elif role == "dc":
@@ -660,7 +664,7 @@ def _build_preference_lists(
                 group = position_role(pos)
                 if group:
                     area_ovrs.setdefault(group, []).append(ovr)
-                if pos in ("Zeroback","Keeper"):
+                if pos in _KICKING_POSITIONS:
                     area_ovrs.setdefault("pos_kicks", []).append(ovr)
             roster_data[tn] = (all_ovrs, area_ovrs)
 

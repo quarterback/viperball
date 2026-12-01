@@ -46,9 +46,10 @@ def retired_dispersal_sources(retired_programs, pending_programs, saved_rosters)
 
 # Same position mix as the existing college roster template, not a new
 # talent or performance target. Existing larger rosters are not cut.
+from .thirteen import DEPTH as _XIII_DEPTH
 COLLEGE_DEPTH = {"Viper": 3, "Zeroback": 3, "Halfback": 4, "Wingback": 4,
                  "Slotback": 4, "Keeper": 3, "Offensive Line": 8,
-                 "Defensive Line": 7}
+                 "Defensive Line": 7, **_XIII_DEPTH}
 COLLEGE_ROSTER_TARGET = sum(COLLEGE_DEPTH.values())
 
 

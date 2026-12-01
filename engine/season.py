@@ -90,6 +90,8 @@ def generate_fcs_team(name: str, mascot: str) -> Team:
         ("Defensive Line", False), ("Defensive Line", False), ("Defensive Line", False),
         ("Defensive Line", False),
     ]
+    from engine.thirteen import ROSTER_SLOTS
+    positions += [(pos, False) for pos in ROSTER_SLOTS]
 
     first_names = [
         "Anna", "Beth", "Clara", "Diana", "Elena", "Fiona", "Grace", "Holly",
