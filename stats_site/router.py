@@ -10486,6 +10486,108 @@ def nil_gm(request: Request, session_id: str, gm_id: str, year: str = ""):
                 if e.get("gm") == view["name"]]))
 
 
+@router.get("/nil/{session_id}/history", response_class=HTMLResponse)
+def nil_history(request: Request, session_id: str, year: str = "", team: str = "", conf: str = ""):
+    """Money across the dynasty: national totals by season with the change
+    from the season before, conference and program rankings by season,
+    all time records and each program's or conference's path."""
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    seasons = sorted(ys)
+    by_year = {yy: _fin_rows(sess, dyn, yy) for yy in seasons}
+    nat = []
+    for yy in seasons:
+        n = _fin_national(by_year[yy])
+        if n:
+            nat.append(dict(n, year=yy))
+    for i, n in enumerate(nat):
+        p = nat[i - 1] if i and nat[i - 1]["year"] == n["year"] - 1 else None
+        for k in ("budget", "spent", "median"):
+            n["d_" + k] = (n[k] - p[k]) if p else None
+            n["dp_" + k] = ((n[k] - p[k]) / p[k]) if p and p[k] else None
+    nat_chart = _svg_lines([n["year"] for n in nat], [("Budget", [n["budget"] for n in nat], "s1"),
+                                                      ("Spending", [n["spent"] for n in nat], "s2")],
+                           "National NIL budget and spending by season")
+    conf_by_year = {yy: [c for c in _fin_conf_rows(by_year[yy]) if not c["independent"]] for yy in seasons}
+    conf_names = sorted({c["conf"] for cs in conf_by_year.values() for c in cs},
+                        key=lambda c: -next((x["budget"] for x in conf_by_year[seasons[-1]] if x["conf"] == c), 0)) if seasons else []
+    conf_matrix = [{"conf": c, "cells": [next((x for x in conf_by_year[yy] if x["conf"] == c), None) for yy in reversed(seasons)]}
+                   for c in conf_names]
+    leaders = [{"year": yy, "top": by_year[yy][:3]} for yy in reversed(seasons) if by_year[yy]]
+    # All time records. Older seasons keep only their three biggest deals,
+    # which is enough for the top of every deal board.
+    deals = []
+    for yy in seasons:
+        for t, b in ne.book(dyn, yy).items():
+            src = list((b.get("pay") or {}).values()) if b.get("pay") is not None else list(b.get("top") or [])
+            for r in src:
+                deals.append({"year": yy, "team": t, "name": r.get("name", ""), "pos": r.get("pos", ""),
+                              "ovr": r.get("ovr", 0), "amount": float(r.get("amount", 0) or 0),
+                              "share": (float(r.get("amount", 0) or 0) / b["spent"]) if b.get("spent") else None})
+    deals.sort(key=lambda d: -d["amount"])
+    top_by_season = []
+    for yy in reversed(seasons):
+        ds = [d for d in deals if d["year"] == yy][:3]
+        if ds:
+            top_by_season.append({"year": yy, "deals": ds})
+    budgets = sorted((dict(r, year=yy) for yy in seasons for r in by_year[yy]), key=lambda r: -r["budget"])
+    changes = []
+    for yy in seasons:
+        prev = {r["team"]: r for r in by_year.get(yy - 1, [])}
+        for r in by_year[yy]:
+            p = prev.get(r["team"])
+            if p:
+                d = r["budget"] - p["budget"]
+                changes.append({"year": yy, "team": r["team"], "prev": p["budget"], "budget": r["budget"], "d": d,
+                                "dp": (d / p["budget"]) if p["budget"] > 0 else None, "gm_id": r["gm_id"],
+                                "gm_name": r["gm_name"]})
+    unequal = sorted((dict(c, year=yy) for yy in seasons for c in conf_by_year[yy] if c["disparity"]),
+                     key=lambda c: -c["disparity"])[:15]
+    st = ne.state(dyn)
+    gms = []
+    for g in _fin_gm_index(st).values():
+        row = _fin_gm_row(g, dyn.current_year, ne.book(dyn, dyn.current_year), _fin_confs(dyn))
+        ran = [r for yy in seasons for r in by_year[yy] if r["gm_id"] == g["id"]]
+        row["book_seasons"] = len(ran)
+        row["overs"] = sum(1 for r in ran if r["over"])
+        row["avg_used"] = (sum(r["spent"] for r in ran) / sum(r["budget"] for r in ran)) if ran and sum(r["budget"] for r in ran) else None
+        row["pct"] = (row["wins"] / (row["wins"] + row["losses"])) if (row["wins"] + row["losses"]) else None
+        gms.append(row)
+    gms.sort(key=lambda g: (-g["seasons"], -(g["pct"] or 0), -g["reputation"]))
+    # A chosen program or conference: its path across the dynasty.
+    path, path_chart, path_name = [], "", ""
+    if team:
+        path_name = team
+        path = [dict(r, year=yy) for yy in seasons for r in by_year[yy] if r["team"] == team]
+    elif conf:
+        path_name = conf
+        path = [dict(c, year=yy) for yy in seasons for c in conf_by_year[yy] if c["conf"] == conf]
+    for i, r in enumerate(path):
+        p = path[i - 1] if i and path[i - 1]["year"] == r["year"] - 1 else None
+        r["d_budget"] = (r["budget"] - p["budget"]) if p else None
+        r["dp_budget"] = ((r["budget"] - p["budget"]) / p["budget"]) if p and p["budget"] > 0 else None
+    if path:
+        path_chart = _svg_lines([r["year"] for r in path], [("Budget", [r["budget"] for r in path], "s1"),
+                                                            ("Spending", [r["spent"] for r in path], "s2")],
+                                f"{path_name} NIL budget and spending by season")
+    top_bars = _svg_hbars([(f'{r["team"]} {r["year"]}', r["budget"], f'{r["team"]}, {r["year"]}: {_bucks(r["budget"])}')
+                           for r in budgets[:10]], "Largest program budgets in dynasty history",
+                          fmt=lambda v: _bucks(v, True))
+    return templates.TemplateResponse("nil/history.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "history", rows=by_year.get(y, []),
+        seasons=list(reversed(seasons)), nat_hist=list(reversed(nat)), nat_chart=nat_chart,
+        conf_matrix=conf_matrix, leaders=leaders, deals=deals[:25], top_by_season=top_by_season,
+        budgets=budgets[:25], top_bars=top_bars,
+        gains=sorted((c for c in changes if c["d"] > 0), key=lambda c: -c["d"])[:15],
+        losses=sorted((c for c in changes if c["d"] < 0), key=lambda c: c["d"])[:15],
+        gains_pct=sorted((c for c in changes if c["dp"] is not None and c["dp"] > 0), key=lambda c: -c["dp"])[:15],
+        losses_pct=sorted((c for c in changes if c["dp"] is not None and c["dp"] < 0), key=lambda c: c["dp"])[:15],
+        unequal=unequal, gms=gms[:30], path=list(reversed(path)), path_chart=path_chart, path_name=path_name,
+        team=team, conf=conf, teams=sorted({r["team"] for yy in seasons for r in by_year[yy]}),
+        confs=[c for c in conf_names]))
+
+
 @router.get("/nil/{session_id}/conference/{conf}", response_class=HTMLResponse)
 def nil_conference(request: Request, session_id: str, conf: str, year: str = ""):
     """A conference's money: its members by budget and by spending, its
