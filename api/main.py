@@ -4539,6 +4539,7 @@ def offseason_recruiting_resolve(session_id: str):
         "signing_log": phased.get("signing_log", []),
         "phase_summary": phased.get("phase_summary", {}),
         "walkons": {},
+        "recruits": __import__("engine.recruiting", fromlist=["class_record"]).class_record(recruit_pool, signed),
     }
     dynasty._last_recruit_pool = recruit_pool
     dynasty._pending_signed_recruits = signed

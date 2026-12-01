@@ -3147,3 +3147,28 @@ class HSRecruitingPipeline:
                 "sleeper_count": sleepers,
             }
         return summary
+
+
+def class_record(pool, signed_by_team=None) -> list:
+    """A compact, permanent record of one year's recruits: every recruit in
+    the pool with her national rank, stars, position, home, rating and where
+    she signed. Stored in the dynasty's recruiting history so past classes
+    can be looked up by season. Ranked by stars, then overall."""
+    signed_to = {}
+    for team, recruits in (signed_by_team or {}).items():
+        for r in recruits:
+            signed_to[getattr(r, "recruit_id", id(r))] = team
+    rows = []
+    for r in pool or []:
+        rid = getattr(r, "recruit_id", "")
+        team = signed_to.get(rid) or (getattr(r, "committed_to", None) if getattr(r, "signed", False) else None)
+        rows.append({"id": rid, "name": f"{getattr(r, 'first_name', '')} {getattr(r, 'last_name', '')}".strip(),
+                     "pos": getattr(r, "position", ""), "stars": int(getattr(r, "stars", 0) or 0),
+                     "ovr": int(getattr(r, "true_overall", 0) or 0),
+                     "pot": int(getattr(r, "true_potential", 0) or 0),
+                     "home": getattr(r, "hometown", ""), "hs": getattr(r, "high_school", ""),
+                     "to": team, "walkon": bool(getattr(r, "is_walkon", False))})
+    rows.sort(key=lambda x: (-x["stars"], -x["ovr"], x["name"]))
+    for i, row in enumerate(rows, 1):
+        row["rank"] = i
+    return rows

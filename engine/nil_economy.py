@@ -1290,10 +1290,8 @@ def record_portal(dynasty, portal, year: int, world=None) -> None:
                 row["miles_was"], row["miles_now"] = int(round(d_old)), int(round(d_new))
         log.append(row)
     log.sort(key=lambda r: -r["ovr"])
+    # Every year is kept, so past portals can be looked up by season.
     st.setdefault("portal_log", {})[str(year)] = log
-    for y in list(st["portal_log"]):
-        if int(y) < year - 3:
-            del st["portal_log"][y]
     pending = st["pending"].setdefault(str(year), {})
     moves = []
     draft_total = sum(1 for e in getattr(portal, "entries", []) if getattr(e, "draft_pick", 0))

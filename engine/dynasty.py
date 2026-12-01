@@ -1995,6 +1995,8 @@ class Dynasty:
             "walkons": {t: len(w) for t, w in recruit_result.get("walkons", {}).items()},
             "hs_national_champion": self._hs_league.national_champion,
             "hs_state_champions": dict(self._hs_league.state_champions),
+            "recruits": __import__("engine.recruiting", fromlist=["class_record"]).class_record(
+                recruit_result.get("pool", []), recruit_result["signed"]),
         }
         result["recruiting"] = self.recruiting_history[year]
 

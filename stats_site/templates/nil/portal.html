@@ -39,7 +39,7 @@
 <div class="vb-page">
   <header class="vb-stack" style="gap:8px">
     <h1>{{ year }} transfer portal</h1>
-    <p class="vb-meta">{{ total }} players. {{ counts['Committed'] }} committed, {{ counts['Drafted'] }} drafted, {{ counts['Returned'] }} returned{% if counts['In portal'] %}, {{ counts['In portal'] }} still in the portal{% endif %}. Stars rate each player against the rest of this portal.</p>
+    <p class="vb-meta">{{ total }} players. {{ counts['Committed'] }} committed, {{ counts['Drafted'] }} drafted, {{ counts['Returned'] }} returned{% if counts['In portal'] %}, {{ counts['In portal'] }} still in the portal{% endif %}. Stars rate each player against the rest of this portal. <a href="/stats/nil/{{ session_id }}/recruits{% if year %}?year={{ year }}{% endif %}">Recruiting class for this year</a></p>
   </header>
 
   <form class="tp-filters" method="get" aria-label="Filter the portal">
