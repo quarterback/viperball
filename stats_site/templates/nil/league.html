@@ -1,212 +1,82 @@
 {% extends "base.html" %}
-{% block title %}NIL {{ year or '' }} · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block title %}Programs, NIL {{ year or '' }} · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}Every program's NIL budget, spending, balance, deals and general manager{% if year %} for {{ year }}{% endif %}.{% endblock %}
 {% block breadcrumb %}
-<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/">NIL</a><span class="sep">/</span>{{ dynasty_name }}</div></div>
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/">Finances &amp; NIL</a><span class="sep">/</span>{{ dynasty_name }}</div></div>
 {% endblock %}
-{% block head %}
-<style>
-.nl-figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin: 0; }
-.nl-figs div { background: var(--bg-alt); border-radius: var(--card-radius); padding: 16px 18px; min-width: 0; }
-.nl-figs dt { font-size: 14px; color: var(--fg-dim); }
-.nl-figs dd { margin: 4px 0 0; font: 600 22px var(--font-num); color: var(--fg-bright); overflow-wrap: anywhere; }
-.nl-years { display: flex; flex-wrap: wrap; gap: 6px; }
-.nl-years a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--control-border); color: var(--fg-mid); text-decoration: none; }
-.nl-years a[aria-current="page"] { background: var(--fg-bright); color: var(--bg-alt); border-color: var(--fg-bright); }
-.nl-mine { font-weight: 700; }
-.nl-bar { display: block; height: 6px; background: var(--chip); border-radius: 3px; min-width: 60px; }
-.nl-bar i { display: block; height: 6px; border-radius: 3px; background: var(--meter); }
-</style>
-{% endblock %}
+{% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
 {% block content %}
-<div class="vb-page">
-  <section class="vb-stack">
-    <h1 style="margin:0">NIL{% if year %} {{ year }}{% endif %}</h1>
-    <p class="vb-body">Each program's general manager runs its NIL money: the budget, what every player is paid, and whether a player who wants more is kept. Budgets come from prestige, the home market, last season's results and the boosters the GM brings in. Money is counted in bucks (₳) and never touches a game.</p>
-    {% if years|length > 1 %}
-    <nav class="nl-years" aria-label="Season">
-      {% for y in years %}<a href="?year={{ y }}" {% if y == year %}aria-current="page"{% endif %}>{{ y }}</a>{% endfor %}
-    </nav>
-    {% endif %}
-  </section>
+{% set page_h = 'Programs' %}{% set keep = f %}{% set ybit = ('?year=' ~ year) if year else '' %}
+<div class="fin" data-fin-programs>
+  {% include "nil/_head.html" %}
+  <nav class="fin-subtabs" aria-label="Programs views">
+    <a href="/stats/nil/{{ session_id }}/{{ ybit }}" aria-current="page">Table</a>
+    <a href="/stats/nil/{{ session_id }}/leaders{{ ybit }}">Leaders and outliers</a>
+  </nav>
 
   {% if not rows %}
-  <section><p class="vb-body">No pay sheets yet. They are set when a season starts.</p></section>
+  <p class="fin-empty">No pay sheets yet. They are set when a season starts.</p>
   {% else %}
-  <dl class="nl-figs">
-    <div><dt>Programs</dt><dd>{{ rows|length }}</dd></div>
-    <div><dt>All budgets</dt><dd>{{ total_budget|bucks(true) }}</dd></div>
-    <div><dt>All spending</dt><dd>{{ total_spent|bucks(true) }}</dd></div>
-    <div><dt>Largest budget</dt><dd>{{ budget_high|bucks(true) }}</dd></div>
-    <div><dt>Middle budget</dt><dd>{{ budget_mid|bucks(true) }}</dd></div>
-    <div><dt>Smallest budget</dt><dd>{{ budget_low|bucks(true) }}</dd></div>
-  </dl>
-
   <section aria-labelledby="prog-h">
-    <h2 id="prog-h">Programs</h2>
-    <p class="vb-meta">Tap a column to sort.</p>
-    <div class="table-scroll">
-    <table class="vb-table">
-      <thead><tr><th scope="col">Program</th><th scope="col" class="num">Budget</th><th scope="col" class="num">Spent</th><th scope="col" class="num">Share</th><th scope="col">Market</th><th scope="col">General manager</th><th scope="col">Biggest deal</th></tr></thead>
+    <h2 id="prog-h" class="sr-only">Programs, {{ year }}</h2>
+    <form method="get" class="fin-filters" role="search" aria-label="Filter programs">
+      <input type="hidden" name="year" value="{{ year }}">
+      <input type="hidden" name="sort" value="{{ f.sort }}"><input type="hidden" name="dir" value="{{ f.dir }}">
+      <label>Program <input class="fin-ctl" type="search" name="q" value="{{ f.q }}" size="14" autocomplete="off"></label>
+      <label>Conference <select class="fin-ctl" name="conf" data-autosubmit><option value="">All</option>{% for c in confs %}<option{% if f.conf == c %} selected{% endif %}>{{ c }}</option>{% endfor %}{% if has_indep %}<option{% if f.conf == 'Independents' %} selected{% endif %}>Independents</option>{% endif %}</select></label>
+      <label>Market <select class="fin-ctl" name="market" data-autosubmit><option value="">All</option>{% for m in markets %}<option{% if f.market == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+      <label>Budget status <select class="fin-ctl" name="status" data-autosubmit><option value="">All</option><option value="over"{% if f.status == 'over' %} selected{% endif %}>Over budget</option><option value="under"{% if f.status == 'under' %} selected{% endif %}>Within budget</option></select></label>
+      <button class="fin-btn" type="submit">Apply</button>
+      {% if f.q or f.conf or f.market or f.status %}<a href="/stats/nil/{{ session_id }}/{{ ybit }}">Clear</a>{% endif %}
+      <span class="fin-note">{{ rows_shown|length }} of {{ rows|length }} programs. Rank is the national rank for the sorted column.</span>
+    </form>
+    {% if rows_shown %}
+    <div class="fin-scroll">
+    <table class="fin-table" data-ranked aria-labelledby="prog-h">
+      <thead><tr>
+        <th scope="col" class="num c-rank">Rank</th>
+        <th scope="col" class="c-id">Program</th>
+        <th scope="col">Conference</th>
+        <th scope="col">Market</th>
+        <th scope="col" class="num sort-desc" aria-sort="descending" data-key="budget" data-label="NIL budget">NIL budget</th>
+        <th scope="col" class="num" data-key="spent" data-label="NIL spending">NIL spending</th>
+        <th scope="col" class="num" data-key="balance" data-label="Balance">Balance</th>
+        <th scope="col" class="num" data-key="used" data-label="Budget used">Budget used</th>
+        <th scope="col" class="num" data-key="paid" data-label="Players paid">Players paid</th>
+        <th scope="col" class="num" data-key="avg" data-label="Average deal">Average deal</th>
+        <th scope="col" class="num" data-key="top_amount" data-label="Largest deal">Largest deal</th>
+        <th scope="col">Largest deal, player</th>
+        <th scope="col">General manager</th>
+        <th scope="col" class="num" data-key="gm_ovr" data-label="GM overall">GM OVR</th>
+      </tr></thead>
       <tbody>
-      {% for r in rows %}
-      <tr class="vb-hover">
-        <th scope="row"><a class="vb-name{% if r.team == my_team %} nl-mine{% endif %}" href="/stats/nil/{{ session_id }}/team/{{ r.team|urlencode }}?year={{ year }}">{{ r.team }}</a></th>
-        <td class="num" data-sort="{{ r.budget }}">{{ r.budget|bucks }}</td>
-        <td class="num" data-sort="{{ r.spent }}"><a href="/stats/nil/{{ session_id }}/payroll/{{ r.team|urlencode }}?year={{ year }}">{{ r.spent|bucks }}</a></td>
-        <td class="num" data-sort="{{ r.pct }}">{{ r.pct }}%</td>
+      {% for r in rows_shown %}
+      <tr{% if r.team == my_team %} class="mine"{% endif %}{% for k, v in r.rk.items() if v %} data-rk-{{ k }}="{{ v }}"{% endfor %}>
+        <td class="num c-rank">{{ r.rk.budget }}</td>
+        <th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/team/{{ r.team|urlencode }}{{ ybit }}">{{ r.team }}</a></th>
+        <td>{% if r.conf %}<a href="/stats/nil/{{ session_id }}/conference/{{ r.conf|urlencode }}{{ ybit }}">{{ r.conf }}</a>{% else %}<span class="sub">Independent</span>{% endif %}</td>
         <td>{{ r.market }}</td>
-        <td data-sort="{{ r.gm }}">{{ r.gm }}{% if r.gm_overall %} <span class="vb-meta">{{ r.gm_overall }}</span>{% endif %}</td>
-        <td data-sort="{{ r.top.amount if r.top else 0 }}">{% if r.top %}{{ r.top.name }} <span class="vb-meta">{{ r.top.amount|bucks(true) }}</span>{% endif %}</td>
+        <td class="num" data-sort="{{ r.budget }}" title="{{ r.budget|bucks }}">{{ r.budget|bucks(true) }}</td>
+        <td class="num" data-sort="{{ r.spent }}" title="{{ r.spent|bucks }}"><a href="/stats/nil/{{ session_id }}/payroll/{{ r.team|urlencode }}{{ ybit }}" aria-label="{{ r.team }} payroll, {{ r.spent|bucks }}">{{ r.spent|bucks(true) }}</a></td>
+        <td class="num{% if r.balance < 0 %} neg{% endif %}" data-sort="{{ r.balance }}" title="{{ r.balance|bucks }}">{{ r.balance|bucks(true) }}</td>
+        <td class="num" data-sort="{{ r.used if r.used is not none else -1 }}"><span class="fin-used"><span class="fin-bar{% if r.over %} over{% endif %}" aria-hidden="true"><i style="width:{{ [100, (r.used or 0) * 100]|min }}%"></i></span>{% if r.used is not none %}{{ r.used|pct }}{% else %}n/a{% endif %}</span></td>
+        <td class="num" data-sort="{{ r.paid if r.paid is not none else -1 }}">{% if r.paid is not none %}{{ r.paid }}{% else %}n/a{% endif %}</td>
+        <td class="num" data-sort="{{ r.avg or 0 }}" title="{% if r.avg %}{{ r.avg|bucks }}{% endif %}">{% if r.avg %}{{ r.avg|bucks(true) }}{% else %}n/a{% endif %}</td>
+        <td class="num" data-sort="{{ r.top_amount or 0 }}" title="{% if r.top %}{{ r.top.amount|bucks }}{% endif %}">{% if r.top %}{{ r.top.amount|bucks(true) }}{% endif %}</td>
+        <td>{% if r.top %}{% if live_year %}<a href="/stats/college/{{ session_id }}/player/{{ r.team|urlencode }}/{{ r.top.name|urlencode }}">{{ r.top.name }}</a>{% else %}{{ r.top.name }}{% endif %} <span class="sub">{{ r.top.pos }}</span>{% endif %}</td>
+        <td>{% if r.gm_id %}<a href="/stats/nil/{{ session_id }}/gm/{{ r.gm_id }}{{ ybit }}">{{ r.gm_name }}</a>{% else %}{{ r.gm_name }}{% endif %}</td>
+        <td class="num">{{ r.gm_ovr if r.gm_ovr is not none else '' }}</td>
       </tr>
       {% endfor %}
       </tbody>
     </table>
     </div>
-  </section>
-
-  <section aria-labelledby="deals-h">
-    <h2 id="deals-h">Biggest deals</h2>
-    <p class="vb-meta"><a href="/stats/nil/{{ session_id }}/top-paid">Highest paid in the nation, top 25, 50 or 100</a></p>
-    <div class="table-scroll">
-    <table class="vb-table">
-      <thead><tr><th scope="col">Player</th><th scope="col">Program</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col" class="num">Pay</th></tr></thead>
-      <tbody>
-      {% for d in deals %}
-      <tr class="vb-hover">
-        <th scope="row">{% if has_season %}<a class="vb-name" href="/stats/college/{{ session_id }}/player/{{ d.team }}/{{ d.name }}">{{ d.name }}</a>{% else %}{{ d.name }}{% endif %}</th>
-        <td><a href="/stats/nil/{{ session_id }}/team/{{ d.team|urlencode }}?year={{ year }}">{{ d.team }}</a></td>
-        <td>{{ d.pos }}</td><td class="num">{{ d.ovr }}</td>
-        <td class="num" data-sort="{{ d.amount }}">{{ d.amount|bucks }}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    </div>
-  </section>
-  {% endif %}
-
-  {% if franchise_all or franchise_new %}
-  <section aria-labelledby="fr-h" id="franchise">
-    <h2 id="fr-h">Franchise players</h2>
-    <p class="vb-body">A program in the lower {{ franchise_cut }} percent of the league, by prestige and by budget, may add one franchise player each offseason. A booster pays the gap between what the general manager can pay and what she costs, to keep her or to land her from the portal or the recruiting class. The booster's money is not NIL budget, and it lasts while she stays. Bigger programs never get one.{% if off_year %} In {{ off_year }}, {{ franchise_new|length }} of {{ franchise_ok }} programs that could add one did.{% endif %}</p>
-    <div class="table-scroll">
-    <table class="vb-table">
-      <thead><tr><th scope="col">Player</th><th scope="col">Program</th><th scope="col">Pos</th><th scope="col">Since</th><th scope="col">How</th><th scope="col" class="num">Booster pays</th></tr></thead>
-      <tbody>
-      {% for r in franchise_all %}
-      <tr class="vb-hover">
-        <th scope="row">{% if has_season %}<a class="vb-name" href="/stats/college/{{ session_id }}/player/{{ r.team }}/{{ r.player }}">{{ r.player }}</a>{% else %}<span class="vb-name">{{ r.player }}</span>{% endif %}</th>
-        <td><a href="/stats/nil/{{ session_id }}/team/{{ r.team|urlencode }}">{{ r.team }}</a></td><td>{{ r.pos }}</td><td>{{ r.since }}</td>
-        <td>{{ {'kept': 'Kept from leaving', 'star kept': 'Star kept by a booster', 'transfer': 'Signed from the portal', 'recruit': 'Signed as a recruit'}.get(r.how, r.how) }}</td>
-        <td class="num" data-sort="{{ r.booster }}">{{ r.booster|bucks }}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    </div>
-  </section>
-  {% endif %}
-
-  {% if why_year %}
-  <section aria-labelledby="why-h" id="why">
-    <h2 id="why-h">Why players left, {{ why_year }} portal</h2>
-    <p class="vb-meta"><a href="/stats/nil/{{ session_id }}/portal">Transfer portal tracker: every player, where from and where to</a></p>
-    <p class="vb-body">Each player makes one decision after the season, and it can have several reasons: money, playing time, a scheme that does not suit her, being far from home, or wanting a stronger program. The reason that weighed most is named here. The general manager can only answer the money. {{ why_total }} players entered the portal.</p>
-    <div class="table-scroll">
-    <table class="vb-table">
-      <thead><tr><th scope="col">Main reason</th><th scope="col" class="num">Players</th><th scope="col" class="num">Found a new school</th><th scope="col" class="num">Start there</th></tr></thead>
-      <tbody>
-      {% for c in why_counts %}<tr><th scope="row">{{ c.why }}</th><td class="num">{{ c.n }}</td><td class="num">{{ c.moved }}</td><td class="num">{{ c.starts }}</td></tr>{% endfor %}
-      </tbody>
-    </table>
-    </div>
-    <details><summary class="vb-summary">The {{ why_rows|length }} best players in the portal</summary>
-    <div class="table-scroll" style="margin-top:12px">
-    <table class="vb-table">
-      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col">Left</th><th scope="col">Signed with</th><th scope="col">Why she left</th></tr></thead>
-      <tbody>
-      {% for r in why_rows %}
-      <tr class="vb-hover"><th scope="row" class="vb-name">{{ r.player }}</th><td>{{ r.pos }}</td><td class="num">{{ r.ovr }}</td>
-        <td><a href="/stats/nil/{{ session_id }}/team/{{ r['from']|urlencode }}">{{ r['from'] }}</a></td>
-        <td>{% if r.to %}<a href="/stats/nil/{{ session_id }}/team/{{ r.to|urlencode }}">{{ r.to }}</a>{% if r.starts %} <span class="vb-meta">starter</span>{% endif %}{% if r.draft %} <span class="vb-meta">drafted, pick {{ r.draft }}, {{ r.slot|bucks }}</span>{% endif %}{% elif r.open %}<span class="vb-meta">In the portal</span>{% else %}<span class="vb-meta">Stayed, not drafted</span>{% endif %}</td>
-        <td style="white-space:normal">{{ r.why }}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    </div>
-    </details>
-  </section>
-  {% endif %}
-
-  {% if move_year %}
-  <section aria-labelledby="moves-h" id="portal">
-    <h2 id="moves-h">Left for money, {{ move_year }} portal</h2>
-    <p class="vb-body">After the season each player weighs her pay against what the portal market pays players like her. A player who wants more asks her general manager. If the GM does not meet the demand, she enters the portal asking that amount.{% if off.asked %} This offseason {{ off.asked }} players asked, {{ off.kept }} were kept with a raise and {{ off.left }} left for the portal.{% endif %}</p>
-    {% if moves %}
-    <div class="table-scroll">
-    <table class="vb-table">
-      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col">Left</th><th scope="col" class="num">Was paid</th><th scope="col" class="num">Asking</th><th scope="col">Signed with</th><th scope="col" class="num">For</th></tr></thead>
-      <tbody>
-      {% for m in moves %}
-      <tr class="vb-hover">
-        <th scope="row" class="vb-name">{{ m.player }}</th><td>{{ m.pos }}</td><td class="num">{{ m.ovr }}</td>
-        <td><a href="/stats/nil/{{ session_id }}/team/{{ m['from']|urlencode }}">{{ m['from'] }}</a></td>
-        <td class="num" data-sort="{{ m.was }}">{{ m.was|bucks }}</td>
-        <td class="num" data-sort="{{ m.asking }}">{{ m.asking|bucks }}</td>
-        <td>{% if m.to %}<a href="/stats/nil/{{ session_id }}/team/{{ m.to|urlencode }}">{{ m.to }}</a>{% elif portal_open %}<span class="vb-meta">In the portal, {{ m.offers }} {{ 'offer' if m.offers == 1 else 'offers' }}</span>{% else %}<span class="vb-meta">Stayed, not drafted</span>{% endif %}</td>
-        <td class="num" data-sort="{{ m.signed_for }}">{% if m.to %}{{ m.signed_for|bucks }}{% endif %}</td>
-      </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    </div>
+    <p class="fin-note">Amounts are short; hover for the exact figure, or open a program for its full payroll. NIL spending is what the program pays from its budget. Booster money and coach salaries are counted apart. Players paid and average deal need the full pay sheet, which is kept for the last five seasons.</p>
     {% else %}
-    <p class="vb-meta">Nobody left for money this offseason.</p>
+    <p class="fin-empty">No program matches these filters.</p>
     {% endif %}
-  </section>
-  {% endif %}
-
-  {% if kept %}
-  <section aria-labelledby="kept-h">
-    <h2 id="kept-h">Kept with a raise, {{ off_year }}</h2>
-    <div class="table-scroll">
-    <table class="vb-table">
-      <thead><tr><th scope="col">Player</th><th scope="col">Program</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col" class="num">Was paid</th><th scope="col" class="num">Now</th></tr></thead>
-      <tbody>
-      {% for k in kept %}
-      <tr class="vb-hover"><th scope="row" class="vb-name">{{ k.player }}</th><td>{{ k.team }}</td><td>{{ k.pos }}</td><td class="num">{{ k.ovr }}</td>
-        <td class="num" data-sort="{{ k.was }}">{{ k.was|bucks }}</td><td class="num" data-sort="{{ k.now }}">{{ k.now|bucks }}{% if k.franchise %}<br><span class="vb-chip">Franchise player, paid by a booster</span>{% endif %}</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    </div>
-  </section>
-  {% endif %}
-
-  {% if coach_news %}
-  <section aria-labelledby="cn-h" id="coach-money">
-    <h2 id="cn-h">Coaching carousel and contracts, {{ coach_news_year }} offseason</h2>
-    <p class="vb-body">Small programs are proving grounds, mid tier programs and coordinator jobs at power programs are launchpads, and the biggest programs are destinations. A bigger program with an open head coaching job goes after the sitting head coaches below it who win above their program's means, and the coordinators of the biggest programs. Her program can try to keep her by matching the offer.{% if coach_news_counts %} This offseason: {{ coach_news_counts.get('poached', 0) }} head {{ 'coach' if coach_news_counts.get('poached', 0) == 1 else 'coaches' }} hired away, {{ coach_news_counts.get('coord_hired', 0) }} {{ 'coordinator' if coach_news_counts.get('coord_hired', 0) == 1 else 'coordinators' }} hired straight to head jobs, {{ coach_news_counts.get('lateral', 0) }} {{ 'step' if coach_news_counts.get('lateral', 0) == 1 else 'steps' }} down to a coordinator job.{% endif %}</p>
-    <p class="vb-body">Head coaches earn extensions after a season. When a program in the upper half of the league cannot meet its head coach's asking salary from its coaching pool, a booster can pay the gap, once a season. When a seat opens, the staff already there get the first look.{% if coach_news_counts %} This offseason: {{ coach_news_counts.get('extension', 0) }} {{ 'extension' if coach_news_counts.get('extension', 0) == 1 else 'extensions' }}, {{ coach_news_counts.get('booster', 0) }} booster gap {{ 'fill' if coach_news_counts.get('booster', 0) == 1 else 'fills' }}, {{ coach_news_counts.get('promotion', 0) }} internal {{ 'promotion' if coach_news_counts.get('promotion', 0) == 1 else 'promotions' }}.{% endif %}</p>
-    <ul class="vb-stack" style="gap:6px;padding-left:20px;margin:0">
-      {% for e in coach_news %}
-      {% set tier_words = {1: 'proving ground', 2: 'launchpad', 3: 'destination'} %}
-      {% set track_words = {'stair_step': 'stair step climb', 'hybrid': 'hybrid climb', 'coordinator': 'coordinator to head coach', 'in_place': 'promoted in place', 'lateral': 'lateral step down'} %}
-      <li class="vb-body">{% if e.kind == 'poached' %}{{ e.coach }} left {{ e.from_team }} for {{ e.team }} as head coach, {{ (e.salary + (e.booster or 0))|bucks }} a year ({{ track_words.get(e.track, '') }}, {{ tier_words.get(e.from_tier, '') }} to {{ tier_words.get(e.to_tier, '') }}).{% elif e.kind == 'coord_hired' %}{{ e.coach }}, {{ {'oc': 'offensive coordinator', 'dc': 'defensive coordinator'}.get(e.from_role, e.from_role) }} at {{ e.from_team }}, became head coach at {{ e.team }}, {{ (e.salary + (e.booster or 0))|bucks }} a year ({{ track_words.get(e.track, '') }}).{% elif e.kind == 'lateral' %}{{ e.coach }} left the head coaching job at {{ e.from_team }} to be {{ {'oc': 'offensive coordinator', 'dc': 'defensive coordinator'}.get(e.role, e.role) }} at {{ e.team }}, {{ e.salary|bucks }} a year ({{ track_words.get(e.track, '') }}).{% elif e.kind == 'upgrade' %}{{ e.team }} let head coach {{ e.coach }} go to make room for a bigger hire.{% elif e.kind == 'stayed' %}{{ e.team }} head coach {{ e.coach }} turned down {{ e.pursuer }}{% if e.offer %} and its offer of {{ e.offer|bucks }} a year{% endif %}.{% elif e.kind == 'extension' %}{{ e.team }} head coach {{ e.coach }} earned {{ e.years }} more {{ 'year' if e.years == 1 else 'years' }} ({{ e.reasons|join(', ') }}), now {{ e.salary_after|bucks }} a year.{% elif e.kind == 'booster' %}A booster at {{ e.team }} pays {{ e.booster|bucks }} a year toward {{ e.coach }}'s deal as head coach ({% if e.why == 'keep' %}to keep her when her contract ran out{% elif e.why == 'counter' %}to keep her from {{ e.pursuer }}{% elif e.why == 'extension' %}the raise on her extension{% elif e.why == 'promotion' %}to promote her from the staff{% else %}to hire her{% endif %}); the pool pays {{ e.salary|bucks }}.{% elif e.kind == 'promotion' %}{{ e.team }} promoted {{ e.coach }} from inside the staff to {{ {'head_coach': 'head coach', 'oc': 'offensive coordinator', 'dc': 'defensive coordinator', 'stc': 'special teams coordinator'}.get(e.role, e.role) }}, {{ e.salary|bucks }} a year.{% elif e.kind == 'kept' %}{{ e.team }} kept head coach {{ e.coach }} from {{ e.pursuer }} with a raise to {{ e.salary|bucks }}.{% elif e.kind == 'priced_out' %}{{ e.team }} could not meet {{ e.coach }}'s ask of {{ e.ask|bucks }} and she went to the market.{% endif %}</li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endif %}
-
-  {% if events %}
-  <section aria-labelledby="ev-h">
-    <h2 id="ev-h">Front office moves</h2>
-    <ul class="vb-stack" style="gap:6px;padding-left:20px;margin:0">
-      {% for y, e in events %}
-      <li class="vb-body">{{ y }}: {% if e.kind == 'fired' %}{{ e.team }} fired general manager {{ e.gm }} ({{ e.why }}).{% elif e.kind == 'moved' %}{{ e.gm }} moved up from {{ e.old }} to be general manager at {{ e.team }}.{% elif e.kind == 'hired' %}{{ e.team }} hired general manager {{ e.gm }}{% if e.how and 'away' in e.how %} ({{ e.how }}){% endif %}.{% elif e.kind == 'retired' %}{{ e.team }} general manager {{ e.gm }} retired.{% elif e.kind == 'sc' %}{{ e.team }} replaced strength coach {{ e.out }} with {{ e.into }} ({{ e.why }}).{% elif e.kind == 'sc_coach' %}{{ e.sc }}, strength and conditioning coach at {{ e.old }}, became {{ e.role_label }} at {{ e.team }}.{% elif e.kind == 'sc_moved' %}{{ e.sc }} moved up from {{ e.old }} to be strength and conditioning coach at {{ e.team }}.{% elif e.kind == 'sc_out' %}{{ e.team }} strength and conditioning coach {{ e.sc }} left ({{ e.why }}).{% elif e.kind == 'sc_hired' %}{{ e.team }} hired strength and conditioning coach {{ e.sc }}{% if e.how and 'away' in e.how %} ({{ e.how }}){% elif e.why %} ({{ e.why }}){% endif %}{% if e.salary %}, {{ e.salary|bucks }} a year for {{ e.years }} {{ 'year' if e.years == 1 else 'years' }}{% endif %}.{% elif e.kind == 'sc_fired' %}{{ e.team }} fired strength and conditioning coach {{ e.sc }} ({{ e.why }}){% if e.buyout %}, owing a buyout of {{ e.buyout|bucks }}{% endif %}.{% elif e.kind == 'sc_renewed' %}{{ e.team }} kept strength and conditioning coach {{ e.sc }}, {{ e.salary|bucks }} a year for {{ e.years }} more {{ 'year' if e.years == 1 else 'years' }}.{% endif %}</li>
-      {% endfor %}
-    </ul>
   </section>
   {% endif %}
 </div>
+<script src="/stats/static/finance.js" defer></script>
 {% endblock %}

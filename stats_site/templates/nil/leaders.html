@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Program leaders and outliers, {{ year or '' }} · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}Largest deficits and balances, concentrated payrolls, spending per win and budget against results{% if year %} in {{ year }}{% endif %}.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>Leaders and outliers</div></div>
+{% endblock %}
+{% block head %}<link rel="stylesheet" href="/stats/static/finance.css">{% endblock %}
+{% block content %}
+{% set page_h = 'Programs' %}{% set ybit = ('?year=' ~ year) if year else '' %}
+{% macro board(rows, title, hid, val, head, empty) %}
+<section aria-labelledby="{{ hid }}">
+  <h2 id="{{ hid }}">{{ title }}</h2>
+  {% if rows %}
+  <table class="fin-table no-sort" aria-labelledby="{{ hid }}">
+    <thead><tr><th scope="col" class="num c-rank">Rank</th><th scope="col" class="c-id">Program</th><th scope="col" class="num">{{ head }}</th><th scope="col" class="num">Budget</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr{% if r.team == my_team %} class="mine"{% endif %}><td class="num c-rank">{{ loop.index }}</td><th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/team/{{ r.team|urlencode }}{{ ybit }}">{{ r.team }}</a></th><td class="num{% if val(r).startswith('−') %} neg{% endif %}">{{ val(r) }}</td><td class="num">{{ r.budget|bucks(true) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="fin-empty">{{ empty }}</p>{% endif %}
+</section>
+{% endmacro %}
+<div class="fin">
+  {% include "nil/_head.html" %}
+  <nav class="fin-subtabs" aria-label="Programs views">
+    <a href="/stats/nil/{{ session_id }}/{{ ybit }}">Table</a>
+    <a href="/stats/nil/{{ session_id }}/leaders{{ ybit }}" aria-current="page">Leaders and outliers</a>
+  </nav>
+  {% if not rows %}
+  <p class="fin-empty">No pay sheets yet. They are set when a season starts.</p>
+  {% else %}
+  <div class="fin-grid-3">
+    {% macro v_bal(r) %}{{ r.balance|bucks }}{% endmacro %}
+    {% macro v_top5(r) %}{{ r.top5|pct }}{% endmacro %}
+    {% macro v_tops(r) %}{{ r.top_share|pct }} <span class="sub">{{ r.top.name }}</span>{% endmacro %}
+    {% macro v_pw(r) %}{{ r.per_win|bucks }} <span class="sub">{{ r.w }} {{ "win" if r.w == 1 else "wins" }}</span>{% endmacro %}
+    {% macro v_gap(r) %}{{ r.rk.budget }} budget, {{ r.rk.perf }} results{% endmacro %}
+    {% macro v_d(r) %}{{ r.d|bucks }} <span class="sub">{% if r.dp is not none %}{{ '%+.1f'|format(100 * r.dp) }}%{% endif %}</span>{% endmacro %}
+    {{ board(boards.deficit, 'Largest deficits', 'b-def', v_bal, 'Balance', 'No program is over budget.') }}
+    {{ board(boards.left, 'Largest balances left', 'b-left', v_bal, 'Balance', 'No program has money left.') }}
+    {{ board(boards.top5, 'Most concentrated payrolls', 'b-top5', v_top5, 'Top five share', 'Needs full pay sheets.') }}
+    {{ board(boards.top_share, 'Largest single deal, share of payroll', 'b-tops', v_tops, 'Share', 'Needs full pay sheets.') }}
+    {{ board(boards.per_win_hi, 'Most spending per win', 'b-pwh', v_pw, 'Per win', 'No results yet this season.') }}
+    {{ board(boards.per_win_lo, 'Least spending per win', 'b-pwl', v_pw, 'Per win', 'No results yet this season.') }}
+    {{ board(boards.over_perf, 'Results far above budget rank', 'b-op', v_gap, 'National ranks', 'No results yet this season.') }}
+    {{ board(boards.under_perf, 'Results far below budget rank', 'b-up', v_gap, 'National ranks', 'No results yet this season.') }}
+    {{ board(boards.gain, 'Largest budget gains from last season', 'b-gain', v_d, 'Change', 'No earlier season to compare.') }}
+    {{ board(boards.loss, 'Largest budget cuts from last season', 'b-loss', v_d, 'Change', 'No earlier season to compare.') }}
+  </div>
+  <p class="fin-note">Ranks are national. Results rank is by winning percentage, then wins. Spending per win is NIL spending over wins.</p>
+  {% endif %}
+</div>
+{% endblock %}

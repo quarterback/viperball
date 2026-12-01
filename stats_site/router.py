@@ -9392,8 +9392,14 @@ def college_newspaper(request: Request, session_id: str, week: int = 0, region: 
 # ──────────────────────────────────────────────────────────────────────
 
 def _bucks(amount, short=False):
+    """₳1,234,567 or ₳1.2M; a negative amount gets a minus sign in front
+    of the sign, as in −₳45,000."""
     from engine.nil_economy import fmt
-    return fmt(amount, short=short)
+    try:
+        neg = float(amount or 0) < 0
+    except (TypeError, ValueError):
+        neg = False
+    return ("\u2212" + fmt(-float(amount), short=short)) if neg else fmt(amount, short=short)
 
 
 templates.env.filters["bucks"] = _bucks
@@ -9576,6 +9582,445 @@ def _front_office_ctx(dyn, team, year):
     return gm, sc
 
 
+# ── Finances & NIL: shared numbers for every view ──────────────────────
+# Everything here is derived from the pay sheets (nil_economy books), the
+# GM cards and the season records. Program NIL (what the GM pays from the
+# budget), booster money (outside the budget) and coach salaries (the
+# coaching pool, engine/coach_money.py) are kept apart in every total.
+# Ranks and statuses use the unrounded numbers; only the page rounds.
+
+FIN_TABS = (("programs", "Programs", ""), ("conferences", "Conferences", "conferences"),
+            ("players", "Player Earnings", "players"), ("gms", "General Managers", "gms"),
+            ("history", "History", "history"))
+FIN_INDEPENDENT = "Independents"
+
+
+def _fin_median(vals):
+    v = sorted(vals)
+    n = len(v)
+    if not n:
+        return None
+    return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+
+
+def _fin_quartiles(vals):
+    v = sorted(vals)
+    if not v:
+        return None
+    def q(p):
+        k = (len(v) - 1) * p
+        lo = int(k)
+        hi = min(lo + 1, len(v) - 1)
+        return v[lo] + (v[hi] - v[lo]) * (k - lo)
+    return {"min": v[0], "q1": q(0.25), "med": q(0.5), "q3": q(0.75), "max": v[-1]}
+
+
+def _fin_rank(rows, key, reverse=True, getter=None):
+    """Competition ranks (1, 2, 2, 4) by `key`, highest first. Rows with no
+    value get no rank."""
+    get = getter or (lambda r: r.get(key))
+    vals = [(get(r), i) for i, r in enumerate(rows) if get(r) is not None]
+    vals.sort(key=lambda t: t[0], reverse=reverse)
+    out = {}
+    prev, rank = object(), 0
+    for n, (v, i) in enumerate(vals, 1):
+        if v != prev:
+            rank, prev = n, v
+        out[i] = rank
+    return out
+
+
+def _fin_confs(dyn, season=None):
+    """Team to conference. Conferences are fixed in a dynasty (there is no
+    realignment), so today's membership is every season's membership."""
+    confs = {}
+    try:
+        src = dyn.get_conferences_dict() if getattr(dyn, "conferences", None) else {}
+    except Exception:
+        src = {}
+    if not src and season is not None:
+        src = getattr(season, "conferences", {}) or {}
+    for c, teams in src.items():
+        for t in teams or []:
+            confs[t] = c
+    return confs
+
+
+def _fin_results(sess, dyn, year):
+    """Wins and losses by team for a season: the season records once a
+    season is booked, the live standings for the season being played."""
+    out = {}
+    for t, h in (getattr(dyn, "team_histories", {}) or {}).items():
+        recs = getattr(h, "season_records", {}) or {}
+        rec = recs.get(year) or recs.get(str(year))
+        if rec and (rec.get("wins", 0) + rec.get("losses", 0)):
+            out[t] = (int(rec.get("wins", 0)), int(rec.get("losses", 0)))
+    season = sess.get("season") if sess else None
+    if not out and season is not None and year == getattr(dyn, "current_year", None):
+        for t, rec in (getattr(season, "standings", {}) or {}).items():
+            w, l = int(getattr(rec, "wins", 0) or 0), int(getattr(rec, "losses", 0) or 0)
+            if w + l:
+                out[t] = (w, l)
+    return out
+
+
+def _fin_gm_index(st):
+    """Every general manager the game remembers, by id: those in a seat and
+    those on the market."""
+    idx = {}
+    for g in st.get("gm_pool") or []:
+        if isinstance(g, dict) and g.get("id"):
+            idx[g["id"]] = g
+    for g in (st.get("gms") or {}).values():
+        if isinstance(g, dict) and g.get("id"):
+            idx[g["id"]] = g
+    return idx
+
+
+def _fin_pay_list(b):
+    """A program's pay rows for a season, or None when the full sheet was
+    pruned (seasons older than four keep only the three biggest deals)."""
+    pay = b.get("pay")
+    if pay is None:
+        return None
+    return [dict(r, key=k) for k, r in pay.items()]
+
+
+def _fin_rows(sess, dyn, y):
+    """One row per program for season `y`, with national and conference
+    ranks. Every number is unrounded."""
+    from engine import nil_economy as ne, front_office as fo
+    if not y:
+        return []
+    st = ne.state(dyn)
+    confs = _fin_confs(dyn, sess.get("season") if sess else None)
+    res = _fin_results(sess, dyn, y)
+    gms = _fin_gm_index(st)
+    rows = []
+    for team, b in ne.book(dyn, y).items():
+        budget = float(b.get("budget", 0) or 0)
+        spent = float(b.get("spent", 0) or 0)
+        pay = _fin_pay_list(b)
+        if pay is not None:
+            amounts = sorted((float(r.get("amount", 0) or 0) for r in pay), reverse=True)
+            paid = [a for a in amounts if a > 0]
+            top = max(pay, key=lambda r: r.get("amount", 0)) if pay else None
+            booster = float(sum(float(r.get("booster", 0) or 0) for r in pay))
+        else:
+            amounts, paid = None, None
+            top = (b.get("top") or [None])[0]
+            booster = float(b.get("booster", 0) or 0)
+        gm = gms.get(b.get("gm"))
+        w, l = res.get(team, (None, None))
+        row = {
+            "team": team, "conf": confs.get(team, ""),
+            "market": ne.MARKET_LABEL.get(b.get("market"), b.get("market", "") or ""),
+            "budget": budget, "spent": spent, "balance": budget - spent,
+            "used": (spent / budget) if budget > 0 else None,
+            "over": spent > budget,
+            "paid": len(paid) if paid is not None else None,
+            "avg": (sum(paid) / len(paid)) if paid else None,
+            "med": _fin_median(paid) if paid else None,
+            "top": top, "top_amount": float(top.get("amount", 0)) if top else None,
+            "top_share": (float(top.get("amount", 0)) / spent) if top and spent > 0 else None,
+            "top5": (sum(paid[:5]) / spent) if paid and spent > 0 else None,
+            "booster": booster,
+            "gm_id": b.get("gm"), "gm_name": b.get("gm_name") or fo.gm_name(gm),
+            "gm_ovr": fo.gm_overall(gm) if gm else None,
+            "w": w, "l": l,
+            "pct": (w / (w + l)) if w is not None and (w + l) else None,
+            "per_win": (spent / w) if w else None,
+            "prestige": b.get("prestige"),
+        }
+        rows.append(row)
+    rows.sort(key=lambda r: -r["budget"])
+    for key in ("budget", "spent", "balance", "used", "paid", "avg", "top_amount", "gm_ovr",
+                "top5", "top_share", "per_win", "booster"):
+        rk = _fin_rank(rows, key)
+        for i, r in enumerate(rows):
+            r.setdefault("rk", {})[key] = rk.get(i)
+    perf = _fin_rank(rows, "pct", getter=lambda r: (r["pct"], r["w"]) if r["pct"] is not None else None)
+    for i, r in enumerate(rows):
+        r["rk"]["perf"] = perf.get(i)
+        r["rk_gap"] = (r["rk"]["perf"] - r["rk"]["budget"]) if r["rk"]["perf"] else None
+    by_conf = {}
+    for i, r in enumerate(rows):
+        by_conf.setdefault(r["conf"], []).append(r)
+    for members in by_conf.values():
+        for key in ("budget", "spent"):
+            rk = _fin_rank(members, key)
+            for i, r in enumerate(members):
+                r.setdefault("crk", {})[key] = rk.get(i)
+        r_n = len(members)
+        for r in members:
+            r["conf_n"] = r_n
+    return rows
+
+
+def _fin_national(rows):
+    """The national strip. Net balance is budgets minus spending across the
+    nation; money left at one program cannot cover another's deficit, so
+    the unspent money and the deficits are also given apart."""
+    if not rows:
+        return None
+    budget = sum(r["budget"] for r in rows)
+    spent = sum(r["spent"] for r in rows)
+    left = [r["balance"] for r in rows if r["balance"] > 0]
+    short = [r["balance"] for r in rows if r["balance"] < 0]
+    return {"programs": len(rows), "budget": budget, "spent": spent, "net": budget - spent,
+            "median": _fin_median([r["budget"] for r in rows]),
+            "used": (spent / budget) if budget > 0 else None,
+            "over": sum(1 for r in rows if r["over"]),
+            "unspent": sum(left), "unspent_n": len(left),
+            "deficit": sum(short), "deficit_n": len(short),
+            "booster": sum(r["booster"] for r in rows)}
+
+
+def _fin_conf_rows(rows):
+    """Conference totals. Utilization is total spending over total budget,
+    never an average of the programs' percentages. Independents are kept
+    apart and not ranked."""
+    nat = sum(r["budget"] for r in rows) or 0
+    groups = {}
+    for r in rows:
+        groups.setdefault(r["conf"] or FIN_INDEPENDENT, []).append(r)
+    out = []
+    for conf, members in groups.items():
+        budgets = [m["budget"] for m in members]
+        budget = sum(budgets)
+        spent = sum(m["spent"] for m in members)
+        hi = max(members, key=lambda m: m["budget"])
+        lo = min(members, key=lambda m: m["budget"])
+        pcts = [m for m in members if m["pct"] is not None]
+        w = sum(m["w"] for m in pcts)
+        l = sum(m["l"] for m in pcts)
+        out.append({
+            "conf": conf, "independent": conf == FIN_INDEPENDENT, "members": len(members),
+            "budget": budget, "share": (budget / nat) if nat > 0 else None,
+            "avg": budget / len(members), "med": _fin_median(budgets), "spent": spent,
+            "balance": budget - spent, "used": (spent / budget) if budget > 0 else None,
+            "hi": hi, "lo": lo,
+            "disparity": (hi["budget"] / lo["budget"]) if lo["budget"] > 0 else None,
+            "over": sum(1 for m in members if m["over"]), "box": _fin_quartiles(budgets),
+            "w": w, "l": l, "pct": (w / (w + l)) if (w + l) else None,
+            "booster": sum(m["booster"] for m in members),
+        })
+    ranked = [c for c in out if not c["independent"]]
+    for key in ("budget", "share", "avg", "med", "spent", "balance", "used", "disparity", "over", "members"):
+        rk = _fin_rank(ranked, key)
+        for i, c in enumerate(ranked):
+            c.setdefault("rk", {})[key] = rk.get(i)
+    perf = _fin_rank(ranked, "pct")
+    for i, c in enumerate(ranked):
+        c["rk"]["perf"] = perf.get(i)
+    ranked.sort(key=lambda c: -c["budget"])
+    return ranked + [c for c in out if c["independent"]]
+
+
+def _fin_players(sess, dyn, y, rows=None):
+    """Every paid player in the nation for season `y`, with the program's
+    payroll share and how her pay compares with players of her position
+    and overall (within two points)."""
+    from engine import nil_economy as ne
+    if not y:
+        return []
+    confs = _fin_confs(dyn, sess.get("season") if sess else None)
+    out = []
+    for team, b in ne.book(dyn, y).items():
+        pay = _fin_pay_list(b)
+        if pay is None:
+            pay = [dict(r, key="", partial=True) for r in (b.get("top") or [])]
+        spent = float(b.get("spent", 0) or 0)
+        for r in pay:
+            amt = float(r.get("amount", 0) or 0)
+            boo = float(r.get("booster", 0) or 0)
+            out.append({"name": r.get("name", ""), "team": team, "conf": confs.get(team, ""),
+                        "pos": r.get("pos", ""), "cls": _YR.get(r.get("year"), r.get("year", "") or ""),
+                        "year_full": r.get("year", ""), "ovr": int(r.get("ovr", 0) or 0),
+                        "amount": amt, "booster": boo, "total": amt + boo,
+                        "share": (amt / spent) if spent > 0 else None,
+                        "deal": _KIND.get(r.get("kind"), r.get("kind", "") or ""),
+                        "franchise": bool(r.get("franchise"))})
+    # Peer pay: the median for her position within two overall points.
+    buckets = {}
+    for p in out:
+        buckets.setdefault(p["pos"], {}).setdefault(p["ovr"], []).append(p["amount"])
+    for p in out:
+        pool = []
+        for o in range(p["ovr"] - 2, p["ovr"] + 3):
+            pool.extend(buckets.get(p["pos"], {}).get(o, []))
+        med = _fin_median(pool) if len(pool) >= 3 else None
+        p["peer"] = med
+        p["vs_peer"] = (p["amount"] / med) if med else None
+    wpa = _fin_wpa(sess, dyn, y)
+    for p in out:
+        v = wpa.get((p["team"], p["name"])) if wpa else None
+        p["wpa"] = v
+        p["per_wpa"] = (p["amount"] / v) if v and v > 0.05 else None
+    out.sort(key=lambda p: (-p["total"], -p["amount"]))
+    for key in ("total", "amount", "booster", "share", "ovr", "vs_peer", "wpa"):
+        rk = _fin_rank(out, key)
+        for i, p in enumerate(out):
+            p.setdefault("rk", {})[key] = rk.get(i)
+    return out
+
+
+def _fin_wpa(sess, dyn, y):
+    """Win probability added by player for the season being played: the
+    production number the player page already shows. Empty for earlier
+    seasons, whose game logs are not kept."""
+    season = sess.get("season") if sess else None
+    if season is None or y != getattr(dyn, "current_year", None):
+        return {}
+    cached = _cache_get(season, "fin-wpa")
+    if cached is not None:
+        return cached
+    out = {}
+    for g in _all_college_games(season):
+        if not g.completed or not getattr(g, "full_result", None):
+            continue
+        for side, team in (("home", g.home_team), ("away", g.away_team)):
+            for pg in (g.full_result.get("player_stats", {}) or {}).get(side, []) or []:
+                k = (team, pg.get("name"))
+                out[k] = out.get(k, 0.0) + float(pg.get("wpa", 0) or 0)
+    _cache_set(season, "fin-wpa", out)
+    return out
+
+
+def _fin_ctx(request, sess, dyn, session_id, y, ys, tab, rows=None, **kw):
+    """What every Finances & NIL page shares: the dynasty, the season
+    picker, the national strip and the tabs."""
+    if rows is None:
+        rows = _fin_rows(sess, dyn, y)
+    return _ctx(request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+                my_team=dyn.coach.team_name, year=y, years=ys, tab=tab, fin_tabs=FIN_TABS,
+                rows=rows, nat=_fin_national(rows), has_season=sess.get("season") is not None,
+                live_year=(y == dyn.current_year and sess.get("season") is not None), **kw)
+
+
+def _fin_pct(v, digits=1):
+    return "" if v is None else f"{100 * v:.{digits}f}%"
+
+
+templates.env.filters["pct"] = _fin_pct
+
+
+def _fin_standings_anchor(season, conf):
+    """The id of a conference's table on the standings page."""
+    try:
+        names = sorted((getattr(season, "conferences", {}) or {}).keys())
+        return f"#st-{names.index(conf) + 1}"
+    except (ValueError, AttributeError):
+        return ""
+
+
+# ── Charts (inline SVG, theme colors through CSS) ──────────────────────
+
+def _svg_esc(s):
+    from markupsafe import escape
+    return str(escape(str(s)))
+
+
+def _svg_hbars(items, label, fmt=lambda v: f"{v:.1f}%", width=520, row=18):
+    """Horizontal bars: items are (name, value, title)."""
+    from markupsafe import Markup
+    if not items:
+        return ""
+    top = max(v for _, v, _ in items) or 1
+    lw, vw = 170, 56
+    pw = width - lw - vw
+    h = row * len(items) + 4
+    parts = [f'<svg class="fin-svg" viewBox="0 0 {width} {h}" width="100%" role="img" aria-label="{_svg_esc(label)}" preserveAspectRatio="xMinYMin meet">']
+    for i, (name, v, title) in enumerate(items):
+        y = 2 + i * row
+        w = max(1.0, pw * v / top)
+        parts.append(f'<g><title>{_svg_esc(title)}</title>'
+                     f'<text x="{lw - 6}" y="{y + row * 0.68:.1f}" text-anchor="end" class="lbl">{_svg_esc(name)}</text>'
+                     f'<rect x="{lw}" y="{y + 3}" width="{w:.1f}" height="{row - 7}" rx="2" class="bar"/>'
+                     f'<text x="{lw + w + 4:.1f}" y="{y + row * 0.68:.1f}" class="val">{_svg_esc(fmt(v))}</text></g>')
+    parts.append("</svg>")
+    return Markup("".join(parts))
+
+
+def _svg_boxes(items, label, width=520, row=20):
+    """Horizontal box plots on a log scale: items are (name, quartiles, title)."""
+    import math
+    from markupsafe import Markup
+    from engine.nil_economy import fmt
+    items = [it for it in items if it[1]]
+    if not items:
+        return ""
+    lo = min(it[1]["min"] for it in items)
+    hi = max(it[1]["max"] for it in items)
+    lo, hi = max(1.0, lo * 0.9), max(hi * 1.1, lo * 2)
+    lw = 170
+    pw = width - lw - 12
+    def x(v):
+        return lw + pw * (math.log10(max(v, 1.0)) - math.log10(lo)) / (math.log10(hi) - math.log10(lo))
+    h = row * len(items) + 22
+    parts = [f'<svg class="fin-svg" viewBox="0 0 {width} {h}" width="100%" role="img" aria-label="{_svg_esc(label)}" preserveAspectRatio="xMinYMin meet">']
+    tick = 10 ** math.floor(math.log10(lo))
+    while tick <= hi:
+        for m in (1, 3):
+            t = tick * m
+            if lo <= t <= hi:
+                parts.append(f'<line x1="{x(t):.1f}" x2="{x(t):.1f}" y1="0" y2="{h - 16}" class="grid"/>'
+                             f'<text x="{x(t):.1f}" y="{h - 4}" text-anchor="middle" class="tick">{_svg_esc(fmt(t, short=True))}</text>')
+        tick *= 10
+    for i, (name, q, title) in enumerate(items):
+        y = 2 + i * row
+        mid = y + row / 2 - 1
+        parts.append(f'<g><title>{_svg_esc(title)}</title>'
+                     f'<text x="{lw - 6}" y="{y + row * 0.66:.1f}" text-anchor="end" class="lbl">{_svg_esc(name)}</text>'
+                     f'<line x1="{x(q["min"]):.1f}" x2="{x(q["max"]):.1f}" y1="{mid:.1f}" y2="{mid:.1f}" class="whisk"/>'
+                     f'<rect x="{x(q["q1"]):.1f}" y="{y + 4}" width="{max(1.5, x(q["q3"]) - x(q["q1"])):.1f}" height="{row - 9}" rx="2" class="box"/>'
+                     f'<line x1="{x(q["med"]):.1f}" x2="{x(q["med"]):.1f}" y1="{y + 3}" y2="{y + row - 4}" class="med"/></g>')
+    parts.append("</svg>")
+    return Markup("".join(parts))
+
+
+def _svg_lines(years, series, label, width=640, height=200, fmt=None):
+    """A line chart over seasons. `series` is a list of (name, values, css
+    class); values may hold None. Nothing is drawn for fewer than two seasons."""
+    from markupsafe import Markup
+    from engine.nil_economy import fmt as bfmt
+    fmt = fmt or (lambda v: bfmt(v, short=True))
+    if len(years) < 2:
+        return ""
+    vals = [v for _, vs, _ in series for v in vs if v is not None]
+    if not vals:
+        return ""
+    lo = min(0.0, min(vals))
+    hi = max(vals) * 1.08 or 1
+    l, r, t, b = 62, 90, 8, 22
+    pw, ph = width - l - r, height - t - b
+    def X(i):
+        return l + (pw * i / (len(years) - 1))
+    def Y(v):
+        return t + ph * (1 - (v - lo) / (hi - lo))
+    parts = [f'<svg class="fin-svg" viewBox="0 0 {width} {height}" width="100%" role="img" aria-label="{_svg_esc(label)}" preserveAspectRatio="xMinYMin meet">']
+    for k in range(5):
+        v = lo + (hi - lo) * k / 4
+        parts.append(f'<line x1="{l}" x2="{l + pw}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" class="grid"/>'
+                     f'<text x="{l - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" class="tick">{_svg_esc(fmt(v))}</text>')
+    step = max(1, len(years) // 8)
+    for i, yv in enumerate(years):
+        if i % step == 0 or i == len(years) - 1:
+            parts.append(f'<text x="{X(i):.1f}" y="{height - 6}" text-anchor="middle" class="tick">{yv}</text>')
+    for name, vs, cls in series:
+        pts = [(X(i), Y(v), v, years[i]) for i, v in enumerate(vs) if v is not None]
+        if not pts:
+            continue
+        d = " ".join(f"{'M' if j == 0 else 'L'}{px:.1f},{py:.1f}" for j, (px, py, _, _) in enumerate(pts))
+        parts.append(f'<path d="{d}" class="ln {cls}"/>')
+        for px, py, v, yr in pts:
+            parts.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4" class="pt {cls}"><title>{_svg_esc(name)}, {yr}: {_svg_esc(fmt(v))}</title></circle>')
+        px, py, v, _ = pts[-1]
+        parts.append(f'<text x="{px + 8:.1f}" y="{py + 4:.1f}" class="lbl">{_svg_esc(name)}</text>')
+    parts.append("</svg>")
+    return Markup("".join(parts))
+
+
 @router.get("/nil/", response_class=HTMLResponse)
 def nil_index(request: Request):
     from starlette.responses import RedirectResponse
@@ -9589,13 +10034,179 @@ def nil_index(request: Request):
 
 
 @router.get("/nil/{session_id}/", response_class=HTMLResponse)
-def nil_league(request: Request, session_id: str, year: str = ""):
+def nil_league(request: Request, session_id: str, year: str = "", q: str = "", conf: str = "",
+               market: str = "", status: str = "", sort: str = "", dir: str = ""):
+    """Programs: the national table of program finances, the section's
+    default view."""
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    rows = _fin_rows(sess, dyn, y)
+    confs = sorted({r["conf"] for r in rows if r["conf"]})
+    markets = [m for m in ("Major", "Large", "Medium", "Small") if any(r["market"] == m for r in rows)]
+    shown = rows
+    if q.strip():
+        ql = q.strip().lower()
+        shown = [r for r in shown if ql in r["team"].lower()]
+    if conf:
+        shown = [r for r in shown if (r["conf"] or FIN_INDEPENDENT) == conf]
+    if market:
+        shown = [r for r in shown if r["market"] == market]
+    if status == "over":
+        shown = [r for r in shown if r["over"]]
+    elif status == "under":
+        shown = [r for r in shown if not r["over"]]
+    return templates.TemplateResponse("nil/league.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "programs", rows=rows,
+        rows_shown=shown, confs=confs, markets=markets, has_indep=any(not r["conf"] for r in rows),
+        f={"q": q, "conf": conf, "market": market, "status": status, "sort": sort, "dir": dir},
+        season=sess.get("season")))
+
+
+@router.get("/nil/{session_id}/leaders", response_class=HTMLResponse)
+def nil_leaders(request: Request, session_id: str, year: str = ""):
+    """Programs that stand out: deficits, unspent money, concentrated
+    payrolls, spending per win, budget against results, and the biggest
+    changes from the season before."""
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    rows = _fin_rows(sess, dyn, y)
+    prev = {r["team"]: r for r in _fin_rows(sess, dyn, y - 1)} if y and (y - 1) in ys else {}
+    changes = []
+    for r in rows:
+        p = prev.get(r["team"])
+        if p:
+            d = r["budget"] - p["budget"]
+            changes.append(dict(r, prev_budget=p["budget"], d=d,
+                                dp=(d / p["budget"]) if p["budget"] > 0 else None))
+    def top(key, rev=True, src=None, n=10, keep=None):
+        src = rows if src is None else src
+        vals = [r for r in src if r.get(key) is not None and (keep is None or keep(r))]
+        return sorted(vals, key=lambda r: r[key], reverse=rev)[:n]
+    boards = {
+        "deficit": top("balance", rev=False, keep=lambda r: r["balance"] < 0),
+        "left": top("balance", keep=lambda r: r["balance"] > 0),
+        "top5": top("top5"),
+        "top_share": top("top_share"),
+        "per_win_hi": top("per_win"),
+        "per_win_lo": top("per_win", rev=False),
+        "over_perf": top("rk_gap", rev=False, keep=lambda r: r["rk_gap"] is not None and r["rk_gap"] < 0),
+        "under_perf": top("rk_gap", keep=lambda r: r["rk_gap"] is not None and r["rk_gap"] > 0),
+        "gain": top("d", src=changes, keep=lambda r: r["d"] > 0),
+        "loss": top("d", rev=False, src=changes, keep=lambda r: r["d"] < 0),
+    }
+    return templates.TemplateResponse("nil/leaders.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "programs", rows=rows, boards=boards,
+        has_results=any(r["pct"] is not None for r in rows), has_prev=bool(prev)))
+
+
+@router.get("/nil/{session_id}/conferences", response_class=HTMLResponse)
+def nil_conferences(request: Request, session_id: str, year: str = ""):
+    """Conference financial rankings with the share and spread charts."""
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    rows = _fin_rows(sess, dyn, y)
+    crows = _fin_conf_rows(rows)
+    ranked = [c for c in crows if not c["independent"]]
+    share_svg = _svg_hbars([(c["conf"], 100 * (c["share"] or 0),
+                             f'{c["conf"]}: {100 * (c["share"] or 0):.1f}% of the national NIL budget')
+                            for c in crows],
+                           f"Share of the national NIL budget by conference, {y}")
+    box_svg = _svg_boxes(sorted([(c["conf"], c["box"],
+                                  f'{c["conf"]}: smallest {_bucks(c["box"]["min"], True)}, middle {_bucks(c["box"]["med"], True)}, largest {_bucks(c["box"]["max"], True)}')
+                                 for c in crows], key=lambda t: -t[1]["med"]),
+                         f"Program budgets within each conference, {y}, log scale")
+    return templates.TemplateResponse("nil/conferences.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "conferences", rows=rows, crows=crows,
+        share_svg=share_svg, box_svg=box_svg, n_ranked=len(ranked)))
+
+
+@router.get("/nil/{session_id}/players", response_class=HTMLResponse)
+def nil_players(request: Request, session_id: str, year: str = "", conf: str = "", team: str = "",
+                pos: str = "", cls: str = "", n: int = 100, view: str = "list"):
+    """Player earnings: the national pay leaderboard, the breakdowns by
+    position and class, and pay against ability and production."""
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    rows = _fin_rows(sess, dyn, y)
+    allp = _fin_players(sess, dyn, y)
+    teams = sorted({p["team"] for p in allp})
+    confs = sorted({p["conf"] for p in allp if p["conf"]})
+    poss = sorted({p["pos"] for p in allp if p["pos"]})
+    clss = [c for c in ("Fr.", "So.", "Jr.", "Sr.", "Gr.") if any(p["cls"] == c for p in allp)]
+    ps = allp
+    if conf:
+        ps = [p for p in ps if (p["conf"] or FIN_INDEPENDENT) == conf]
+    if team:
+        ps = [p for p in ps if p["team"] == team]
+    if pos:
+        ps = [p for p in ps if p["pos"] == pos]
+    if cls:
+        ps = [p for p in ps if p["cls"] == cls]
+    n = n if n in (50, 100, 250, 500, 1000) else 100
+    view = view if view in ("list", "breakdown", "value") else "list"
+    def group(key, order=None):
+        g = {}
+        for p in ps:
+            if p["amount"] > 0:
+                g.setdefault(p[key] or "Unknown", []).append(p["amount"])
+        total = sum(sum(v) for v in g.values()) or 0
+        out = [{"name": k, "n": len(v), "total": sum(v), "avg": sum(v) / len(v),
+                "med": _fin_median(v), "max": max(v), "share": (sum(v) / total) if total else None}
+               for k, v in g.items()]
+        if order:
+            out.sort(key=lambda r: order.index(r["name"]) if r["name"] in order else 99)
+        else:
+            out.sort(key=lambda r: -r["total"])
+        return out
+    by_pos = group("pos") if view == "breakdown" else []
+    by_cls = group("cls", ["Fr.", "So.", "Jr.", "Sr.", "Gr."]) if view == "breakdown" else []
+    value = {}
+    if view == "value":
+        rated = [p for p in ps if p["vs_peer"] is not None and p["amount"] >= 1000]
+        value["over"] = sorted(rated, key=lambda p: -p["vs_peer"])[:25]
+        value["under"] = sorted((p for p in rated if p["ovr"] >= 70), key=lambda p: p["vs_peer"])[:25]
+        prod = [p for p in ps if p["per_wpa"] is not None]
+        value["per_wpa_hi"] = sorted(prod, key=lambda p: -p["per_wpa"])[:25]
+        value["per_wpa_lo"] = sorted(prod, key=lambda p: p["per_wpa"])[:25]
+    return templates.TemplateResponse("nil/players.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "players", rows=rows,
+        players=ps[:n], total_players=len(ps), n=n, view=view, by_pos=by_pos, by_cls=by_cls,
+        value=value, has_wpa=any(p["wpa"] is not None for p in allp),
+        teams=teams, confs=confs, poss=poss, clss=clss,
+        f={"conf": conf, "team": team, "pos": pos, "cls": cls, "n": n if n != 100 else "", "view": view if view != "list" else ""},
+        can_link=(y == dyn.current_year and sess.get("season") is not None)))
+
+
+@router.get("/nil/{session_id}/top-paid")
+def nil_top_paid(request: Request, session_id: str, year: str = "", n: int = 25):
+    """The old highest paid page lives on as the player earnings board."""
+    q = [f"n={min((k for k in (50, 100, 250, 500, 1000) if k >= n), default=1000)}"]
+    if year:
+        q.append(f"year={year}")
+    return RedirectResponse(f"/stats/nil/{session_id}/players?{'&'.join(q)}", status_code=301)
+
+
+@router.get("/nil/{session_id}/help", response_class=HTMLResponse)
+def nil_help(request: Request, session_id: str, year: str = ""):
+    """How NIL works: the mechanics, kept off the main pages."""
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    return templates.TemplateResponse("nil/help.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "", franchise_cut=round(100 * ne.FRANCHISE_CUTOFF),
+        budget_min=ne.BUDGET_MIN, budget_max=ne.BUDGET_MAX, player_cap=round(100 * ne.PLAYER_CAP)))
+
+
+@router.get("/nil/{session_id}/moves", response_class=HTMLResponse)
+def nil_moves(request: Request, session_id: str, year: str = ""):
+    """The offseason: franchise players, why players left, who left for
+    money, who was kept with a raise, the coaching carousel and front
+    office moves. This was the bottom half of the old NIL page."""
     from engine import nil_economy as ne
     sess, dyn = _nil_dynasty(session_id)
     y, ys = _nil_year(dyn, year)
     st = ne.state(dyn)
-    rows = ne.league_rows(dyn, y) if y else []
-    budgets = sorted(r["budget"] for r in rows)
     move_year = max((int(k) for k in st["money_moves"]), default=None)
     off_year = max((int(k) for k in st["open"] if st["open"][k].get("plans")), default=None)
     live_moves = _live_money_moves(sess)
@@ -9606,27 +10217,28 @@ def nil_league(request: Request, session_id: str, year: str = ""):
         st_moves, move_year = live_moves, off_year
     else:
         st_moves = st["money_moves"].get(str(move_year), []) if move_year else []
-    return templates.TemplateResponse("nil/league.html", _ctx(
-        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
-        my_team=dyn.coach.team_name, year=y, years=ys, rows=rows,
-        total_budget=sum(budgets), total_spent=sum(r["spent"] for r in rows),
-        budget_low=budgets[0] if budgets else 0, budget_high=budgets[-1] if budgets else 0,
-        budget_mid=budgets[len(budgets) // 2] if budgets else 0,
-        deals=ne.biggest_deals(dyn, y, 25) if y else [],
+    return templates.TemplateResponse("nil/moves.html", _fin_ctx(
+        request, sess, dyn, session_id, y, ys, "",
         moves=st_moves, move_year=move_year, portal_open=live_moves is not None,
         kept=st["kept"].get(str(off_year), []) if off_year else [], off_year=off_year,
         off=st["open"].get(str(off_year), {}) if off_year else {},
         events=sorted(((int(k), e) for k, evs in st["events"].items() for e in evs
                        if e.get("kind") != "sc_renewed"),
                       key=lambda t: -t[0])[:40],
-        has_season=sess.get("season") is not None,
         why_year=why_year, why_counts=why_counts, why_rows=why_rows[:120], why_total=len(why_rows),
         franchise_new=ne.franchise_rows(dyn, off_year) if off_year else [],
         franchise_all=ne.franchise_rows(dyn), franchise_cut=round(100 * ne.FRANCHISE_CUTOFF),
         franchise_ok=len((st["open"].get(str(off_year), {}) if off_year else {}).get("franchise_ok") or []),
         coach_news_year=_coach_news[0], coach_news=_coach_news[1][:80],
         coach_news_counts=_news_counts(_coach_news[1]),
+        gm_ids=_fin_gm_names(st),
     ))
+
+
+def _fin_gm_names(st):
+    """GM name to id, for linking names in the event log."""
+    from engine import front_office as fo
+    return {fo.gm_name(g): gid for gid, g in _fin_gm_index(st).items()}
 
 
 def _news_counts(rows):
@@ -9899,21 +10511,6 @@ def nil_portal(request: Request, session_id: str, year: str = "", view: str = "l
         page=page, pages=pages, first=(page - 1) * PORTAL_PAGE + 1 if chunk else 0,
         last=(page - 1) * PORTAL_PAGE + len(chunk),
         schools=schools, positions=positions, school=school, status=status, position=position))
-
-
-@router.get("/nil/{session_id}/top-paid", response_class=HTMLResponse)
-def nil_top_paid(request: Request, session_id: str, year: str = "", n: int = 25):
-    from engine import nil_economy as ne
-    sess, dyn = _nil_dynasty(session_id)
-    y, ys = _nil_year(dyn, year)
-    n = max(10, min(100, int(n)))
-    rows = []
-    for r in (ne.biggest_deals(dyn, y, n=n) if y else []):
-        rows.append(dict(r, cls=_YR.get(r.get("year"), r.get("year", "")),
-                         deal=_KIND.get(r.get("kind"), r.get("kind", ""))))
-    return templates.TemplateResponse("nil/top_paid.html", _ctx(
-        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
-        year=y, years=ys, rows=rows, n=n))
 
 
 @router.get("/nil/{session_id}/team/{team_name}/sc-hire", response_class=HTMLResponse)
