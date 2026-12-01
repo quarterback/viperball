@@ -9600,6 +9600,7 @@ FIN_TABS = (("programs", "Programs", ""), ("conferences", "Conferences", "confer
             ("players", "Player Earnings", "players"), ("gms", "General Managers", "gms"),
             ("history", "History", "history"))
 FIN_INDEPENDENT = "Independents"
+templates.env.globals["fin_tabs"] = FIN_TABS
 
 
 def _fin_median(vals):
@@ -10807,6 +10808,8 @@ def nil_portal(request: Request, session_id: str, year: str = "", view: str = "l
         y = int(year) if year else (years[0] if years else None)
     except ValueError:
         y = years[0] if years else None
+    if years and y not in years:
+        y = years[0]
     if open_rows and portal is not None and y == portal.year:
         rows = [dict(r) for r in open_rows]
     else:
@@ -10888,6 +10891,8 @@ def nil_recruits(request: Request, session_id: str, year: str = "", view: str = 
         y = int(year) if year else (years[0] if years else None)
     except ValueError:
         y = years[0] if years else None
+    if years and y not in years:
+        y = years[0]
     rec = hist.get(y) or hist.get(str(y)) or {} if y is not None else {}
     rows = [dict(r) for r in (rec.get("recruits") or [])]
     recorded = bool(rec.get("recruits"))

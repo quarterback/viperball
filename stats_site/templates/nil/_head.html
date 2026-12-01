@@ -15,7 +15,8 @@
     </form>
     {% endif %}
     <nav class="fin-links" aria-label="More money pages">
-      <a href="/stats/nil/{{ session_id }}/portal">Transfer portal</a>
+      <a href="/stats/nil/{{ session_id }}/portal{{ ybit }}">Transfer portal</a>
+      <a href="/stats/nil/{{ session_id }}/recruits{{ ybit }}">Recruiting classes</a>
       <a href="/stats/nil/{{ session_id }}/moves{{ ybit }}"{% if page_h == 'Offseason moves' %} aria-current="page"{% endif %}>Offseason moves</a>
       <a href="/stats/nil/{{ session_id }}/help{{ ybit }}"{% if page_h == 'How it works' %} aria-current="page"{% endif %}>How NIL works</a>
     </nav>

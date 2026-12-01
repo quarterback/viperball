@@ -5,6 +5,7 @@
 <div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>Recruiting classes</div></div>
 {% endblock %}
 {% block head %}
+<link rel="stylesheet" href="/stats/static/finance.css">
 <style>
 .tp-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .tp-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--fg-dim); text-transform: uppercase; letter-spacing: .04em; }
@@ -36,7 +37,8 @@
 </style>
 {% endblock %}
 {% block content %}
-<div class="vb-page">
+{% set fin_here = 'recruits' %}{% include "nil/_finnav.html" %}
+<div class="vb-page" style="margin-top:14px">
   <header class="vb-stack" style="gap:8px">
     <h1>{% if year %}{{ year }} recruiting class{% else %}Recruiting classes{% endif %}</h1>
     {% if recorded %}<p class="vb-meta">{{ total }} {{ 'teams' if view == 'teams' else 'recruits' }} shown. Ranked by stars, then rating. <a href="/stats/nil/{{ session_id }}/portal{% if year %}?year={{ year }}{% endif %}">Transfer portal for this year</a></p>{% endif %}

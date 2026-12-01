@@ -1,0 +1,9 @@
+{# Finances & NIL navigation for the portal and recruiting pages, which
+   keep their own headers. The season they show carries into every view. #}
+{% set ybit = ('?year=' ~ year) if year else '' %}
+<nav class="fin-tabs" aria-label="Finances and NIL views">
+  {% for key, label, path in fin_tabs %}<a href="/stats/nil/{{ session_id }}/{{ path }}{{ ybit }}">{{ label }}</a>{% endfor %}
+  <a href="/stats/nil/{{ session_id }}/portal{{ ybit }}"{% if fin_here == 'portal' %} aria-current="page"{% endif %}>Transfer portal</a>
+  <a href="/stats/nil/{{ session_id }}/recruits{{ ybit }}"{% if fin_here == 'recruits' %} aria-current="page"{% endif %}>Recruiting classes</a>
+  <a href="/stats/nil/{{ session_id }}/moves{{ ybit }}">Offseason moves</a>
+</nav>
