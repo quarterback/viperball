@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ team_name }} payroll · {{ dynasty_name }} · Viperball Stats{% endblock %}
+{% block description %}{{ team_name }} NIL payroll{% if year %} for {{ year }}{% endif %}: budget, every player's deal and coach salaries.{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">NIL</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">{{ team_name }}</a><span class="sep">/</span>Payroll</div></div>
+{% endblock %}
+{% block head %}
+<style>
+.pr-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0; }
+.pr-sum div { background: var(--bg-alt); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.pr-sum dt { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-dim); }
+.pr-sum dd { margin: 4px 0 0; font: 600 22px var(--font-num); color: var(--fg-bright); }
+.pr-sum .pr-sub { display: block; font: 400 13px var(--font-ui); color: var(--fg-mid); }
+.pr-years { display: flex; flex-wrap: wrap; gap: 6px; }
+.pr-years a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--control-border); color: var(--fg-mid); text-decoration: none; }
+.pr-years a[aria-current="page"] { background: var(--fg-bright); color: var(--bg-alt); border-color: var(--fg-bright); }
+.pr-bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--accent); vertical-align: middle; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="vb-page">
+  <header class="vb-stack" style="gap:8px">
+    <h1>{{ team_name }} payroll{% if year %}, {{ year }}{% endif %}</h1>
+    <p class="vb-meta">{% if gm_name %}General manager {{ gm_name }}.{% endif %}{% if market %} {{ market }} market.{% endif %} Money is in bucks (₳). <a href="/stats/nil/{{ session_id }}/top-paid">Highest paid in the nation</a></p>
+  </header>
+
+  {% if years|length > 1 %}
+  <nav class="pr-years" aria-label="Season">{% for y in years %}<a href="?year={{ y }}{% if show_staff %}&staff=1{% endif %}"{% if y == year %} aria-current="page"{% endif %}>{{ y }}</a>{% endfor %}</nav>
+  {% endif %}
+
+  <dl class="pr-sum">
+    <div><dt>NIL budget</dt><dd>{{ budget|bucks }}</dd></div>
+    <div><dt>Paid to players</dt><dd>{{ spent|bucks }}{% if rank %}<span class="pr-sub">{{ rank }} of {{ programs }} in the nation</span>{% endif %}</dd></div>
+    <div><dt>{{ 'Room left' if room >= 0 else 'Over budget' }}</dt><dd>{{ (room if room >= 0 else -room)|bucks }}</dd></div>
+    <div><dt>Booster money</dt><dd>{{ booster|bucks }}<span class="pr-sub">outside the budget</span></dd></div>
+    <div><dt>Players paid</dt><dd>{{ rows|length }}</dd></div>
+  </dl>
+
+  <nav class="vb-chips" aria-label="Who to show">
+    <a class="vb-btn vb-btn-sm{% if not show_staff %} vb-btn-ink{% endif %}" href="?{% if year %}year={{ year }}{% endif %}"{% if not show_staff %} aria-current="true"{% endif %}>Players</a>
+    <a class="vb-btn vb-btn-sm{% if show_staff %} vb-btn-ink{% endif %}" href="?{% if year %}year={{ year }}&{% endif %}staff=1"{% if show_staff %} aria-current="true"{% endif %}>Players and coaches</a>
+  </nav>
+
+  <section aria-labelledby="pl-h">
+    <h2 id="pl-h">Players</h2>
+    {% if rows %}
+    <p class="vb-meta">Tap a column to sort.</p>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col">Class</th><th scope="col" class="num">Ovr</th><th scope="col" class="num">NIL</th><th scope="col" class="num">Booster</th><th scope="col" class="num">Total</th><th scope="col" class="num">Budget</th><th scope="col">Deal</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr class="vb-hover">
+        <th scope="row" class="vb-name">{{ r.name }}</th><td>{{ r.pos }}</td><td>{{ r.cls }}</td><td class="num">{{ r.ovr }}</td>
+        <td class="num" data-sort="{{ r.amount }}">{{ r.amount|bucks }}</td>
+        <td class="num" data-sort="{{ r.booster or 0 }}">{% if r.booster %}{{ r.booster|bucks }}{% endif %}</td>
+        <td class="num" data-sort="{{ r.total }}">{{ r.total|bucks }}</td>
+        <td class="num" data-sort="{{ r.pct }}">{{ r.pct }}%</td>
+        <td>{{ r.deal }}{% if r.franchise %} <span class="vb-chip">Franchise</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="vb-body">No pay sheet for this season.</p>
+    {% endif %}
+  </section>
+
+  {% if groups %}
+  <section aria-labelledby="pos-h">
+    <h2 id="pos-h">By position</h2>
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th scope="col">Position</th><th scope="col" class="num">Players</th><th scope="col" class="num">Paid</th><th scope="col" class="num">Average</th><th scope="col" class="num">Share</th><th scope="col"><span class="visually-hidden">Share bar</span></th></tr></thead>
+      <tbody>
+      {% for g in groups %}
+      <tr><th scope="row">{{ g.pos }}</th><td class="num">{{ g.n }}</td><td class="num" data-sort="{{ g.pay }}">{{ g.pay|bucks }}</td><td class="num" data-sort="{{ g.avg }}">{{ g.avg|bucks }}</td><td class="num" data-sort="{{ g.share }}">{{ g.share }}%</td><td style="min-width:100px"><span class="pr-bar" style="width:{{ g.share }}%" aria-hidden="true"></span></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  {% if show_staff %}
+  <section aria-labelledby="st-h">
+    <h2 id="st-h">Coaches</h2>
+    <p class="vb-meta">Coach salaries come from the athletic department, not the NIL budget. Total {{ staff_total|bucks }} this season.</p>
+    {% if coaches %}
+    <div class="table-scroll"><table class="vb-table">
+      <thead><tr><th scope="col">Coach</th><th scope="col">Role</th><th scope="col" class="num">Salary</th><th scope="col" class="num">Years left</th></tr></thead>
+      <tbody>
+      {% for c in coaches %}
+      <tr class="vb-hover"><th scope="row" class="vb-name">{{ c.name }}</th><td>{{ c.role }}</td><td class="num" data-sort="{{ c.salary }}">{{ c.salary|bucks }}</td><td class="num">{{ c.years }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="vb-body">No staff on record.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

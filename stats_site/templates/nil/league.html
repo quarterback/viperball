@@ -52,7 +52,7 @@
       <tr class="vb-hover">
         <th scope="row"><a class="vb-name{% if r.team == my_team %} nl-mine{% endif %}" href="/stats/nil/{{ session_id }}/team/{{ r.team|urlencode }}?year={{ year }}">{{ r.team }}</a></th>
         <td class="num" data-sort="{{ r.budget }}">{{ r.budget|bucks }}</td>
-        <td class="num" data-sort="{{ r.spent }}">{{ r.spent|bucks }}</td>
+        <td class="num" data-sort="{{ r.spent }}"><a href="/stats/nil/{{ session_id }}/payroll/{{ r.team|urlencode }}?year={{ year }}">{{ r.spent|bucks }}</a></td>
         <td class="num" data-sort="{{ r.pct }}">{{ r.pct }}%</td>
         <td>{{ r.market }}</td>
         <td data-sort="{{ r.gm }}">{{ r.gm }}{% if r.gm_overall %} <span class="vb-meta">{{ r.gm_overall }}</span>{% endif %}</td>
@@ -66,6 +66,7 @@
 
   <section aria-labelledby="deals-h">
     <h2 id="deals-h">Biggest deals</h2>
+    <p class="vb-meta"><a href="/stats/nil/{{ session_id }}/top-paid">Highest paid in the nation, top 25, 50 or 100</a></p>
     <div class="table-scroll">
     <table class="vb-table">
       <thead><tr><th scope="col">Player</th><th scope="col">Program</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col" class="num">Pay</th></tr></thead>

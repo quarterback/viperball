@@ -9532,6 +9532,93 @@ def nil_team(request: Request, session_id: str, team_name: str, year: str = ""):
     ))
 
 
+_KIND = {"base": "Set by the GM", "kept": "Raise to stay", "transfer": "Transfer deal",
+         "draft": "Portal draft slot", "recruit": "Recruit deal"}
+_YR = {"Freshman": "Fr.", "Sophomore": "So.", "Junior": "Jr.", "Senior": "Sr.", "Graduate": "Gr."}
+
+
+def _staff_pay(dyn, team, year):
+    """Coach salaries for a program: head coach, coordinators, position coaches
+    and the S&C coach. The general manager has no salary in the game."""
+    from engine import nil_economy as ne, front_office as fo
+    rows = []
+    staff = (getattr(dyn, "_coaching_staffs", {}) or {}).get(team) or {}
+    names = {"head_coach": "Head coach", "oc": "Offensive coordinator",
+             "dc": "Defensive coordinator", "stc": "Special teams coordinator"}
+    try:
+        from engine.coach_roles import POSITION_LABELS as _PL
+    except Exception:
+        _PL = {}
+    for role, card in staff.items():
+        rows.append({"name": card.full_name, "role": names.get(role, _PL.get(role, role.replace("_", " ").capitalize())),
+                     "salary": int(getattr(card, "contract_salary", 0) or 0),
+                     "years": int(getattr(card, "contract_years_remaining", 0) or 0)})
+    sc = ne.sc_for(dyn, team)
+    if sc:
+        fo.ensure_sc_pay(sc, team, (dyn.team_prestige or {}).get(team, 50), year)
+        rows.append({"name": fo.sc_view(sc, year).get("name", ""), "role": "Strength and conditioning",
+                     "salary": int(sc.get("salary", 0) or 0), "years": int(sc.get("contract", 0) or 0)})
+    rows.sort(key=lambda r: -r["salary"])
+    return rows
+
+
+@router.get("/nil/{session_id}/payroll/{team_name}", response_class=HTMLResponse)
+def nil_payroll(request: Request, session_id: str, team_name: str, year: str = "", staff: str = ""):
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    if ne.gm_for(dyn, team_name) is None:
+        raise HTTPException(404, f"No front office for '{team_name}'")
+    y, ys = _nil_year(dyn, year)
+    b = ne.book(dyn, y).get(team_name, {}) if y else {}
+    rows = []
+    for r in (ne.team_pay_rows(dyn, team_name, y) if y else []):
+        rows.append(dict(r, cls=_YR.get(r.get("year"), r.get("year", "")),
+                         deal=_KIND.get(r.get("kind"), r.get("kind", "")),
+                         total=int(r.get("amount", 0)) + int(r.get("booster", 0) or 0)))
+    budget, spent = int(b.get("budget", 0)), int(b.get("spent", 0))
+    groups = {}
+    for r in rows:
+        g = groups.setdefault(r["pos"], {"pos": r["pos"], "n": 0, "pay": 0})
+        g["n"] += 1
+        g["pay"] += r["amount"]
+    groups = sorted(groups.values(), key=lambda g: -g["pay"])
+    for g in groups:
+        g["share"] = round(100.0 * g["pay"] / spent, 1) if spent else 0.0
+        g["avg"] = int(g["pay"] / g["n"]) if g["n"] else 0
+    for r in rows:
+        r["pct"] = round(100.0 * r["amount"] / budget, 1) if budget else 0.0
+    # Where the program ranks in the league by what it spends.
+    league = sorted(((t, bk.get("spent", 0)) for t, bk in (ne.book(dyn, y) if y else {}).items()),
+                    key=lambda kv: -kv[1])
+    rank = next((i + 1 for i, (t, _) in enumerate(league) if t == team_name), None)
+    show_staff = staff == "1"
+    coaches = _staff_pay(dyn, team_name, dyn.current_year) if show_staff else []
+    return templates.TemplateResponse("nil/payroll.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        team_name=team_name, year=y, years=ys, rows=rows, groups=groups,
+        budget=budget, spent=spent, room=budget - spent,
+        booster=sum(r.get("booster", 0) or 0 for r in rows),
+        gm_name=b.get("gm_name", ""), market=ne.MARKET_LABEL.get(b.get("market"), ""),
+        show_staff=show_staff, coaches=coaches, staff_total=sum(c["salary"] for c in coaches),
+        rank=rank, programs=len(league),
+    ))
+
+
+@router.get("/nil/{session_id}/top-paid", response_class=HTMLResponse)
+def nil_top_paid(request: Request, session_id: str, year: str = "", n: int = 25):
+    from engine import nil_economy as ne
+    sess, dyn = _nil_dynasty(session_id)
+    y, ys = _nil_year(dyn, year)
+    n = max(10, min(100, int(n)))
+    rows = []
+    for r in (ne.biggest_deals(dyn, y, n=n) if y else []):
+        rows.append(dict(r, cls=_YR.get(r.get("year"), r.get("year", "")),
+                         deal=_KIND.get(r.get("kind"), r.get("kind", ""))))
+    return templates.TemplateResponse("nil/top_paid.html", _ctx(
+        request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
+        year=y, years=ys, rows=rows, n=n))
+
+
 @router.get("/nil/{session_id}/team/{team_name}/sc-hire", response_class=HTMLResponse)
 def nil_sc_hire(request: Request, session_id: str, team_name: str):
     """The head coach's hire page for her strength and conditioning coach."""

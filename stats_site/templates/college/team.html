@@ -344,7 +344,7 @@
 
 <section aria-labelledby="pay-h" class="tm-sec">
   <h2 id="pay-h">Pay</h2>
-  <p class="vb-body">{{ nil.year }} NIL budget <strong class="vb-num">{{ nil.budget|bucks }}</strong>, spent <strong class="vb-num">{{ nil.spent|bucks }}</strong>. Set by the general manager. Tap a column to sort. <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">Money history</a></p>
+  <p class="vb-body">{{ nil.year }} NIL budget <strong class="vb-num">{{ nil.budget|bucks }}</strong>, spent <strong class="vb-num">{{ nil.spent|bucks }}</strong>. Set by the general manager. Tap a column to sort. <a href="/stats/nil/{{ session_id }}/payroll/{{ team_name|urlencode }}">Full payroll</a> · <a href="/stats/nil/{{ session_id }}/team/{{ team_name|urlencode }}">Money history</a></p>
   <div class="table-scroll">
   <table class="vb-table">
     <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col">Year</th><th scope="col" class="num">Overall</th><th scope="col" class="num">Pay</th><th scope="col">Deal</th></tr></thead>
