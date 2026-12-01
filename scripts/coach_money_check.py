@@ -87,18 +87,29 @@ def quart(rows):
     return rows[0], rows[len(rows) // 2], rows[-1]
 
 
+def ladder_tier(place):
+    """Proving ground 1, launchpad 2, destination 3 (engine/coach_ladder.py)."""
+    try:
+        from engine.coach_ladder import tier_of
+        return tier_of(place)
+    except ImportError:
+        return 3 if place >= 0.85 else 2 if place >= 0.50 else 1
+
+
 out = {"years": []}
 for k in range(SEASONS + 1):
     year = 2026 + k
     if k > 0:
         play_season(year - 1)
         dyn.current_year = year
-        hist = dyn.run_coaching_offseason({}, rng=random.Random(year + 7))
+        # Prestige moves with the record before the carousel, as in the app
+        # (where it moves game by game during the season).
         for n in names:
             h = dyn.team_histories[n]
             dyn.team_prestige[n] = compute_team_prestige(h.total_wins, h.total_losses,
                                                          h.total_championships,
                                                          h.season_records[year - 1]["wins"])
+        hist = dyn.run_coaching_offseason({}, rng=random.Random(year + 7))
     else:
         dyn.run_coaching_offseason({}, rng=random.Random(year + 7))  # builds staffs; opens the books
         hist = None
@@ -152,8 +163,60 @@ for k in range(SEASONS + 1):
         row["coord_to_hc_internal"] = sum(h.get("previous_role") in ("oc", "dc", "stc")
                                           and h.get("reason") == "internal_promotion" for h in hc)
         row["pos_to_hc"] = sum(h.get("previous_role") in POSITION_ROLES for h in hc)
+        # The ladder: sitting head coaches hired away, tiers, tracks.
+        try:   # the ladder's rungs: place by coaching pool
+            from engine.coach_ladder import ladder_places
+            before_place = ladder_places(dyn, year, names)
+        except ImportError:
+            before_place = cm.places({n: cm.pool(dyn, n, year) for n in names}, names)
+        tier = {n: ladder_tier(before_place[n]) for n in names}
+        poached = [h for h in hc if h.get("previous_role") == "head_coach"
+                   and h.get("from_team") not in ("", h["to_team"])
+                   and h.get("reason") in ("pursued", "poached")]
+        row["poached"] = len(poached)
+        row["poached_up_tier"] = sum(tier.get(h["to_team"], 0) > tier.get(h["from_team"], 0) for h in poached)
+        row["poached_by_to_tier"] = {t: sum(tier.get(h["to_team"]) == t for h in poached) for t in (1, 2, 3)}
+        row["countered"] = sum(h.get("reason") == "kept_by_counter" for h in hires)
+        coord_hc = [h for h in hc if h.get("previous_role") in ("oc", "dc")]
+        row["coord_to_hc_outside"] = sum(h.get("reason") != "internal_promotion" for h in coord_hc)
+        row["coord_to_hc_from_top"] = sum(tier.get(h.get("from_team"), 0) == 3 for h in coord_hc)
+        row["coord_to_hc_into_top"] = sum(tier.get(h["to_team"], 0) == 3 for h in coord_hc)
+        row["lateral"] = sum(h.get("previous_role") == "head_coach" and h["role"] in ("oc", "dc")
+                             and h.get("reason") == "lateral" for h in hires)
+        row["hc_to_coord_any"] = sum(h.get("previous_role") == "head_coach" and h["role"] in ("oc", "dc", "stc")
+                                     for h in hires)
+        row["hc_fired"] = sum("head_coach" in v for v in (hist.get("changes") or {}).values())
+        row["hc_retired"] = sum(r["role"] == "head_coach" for r in hist.get("retirements") or [])
+        row["hc_hire_reasons"] = {}
+        for h in hc:
+            key = h.get("reason")
+            row["hc_hire_reasons"][key] = row["hc_hire_reasons"].get(key, 0) + 1
+        try:
+            from engine import coach_ladder as _cl
+            row["ladder_stats"] = dict(_cl.STATS)
+            _cl.STATS.clear()
+        except ImportError:
+            pass
+        row["tracks"] = {}
+        for h in hires:
+            if h.get("track"):
+                row["tracks"][h["track"]] = row["tracks"].get(h["track"], 0) + 1
+        # Tenure as measured here: seasons since the head coach took the
+        # seat (opening coaches count from the first season of the run).
+        for n in names:
+            cid = getattr(staffs[n].get("head_coach"), "coach_id", None)
+            if seat_holder.get(n, (None,))[0] != cid:
+                seat_holder[n] = (cid, year)
+                changes_by_team[n] = changes_by_team.get(n, 0) + 1
+        row["hc_tenure_by_quarter"] = [round(statistics.mean(year - seat_holder[n][1] for n in q), 2)
+                                       for q in quarters]
+        row["hc_changes_by_quarter"] = [sum(changes_by_team.get(n, 0) for n in q) for q in quarters]
+        row["kept_whole_run_by_quarter"] = [sum(changes_by_team.get(n, 0) == 0 for n in q) for q in quarters]
         apps = [cm.appeal(c) for n in names for r, c in staffs[n].items() if r in ("oc", "dc")]
         row["coord_appeal"] = quart([round(a, 1) for a in apps])
+    if hist is None:
+        seat_holder = {n: (getattr(staffs[n].get("head_coach"), "coach_id", None), year) for n in names}
+        changes_by_team = {}
     out["years"].append(row)
     print(json.dumps(row), flush=True)
 print("seconds", round(time.time() - t0), file=sys.stderr)

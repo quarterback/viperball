@@ -438,11 +438,13 @@ class Market:
         _card_log(card, **row)
         return row
 
-    def sign(self, card, team: str, role: str, years: int, kind: str = "hired") -> dict:
+    def sign(self, card, team: str, role: str, years: int, kind: str = "hired",
+             want: Optional[int] = None) -> dict:
         """A new deal: she is paid her ask up to the seat's cap. A head coach
         whose ask is over the cap has the gap paid by a booster when the
-        program has one; anyone else takes the cap."""
-        a = self.ask(card, role)
+        program has one; anyone else takes the cap. `want` replaces the ask
+        when a program has made her a set offer (hiring her away)."""
+        a = self.ask(card, role) if want is None else int(want)
         c = self.cap(team, role)
         booster = 0
         if a <= c:
@@ -483,12 +485,20 @@ class Market:
              coach_id=card.coach_id, role=role, ask=int(a), cap=int(c))
         return False
 
-    def counter(self, card, home: str, pursuer: str) -> bool:
+    def can_counter(self, home: str, card, need: int) -> bool:
+        """Could her program pay `need` a year to keep her (pool up to the
+        cap, the rest from a booster)?"""
+        c = max(self.cap(home, "head_coach"), int(getattr(card, "contract_salary", 0) or 0))
+        return need <= c or need - c <= self.booster_room(home)
+
+    def counter(self, card, home: str, pursuer: str, need: Optional[int] = None) -> bool:
         """A bigger program wants her. Her program keeps her only by beating
-        the price: her ask times COUNTER_PREMIUM, from the pool up to the cap
-        and the rest from a booster. Returns True when she stays."""
-        need = int(round(self.ask(card, "head_coach") * COUNTER_PREMIUM, -3))
-        need = max(need, total_pay(card))
+        the price: her ask times COUNTER_PREMIUM (and, on the ladder, at
+        least the other program's offer), from the pool up to the cap and the
+        rest from a booster. Returns True when she stays."""
+        if need is None:
+            need = int(round(self.ask(card, "head_coach") * COUNTER_PREMIUM, -3))
+        need = max(int(need), total_pay(card))
         c = max(self.cap(home, "head_coach"), int(getattr(card, "contract_salary", 0) or 0))
         years = max(int(getattr(card, "contract_years_remaining", 0) or 0), 4)
         if need <= c:
@@ -698,6 +708,9 @@ def settle_new(dynasty, market: Market, staffs: Dict[str, dict], hires: Optional
             years = int(card.contract_years_remaining or 0) or 2
             row = market.sign(card, team, role, years, kind=reasons.get(card.coach_id) or "hired")
             rows.append(dict(row, coach_id=card.coach_id))
+            mv = (card.career_development or {}).get("moves") or []
+            if mv and mv[-1].get("year") == market.year and mv[-1].get("to_team") == team:
+                mv[-1]["salary"] = row["salary"] + row["booster"]
     by_id = {r["coach_id"]: r for r in rows}
     for h in hires or []:
         r = by_id.get(h.get("coach_id"))
@@ -737,7 +750,8 @@ def coach_row(card, year: int) -> dict:
             "appeal": round(appeal(card), 1)}
 
 
-LOG_KINDS = ("extension", "booster", "promotion", "kept", "priced_out")
+LOG_KINDS = ("poached", "coord_hired", "lateral", "stayed", "extension", "booster", "promotion",
+             "kept", "priced_out")
 
 
 def news(dynasty, year: Optional[int] = None, kinds: Iterable[str] = LOG_KINDS) -> Tuple[Optional[int], List[dict]]:

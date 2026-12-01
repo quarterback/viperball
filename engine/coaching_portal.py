@@ -352,7 +352,10 @@ def populate_coaching_portal(
     # ── 2b. Sitting head coaches a bigger program can pursue ──
     # Only with the coaching money on: her program may counter
     # (engine/coach_money.Market.counter) before she goes.
-    if money is not None:
+    from .coach_ladder import LADDER
+    if money is not None and not LADDER:
+        # (With the ladder on, engine/coach_ladder.run_head_searches goes
+        # after sitting head coaches instead.)
         from .coach_career import reputation
         from .coach_money import PURSUIT_REP, PURSUIT_SEASONS
         from .lifer import tenure
@@ -804,6 +807,8 @@ def _internal_first_look(portal, coaching_staffs, team_prestige, year, money, se
         # Promote her. The seat's old holder (fired, out of contract or
         # retired) is already in the portal or gone.
         previous_role = card.role
+        from .coach_ladder import track_for_hc, note_move
+        track = track_for_hc(card, previous_role, team, team, internal=True) if role == "head_coach" else None
         del staff[seat]
         staff[role] = card
         portal.vacancies[team].remove(role)
@@ -826,9 +831,11 @@ def _internal_first_look(portal, coaching_staffs, team_prestige, year, money, se
             "to_team": team, "role": role, "previous_role": previous_role,
             "reputation": reputation(card), "reason": "internal_promotion",
             "former_player_id": card.former_player_id, "salary": row["salary"],
-            "booster": row["booster"], "years": years,
+            "booster": row["booster"], "years": years, "track": track,
             "development": card.development, "overall": card.overall,
         })
+        note_move(card, year=year, kind="promotion", team=team, role=previous_role, to_team=team,
+                  to_role=role, salary=row["salary"] + row["booster"], years=years, track=track)
         made.append({"team": team, "role": role, "from_role": previous_role, "coach_id": card.coach_id})
     return made
 
@@ -965,6 +972,19 @@ def run_coaching_match(
     looked = set()
     promoted_ids: set = set()
     if money is not None:
+        from . import coach_ladder
+        if coach_ladder.LADDER:
+            # The ladder first: destination programs' open coordinator seats
+            # may look down at small program head coaches, then every open
+            # head job goes after sitting head coaches below it and power
+            # coordinators. Seats they leave join the vacancies.
+            coach_ladder.run_upgrades(portal, coaching_staffs, team_prestige, year, money,
+                                      human_team=human_team, taken=promoted_ids)
+            for fn in (coach_ladder.run_step_downs, coach_ladder.run_head_searches):
+                for row in fn(portal, coaching_staffs, team_prestige, year, money,
+                              human_team=human_team, taken=promoted_ids):
+                    changes.setdefault(row["to_team"], {})[row["role"]] = coaching_staffs[row["to_team"]][row["role"]]
+            portal.vacancies = {t: roles for t, roles in portal.vacancies.items() if roles}
         first = [(t, r) for t, roles in portal.vacancies.items() for r in roles]
         looked.update(first)
         for row in _internal_first_look(portal, coaching_staffs, team_prestige, year, money, first,
@@ -1023,6 +1043,11 @@ def run_coaching_match(
         contract_years = rng.randint(2, 4) if role != "head_coach" else rng.randint(3, 5)
         from .coach_career import appoint, reputation
         previous_role = coach.role
+        from .coach_ladder import track_for_hc, note_move
+        track = (track_for_hc(coach, previous_role, entry.origin_team, team_name)
+                 if role == "head_coach" else None)
+        if track == "stair_step" and entry.reason != "pursued":
+            track = None  # out of contract or fired, not hired away
         from .coach_roles import POSITION_ROLES
         from .position_staff import position_salary
         salary = (position_salary(coach, team_prestige.get(team_name,50), rng, role)
@@ -1055,9 +1080,13 @@ def run_coaching_match(
             "former_player_id": coach.former_player_id,
             "salary": salary,
             "years": contract_years,
+            "track": track,
             "development": coach.development,
             "overall": coach.overall,
         })
+        note_move(coach, year=year, kind="hired", team=entry.origin_team, role=previous_role,
+                  to_team=team_name, to_role=role, salary=salary, years=contract_years, track=track,
+                  why=entry.reason)
 
     for (team_name, role), coach_id in sorted(matches.items()):
         entry = coach_lookup.get(coach_id)

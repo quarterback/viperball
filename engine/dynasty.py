@@ -1299,6 +1299,19 @@ class Dynasty:
         money_market = coach_money.Market(self, year, _money_prestige, active_staffs)
         extensions = coach_money.apply_extensions(self, money_market, prev_year, active_staffs.keys())
 
+        # The coaching ladder (engine/coach_ladder.py): every coach's season
+        # row on her card (record, conference record, postseason, rank, unit
+        # rank, expected wins), before anyone moves. Head coaches are fired
+        # against their program's expectation instead of a flat .350.
+        from engine import coach_ladder
+        _ladder_ctx = coach_ladder.season_context(self, prev_year, _money_season, active_staffs.keys())
+        _ladder_places = coach_ladder.resource_places(self, prev_year, active_staffs.keys())
+        for team_name, staff in active_staffs.items():
+            sr = self.team_histories[team_name].season_records.get(prev_year)
+            if sr is not None:
+                for role, card in staff.items():
+                    coach_ladder.record_season_row(card, role, team_name, prev_year, sr, _ladder_ctx)
+
         # Career W/L and seasons are credited in advance_season, including
         # fired coaches. This phase only ages staff and ticks contracts once.
         for team_name, staff in active_staffs.items():
@@ -1308,6 +1321,12 @@ class Dynasty:
             tw, tl = sr.get("wins", 0), sr.get("losses", 0)
             if team_name != human_team:
                 fire_list = evaluate_coaching_staff(staff, tw, tl, rng=rng)
+                if coach_ladder.LADDER and staff.get("head_coach") is not None:
+                    fire_list = [r for r in fire_list if r != "head_coach"]
+                    if coach_ladder.fires(self, staff["head_coach"], team_name, year, _ladder_places):
+                        fire_list.insert(0, "head_coach")
+                for _r in fire_list:
+                    coach_ladder.note_move(staff[_r], year=year, kind="fired", team=team_name, role=_r)
                 if fire_list:
                     coaching_changes[team_name] = fire_list
                     fired_roles[team_name] = fire_list
@@ -1432,6 +1451,7 @@ class Dynasty:
         for team_name, staff in sorted(active_staffs.items()):
             for role, card in sorted(staff.items()):
                 if retires(card,year):
+                    coach_ladder.note_move(card, year=year, kind="retired", team=team_name, role=role)
                     retirements.append({"coach_id":card.coach_id,"team":team_name,"role":role,
                         "year":year,"age":card.age,"card":card.to_dict()})
                     coaching_portal.add_vacancy(team_name,role)
