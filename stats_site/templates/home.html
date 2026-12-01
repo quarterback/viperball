@@ -295,7 +295,7 @@ if (document.documentElement.classList.contains('ts-on')) {
 <p style="font-size: 11px; color: var(--fg-dim); margin-bottom: 8px;">All saved leagues, dynasties, and seasons in the database. Delete ones you no longer need.</p>
 <div class="table-scroll"><table>
   <thead>
-    <tr><th>Name</th><th>Type</th><th>Saved</th><th>Size</th><th></th></tr>
+    <tr><th>Name</th><th>Type</th><th>Saved</th><th>Size</th><th><span class="sr-only">Actions</span></th></tr>
   </thead>
   <tbody>
   {% for s in all_saved %}
@@ -320,7 +320,7 @@ if (document.documentElement.classList.contains('ts-on')) {
     <td>{{ s.updated_at[:16] | replace('T', ' ') }}</td>
     <td class="num">{{ "%.0f"|format(s.data_size / 1024) }} KB</td>
     <td>
-      <button class="btn-delete" data-type="{{ s.save_type }}" data-key="{{ s.save_key }}" data-label="{{ s.label }}" onclick="deleteSaved(this)" title="Delete this save">&times;</button>
+      <button class="btn-delete" data-type="{{ s.save_type }}" data-key="{{ s.save_key }}" data-label="{{ s.label }}" onclick="deleteSaved(this)" title="Delete this save" aria-label="Delete {{ s.label }}">&times;</button>
     </td>
   </tr>
   {% endfor %}
@@ -340,7 +340,10 @@ if (document.documentElement.classList.contains('ts-on')) {
   padding: 1px 6px;
   line-height: 1;
   border-radius: 2px;
+  min-width: 32px;
+  min-height: 32px;
 }
+@media (max-width: 768px) { .btn-delete { min-width: 44px; min-height: 44px; } }
 .btn-delete:hover {
   background: var(--red);
   color: var(--bg);
