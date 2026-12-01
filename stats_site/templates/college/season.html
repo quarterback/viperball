@@ -17,7 +17,7 @@
 .ss-team span { font-size: 16px; font-weight: 700; color: var(--fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-team b { font-size: 20px; font-weight: 400; color: var(--fg-bright); }
 .ss-team em { font-style: normal; font-size: 10px; color: var(--fg-bright); }
-.ss-team.lost span, .ss-team.lost b { color: #8a9099; }
+.ss-team.lost span, .ss-team.lost b { color: var(--fg-dim); }
 .ss-note { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--fg-dim); }
 .season-hero { position: relative; height: 220px; overflow: hidden; background: #1d2a33; }
 .season-hero img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; image-rendering: pixelated; }
@@ -56,6 +56,7 @@
 
 .season-conf-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .season-conf-head h2, .season-polls h2 { margin: 0; font-size: 26px; }
+.season-conf-head > a { display: inline-flex; align-items: center; min-height: 44px; }
 .season-conf { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px; }
 .season-conf li a { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 10px 12px; border-radius: 8px; font-size: 16px; color: var(--fg); text-decoration: none; }
 .season-conf li a:hover { background: var(--row-hover); }

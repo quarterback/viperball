@@ -80,3 +80,5 @@ The owner shared 247Sports' transfer portal page and transferportl.com as refere
 * Stars rate each player against the rest of that portal, the way recruiting sites rate transfers: five stars for the top 2 percent, four for the next 10, three for the next 40, two for the rest.
 
 The NIL page links to it from its "Why players left" section.
+
+The tracker shows 50 players a page (`PORTAL_PAGE`), with Previous and Next and a line such as "Players 51 to 100 of 120, page 2 of 3". Pages cut across the groups in order, and each group heading keeps its full count. Filters and the view carry across pages. Checked with a 120 player portal: three pages of 50, 50 and 20 in Latest and Position, two pages in Top.

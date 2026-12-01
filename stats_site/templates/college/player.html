@@ -47,6 +47,7 @@
 .pl-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 8px 40px; }
 .pl-detail h3 { font-size: 19px; margin: 12px 0 6px; }
 .pl-detail table { width: 100%; }
+.pl-detail th[scope=row] { font-size: inherit; font-weight: 400; color: var(--fg-dim); text-align: left; }
 .pl-detail td:first-child { color: var(--fg-dim); }
 .pl-flags { display: flex; gap: 6px; flex-wrap: wrap; }
 .pl-scout th[scope=row] { font-size: 16px; }
@@ -276,83 +277,83 @@
 <div class="pl-detail">
 {% if st.touches > 0 %}
 <div><h3>Running</h3><table class="vb-table"><tbody>
-  <tr><td>Touches</td><td class="num">{{ st.touches }}</td></tr>
-  <tr><td>Carries</td><td class="num">{{ st.rush_carries }}</td></tr>
-  <tr><td>Rushing yards</td><td class="num">{{ st.rushing_yards }}</td></tr>
-  <tr><td>Rushing touchdowns</td><td class="num">{{ st.rushing_tds }}</td></tr>
-  <tr><td>Yards a touch</td><td class="num">{{ st.yards_per_touch }}</td></tr>
-  <tr><td>Fumbles</td><td class="num {% if st.fumbles > 3 %}stat-bad{% endif %}">{{ st.fumbles }}</td></tr>
-  {% if st.laterals_thrown > 0 or st.lateral_receptions > 0 %}<tr><td>Laterals</td><td class="num">{{ st.laterals_thrown }} thrown, {{ st.lateral_receptions }} caught{% if st.lateral_tds > 0 %}, {{ st.lateral_tds }} TD{% endif %}</td></tr>{% endif %}
+  <tr><th scope="row">Touches</th><td class="num">{{ st.touches }}</td></tr>
+  <tr><th scope="row">Carries</th><td class="num">{{ st.rush_carries }}</td></tr>
+  <tr><th scope="row">Rushing yards</th><td class="num">{{ st.rushing_yards }}</td></tr>
+  <tr><th scope="row">Rushing touchdowns</th><td class="num">{{ st.rushing_tds }}</td></tr>
+  <tr><th scope="row">Yards a touch</th><td class="num">{{ st.yards_per_touch }}</td></tr>
+  <tr><th scope="row">Fumbles</th><td class="num {% if st.fumbles > 3 %}stat-bad{% endif %}">{{ st.fumbles }}</td></tr>
+  {% if st.laterals_thrown > 0 or st.lateral_receptions > 0 %}<tr><th scope="row">Laterals</th><td class="num">{{ st.laterals_thrown }} thrown, {{ st.lateral_receptions }} caught{% if st.lateral_tds > 0 %}, {{ st.lateral_tds }} TD{% endif %}</td></tr>{% endif %}
 </tbody></table></div>
 {% endif %}
 {% if st.kick_att > 0 %}
 <div><h3>Kicking</h3><table class="vb-table"><tbody>
-  <tr><td>Kicks made</td><td class="num">{{ st.kick_made }} of {{ st.kick_att }} ({{ st.kick_pct }}%)</td></tr>
-  <tr><td>Place kicks</td><td class="num">{{ st.pk_made }} of {{ st.pk_att }}</td></tr>
-  <tr><td>Drop kicks</td><td class="num">{{ st.dk_made }} of {{ st.dk_att }}</td></tr>
+  <tr><th scope="row">Kicks made</th><td class="num">{{ st.kick_made }} of {{ st.kick_att }} ({{ st.kick_pct }}%)</td></tr>
+  <tr><th scope="row">Place kicks</th><td class="num">{{ st.pk_made }} of {{ st.pk_att }}</td></tr>
+  <tr><th scope="row">Drop kicks</th><td class="num">{{ st.dk_made }} of {{ st.dk_att }}</td></tr>
 </tbody></table></div>
 {% endif %}
 {% if st.kick_passes_thrown > 0 or st.kick_pass_receptions > 0 %}
 <div><h3>Kick pass</h3><table class="vb-table"><tbody>
   {% if st.kick_passes_thrown > 0 %}
-  <tr><td>Completed</td><td class="num">{{ st.kick_passes_completed }} of {{ st.kick_passes_thrown }} ({{ st.kp_pct }}%)</td></tr>
-  <tr><td>Kick pass yards</td><td class="num">{{ st.kick_pass_yards }}</td></tr>
-  <tr><td>Kick pass touchdowns</td><td class="num">{{ st.kick_pass_tds }}</td></tr>
-  <tr><td>Interceptions thrown</td><td class="num {% if st.kick_pass_interceptions_thrown > 3 %}stat-bad{% endif %}">{{ st.kick_pass_interceptions_thrown }}</td></tr>
+  <tr><th scope="row">Completed</th><td class="num">{{ st.kick_passes_completed }} of {{ st.kick_passes_thrown }} ({{ st.kp_pct }}%)</td></tr>
+  <tr><th scope="row">Kick pass yards</th><td class="num">{{ st.kick_pass_yards }}</td></tr>
+  <tr><th scope="row">Kick pass touchdowns</th><td class="num">{{ st.kick_pass_tds }}</td></tr>
+  <tr><th scope="row">Interceptions thrown</th><td class="num {% if st.kick_pass_interceptions_thrown > 3 %}stat-bad{% endif %}">{{ st.kick_pass_interceptions_thrown }}</td></tr>
   {% endif %}
   {% if st.kick_pass_receptions > 0 %}
-  <tr><td>Catches</td><td class="num">{{ st.kick_pass_receptions }}</td></tr>
-  <tr><td>Receiving yards</td><td class="num">{{ st.kick_pass_yards }}</td></tr>
-  <tr><td>Receiving touchdowns</td><td class="num">{{ st.kick_pass_tds }}</td></tr>
-  <tr><td>Yards a catch</td><td class="num">{{ "%.1f"|format(st.kick_pass_yards / [st.kick_pass_receptions, 1]|max) }}</td></tr>
+  <tr><th scope="row">Catches</th><td class="num">{{ st.kick_pass_receptions }}</td></tr>
+  <tr><th scope="row">Receiving yards</th><td class="num">{{ st.kick_pass_yards }}</td></tr>
+  <tr><th scope="row">Receiving touchdowns</th><td class="num">{{ st.kick_pass_tds }}</td></tr>
+  <tr><th scope="row">Yards a catch</th><td class="num">{{ "%.1f"|format(st.kick_pass_yards / [st.kick_pass_receptions, 1]|max) }}</td></tr>
   {% endif %}
 </tbody></table></div>
 {% endif %}
 {% if st.tackles > 0 or st.sacks > 0 %}
 <div><h3>Defense</h3><table class="vb-table"><tbody>
-  <tr><td>Tackles</td><td class="num">{{ st.tackles }}</td></tr>
-  <tr><td>Tackles for loss</td><td class="num">{{ st.tfl }}</td></tr>
-  <tr><td>Sacks</td><td class="num">{{ st.sacks }}</td></tr>
-  <tr><td>Hurries</td><td class="num">{{ st.hurries }}</td></tr>
-  {% if st.kick_pass_ints > 0 %}<tr><td>Interceptions</td><td class="num">{{ st.kick_pass_ints }}</td></tr>{% endif %}
+  <tr><th scope="row">Tackles</th><td class="num">{{ st.tackles }}</td></tr>
+  <tr><th scope="row">Tackles for loss</th><td class="num">{{ st.tfl }}</td></tr>
+  <tr><th scope="row">Sacks</th><td class="num">{{ st.sacks }}</td></tr>
+  <tr><th scope="row">Hurries</th><td class="num">{{ st.hurries }}</td></tr>
+  {% if st.kick_pass_ints > 0 %}<tr><th scope="row">Interceptions</th><td class="num">{{ st.kick_pass_ints }}</td></tr>{% endif %}
 </tbody></table></div>
 {% endif %}
 {% if st.kick_returns > 0 or st.punt_returns > 0 or st.st_tackles > 0 %}
 <div><h3>Special teams</h3><table class="vb-table"><tbody>
-  {% if st.kick_returns > 0 %}<tr><td>Kick returns</td><td class="num">{{ st.kick_returns }} for {{ st.kick_return_yards }} yards ({{ st.kick_return_avg }} each){% if st.kick_return_tds > 0 %}, {{ st.kick_return_tds }} TD{% endif %}</td></tr>{% endif %}
-  {% if st.punt_returns > 0 %}<tr><td>Punt returns</td><td class="num">{{ st.punt_returns }} for {{ st.punt_return_yards }} yards ({{ st.punt_return_avg }} each){% if st.punt_return_tds > 0 %}, {{ st.punt_return_tds }} TD{% endif %}</td></tr>{% endif %}
-  {% if st.muffs > 0 %}<tr><td>Muffs</td><td class="num stat-bad">{{ st.muffs }}</td></tr>{% endif %}
-  {% if st.st_tackles > 0 %}<tr><td>Special teams tackles</td><td class="num">{{ st.st_tackles }}</td></tr>{% endif %}
+  {% if st.kick_returns > 0 %}<tr><th scope="row">Kick returns</th><td class="num">{{ st.kick_returns }} for {{ st.kick_return_yards }} yards ({{ st.kick_return_avg }} each){% if st.kick_return_tds > 0 %}, {{ st.kick_return_tds }} TD{% endif %}</td></tr>{% endif %}
+  {% if st.punt_returns > 0 %}<tr><th scope="row">Punt returns</th><td class="num">{{ st.punt_returns }} for {{ st.punt_return_yards }} yards ({{ st.punt_return_avg }} each){% if st.punt_return_tds > 0 %}, {{ st.punt_return_tds }} TD{% endif %}</td></tr>{% endif %}
+  {% if st.muffs > 0 %}<tr><th scope="row">Muffs</th><td class="num stat-bad">{{ st.muffs }}</td></tr>{% endif %}
+  {% if st.st_tackles > 0 %}<tr><th scope="row">Special teams tackles</th><td class="num">{{ st.st_tackles }}</td></tr>{% endif %}
 </tbody></table></div>
 {% endif %}
 {% if st.keeper_tackles > 0 or st.coverage_snaps > 0 or st.kick_deflections > 0 %}
 <div><h3>Keeper</h3><table class="vb-table"><tbody>
   {% if st.coverage_snaps >= 10 %}
-  <tr><td title="Keeper performance rating, higher is better">Keeper rating</td><td class="num">{{ st.kpr }}</td></tr>
-  <tr><td title="Points allowed per coverage unit, lower is better">Keeper ERA</td><td class="num">{{ "%.2f"|format(st.keeper_era) }}</td></tr>
+  <tr><th scope="row" title="Keeper performance rating, higher is better">Keeper rating</th><td class="num">{{ st.kpr }}</td></tr>
+  <tr><th scope="row" title="Points allowed per coverage unit, lower is better">Keeper ERA</th><td class="num">{{ "%.2f"|format(st.keeper_era) }}</td></tr>
   {% endif %}
-  <tr><td>Keeper tackles</td><td class="num">{{ st.keeper_tackles }}</td></tr>
-  <tr><td>Bells</td><td class="num">{{ st.keeper_bells }}</td></tr>
-  <tr><td>Kick deflections</td><td class="num">{{ st.kick_deflections }}</td></tr>
-  <tr><td>Coverage snaps</td><td class="num">{{ st.coverage_snaps }}</td></tr>
-  <tr><td>Points allowed</td><td class="num">{{ "%.1f"|format(st.points_allowed_in_coverage) }}</td></tr>
-  <tr><td>Completions allowed</td><td class="num">{{ st.completions_allowed_in_coverage }}</td></tr>
-  {% if st.keeper_return_yards > 0 %}<tr><td>Keeper return yards</td><td class="num">{{ st.keeper_return_yards }}</td></tr>{% endif %}
+  <tr><th scope="row">Keeper tackles</th><td class="num">{{ st.keeper_tackles }}</td></tr>
+  <tr><th scope="row">Bells</th><td class="num">{{ st.keeper_bells }}</td></tr>
+  <tr><th scope="row">Kick deflections</th><td class="num">{{ st.kick_deflections }}</td></tr>
+  <tr><th scope="row">Coverage snaps</th><td class="num">{{ st.coverage_snaps }}</td></tr>
+  <tr><th scope="row">Points allowed</th><td class="num">{{ "%.1f"|format(st.points_allowed_in_coverage) }}</td></tr>
+  <tr><th scope="row">Completions allowed</th><td class="num">{{ st.completions_allowed_in_coverage }}</td></tr>
+  {% if st.keeper_return_yards > 0 %}<tr><th scope="row">Keeper return yards</th><td class="num">{{ st.keeper_return_yards }}</td></tr>{% endif %}
 </tbody></table></div>
 {% endif %}
 {% if st.blocks > 0 or st.pancakes > 0 %}
 <div><h3>Line play</h3><table class="vb-table"><tbody>
-  <tr><td>Blocks</td><td class="num">{{ st.blocks }}</td></tr>
-  <tr><td>Pancakes</td><td class="num">{{ st.pancakes }}</td></tr>
+  <tr><th scope="row">Blocks</th><td class="num">{{ st.blocks }}</td></tr>
+  <tr><th scope="row">Pancakes</th><td class="num">{{ st.pancakes }}</td></tr>
 </tbody></table></div>
 {% endif %}
 {% if st.plays_involved > 0 %}
 <div><h3>Impact</h3><table class="vb-table"><tbody>
-  <tr><td>Win probability added</td><td class="num">{{ "%.2f"|format(st.wpa) }}</td></tr>
-  <tr><td>Plays involved</td><td class="num">{{ st.plays_involved }}</td></tr>
-  <tr><td>Added a play</td><td class="num">{{ "%.3f"|format(st.wpa_per_play) }}</td></tr>
-  {% if st.offensive_snaps > 0 %}<tr><td>Offensive snaps</td><td class="num">{{ st.offensive_snaps }}</td></tr>{% endif %}
-  {% if st.defensive_snaps > 0 %}<tr><td>Defensive snaps</td><td class="num">{{ st.defensive_snaps }}</td></tr>{% endif %}
+  <tr><th scope="row">Win probability added</th><td class="num">{{ "%.2f"|format(st.wpa) }}</td></tr>
+  <tr><th scope="row">Plays involved</th><td class="num">{{ st.plays_involved }}</td></tr>
+  <tr><th scope="row">Added a play</th><td class="num">{{ "%.3f"|format(st.wpa_per_play) }}</td></tr>
+  {% if st.offensive_snaps > 0 %}<tr><th scope="row">Offensive snaps</th><td class="num">{{ st.offensive_snaps }}</td></tr>{% endif %}
+  {% if st.defensive_snaps > 0 %}<tr><th scope="row">Defensive snaps</th><td class="num">{{ st.defensive_snaps }}</td></tr>{% endif %}
 </tbody></table></div>
 {% endif %}
 </div>

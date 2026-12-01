@@ -2182,6 +2182,13 @@ def college_scores(session_id: str):
     return RedirectResponse(f"/stats/college/{session_id}/{target}", status_code=307)
 
 
+@router.get("/college/{session_id}/week")
+def college_week_pick(session_id: str, week: int = 1):
+    """The week menu's no script path: ?week=N opens that week's page."""
+    from urllib.parse import quote
+    return RedirectResponse(f"/stats/college/{quote(session_id)}/week/{int(week)}", status_code=303)
+
+
 @router.get("/college/{session_id}/week/{week}", response_class=HTMLResponse)
 def college_week(request: Request, session_id: str, week: int):
     api = _get_api()
@@ -9729,7 +9736,28 @@ def _team_chip(team, season=None):
     if not abbr:
         abbr = "".join(w[0] for w in team.split() if w[:1].isalpha())[:4].upper() or team[:3].upper()
     cols = _team_colors(team) or ["#3a3f48"]
-    return {"name": team, "abbr": abbr, "c1": cols[0], "c2": cols[1] if len(cols) > 1 else "#e9ebef"}
+    c1, c2 = cols[0], cols[1] if len(cols) > 1 else "#e9ebef"
+    # The letters keep the second color when it reads at 4.5 to 1 on the
+    # first; otherwise they turn white or near black, whichever reads better.
+    ink = c2 if _contrast(c1, c2) >= 4.5 else max(("#ffffff", "#16181d"), key=lambda c: _contrast(c1, c))
+    return {"name": team, "abbr": abbr, "c1": c1, "c2": c2, "ink": ink}
+
+
+def _luminance(hex_color):
+    h = str(hex_color or "").lstrip("#")
+    if len(h) == 3:
+        h = "".join(ch * 2 for ch in h)
+    try:
+        rgb = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    except ValueError:
+        return 0.0
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def _contrast(a, b):
+    la, lb = _luminance(a), _luminance(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
 def _portal_stars(rows):
@@ -9743,9 +9771,21 @@ def _portal_stars(rows):
         rows[i]["stars"] = 5 if share < 0.02 else 4 if share < 0.12 else 3 if share < 0.52 else 2
 
 
+PORTAL_PAGE = 50
+
+
+def _group_sizes(flat):
+    out = []
+    for label, r in flat:
+        if not out or out[-1][0] != label:
+            out.append((label, []))
+        out[-1][1].append(r)
+    return out
+
+
 @router.get("/nil/{session_id}/portal", response_class=HTMLResponse)
 def nil_portal(request: Request, session_id: str, year: str = "", view: str = "latest",
-               school: str = "", status: str = "", position: str = ""):
+               school: str = "", status: str = "", position: str = "", page: int = 1):
     """The transfer portal tracker: every player who entered, where from and
     where to, with filters and Latest, Top and Position views."""
     from engine import nil_economy as ne
@@ -9813,12 +9853,25 @@ def nil_portal(request: Request, session_id: str, year: str = "", view: str = "l
                 else:
                     g.sort(key=lambda r: -r["ovr"])
                 groups.append({"label": label, "rows": g})
+    # Pages of PORTAL_PAGE players, cut across the groups in order.
+    flat = [(g["label"], r) for g in groups for r in g["rows"]]
+    pages = max(1, -(-len(flat) // PORTAL_PAGE))
+    page = max(1, min(pages, int(page or 1)))
+    chunk = flat[(page - 1) * PORTAL_PAGE: page * PORTAL_PAGE]
+    groups = []
+    for label, r in chunk:
+        if not groups or groups[-1]["label"] != label:
+            full = next((len(rs) for lb, rs in _group_sizes(flat) if lb == label), 0)
+            groups.append({"label": label, "rows": [], "full": full})
+        groups[-1]["rows"].append(r)
     counts = {k: 0 for k in ("In portal", "Committed", "Drafted", "Returned")}
     for r in rows:
         counts[r["status"]] += 1
     return templates.TemplateResponse("nil/portal.html", _ctx(
         request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
         year=y, years=years, view=view, groups=groups, total=len(rows), counts=counts,
+        page=page, pages=pages, first=(page - 1) * PORTAL_PAGE + 1 if chunk else 0,
+        last=(page - 1) * PORTAL_PAGE + len(chunk),
         schools=schools, positions=positions, school=school, status=status, position=position))
 
 

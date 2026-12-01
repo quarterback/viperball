@@ -17,7 +17,7 @@
 .week-yours > div:first-child { display: flex; flex-direction: column; gap: 8px; flex: 1 1 260px; }
 .week-yours h2 { margin: 0; }
 .week-yours .vb-state { margin: 0; font-size: 40px; }
-.week-yours .vb-state.lost { color: #8a9099; }
+.week-yours .vb-state.lost { color: var(--fg-dim); }
 .week-yours .week-recap { flex: 2 1 380px; margin: 0; font-size: 19px; line-height: 1.5; color: #d4d8de; }
 .week-yours .week-recap .vb-meta { display: block; margin-top: 6px; font-size: 15px; }
 .week-yours .week-go { display: flex; flex-direction: column; gap: 10px; flex: 1 1 200px; }
@@ -41,13 +41,13 @@
 .sb-name { font-size: 19px; font-weight: 700; color: var(--fg-bright); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-name:hover { text-decoration: underline; color: var(--fg-bright); }
 .sb-rec { font-size: 13px; color: var(--fg-dim); }
-.sb-weekrow { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 6px; align-items: center; }
+.sb-weekrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; align-items: center; }
 .sb-arrow { display: inline-flex; align-items: center; justify-content: center; height: 46px; font-size: 26px; text-decoration: none; color: var(--fg-bright); border: 1px solid var(--control-border); border-radius: var(--btn-radius); background: var(--bg-alt); }
 .sb-arrow.off { color: var(--border); }
 .sb-weekpick label { font-size: 14px; }
 .sb-score { font-size: 24px; text-align: right; color: var(--fg-bright); }
 .sb-mark { font-size: 12px; color: var(--fg-bright); }
-.sb-team.lost .sb-name, .sb-team.lost .sb-score { color: #8a9099; }
+.sb-team.lost .sb-name, .sb-team.lost .sb-score { color: var(--fg-dim); }
 .sb-side { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding-left: 16px; border-left: 1px solid var(--border); }
 .sb-final { font-size: 15px; font-weight: 700; color: var(--fg-bright); }
 .sb-note { font-size: 13px; font-weight: 600; color: var(--accent); }
@@ -67,14 +67,14 @@
   .sb-card { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; }
   .sb-leaders, .sb-rec { display: none; }
   .sb-team { grid-template-columns: 16px auto minmax(0, 1fr) auto 12px; min-height: 32px; }
-  .sb-name { font-size: 18px; white-space: normal; overflow: visible; line-height: 1.2; }
+  .sb-name { font-size: 18px; white-space: normal; overflow: visible; line-height: 1.2; display: inline-flex; align-items: center; min-height: 44px; }
   .sb-score { font-size: 22px; }
   .sb-side { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0 0; border-left: 0; }
   .sb-final { font-size: 14px; }
   .sb-side { flex-wrap: nowrap; }
   .sb-note { font-size: 13px; flex: 1 1 auto; min-width: 0; }
-  .sb-box { font-size: 14px; white-space: nowrap; margin-left: auto; order: 3; }
-  .sb-pill { min-height: 36px; padding: 0 16px; font-size: 14px; order: 4; }
+  .sb-box { font-size: 14px; white-space: nowrap; margin-left: auto; order: 3; min-height: 44px; }
+  .sb-pill { min-height: 44px; padding: 0 16px; font-size: 14px; order: 4; }
 }
 @media (max-width: 480px) { .sb-tools { gap: 10px; } .sb-tools .sb-search { grid-column: 1 / -1; order: -1; } .sb-tools .sb-weekpick { grid-column: 1 / -1; } }
 .week-games { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); column-gap: 48px; }
@@ -83,7 +83,7 @@
 .week-line .team { font-size: 18px; color: var(--fg-mid); text-decoration: none; }
 .week-line .team:hover { text-decoration: underline; }
 .week-line.won .team { font-weight: 700; color: var(--fg-bright); }
-.week-line .score { margin-left: auto; font-size: 24px; color: #8a9099; }
+.week-line .score { margin-left: auto; font-size: 24px; color: var(--fg-dim); }
 .week-line.won .score { color: var(--fg-bright); }
 .week-chip { width: 18px; height: 18px; border-radius: 4px; border: 3px solid var(--control-border); box-sizing: border-box; flex-shrink: 0; background: var(--chip); }
 .week-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
@@ -161,14 +161,16 @@
 <section aria-labelledby="res-h" class="sb">
   <div class="sb-head">
     <h2 id="res-h">Scores</h2>
+    <form id="sb-weekform" method="get" action="/stats/college/{{ session_id }}/week" hidden></form>
     <form class="sb-tools" id="sb-tools" role="search" onsubmit="return false">
       <div class="vb-field sb-weekpick"><label for="sb-week">Week</label>
         <div class="sb-weekrow">
         {% if prev_week %}<a class="sb-arrow" href="/stats/college/{{ session_id }}/week/{{ prev_week }}" aria-label="Previous week">&#8249;</a>{% else %}<span class="sb-arrow off" aria-hidden="true">&#8249;</span>{% endif %}
-        <select id="sb-week" onchange="if (this.value) location.href = this.value">
-          {% for w in weeks %}<option value="/stats/college/{{ session_id }}/week/{{ w.week }}"{% if w.week == report.week %} selected{% endif %}>{{ w.label }}</option>{% endfor %}
-          {% if not report.played %}<option selected>{{ report.label }}</option>{% endif %}
+        <select id="sb-week" name="week" form="sb-weekform" onchange="if (this.value) location.href = '/stats/college/{{ session_id }}/week/' + this.value">
+          {% for w in weeks %}<option value="{{ w.week }}"{% if w.week == report.week %} selected{% endif %}>{{ w.label }}</option>{% endfor %}
+          {% if not report.played %}<option value="{{ report.week }}" selected>{{ report.label }}</option>{% endif %}
         </select>
+        <noscript><button class="vb-btn vb-btn-sm" type="submit" form="sb-weekform">Go</button></noscript>
         {% if next_week %}<a class="sb-arrow" href="/stats/college/{{ session_id }}/week/{{ next_week }}" aria-label="Next week">&#8250;</a>{% else %}<span class="sb-arrow off" aria-hidden="true">&#8250;</span>{% endif %}
         </div>
       </div>
