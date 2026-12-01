@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
+{% import "_pager.html" as pg with context %}
 {% block title %}Injury report · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
@@ -44,16 +45,18 @@
 </dl>
 
 <div class="sk-tools">
-  {{ kit.finder(conferences.keys()|sort) }}
-  <label class="vb-check ij-hide"><input type="checkbox" id="ij-hurt" checked><span><strong>Only teams with injuries</strong></span></label>
+  {{ pg.conf_form(conference_names, conference) }}
+  {{ pg.select_form('show', 'Teams', [('all', 'All teams')], show, 'Only teams with injuries') }}
+  {{ pg.search_form(q, 'Find a team', 'School name') }}
 </div>
-<p class="vb-meta sk-none" id="sk-none" hidden>No teams match.</p>
 
-{% for conf_name, teams in conferences.items()|sort %}
-<section class="ij-conf" data-sk-section="{{ conf_name }}" aria-labelledby="ij-{{ loop.index }}">
+{{ pg.pager(pager, 'Teams', 'Team pages, top') }}
+{% if not team_rows %}<p class="empty">{% if q or conference %}No teams match these choices. Pick another conference or team.{% else %}No injuries right now. Every team is healthy.{% endif %}</p>{% endif %}
+{% for conf_name, group in team_rows|groupby('conference') %}
+<section class="ij-conf" aria-labelledby="ij-{{ loop.index }}">
 <h2 id="ij-{{ loop.index }}">{{ conf_name }}</h2>
-{% for team_name, injuries in teams.items()|sort %}
-<div class="ij-team{% if not injuries %} ij-ok{% endif %}" data-sk-row="{{ team_name }}" data-conf="{{ conf_name }}">
+{% for row in group %}{% set team_name = row.team %}{% set injuries = row.injuries %}
+<div class="ij-team">
 <h3>
   <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a>
   <span>{% if injuries %}{{ injuries|length }} active injur{{ 'y' if injuries|length == 1 else 'ies' }}{% else %}No injuries{% endif %}</span>
@@ -102,19 +105,6 @@
 {% endfor %}
 </section>
 {% endfor %}
+{{ pg.pager(pager, 'Teams', 'Team pages, bottom') }}
 </div>
-{{ kit.filter_js() }}
-<script>
-(function () {
-  var box = document.getElementById('ij-hurt'), q = document.getElementById('sk-q'), c = document.getElementById('sk-conf');
-  function apply() {
-    document.querySelectorAll('.ij-ok').forEach(function (t) { t.classList.toggle('ij-off', box.checked); });
-    document.querySelectorAll('.ij-conf').forEach(function (s) {
-      var shown = Array.prototype.some.call(s.querySelectorAll('.ij-team'), function (t) { return !t.hidden && !t.classList.contains('ij-off'); });
-      s.classList.toggle('ij-empty', !shown);
-    });
-  }
-  box.addEventListener('change', apply); q.addEventListener('input', apply); if (c) c.addEventListener('change', apply); apply();
-})();
-</script>
 {% endblock %}

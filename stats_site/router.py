@@ -4819,7 +4819,7 @@ def _cached_college_player_agg(season):
 # ── Referee Pages ────────────────────────────────────────────
 
 @router.get("/college/{session_id}/referees", response_class=HTMLResponse)
-def college_referees(request: Request, session_id: str, sort: str = "games"):
+def college_referees(request: Request, session_id: str, sort: str = "games", dir: str = "", q: str = ""):
     """Listing page for all referees with game activity."""
     api = _get_api()
     sess = api["get_session"](session_id)
@@ -4829,7 +4829,7 @@ def college_referees(request: Request, session_id: str, sort: str = "games"):
     if pool is None:
         return templates.TemplateResponse("college/referees.html", _ctx(
             request, section="college", session_id=session_id,
-            referees=[], sort=sort,
+            referees=[], sort=sort, dir="desc", q=q, pager=_paginate([], request)[1],
         ))
 
     refs = []
@@ -4855,14 +4855,21 @@ def college_referees(request: Request, session_id: str, sort: str = "games"):
         "blown": "blown_calls",
         "playoff": "playoff_games",
         "exp": "years_experience",
+        "bcpg": "blown_calls_per_game",
     }
-    sort_key = sort_map.get(sort, "games")
-    reverse = sort != "name"
-    refs.sort(key=lambda r: r.get(sort_key, 0), reverse=reverse)
+    if sort not in sort_map:
+        sort = "games"
+    sort_key = sort_map[sort]
+    if dir not in ("asc", "desc"):
+        dir = "asc" if sort == "name" else "desc"
+    if q.strip():
+        refs = [r for r in refs if q.strip().lower() in r["name"].lower()]
+    refs = _sort_rows(refs, sort_key, desc=(dir == "desc"))
+    page_rows, pager = _paginate(refs, request)
 
     return templates.TemplateResponse("college/referees.html", _ctx(
         request, section="college", session_id=session_id,
-        referees=refs, sort=sort,
+        referees=page_rows, pager=pager, sort=sort, dir=dir, q=q.strip(),
     ))
 
 
@@ -5922,7 +5929,7 @@ def college_team_stats(request: Request, session_id: str, sort: str = "total_yar
 
 
 @router.get("/college/{session_id}/injuries", response_class=HTMLResponse)
-def college_injuries(request: Request, session_id: str):
+def college_injuries(request: Request, session_id: str, conference: str = "", show: str = "", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
@@ -5955,9 +5962,22 @@ def college_injuries(request: Request, session_id: str):
     if tracker:
         summary["season_total"] = len(tracker.season_log)
 
+    # One row per team, in conference then team order; filter, then page
+    # through 25 teams at a time (each team holds its own injury table).
+    team_rows = [{"conference": c, "team": t, "injuries": inj}
+                 for c, ts in conferences.items() for t, inj in ts.items()]
+    if conference:
+        team_rows = [r for r in team_rows if r["conference"] == conference]
+    if show != "all":
+        team_rows = [r for r in team_rows if r["injuries"]]
+    if q.strip():
+        team_rows = [r for r in team_rows if q.strip().lower() in r["team"].lower()]
+    page_rows, pager = _paginate(team_rows, request, per_page=25)
+
     return templates.TemplateResponse("college/injuries.html", _ctx(
         request, section="college", session_id=session_id,
-        conferences=conferences,
+        conferences=conferences, conference_names=sorted(conferences), conference=conference,
+        show=("all" if show == "all" else ""), q=q.strip(), team_rows=page_rows, pager=pager,
         summary=summary,
         current_week=current_week,
         season_name=getattr(season, "name", "Season"),
