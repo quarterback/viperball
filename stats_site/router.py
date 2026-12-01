@@ -2263,6 +2263,7 @@ def college_standings(request: Request, session_id: str):
         standings=standings, conferences=conferences, extra=extra,
         human_teams=set(season.human_teams or []),
         season_name=getattr(season, "name", "Season"),
+        nil_session=sess.get("dynasty") is not None,
     ))
 
 
@@ -9417,8 +9418,14 @@ def _player_nil(obj, team, dyn):
             return None
         kind = {"base": "Set by the GM", "kept": "Raise to stay", "transfer": "Transfer deal",
                 "draft": "Portal draft slot", "recruit": "Recruit deal"}.get(row.get("kind"), "")
-        return {"amount": int(row.get("amount", 0)), "booster": int(row.get("booster", 0) or 0),
-                "kind": kind, "year": y}
+        amt = int(row.get("amount", 0))
+        b = ne.book(dyn, y)
+        higher = sum(1 for bk in b.values() for r in (bk.get("pay") or {}).values() if r.get("amount", 0) > amt)
+        players = sum(len(bk.get("pay") or {}) for bk in b.values())
+        spent = float((b.get(team) or {}).get("spent", 0) or 0)
+        return {"amount": amt, "booster": int(row.get("booster", 0) or 0),
+                "kind": kind, "year": y, "rank": higher + 1, "of": players,
+                "share": (amt / spent) if spent > 0 else None}
     except Exception:
         return None
 
@@ -10803,7 +10810,16 @@ def _team_pay_section(sess, team_name):
         if not b:
             return None
         gm, sc = _front_office_ctx(dyn, team_name, year)
-        return {"year": year, "budget": b["budget"], "spent": b["spent"],
+        ranks = None
+        try:
+            frows = _fin_rows(sess, dyn, year)
+            me = next((r for r in frows if r["team"] == team_name), None)
+            if me:
+                ranks = {"budget": me["rk"]["budget"], "spent": me["rk"]["spent"], "n": len(frows),
+                         "conf": me["conf"], "conf_budget": me["crk"]["budget"], "conf_n": me["conf_n"]}
+        except Exception:
+            ranks = None
+        return {"year": year, "budget": b["budget"], "spent": b["spent"], "ranks": ranks,
                 "rows": ne.team_pay_rows(dyn, team_name, year), "gm": gm, "sc": sc,
                 "is_mine": team_name == dyn.coach.team_name,
                 "seat": _sc_seat_ctx(sess, dyn, team_name),

@@ -93,7 +93,7 @@
         {% if home %}<div><dt>Hometown</dt><dd>{{ home }}{% if cares and cares.miles %} <span class="pl-sub">{{ '{:,}'.format(cares.miles) }} mi</span>{% endif %}</dd></div>{% endif %}
         {% if player.high_school %}<div><dt>High school</dt><dd>{{ player.high_school }}</dd></div>{% endif %}
         {% if moves %}<div><dt>Previous school</dt><dd>{{ moves[-1].from }} <span class="pl-sub">{{ moves[-1].year }}{% if moves[-1].how == 'draft' %}, draft pick {{ moves[-1].pick }}{% endif %}</span></dd></div>{% endif %}
-        {% if nil %}<div><dt>NIL {{ nil.year }}</dt><dd>{{ nil.amount|bucks }}{% if nil.booster %} <span class="pl-sub">+ {{ nil.booster|bucks }} booster</span>{% endif %}{% if nil.kind %} <span class="pl-sub">{{ nil.kind }}</span>{% endif %}</dd></div>{% endif %}
+        {% if nil %}<div><dt>NIL {{ nil.year }}</dt><dd>{{ nil.amount|bucks }}{% if nil.booster %} <span class="pl-sub">+ {{ nil.booster|bucks }} booster</span>{% endif %}{% if nil.kind %} <span class="pl-sub">{{ nil.kind }}</span>{% endif %}{% if nil.rank %} <span class="pl-sub"><a href="/stats/nil/{{ session_id }}/players?year={{ nil.year }}&amp;team={{ team_name|urlencode }}">{{ nil.rank }} of {{ nil.of }} nationally</a>{% if nil.share is not none %}, {{ nil.share|pct }} of her program's payroll{% endif %}</span>{% endif %}</dd></div>{% endif %}
         {% if cares and cares.franchise %}<div><dt>Status</dt><dd>Franchise player</dd></div>{% endif %}
       </dl>
     </div>

@@ -80,7 +80,8 @@
 {% for conf_name, rows in conferences.items()|sort %}
 {% set lw = rows[0].conf_wins if rows else 0 %}{% set ll = rows[0].conf_losses if rows else 0 %}
 <section class="st-conf" data-conf="{{ conf_name }}" aria-labelledby="st-{{ loop.index }}">
-  <h2 id="st-{{ loop.index }}">{{ conf_name }}</h2>
+  <h2 id="st-{{ loop.index }}">{{ conf_name }}</h2>{% if nil_session %}
+  <p class="vb-meta"><a href="/stats/nil/{{ session_id }}/conference/{{ conf_name|urlencode }}">{{ conf_name }} finances</a></p>{% endif %}
   <div class="table-scroll">
   <table class="st-table">
     <thead>
