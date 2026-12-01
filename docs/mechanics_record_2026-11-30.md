@@ -1623,3 +1623,26 @@ Added 1 December. Full mechanic, sources and measurements: [aar_2026-12-01_coach
 **Reusing it.** The pool and market pieces need only a prestige order, a market score and a list of contracts with a standing for each holder. The extension rule reads a season record with conference, bowl and playoff flags. The annuity needs a season success score from 0 to 1.
 
 **Open.** Head coach churn from the existing firing rule is high; pursuit of sitting head coaches is rare; the old season hire endpoint does not check the pool.
+
+
+## The coaching ladder
+
+Added 1 December. Full mechanic, formulas and measurements: the last section of [aar_2026-12-01_coaching_pool_extensions_promotions.md](aar_2026-12-01_coaching_pool_extensions_promotions.md). Code: `engine/coach_ladder.py`, called from `run_coaching_match` in `engine/coaching_portal.py` and from `Dynasty.run_coaching_offseason`; the coach page in `stats_site/templates/college/coach.html` with `_coach_profile` in `stats_site/router.py`.
+
+**What it solves.** Sitting head coaches were almost never hired away, and head coach churn came from a flat firing rule (under .350 after three seasons, at any program). Now the carousel is a ladder: small programs develop coaches and lose them upward, destinations keep theirs.
+
+**Where the idea came from.** The owner's description of the real carousel: a tiered ladder of proving grounds (position coach, small program head coach), launchpads (mid tier head coach, power coordinator) and destinations (top tier head coach), with four tracks (stair step, hybrid climb, power coordinator to head coach, lateral step down).
+
+**How it works, in order each offseason.** (1) Every coach's card gets a row for the season just played, with expected wins: the average win share that season of the programs nearest hers in the prestige order before the season. (2) Head coaches are fired only against that expectation, after three seasons at the program. (3) Programs on the upper rungs that are under expectation may let their head coach go to upgrade. (4) Destination coordinator seats may look down at small program head coaches (the lateral step down). (5) Every open head job, biggest rung first (rung = place by coaching pool), pursues the best sitting head coach below it by its usual score plus her ladder value (overachievement, breakthroughs, record, name) or a destination coordinator on her appeal; her program may match; she may stay for her ties; her seat is searched in turn. (6) The staff's first look and the portal fill what is left, as before. Destinations renew their head coaches when deals end.
+
+**Deterministic.** Stable streams keyed `vb-coach-ladder-v1:<step>:<year>:<team>[:<coach or role>]`; nothing draws from the carousel's stream.
+
+**Constants.** `TIER_LAUNCHPAD` 0.50 and `TIER_DESTINATION` 0.85 (rungs); `PEER_SHARE` 0.10 (neighbours for expectation); `OVER_SCALE` 60, `RECORD_SCALE` 15, `REP_SCALE` 0.25, `BREAKTHROUGH` title 10, final 7, semifinal 5, playoff 4, conference 4, bowl 1.5, `RECENCY` 1, 0.6, 0.3 (ladder value); `HOT_BAR` 2; `POACH_SEASONS` 2, `POACH_PLACE_GAP` 0.15, `POACH_TRIES` 3, `POACH_RAISE` 1.25; `POWER_COORD_APPEAL` 4, `POWER_COORD_STAR` 9; `INSIDE_MARGIN` -4; `STAY_MATCHED` 0.55, `STAY_TIER` 0.20, `STAY_PLACE` 0.40, ties 0.30 (lifer), 0.15 (own school), 0.15 (content); `LATERAL_CHANCE` 0.25, `LATERAL_PLACE_GAP` 0.40, `LATERAL_PAY` 1.10, `LATERAL_ACCEPT` 0.60; `UPGRADE_UNDER` -0.05, `UPGRADE_EXTRA` 10, `UPGRADE_CHANCE` 0.5; `DEST_RENEW_YEARS` 4; `FIRE_GAP` 0.12, `FIRE_LAST_GAP` 0.05, slow firing after 4 seasons at 0.05 under, three times in ten.
+
+**Measured (205 programs, six offseasons, records drawn from prestige).** Sitting head coaches hired away: none before, 56 after (about 11 a year from the second offseason), 43 of them up a rung. Head coach hires: 914 before, 322 after. Fired: 865 before, 22 after plus 7 upgrades. Lateral step downs 11, hybrid climbs 22, coordinators from destination programs straight to head jobs 22. Tenure in the sixth offseason by prestige quarter: before 0.18, 0.04, 0.02, 1.96; after 1.82, 1.78, 1.53, 2.92.
+
+**What the site shows.** The NIL page lists every hire away ("X left Y for Z") with its track and rungs. The coach page is a career profile: bio strip, season by season table grouped by school with subtotals, expected against actual wins, unit ranks for assistant seasons, notes on each move, and a moves feed.
+
+**Reusing it.** The ladder needs a resource order (the pool), a prestige order before each season, season records with postseason flags and a scoring function for candidates. The neighbour expectation works in any league with enough teams.
+
+**Open.** Power coordinators take a growing share of head jobs as appeal compounds; the human's head coach is never pursued and there is no page to answer an offer; small overruns of a pool are possible when a seat's cap floor exceeds the room left.

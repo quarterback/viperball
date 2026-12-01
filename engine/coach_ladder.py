@@ -51,7 +51,7 @@ TIER_NAMES = {1: "proving ground", 2: "launchpad", 3: "destination"}
 # --- expected wins from resources ---
 # A program's resources are its place in the league's prestige order before
 # the season (the prestige its coaching pool for that year was set from).
-EXPECT_LO = 0.25            # expected win share of the smallest program
+EXPECT_LO = 0.25            # the fixed line, for a league with too few records: the smallest program
 EXPECT_SPAN = 0.50          # added for the biggest (so 0.25 to 0.75)
 
 # --- the ladder value of a sitting head coach ---

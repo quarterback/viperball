@@ -173,3 +173,145 @@ The two runs are separate leagues (the opening rosters, and so prestige, differ 
 * The pool is a soft limit for the carousel's own decisions: a seat's cap reads the room left, and committed salaries never ran over a pool in the measured league, but the human's hires on the old season hire endpoint are priced by the old position salary rule and do not check the pool.
 * Pursuit of sitting head coaches is rare. Lowering `PURSUIT_REP` or `PURSUIT_GAP` would make it more common.
 * The human's own staff gets extensions but no internal first look and no counter offers; those are the human's decisions and there is no page for them yet.
+
+
+## The coaching ladder: sitting head coaches hired away (added 1 December)
+
+The owner asked: "Bigger programs should be poaching sitting head coaches more, that's the point." The real coaching carousel is a tiered ladder. Small programs are proving grounds, not long term homes, because power programs pay many times more. A head coach who wins above her program's means, especially with a postseason breakthrough, is hired by a bigger program, sometimes in two or three steps. Four career tracks were asked for: the stair step climb, the hybrid climb (head coach low, then coordinator at a bigger program, then head coach), the power coordinator who goes straight to a big head job or is promoted in place, and the occasional lateral step down from a small head job to a power program's coordinator seat. Destinations should keep their coaches, small programs should lose their good ones, and total head coach churn should not explode. The owner also asked, during the work, for the coach page to become a career profile like Sports Reference, school media guides and Football Manager's staff history, and to land the code before any measurement.
+
+Before this change a sitting head coach was hired away about once in six seasons across 205 programs (none at all in the measured baseline below), and about 150 head coaches were hired every offseason, almost all to replace coaches fired by the old rule (any head coach under .350 with three seasons coached, whatever the program).
+
+### Readings
+
+* **What "smaller" means.** A program's rung on the ladder is its place in the league by coaching pool (0 smallest, 1 biggest), because the pool is what it can pay and it moves slowly. Prestige in this game follows the record within a season, so a small program that wins would otherwise stop being "small" before anyone could hire its coach. Rungs: proving ground under 0.50, launchpad 0.50 to 0.85, destination 0.85 and up (the biggest 31 of 205).
+* **Overachievement.** Expected wins come from the program's place in the league's prestige order before the season (the prestige its pool for that year was set from), as the owner asked: the average win share that season of the programs nearest it in that order. A fixed line (0.25 to 0.75) and a fitted straight line were tried first; neither matched how steeply this league separates big and small programs, and both made every top program look like an overachiever. The neighbour average follows the league however it plays. The same measure ranks candidates, decides firings and is shown on the coach page.
+* **"Decides to upgrade."** Read as: a launchpad or destination program whose head coach is under its expectation lets her go when it could pay a clearly better sitting head coach below it. That is a firing, so it is limited and counted.
+* **The .350 rule.** It was the source of the churn and was replaced, not softened: firing now reads the program's expectation and needs three seasons at the program. The owner said to consider softening it only if needed to keep churn reasonable; it was needed, because poaching on top of 150 firings a year would have doubled the churn.
+
+### How it works
+
+New module `engine/coach_ladder.py`, called from `run_coaching_match` in `engine/coaching_portal.py` (before the staff's first look) and from `Dynasty.run_coaching_offseason` (season rows and firing). `LADDER = False` restores the old pursuit and firing rules. No draw touches the carousel's stream: searches use `stable_rng("vb-coach-ladder-v1:search:<year>:<team>")`, stays `...:stay:<year>:<team>:<coach>`, lateral looks `...:lateral:<year>:<team>:<role>`, upgrades `...:upgrade:<year>:<team>` and slow firings `...:fire:<year>:<team>:<coach>`.
+
+**Season rows.** At the start of each offseason, before anyone moves, every coach's card gets a row for the season just played (`career_development["seasons"]`): school, conference, role, wins, losses, conference wins and losses, postseason in words, final poll rank, unit rank (an OC's offense by points scored per game, a DC's or a defensive position coach's defense by points allowed), expected wins, place, rung and the season's honors. Every move is kept in `career_development["moves"]` with its kind, the track, the rungs and the salary at the move. Both are plain JSON; old cards load without them.
+
+**Expected wins and the ladder value.**
+
+    expected_share(team, season) = mean win share that season of the k programs nearest it
+                                   in the prestige order before the season, k = max(4, 10% of the league)
+    expected_wins = games * expected_share
+    over = sum(w_i * (wins_i - expected_wins_i)) / sum(w_i * games_i), w = (1, 0.6, 0.3), newest first,
+           over her last three seasons at her program
+    breakthrough = sum(w_i * points of season i's honors): title 10, final 7, semifinal 5,
+                   playoff 4, conference title 4, bowl win 1.5
+    ladder value = 60 * over + breakthrough + 15 * max(0, win share - 0.5) + 0.25 * (reputation - 50)
+
+For seasons before her card kept rows, the program's own records stand in.
+
+**Head coach searches** (`run_head_searches`). Every open head job at a computer program, biggest rung first:
+
+1. Candidates: sitting head coaches at programs at least 0.15 lower on the pool order, with two seasons at their program and a ladder value of 2 or more, whom the program can offer more than they make now; and, for launchpad and destination jobs, the OC and DC of destination programs who want a head job and have appeal of 4 (or a head coach meter of 75), or appeal of 9 if they are not looking.
+2. Score: the program's usual score for a head coach (`_team_score_coach`) plus the ladder value (power coordinators score on their appeal, already in that score).
+3. If one of its own coordinators scores at least 4 points above the best candidate, it leaves the seat for the staff's first look (promoted in place).
+4. Otherwise it goes after the best, up to three in turn. The offer: `max(her ask, its floor for the seat, 1.25 * her pay now)`, up to its cap for the seat plus its booster's reach.
+5. Her program can counter by paying `max(1.10 * ask, her pay now, the offer)` from its cap and booster (`Market.can_counter`, `Market.counter(need=)`). She stays with probability
+   `matched: clamp(0.55 - 0.20 * rung gap - 0.40 * place gap + ties, 0.05, 0.90)`,
+   `unmatched: clamp(0.5 * ties, 0, 0.90)`,
+   `ties = 0.30 (ten seasons or more there) + 0.15 (her own school) + 0.15 (ambition already met there)`.
+6. When she leaves, she signs at the offer (`Market.sign(want=)`), four to six years, and her old job joins the searches in rung order, so one hire can run down the ladder. A coordinator hired away leaves her seat to the staff's first look.
+
+**Tracks.** A head job taken by a sitting head coach from another program: stair step climb. By a coordinator who has been a head coach before: hybrid climb. By a coordinator from outside: coordinator to head coach. By a coordinator from the same staff: promoted in place. Every portal hire and internal promotion carries its track (`track_for_hc`).
+
+**Lateral step down** (`run_step_downs`, before the searches). Each open OC or DC seat at a destination program looks down a quarter of the time at proving ground head coaches at least 0.40 lower whose specialty is that side, with two seasons at their program, whom it can pay at least 1.10 times their pay now. The best is offered the job and takes it six times in ten. Her head job opens and is searched.
+
+**Upgrades** (`run_upgrades`, first). A launchpad or destination program whose head coach has three seasons there and is at least 0.05 under expectation, and that could make an offer to a sitting head coach below it with a ladder value of 12 or more, lets her go half the time. She enters the portal as fired.
+
+**Destinations keep their coaches** (`renews_at_destination`). When a destination head coach's deal ends and the old rule would let her go, the program offers four more years unless she is more than 0.05 under expectation; the money then prices the renewal as before.
+
+**Firing** (`fires`, replacing the .350 rule for head coaches; coordinators and special teams coordinators keep the old rule). After three seasons at the program, when the three season `over` is under -0.12 and the last season under -0.05; or after four seasons when `over` is under -0.05, three times in ten.
+
+**Constants.**
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `TIER_LAUNCHPAD`, `TIER_DESTINATION` | 0.50, 0.85 | rungs by place on the pool order |
+| `PEER_SHARE`, `PEER_MIN` | 0.10, 4 | neighbours that set a program's expectation |
+| `EXPECT_LO`, `EXPECT_SPAN` | 0.25, 0.50 | the fixed line, used only with fewer than 8 records |
+| `LOOKBACK`, `RECENCY` | 3; 1, 0.6, 0.3 | seasons read, newest first |
+| `OVER_SCALE`, `RECORD_SCALE`, `REP_SCALE` | 60, 15, 0.25 | ladder value weights |
+| `BREAKTHROUGH` | title 10, final 7, semifinal 5, playoff 4, conference 4, bowl win 1.5 | postseason points |
+| `HOT_BAR`, `LADDER_WEIGHT` | 2, 1.0 | the bar to be pursued; share of the value added to the score |
+| `POACH_SEASONS`, `POACH_PLACE_GAP`, `POACH_TRIES`, `POACH_RAISE` | 2, 0.15, 3, 1.25 | who, by whom, how many tries, the least raise |
+| `POWER_COORD_APPEAL`, `POWER_COORD_STAR`, `POWER_COORD_BONUS` | 4, 9, 0 | power coordinators |
+| `INSIDE_MARGIN` | -4 | an insider must be 4 points better to be promoted instead |
+| `STAY_MATCHED`, `STAY_TIER`, `STAY_PLACE` | 0.55, 0.20, 0.40 | staying when matched |
+| `STAY_LIFER`, `STAY_ALMA`, `STAY_CONTENT`, `STAY_UNMATCHED` | 0.30, 0.15, 0.15, 0.5 | ties |
+| `UPGRADE_MIN_TIER`, `UPGRADE_SEASONS`, `UPGRADE_UNDER`, `UPGRADE_EXTRA`, `UPGRADE_CHANCE` | 2, 3, -0.05, 10, 0.50 | upgrades |
+| `LATERAL_CHANCE`, `LATERAL_PLACE_GAP`, `LATERAL_PAY`, `LATERAL_ACCEPT` | 0.25, 0.40, 1.10, 0.60 | the lateral step down |
+| `DEST_RENEW_YEARS`, `DEST_RENEW_UNDER` | 4, -0.05 | destinations keep their coaches |
+| `FIRE_SEASONS`, `FIRE_GAP`, `FIRE_LAST_GAP` | 3, 0.12, 0.05 | firing |
+| `FIRE_SLOW_SEASONS`, `FIRE_SLOW_GAP`, `FIRE_SLOW_CHANCE` | 4, 0.05, 0.30 | slow firing |
+
+The old `PURSUIT_REP`, `PURSUIT_GAP` pursuit is kept for `LADDER = False` only.
+
+### On the site
+
+* **NIL page.** The coach contracts section is now "Coaching carousel and contracts". It opens with the ladder in a sentence and the offseason's counts, then lists each move: "X left Y for Z as head coach, ₳N a year (stair step climb, proving ground to launchpad)", coordinators hired straight to head jobs, lateral step downs, programs that let a head coach go for a bigger hire and coaches who turned an offer down, before the extensions and booster fills.
+* **Coach page** (`stats_site/templates/college/coach.html`, route `college_coach` with `_coach_profile`, data from `coach_ladder.career_profile`). A bio strip in the player page's style: age, school and role with the season she is in ("3rd season"), contract with years left, buyout and booster money, her coaching tree, her head coaching record with winning percentage, the split by school ("Little State 21 and 3, Gonzaga 0 and 0") and an honors line (national titles with years, conference titles, playoff and bowl appearances, coach of the year with years, from the dynasty's awards). Then "Career by season": one row per season, grouped by school with a subtotal row for each stint (seasons, record, winning percentage), with columns for season, school, conference, role, record, conference record, expected wins, actual wins (green when 1.5 or more above expected), postseason, final rank, unit rank and notes ("Hired as head coach for ₳9,000,000 a year", "Promoted inside to head coach", "Conference champion", "Extended 2 years", "Hired away by Gonzaga as head coach for ₳9,000,000 a year"). Assistant seasons show a dash for the record columns and her unit rank instead. The season in progress is shown as a row. Seasons before her card kept rows appear as "Earlier record, by stint" from the old career stops. Then "Career moves": one line per stint with years, school, roles, record and how it ended. The old summary strip and the old career history table were removed; everything else on the page stays.
+
+### Measured
+
+`scripts/coach_money_check.py /path 6 on 205`: all 205 programs, six offseasons, the carousel and the money for real, records drawn from prestige (about 20 seconds after, 48 before, because the old rule's firings made far more hires). The script now moves prestige with the record before the carousel, as the app does, and reports the ladder: hires away, rungs, tracks, firings, tenure and the search counts. The before run is the commit before this work with the same script. The two runs are separate leagues (the opening rosters differ), so read the shape, not single numbers. The first offseason has no hires away in either run because no coach yet has two recorded seasons at her program in this script.
+
+**Each offseason, after:**
+
+| Offseason | Head coach hires | Sitting head coaches hired away | of them up a rung | into a destination | Kept by a counter | Coordinators to head coach (inside, outside) | Hybrid climbs | Lateral step downs | Fired | Let go for an upgrade |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2027 | 42 | 0 | 0 | 0 | 0 | 4 (4, 0) | 0 | 0 | 0 | 0 |
+| 2028 | 66 | 16 | 12 | 4 | 2 | 7 (6, 1) | 1 | 2 | 0 | 0 |
+| 2029 | 66 | 12 | 8 | 2 | 4 | 19 (16, 2) | 3 | 3 | 5 | 0 |
+| 2030 | 56 | 14 | 14 | 5 | 3 | 16 (9, 7) | 3 | 3 | 6 | 4 |
+| 2031 | 40 | 5 | 4 | 1 | 1 | 18 (3, 13) | 8 | 3 | 6 | 3 |
+| 2032 | 52 | 9 | 5 | 1 | 2 | 26 (9, 16) | 7 | 0 | 5 | 0 |
+
+**Before and after, six offseasons:**
+
+| | Before | After |
+|---|---|---|
+| Head coach hires, in all (a year) | 914 (104 to 176) | 322 (40 to 66) |
+| Sitting head coaches hired away | 0 | 56 (about 11 a year from the second offseason) |
+| of them up a rung | 0 | 43 |
+| Head coaches kept by a counter | 1 | 12 |
+| Coordinators to head coach | 144 (134 inside, 10 outside) | 90 (47 inside, 39 outside, the rest special teams) |
+| of the outside ones, from destination programs (coordinator to head coach track) | not tracked | 22 |
+| Hybrid climbs | not tracked | 22 |
+| Lateral step downs | 0 | 11 |
+| Head coaches fired | 865 | 22, plus 7 let go for an upgrade |
+| Head coaches retired | 46 | 41 |
+
+**Head coach tenure by prestige quarter in the sixth offseason** (seasons since she took the seat, counting from the first season of the run, so six at most), and programs that kept one head coach all six offseasons:
+
+| | Bottom quarter | Second | Third | Top quarter |
+|---|---|---|---|---|
+| Tenure before | 0.18 | 0.04 | 0.02 | 1.96 |
+| Tenure after | 1.82 | 1.78 | 1.53 | 2.92 |
+| Kept one coach all run, before | 0 | 0 | 0 | 12 |
+| Kept one coach all run, after | 0 | 0 | 0 | 15 |
+
+Hires away rise from none to about 11 a year, three in four of them up a rung, while all head coach hires fall to about a third of what they were, because firing now reads each program's expectation. Top programs keep their coaches longest, small programs lose theirs up the ladder. Coordinators going outside to head jobs grow each year as their appeal builds, and by the sixth offseason they take about as many head jobs as sitting head coaches do. A sixth offseason with fewer hires away than the second reflects a smaller pool of coaches with two seasons at their programs and a strong record; the run to run spread is wide (runs during tuning gave 5 to 24 in a single offseason). In the after run one program's committed salaries ran over its pool in two offseasons (none before): a seat's cap never falls under 80 percent of its share even when the room left is smaller, and the hires away sign before the rest of the staff is priced.
+
+The search counts from the after run: 16 to 27 open head jobs a year had at least one candidate on the ladder (from the second offseason), about one in six of those preferred an insider, a countered coach stayed 12 times in all, and no coach stayed on ties alone. Destination programs opened 1 to 6 head jobs a year among 31. Proving ground jobs (24 to 42 open a year) almost never have a candidate below them and hire from the portal and the coordinators, as before.
+
+### Checks
+
+* Tests whose names include coach, salary, staff, sc_ or lifer, with the two new files: 101 passed. The full suite was not run, as the owner asked.
+* New `tests/test_coach_ladder.py`, 7 tests: rungs and the neighbour expectation, season rows and the ladder value (an 11 and 1 season at a small program clears the bar; rows survive a save round trip; old cards load), a bigger program hiring away a small program's winner and filling her old seat behind her with the right track and rungs, ties raising the chance to stay, firing against expectation (3 and 9 at a small program is kept, 4 and 8 at a big one is fired), track names, and a full offseason keeping well formed rows.
+* New `tests/test_coach_career_page.py`: the app on a fresh session (`VIPERBALL_DB_PATH` scratch database), a coach card seeded with an assistant season, two head coaching seasons and a hire away; the page shows the bio strip, the season table with the subtotal ("Little State, 3 seasons", "21 and 3"), the unit rank ("14th in points allowed"), the notes, the season in progress and the moves feed; an old card with no rows renders; the NIL page lists the hire away with its track and rungs.
+* `tests/test_nicegui_frozen.py` and the root redirect were not touched; nothing under `nicegui_app/` or `ui/` changed.
+
+### Left open
+
+* The measured league uses records drawn from prestige. A real season should behave alike, since expectation reads the league's own results, but it was not measured with real games here.
+* Power coordinators grow into a large share of head hires by the sixth season as appeal compounds. If the owner wants sitting head coaches to keep the larger share, `POWER_COORD_APPEAL` can be raised or `POWER_COORD_BONUS` made negative.
+* The human's own head coach is never pursued, and the human's staff is never searched; there is no page yet for the human to receive or answer an offer.
+* No program yet weighs a coach's pay against her overachievement when deciding to counter; a program that can pay always counters.
+* The pool can run over by up to 20 percent of a seat's share in rare cases (above).

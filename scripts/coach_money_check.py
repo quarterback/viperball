@@ -147,6 +147,8 @@ for k in range(SEASONS + 1):
     row["booster_amounts"] = quart([e["booster"] for e in log if e["kind"] == "booster"])
     row["priced_out"] = sum(e["kind"] == "priced_out" for e in log)
     row["kept"] = sum(e["kind"] == "kept" for e in log)
+    row["upgrades"] = sum(e["kind"] == "upgrade" for e in log)
+    row["stayed"] = sum(e["kind"] == "stayed" for e in log)
     if hist is not None:
         hires = hist["portal_hires"]
         seats = [h for h in hires if h.get("reason") not in ("kept_by_counter",)]
