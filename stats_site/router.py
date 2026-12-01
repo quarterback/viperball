@@ -7192,7 +7192,7 @@ def intl_confederation_stats(request: Request, conf: str):
 
 
 @router.get("/international/team-stats", response_class=HTMLResponse)
-def intl_team_stats(request: Request, sort: str = "total_yards"):
+def intl_team_stats(request: Request, sort: str = "total_yards", conf: str = ""):
     fiv_data = _get_fiv_data()
     if not fiv_data:
         return templates.TemplateResponse("international/team_stats.html", _ctx(
@@ -7296,13 +7296,18 @@ def intl_team_stats(request: Request, sort: str = "total_yards"):
     }
     sort_key = valid_sorts.get(sort, "total_yards")
     teams.sort(key=lambda x: x.get(sort_key, 0), reverse=True)
+    confederations = sorted({t.get("confederation", "") for t in teams} - {""})
+    if conf:
+        teams = [t for t in teams if t.get("confederation") == conf]
 
     benchmarks = _compute_benchmarks(teams, [
         "epa", "avg_epa", "avg_team_rating", "avg_viper_eff",
     ])
 
     return templates.TemplateResponse("international/team_stats.html", _ctx(
-        request, section="international", teams=teams, sort=sort,
+        request, section="international", sort=sort, conf=conf,
+        confederations=[(c, c.upper()) for c in confederations],
+        **dict(zip(("teams", "pager"), _paginate(teams, request))),
         benchmarks=benchmarks,
     ))
 
@@ -7817,9 +7822,15 @@ def archives_index(request: Request):
     archives = []
     list_fn, _ = _get_archives()
     meta_fn = _get_archive_meta()
+    # Cut the page from the saved list first, so only 50 summaries load.
+    try:
+        save_rows = list(list_fn()) if list_fn else []
+    except Exception:
+        save_rows = []
+    save_rows, pager = _paginate(save_rows, request)
     if list_fn:
         try:
-            for save_row in list_fn():
+            for save_row in save_rows:
                 key = save_row["save_key"]
                 label = save_row.get("label", key)
                 # Use lightweight meta blob instead of loading full 50MB archive
@@ -7851,7 +7862,7 @@ def archives_index(request: Request):
             pass
 
     return templates.TemplateResponse("archives/index.html", _ctx(
-        request, section="archives", archives=archives,
+        request, section="archives", archives=archives, pager=pager,
     ))
 
 
