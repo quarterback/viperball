@@ -1646,3 +1646,27 @@ Added 1 December. Full mechanic, formulas and measurements: the last section of 
 **Reusing it.** The ladder needs a resource order (the pool), a prestige order before each season, season records with postseason flags and a scoring function for candidates. The neighbour expectation works in any league with enough teams.
 
 **Open.** Power coordinators take a growing share of head jobs as appeal compounds; the human's head coach is never pursued and there is no page to answer an offer; small overruns of a pool are possible when a seat's cap floor exceeds the room left.
+
+
+## The Discount and Interception Mark Rule
+
+Added 1 December. Full rule, settings and measurements: [aar_2026-12-01_discounts_and_free_kicks.md](aar_2026-12-01_discounts_and_free_kicks.md). Code: `_interception_return_yards`, `_interception_pursuit`, `_interception_mark_choice`, `_free_kick_chance`, `_interception_mark_play` and `_delta_spot` in `engine/game_engine.py`; methods `discount` and `free_kick` in `engine/box_score_ledger.py`.
+
+**What it solves.** About one interception in five was returned for a 9 point touchdown, which made the game chaotic in the wrong way. The owner wants slower players, a covered field and the Australian rules mark.
+
+**Where the idea came from.** The rules committee: the Australian rules mark and set shot, and the football free kick after a fair catch, a rule that exists and is almost never used.
+
+**How it works, in order.** (1) An interception happens as before; its frequency is unchanged. (2) The return is rolled: base yards plus the interceptor's speed and agility, less the chase by the other team's three fastest players, with yards past the open field mark mostly cut off. (3) Within 60 yards of kick distance she chooses between marking and playing on by expected points (make chance times 5 plus the Delta spot possession, against the return she sees and the possession where it ends, or a discount on a clear run), with the coordinator's kicking preference, the head coach's risk tolerance, the score and the clock. (4) A mark: an unopposed snap kick by her, then her team's ball at the Delta spot after the kick's points. (5) Playing on: a discount if she reaches the goal (6 points, the other team receives at its Delta spot), otherwise her team's ball at the end of the return. A mark never earns a bonus possession.
+
+**Deterministic.** Uses the game's random stream like every other play; no new stream.
+
+**Constants.** Returns (base, per unit of talent, spread): kick pass (11, 9, 13), lateral and kick lateral (12, 10, 14); chase 15 percent at even speed plus 1.2 percent a point of speed edge, capped at 35 percent; open field 18 yards, kept at 70 percent past it; discount 6; mark range 60 yards; coordinator lean 3.0 plus 1.0 per unit of field position bias, full to 40 yards and gone at 60; risk 1.5 points per unit of risk tolerance above 1, doubled late when trailing by more than 5; leading late 0.5; read noise 1.0 point.
+
+**Measured (100 games, no staffs, bonus possessions off).** Discounts per interception 0.192 to 0.043; marks per interception 0.19; free kicks made 23 percent from an average 41.5 yards; points per game 78.9 to 75.4; interceptions per kick pass 0.0434 to 0.0416 (noise).
+
+**What the site shows.** Play by play ("marks the interception and takes a free kick", made or missed, and where her team keeps the ball), DTD, MK and FK columns, discounts and interception free kicks as scoring reconciliation and scoring profile lines, leaders sorts and the player page.
+
+**Reusing it.** Needs a possession value table by field position, a restart rule and a kick accuracy model. The coordinator lean is the honest knob: without it the value table alone almost never chooses the kick.
+
+**Open.** The mark share depends on the lean; free kicks are mostly taken by weak kickers; player generation does not yet value kicking for defenders; a mark does not show in the marker's own play list.
+

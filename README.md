@@ -135,7 +135,7 @@ The sport evolved from early American football's pre-forward-pass era, retaining
 
 Viperball is played between two teams of 11 players on a 100-yard field. The objective is to advance the ball into the opposing team's end zone or score through kicking. There is no forward pass. The ball is advanced by running, lateral passing (backward or sideways), and kick passing (a kicked ball to a teammate downfield). Kicking is both an offensive weapon and a scoring method — teams routinely score by drop-kicking the ball through the uprights during live play.
 
-Points come from touchdowns, snap kicks, field goals, safeties, pindowns, and bells. How much a game scores comes from the rules and the players. The sport rewards versatile athletes who can run, kick, catch, and tackle — most players contribute on both sides of the ball.
+Points come from touchdowns, discounts, snap kicks, interception free kicks, field goals, safeties, pindowns, and bells. How much a game scores comes from the rules and the players. The sport rewards versatile athletes who can run, kick, catch, and tackle — most players contribute on both sides of the ball.
 
 ### Design Heritage
 
@@ -281,12 +281,14 @@ Kick passing functions as Viperball's aerial game. It fills the strategic role t
 
 ## Scoring
 
-Viperball uses a **six-channel scoring system**. Points are awarded for the following:
+Viperball awards points for the following:
 
 | Score | Points | How |
 |---|---|---|
-| **Touchdown (TD)** | **9** | Carrying or kicking the ball into the opponent's end zone |
+| **Touchdown (TD)** | **9** | Carrying or kicking the ball into the opponent's end zone (an interception returned for a touchdown is a discount instead) |
+| **Discount (DTD)** | **6** | An interception returned for a touchdown (see [Interceptions](#interceptions)) |
 | **Snap Kick (DK)** | **5** | Drop-kicking the ball through the uprights during live play |
+| **Interception free kick** | **5** | An unopposed snap kick after an interception mark (see [Interceptions](#interceptions)) |
 | **Field Goal (PK)** | **3** | Place-kicking the ball through the uprights from scrimmage |
 | **Safety** | **2** | Tackling the ball carrier in their own end zone, or the offense committing a foul in their own end zone |
 | **Pindown** | **1** | A punt, missed snap kick, or missed field goal goes into the end zone and the receiving team does not return it out (see [Pindown](#pindown)) |
@@ -536,11 +538,24 @@ If a fumble goes out of bounds, the team that last possessed the ball retains po
 
 ### Interceptions
 
-A kick pass or lateral intercepted by a defender results in an immediate change of possession. The intercepting player may return the ball. How far she gets depends on her speed and agility, the same way for an intercepted kick pass, an intercepted lateral, and a lateral intercepted after a kick pass catch. An interception returned for a touchdown scores 9 points.
+A kick pass or lateral intercepted by a defender results in an immediate change of possession. The rules committee set the outcomes in the **Discount and Interception Mark Rule** (December 2026). The intercepting player chooses at once, with no sideline conference, between playing on and marking the ball.
+
+| Outcome | Points | Next possession |
+|---|---|---|
+| Returned, short of goal | 0 | The intercepting team, at the end of the return |
+| Returned for a touchdown: a **discount** (DTD) | 6 | The other team, at its Delta spot |
+| Marked, free kick made | 5 | The intercepting team, at its Delta spot after the kick's points |
+| Marked, free kick missed | 0 | The intercepting team, at its Delta spot |
+
+**Playing on.** How far she gets depends on her speed and agility, the same way for an intercepted kick pass, an intercepted lateral, and a lateral intercepted after a kick pass catch. Players are not fast enough to outrun a covered field for long: the other team's fastest players chase her, and most open field runs are shut down, so discounts are rare (about one interception in 23).
+
+**The mark and the free kick.** In the spirit of the Australian rules mark, she may instead stop play and take a free kick from the spot: an unopposed snap kick worth 5 points, taken by the player who marked, with the normal snap kick distance, angle, skill and weather and no rush or block. There is no place kick option and no substitute kicker. Made or missed, her team keeps the ball at its Delta spot (its own 20, back a yard for each point it leads by and forward a yard for each point it trails by, counted after the kick). A missed free kick is a dead ball: no return, no pindown and no further turnover. This makes kicking a valuable skill for Keepers and other defenders.
+
+**The choice.** She weighs the points of marking (the chance her kick goes in times 5, plus the ball at the Delta spot) against playing on (what she sees of the return, plus the ball where it ends, or a discount if she sees a clear run to goal). Her kicking sets the make chance; her speed, the chasers around her and her awareness and her team's composure shape what she sees. The special teams coordinator sets how readily she marks at a given distance, the head coach's risk tolerance leans her toward playing on, more so late in a game the team trails by more than 5, and a team leading late banks the points more readily. An interception deep in the opponent's half can be worth more as an ordinary possession than a long free kick followed by a restart in her own half. A free kick is never taken from farther than 60 yards. In measured games about one interception in five is marked, and about one free kick in four goes in.
 
 #### Bonus Possession
 
-Bonus possessions are an optional rule, off by default. Each new college season or dynasty has a box for it on its start page. With the rule off, an interception is a normal change of possession.
+Bonus possessions are an optional rule, off by default. Each new college season or dynasty has a box for it on its start page. With the rule off, an interception is a normal change of possession. The bonus possession setting does not govern marks: marks are always available, and a marked interception never earns a bonus possession, with the rule on or off.
 
 With the rule on, an interception also earns the intercepting team a **bonus possession**, a borrowed idea from pesäpallo and the hockey power play. After the intercepting team finishes the drive that follows its interception, it gets the ball again for an extra drive starting from its own 20-yard line, before the opponent's next possession. Any fumble or interception while a bonus is pending cancels it, and an interception during a bonus drive does not earn another one. A pending bonus does not carry over past halftime or the end of the game.
 
@@ -931,6 +946,8 @@ Teams maintain a **36-player active game-day roster**. All active players are el
 
 **Bonus Possession** — An optional rule, off by default. When on, an extra drive, from the team's own 20-yard line, awarded to a team after it intercepts a kick pass or lateral. See [Interceptions](#interceptions).
 
+**Discount (DTD)** — An interception returned for a touchdown, worth 6 points. See [Interceptions](#interceptions).
+
 **Delta Yards** — The restart rule after a score: the receiving team starts at its own 20, minus its lead or plus its deficit in yards. Leading teams start deeper; trailing teams start closer.
 
 **Diving Wing** — A flanker specializing in kick-blocking. Times the kicker's release and dives at the ball.
@@ -954,6 +971,8 @@ Teams maintain a **36-player active game-day roster**. All active players are el
 **Lateral Spread** — An offensive scheme that stretches the defense horizontally using 2–4 lateral chains per play.
 
 **Pindown** — 1-point score awarded when a punt, missed snap kick, or missed field goal goes into the end zone and the receiving team does not return it out.
+
+**Interception mark** — An intercepting player stopping play to take a free kick, an unopposed 5 point snap kick; her team keeps the ball at its Delta spot either way. See [Interceptions](#interceptions).
 
 **PK** — Abbreviation for place kick. See Field Goal.
 
