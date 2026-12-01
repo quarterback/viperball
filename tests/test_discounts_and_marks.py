@@ -113,6 +113,49 @@ def test_mark_choice_limits(matchups, monkeypatch):
     assert detail["stc_lean"] == 0.0
 
 
+def test_mark_decision_weighs_the_situation(matchups, monkeypatch):
+    """The refined decision (December 2026): tackle risk, her kicking, the
+    score and the Delta restart, fatigue, the clock and the coaches."""
+    eng = _engine(matchups)
+    eng.state.possession = "away"
+    eng.state.quarter, eng.state.time_remaining = 1, 500
+    monkeypatch.setitem(V2_ENGINE_CONFIG, "interception_mark_read_noise", 0.0)
+    assert V2_ENGINE_CONFIG["interception_mark_stc_base"] < 3.0   # less flat lean than before
+    players = sorted(eng.away_team.players, key=lambda x: x.kicking)
+    weak, strong = players[0], players[-1]
+
+    def choose(p, ret=8, **state):
+        for k, v in state.items():
+            setattr(eng.state, k, v)
+        return eng._interception_mark_choice(p, 75, ret, "kick_pass")[1]
+
+    # Tackled at once: a return of a yard or two reads as contact now.
+    assert choose(strong, ret=1)["tackle_risk"] > choose(strong, ret=15)["tackle_risk"]
+    # Her own kicking.
+    assert choose(strong)["kick_lean"] > choose(weak)["kick_lean"]
+    # The score and the Delta restart: trailing leans to the mark, leading away.
+    trailing = choose(strong, home_score=14, away_score=0)
+    leading = choose(strong, home_score=0, away_score=14)
+    assert trailing["delta_lean"] > 0 > leading["delta_lean"]
+    assert trailing["score_diff"] == -14 and leading["score_diff"] == 14
+    eng.state.home_score = eng.state.away_score = 0
+    # Fatigue.
+    strong.game_energy = 50.0
+    tired = choose(strong)["fatigue_lean"]
+    strong.game_energy = 100.0
+    assert tired > choose(strong)["fatigue_lean"] == 0.0
+    # The clock: late in a half a possession is worth less.
+    assert choose(strong, quarter=2, time_remaining=30)["clock"] < 1.0
+    assert choose(strong, quarter=3, time_remaining=30)["clock"] == 1.0
+    eng.state.quarter, eng.state.time_remaining = 1, 500
+    # The special teams coordinator: careful banks points, aggressive runs.
+    base = choose(strong)["stc_lean"]
+    monkeypatch.setattr(eng, "_st_preferences", lambda team: {"field_position_bias": 0.5})
+    assert choose(strong)["stc_lean"] > base
+    monkeypatch.setattr(eng, "_st_preferences", lambda team: {"return_aggression": 0.5})
+    assert choose(strong)["stc_lean"] < base
+
+
 def test_free_kick_has_no_rush(matchups):
     eng = _engine(matchups)
     eng.state.possession = "away"
