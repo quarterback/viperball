@@ -5,6 +5,11 @@
 <style>
 .pl-crumb { font-size: 15px; color: var(--fg-dim); margin: 28px 0 0; }
 .pl-crumb a { color: var(--fg-dim); }
+.pl-bio { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 24px; margin: 4px 0 0; }
+.pl-bio div { min-width: 0; }
+.pl-bio dt { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-dim); }
+.pl-bio dd { margin: 2px 0 0; font-size: 17px; font-weight: 600; color: var(--fg-bright); overflow-wrap: anywhere; }
+.pl-bio .pl-sub { display: block; font-size: 13px; font-weight: 400; color: var(--fg-mid); }
 .pl-head { display: flex; flex-wrap: wrap; gap: 40px; align-items: flex-start; }
 .pl-id { display: flex; gap: 28px; align-items: center; flex: 999 1 600px; min-width: 0; }
 .pl-face { width: 160px; height: 160px; border-radius: 18px; background: var(--chip); image-rendering: pixelated; flex-shrink: 0; object-fit: contain; }
@@ -77,17 +82,19 @@
   <div class="pl-id">
     {% if face_src %}<img class="pl-face" src="{{ face_src }}" alt="Portrait of {{ player.name }}" width="160" height="160">{% endif %}
     <div class="vb-stack" style="gap:10px;min-width:0">
-      <p class="pl-kicker">{{ player.position_full }} · No. {{ player.number }} · {% if player.redshirt %}Redshirt {{ player.year|lower }}{% else %}{{ player.year }}{% endif %}{% if record %} · <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a>, {{ record.wins }} and {{ record.losses }}{% endif %}</p>
+      <p class="pl-kicker">No. {{ player.number }}{% if record %} · <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team_name }}</a>, {{ record.wins }} and {{ record.losses }}{% endif %}</p>
       <h1>{{ player.name }}{% set _flag = player.hometown_country|flag %}{% if not _flag %}{% set _flag = player.hometown_state|flag %}{% endif %}{% if _flag %} {{ _flag }}{% endif %}</h1>
-      <p class="vb-standfirst">{{ role }}{% if home %} from {{ home }}{% endif %}.{% if player.height %} {{ player.height|replace('-', ' foot ') }}{% if player.weight %}, {{ player.weight }} pounds{% endif %}.{% endif %}{% if player.high_school %} Went to {{ player.high_school }}.{% endif %}</p>
-      {% if cares %}
-      <p class="vb-body" style="margin:0">{{ cares.text }}{% if cares.miles %} She plays about {{ '{:,}'.format(cares.miles) }} miles from home.{% elif cares.miles == 0 %} She plays in her home state.{% endif %}{% if cares.franchise %} <span class="vb-chip">Franchise player, paid by a booster</span>{% endif %}</p>
-      {% endif %}
-      {% if moves %}
-      <ul class="vb-body" style="margin:0;padding-left:20px" aria-label="Schools she has moved between">
-        {% for m in moves %}<li>{{ m.year }}: moved from {{ m.from }} to {{ m.to }}{% if m.how == 'draft' %}, taken with pick {{ m.pick }} of the portal draft{% elif m.how == 'franchise' %}, as a franchise player{% endif %}{% if m.pay %}, for {{ m.pay|bucks }} a season{% endif %}.{% if m.why %} {{ m.why }}.{% endif %}</li>{% endfor %}
-      </ul>
-      {% endif %}
+      <dl class="pl-bio">
+        <div><dt>Position</dt><dd>{{ player.position_full }}{% if arch %} <span class="pl-sub">{{ role }}</span>{% endif %}</dd></div>
+        <div><dt>Class</dt><dd>{% if player.redshirt %}RS {{ player.year }}{% else %}{{ player.year }}{% endif %}</dd></div>
+        {% if player.height %}<div><dt>Height</dt><dd>{{ player.height|replace('-', "'") }}{{ '"' }}</dd></div>{% endif %}
+        {% if player.weight %}<div><dt>Weight</dt><dd>{{ player.weight }} lbs</dd></div>{% endif %}
+        {% if home %}<div><dt>Hometown</dt><dd>{{ home }}{% if cares and cares.miles %} <span class="pl-sub">{{ '{:,}'.format(cares.miles) }} mi</span>{% endif %}</dd></div>{% endif %}
+        {% if player.high_school %}<div><dt>High school</dt><dd>{{ player.high_school }}</dd></div>{% endif %}
+        {% if moves %}<div><dt>Previous school</dt><dd>{{ moves[-1].from }} <span class="pl-sub">{{ moves[-1].year }}{% if moves[-1].how == 'draft' %}, draft pick {{ moves[-1].pick }}{% endif %}</span></dd></div>{% endif %}
+        {% if nil %}<div><dt>NIL {{ nil.year }}</dt><dd>{{ nil.amount|bucks }}{% if nil.booster %} <span class="pl-sub">+ {{ nil.booster|bucks }} booster</span>{% endif %}{% if nil.kind %} <span class="pl-sub">{{ nil.kind }}</span>{% endif %}</dd></div>{% endif %}
+        {% if cares and cares.franchise %}<div><dt>Status</dt><dd>Franchise player</dd></div>{% endif %}
+      </dl>
     </div>
   </div>
   <div class="pl-card vb-card vb-card-tight">
@@ -136,7 +143,7 @@
     {% if player.punt_style %}<p class="vb-meta">Punting style: {{ {'aussie': 'Aussie, the drop punt and the rugby roll out', 'continental': 'continental, the spiral', 'both': 'both the Aussie drop punt and the spiral'}[player.punt_style] }}.</p>{% endif %}</div>
   {% if player.position_full in ('Defensive Line', 'Keeper', 'Seagull') %}
   <div class="pl-group"><h3>Line play</h3>{{ rate('Pass rush technique', player.pass_rush_technique) }}{{ rate('Pass rush strength', player.pass_rush_strength) }}{{ rate('Run stop', player.run_stop) }}
-    {% if player.rush_style %}<p class="vb-meta">A {{ 'technique' if player.rush_style == 'technique' else 'power' }} rusher: she wins {{ 'with hands, moves and bend' if player.rush_style == 'technique' else 'by driving the blocker back' }}.</p>{% endif %}</div>
+    {% if player.rush_style %}<p class="vb-meta">Rush style: {{ 'Technique' if player.rush_style == 'technique' else 'Power' }}</p>{% endif %}</div>
   {% endif %}
   {% if player.position_full not in ('Defensive Line', 'Keeper', 'Zeroback') %}
   <div class="pl-group"><h3>Blocking</h3>{{ rate('Pass block', player.pass_block) }}{{ rate('Run block', player.run_block) }}</div>

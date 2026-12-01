@@ -4349,6 +4349,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
         player=player_data, card=card, team_name=team_name, scout=scout, scout_on=_scout_on(request),
         cares=_cares_ctx(player, team_name, dynasty, season),
         moves=list(getattr(player, "moves", None) or []),
+        nil=_player_nil(player, team_name, dynasty),
         team=team, game_log=game_log, season_totals=season_totals,
         record=team_record, prestige=prestige, cross_links=cross_links,
         player_awards=player_awards, face_src=_face_src,
@@ -9269,13 +9270,32 @@ def _bucks(amount, short=False):
 templates.env.filters["bucks"] = _bucks
 
 
+def _player_nil(obj, team, dyn):
+    """Her NIL deal on the newest pay sheet: amount, booster top up, kind."""
+    try:
+        from engine import nil_economy as ne
+        if dyn is None:
+            return None
+        y = ne.latest_year(dyn)
+        row = ((ne.book(dyn, y).get(team) or {}).get("pay") or {}).get(ne.pkey(obj)) if y else None
+        if not row:
+            return None
+        kind = {"base": "Set by the GM", "kept": "Raise to stay", "transfer": "Transfer deal",
+                "draft": "Portal draft slot", "recruit": "Recruit deal"}.get(row.get("kind"), "")
+        return {"amount": int(row.get("amount", 0)), "booster": int(row.get("booster", 0) or 0),
+                "kind": kind, "year": y}
+    except Exception:
+        return None
+
+
 def _cares_ctx(obj, team=None, dyn=None, season=None):
     """What a player cares about, in plain words (engine/motivation.py)."""
     try:
         from engine import motivation as mo, nil_economy as ne
         from engine.home_miles import miles
         prof = mo.profile_of(obj)
-        out = {"text": mo.describe(prof), "bars": mo.bars(prof), "miles": None, "franchise": False}
+        out = {"text": mo.describe(prof), "bars": mo.bars(prof), "miles": None, "franchise": False,
+               "wants": ", ".join(mo.SHORT.get(k, k) for k in mo.top_drivers(prof))}
         if team and dyn is not None:
             d = miles(mo.home_state_of(obj), ne.home_state(team, dyn, season))
             out["miles"] = int(round(d, -1)) if d is not None and d > 60 else (0 if d is not None else None)
