@@ -1,7 +1,7 @@
 [project]
 name = "repl-nix-workspace"
 version = "0.1.0"
-description = "Add your description here"
+description = "A computer gridiron college football sim that imagines football without the forward pass."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.129.0",

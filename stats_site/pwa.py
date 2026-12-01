@@ -18,7 +18,7 @@ def manifest():
         "id": "/stats/",
         "name": "Viperball",
         "short_name": "Viperball",
-        "description": "Simulate games, manage dynasties and explore Viperball statistics.",
+        "description": "A computer gridiron college football sim that imagines football without the forward pass.",
         "lang": "en-US",
         "start_url": "/stats/",
         "scope": "/stats/",
