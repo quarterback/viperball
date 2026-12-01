@@ -355,6 +355,19 @@ async def _start_session_cleanup():
     asyncio.create_task(_session_cleanup_loop())
 
 
+@app.on_event("startup")
+async def _clear_heavy_history():
+    """Old dynasty saves were copied into history on every write and filled
+    the disk. Clear them in the background at start."""
+    def _run():
+        try:
+            from engine.db import clear_heavy_history
+            clear_heavy_history()
+        except Exception:
+            logging.getLogger("viperball").warning("Clearing save history failed", exc_info=True)
+    asyncio.get_event_loop().run_in_executor(None, _run)
+
+
 class SimulateRequest(BaseModel):
     home: str
     away: str

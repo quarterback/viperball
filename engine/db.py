@@ -114,8 +114,34 @@ def init_db():
 # Live saves are rewritten after every sim and are several MB each, so a
 # history copy per write would fill the volume. The season autosave archive
 # ("college_<session>") is rewritten just as often and gets the same treatment.
+# A dynasty save is about 30 MB, and the live save already holds the whole
+# session, so copying every dynasty save into history filled the server's
+# disk within a few seasons. Dynasty saves keep no history.
 _NO_HISTORY_TYPES = frozenset({"box_score", "season_archive_meta",
-                               "college_live", "college_live_meta"})
+                               "college_live", "college_live_meta", "dynasty"})
+
+
+def clear_heavy_history() -> int:
+    """Delete history kept for save types that no longer keep any (old
+    dynasty copies), and give the space back. Returns rows deleted. Safe to
+    run at every start; it does nothing once the table is clean."""
+    conn = _connect()
+    try:
+        marks = ",".join("?" * len(_NO_HISTORY_TYPES))
+        n = conn.execute(f"DELETE FROM save_history WHERE save_type IN ({marks})",
+                         tuple(_NO_HISTORY_TYPES)).rowcount
+        conn.commit()
+    finally:
+        conn.close()
+    if n:
+        _log.info(f"Cleared {n} heavy history rows")
+        try:
+            conn = _connect()
+            conn.execute("VACUUM")
+            conn.close()
+        except Exception:
+            _log.warning("VACUUM after clearing history failed", exc_info=True)
+    return n
 
 
 def save_blob(
@@ -1538,11 +1564,17 @@ def deserialize_dynasty(data: dict):
 # ═══════════════════════════════════════════════════════════════
 
 def save_dynasty(dynasty, save_key: str = "current", user_id: str = "default"):
-    """Save a dynasty to the database."""
-    data = serialize_dynasty(dynasty)
-    save_blob("dynasty", save_key, data,
-              label=dynasty.dynasty_name, user_id=user_id)
-    _log.info(f"Saved dynasty '{dynasty.dynasty_name}' (key={save_key}) for user={user_id}")
+    """Save a dynasty to the database. A failure is logged, never raised:
+    the live save (engine/live_saves.py) holds the whole session, and a
+    failed copy here must not stop the game."""
+    try:
+        data = serialize_dynasty(dynasty)
+        save_blob("dynasty", save_key, data,
+                  label=dynasty.dynasty_name, user_id=user_id)
+        _log.info(f"Saved dynasty '{dynasty.dynasty_name}' (key={save_key}) for user={user_id}")
+    except Exception:
+        _log.warning(f"Saving dynasty '{getattr(dynasty, 'dynasty_name', '')}' (key={save_key}) failed",
+                     exc_info=True)
 
 
 def load_dynasty(save_key: str = "current", user_id: str = "default"):

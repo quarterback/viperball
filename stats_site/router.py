@@ -955,7 +955,9 @@ def _form_to_body(form):
 async def _api_call(method, path, body=None):
     import httpx
     from api.main import app as api_app
-    transport = httpx.ASGITransport(app=api_app)
+    # An error inside the API comes back as a 500 response the page can
+    # report, not an exception that breaks the page.
+    transport = httpx.ASGITransport(app=api_app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://internal", timeout=None) as c:
         kw = {"json": body} if (body is not None and method != "GET") else {}
         r = await c.request(method, path, **kw)
@@ -1469,7 +1471,8 @@ async def dynasty_new_submit(request: Request):
     sid = create_session()["session_id"]
     code, data = await _api_call("POST", f"/sessions/{sid}/dynasty", body)
     if code >= 400:
-        return RedirectResponse(f"/stats/dynasty/new?err={quote(str(data.get('detail', code)))}", status_code=303)
+        msg = data.get("detail", code) if isinstance(data, dict) else code
+        return RedirectResponse(f"/stats/dynasty/new?err={quote(str(msg))}", status_code=303)
     # The dynasty exists once the API call returns. Writing the save can be
     # slow or fail on a small server; never let it stop the player from
     # reaching the next step.
