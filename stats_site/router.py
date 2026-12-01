@@ -9743,9 +9743,21 @@ def _portal_stars(rows):
         rows[i]["stars"] = 5 if share < 0.02 else 4 if share < 0.12 else 3 if share < 0.52 else 2
 
 
+PORTAL_PAGE = 50
+
+
+def _group_sizes(flat):
+    out = []
+    for label, r in flat:
+        if not out or out[-1][0] != label:
+            out.append((label, []))
+        out[-1][1].append(r)
+    return out
+
+
 @router.get("/nil/{session_id}/portal", response_class=HTMLResponse)
 def nil_portal(request: Request, session_id: str, year: str = "", view: str = "latest",
-               school: str = "", status: str = "", position: str = ""):
+               school: str = "", status: str = "", position: str = "", page: int = 1):
     """The transfer portal tracker: every player who entered, where from and
     where to, with filters and Latest, Top and Position views."""
     from engine import nil_economy as ne
@@ -9813,12 +9825,25 @@ def nil_portal(request: Request, session_id: str, year: str = "", view: str = "l
                 else:
                     g.sort(key=lambda r: -r["ovr"])
                 groups.append({"label": label, "rows": g})
+    # Pages of PORTAL_PAGE players, cut across the groups in order.
+    flat = [(g["label"], r) for g in groups for r in g["rows"]]
+    pages = max(1, -(-len(flat) // PORTAL_PAGE))
+    page = max(1, min(pages, int(page or 1)))
+    chunk = flat[(page - 1) * PORTAL_PAGE: page * PORTAL_PAGE]
+    groups = []
+    for label, r in chunk:
+        if not groups or groups[-1]["label"] != label:
+            full = next((len(rs) for lb, rs in _group_sizes(flat) if lb == label), 0)
+            groups.append({"label": label, "rows": [], "full": full})
+        groups[-1]["rows"].append(r)
     counts = {k: 0 for k in ("In portal", "Committed", "Drafted", "Returned")}
     for r in rows:
         counts[r["status"]] += 1
     return templates.TemplateResponse("nil/portal.html", _ctx(
         request, section="nil", session_id=session_id, dynasty_name=dyn.dynasty_name,
         year=y, years=years, view=view, groups=groups, total=len(rows), counts=counts,
+        page=page, pages=pages, first=(page - 1) * PORTAL_PAGE + 1 if chunk else 0,
+        last=(page - 1) * PORTAL_PAGE + len(chunk),
         schools=schools, positions=positions, school=school, status=status, position=position))
 
 

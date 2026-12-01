@@ -9,6 +9,7 @@
 .tp-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .tp-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--fg-dim); text-transform: uppercase; letter-spacing: .04em; }
 .tp-filters select { min-height: 44px; padding: 0 36px 0 16px; border-radius: 999px; border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 600 15px var(--font-ui); }
+.tp-pager { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
 .tp-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .tp-group h2 { font-size: 22px; padding-bottom: 10px; border-bottom: 1px solid var(--line); margin: 0 0 4px; }
 .tp-list { list-style: none; margin: 0; padding: 0; }
@@ -60,7 +61,7 @@
   {% if not groups %}<p class="vb-body">No portal players match.</p>{% endif %}
   {% for g in groups %}
   <section class="tp-group" aria-label="{{ g.label }}">
-    <h2>{{ g.label }} <span class="vb-meta" style="display:inline;font-size:16px">{{ g.rows|length }}</span></h2>
+    <h2>{{ g.label }} <span class="vb-meta" style="display:inline;font-size:16px">{{ g.full }}</span></h2>
     <ul class="tp-list">
     {% for r in g.rows %}
       <li class="tp-row">
@@ -81,5 +82,13 @@
     </ul>
   </section>
   {% endfor %}
+
+  {% if pages > 1 %}
+  <nav class="tp-pager" aria-label="Pages">
+    {% if page > 1 %}<a class="vb-btn vb-btn-sm" href="?view={{ view }}{{ q }}&page={{ page - 1 }}">Previous</a>{% endif %}
+    <span class="vb-meta">Players {{ first }} to {{ last }} of {{ total if view != 'top' else [total, 100]|min }}, page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="vb-btn vb-btn-sm" href="?view={{ view }}{{ q }}&page={{ page + 1 }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
 </div>
 {% endblock %}
