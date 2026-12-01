@@ -750,7 +750,7 @@ def coach_row(card, year: int) -> dict:
             "appeal": round(appeal(card), 1)}
 
 
-LOG_KINDS = ("poached", "coord_hired", "lateral", "stayed", "extension", "booster", "promotion",
+LOG_KINDS = ("poached", "coord_hired", "lateral", "upgrade", "stayed", "extension", "booster", "promotion",
              "kept", "priced_out")
 
 

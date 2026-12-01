@@ -3323,7 +3323,8 @@ _MONEY_KIND = {"extension": "Extension", "promotion": "Promoted from the staff",
                "seeking_hc": "Hired away", "seeking_coordinator": "Hired away", "pursued": "Hired away",
                "generated_fill": "Hired", "alumni_entry": "Hired", "sc_move": "Hired from S&C",
                "renewed": "New contract", "kept": "Kept against a bigger offer",
-               "priced_out": "Priced out"}
+               "priced_out": "Priced out", "poached": "Hired away", "coord_hired": "Hired as head coach",
+               "lateral": "Stepped down to coordinator"}
 
 
 def _coach_money_moves(card):

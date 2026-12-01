@@ -51,5 +51,16 @@ def test_coach_page_shows_the_career_profile(tmp_path, monkeypatch):
     oc.career_development.pop("seasons", None)
     oc.career_development.pop("moves", None)
     assert client.get(f"/stats/college/{sid}/coach/{quote('Gonzaga')}/oc").status_code == 200
+    # The NIL page lists the poach with its track.
+    from engine import coach_money as cm
+    dyn = api.sessions[sid]["dynasty"]
+    cm._log(dyn, 2027, kind="poached", team="Gonzaga", from_team="Little State", coach=hc.full_name,
+            coach_id=hc.coach_id, role="head_coach", from_role="head_coach", salary=8000000,
+            booster=1000000, years=5, track="stair_step", from_tier=1, to_tier=3)
+    nil = client.get(f"/stats/nil/{sid}/")
+    assert nil.status_code == 200
+    import html
+    assert (f"{html.escape(hc.full_name)} left Little State for Gonzaga as head coach, \u20b39,000,000 a year "
+            "(stair step climb, proving ground to destination)") in nil.text
     if os.environ.get("VB_DUMP_COACH_PAGE"):
         open(os.environ["VB_DUMP_COACH_PAGE"], "w").write(t)
