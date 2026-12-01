@@ -771,3 +771,178 @@ def run_step_downs(portal, coaching_staffs, team_prestige, year, money, human_te
                          "lateral", "lateral", places, years, min(cap, want), year, taken, moved)
             made.append(hire)
     return made
+
+
+# --- the coach page's career profile ---------------------------------------------
+
+def _ordinal(n: int) -> str:
+    n = int(n)
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def _bucks(v) -> str:
+    return f"₳{int(v or 0):,}"
+
+
+def _move_note(m: dict) -> str:
+    kind = m.get("kind")
+    to, role = m.get("to_team", ""), m.get("to_role", "")
+    pay = f" for {_bucks(m['salary'])} a year" if m.get("salary") else ""
+    if kind == "poached":
+        return f"Hired away by {to} as head coach{pay}"
+    if kind == "coord_hired":
+        return f"Hired by {to} as head coach{pay}"
+    if kind == "lateral":
+        return f"Left to be {role_word(role)} at {to}{pay}"
+    if kind == "promotion":
+        return f"Promoted inside to {role_word(role)}"
+    if kind == "hired":
+        return f"Left for {to} as {role_word(role)}"
+    if kind == "fired":
+        return "Let go for a bigger hire" if m.get("why") == "replaced" else "Fired"
+    if kind == "retired":
+        return "Retired"
+    if kind == "kept":
+        return f"Turned down {m.get('pursuer')} after a raise to {_bucks(m.get('salary'))}"
+    if kind == "stayed":
+        return f"Turned down {m.get('pursuer')}"
+    return kind or ""
+
+
+_ARRIVE = ("hired", "poached", "coord_hired", "lateral", "promotion")
+_LEAVE = ("poached", "coord_hired", "lateral", "fired", "retired")
+
+
+def career_profile(card, live: Optional[dict] = None, coy_teams: Optional[Dict[int, str]] = None) -> dict:
+    """Everything the coach page's career profile shows, from her season
+    rows, her moves, her contract log and her older career stops.
+
+    live: the season in progress, if any ({year, team, role, wins, losses,
+    conf_wins, conf_losses, rank}). coy_teams: season to the team of that
+    season's coach of the year."""
+    coy_teams = coy_teams or {}
+    rows = [dict(r) for r in seasons_of(card)]
+    seen = {r["year"] for r in rows}
+    if live and live.get("year") not in seen:
+        rows.append(dict(live, live=True, flags=[], postseason="", expected_wins=None))
+    rows.sort(key=lambda r: r["year"])
+    moves = moves_of(card)
+    money_log = ((getattr(card, "career_development", None) or {}).get("money") or {}).get("log") or []
+    for r in rows:
+        notes = []
+        for m in moves:
+            if (m.get("year") == r["year"] and m.get("to_team") == r["team"]
+                    and m.get("kind") in _ARRIVE and m.get("to_role") == r.get("role")):
+                if m.get("kind") == "promotion":
+                    notes.append(f"Promoted inside to {role_word(r['role'])}")
+                else:
+                    pay = f" for {_bucks(m['salary'])} a year" if m.get("salary") else ""
+                    notes.append(f"Hired as {role_word(r['role'])}{pay}")
+        flags = r.get("flags") or []
+        if "champion" in flags:
+            notes.append("National champion")
+        if "conference_champion" in flags:
+            notes.append("Conference champion")
+        if r.get("role") == "head_coach" and coy_teams.get(r["year"]) == r["team"]:
+            notes.append("Coach of the year")
+        for e in money_log:
+            if (e.get("kind") == "extension" and e.get("season") == r["year"]
+                    and e.get("team") == r["team"] and e.get("years")):
+                notes.append(f"Extended {e['years']} {'year' if e['years'] == 1 else 'years'}")
+        for m in moves:
+            if (m.get("year") == r["year"] + 1 and m.get("team") == r["team"]
+                    and m.get("kind") in _LEAVE + ("kept", "stayed", "hired")
+                    and not (m.get("kind") == "hired" and m.get("to_team") == r["team"])):
+                notes.append(_move_note(m))
+        if r.get("live"):
+            notes.append("Season in progress")
+        r["notes"] = notes
+        r["role_short"] = role_short(r.get("role", ""))
+        r["hc"] = r.get("role") == "head_coach"
+        if not r["hc"] and r.get("unit_rank"):
+            r["unit_words"] = f"{_ordinal(r['unit_rank'])} in {r.get('unit')}"
+    # Stints: unbroken runs at one school.
+    stints = []
+    for r in rows:
+        if stints and stints[-1]["team"] == r["team"] and stints[-1]["rows"][-1]["year"] == r["year"] - 1:
+            stints[-1]["rows"].append(r)
+        else:
+            stints.append({"team": r["team"], "rows": [r]})
+    for i, s in enumerate(stints):
+        hc = [r for r in s["rows"] if r["hc"]]
+        s["first"], s["last"] = s["rows"][0]["year"], s["rows"][-1]["year"]
+        s["years"] = len(s["rows"])
+        s["wins"], s["losses"] = sum(r["wins"] for r in hc), sum(r["losses"] for r in hc)
+        s["hc_seasons"] = len(hc)
+        s["pct"] = s["wins"] / (s["wins"] + s["losses"]) if (s["wins"] + s["losses"]) else None
+        roles = []
+        for r in s["rows"]:
+            if role_word(r["role"]) not in roles:
+                roles.append(role_word(r["role"]))
+        s["roles"] = roles
+        end = next((m for m in moves if m.get("team") == s["team"] and m.get("year") == s["last"] + 1
+                    and m.get("kind") in _LEAVE), None)
+        if end is None:
+            end = next((m for m in moves if m.get("team") == s["team"] and m.get("year") == s["last"] + 1
+                        and m.get("kind") == "hired" and m.get("to_team") != s["team"]), None)
+        if end is not None:
+            s["ended"] = _move_note(end)
+        elif i == len(stints) - 1:
+            s["ended"] = ""
+        else:
+            s["ended"] = f"Left for {stints[i + 1]['team']}"
+    # Older stints, from before her card kept season rows.
+    covered = {r["year"] for r in rows}
+    earlier = []
+    for stop in getattr(card, "career_history", None) or []:
+        st = stop if isinstance(stop, dict) else stop.to_dict()
+        ys = st.get("year_start")
+        ye = st.get("year_end") or ys
+        if ys is None or any(y in covered for y in range(int(ys), int(ye) + 1)):
+            continue
+        earlier.append({"team": st.get("team_name"), "first": ys, "last": ye, "role": st.get("role"),
+                        "role_short": role_short(st.get("role", "")),
+                        "roles": [role_word(st.get("role", ""))], "wins": st.get("wins", 0),
+                        "losses": st.get("losses", 0), "years": int(ye) - int(ys) + 1})
+    split: Dict[str, List[int]] = {}
+    for s in earlier:
+        if s["role"] == "head_coach":
+            split.setdefault(s["team"], [0, 0])
+            split[s["team"]][0] += s["wins"]
+            split[s["team"]][1] += s["losses"]
+    for r in rows:
+        if r["hc"]:
+            split.setdefault(r["team"], [0, 0])
+            split[r["team"]][0] += r["wins"]
+            split[r["team"]][1] += r["losses"]
+    titles = sorted({r["year"] for r in rows if "champion" in (r.get("flags") or [])}
+                    | {a.get("year") for a in (getattr(card, "career_awards", None) or [])
+                       if a.get("award") == "National Championship" and a.get("year")})
+    hc_rows_all = [r for r in rows if r["hc"]]
+    return {
+        "rows": rows, "stints": stints, "earlier": earlier,
+        "split": [{"team": t, "wins": w, "losses": l} for t, (w, l) in split.items()],
+        "titles": titles,
+        "conf_titles": sum("conference_champion" in (r.get("flags") or []) for r in hc_rows_all),
+        "playoffs": sum("playoff" in (r.get("flags") or []) for r in hc_rows_all),
+        "bowls": sum(bool(r.get("postseason")) and "playoff" not in (r.get("flags") or [])
+                     for r in hc_rows_all),
+        "coy": sorted(r["year"] for r in hc_rows_all if coy_teams.get(r["year"]) == r["team"]),
+        "has_rows": bool(seasons_of(card)),
+    }
+
+
+def tenure_words(card, team: str, role: str, live_year: Optional[int] = None) -> str:
+    """'3rd season' in her role at her school."""
+    n = 0
+    for r in reversed(seasons_of(card)):
+        if r.get("team") != team or r.get("role") != role:
+            break
+        n += 1
+    if live_year is not None and not any(r.get("year") == live_year for r in seasons_of(card)):
+        n += 1
+    if n <= 1 and role == "head_coach":
+        from .lifer import tenure
+        n = max(n, tenure(card, team, live_year))
+    return f"{_ordinal(max(1, n))} season"

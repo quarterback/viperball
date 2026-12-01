@@ -3268,7 +3268,54 @@ def college_coach(request: Request, session_id: str, team_name: str, coach_role:
         face_src=_coach_face_url_for(card.coach_id, card.gender, team_name, card.age),
         money_moves=_coach_money_moves(card),
         money_now=_coach_money_now(card, sess),
+        profile=_coach_profile(card, sess, season, team_name, coach_role),
     ))
+
+
+def _coach_profile(card, sess, season, team_name, coach_role):
+    """The career profile: the bio strip's facts, one row per season
+    grouped by school, expected against actual wins, and the moves."""
+    from engine import coach_ladder as cl
+    from engine import coach_money as cmy
+    dyn = sess.get("dynasty")
+    year = getattr(dyn, "current_year", None) if dyn is not None else None
+    rec = (getattr(season, "standings", {}) or {}).get(team_name)
+    live = None
+    done = any(r.get("year") == (year or 0) - 1 and r.get("team") == team_name
+               and r.get("wins") == getattr(rec, "wins", None) and r.get("losses") == getattr(rec, "losses", None)
+               for r in cl.seasons_of(card))   # the offseason: that season is already on her card
+    if year is not None and rec is not None and not done:
+        poll = season.get_latest_poll() if hasattr(season, "get_latest_poll") else None
+        rank = next((r.rank for r in (poll.rankings if poll else []) if r.team_name == team_name), None)
+        live = {"year": year, "team": team_name, "role": coach_role, "wins": rec.wins,
+                "losses": rec.losses, "conf_wins": getattr(rec, "conf_wins", None),
+                "conf_losses": getattr(rec, "conf_losses", None), "rank": rank,
+                "conference": getattr(rec, "conference", "")}
+    coy = {}
+    for y, aw in (getattr(dyn, "awards_history", {}) or {}).items() if dyn is not None else []:
+        team = (getattr(aw, "honors", None) or {}).get("coach_of_year_team")
+        if team:
+            coy[int(y)] = team
+    prof = cl.career_profile(card, live=live, coy_teams=coy)
+    prof["tenure"] = cl.tenure_words(card, team_name, coach_role, year)
+    # Head coaching record only. The card's career totals count every
+    # season on a staff; they stand for a head coach who never coached
+    # under anyone in the seasons recorded here.
+    hw, hl = sum(s["wins"] for s in prof["split"]), sum(s["losses"] for s in prof["split"])
+    if coach_role == "head_coach" and all(r["hc"] for r in prof["rows"]) and not any(
+            e["role"] != "head_coach" for e in prof["earlier"]):
+        tot = _live_career(card, sess, team_name)
+        hw, hl = max(hw, tot["wins"]), max(hl, tot["losses"])
+    prof["hc_wins"], prof["hc_losses"] = hw, hl
+    prof["hc_pct"] = hw / (hw + hl) if hw + hl else None
+    prof["salary"] = int(getattr(card, "contract_salary", 0) or 0)
+    prof["booster"] = cmy.booster_of(card)
+    prof["years_left"] = int(getattr(card, "contract_years_remaining", 0) or 0)
+    prof["buyout"] = int(getattr(card, "contract_buyout", 0) or 0)
+    tree = [t for t in (getattr(card, "coaching_tree", None) or []) if t.get("coach_id") != card.coach_id]
+    prof["mentor"] = tree[-1] if tree else None
+    prof["tree_size"] = len(tree)
+    return prof
 
 
 _MONEY_KIND = {"extension": "Extension", "promotion": "Promoted from the staff", "hired": "Hired",
