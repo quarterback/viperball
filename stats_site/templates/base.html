@@ -1573,10 +1573,24 @@ main:focus { outline: none; }
 .table-scroll, table { position: relative; }
 /* Dark and other themes: links take the theme's brightest text, as the default theme's links do. */
 [data-theme]:not([data-theme="viperball"]) { --link: var(--fg-bright); }
-/* Text on the accent color: dark ink where white falls under 4.5 to 1. */
-[data-theme="bloomberg"], [data-theme="ocean"], [data-theme="ocean-light"], [data-theme="amber"],
-[data-theme="jmbi"], [data-theme="navy-ivory"] { --on-accent: #16181d; }
-[data-theme="arizona"] { --on-accent: #000; }
+/* Contrast floor for every theme: each text color reads at 4.5 to 1 or more
+   on the theme's page, panel and hover colors, keeping its hue. --on-accent
+   is the text color for buttons filled with the accent color. */
+[data-theme="bloomberg"] { --red: #d75e5e; --on-accent: #16181d; }
+[data-theme="light"] { --fg-dim: #676767; --accent: #a54c08; --green: #107636; --red: #c82020; --yellow: #925906; --blue: #1759ea; --cyan: #066f89; --on-accent: #ffffff; }
+[data-theme="ocean"] { --fg-dim: #54a7c0; --accent: #db875f; --green: #2cb090; --red: #e4817a; --blue: #32a8cc; --cyan: #4aa8c4; --on-accent: #16181d; }
+[data-theme="ocean-light"] { --accent: #8f4420; --green: #196552; --red: #a92b22; --yellow: #814f06; --cyan: #256174; --on-accent: #ffffff; }
+[data-theme="amber"] { --fg-dim: #9e7c00; --on-accent: #16181d; }
+[data-theme="solarized"] { --fg: #8e9e9f; --fg-dim: #889fa6; --accent: #ec7b4c; --green: #90a600; --red: #e87977; --yellow: #c29300; --blue: #4aa1de; --cyan: #2daba2; --on-accent: #16181d; }
+[data-theme="solarized-light"] { --fg: #576970; --fg-dim: #5b6969; --accent: #b24213; --green: #5f6e00; --red: #c62421; --yellow: #826200; --blue: #1d6ca2; --cyan: #1e726c; --on-accent: #ffffff; }
+[data-theme="jmbi"] { --fg-dim: #7e9d95; --red: #d87f63; --blue: #839d8a; --cyan: #7e9d95; --on-accent: #16181d; }
+[data-theme="navy-ivory"] { --fg-dim: #7e92a6; --red: #d2757c; --blue: #7e92a6; --on-accent: #16181d; }
+[data-theme="arizona"] { --fg-dim: #a0876f; --accent: #cd7359; --green: #75945d; --red: #cc7365; --blue: #6f90a1; --on-accent: #16181d; }
+[data-theme="latte"] { --fg-dim: #5e6173; --accent: #7e28ee; --green: #2d701e; --red: #c10e34; --yellow: #875612; --blue: #0a54e5; --cyan: #116c71; --on-accent: #ffffff; }
+[data-theme="paper"] { --fg-dim: #6c6c6c; --yellow: #926200; --on-accent: #ffffff; }
+[data-theme="sakura"] { --fg-dim: #766060; --accent: #b3395b; --green: #30734c; --yellow: #855d21; --blue: #4365a8; --cyan: #257070; --on-accent: #ffffff; }
+[data-theme="mint"] { --fg-dim: #5a6a63; --accent: #0c7458; --green: #167437; --red: #be2e2e; --yellow: #7c6217; --blue: #2967a8; --cyan: #0b6f89; --on-accent: #ffffff; }
+[data-theme="sand"] { --fg-dim: #6a6056; --accent: #94511b; --green: #426c33; --red: #b03928; --yellow: #775f16; --blue: #386492; --cyan: #256d6d; --on-accent: #ffffff; }
 .vb-btn-primary, .vb-btn-primary:hover { color: var(--on-accent, #fff); }
 /* Links inside running text are underlined so they do not rely on color. */
 .vb-body a:not(.vb-btn), .vb-meta a, .vb-call a, .vb-standfirst a, .subtitle a, .empty a, .notice a,
