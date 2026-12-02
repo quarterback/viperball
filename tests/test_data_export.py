@@ -24,6 +24,11 @@ def test_data_tables(tmp_path, monkeypatch):
         js = client.get(f"{base}/{name}.json")
         assert js.status_code == 200, name
         rows = js.json()
+        # Expected points, decision value and Delta need a fitted model,
+        # which one week of games cannot give; they may be empty this early.
+        if name in ("analytics_expected", "analytics_decisions", "analytics_delta"):
+            if not rows:
+                continue
         assert rows, name
         assert all(not isinstance(v, (dict, list)) for v in rows[0].values()), name
         cs = client.get(f"{base}/{name}.csv")

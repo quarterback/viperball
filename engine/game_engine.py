@@ -21059,6 +21059,7 @@ class ViperballEngine:
             "timeout_log": list(self.timeout_log),
             # ── Game management: internal diagnostics for debugging only ──
             "game_management": self._gm.diagnostics() if getattr(self, "_gm", None) else {},
+            "bad_snaps": dict(getattr(self, "_bad_snaps", None) or {"home": 0, "away": 0}),
             # ── Referee crew: name + challenge stats visible ──
             "referee": {
                 "name": self.referee_crew.name,

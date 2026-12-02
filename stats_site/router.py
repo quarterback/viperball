@@ -868,6 +868,50 @@ def _standings_export_rows(api, season):
 _DATA_HEADERS = {"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"}
 
 
+def _analytics_training(season, games):
+    """The analytics portal's state value model for this season, cached."""
+    from stats_site.analytics_portal import fit_session_model
+    training = _cache_get(season, "analytics_portal_training")
+    if training is None:
+        training = fit_session_model(games)
+        # Only retain the latest model for this season, not each weekly snapshot.
+        for cache_key in list(_season_cache):
+            if cache_key[0] == id(season) and cache_key[-1] == "analytics_portal_training":
+                _season_cache.pop(cache_key, None)
+        _cache_set(season, "analytics_portal_training", training)
+    return training
+
+
+def _data_base(request, session_id):
+    return f"{request.url.scheme}://{request.url.netloc}/stats/data/college/{session_id}"
+
+
+@router.get("/data/college/{session_id}/digest.md")
+def data_digest(request: Request, session_id: str, week: str = "", team: str = ""):
+    """A short readable summary of the season for an AI agent or a person:
+    league numbers, standings, analytics, coaching decisions, the new roles,
+    outliers and the addresses of every full table."""
+    from fastapi.responses import Response
+    from stats_site.agent_digest import build_digest
+    from stats_site.analytics_portal import games_for
+    from stats_site.data_export import TABLES
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    if not sess:
+        raise HTTPException(status_code=404)
+    season = api["require_season"](sess)
+    games = list(games_for(season, session_id))
+    text = build_digest(
+        season, session_id, week=week or None, team=team or None,
+        base_url=_data_base(request, session_id),
+        standings_rows=_standings_export_rows(api, season),
+        player_agg=[dict(p) for p in _cached_college_player_agg(season)],
+        training=_analytics_training(season, games), tables=TABLES)
+    name = "viperball-digest" + (f"-week{week}" if week else "") + ".md"
+    return Response(text, media_type="text/markdown; charset=utf-8",
+                    headers={**_DATA_HEADERS, "Content-Disposition": f'inline; filename="{name}"'})
+
+
 @router.get("/data/college/{session_id}/")
 def data_index(request: Request, session_id: str):
     """Every data table for a season, with its CSV and JSON address."""
@@ -878,11 +922,12 @@ def data_index(request: Request, session_id: str):
     if not sess:
         raise HTTPException(status_code=404)
     season = api["require_season"](sess)
-    base = f"{request.url.scheme}://{request.url.netloc}/stats/data/college/{session_id}"
+    base = _data_base(request, session_id)
     return JSONResponse({
         "session_id": session_id,
         "season": getattr(season, "name", "Season"),
-        "filters": "Add ?week=N or ?team=Name to any table.",
+        "digest": f"{base}/digest.md",
+        "filters": "Add ?week=N or ?team=Name to any table or the digest.",
         "tables": [{"name": k, "about": v, "csv": f"{base}/{k}.csv", "json": f"{base}/{k}.json"}
                    for k, v in TABLES.items()],
     }, headers=_DATA_HEADERS)
@@ -902,7 +947,14 @@ def data_table(session_id: str, table: str, fmt: str, week: str = "", team: str 
         raise HTTPException(status_code=404)
     season = api["require_season"](sess)
     wk = week or None
-    if table == "standings":
+    if table.startswith("analytics_") and table[len("analytics_"):] in dx.ANALYTICS_TABLES:
+        from stats_site.analytics_portal import build_report, games_for
+        games = list(games_for(season, session_id))
+        view = table[len("analytics_"):]
+        filters = {"week": week, "team": team, "scope": "all"}
+        rows = build_report(games, view, filters, getattr(season, "team_conferences", {}) or {},
+                            _analytics_training(season, games))["rows"]
+    elif table == "standings":
         rows = [r for r in _standings_export_rows(api, season) if not team or r["team"] == team]
     elif table == "players":
         rows = list(dx.players_rows(_cached_college_player_agg(season), team or None))
@@ -5222,13 +5274,7 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
     conf_map=getattr(season,"team_conferences",{}) or {}
     training={"model":None,"cutoff":None,"train_games":0,"reason":None}
     if view in ("expected","decisions","delta","plays","drives","dtw"):
-        training=_cache_get(season,"analytics_portal_training")
-        if training is None:
-            training=fit_session_model(games)
-            # Only retain the latest model for this season, not each weekly snapshot.
-            for cache_key in list(_season_cache):
-                if cache_key[0]==id(season) and cache_key[-1]=="analytics_portal_training":_season_cache.pop(cache_key,None)
-            _cache_set(season,"analytics_portal_training",training)
+        training=_analytics_training(season,games)
     compare_rows=[];player_options=[]
     report={"rows":[],"coverage":{},"heatmap":[]}
     if view=="players":
@@ -6332,11 +6378,17 @@ def college_data(request: Request, session_id: str):
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
     dynasty = sess.get("dynasty")
+    from stats_site.data_export import TABLES
+    weeks = sorted({g.week for g in season.schedule if g.completed})
     return templates.TemplateResponse("college/data.html", _ctx(
         request, section="college", session_id=session_id,
         season_name=getattr(season, "name", "Season"),
         dynasty_name=dynasty.dynasty_name if dynasty else None,
         year=dynasty.current_year if dynasty else None,
+        data_base=_data_base(request, session_id), weeks=weeks,
+        teams=sorted(season.teams),
+        data_tables={k: v for k, v in TABLES.items() if not k.startswith("analytics_")},
+        analytics_tables={k: v for k, v in TABLES.items() if k.startswith("analytics_")},
     ))
 
 

@@ -32,6 +32,7 @@
     {% for s in sessions %}
     <tr class="vb-hover"><td><a class="vb-name" href="/stats/college/{{ s.session_id }}/">{{ s.name }}</a></td>
       <td><span class="ex-links">
+        <a href="/stats/data/college/{{ s.session_id }}/digest.md">Season digest</a>
         <a href="/stats/export/college/{{ s.session_id }}/standings.json" download>Standings JSON</a>
         {{ action('/archives/college/' ~ s.session_id, 'Archive', '/stats/export', ok='Season archived', cls='vb-btn vb-btn-xs') }}
       </span></td></tr>

@@ -1,31 +1,125 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
-{% block title %}Save file · Viperball Stats{% endblock %}
+{% block title %}Export · Viperball Stats{% endblock %}
 
 {% block head %}
 <style>
-.dt-save { display: flex; flex-direction: column; gap: 18px; max-width: 66ch; padding-bottom: 72px; }
-.dt-save .vb-btn { align-self: flex-start; }
+.dt-page { display: flex; flex-direction: column; gap: 40px; padding-bottom: 72px; }
+.dt-sec { display: flex; flex-direction: column; gap: 14px; max-width: 80ch; }
+.dt-sec h2 { margin: 0; font-size: 24px; }
+.dt-agent { border: 1px solid var(--control-border); border-radius: var(--btn-radius); padding: 20px; background: var(--bg-alt); }
+.dt-url { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dt-url code { flex: 1 1 320px; min-height: 44px; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--control-border); border-radius: var(--btn-radius); background: var(--bg); overflow-x: auto; white-space: nowrap; font-size: 14px; }
+.dt-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.dt-links { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.dt-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); color: var(--fg-bright); font-weight: 600; text-decoration: none; }
+.dt-table td:last-child { text-align: right; }
 </style>
 {% endblock %}
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">{{ season_name }}</a><span class="sep">/</span>Save file
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/college/">College</a><span class="sep">/</span><a href="/stats/college/{{ session_id }}/">{{ season_name }}</a><span class="sep">/</span>Export
 </div></div>
 {% endblock %}
 
 {% block content %}
 <div class="page-header">
-  <h1>Save file</h1>
-  <div class="subtitle">{% if dynasty_name %}{{ dynasty_name }} ({{ year }}){% else %}{{ season_name }}{% endif %}</div>
+  <h1>Export</h1>
+  <div class="subtitle">{% if dynasty_name %}{{ dynasty_name }} ({{ year }}){% else %}{{ season_name }}{% endif %}: share this season with an AI agent, a notebook or a spreadsheet.</div>
 </div>
 
 {{ kit.tabs(session_id, 'data') }}
 
-<div class="dt-save">
-<p class="vb-body">The season saves itself after every sim, and it is listed on the <a href="/stats/saves">Saves</a> page on every device that opens this site. Download a file when you want a copy to keep or to open somewhere else. It holds everything, including every box score, so you can keep playing from where you left off.</p>
-<a class="vb-btn vb-btn-primary" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save file</a>
-<p class="vb-meta">To open a file, use Open a save file on the Saves page. A full season's file is large, so download it on Wi-Fi.</p>
+<div class="dt-page">
+
+<section class="dt-sec dt-agent" aria-labelledby="agent-h">
+  <h2 id="agent-h">Share with an agent</h2>
+  <p class="vb-body">The season digest is one short page, usually under 50 KB: league numbers, standings, team and player analytics, the coaches' game management decisions, the thirteen a side roles, outliers, and the address of every full table. Give an agent the link, or download the file and attach it. No screenshots needed.</p>
+  <div class="dt-url">
+    <code id="digest-url">{{ data_base }}/digest.md</code>
+    <button type="button" class="vb-btn vb-btn-primary" data-copy="digest-url">Copy link</button>
+    <a class="vb-btn" id="digest-open" href="{{ data_base }}/digest.md" target="_blank" rel="noopener">Open</a>
+    <a class="vb-btn" id="digest-get" href="{{ data_base }}/digest.md" download>Download</a>
+  </div>
+  <form class="dt-row" id="digest-form" action="{{ data_base }}/digest.md" method="get" target="_blank">
+    <label class="vb-field"><span>Week</span>
+      <select name="week" id="digest-week">
+        <option value="">Whole season</option>
+        {% for w in weeks %}<option value="{{ w }}">Week {{ w }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="vb-field"><span>Team</span>
+      <select name="team" id="digest-team">
+        <option value="">All teams</option>
+        {% for t in teams %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="vb-btn">Open this digest</button>
+  </form>
+  <p class="vb-meta">The link and the tables can be read from any site, so an agent that can browse can fetch them directly. Anyone with the link can read this season's numbers; nothing private is in them.</p>
+</section>
+
+<section class="dt-sec" aria-labelledby="an-h">
+  <h2 id="an-h">Analytics tables</h2>
+  <p class="vb-body">The Analytics page's views as plain tables. Add <code>?week=3</code> or <code>?team=Gonzaga</code> to narrow one.</p>
+  <div class="table-scroll"><table class="vb-table dt-table">
+    <thead><tr><th>Table</th><th>Rows</th><th><span class="sr-only">Downloads</span></th></tr></thead>
+    <tbody>
+    {% for name, about in analytics_tables.items() %}
+    <tr><td class="vb-name">{{ name }}</td><td>{{ about }}</td>
+      <td><span class="dt-links"><a href="{{ data_base }}/{{ name }}.csv">CSV</a><a href="{{ data_base }}/{{ name }}.json">JSON</a></span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="dt-sec" aria-labelledby="tb-h">
+  <h2 id="tb-h">Data tables</h2>
+  <p class="vb-body">One row per record, one value per column. The plays table is the large one: about 3 MB a week in a full league, so narrow it by week or team.</p>
+  <div class="table-scroll"><table class="vb-table dt-table">
+    <thead><tr><th>Table</th><th>Rows</th><th><span class="sr-only">Downloads</span></th></tr></thead>
+    <tbody>
+    {% for name, about in data_tables.items() %}
+    <tr><td class="vb-name">{{ name }}</td><td>{{ about }}</td>
+      <td><span class="dt-links"><a href="{{ data_base }}/{{ name }}.csv">CSV</a><a href="{{ data_base }}/{{ name }}.json">JSON</a></span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="vb-meta">Every table's address in one list: <a href="{{ data_base }}/">{{ data_base }}/</a></p>
+</section>
+
+<section class="dt-sec" aria-labelledby="save-h">
+  <h2 id="save-h">Save file</h2>
+  <p class="vb-body">The season saves itself after every sim, and it is listed on the <a href="/stats/saves">Saves</a> page on every device that opens this site. Download a file when you want a copy to keep or to open somewhere else. It holds everything, including every box score, so you can keep playing from where you left off. A save file opens only on this site, so it is not a way to share numbers with an agent; use the digest above.</p>
+  <a class="vb-btn" href="/stats/college/{{ session_id }}/data/download">{{ icon("floppy") }}Download save file</a>
+  <p class="vb-meta">To open a file, use Open a save file on the Saves page. A full season's file is large, so download it on Wi-Fi.</p>
+</section>
+
 </div>
+
+<script>
+(function () {
+  var base = {{ (data_base ~ '/digest.md') | tojson }};
+  var code = document.getElementById('digest-url');
+  var open = document.getElementById('digest-open'), get = document.getElementById('digest-get');
+  var week = document.getElementById('digest-week'), team = document.getElementById('digest-team');
+  function update() {
+    var q = new URLSearchParams();
+    if (week.value) q.set('week', week.value);
+    if (team.value) q.set('team', team.value);
+    var url = base + (q.toString() ? '?' + q.toString() : '');
+    code.textContent = url; open.href = url; get.href = url;
+  }
+  week.addEventListener('change', update);
+  team.addEventListener('change', update);
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = document.getElementById(btn.dataset.copy).textContent.trim();
+      var done = function () { var t = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = t; }, 2000); };
+      if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    });
+  });
+})();
+</script>
 {% endblock %}
