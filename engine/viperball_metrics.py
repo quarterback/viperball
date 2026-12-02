@@ -747,6 +747,10 @@ _REPLACEMENT_LEVEL = {
     "Wide Monitor": 2.0,
 }
 
+# Yards per kick pass a replacement passer gets: about four fifths of the
+# league average (6.3) and the 25th percentile of passers (5.1).
+_PASSING_REPLACEMENT_YPA = 5.0
+
 # Points per yard (league average) — used to convert YAR to wins
 _POINTS_PER_YARD = 0.08  # ~8 points per 100 yards
 _POINTS_PER_WIN = 6.0    # ~6 marginal points = 1 marginal win
@@ -763,22 +767,28 @@ def calculate_war(player_stats: Dict, position: str = "") -> float:
 
     Positive = above replacement, negative = below replacement.
     """
-    touches = player_stats.get("touches", 0)
-    yards = player_stats.get("yards", 0)
-    if touches == 0:
-        return 0.0
-
-    yards_per_touch = yards / touches
-    replacement = _REPLACEMENT_LEVEL.get(position, 3.5)
-    yar_per_touch = yards_per_touch - replacement
-
-    # Volume factor: log scale so high-volume players don't dominate
-    volume_factor = math.log(touches + 1) / math.log(20)
-
-    # Convert yard advantage to wins
-    total_yar = yar_per_touch * volume_factor * touches
-    war = (total_yar * _POINTS_PER_YARD) / _POINTS_PER_WIN
-
+    # A kick pass thrown counts as a touch in the box score, but its yards
+    # are passing yards, not the passer's own. Carrying and receiving value
+    # comes from the other touches; passing value from yards per kick pass
+    # against a replacement passer. Before this, every Zeroback carried a
+    # touch for each throw with no yards and showed a large negative WAR.
+    thrown = player_stats.get("kick_passes_thrown", 0) or 0
+    touches = max(0, (player_stats.get("touches", 0) or 0) - thrown)
+    yards = player_stats.get("yards", 0) or 0
+    war = 0.0
+    if touches:
+        replacement = _REPLACEMENT_LEVEL.get(position, 3.5)
+        yar_per_touch = yards / touches - replacement
+        # Volume factor: log scale so high-volume players don't dominate
+        volume_factor = math.log(touches + 1) / math.log(20)
+        war += (yar_per_touch * volume_factor * touches * _POINTS_PER_YARD) / _POINTS_PER_WIN
+    if thrown:
+        passing = player_stats.get("kick_pass_passing_yards")
+        if passing is None:
+            passing = player_stats.get("kick_pass_yards", 0) or 0
+        yar_per_throw = passing / thrown - _PASSING_REPLACEMENT_YPA
+        volume_factor = math.log(thrown + 1) / math.log(20)
+        war += (yar_per_throw * volume_factor * thrown * _POINTS_PER_YARD) / _POINTS_PER_WIN
     return round(war, 2)
 
 

@@ -275,7 +275,11 @@ def _pos_group(position: str) -> str:
         return "viper"
     if any(p in pos for p in ["halfback", "wingback", "slotback", "shiftback", "flanker"]):
         return "back"
-    if "lineman" in pos or "line" in pos or "wedge" in pos:
+    # Offensive linemen are their own group: judged on blocking, and not
+    # eligible for defensive awards. "lineman" is the defensive line.
+    if "offensive line" in pos or "wedge" in pos:
+        return "off_line"
+    if "lineman" in pos or "line" in pos:
         return "lineman"
     if "keeper" in pos:
         return "keeper_def"
@@ -403,22 +407,15 @@ def _stat_score_for_group(stats: dict, group: str, team_perf_mult: float = 1.0) 
         ypc = rush_yds / carries
         raw = (rush_yds * 0.4 + ypc * 8 + tds * 20) / games
     elif group == "lineman":
-        # Two-way players: blend offensive line production with defensive disruption
-        # Offensive: blocks per snap + pancake rate
-        blocks = stats.get("blocks", 0)
-        pancakes = stats.get("pancakes", 0)
-        off_snaps = max(1, stats.get("offensive_snaps", 1))
-        block_rate = blocks / off_snaps  # typically 0.15-0.35
-        pancake_rate = pancakes / off_snaps  # typically 0.01-0.05
-        ol_score = (block_rate * 30 + pancake_rate * 80) * (games / max(1, games))
-        # Defensive: tackles, sacks, TFL per game
-        tackles = stats.get("tackles", 0)
-        sacks = stats.get("sacks", 0)
-        tfl = stats.get("tfl", 0)
-        dl_score = (tackles * 2 + sacks * 12 + tfl * 6) / games
-        # 40/60 blend: defensive disruption matters more but OL production
-        # ensures linemen who dominate the trenches on both sides are rewarded
-        raw = ol_score * 0.40 + dl_score * 0.60
+        # Defensive line: tackles, sacks, TFL and hurries per game. Blocking
+        # used to be blended in per offensive snap, which let an offensive
+        # lineman with a handful of snaps win defensive awards.
+        raw = (stats.get("tackles", 0) * 2 + stats.get("sacks", 0) * 12
+               + stats.get("tfl", 0) * 6 + stats.get("hurries", 0) * 3
+               + stats.get("run_stuffs", 0) * 2) / games
+    elif group == "off_line":
+        # Offensive line: blocks and pancakes per game.
+        raw = (stats.get("blocks", 0) * 2 + stats.get("pancakes", 0) * 6) / games
     elif group == "keeper_def":
         # Blend of KPR (0-10), inverted ERA (0-10), and WPA impact
         kpr = _compute_kpr(stats)
@@ -489,12 +486,11 @@ def _format_stat_line(stats: dict, group: str) -> str:
         era = _compute_keeper_era(stats)
         parts.append(f"{deflections} DEFL, {k_tackles} TKL, {bells} BLL, {coverage} COV | {kpr} KPR, {era:.2f} ERA")
     elif group == "lineman":
-        blocks = stats.get("blocks", 0)
-        pancakes = stats.get("pancakes", 0)
-        tackles = stats.get("tackles", 0)
-        sacks = stats.get("sacks", 0)
-        tfl = stats.get("tfl", 0)
-        parts.append(f"{blocks} BLK, {pancakes} PAN, {tackles} TKL, {sacks} sacks, {tfl} TFL")
+        parts.append(f"{stats.get('tackles', 0)} TKL, {stats.get('sacks', 0)} sacks, "
+                     f"{stats.get('tfl', 0)} TFL, {stats.get('hurries', 0)} HUR")
+    elif group == "off_line":
+        parts.append(f"{stats.get('blocks', 0)} BLK, {stats.get('pancakes', 0)} PAN, "
+                     f"{stats.get('offensive_snaps', 0)} snaps")
     elif group == "safety":
         tackles = stats.get("tackles", 0)
         sacks = stats.get("sacks", 0)
@@ -558,9 +554,10 @@ def _build_season_stats_dict(stats: dict, group: str) -> dict:
         d["muffs"] = stats.get("muffs", 0)
         d["kpr"] = _compute_kpr(stats)
         d["keeper_era"] = _compute_keeper_era(stats)
-    elif group == "lineman":
+    elif group in ("lineman", "off_line"):
         d["blocks"] = stats.get("blocks", 0)
         d["pancakes"] = stats.get("pancakes", 0)
+        d["hurries"] = stats.get("hurries", 0)
         d["tackles"] = stats.get("tackles", 0)
         d["sacks"] = stats.get("sacks", 0)
         d["tfl"] = stats.get("tfl", 0)
@@ -791,6 +788,12 @@ def _passes_volume_gate(pstats: dict, group: str, standings: dict, team_name: st
     elif group == "split_end":
         if pstats.get("kick_pass_receptions", 0) + pstats.get("rush_carries", 0) < games:
             return False
+    elif group == "off_line":
+        if pstats.get("offensive_snaps", 0) < games * 10:
+            return False
+    elif group == "lineman":
+        if pstats.get("defensive_snaps", 0) < games * 10:
+            return False
     elif group in ("upback", "concierge"):
         if pstats.get("offensive_snaps", 0) < games * 10:
             return False
@@ -1017,13 +1020,15 @@ def _select_individual_awards(
     seen: set = set()
     use_stats = bool(player_stats_agg)
 
-    def _add(player, team_name, award_name, reason):
+    def _add(player, team_name, award_name, reason, group=None):
         seen.add(f"{team_name}::{player.name}")
         stat_line = ""
         stats_dict = None
         pstats = _get_stats(team_name, player.name)
         if pstats and pstats.get("games", 0) > 0:
-            group = _pos_group(player.position)
+            # The award's own group when it has one (the Best Kicker shows
+            # kicks, not the Zeroback's kick passes).
+            group = group or _pos_group(player.position)
             stat_line = _format_stat_line(pstats, group)
             stats_dict = _build_season_stats_dict(pstats, group)
         awards.append(AwardWinner(
@@ -1206,7 +1211,7 @@ def _select_individual_awards(
                 best_k = (p, t_name)
     if best_k:
         _add(best_k[0], best_k[1], "Best Kicker",
-             f"Nation's outstanding kicker ({best_k[1]})")
+             f"Nation's outstanding kicker ({best_k[1]})", group="kicker")
 
     # ── Diamond Gloves (best defensive backfield player by KPR + ERA + WPA) ──
     # Keepers and safeties eligible. Composite score: KPR, inverted ERA, WPA.
