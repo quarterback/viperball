@@ -20,13 +20,16 @@ No. A `.viperball` file is a gzipped, HMAC signed pickle of the session. It open
 
 ## Measured
 
-A default league (205 programs) after 4 simulated weeks: the season digest is 11.8 KB and a single week's 7.0 KB. Decision value shows how many decisions could be compared; none could after 4 weeks, so its values read n/a. The standings efficiency ratings (adjusted offense and defense, efficiency margin, tempo) are empty in the existing standings export as well, so the digest leaves those columns out until they have values.
+A default league (205 programs) after 4 simulated weeks: the season digest is 11.8 KB and a single week's 7.0 KB. Decision value shows how many decisions could be compared; none could after 4 weeks, so its values read n/a.
 
 ## Tests
 
 New `tests/test_agent_digest.py` (digest sections, size, week and team scope, analytics tables, the season page, season Export page and site Export page links). `tests/test_data_export.py` covers the new tables and now allows the model based ones to be empty after one week. Lazy box scores, box score ledger, game tape and NiceGUI freeze tests pass. `tests/test_advanced_analytics.py::test_event_attribution_and_boundaries` fails before and after this change (it predates the discount scoring method).
 
+## Standings ratings fix
+
+The standings export (and the standings JSON on the Export page) asked each team record for `adj_o`, `adj_d`, `tempo` and `em`, but `TeamRecord.kenpom_metrics` produces `raw_o`, `raw_d`, `net_rating` and `adj_tempo`, so those columns were always empty. The export now carries raw_o and raw_d (points per 10 drives for and against), net_rating, tempo (plays per game), stop rate, Pythagorean wins, luck, and Deserve to Win expected wins and luck. There is no opponent adjusted rating in the engine, so adj_o and adj_d are gone rather than left empty. The digest's standings show raw o, raw d, net rating, tempo and luck with a one line key. `tests/test_data_export.py` checks the values are filled.
+
 ## Open
 
 - Decision value needs more weeks before it can compare decisions.
-- The standings efficiency ratings are empty in the standings export; not investigated here.

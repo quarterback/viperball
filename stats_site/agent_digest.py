@@ -103,11 +103,13 @@ def _league(games) -> str:
 def _standings(standings_rows, n=12) -> str:
     rows = sorted(standings_rows or [], key=lambda r: (-(_num(r.get("wins")) or 0),
                                                      (_num(r.get("losses")) or 0)))
-    keep = [k for k in ("team", "conference", "wins", "losses", "adj_o", "adj_d", "em",
+    keep = [k for k in ("team", "conference", "wins", "losses", "raw_o", "raw_d", "net_rating",
                         "tempo", "luck") if any(r.get(k) is not None for r in rows)]
     if not rows:
         return ""
-    head = f"## Standings (top {min(n, len(rows))} of {len(rows)})\n\n"
+    head = (f"## Standings (top {min(n, len(rows))} of {len(rows)})\n\n"
+            "raw o and raw d are points per 10 drives scored and allowed; net rating is the difference; "
+            "tempo is plays per game; luck is wins minus Pythagorean wins.\n\n")
     return head + _table([k.replace("_", " ") for k in keep],
                          ([r.get(k) for k in keep] for r in rows[:n])) + "\n"
 

@@ -21,6 +21,7 @@ def test_digest_and_export_page(tmp_path, monkeypatch):
                     "## Coaching and game management", "## Outliers", "## Go deeper"):
         assert heading in text, heading
     assert "analytics_dtw.csv" in text and "plays.csv" in text
+    assert "net rating" in text
     assert len(text.encode()) < 80_000
 
     week = client.get(base + "/digest.md", params={"week": 1}).text

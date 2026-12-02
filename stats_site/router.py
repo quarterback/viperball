@@ -855,10 +855,16 @@ def _standings_export_rows(api, season):
             "team": s.get("team") or s.get("team_name"),
             "conference": s.get("conference", ""),
             "wins": s.get("wins", 0), "losses": s.get("losses", 0),
+            # Team efficiency from TeamRecord.kenpom_metrics (engine/season.py):
+            # points per 10 drives for and against, their difference, plays
+            # per game, and luck (wins minus Pythagorean wins). The ratings
+            # are not opponent adjusted; earlier versions of this export
+            # asked for adj_o, adj_d, tempo and em, which that method never
+            # produced, so those columns were always empty.
             "raw_o": kp.get("raw_o"), "raw_d": kp.get("raw_d"),
-            "adj_o": kp.get("adj_o"), "adj_d": kp.get("adj_d"),
-            "tempo": kp.get("tempo"), "luck": kp.get("luck"),
-            "em": kp.get("em"),  # efficiency margin
+            "net_rating": kp.get("net_rating"), "tempo": kp.get("adj_tempo"),
+            "stop_rate": kp.get("stop_rate"), "pythag_wins": kp.get("pythag_wins"),
+            "luck": kp.get("luck"), "dtw_xwins": kp.get("dtw_xwins"), "dtw_luck": kp.get("dtw_luck"),
         })
     return out
 

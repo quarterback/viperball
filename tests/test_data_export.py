@@ -36,6 +36,10 @@ def test_data_tables(tmp_path, monkeypatch):
         parsed = list(csv.DictReader(io.StringIO(cs.text)))
         assert len(parsed) == len(rows), name
 
+    standings = client.get(base + "/standings.json").json()
+    played = [r for r in standings if r["wins"] + r["losses"] > 0]
+    assert played and all(r["net_rating"] is not None and r["tempo"] for r in played)
+
     games = client.get(base + "/games.json").json()
     team = games[0]["home"]
     tg = client.get(base + "/team_games.json", params={"team": team}).json()
