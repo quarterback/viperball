@@ -95,3 +95,11 @@ def test_best_lateral_specialist_is_retired():
     import inspect
     from engine import awards
     assert '"Best Lateral Specialist"' not in inspect.getsource(awards)
+
+
+def test_wide_monitors_carry_no_wpa_either():
+    from types import SimpleNamespace
+    from engine.game_engine import NO_WPA_POSITIONS, _no_wpa
+    assert set(NO_WPA_POSITIONS) == {"Keeper", "Wide Monitor"}
+    assert _no_wpa(SimpleNamespace(position="Wide Monitor"))
+    assert not _no_wpa(SimpleNamespace(position="Rover"))

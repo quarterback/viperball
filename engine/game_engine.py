@@ -1670,8 +1670,9 @@ def player_tag(player) -> str:
     return f"{tag}{player.number}"
 
 
-#: Positions that carry no WPA (see the WPA attribution in the game result).
-NO_WPA_POSITIONS = ("Keeper",)
+#: Positions that carry no WPA (see the WPA attribution in the game result):
+#: the deep cover players, the Keeper and the Wide Monitor.
+NO_WPA_POSITIONS = ("Keeper", "Wide Monitor")
 
 
 def _no_wpa(player) -> bool:
