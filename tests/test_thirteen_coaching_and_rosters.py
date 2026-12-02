@@ -62,3 +62,34 @@ def test_offense_fallback_list_excludes_new_defenders():
     import inspect
     from engine.game_engine import ViperballEngine
     assert "XIII.DEFENSE" in inspect.getsource(ViperballEngine._offense_all)
+
+
+def test_awards_have_slots_and_groups_for_new_roles():
+    from engine import awards
+    groups = {awards._pos_group(p) for p in XIII.POSITIONS}
+    assert groups == {"concierge", "upback", "split_end", "rover", "wide_monitor"}
+    assert awards._pos_group("Slotback") == "back"
+    assert awards._pos_group("Deep End") == "keeper_def"
+    slot_groups = {g for g, _, _ in awards._AA_SLOTS}
+    assert groups <= slot_groups
+    assert {"rover", "wide_monitor"} <= set(awards.DEFENSIVE_GROUPS)
+    se = {"games": 10, "kick_pass_receiving_yards": 600, "kick_pass_receptions": 40, "tds": 5}
+    assert awards._stat_score_for_group(se, "split_end") > 0
+    assert "rec yds" in awards._format_stat_line(se, "split_end")
+
+
+def test_rotation_profiles_are_role_specific():
+    from engine.game_engine import V2_ENGINE_CONFIG
+    prof = V2_ENGINE_CONFIG["rotation_profiles"]
+    for role in XIII.POSITIONS:
+        assert prof[role]["slots"] == 1
+        assert prof[role]["side"] == ("offense" if role in XIII.OFFENSE else "defense")
+    assert prof["Concierge"]["load"] > prof["Wide Monitor"]["load"]
+    assert prof["Wide Monitor"]["out"] < prof["Rover"]["out"]
+
+
+def test_concierge_and_wide_monitor_are_never_seagulls():
+    import inspect
+    from engine.game_engine import ViperballEngine
+    assert set(XIII.NEVER_SEAGULL) == {"Concierge", "Wide Monitor"}
+    assert "XIII.NEVER_SEAGULL" in inspect.getsource(ViperballEngine._seagull_listing)

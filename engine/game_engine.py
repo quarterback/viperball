@@ -215,10 +215,18 @@ V2_ENGINE_CONFIG = {
         # Two-way: the best tacklers among Vipers and flankers also play
         # defensive back (README, Two-Way Play).
         "two_way":         {"side": "defense", "slots": 4, "out": 64, "back": 84, "rest": 0.07, "max_swaps": 2, "load": 1.0},
-        **{role: {"side": "offense" if role in XIII.OFFENSE else "defense",
-                  "slots": 1, "out": 68, "back": 87, "rest": .07, "max_swaps": 1,
-                  "load": 1.3 if role == XIII.CONCIERGE else 1.1}
-           for role in XIII.POSITIONS},
+        # Thirteen a side (engine/thirteen.py). One slot each; the lineup
+        # places these roles itself, so these set rest and work only.
+        # Concierge: snaps and blocks like a lineman, and her backup must
+        # nearly match her snapping, so the coach gives up little to rest
+        # her. Upback: lead blocks and carries. Split End: runs routes like
+        # a flanker. Rover: works the box. Wide Monitor: plays deep like a
+        # Keeper and works least.
+        XIII.CONCIERGE:    {"side": "offense", "slots": 1, "out": 64, "back": 86, "rest": 0.04, "max_swaps": 1, "load": 1.3},
+        XIII.UPBACK:       {"side": "offense", "slots": 1, "out": 64, "back": 84, "rest": 0.07, "max_swaps": 1, "load": 1.2},
+        XIII.SPLIT_END:    {"side": "offense", "slots": 1, "out": 64, "back": 84, "rest": 0.06, "max_swaps": 1, "load": 1.1},
+        XIII.ROVER:        {"side": "defense", "slots": 1, "out": 64, "back": 84, "rest": 0.07, "max_swaps": 1, "load": 1.2},
+        XIII.WIDE_MONITOR: {"side": "defense", "slots": 1, "out": 52, "back": 76, "rest": 0.03, "max_swaps": 1, "load": 0.85},
     },
     # Lacrosse style midfield lines: the Viper and four flankers play as
     # one two-way line. Lines change together, any time, including during
@@ -7392,7 +7400,8 @@ class ViperballEngine:
                 bars[group] = min(fit(p, group) for p in st)
         zeroback = starters("Zeroback", 1)
         top_names = {p.name for p in top} | {p.name for p in zeroback}
-        candidates = [p for p in avail if p.name not in top_names and p.position != "Zeroback"]
+        candidates = [p for p in avail if p.name not in top_names and p.position != "Zeroback"
+                      and p.position not in XIII.NEVER_SEAGULL]
         # Seagulls are optional: the coaches decide whether to list any.
         policy = self._seagull_policy(team)
         picks = list_seagulls(candidates, bars, max_listed=policy["max_listed"],

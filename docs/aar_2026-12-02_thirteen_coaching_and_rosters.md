@@ -26,7 +26,14 @@ The expansion added five positions (Concierge, Wide Monitor, Rover, Upback, Spli
 
 `tests/test_thirteen_coaching_and_rosters.py` (8 new tests), with the game management and thirteen a side tests: all pass. `tests/test_sc_pay_and_hiring.py::test_pages_and_routes` fails on the branch before and after this work (a page money format); not touched. A 15 game smoke run: about 60 points a game, in line with the expansion record, every kneel ended its period.
 
+## Follow up: awards, rotation settings, recruiting preferences, Seagulls
+
+- **Awards.** `_pos_group` sent every new position, and the Slotback, to "other", so none could win a position slot. Each new role now has its own group, season score, stat line, volume gate and All League slot (Split End, Upback, Concierge, Rover, Wide Monitor); the Slotback joins the backs; "Deep End" reads as the Keeper group. Rover and Wide Monitor count as defenders for player of the year awards, and the defensive score now credits interceptions, run stuffs and marks. An 8 team, 3 game season named a player in every new slot.
+- **Rotation settings.** The earlier record said the new roles had no rotation profiles. That was wrong: the expansion gave all five one generic profile. They now have role specific settings: the Concierge works hardest and is rested least readily (her backup must nearly match her snapping), the Upback and Rover work like blockers and box defenders, the Split End like a flanker, and the Wide Monitor like a Keeper.
+- **Coach recruiting preferences.** Three offensive and three defensive coaching styles had no preference for the new roles; each now has one.
+- **Seagulls.** The rulebook says the Concierge and the Wide Monitor are never Seagulls. Either could be listed before; both are now excluded (`thirteen.NEVER_SEAGULL`). The Rover and Split End stay eligible.
+- `tests/test_seagull_learning.py::test_real_games_produce_evidence` fails on the branch before and after this change.
+
 ## Open
 
-- Position awards (`engine/awards.py`) still pick only the old positions; that is display and was left for the site.
-- The engine's rotation profiles have no entries for the new positions, so the S&C coach's delegated line rotations apply to the Concierge only once the engine gives her a profile.
+- The role rating profiles are waiting on the owner's answer to how the supplied rating names map onto the engine's ratings.

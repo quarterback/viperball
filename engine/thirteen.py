@@ -9,6 +9,9 @@ POSITIONS = (CONCIERGE, WIDE_MONITOR, ROVER, UPBACK, SPLIT_END)
 OFFENSE = (CONCIERGE, UPBACK, SPLIT_END)
 DEFENSE = (WIDE_MONITOR, ROVER)
 FLEX = (UPBACK, SPLIT_END)
+# Rulebook: the Concierge is a pure snapper and the Wide Monitor is pinned
+# deep; neither is ever listed as a Seagull. The Rover and the Split End can be.
+NEVER_SEAGULL = (CONCIERGE, WIDE_MONITOR)
 TAGS = dict(zip(POSITIONS, ("CC", "WM", "RV", "UB", "SE")))
 DEPTH = dict.fromkeys(POSITIONS, 2)
 ROSTER_SLOTS = tuple(position for position, depth in DEPTH.items() for _ in range(depth))

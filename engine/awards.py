@@ -40,7 +40,7 @@ TEAM-LEVEL HONOURS
 COLLECTIVE TEAMS
 ─────────────────────────────────────────────────────────────────────────────
 
-  All-CVL (1st, 2nd, 3rd Team)     – Nine position slots each (see _AA_SLOTS)
+  All-CVL (1st, 2nd, 3rd Team)     – Fifteen position slots each (see _AA_SLOTS)
   All-CVL Honorable Mention         – Next ~18 players across the same slots
   All-Freshman Team                 – Best first-year players (Freshman only)
   All-Conference (1st & 2nd Team)   – Per conference, two full nine-slot teams
@@ -253,13 +253,27 @@ class SeasonHonors:
 # POSITION GROUP CLASSIFIER
 # ──────────────────────────────────────────────
 
+from engine.thirteen import PROFILES as _XIII_PROFILES
+
+# Award groups for the thirteen a side roles (engine/thirteen.py).
+_XIII_GROUPS = {"concierge": "concierge", "upback": "upback", "split end": "split_end",
+                "rover": "rover", "wide monitor": "wide_monitor"}
+# Groups judged as defenders for player of the year and defensive awards.
+DEFENSIVE_GROUPS = ("lineman", "safety", "keeper_def", "rover", "wide_monitor")
+
 def _pos_group(position: str) -> str:
     pos = position.lower()
+    # Thirteen a side roles first: "Split End" and "Upback" must not fall
+    # into another group by a shared word.
+    if pos in _XIII_GROUPS:
+        return _XIII_GROUPS[pos]
+    if pos == "deep end":
+        return "keeper_def"
     if "zeroback" in pos or "zero" in pos:
         return "zeroback"
     if "viper" in pos:
         return "viper"
-    if any(p in pos for p in ["halfback", "wingback", "shiftback", "flanker"]):
+    if any(p in pos for p in ["halfback", "wingback", "slotback", "shiftback", "flanker"]):
         return "back"
     if "lineman" in pos or "line" in pos or "wedge" in pos:
         return "lineman"
@@ -337,6 +351,9 @@ _AGG_COUNTING_STATS = [
     "blocks", "pancakes",
     "offensive_snaps", "defensive_snaps",
     "plays_involved",
+    # Thirteen a side roles
+    "kick_pass_receiving_yards", "kick_pass_receptions",
+    "run_stuffs", "def_ints", "marks",
 ]
 
 
@@ -419,6 +436,21 @@ def _stat_score_for_group(stats: dict, group: str, team_perf_mult: float = 1.0) 
         kick_att = max(1, stats.get("kick_att", 1))
         pct = kick_made / kick_att
         raw = (kick_made * 8 + pct * 30) / games
+    elif group == "split_end":
+        raw = (stats.get("kick_pass_receiving_yards", 0) + stats.get("rushing_yards", 0) * 0.6
+               + stats.get("tds", 0) * 15) / games
+    elif group == "upback":
+        raw = ((stats.get("rushing_yards", 0) + stats.get("kick_pass_receiving_yards", 0)) * 0.8
+               + stats.get("tds", 0) * 15 + stats.get("blocks", 0) * 3
+               + stats.get("pancakes", 0) * 8) / games
+    elif group == "concierge":
+        raw = (stats.get("blocks", 0) * 2 + stats.get("pancakes", 0) * 6) / games
+    elif group == "rover":
+        raw = (stats.get("tackles", 0) * 2.5 + stats.get("sacks", 0) * 10 + stats.get("tfl", 0) * 5
+               + stats.get("run_stuffs", 0) * 3 + stats.get("def_ints", 0) * 15) / games
+    elif group == "wide_monitor":
+        raw = (stats.get("tackles", 0) * 2 + stats.get("def_ints", 0) * 18
+               + stats.get("marks", 0) * 8 + stats.get("kick_deflections", 0) * 4) / games
     else:
         raw = stats.get("yards", 0) / games
     return round(raw * team_perf_mult, 2)
@@ -473,6 +505,22 @@ def _format_stat_line(stats: dict, group: str) -> str:
         kick_att = stats.get("kick_att", 0)
         pct = round(100 * kick_made / max(1, kick_att), 1)
         parts.append(f"{kick_made}/{kick_att} kicks ({pct}%)")
+    elif group == "split_end":
+        parts.append(f"{stats.get('kick_pass_receptions', 0)} rec, "
+                     f"{int(round(stats.get('kick_pass_receiving_yards', 0)))} rec yds, "
+                     f"{stats.get('tds', 0)} TD")
+    elif group == "upback":
+        parts.append(f"{int(round(stats.get('rushing_yards', 0)))} rush yds, "
+                     f"{int(round(stats.get('kick_pass_receiving_yards', 0)))} rec yds, "
+                     f"{stats.get('blocks', 0)} BLK, {stats.get('tds', 0)} TD")
+    elif group == "concierge":
+        parts.append(f"{stats.get('blocks', 0)} BLK, {stats.get('pancakes', 0)} PAN")
+    elif group == "rover":
+        parts.append(f"{stats.get('tackles', 0)} TKL, {stats.get('tfl', 0)} TFL, "
+                     f"{stats.get('sacks', 0)} sacks, {stats.get('def_ints', 0)} INT")
+    elif group == "wide_monitor":
+        parts.append(f"{stats.get('tackles', 0)} TKL, {stats.get('def_ints', 0)} INT, "
+                     f"{stats.get('marks', 0)} marks")
     else:
         yds = int(round(stats.get("yards", 0)))
         tds = stats.get("tds", 0)
@@ -525,6 +573,19 @@ def _build_season_stats_dict(stats: dict, group: str) -> dict:
     elif group == "kicker":
         d["kick_made"] = stats.get("kick_made", 0)
         d["kick_att"] = stats.get("kick_att", 0)
+    elif group in ("split_end", "upback"):
+        d["kick_pass_receptions"] = stats.get("kick_pass_receptions", 0)
+        d["kick_pass_receiving_yards"] = int(round(stats.get("kick_pass_receiving_yards", 0)))
+        d["rushing_yards"] = int(round(stats.get("rushing_yards", 0)))
+        d["blocks"] = stats.get("blocks", 0)
+        d["tds"] = stats.get("tds", 0)
+    elif group == "concierge":
+        d["blocks"] = stats.get("blocks", 0)
+        d["pancakes"] = stats.get("pancakes", 0)
+        d["offensive_snaps"] = stats.get("offensive_snaps", 0)
+    elif group in ("rover", "wide_monitor"):
+        for k in ("tackles", "tfl", "sacks", "run_stuffs", "def_ints", "marks"):
+            d[k] = stats.get(k, 0)
     else:
         d["yards"] = int(round(stats.get("yards", 0)))
         d["tds"] = stats.get("tds", 0)
@@ -540,6 +601,10 @@ def _build_season_stats_dict(stats: dict, group: str) -> dict:
 
 def _player_score(player: Player, team_perf_mult: float = 1.0) -> float:
     pos = player.position.lower()
+    if player.position in _XIII_PROFILES:
+        # The role's own rating weights (engine/thirteen.py).
+        raw = sum(getattr(player, a, 50) * w for a, w in _XIII_PROFILES[player.position].items())
+        return round(raw * team_perf_mult, 2)
     if "zeroback" in pos or "zero" in pos:
         raw = (player.speed * 0.9 + player.kicking * 1.2 + player.lateral_skill * 1.1
                + player.awareness * 1.2 + player.stamina * 0.8) / 5.2
@@ -723,6 +788,15 @@ def _passes_volume_gate(pstats: dict, group: str, standings: dict, team_name: st
         # Keepers must have meaningful coverage snaps (at least ~20/game)
         if pstats.get("coverage_snaps", 0) < games * 15:
             return False
+    elif group == "split_end":
+        if pstats.get("kick_pass_receptions", 0) + pstats.get("rush_carries", 0) < games:
+            return False
+    elif group in ("upback", "concierge"):
+        if pstats.get("offensive_snaps", 0) < games * 10:
+            return False
+    elif group in ("rover", "wide_monitor"):
+        if pstats.get("defensive_snaps", 0) < games * 10:
+            return False
     return True
 
 
@@ -792,6 +866,12 @@ _AA_SLOTS = [
     ("safety",   "Safety",                _player_score),
     ("keeper_def", "Keeper",             _player_score),
     ("kicker",   "Kicker",               _player_score),
+    # Thirteen a side roles
+    ("split_end",    "Split End",        _player_score),
+    ("upback",       "Upback",           _player_score),
+    ("concierge",    "Concierge",        _player_score),
+    ("rover",        "Rover",            _player_score),
+    ("wide_monitor", "Wide Monitor",     _player_score),
 ]
 
 
@@ -919,7 +999,11 @@ def _stat_score_defense(stats: dict, team_perf_mult: float = 1.0) -> float:
     bells = stats.get("keeper_bells", 0)
     deflections = stats.get("kick_deflections", 0)
     raw = (tackles * 2 + sacks * 12 + tfl * 6 + hurries * 3
-           + bells * 4 + deflections * 5) / games
+           + bells * 4 + deflections * 5
+           # Interceptions, run stuffs and marks: the Rover's and Wide
+           # Monitor's work as much as anyone's.
+           + stats.get("def_ints", 0) * 15 + stats.get("run_stuffs", 0) * 3
+           + stats.get("marks", 0) * 6) / games
     return round(raw * team_perf_mult, 2)
 
 
@@ -1010,7 +1094,7 @@ def _select_individual_awards(
             group = _pos_group(p.position)
             if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
                 continue
-            if group in ("lineman", "safety", "keeper_def"):
+            if group in DEFENSIVE_GROUPS:
                 s = _stat_score_defense(pstats, mult)
             else:
                 s = _stat_score_any_offense(pstats, mult)
@@ -1081,7 +1165,7 @@ def _select_individual_awards(
                 if uid in seen:
                     continue
                 group = _pos_group(p.position)
-                if group not in ("lineman", "safety", "keeper_def"):
+                if group not in DEFENSIVE_GROUPS:
                     continue
                 pstats = _get_stats(t_name, p.name)
                 if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
@@ -1192,7 +1276,7 @@ def _select_individual_awards(
 
     # ── Defensive Player of the Year ──────────────────────────────────────
     # Minimum .600 team record required
-    def_groups = {"lineman", "safety", "keeper_def"}
+    def_groups = set(DEFENSIVE_GROUPS)
     best_def = None
     best_def_score = -1.0
     best_def_wpa = -999.0
@@ -1324,7 +1408,7 @@ def _select_conference_individual_awards(
             group = _pos_group(p.position)
             if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
                 continue
-            if group in ("lineman", "safety", "keeper_def"):
+            if group in DEFENSIVE_GROUPS:
                 s = _stat_score_defense(pstats, mult)
             else:
                 s = _stat_score_any_offense(pstats, mult)
@@ -1365,7 +1449,7 @@ def _select_conference_individual_awards(
              f"{conference_name} Offensive Player of the Year ({best_off[1]})")
 
     # Conference Defensive Player of the Year — no min record, team mult handles it
-    def_groups = {"lineman", "safety", "keeper_def"}
+    def_groups = set(DEFENSIVE_GROUPS)
     best_def = None
     best_def_score = -1.0
     best_def_wpa = -999.0
