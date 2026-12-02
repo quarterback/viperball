@@ -22,6 +22,18 @@ PLAYERS_PER_SIDE = 13
 # as the same position.
 POSITION_ALIASES = {"Deep End": "Keeper"}
 
+# Bad snaps (owner, December 2, 2026). The Concierge's Technique (hands and
+# awareness) sets how often a snap to the kicker or punter goes wrong.
+BAD_SNAP_BASE = 0.010      # chance per kicking snap at Technique 50
+BAD_SNAP_RANGE = (0.003, 0.03)
+
+
+def bad_snap_chance(technique):
+    """Chance a kicking snap goes wrong, from the Concierge's Technique
+    (25 to 95 scale, after fatigue)."""
+    lo, hi = BAD_SNAP_RANGE
+    return max(lo, min(hi, BAD_SNAP_BASE * (1.0 + (50.0 - technique) / 40.0)))
+
 
 def canonical_position(position):
     return POSITION_ALIASES.get(position, position)
@@ -44,18 +56,87 @@ OBJECTIVE_UPBACK = {
     "hurry_up": -.12, "multi_score_comeback": -.12, "pursue_score": -.05, "extend_lead": -.03,
 }
 
-# Weights use the real ratings the engine already tracks. Line grades
-# contribute directly to assignment fit and to the public position overall.
-PROFILES = {
-    CONCIERGE: {"power": .25, "awareness": .20, "agility": .10,
-                "pass_block": .25, "run_block": .20},
-    WIDE_MONITOR: {"speed": .28, "hands": .23, "agility": .17, "awareness": .22,
-                   "kick_accuracy": .06, "tackling": .04},
-    ROVER: {"tackling": .28, "awareness": .24, "speed": .16, "agility": .20, "run_stop": .12},
-    UPBACK: {"power": .22, "hands": .18, "awareness": .14, "agility": .12,
-             "run_block": .20, "pass_block": .14},
-    SPLIT_END: {"speed": .35, "hands": .33, "agility": .22, "lateral_skill": .10},
+# ── Role ratings (owner's role table, December 2026) ──
+# The role table names ratings in plain football terms. Each maps onto
+# ratings the engine already tracks (owner approved, December 2, 2026).
+# Jumping/Aerial has no counterpart and is folded into hands.
+RATING_MAP = {
+    "Strength": ("power",),
+    "Blocking": ("run_block", "pass_block"),
+    "Protection": ("pass_block",),
+    "Awareness": ("awareness",),
+    "Balance": ("power", "agility"),
+    "Technique": ("hands", "awareness"),        # snap handling and composure
+    "Snap Accuracy": ("hands",),
+    "Stamina": ("stamina",),
+    "Hands": ("hands",),
+    "Speed": ("speed",),
+    "Agility": ("agility",),
+    "Kicking": ("kicking", "kick_accuracy"),
+    "Jumping": ("hands",),
+    "Tackling": ("tackling",),
+    "Pursuit": ("speed", "tackling"),
+    "Coverage": ("awareness", "agility"),
+    "Block Shedding": ("run_stop", "pass_rush_strength"),
+    "Carrying": ("hands", "power"),            # ball security is hands in the engine
+    "Trucking": ("power",),
+    "Acceleration": ("agility",),
+    "Receiving": ("hands",),
+    "Route Craft": ("awareness",),
+    "Lateral Vision": ("lateral_skill",),
+    "Contested Catch": ("hands", "power"),
 }
+
+# Core ratings are always shown for the role; secondary ratings drive
+# archetypes and are highlighted by badge.
+CORE = {
+    CONCIERGE: ("Strength", "Blocking", "Awareness", "Balance", "Technique"),
+    WIDE_MONITOR: ("Hands", "Speed", "Agility", "Awareness"),
+    ROVER: ("Tackling", "Awareness", "Pursuit", "Agility", "Coverage"),
+    UPBACK: ("Strength", "Blocking", "Balance", "Awareness", "Carrying"),
+    SPLIT_END: ("Speed", "Acceleration", "Hands", "Agility", "Receiving"),
+}
+SECONDARY = {
+    CONCIERGE: ("Snap Accuracy", "Stamina"),
+    WIDE_MONITOR: ("Kicking", "Jumping", "Pursuit"),
+    ROVER: ("Block Shedding", "Strength", "Speed", "Stamina"),
+    UPBACK: ("Hands", "Protection", "Trucking"),
+    SPLIT_END: ("Contested Catch", "Route Craft", "Lateral Vision"),
+}
+CORE_SHARE = 0.80   # of a role's overall from its core ratings; the rest from secondary
+
+
+def _weights(terms, share):
+    out = {}
+    for term in terms:
+        attrs = RATING_MAP[term]
+        for attr in attrs:
+            out[attr] = out.get(attr, 0.0) + share / len(terms) / len(attrs)
+    return out
+
+
+def _profile(position):
+    w = _weights(CORE[position], CORE_SHARE)
+    for attr, v in _weights(SECONDARY[position], 1.0 - CORE_SHARE).items():
+        w[attr] = w.get(attr, 0.0) + v
+    return {attr: round(v, 4) for attr, v in sorted(w.items())}
+
+
+def role_attributes(position, terms):
+    """The engine ratings behind a list of role table terms, in order."""
+    seen = []
+    for term in terms:
+        for attr in RATING_MAP[term]:
+            if attr not in seen:
+                seen.append(attr)
+    return tuple(seen)
+
+
+# The weights every rating of the role uses: overall, position fit,
+# scouting, recruiting and development read this one table.
+PROFILES = {position: _profile(position) for position in CORE}
+CORE_ATTRIBUTES = {position: role_attributes(position, terms) for position, terms in CORE.items()}
+SECONDARY_ATTRIBUTES = {position: role_attributes(position, terms) for position, terms in SECONDARY.items()}
 
 STAT_OFFSETS = {
     CONCIERGE: {"power": 12, "awareness": 8, "hands": 4, "speed": -8, "kicking": -8},
@@ -65,44 +146,56 @@ STAT_OFFSETS = {
     SPLIT_END: {"speed": 13, "agility": 10, "hands": 12, "lateral_skill": 5},
 }
 
-# The two skills that distinguish each archetype from its positional peers.
-ARCHETYPES = {
+# What each archetype peaks in, from the role table, and the engine
+# ratings behind it.
+ARCHETYPE_TERMS = {
     CONCIERGE: {
-        "cc_anchor": ("Anchor", ("power", "pass_block")),
-        "cc_technician": ("Technician", ("awareness", "agility")),
-        "cc_road_grader": ("Road Grader", ("power", "run_block")),
+        "cc_anchor": ("Anchor", ("Strength", "Balance", "Awareness")),
+        "cc_technician": ("Technician", ("Technique", "Awareness")),
+        "cc_road_grader": ("Road Grader", ("Strength", "Blocking")),
     },
     WIDE_MONITOR: {
-        "wm_ball_hawk": ("Ball Hawk", ("hands", "awareness")),
-        "wm_lockdown": ("Lockdown", ("speed", "agility")),
-        "wm_sweeper": ("Sweeper", ("speed", "tackling")),
-        "wm_playmaker": ("Playmaker", ("hands", "kick_accuracy")),
+        "wm_ball_hawk": ("Ball Hawk", ("Hands", "Awareness")),
+        "wm_lockdown": ("Lockdown", ("Speed", "Agility", "Awareness")),
+        "wm_sweeper": ("Sweeper", ("Awareness", "Pursuit", "Speed")),
+        "wm_playmaker": ("Playmaker", ("Hands", "Agility", "Kicking")),
     },
     ROVER: {
-        "rv_run_stopper": ("Run Stopper", ("tackling", "run_stop")),
-        "rv_pursuit": ("Pursuit Specialist", ("speed", "tackling")),
-        "rv_coverage": ("Coverage Rover", ("agility", "awareness")),
-        "rv_disruptor": ("Disruptor", ("agility", "pass_rush_technique")),
+        "rv_run_stopper": ("Run Stopper", ("Tackling", "Awareness", "Block Shedding")),
+        "rv_pursuit": ("Pursuit Specialist", ("Pursuit", "Speed", "Agility")),
+        "rv_coverage": ("Coverage Rover", ("Coverage", "Agility", "Awareness")),
+        "rv_disruptor": ("Disruptor", ("Agility", "Pursuit", "Tackling")),
     },
     UPBACK: {
-        "ub_lead_blocker": ("Lead Blocker", ("power", "run_block")),
-        "ub_power_back": ("Power Back", ("power", "agility")),
-        "ub_receiving_back": ("Receiving Back", ("hands", "lateral_skill")),
-        "ub_protector": ("Protector", ("awareness", "pass_block")),
+        "ub_lead_blocker": ("Lead Blocker", ("Blocking", "Awareness", "Balance")),
+        "ub_power_back": ("Power Back", ("Carrying", "Strength", "Balance")),
+        "ub_receiving_back": ("Receiving Back", ("Hands", "Awareness", "Carrying")),
+        "ub_protector": ("Protector", ("Blocking", "Strength", "Protection")),
     },
     SPLIT_END: {
-        "se_deep_threat": ("Deep Threat", ("speed", "agility")),
-        "se_possession": ("Possession Receiver", ("hands", "awareness")),
-        "se_route_specialist": ("Route Specialist", ("agility", "awareness")),
-        "se_contested_catch": ("Contested Catch Specialist", ("hands", "power")),
+        "se_deep_threat": ("Deep Threat", ("Speed", "Acceleration", "Hands")),
+        "se_possession": ("Possession Receiver", ("Hands", "Awareness", "Agility")),
+        "se_route_specialist": ("Route Specialist", ("Agility", "Acceleration", "Awareness")),
+        "se_contested_catch": ("Contested Catch Specialist", ("Hands", "Balance", "Receiving")),
     },
+}
+# Same shape as before: key -> (label, engine ratings the archetype peaks in).
+ARCHETYPES = {
+    position: {key: (label, role_attributes(position, terms))
+               for key, (label, terms) in table.items()}
+    for position, table in ARCHETYPE_TERMS.items()
 }
 
 
 def archetype_for(position, rating):
+    """The archetype whose peak ratings stand out most. Archetypes peak in
+    two or three ratings, so they compare on the average, not the sum."""
     offsets = STAT_OFFSETS[position]
-    return max(ARCHETYPES[position], key=lambda key: sum(
-        rating(stat) - offsets.get(stat, 0) for stat in ARCHETYPES[position][key][1]))
+
+    def lead(key):
+        stats = ARCHETYPES[position][key][1]
+        return sum(rating(stat) - offsets.get(stat, 0) for stat in stats) / len(stats)
+    return max(ARCHETYPES[position], key=lead)
 
 
 def upback_share(style, mode, down, yards_to_go, field_position, quality_edge,

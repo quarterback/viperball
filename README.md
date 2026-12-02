@@ -416,6 +416,42 @@ Defensive line archetypes, read from the line play ratings below:
 
 Offensive line archetypes: **Pass Protector** (keeps rushers off the kicker), **Road Grader** (moves defenders off the ball on runs) and **Balanced Lineman**.
 
+### Thirteen a Side Role Ratings
+
+Each new role has core ratings, which always show, and secondary ratings, which shape her archetype. The role table uses football terms; each reads from ratings every player already has.
+
+| Term | Ratings it reads |
+|---|---|
+| Strength, Trucking | power |
+| Blocking | run block and pass block |
+| Protection | pass block |
+| Balance | power and agility |
+| Technique, the Concierge's snap craft | hands and awareness |
+| Snap Accuracy, Hands, Receiving, Jumping | hands |
+| Carrying | hands (ball security) and power |
+| Pursuit | speed and tackling |
+| Coverage | awareness and agility |
+| Block Shedding | run stop and pass rush strength |
+| Acceleration | agility |
+| Route Craft | awareness |
+| Lateral Vision | lateral skill |
+| Contested Catch | hands and power |
+| Kicking | kicking and kick accuracy |
+
+| Role | Core | Secondary |
+|---|---|---|
+| Concierge | Strength, Blocking, Awareness, Balance, Technique | Snap Accuracy, Stamina |
+| Wide Monitor | Hands, Speed, Agility, Awareness | Kicking, Jumping, Pursuit |
+| Rover | Tackling, Awareness, Pursuit, Agility, Coverage | Block Shedding, Strength, Speed, Stamina |
+| Upback | Strength, Blocking, Balance, Awareness, Carrying | Hands, Protection, Trucking |
+| Split End | Speed, Acceleration, Hands, Agility, Receiving | Contested Catch, Route Craft, Lateral Vision |
+
+A role's overall is 80 percent its core ratings and 20 percent its secondary ratings, each term weighted equally. Position fit, scouting, recruiting and development read the same weights. Each archetype peaks in two or three of these terms: Anchor (Strength, Balance, Awareness), Technician (Technique, Awareness), Road Grader (Strength, Blocking); Ball Hawk (Hands, Awareness), Lockdown (Speed, Agility, Awareness), Sweeper (Awareness, Pursuit, Speed), Playmaker (Hands, Agility, Kicking); Run Stopper (Tackling, Awareness, Block Shedding), Pursuit Specialist (Pursuit, Speed, Agility), Coverage Rover (Coverage, Agility, Awareness), Disruptor (Agility, Pursuit, Tackling); Lead Blocker (Blocking, Awareness, Balance), Power Back (Carrying, Strength, Balance), Receiving Back (Hands, Awareness, Carrying), Protector (Blocking, Strength, Protection); Deep Threat (Speed, Acceleration, Hands), Possession Receiver (Hands, Awareness, Agility), Route Specialist (Agility, Acceleration, Awareness), Contested Catch Specialist (Hands, Balance, Receiving). A player gets the archetype whose peaks stand out most, compared on the average.
+
+**Bad snaps.** On a snap kick, field goal or punt the snap can go wrong. The chance is about 1 percent for a Concierge with Technique 50, falling to 0.3 percent for the best and rising to 3 percent for the worst; fatigue counts against her, and a team with no Concierge on the field snaps as if she were 40. A bad snap is a fourth way for a snap kick to miss; it leaves a field goal less than half as likely; and it gives the rush an extra beat on a punt, so many more are blocked. The play by play notes it.
+
+The Concierge and the Wide Monitor are never listed as Seagulls; the Rover and the Split End can be.
+
 ### Line Play Ratings
 
 Every player has five line play ratings on the same scale as her other ratings (a typical player is about 35, a star 60 or more):

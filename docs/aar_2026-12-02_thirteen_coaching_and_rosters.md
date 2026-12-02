@@ -34,6 +34,12 @@ The expansion added five positions (Concierge, Wide Monitor, Rover, Upback, Spli
 - **Seagulls.** The rulebook says the Concierge and the Wide Monitor are never Seagulls. Either could be listed before; both are now excluded (`thirteen.NEVER_SEAGULL`). The Rover and Split End stay eligible.
 - `tests/test_seagull_learning.py::test_real_games_produce_evidence` fails on the branch before and after this change.
 
-## Open
+## Role ratings and bad snaps
 
-- The role rating profiles are waiting on the owner's answer to how the supplied rating names map onto the engine's ratings.
+The owner supplied a role table with core ratings, secondary ratings and archetype peaks in football terms, several of which the engine does not track (Balance, Technique, Pursuit, Coverage, Acceleration, Carrying and others). Asked first; the owner approved mapping each term onto existing ratings (`thirteen.RATING_MAP`) and chose to add bad snaps for the Concierge's Technique.
+
+- `engine/thirteen.py` now holds the table: `CORE`, `SECONDARY`, `RATING_MAP`, `CORE_ATTRIBUTES` and `SECONDARY_ATTRIBUTES` for display, and `ARCHETYPE_TERMS`. `PROFILES` is derived from it: 80 percent core, 20 percent secondary, each term equal and split evenly over its ratings. Overall, position fit, scouting, recruiting and development already read `PROFILES`, so they all follow. `ARCHETYPES` keep their shape (key, label, ratings) with the owner's peaks.
+- `archetype_for` compared archetypes on the sum of their peak ratings; with two and three rating archetypes that favored the three. It now compares the average.
+- Bad snaps: `thirteen.bad_snap_chance` from Technique (hands and awareness, after fatigue): 1 percent at 50, 0.3 to 3 percent at the extremes. A bad snap is a miss cause on a snap kick, multiplies a field goal's chance by 0.45, and raises a punt's block chance (times three plus 0.08, capped at 0.6). Settings: `bad_snaps_enabled`, `bad_snap_place_kick_mult`, `bad_snap_punt_block_add`. The result's kicking summary adds `snap_kick_misses_snap`.
+- Overall medians in a fresh league: Split End 43, Wide Monitor 41, Concierge 39, Rover 38, Upback 37, against about 28 to 34 for the older positions, whose overall uses a broad formula. The share of new role players under 25 is lower than for older positions. Not tuned.
+- 20 game smoke run: 1 bad snap in 254 kicking snaps, about 61 points a game.

@@ -203,6 +203,11 @@ V2_ENGINE_CONFIG = {
     # Game day management: live objectives, clock, timeouts, late downs and
     # staff recommendations (engine/game_management.py, GM_CONFIG).
     "game_management_enabled": True,
+    # Bad snaps on kicking plays, set by the Concierge's Technique
+    # (engine/thirteen.py, bad_snap_chance).
+    "bad_snaps_enabled": True,
+    "bad_snap_place_kick_mult": 0.45,
+    "bad_snap_punt_block_add": 0.08,
     "rotation_profiles": {
         "Zeroback":        {"side": "offense", "slots": 1, "out": 46, "back": 72, "rest": 0.02,  "max_swaps": 1, "load": 0.8},
         "Viper":           {"side": "offense", "slots": 1, "out": 58, "back": 80, "rest": 0.05,  "max_swaps": 1, "load": 1.0},
@@ -7138,6 +7143,25 @@ class ViperballEngine:
         self._off_personnel[side] = (XIII.UPBACK if self._off_personnel_rng.random() < share
                                     else XIII.SPLIT_END)
 
+    def _bad_snap(self) -> bool:
+        """Does this kicking snap go wrong? The Concierge's Technique (hands
+        and awareness, after fatigue) sets the chance (engine/thirteen.py)."""
+        if not V2_ENGINE_CONFIG.get("bad_snaps_enabled", True):
+            return False
+        team = self.get_offensive_team()
+        snappers = self._players_in_roles(team, "offense", (XIII.CONCIERGE,))
+        if snappers:
+            c = snappers[0]
+            technique = scale_rating((c.hands + c.awareness) / 2.0) * self.player_fatigue_modifier(c)
+        else:
+            technique = 40.0  # nobody trained to snap
+        if random.random() < XIII.bad_snap_chance(technique):
+            counts = self.__dict__.setdefault("_bad_snaps", {"home": 0, "away": 0})
+            counts[self.state.possession] += 1
+            self._snap_bad_note = True
+            return True
+        return False
+
     def _players_in_roles(self, team, side, roles):
         lineup = self._lineup(team, self._unavailable_in_game(team), side)
         return [p for p, role in lineup if role in roles]
@@ -11996,6 +12020,7 @@ class ViperballEngine:
         self._snap_star = False
         self._snap_marks = None
         self._snap_receiver = None
+        self._snap_bad_note = False
         self._snap_kicker = None
         self._snap_kick_distance = None
         self._snap_monster = None
@@ -12081,9 +12106,12 @@ class ViperballEngine:
         causes = getattr(self, "_snap_kick_miss_causes", None)
         if causes and play.play_type == "drop_kick" and play.result != "successful_kick":
             play.kick_miss = list(causes)
-            words = {"execution": "off the boot", "weather": "the weather", "pressure": "the rush"}
+            words = {"execution": "off the boot", "weather": "the weather", "pressure": "the rush",
+                     "snap": "a bad snap"}
             play.description += " [missed: " + ", ".join(words[c] for c in causes) + "]"
         self._finish_suggested_call(play)
+        if getattr(self, "_snap_bad_note", False) and play.play_type in ("place_kick", "punt"):
+            play.description += " [bad snap]"
         if play.snap_possession != self.state.possession:
             self._drive_probe = None
         self._credit_uncredited_run(play, rush_before)
@@ -17973,6 +18001,9 @@ class ViperballEngine:
         if getattr(self, "_snap_lineup", None) is None:
             self._credit_snap_counts(specialist=punter)
         block_prob = self.calculate_block_probability(kick_type="punt") * PUNT.BLOCK_MULT[punt_kind]
+        if self._bad_snap():
+            # A bad snap gives the rush an extra beat on the punter.
+            block_prob = min(0.6, block_prob * 3.0 + V2_ENGINE_CONFIG.get("bad_snap_punt_block_add", 0.08))
         if random.random() < block_prob:
             st_blocker = self._st_blocker(receiving_team)
             kicking_team = self.state.possession
@@ -18551,6 +18582,8 @@ class ViperballEngine:
             miss_causes.append("weather")
         if random.random() < factors["pressure"]:
             miss_causes.append("pressure")
+        if self._bad_snap():
+            miss_causes.append("snap")
         self._snap_kick_miss_causes = miss_causes
         kicker.game_kick_attempts += 1
         kicker.game_dk_attempts += 1
@@ -18939,6 +18972,10 @@ class ViperballEngine:
         weather_kick_mod = self._kick_weather_accuracy()
         success_prob *= (1.0 + kick_acc + kick_arch_bonus + weather_kick_mod)
         success_prob = max(0.10, min(0.98, success_prob))
+        bad_snap = self._bad_snap()
+        if bad_snap:
+            # The holder has to field it and get it down: most go wide.
+            success_prob *= V2_ENGINE_CONFIG.get("bad_snap_place_kick_mult", 0.45)
         kicker.game_kick_attempts += 1
         kicker.game_pk_attempts += 1
 
@@ -21272,6 +21309,7 @@ class ViperballEngine:
             "drop_kicks_made": len(drop_kicks),
             "drop_kicks_attempted": len(drop_kicks_attempted),
             "snap_kick_misses_execution": sum(1 for p in drop_kicks_attempted if "execution" in (getattr(p, "kick_miss", None) or ())),
+            "snap_kick_misses_snap": sum(1 for p in drop_kicks_attempted if "snap" in (getattr(p, "kick_miss", None) or ())),
             "snap_kick_misses_weather": sum(1 for p in drop_kicks_attempted if "weather" in (getattr(p, "kick_miss", None) or ())),
             "snap_kick_misses_pressure": sum(1 for p in drop_kicks_attempted if "pressure" in (getattr(p, "kick_miss", None) or ())),
             "place_kicks_made": len(place_kicks),

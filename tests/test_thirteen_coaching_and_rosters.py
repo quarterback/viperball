@@ -93,3 +93,30 @@ def test_concierge_and_wide_monitor_are_never_seagulls():
     from engine.game_engine import ViperballEngine
     assert set(XIII.NEVER_SEAGULL) == {"Concierge", "Wide Monitor"}
     assert "XIII.NEVER_SEAGULL" in inspect.getsource(ViperballEngine._seagull_listing)
+
+
+def test_role_profiles_follow_the_role_table():
+    for role in XIII.POSITIONS:
+        w = XIII.PROFILES[role]
+        assert abs(sum(w.values()) - 1.0) < 1e-3
+        core = XIII._weights(XIII.CORE[role], XIII.CORE_SHARE)
+        assert abs(sum(core.values()) - XIII.CORE_SHARE) < 1e-6
+        assert set(core) <= set(w)
+    assert XIII.CORE_ATTRIBUTES["Split End"] == ("speed", "agility", "hands")
+    assert XIII.ARCHETYPES["Concierge"]["cc_technician"][1] == ("hands", "awareness")
+    assert XIII.RATING_MAP["Carrying"] == ("hands", "power")
+
+
+def test_archetype_compares_peaks_by_average():
+    # A Technician (two peaks) is not beaten just because Anchor lists three.
+    base = {"power": 50, "agility": 50, "awareness": 80, "hands": 85,
+            "run_block": 50, "pass_block": 50, "stamina": 50}
+    off = XIII.STAT_OFFSETS["Concierge"]
+    rating = lambda s: base.get(s, 50) + off.get(s, 0)
+    assert XIII.archetype_for("Concierge", rating) == "cc_technician"
+
+
+def test_bad_snap_chance_follows_technique():
+    assert XIII.bad_snap_chance(90) < XIII.bad_snap_chance(50) < XIII.bad_snap_chance(30)
+    lo, hi = XIII.BAD_SNAP_RANGE
+    assert XIII.bad_snap_chance(99) >= lo and XIII.bad_snap_chance(0) <= hi
