@@ -178,7 +178,7 @@
   <div class="pl-group"><h3>Keeper</h3><table class="pl-kv no-sort"><tbody>
     {% if st.coverage_snaps >= 10 %}
     {{ kv('Keeper rating', st.kpr, 'stat-elite' if st.kpr >= 7.0 else ('stat-good' if st.kpr >= 4.0 else '')) }}
-    {{ kv('Points allowed a game (ERA)', "%.2f"|format(st.keeper_era), 'stat-elite' if st.keeper_era <= 2.5 else ('stat-good' if st.keeper_era <= 4.0 else ('stat-bad' if st.keeper_era >= 6.0 else ''))) }}
+    {{ kv('PAC (points allowed in coverage, per 9 snaps)', "%.2f"|format(st.keeper_pac), 'stat-elite' if st.keeper_pac <= 2.5 else ('stat-good' if st.keeper_pac <= 4.0 else ('stat-bad' if st.keeper_pac >= 6.0 else ''))) }}
     {% endif %}
     {{ kv('Keeper tackles', st.keeper_tackles) }}
     {{ kv('Bells', st.keeper_bells, 'stat-elite' if st.keeper_bells >= 3 else '') }}

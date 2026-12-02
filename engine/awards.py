@@ -24,7 +24,7 @@ INDIVIDUAL TROPHIES
   Best Kicker               – Outstanding kicker.
 
   Diamond Gloves            – Outstanding defensive backfield player (keeper/safety),
-                              judged on KPR (Keeper Rating) and ERA alone. Keepers carry
+                              judged on KPR (Keeper Rating) and PAC (points allowed in coverage) alone. Keepers carry
                               no WPA, the way FIP leaves out what a pitcher does not control.
 
   Venus Award                   – Offensive Player of the Year.
@@ -415,12 +415,12 @@ def _stat_score_for_group(stats: dict, group: str, team_perf_mult: float = 1.0) 
         # Offensive line: blocks and pancakes per game.
         raw = (stats.get("blocks", 0) * 2 + stats.get("pancakes", 0) * 6) / games
     elif group == "keeper_def":
-        # KPR (0-10) and inverted ERA (0-10). Keepers carry no WPA, the way
+        # KPR (0-10) and inverted PAC (0-10). Keepers carry no WPA, the way
         # FIP leaves out what a pitcher does not control.
         kpr = _compute_kpr(stats)
-        era = _compute_keeper_era(stats)
-        inv_era = max(0.0, 10.0 - era)
-        raw = kpr * 0.5 + inv_era * 0.5
+        pac = _compute_keeper_pac(stats)
+        inv_pac = max(0.0, 10.0 - pac)
+        raw = kpr * 0.5 + inv_pac * 0.5
     elif group == "safety":
         tackles = stats.get("tackles", 0)
         sacks = stats.get("sacks", 0)
@@ -481,8 +481,8 @@ def _format_stat_line(stats: dict, group: str) -> str:
         deflections = stats.get("kick_deflections", 0)
         coverage = stats.get("coverage_snaps", 0)
         kpr = _compute_kpr(stats)
-        era = _compute_keeper_era(stats)
-        parts.append(f"{deflections} DEFL, {k_tackles} TKL, {bells} BLL, {coverage} COV | {kpr} KPR, {era:.2f} ERA")
+        pac = _compute_keeper_pac(stats)
+        parts.append(f"{deflections} DEFL, {k_tackles} TKL, {bells} BLL, {coverage} COV | {kpr} KPR, {pac:.2f} PAC")
     elif group == "lineman":
         parts.append(f"{stats.get('tackles', 0)} TKL, {stats.get('sacks', 0)} sacks, "
                      f"{stats.get('tfl', 0)} TFL, {stats.get('hurries', 0)} HUR")
@@ -551,7 +551,7 @@ def _build_season_stats_dict(stats: dict, group: str) -> dict:
         d["coverage_snaps"] = stats.get("coverage_snaps", 0)
         d["muffs"] = stats.get("muffs", 0)
         d["kpr"] = _compute_kpr(stats)
-        d["keeper_era"] = _compute_keeper_era(stats)
+        d["keeper_pac"] = _compute_keeper_pac(stats)
     elif group in ("lineman", "off_line"):
         d["blocks"] = stats.get("blocks", 0)
         d["pancakes"] = stats.get("pancakes", 0)
@@ -658,16 +658,14 @@ def _compute_kpr(stats: dict) -> float:
     return round(min(10.0, max(0.0, raw)), 1)
 
 
-def _compute_keeper_era(stats: dict) -> float:
-    """Compute Keeper ERA — an ERA-style rate stat. Lower is better.
-
-    Like a pitcher's ERA tracks earned runs allowed per 9 innings,
-    Keeper ERA tracks points scored against the keeper's coverage
-    per 9 coverage snaps. Built from actual per-play attribution:
-    the game engine tracks points_allowed_in_coverage and
+def _compute_keeper_pac(stats: dict) -> float:
+    """PAC, points allowed in coverage: points scored against the keeper's
+    coverage per 9 coverage snaps. Lower is better. (It was called Keeper
+    ERA, a baseball name for a different thing.) Built from actual per-play
+    attribution: the game engine tracks points_allowed_in_coverage and
     completions_allowed_in_coverage on each keeper/safety.
 
-    ERA = (points_allowed_in_coverage / coverage_snaps) * 9
+    PAC = (points_allowed_in_coverage / coverage_snaps) * 9
 
     Elite: < 2.50 | Good: 2.50-4.00 | Average: 4.00-5.50 | Poor: > 5.50
     """
@@ -675,8 +673,12 @@ def _compute_keeper_era(stats: dict) -> float:
     if coverage < 10:
         return 9.99  # insufficient sample
     pts_allowed = stats.get("points_allowed_in_coverage", 0)
-    era = (pts_allowed / coverage) * 9.0
-    return round(max(0.0, min(9.99, era)), 2)
+    pac = (pts_allowed / coverage) * 9.0
+    return round(max(0.0, min(9.99, pac)), 2)
+
+
+# Older name, kept for anything that still imports it.
+_compute_keeper_era = _compute_keeper_pac
 
 
 def _kicker_score(player: Player, team_perf_mult: float = 1.0) -> float:
@@ -1194,8 +1196,8 @@ def _select_individual_awards(
         _add(best_k[0], best_k[1], "Best Kicker",
              f"Nation's outstanding kicker ({best_k[1]})", group="kicker")
 
-    # ── Diamond Gloves (best defensive backfield player by KPR + ERA + WPA) ──
-    # Keepers and safeties eligible. Composite score: KPR, inverted ERA, WPA.
+    # ── Diamond Gloves (best defensive backfield player by KPR + PAC) ──
+    # Keepers and safeties eligible. Composite score: KPR and inverted PAC.
     # Minimum .500 team record required, must have meaningful coverage snaps.
     best_dg = None
     best_dg_score = -999.0
@@ -1215,20 +1217,20 @@ def _select_individual_awards(
             if pstats.get("coverage_snaps", 0) < 20:
                 continue
             kpr = _compute_kpr(pstats)
-            era = _compute_keeper_era(pstats)
-            inv_era = max(0.0, 10.0 - era)
-            # Composite: KPR (0-10) and inverted ERA (0-10). Keepers carry no
+            pac = _compute_keeper_pac(pstats)
+            inv_pac = max(0.0, 10.0 - pac)
+            # Composite: KPR (0-10) and inverted PAC (0-10). Keepers carry no
             # WPA; a safety's WPA is left out too so both are judged alike.
-            dg_score = kpr * 0.5 + inv_era * 0.5
+            dg_score = kpr * 0.5 + inv_pac * 0.5
             if dg_score > best_dg_score:
                 best_dg_score = dg_score
                 best_dg = (p, t_name, pstats)
     if best_dg:
         p, t, pstats = best_dg
         kpr = _compute_kpr(pstats)
-        era = _compute_keeper_era(pstats)
+        pac = _compute_keeper_pac(pstats)
         _add(p, t, "Diamond Gloves",
-             f"Nation's outstanding defensive back — {kpr} KPR, {era:.2f} ERA ({t})")
+             f"Nation's outstanding defensive back — {kpr} KPR, {pac:.2f} PAC ({t})")
 
     # ── Offensive Player of the Year ──────────────────────────────────────
     # Minimum .600 team record required
@@ -1484,9 +1486,9 @@ def _select_conference_individual_awards(
     if best_conf_dg:
         p, t, pstats = best_conf_dg
         kpr = _compute_kpr(pstats)
-        era = _compute_keeper_era(pstats)
+        pac = _compute_keeper_pac(pstats)
         _add(p, t, f"{conference_name} Diamond Gloves",
-             f"{conference_name} outstanding defensive back — {kpr} KPR, {era:.2f} ERA ({t})")
+             f"{conference_name} outstanding defensive back — {kpr} KPR, {pac:.2f} PAC ({t})")
 
     # Conference Freshman of the Year — no min record
     best_fresh = None

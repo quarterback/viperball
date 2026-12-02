@@ -337,7 +337,7 @@
 <div><h3>Keeper</h3><table class="vb-table"><tbody>
   {% if st.coverage_snaps >= 10 %}
   <tr><th scope="row" title="Keeper performance rating, higher is better">Keeper rating</th><td class="num">{{ st.kpr }}</td></tr>
-  <tr><th scope="row" title="Points allowed per coverage unit, lower is better">Keeper ERA</th><td class="num">{{ "%.2f"|format(st.keeper_era) }}</td></tr>
+  <tr><th scope="row" title="Points allowed in coverage per 9 coverage snaps, lower is better">PAC (points allowed in coverage)</th><td class="num">{{ "%.2f"|format(st.keeper_pac) }}</td></tr>
   {% endif %}
   <tr><th scope="row">Keeper tackles</th><td class="num">{{ st.keeper_tackles }}</td></tr>
   <tr><th scope="row">Bells</th><td class="num">{{ st.keeper_bells }}</td></tr>

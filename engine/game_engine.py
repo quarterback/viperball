@@ -1896,7 +1896,7 @@ class Player:
     game_fake_td_allowed: int = 0
     game_keeper_tackles: int = 0
     game_keeper_return_yards: int = 0
-    # ERA tracking — points/completions allowed while in coverage
+    # PAC (points allowed in coverage) tracking — points/completions allowed while in coverage
     game_points_allowed_in_coverage: float = 0.0
     game_completions_allowed_in_coverage: int = 0
     # Snap counts
@@ -12316,7 +12316,7 @@ class ViperballEngine:
             self._paired_pace(play_family)
         play_type = PLAY_FAMILY_TO_TYPE.get(play_family, PlayType.RUN)
 
-        # Track who started with possession for ERA attribution
+        # Track who started with possession for PAC attribution
         self._play_start_possession = self.state.possession
         # Credit snap counts before the play resolves
         self._credit_snap_counts()
@@ -17607,7 +17607,7 @@ class ViperballEngine:
             # Kick pass "floor-spacing": successful completion spreads
             # the defense thin, reducing tackle effectiveness next play
             self._spread_thin_next_play = True
-            # ERA tracking: attribute completion to coverage defender
+            # PAC (points allowed in coverage) tracking: attribute completion to coverage defender
             if matched_defender and ("keeper" in matched_defender.position.lower()
                                      or "safety" in matched_defender.position.lower()):
                 matched_defender.game_completions_allowed_in_coverage += 1
@@ -19125,7 +19125,7 @@ class ViperballEngine:
             self.state.home_score += points
         else:
             self.state.away_score += points
-        # ERA tracking: only attribute to keeper when the scoring team
+        # PAC (points allowed in coverage) tracking: only attribute to keeper when the scoring team
         # is the one that started the play with possession (offensive score).
         # Defensive scores (INT return TDs, safeties) change possession first,
         # so self.state.possession != self._play_start_possession.
@@ -20763,7 +20763,7 @@ class ViperballEngine:
             def_side = "away" if side == "home" else "home"
             defenders = pd.get("defenders") or []
             # Keepers carry no WPA, the way FIP leaves out what a pitcher
-            # does not control: their value is measured by KPR and ERA.
+            # does not control: their value is measured by KPR and PAC.
             # A play's defensive share is split among the other defenders.
             charged = [dl for dl in defenders
                        if not _no_wpa(_player_lookup.get((def_side, dl)))]

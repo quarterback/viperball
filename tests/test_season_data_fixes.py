@@ -103,3 +103,16 @@ def test_wide_monitors_carry_no_wpa_either():
     assert set(NO_WPA_POSITIONS) == {"Keeper", "Wide Monitor"}
     assert _no_wpa(SimpleNamespace(position="Wide Monitor"))
     assert not _no_wpa(SimpleNamespace(position="Rover"))
+
+
+def test_keeper_coverage_stat_is_called_pac():
+    import inspect
+    from engine import awards
+    stats = {"games": 10, "coverage_snaps": 400, "points_allowed_in_coverage": 60}
+    assert awards._compute_keeper_pac(stats) == 1.35
+    assert "PAC" in awards._format_stat_line(stats, "keeper_def")
+    assert "ERA" not in awards._format_stat_line(stats, "keeper_def")
+    assert "keeper_pac" in awards._build_season_stats_dict(stats, "keeper_def")
+    for path in ("stats_site/templates/college/player.html", "stats_site/templates/pro/player.html",
+                 "stats_site/templates/college/awards.html"):
+        assert "ERA" not in open(path).read(), path
