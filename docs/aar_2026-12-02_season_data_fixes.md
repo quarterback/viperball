@@ -19,8 +19,14 @@ The owner shared the exports and award tables from the last 11 a side season (pl
 | Diamond Gloves showed only games and WPA | The awards page's badges had no Keeper, kicker, blocking, interception, mark or new role fields | Fixed: one badge macro covers every award group |
 | `&Delta;` printed literally in the college team stats headers | The sortable header helper escapes its label | Fixed: the header uses the Δ character |
 
-Not changed: Keepers' WPA runs negative (median about -15) because coverage completions count against them; that is the WPA model's design, not a data fault. The Best Lateral Specialist is judged on rushing production; a lateral based measure would be a design change.
+Keepers' WPA ran negative (median about -15) because coverage completions counted against them, and the Best Lateral Specialist was judged on rushing production. The owner decided both (see the follow up below).
 
 ## Checked
 
 New `tests/test_season_data_fixes.py` (7 tests). A 16 team, 6 game season's individual awards: Defensive Player of the Year a defensive lineman (70 tackles, 16 sacks), Best Kicker "25/44 kicks", Diamond Gloves with tackles, coverage snaps, KPR and ERA. Seasons already played keep their stored awards; the fixes show in new seasons, and the WAR, lateral and analytics fixes in any game played after the change.
+
+## Follow up: Keeper WPA and the Best Lateral Specialist
+
+- **Keepers carry no WPA**, the owner's choice, on the model of pitcher FIP. In the WPA attribution a Keeper is neither charged as a defender nor credited as a ball carrier or assist (`NO_WPA_POSITIONS` in `engine/game_engine.py`); a play's defensive share is split among the other credited defenders. The Keeper award slot and Diamond Gloves now rest on KPR and ERA alone (half each), so negative WPA no longer drags them. Keepers still count plays involved.
+- **The Best Lateral Specialist award is retired.** Its scorer is removed; seasons already played keep it in their stored honours.
+- ANALYTICS.md describes the Keeper rule and the WAR change. Tests: three more in `tests/test_season_data_fixes.py`; `tests/test_box_score_credit.py` passes.

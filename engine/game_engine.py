@@ -1670,6 +1670,14 @@ def player_tag(player) -> str:
     return f"{tag}{player.number}"
 
 
+#: Positions that carry no WPA (see the WPA attribution in the game result).
+NO_WPA_POSITIONS = ("Keeper",)
+
+
+def _no_wpa(player) -> bool:
+    return player is not None and getattr(player, "position", "") in NO_WPA_POSITIONS
+
+
 def player_label(player) -> str:
     tag = player_tag(player)
     return f"{tag} {player.name}"
@@ -20753,13 +20761,19 @@ class ViperballEngine:
             side = pd.get("snap_possession") or pd.get("possession", "home")
             def_side = "away" if side == "home" else "home"
             defenders = pd.get("defenders") or []
+            # Keepers carry no WPA, the way FIP leaves out what a pitcher
+            # does not control: their value is measured by KPR and ERA.
+            # A play's defensive share is split among the other defenders.
+            charged = [dl for dl in defenders
+                       if not _no_wpa(_player_lookup.get((def_side, dl)))]
             for dl in defenders:
                 def_player = _player_lookup.get((def_side, dl))
                 if def_player:
-                    def_share = ((wpa_val or 0) - _def_baseline) / len(defenders)
-                    def_player.game_wpa -= def_share
-                    def_player.game_vpa -= def_share  # legacy alias
                     def_player.game_plays_involved += 1
+                    if dl in charged:
+                        def_share = ((wpa_val or 0) - _def_baseline) / len(charged)
+                        def_player.game_wpa -= def_share
+                        def_player.game_vpa -= def_share  # legacy alias
             # Last player in the list is the ball carrier / primary actor
             # Split WPA: primary gets 60%, others split 40% evenly
             primary_label = involved[-1]
@@ -20770,15 +20784,17 @@ class ViperballEngine:
 
             primary_player = _player_lookup.get((side, primary_label))
             if primary_player:
-                primary_player.game_wpa += primary_share
-                primary_player.game_vpa += primary_share  # legacy alias
+                if not _no_wpa(primary_player):
+                    primary_player.game_wpa += primary_share
+                    primary_player.game_vpa += primary_share  # legacy alias
                 primary_player.game_plays_involved += 1
 
             for al in assist_labels:
                 assist_player = _player_lookup.get((side, al))
                 if assist_player:
-                    assist_player.game_wpa += assist_share
-                    assist_player.game_vpa += assist_share  # legacy alias
+                    if not _no_wpa(assist_player):
+                        assist_player.game_wpa += assist_share
+                        assist_player.game_vpa += assist_share  # legacy alias
                     assist_player.game_plays_involved += 1
 
         # VIPERBALL ANALYTICS (fan-friendly metrics)

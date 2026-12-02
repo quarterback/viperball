@@ -19,15 +19,13 @@ INDIVIDUAL TROPHIES
 
   Best Viper                – Outstanding Viper.
 
-  Best Lateral Specialist   – Outstanding lateral specialist.
-
   Minerva Award             – Best defensive player from a top-tier defense nationally.
 
   Best Kicker               – Outstanding kicker.
 
-  Diamond Gloves            – Outstanding defensive backfield player (keeper/safety).
-                              Awarded to the player with the lowest KPR (Keeper Rating),
-                              an ERA-style stat measuring defensive impact per coverage snap.
+  Diamond Gloves            – Outstanding defensive backfield player (keeper/safety),
+                              judged on KPR (Keeper Rating) and ERA alone. Keepers carry
+                              no WPA, the way FIP leaves out what a pitcher does not control.
 
   Venus Award                   – Offensive Player of the Year.
   Bellona Award                  – Defensive Player of the Year.
@@ -417,12 +415,12 @@ def _stat_score_for_group(stats: dict, group: str, team_perf_mult: float = 1.0) 
         # Offensive line: blocks and pancakes per game.
         raw = (stats.get("blocks", 0) * 2 + stats.get("pancakes", 0) * 6) / games
     elif group == "keeper_def":
-        # Blend of KPR (0-10), inverted ERA (0-10), and WPA impact
+        # KPR (0-10) and inverted ERA (0-10). Keepers carry no WPA, the way
+        # FIP leaves out what a pitcher does not control.
         kpr = _compute_kpr(stats)
         era = _compute_keeper_era(stats)
         inv_era = max(0.0, 10.0 - era)
-        wpa = min(10.0, max(-5.0, stats.get("wpa", 0.0)))
-        raw = kpr * 0.30 + inv_era * 0.35 + wpa * 0.35
+        raw = kpr * 0.5 + inv_era * 0.5
     elif group == "safety":
         tackles = stats.get("tackles", 0)
         sacks = stats.get("sacks", 0)
@@ -967,19 +965,6 @@ def _stat_score_viper(stats: dict, team_perf_mult: float = 1.0) -> float:
     return round(raw * team_perf_mult, 2)
 
 
-def _stat_score_lateral(stats: dict, team_perf_mult: float = 1.0) -> float:
-    """Score lateral specialist — volume, accuracy, lateral yards.
-    Pure stats — WPA is used as tiebreaker externally."""
-    games = max(1, stats.get("games", 1))
-    lat_yds = stats.get("lateral_yards", 0)
-    lat_thrown = stats.get("laterals_thrown", 0)
-    lat_assists = stats.get("lateral_assists", 0)
-    lat_pct = lat_assists / max(1, lat_thrown)
-    yds = stats.get("yards", 0)
-    raw = (lat_yds * 0.5 + lat_thrown * 3 + lat_pct * 30 + yds * 0.1) / games
-    return round(raw * team_perf_mult, 2)
-
-
 def _stat_score_kicker(stats: dict, team_perf_mult: float = 1.0) -> float:
     """Score kicker — accuracy, volume.
     Pure stats — WPA is used as tiebreaker externally."""
@@ -1130,12 +1115,8 @@ def _select_individual_awards(
         _add(best_vp[0], best_vp[1], "Best Viper",
              f"Nation's outstanding Viper ({best_vp[1]})")
 
-    # ── Best Lateral Specialist ─────────────────
-    # Minimum .500 team record required
-    best_lat = _scan_best({"zeroback", "viper", "back"}, _stat_score_lateral, _MIN_WIN_PCT_POSITIONAL)
-    if best_lat:
-        _add(best_lat[0], best_lat[1], "Best Lateral Specialist",
-             f"Nation's outstanding lateral specialist ({best_lat[1]})")
+    # The Best Lateral Specialist award was retired on December 2, 2026.
+    # Seasons already played keep it in their stored honours.
 
     # ── Minerva Award (best defensive player from a top defense) ──────
     # Rank teams by defensive quality, take top quartile, find best player among them
@@ -1236,9 +1217,9 @@ def _select_individual_awards(
             kpr = _compute_kpr(pstats)
             era = _compute_keeper_era(pstats)
             inv_era = max(0.0, 10.0 - era)
-            wpa = pstats.get("wpa", 0.0)
-            # Composite: KPR (0-10), inverted ERA (0-10), WPA scaled
-            dg_score = kpr * 0.35 + inv_era * 0.35 + min(10.0, max(-5.0, wpa)) * 0.30
+            # Composite: KPR (0-10) and inverted ERA (0-10). Keepers carry no
+            # WPA; a safety's WPA is left out too so both are judged alike.
+            dg_score = kpr * 0.5 + inv_era * 0.5
             if dg_score > best_dg_score:
                 best_dg_score = dg_score
                 best_dg = (p, t_name, pstats)

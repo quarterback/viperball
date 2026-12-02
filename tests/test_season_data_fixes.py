@@ -65,3 +65,33 @@ def test_award_badges_cover_every_group():
 def test_delta_headers_are_not_escaped_entities():
     src = open("stats_site/templates/college/team_stats.html").read()
     assert "pg.th('&Delta;" not in src and "pg.th('Δ YDS'" in src
+
+
+def test_keepers_carry_no_wpa():
+    import random
+    from pathlib import Path
+    from engine.game_engine import ViperballEngine, load_team_from_json
+    paths = sorted(Path("data/teams").glob("*.json"))[:2]
+    random.seed(4)
+    home = load_team_from_json(str(paths[0]), fresh=True)
+    away = load_team_from_json(str(paths[1]), fresh=True)
+    r = ViperballEngine(home, away, seed=9).simulate_game()
+    keepers = [p for side in ("home", "away") for p in r["player_stats"][side]
+               if p.get("position") == "Keeper"]
+    assert keepers and all(abs(p.get("wpa", 0)) < 1e-9 for p in keepers)
+    others = [p for side in ("home", "away") for p in r["player_stats"][side]
+              if p.get("position") != "Keeper" and p.get("wpa")]
+    assert others
+
+
+def test_keeper_awards_use_kpr_and_era_only():
+    from engine import awards
+    base = {"games": 10, "coverage_snaps": 400, "keeper_tackles": 30}
+    assert (awards._stat_score_for_group({**base, "wpa": -20}, "keeper_def")
+            == awards._stat_score_for_group({**base, "wpa": 20}, "keeper_def"))
+
+
+def test_best_lateral_specialist_is_retired():
+    import inspect
+    from engine import awards
+    assert '"Best Lateral Specialist"' not in inspect.getsource(awards)
