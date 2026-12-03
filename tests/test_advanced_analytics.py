@@ -183,3 +183,22 @@ def test_player_comparison_qualifies_by_position_and_metric():
     teams=[{"team":"A","games":2,"turnover_margin":2},{"team":"B","games":1,"turnover_margin":2},{"team":"C","games":2,"turnover_margin":0}]
     margin=next(r for r in comparison(teams,["A"]) if r["metric"]=="Turnover margin/game")
     assert margin["values"][0]["value"]==1 and margin["values"][0]["percentile"]==50
+
+
+def test_decision_context_pools_sparse_clock_and_restart_cells():
+    rows = []
+    for i in range(40):
+        s = dict(state(), clock=60 + (i % 4) * 180,
+                 origin="punt" if i % 2 else "score_restart")
+        for action, target in (("continue", 1), ("place_kick", 3)):
+            rows.append({"state": s, "horizon": 2, "target": target,
+                         "action": action, "game_id": str(i)})
+    model = fit(rows)
+    query = dict(state(), clock=720, origin="turnover")
+    result = alternatives(model, query, "place_kick")
+    assert result["level"] == "decision_context"
+    assert result["above_continue"] == 2
+    assert result["supported"]["place_kick"]["games"] == 40
+    assert alternatives(model, dict(query, down=5), "place_kick") is None
+    assert alternatives(model, dict(query, home_score=30), "place_kick") is None
+    assert alternatives(model, dict(query, quarter=3), "place_kick") is None
