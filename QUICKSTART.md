@@ -45,6 +45,10 @@ Open Schedule, select a completed game, then inspect the scoring ledger, team an
 
 From the season menu, choose **Analytics**. Use the thirteen views described in [ANALYTICS.md](ANALYTICS.md). Try Play finder with down 6, group by offensive school, then drill into an individual result. State-value estimates need enough completed games in earlier weeks; blank cells mean unavailable, not zero.
 
+## Share a season with an agent
+
+Every running season has a digest: one short page (usually under 50 KB) with the league numbers, standings, team and player analytics, the coaches' game management decisions, the thirteen a side roles, outliers, and the address of every full table. Open it from **Share this season with an agent** at the top of the season page, or from the season's **Export** tab, where you can pick one week or one team, copy the link, or download the file. Give an agent the link (it can be read from any site) or attach the file. The Export tab also lists the Analytics views and the data tables as CSV or JSON. A save file is not a way to share numbers: it opens only on this site.
+
 ## Saves and deployment
 
 The application uses live sessions with SQLite persistence. Use the game's saves, import/export and archive controls; do not copy or edit the database while a session is writing to it. Back up your data before changing revisions. The current development target is newly created seasons; old-save compatibility is not promised.

@@ -32,7 +32,15 @@ import zlib
 
 _PLAY_KEYS = ("snap_possession", "possession", "play_type", "play_family",
               "down", "yards_to_go", "field_position", "result", "yards",
-              "quarter", "home_score", "away_score")
+              "quarter", "home_score", "away_score",
+              # The scoring ledger tells a lateral touchdown from a rushing
+              # one by the play's lateral count.
+              "laterals",
+              # The analytics state before and after each snap: expected
+              # points, decision value, Delta and Deserve to Win need it for
+              # every game, not only the human teams' (about 2.8 KB a game
+              # compressed).
+              "analytics_before", "analytics_resolution", "analytics_terminal_kick")
 _MOTION_KEYS = ("seagull_line", "seagull_viper", "defense_seagull")
 _CALL_KEYS = ("defending_side", "intended_rushers")
 

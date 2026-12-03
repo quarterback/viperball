@@ -24,12 +24,21 @@ def test_data_tables(tmp_path, monkeypatch):
         js = client.get(f"{base}/{name}.json")
         assert js.status_code == 200, name
         rows = js.json()
+        # Expected points, decision value and Delta need a fitted model,
+        # which one week of games cannot give; they may be empty this early.
+        if name in ("analytics_expected", "analytics_decisions", "analytics_delta"):
+            if not rows:
+                continue
         assert rows, name
         assert all(not isinstance(v, (dict, list)) for v in rows[0].values()), name
         cs = client.get(f"{base}/{name}.csv")
         assert cs.status_code == 200 and cs.headers["access-control-allow-origin"] == "*"
         parsed = list(csv.DictReader(io.StringIO(cs.text)))
         assert len(parsed) == len(rows), name
+
+    standings = client.get(base + "/standings.json").json()
+    played = [r for r in standings if r["wins"] + r["losses"] > 0]
+    assert played and all(r["net_rating"] is not None and r["tempo"] for r in played)
 
     games = client.get(base + "/games.json").json()
     team = games[0]["home"]

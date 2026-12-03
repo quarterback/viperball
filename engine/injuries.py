@@ -463,6 +463,12 @@ _BASE_INJURY_PROB = {
     "Keeper":          0.028,   # Last line of defense, less frequent contact
     "Offensive Line":  0.040,   # Trench warfare, most contact per play
     "Defensive Line":  0.038,   # Same
+    # Thirteen a side
+    "Concierge":       0.038,   # Snaps and blocks in the trenches
+    "Upback":          0.037,   # Lead blocker and short carrier
+    "Split End":       0.033,   # Wide receiver, like a Slotback
+    "Rover":           0.035,   # Box defender, frequent tackles
+    "Wide Monitor":    0.028,   # Deep cover, like a Keeper
     "default":         0.032,
 }
 
@@ -488,6 +494,11 @@ POSITION_FLEXIBILITY = {
     "Keeper":         ["Keeper", "Defensive Line"],
     "Offensive Line": ["Offensive Line", "Defensive Line"],
     "Defensive Line": ["Defensive Line", "Offensive Line"],
+    "Concierge":      ["Concierge", "Offensive Line"],
+    "Upback":         ["Upback", "Halfback", "Offensive Line"],
+    "Split End":      ["Split End", "Slotback", "Wingback"],
+    "Rover":          ["Rover", "Keeper", "Defensive Line"],
+    "Wide Monitor":   ["Wide Monitor", "Keeper"],
 }
 
 # Stat penalty when playing out of position

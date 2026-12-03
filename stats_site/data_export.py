@@ -17,7 +17,17 @@ TABLES = {
     "plays": "One row per play: down, distance, field position, call, result, EPA, and where the ball sat across the field.",
     "drives": "One row per drive: start, length, yards, result, points.",
     "standings": "One row per team: record and efficiency ratings.",
+    # The Analytics page's views as tables (stats_site/analytics_portal.py).
+    "analytics_teams": "One row per team: points per game and per drive, turnover margin, kick share.",
+    "analytics_scoring": "One row per team: points by scoring method, audited against drives.",
+    "analytics_expected": "One row per team: expected points, actual net points and EPA per play.",
+    "analytics_decisions": "One row per team and late down action: decisions, observed value, value above going for it, regret.",
+    "analytics_delta": "One row per team and restart context: drives and points per drive after Delta and bonus restarts.",
+    "analytics_dtw": "One row per team: wins, Deserve to Win expected wins and luck.",
 }
+ANALYTICS_TABLES = {name[len("analytics_"):] for name in TABLES if name.startswith("analytics_")}
+#: The short readable summary of a season (stats_site/agent_digest.py).
+DIGEST = "digest"
 
 
 def _scalar(v):

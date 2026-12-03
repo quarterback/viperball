@@ -19,6 +19,7 @@ OFFENSE = {
         "Zeroback": ("kick_accuracy", "awareness", "kicking"),
         "Halfback": ("hands", "stamina"), "Offensive Line": ("power", "stamina"),
         "Keeper": ("kicking", "kick_accuracy", "hands"),
+        "Upback": ("power", "stamina"), "Concierge": ("power", "stamina"),
     },
     "run_to_kick": {
         "Halfback": ("power", "stamina", "hands"),
@@ -32,6 +33,7 @@ OFFENSE = {
         "Wingback": ("agility", "speed", "lateral_skill"),
         "Slotback": ("agility", "hands", "lateral_skill"),
         "Zeroback": ("agility", "lateral_skill", "awareness"),
+        "Split End": ("agility", "speed", "hands"), "Upback": ("hands", "agility"),
     },
 }
 DEFENSE = {
@@ -41,11 +43,14 @@ DEFENSE = {
                       "Keeper": ("speed", "hands", "awareness"),
                       "Wide Monitor": ("speed", "hands", "awareness"), "Rover": ("agility", "awareness")},
     "selective_pressure": {"Defensive Line": ("speed", "power", "agility"),
-                           "Keeper": ("awareness", "tackling")},
+                           "Keeper": ("awareness", "tackling"),
+                           "Rover": ("agility", "tackling"), "Wide Monitor": ("awareness", "speed")},
     "pursuit_zone": {"Defensive Line": ("agility", "speed", "tackling"),
-                     "Keeper": ("speed", "agility", "tackling")},
+                     "Keeper": ("speed", "agility", "tackling"),
+                     "Rover": ("speed", "tackling"), "Wide Monitor": ("speed", "agility")},
     "turnover_hunt": {"Defensive Line": ("agility", "tackling", "awareness"),
-                      "Keeper": ("hands", "agility", "awareness")},
+                      "Keeper": ("hands", "agility", "awareness"),
+                      "Wide Monitor": ("hands", "awareness"), "Rover": ("hands", "awareness")},
 }
 ATTRS = ("speed", "stamina", "agility", "power", "awareness", "hands",
          "kicking", "kick_power", "kick_accuracy", "lateral_skill", "tackling")

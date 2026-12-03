@@ -1,6 +1,36 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
 {% import "_pager.html" as pg with context %}
+{% macro stat_badges(ss) -%}
+{% set b = 'stat-badge' %}
+{% if ss.get('games') %}<span class="{{ b }}">{{ ss.games }} GP</span>{% endif %}
+{% if ss.get('kick_passes_thrown') %}<span class="{{ b }}">{{ ss.kick_passes_completed or 0 }}/{{ ss.kick_passes_thrown }} KP</span>{% endif %}
+{% if ss.get('kick_pass_yards') %}<span class="{{ b }}">{{ ss.kick_pass_yards|round(1) }} KP yds</span>{% endif %}
+{% if ss.get('kick_pass_tds') %}<span class="{{ b }}">{{ ss.kick_pass_tds }} KP TD</span>{% endif %}
+{% if ss.get('kick_pass_receptions') %}<span class="{{ b }}">{{ ss.kick_pass_receptions }} rec</span>{% endif %}
+{% if ss.get('kick_pass_receiving_yards') %}<span class="{{ b }}">{{ ss.kick_pass_receiving_yards }} rec yds</span>{% endif %}
+{% if ss.get('yards') %}<span class="{{ b }}">{{ ss.yards|round(1) }} yds</span>{% endif %}
+{% if ss.get('rushing_yards') %}<span class="{{ b }}">{{ ss.rushing_yards|round(1) }} rush</span>{% endif %}
+{% if ss.get('rush_carries') %}<span class="{{ b }}">{{ ss.rush_carries }} car</span>{% endif %}
+{% if ss.get('lateral_yards') %}<span class="{{ b }}">{{ ss.lateral_yards|round(1) }} lat</span>{% endif %}
+{% if ss.get('tds') %}<span class="{{ b }}">{{ ss.tds }} TD</span>{% endif %}
+{% if ss.get('kick_att') %}<span class="{{ b }}">{{ ss.kick_made or 0 }}/{{ ss.kick_att }} kicks</span>{% endif %}
+{% if ss.get('blocks') %}<span class="{{ b }}">{{ ss.blocks }} BLK</span>{% endif %}
+{% if ss.get('pancakes') %}<span class="{{ b }}">{{ ss.pancakes }} PAN</span>{% endif %}
+{% if ss.get('tackles') %}<span class="{{ b }}">{{ ss.tackles }} TKL</span>{% endif %}
+{% if ss.get('keeper_tackles') %}<span class="{{ b }}">{{ ss.keeper_tackles }} TKL</span>{% endif %}
+{% if ss.get('sacks') %}<span class="{{ b }}">{{ ss.sacks }} sacks</span>{% endif %}
+{% if ss.get('tfl') %}<span class="{{ b }}">{{ ss.tfl }} TFL</span>{% endif %}
+{% if ss.get('hurries') %}<span class="{{ b }}">{{ ss.hurries }} HUR</span>{% endif %}
+{% if ss.get('run_stuffs') %}<span class="{{ b }}">{{ ss.run_stuffs }} stuffs</span>{% endif %}
+{% if ss.get('def_ints') %}<span class="{{ b }}">{{ ss.def_ints }} INT</span>{% endif %}
+{% if ss.get('marks') %}<span class="{{ b }}">{{ ss.marks }} marks</span>{% endif %}
+{% if ss.get('kick_deflections') %}<span class="{{ b }}">{{ ss.kick_deflections }} DEFL</span>{% endif %}
+{% if ss.get('keeper_bells') %}<span class="{{ b }}">{{ ss.keeper_bells }} BLL</span>{% endif %}
+{% if ss.get('kpr') %}<span class="{{ b }}">{{ ss.kpr }} KPR</span>{% endif %}
+{% set pac = ss.get('keeper_pac', ss.get('keeper_era')) %}{% if pac is not none and ss.get('coverage_snaps') %}<span class="{{ b }}">{{ '%.2f'|format(pac) }} PAC</span>{% endif %}
+{% if ss.get('wpa') %}<span class="{{ b }} {% if ss.wpa > 0 %}wpa{% else %}wpa-neg{% endif %}">{{ '%+.1f'|format(ss.wpa) }} WPA</span>{% endif %}
+{%- endmacro %}
 {% block title %}Awards · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block head %}
@@ -66,19 +96,7 @@
     <td>
       {% set ss = a.get('season_stats') %}
       {% if ss %}
-        {% if ss.get('games') %}<span class="stat-badge">{{ ss.games }} GP</span>{% endif %}
-        {% if ss.get('kick_passes_completed') is not none and ss.get('kick_passes_thrown') is not none %}<span class="stat-badge">{{ ss.kick_passes_completed }}/{{ ss.kick_passes_thrown }} KP</span>{% endif %}
-        {% if ss.get('kick_pass_yards') %}<span class="stat-badge">{{ ss.kick_pass_yards|round(1) }} KP yds</span>{% endif %}
-        {% if ss.get('kick_pass_tds') %}<span class="stat-badge">{{ ss.kick_pass_tds }} KP TD</span>{% endif %}
-        {% if ss.get('yards') %}<span class="stat-badge">{{ ss.yards|round(1) }} yds</span>{% endif %}
-        {% if ss.get('rushing_yards') %}<span class="stat-badge">{{ ss.rushing_yards|round(1) }} rush</span>{% endif %}
-        {% if ss.get('rush_carries') %}<span class="stat-badge">{{ ss.rush_carries }} car</span>{% endif %}
-        {% if ss.get('lateral_yards') %}<span class="stat-badge">{{ ss.lateral_yards|round(1) }} lat</span>{% endif %}
-        {% if ss.get('tds') %}<span class="stat-badge">{{ ss.tds }} TD</span>{% endif %}
-        {% if ss.get('tackles') %}<span class="stat-badge">{{ ss.tackles }} TKL</span>{% endif %}
-        {% if ss.get('sacks') %}<span class="stat-badge">{{ ss.sacks }} sacks</span>{% endif %}
-        {% if ss.get('tfl') %}<span class="stat-badge">{{ ss.tfl }} TFL</span>{% endif %}
-        {% if ss.get('wpa') %}<span class="stat-badge {% if ss.wpa > 0 %}wpa{% else %}wpa-neg{% endif %}">{{ '%+.1f'|format(ss.wpa) }} WPA</span>{% endif %}
+        {{ stat_badges(ss) }}
       {% else %}
         <span class="sk-dim">{{ a.get('reason', '') }}</span>
       {% endif %}
@@ -110,19 +128,7 @@
     <td>
       {% set ss = a.get('season_stats') %}
       {% if ss %}
-        {% if ss.get('games') %}<span class="stat-badge">{{ ss.games }} GP</span>{% endif %}
-        {% if ss.get('kick_passes_completed') is not none and ss.get('kick_passes_thrown') is not none %}<span class="stat-badge">{{ ss.kick_passes_completed }}/{{ ss.kick_passes_thrown }} KP</span>{% endif %}
-        {% if ss.get('kick_pass_yards') %}<span class="stat-badge">{{ ss.kick_pass_yards|round(1) }} KP yds</span>{% endif %}
-        {% if ss.get('kick_pass_tds') %}<span class="stat-badge">{{ ss.kick_pass_tds }} KP TD</span>{% endif %}
-        {% if ss.get('yards') %}<span class="stat-badge">{{ ss.yards|round(1) }} yds</span>{% endif %}
-        {% if ss.get('rushing_yards') %}<span class="stat-badge">{{ ss.rushing_yards|round(1) }} rush</span>{% endif %}
-        {% if ss.get('rush_carries') %}<span class="stat-badge">{{ ss.rush_carries }} car</span>{% endif %}
-        {% if ss.get('lateral_yards') %}<span class="stat-badge">{{ ss.lateral_yards|round(1) }} lat</span>{% endif %}
-        {% if ss.get('tds') %}<span class="stat-badge">{{ ss.tds }} TD</span>{% endif %}
-        {% if ss.get('tackles') %}<span class="stat-badge">{{ ss.tackles }} TKL</span>{% endif %}
-        {% if ss.get('sacks') %}<span class="stat-badge">{{ ss.sacks }} sacks</span>{% endif %}
-        {% if ss.get('tfl') %}<span class="stat-badge">{{ ss.tfl }} TFL</span>{% endif %}
-        {% if ss.get('hurries') %}<span class="stat-badge">{{ ss.hurries }} HUR</span>{% endif %}
+        {{ stat_badges(ss) }}
       {% else %}
         <span class="sk-dim">{{ a.get('reason', '') }}</span>
       {% endif %}
@@ -206,17 +212,7 @@
     <td>
       {% set ss = a.get('season_stats') %}
       {% if ss %}
-        {% if ss.get('games') %}<span class="stat-badge">{{ ss.games }} GP</span>{% endif %}
-        {% if ss.get('kick_passes_completed') is not none and ss.get('kick_passes_thrown') is not none %}<span class="stat-badge">{{ ss.kick_passes_completed }}/{{ ss.kick_passes_thrown }} KP</span>{% endif %}
-        {% if ss.get('kick_pass_yards') %}<span class="stat-badge">{{ ss.kick_pass_yards|round(1) }} KP yds</span>{% endif %}
-        {% if ss.get('kick_pass_tds') %}<span class="stat-badge">{{ ss.kick_pass_tds }} KP TD</span>{% endif %}
-        {% if ss.get('yards') %}<span class="stat-badge">{{ ss.yards|round(1) }} yds</span>{% endif %}
-        {% if ss.get('rushing_yards') %}<span class="stat-badge">{{ ss.rushing_yards|round(1) }} rush</span>{% endif %}
-        {% if ss.get('tds') %}<span class="stat-badge">{{ ss.tds }} TD</span>{% endif %}
-        {% if ss.get('tackles') %}<span class="stat-badge">{{ ss.tackles }} TKL</span>{% endif %}
-        {% if ss.get('sacks') %}<span class="stat-badge">{{ ss.sacks }} sacks</span>{% endif %}
-        {% if ss.get('tfl') %}<span class="stat-badge">{{ ss.tfl }} TFL</span>{% endif %}
-        {% if ss.get('wpa') %}<span class="stat-badge {% if ss.wpa > 0 %}wpa{% else %}wpa-neg{% endif %}">{{ '%+.1f'|format(ss.wpa) }} WPA</span>{% endif %}
+        {{ stat_badges(ss) }}
       {% else %}
         <span class="sk-dim">{{ a.get('reason', '') }}</span>
       {% endif %}

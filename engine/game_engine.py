@@ -203,6 +203,11 @@ V2_ENGINE_CONFIG = {
     # Game day management: live objectives, clock, timeouts, late downs and
     # staff recommendations (engine/game_management.py, GM_CONFIG).
     "game_management_enabled": True,
+    # Bad snaps on kicking plays, set by the Concierge's Technique
+    # (engine/thirteen.py, bad_snap_chance).
+    "bad_snaps_enabled": True,
+    "bad_snap_place_kick_mult": 0.45,
+    "bad_snap_punt_block_add": 0.08,
     "rotation_profiles": {
         "Zeroback":        {"side": "offense", "slots": 1, "out": 46, "back": 72, "rest": 0.02,  "max_swaps": 1, "load": 0.8},
         "Viper":           {"side": "offense", "slots": 1, "out": 58, "back": 80, "rest": 0.05,  "max_swaps": 1, "load": 1.0},
@@ -215,10 +220,18 @@ V2_ENGINE_CONFIG = {
         # Two-way: the best tacklers among Vipers and flankers also play
         # defensive back (README, Two-Way Play).
         "two_way":         {"side": "defense", "slots": 4, "out": 64, "back": 84, "rest": 0.07, "max_swaps": 2, "load": 1.0},
-        **{role: {"side": "offense" if role in XIII.OFFENSE else "defense",
-                  "slots": 1, "out": 68, "back": 87, "rest": .07, "max_swaps": 1,
-                  "load": 1.3 if role == XIII.CONCIERGE else 1.1}
-           for role in XIII.POSITIONS},
+        # Thirteen a side (engine/thirteen.py). One slot each; the lineup
+        # places these roles itself, so these set rest and work only.
+        # Concierge: snaps and blocks like a lineman, and her backup must
+        # nearly match her snapping, so the coach gives up little to rest
+        # her. Upback: lead blocks and carries. Split End: runs routes like
+        # a flanker. Rover: works the box. Wide Monitor: plays deep like a
+        # Keeper and works least.
+        XIII.CONCIERGE:    {"side": "offense", "slots": 1, "out": 64, "back": 86, "rest": 0.04, "max_swaps": 1, "load": 1.3},
+        XIII.UPBACK:       {"side": "offense", "slots": 1, "out": 64, "back": 84, "rest": 0.07, "max_swaps": 1, "load": 1.2},
+        XIII.SPLIT_END:    {"side": "offense", "slots": 1, "out": 64, "back": 84, "rest": 0.06, "max_swaps": 1, "load": 1.1},
+        XIII.ROVER:        {"side": "defense", "slots": 1, "out": 64, "back": 84, "rest": 0.07, "max_swaps": 1, "load": 1.2},
+        XIII.WIDE_MONITOR: {"side": "defense", "slots": 1, "out": 52, "back": 76, "rest": 0.03, "max_swaps": 1, "load": 0.85},
     },
     # Lacrosse style midfield lines: the Viper and four flankers play as
     # one two-way line. Lines change together, any time, including during
@@ -1657,6 +1670,15 @@ def player_tag(player) -> str:
     return f"{tag}{player.number}"
 
 
+#: Positions that carry no WPA (see the WPA attribution in the game result):
+#: the deep cover players, the Keeper and the Wide Monitor.
+NO_WPA_POSITIONS = ("Keeper", "Wide Monitor")
+
+
+def _no_wpa(player) -> bool:
+    return player is not None and getattr(player, "position", "") in NO_WPA_POSITIONS
+
+
 def player_label(player) -> str:
     tag = player_tag(player)
     return f"{tag} {player.name}"
@@ -1874,7 +1896,7 @@ class Player:
     game_fake_td_allowed: int = 0
     game_keeper_tackles: int = 0
     game_keeper_return_yards: int = 0
-    # ERA tracking — points/completions allowed while in coverage
+    # PAC (points allowed in coverage) tracking — points/completions allowed while in coverage
     game_points_allowed_in_coverage: float = 0.0
     game_completions_allowed_in_coverage: int = 0
     # Snap counts
@@ -7040,7 +7062,8 @@ class ViperballEngine:
             on = self._on_field(team, unavailable, "offense")
             if on:
                 return on
-        off = [p for p in team.players if p.position not in ("Defensive Line", "Keeper")
+        off = [p for p in team.players
+               if p.position not in ("Defensive Line", "Keeper", *XIII.DEFENSE)
                and p.name not in unavailable]
         if off:
             return off
@@ -7128,6 +7151,25 @@ class ViperballEngine:
                                  adaptability, deep, objective)
         self._off_personnel[side] = (XIII.UPBACK if self._off_personnel_rng.random() < share
                                     else XIII.SPLIT_END)
+
+    def _bad_snap(self) -> bool:
+        """Does this kicking snap go wrong? The Concierge's Technique (hands
+        and awareness, after fatigue) sets the chance (engine/thirteen.py)."""
+        if not V2_ENGINE_CONFIG.get("bad_snaps_enabled", True):
+            return False
+        team = self.get_offensive_team()
+        snappers = self._players_in_roles(team, "offense", (XIII.CONCIERGE,))
+        if snappers:
+            c = snappers[0]
+            technique = scale_rating((c.hands + c.awareness) / 2.0) * self.player_fatigue_modifier(c)
+        else:
+            technique = 40.0  # nobody trained to snap
+        if random.random() < XIII.bad_snap_chance(technique):
+            counts = self.__dict__.setdefault("_bad_snaps", {"home": 0, "away": 0})
+            counts[self.state.possession] += 1
+            self._snap_bad_note = True
+            return True
+        return False
 
     def _players_in_roles(self, team, side, roles):
         lineup = self._lineup(team, self._unavailable_in_game(team), side)
@@ -7391,7 +7433,8 @@ class ViperballEngine:
                 bars[group] = min(fit(p, group) for p in st)
         zeroback = starters("Zeroback", 1)
         top_names = {p.name for p in top} | {p.name for p in zeroback}
-        candidates = [p for p in avail if p.name not in top_names and p.position != "Zeroback"]
+        candidates = [p for p in avail if p.name not in top_names and p.position != "Zeroback"
+                      and p.position not in XIII.NEVER_SEAGULL]
         # Seagulls are optional: the coaches decide whether to list any.
         policy = self._seagull_policy(team)
         picks = list_seagulls(candidates, bars, max_listed=policy["max_listed"],
@@ -11986,6 +12029,7 @@ class ViperballEngine:
         self._snap_star = False
         self._snap_marks = None
         self._snap_receiver = None
+        self._snap_bad_note = False
         self._snap_kicker = None
         self._snap_kick_distance = None
         self._snap_monster = None
@@ -12071,9 +12115,12 @@ class ViperballEngine:
         causes = getattr(self, "_snap_kick_miss_causes", None)
         if causes and play.play_type == "drop_kick" and play.result != "successful_kick":
             play.kick_miss = list(causes)
-            words = {"execution": "off the boot", "weather": "the weather", "pressure": "the rush"}
+            words = {"execution": "off the boot", "weather": "the weather", "pressure": "the rush",
+                     "snap": "a bad snap"}
             play.description += " [missed: " + ", ".join(words[c] for c in causes) + "]"
         self._finish_suggested_call(play)
+        if getattr(self, "_snap_bad_note", False) and play.play_type in ("place_kick", "punt"):
+            play.description += " [bad snap]"
         if play.snap_possession != self.state.possession:
             self._drive_probe = None
         self._credit_uncredited_run(play, rush_before)
@@ -12269,7 +12316,7 @@ class ViperballEngine:
             self._paired_pace(play_family)
         play_type = PLAY_FAMILY_TO_TYPE.get(play_family, PlayType.RUN)
 
-        # Track who started with possession for ERA attribution
+        # Track who started with possession for PAC attribution
         self._play_start_possession = self.state.possession
         # Credit snap counts before the play resolves
         self._credit_snap_counts()
@@ -17560,7 +17607,7 @@ class ViperballEngine:
             # Kick pass "floor-spacing": successful completion spreads
             # the defense thin, reducing tackle effectiveness next play
             self._spread_thin_next_play = True
-            # ERA tracking: attribute completion to coverage defender
+            # PAC (points allowed in coverage) tracking: attribute completion to coverage defender
             if matched_defender and ("keeper" in matched_defender.position.lower()
                                      or "safety" in matched_defender.position.lower()):
                 matched_defender.game_completions_allowed_in_coverage += 1
@@ -17963,6 +18010,9 @@ class ViperballEngine:
         if getattr(self, "_snap_lineup", None) is None:
             self._credit_snap_counts(specialist=punter)
         block_prob = self.calculate_block_probability(kick_type="punt") * PUNT.BLOCK_MULT[punt_kind]
+        if self._bad_snap():
+            # A bad snap gives the rush an extra beat on the punter.
+            block_prob = min(0.6, block_prob * 3.0 + V2_ENGINE_CONFIG.get("bad_snap_punt_block_add", 0.08))
         if random.random() < block_prob:
             st_blocker = self._st_blocker(receiving_team)
             kicking_team = self.state.possession
@@ -18541,6 +18591,8 @@ class ViperballEngine:
             miss_causes.append("weather")
         if random.random() < factors["pressure"]:
             miss_causes.append("pressure")
+        if self._bad_snap():
+            miss_causes.append("snap")
         self._snap_kick_miss_causes = miss_causes
         kicker.game_kick_attempts += 1
         kicker.game_dk_attempts += 1
@@ -18929,6 +18981,10 @@ class ViperballEngine:
         weather_kick_mod = self._kick_weather_accuracy()
         success_prob *= (1.0 + kick_acc + kick_arch_bonus + weather_kick_mod)
         success_prob = max(0.10, min(0.98, success_prob))
+        bad_snap = self._bad_snap()
+        if bad_snap:
+            # The holder has to field it and get it down: most go wide.
+            success_prob *= V2_ENGINE_CONFIG.get("bad_snap_place_kick_mult", 0.45)
         kicker.game_kick_attempts += 1
         kicker.game_pk_attempts += 1
 
@@ -19069,7 +19125,7 @@ class ViperballEngine:
             self.state.home_score += points
         else:
             self.state.away_score += points
-        # ERA tracking: only attribute to keeper when the scoring team
+        # PAC (points allowed in coverage) tracking: only attribute to keeper when the scoring team
         # is the one that started the play with possession (offensive score).
         # Defensive scores (INT return TDs, safeties) change possession first,
         # so self.state.possession != self._play_start_possession.
@@ -20706,13 +20762,19 @@ class ViperballEngine:
             side = pd.get("snap_possession") or pd.get("possession", "home")
             def_side = "away" if side == "home" else "home"
             defenders = pd.get("defenders") or []
+            # Keepers carry no WPA, the way FIP leaves out what a pitcher
+            # does not control: their value is measured by KPR and PAC.
+            # A play's defensive share is split among the other defenders.
+            charged = [dl for dl in defenders
+                       if not _no_wpa(_player_lookup.get((def_side, dl)))]
             for dl in defenders:
                 def_player = _player_lookup.get((def_side, dl))
                 if def_player:
-                    def_share = ((wpa_val or 0) - _def_baseline) / len(defenders)
-                    def_player.game_wpa -= def_share
-                    def_player.game_vpa -= def_share  # legacy alias
                     def_player.game_plays_involved += 1
+                    if dl in charged:
+                        def_share = ((wpa_val or 0) - _def_baseline) / len(charged)
+                        def_player.game_wpa -= def_share
+                        def_player.game_vpa -= def_share  # legacy alias
             # Last player in the list is the ball carrier / primary actor
             # Split WPA: primary gets 60%, others split 40% evenly
             primary_label = involved[-1]
@@ -20723,15 +20785,17 @@ class ViperballEngine:
 
             primary_player = _player_lookup.get((side, primary_label))
             if primary_player:
-                primary_player.game_wpa += primary_share
-                primary_player.game_vpa += primary_share  # legacy alias
+                if not _no_wpa(primary_player):
+                    primary_player.game_wpa += primary_share
+                    primary_player.game_vpa += primary_share  # legacy alias
                 primary_player.game_plays_involved += 1
 
             for al in assist_labels:
                 assist_player = _player_lookup.get((side, al))
                 if assist_player:
-                    assist_player.game_wpa += assist_share
-                    assist_player.game_vpa += assist_share  # legacy alias
+                    if not _no_wpa(assist_player):
+                        assist_player.game_wpa += assist_share
+                        assist_player.game_vpa += assist_share  # legacy alias
                     assist_player.game_plays_involved += 1
 
         # VIPERBALL ANALYTICS (fan-friendly metrics)
@@ -21012,6 +21076,7 @@ class ViperballEngine:
             "timeout_log": list(self.timeout_log),
             # ── Game management: internal diagnostics for debugging only ──
             "game_management": self._gm.diagnostics() if getattr(self, "_gm", None) else {},
+            "bad_snaps": dict(getattr(self, "_bad_snaps", None) or {"home": 0, "away": 0}),
             # ── Referee crew: name + challenge stats visible ──
             "referee": {
                 "name": self.referee_crew.name,
@@ -21262,6 +21327,7 @@ class ViperballEngine:
             "drop_kicks_made": len(drop_kicks),
             "drop_kicks_attempted": len(drop_kicks_attempted),
             "snap_kick_misses_execution": sum(1 for p in drop_kicks_attempted if "execution" in (getattr(p, "kick_miss", None) or ())),
+            "snap_kick_misses_snap": sum(1 for p in drop_kicks_attempted if "snap" in (getattr(p, "kick_miss", None) or ())),
             "snap_kick_misses_weather": sum(1 for p in drop_kicks_attempted if "weather" in (getattr(p, "kick_miss", None) or ())),
             "snap_kick_misses_pressure": sum(1 for p in drop_kicks_attempted if "pressure" in (getattr(p, "kick_miss", None) or ())),
             "place_kicks_made": len(place_kicks),
@@ -21514,6 +21580,7 @@ def load_team_from_json(filepath: str, fresh: bool = False,
         "Safety": "Keeper",
         "Wedge/Line": "Offensive Line",
         "Lineman": "Offensive Line",
+        **XIII.POSITION_ALIASES,
     }
 
     POSITION_ORDER = {

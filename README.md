@@ -88,6 +88,8 @@ The engine resolves individual plays with actual participating players, six-down
 
 The college Analytics tab opens thirteen views including player and team leaderboards, all scoring channels, expected points, decision value, Delta and bonus context, DTW, play and drive finders, comparisons and a glossary. Group plays by school, down or field zone; inspect individual records and export CSV. State-value and decision estimates are experimental and use supported held-out observations. The existing published EPA and DTW remain separate.
 
+To share a sim run with an AI agent or a notebook, use the season digest: one short page of league numbers, analytics and coaching decisions with links to every table. It is at the top of each season page and on the season's Export tab.
+
 **Documentation status:** November 28, 2026. The [development plan](docs/DEVELOPMENT_PLAN.md) tracks deployment and national validation.
 
 ---
@@ -415,6 +417,42 @@ Defensive line archetypes, read from the line play ratings below:
 - **Two Way Lineman**: Rushes and stops the run about equally well
 
 Offensive line archetypes: **Pass Protector** (keeps rushers off the kicker), **Road Grader** (moves defenders off the ball on runs) and **Balanced Lineman**.
+
+### Thirteen a Side Role Ratings
+
+Each new role has core ratings, which always show, and secondary ratings, which shape her archetype. The role table uses football terms; each reads from ratings every player already has.
+
+| Term | Ratings it reads |
+|---|---|
+| Strength, Trucking | power |
+| Blocking | run block and pass block |
+| Protection | pass block |
+| Balance | power and agility |
+| Technique, the Concierge's snap craft | hands and awareness |
+| Snap Accuracy, Hands, Receiving, Jumping | hands |
+| Carrying | hands (ball security) and power |
+| Pursuit | speed and tackling |
+| Coverage | awareness and agility |
+| Block Shedding | run stop and pass rush strength |
+| Acceleration | agility |
+| Route Craft | awareness |
+| Lateral Vision | lateral skill |
+| Contested Catch | hands and power |
+| Kicking | kicking and kick accuracy |
+
+| Role | Core | Secondary |
+|---|---|---|
+| Concierge | Strength, Blocking, Awareness, Balance, Technique | Snap Accuracy, Stamina |
+| Wide Monitor | Hands, Speed, Agility, Awareness | Kicking, Jumping, Pursuit |
+| Rover | Tackling, Awareness, Pursuit, Agility, Coverage | Block Shedding, Strength, Speed, Stamina |
+| Upback | Strength, Blocking, Balance, Awareness, Carrying | Hands, Protection, Trucking |
+| Split End | Speed, Acceleration, Hands, Agility, Receiving | Contested Catch, Route Craft, Lateral Vision |
+
+A role's overall is 80 percent its core ratings and 20 percent its secondary ratings, each term weighted equally. Position fit, scouting, recruiting and development read the same weights. Each archetype peaks in two or three of these terms: Anchor (Strength, Balance, Awareness), Technician (Technique, Awareness), Road Grader (Strength, Blocking); Ball Hawk (Hands, Awareness), Lockdown (Speed, Agility, Awareness), Sweeper (Awareness, Pursuit, Speed), Playmaker (Hands, Agility, Kicking); Run Stopper (Tackling, Awareness, Block Shedding), Pursuit Specialist (Pursuit, Speed, Agility), Coverage Rover (Coverage, Agility, Awareness), Disruptor (Agility, Pursuit, Tackling); Lead Blocker (Blocking, Awareness, Balance), Power Back (Carrying, Strength, Balance), Receiving Back (Hands, Awareness, Carrying), Protector (Blocking, Strength, Protection); Deep Threat (Speed, Acceleration, Hands), Possession Receiver (Hands, Awareness, Agility), Route Specialist (Agility, Acceleration, Awareness), Contested Catch Specialist (Hands, Balance, Receiving). A player gets the archetype whose peaks stand out most, compared on the average.
+
+**Bad snaps.** On a snap kick, field goal or punt the snap can go wrong. The chance is about 1 percent for a Concierge with Technique 50, falling to 0.3 percent for the best and rising to 3 percent for the worst; fatigue counts against her, and a team with no Concierge on the field snaps as if she were 40. A bad snap is a fourth way for a snap kick to miss; it leaves a field goal less than half as likely; and it gives the rush an extra beat on a punt, so many more are blocked. The play by play notes it.
+
+The Concierge and the Wide Monitor are never listed as Seagulls; the Rover and the Split End can be.
 
 ### Line Play Ratings
 
@@ -895,7 +933,7 @@ Each offseason, CPU programs review their staffs, fire and hire through the coac
 
 **Moves on the card.** Every time a player changes schools her card records the year, the school she left, the school she joined, why she left, how she arrived (an offer, a pick in the portal draft, or as a franchise player) and her pay. Her player page lists them.
 
-**Pay by position.** The market values positions differently. The middle of each range is Zeroback 1.5, Viper 1.3, Halfback, Wingback and Slotback 1.1, Defensive Line 1.0, Offensive Line 0.9 and Deep End 0.7. Each year the whole market moves every position a little, from 12 percent down to 14 percent up, and that sets what players ask for. Each program then has its own view, and that sets what its general manager thinks a player is worth and how the pay sheet is shared. The view comes from need and from the head coach. A program whose starters at a position are weaker than the league's values it up to 35 percent more, and a program that is strong there up to 20 percent less. A position the scheme asks something special of is worth 9 percent more, 18 when both the school's system and the play caller ask. Each head coach also has her own taste by position, from 8 percent under to 12 percent over, and it goes with her when she changes jobs. So some programs overpay for a position in a year when others will not. Draft slots ignore position.
+**Pay by position.** The market values positions differently. The middle of each range is Zeroback 1.5, Viper 1.3, Halfback, Wingback and Slotback 1.1, Defensive Line 1.0, Offensive Line 0.9 and Deep End 0.7; of the thirteen a side positions, Split End 1.1, Upback 1.0, Concierge and Rover 0.85 and Wide Monitor 0.75. Each year the whole market moves every position a little, from 12 percent down to 14 percent up, and that sets what players ask for. Each program then has its own view, and that sets what its general manager thinks a player is worth and how the pay sheet is shared. The view comes from need and from the head coach. A program whose starters at a position are weaker than the league's values it up to 35 percent more, and a program that is strong there up to 20 percent less. A position the scheme asks something special of is worth 9 percent more, 18 when both the school's system and the play caller ask. Each head coach also has her own taste by position, from 8 percent under to 12 percent over, and it goes with her when she changes jobs. So some programs overpay for a position in a year when others will not. Draft slots ignore position.
 
 **Franchise players.** A program in the lower two thirds of the league, by prestige and by budget, may add one franchise player each offseason. A booster pays the gap between what the general manager can pay and what one player costs, so the program can keep or land a player it could not normally afford. The general manager and coach choose who: a star who asked for a raise the program had no money for, the best portal player who would be the best the program has at her position, or the best four or five star recruit on its board. She must fit the scheme, her price must be out of the general manager's reach, and she must be close to choosing the program anyway. A booster does not bid on a player who would not come. The booster's money is not NIL budget: it is tracked on its own, does not count against the budget and does not carry over. It lasts while she stays, so a program can hold several franchise players over the years. Eligibility is checked again every offseason: a program that rises above the line gets no new one and keeps the deals it has, and a program that falls under it becomes eligible. Bigger programs never get one. Pay tables and the NIL pages mark each one as a franchise player paid by a booster, and the Offseason moves page lists them all. Booster money never reaches the field. A program above that line gets no franchise player, but boosters pay the raises that keep its stars who asked for more, so the general manager's money stays for the others. How many depends on prestige: the top tenth of programs can keep three stars this way each offseason, the next tenth two, and the rest one.
 
@@ -976,6 +1014,8 @@ They move the offense's kicking, go-for-it and turnover settings and its play mi
 - **Bonus possessions and coaching.** When the optional bonus possession rule is on, coaches count a pending bonus as one more drive when they read the possessions left, a team protecting the ball is warier of kick passes, laterals and trick plays, since an interception hands over two drives, and a trailing defense hunting a turnover plays a little more aggressively. With the rule off, an interception is weighed as an ordinary change of possession.
 - **Timeouts.** Every timeout the staff would like competes: a clock stop, a scheme reset after a sack or bad plays, a momentum stop after scores in a row, icing the kicker, a recovery timeout, regrouping a stalled drive. The head coach weighs what each would gain against keeping the timeout for later. A timeout is worth more when few are left and less as the half runs out, since they do not carry over. Each team reads this with its own clock management. A clock stop is only asked for when the clock is running. A timeout stops the clock until the next snap. A scheme reset buys an adjustment: for the next few snaps the offense moves off the play that has been failing, and after a sack it calls fewer kick passes. A momentum stop gives the defensive coordinator one more step of adjustment.
 - **Late downs.** On 6th down going for it, the snap kick, the field goal and the punt are each weighed in the same value model. Late in a game the head coach also weighs each option's effect on the chance to win: the points needed to tie or win, the possessions left, and the other team's Delta restart after a score. On 4th or 5th down late in a half, a team kicks at once when the clock will run out before 6th down comes.
+- **Awards.** The All League teams have a slot for each thirteen a side role: Split End, Upback, Concierge, Rover and Wide Monitor, each judged on that role's own production.
+- **Personnel.** The live objective also steers the Upback or Split End call: running out the clock or protecting the ball brings the extra blocker more often, and a hurry-up or a comeback brings the extra receiver. Against the clock burn the stacked front also brings the Rover up toward the line.
 - **Coaching differences.** Game management sharpens the head coach's read of the possessions left and her 6th down judgment, clock management sets her timeouts and pace, composure steadies her calls in a close finish, and risk tolerance and late down aggression lean her toward going for it. Every call keeps some uncertainty, so coaches have tendencies without being predictable or perfect. None of this adds a rating, a grade or a box score line.
 
 **Program count.** A dynasty season needs an even number of programs. If the count is odd when a season starts, Coast Guard is retired, or Merchant Marine if Coast Guard is the human's program. Retiring a different program beforehand keeps the count even and skips this.

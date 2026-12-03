@@ -34,6 +34,7 @@
 .season-job { margin: 0 0 32px; }
 
 .season-team { display: flex; gap: 28px; align-items: center; }
+.season-export { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; justify-content: space-between; }
 .season-team-img { width: 128px; height: 128px; flex-shrink: 0; image-rendering: pixelated; border-radius: 6px; }
 .season-team h2 { margin: 0; font-size: 34px; }
 .season-team .vb-body { font-size: 18px; line-height: 1.5; }
@@ -174,6 +175,17 @@
 
 <div class="vb-page">
 
+<section class="vb-card season-export" aria-labelledby="export-h">
+  <div class="vb-stack" style="gap:8px">
+    <h2 id="export-h" style="margin:0;font-size:20px">Share this season with an agent</h2>
+    <p class="vb-body" style="margin:0">One short summary page with the league numbers, standings, analytics and coaching decisions, plus links to every table. Copy the link or download it; no screenshots.</p>
+  </div>
+  <div class="vb-row" style="gap:8px;flex-wrap:wrap">
+    <a class="vb-btn vb-btn-primary" href="/stats/data/college/{{ session_id }}/digest.md" target="_blank" rel="noopener">Open season digest</a>
+    <a class="vb-btn" href="/stats/college/{{ session_id }}/data">All exports</a>
+  </div>
+</section>
+
 {% for h in homes %}
 <section class="vb-row" aria-labelledby="team-h-{{ loop.index }}">
   <div class="vb-card vb-grow season-team">
@@ -294,7 +306,7 @@
       <li><a href="/stats/college/{{ session_id }}/kenpom">KenPom</a></li>
       <li><a href="/stats/college/{{ session_id }}/luck">Luck</a></li>
       <li><a href="/stats/college/{{ session_id }}/analytics">Analytics</a></li>
-      <li><a href="/stats/college/{{ session_id }}/data">Data</a></li>
+      <li><a href="/stats/college/{{ session_id }}/data">Export for agents and notebooks</a></li>
     </ul></div>
     <div><h3 class="vb-label">Around the league</h3><ul class="vb-links">
       <li><a href="/stats/college/{{ session_id }}/newspaper">Newspaper</a></li>

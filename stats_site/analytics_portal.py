@@ -27,7 +27,7 @@ COLS = {
     "teams":[("team","Team"),("games","G"),("points","PF"),("against","PA"),("ppg","PF/G"),("papg","PA/G"),
              ("drives","Drives"),("ppd","Off PPD"),("opp_ppd","Opp PPD"),("turnover_margin","TO±"),("kick_pct","Kick %")],
     "scoring":[("team","Team"),("games","G"),("audited","Audited G"),("points","PF"),
-               ("rush_td","Rush TD pts"),("lateral_td","Lat TD pts"),("kp_td","KP TD pts"),("return_td","Ret TD pts"),
+               ("rush_td","Rush TD pts"),("lateral_td","Lat TD pts"),("kp_td","KP TD pts"),
                ("discount","DTD pts"),("dk","Snap pts"),("pk","FG pts"),("free_kick","Int FK pts"),("safety","Safety pts"),("pindown","Pindown pts"),("bell","Bell pts"),
                ("other","Unknown pts"),("drive_points","Drive pts"),("non_drive_points","Non-drive pts"),("gap","Unaudited pts")],
     "expected":[("team","Team"),("value_n","EP n"),("event_n","Events"),("coverage","EP %"),
