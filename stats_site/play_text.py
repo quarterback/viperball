@@ -471,7 +471,8 @@ def _bracket_chips(desc: str):
                 continue
             m = re.match(r"(?:vs (\w+) D|DEF (\w+))$", item)
             if m:
-                out.append(f"Against a {(m.group(1) or m.group(2)).replace('_', ' ')} defense")
+                d = (m.group(1) or m.group(2)).replace('_', ' ')
+                out.append(f"Against {'an' if d[:1].lower() in 'aeiou' else 'a'} {d} defense")
             elif item == "DEFENSE READ":
                 out.append("The defense read it")
             elif re.search(r"[A-Z]{3,}", item):

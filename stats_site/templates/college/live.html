@@ -117,12 +117,12 @@
 
   <section aria-label="Score" class="vb-card lv-score">
     <div class="lv-side home"><span class="lv-abbr" aria-hidden="true">{{ payload.home_abbr }}</span><span class="lv-team">{{ home }}</span><span class="vb-state lv-pts" id="lv-hs">0</span></div>
-    <div class="lv-mid" aria-live="off"><span class="vb-state" id="lv-clock">Q1 10:00</span><span id="lv-sit">Kickoff</span><span class="vb-meta" id="lv-poss">Press Next play to start</span></div>
+    <div class="lv-mid" aria-live="off"><span class="vb-state" id="lv-clock">Q1 10:00</span><span id="lv-sit">{{ payload.plays[0].sit if payload.plays else "" }}</span><span class="vb-meta" id="lv-poss">Press Next play to start</span></div>
     <div class="lv-side away"><span class="lv-abbr" aria-hidden="true">{{ payload.away_abbr }}</span><span class="lv-team">{{ away }}</span><span class="vb-state lv-pts" id="lv-as">0</span></div>
   </section>
 
   <section aria-label="Field" class="lv-field">
-    <svg viewBox="0 0 120 24" role="img" aria-label="The field before kickoff" id="lv-svg">
+    <svg viewBox="0 0 120 24" role="img" aria-label="The field before the first snap" id="lv-svg">
       {% for i in range(20) %}<rect x="{{ 10 + i * 5 }}" y="0" width="5" height="24" fill="{{ '#4d9450' if i % 2 == 0 else '#55a058' }}"></rect>{% endfor %}
       <rect x="0" y="0" width="10" height="24" style="fill:var(--home)"></rect><rect x="110" y="0" width="10" height="24" style="fill:var(--away)"></rect>
       {% for i in range(11) %}<line x1="{{ 10 + i * 10 }}" y1="0" x2="{{ 10 + i * 10 }}" y2="24" stroke="#ffffff" stroke-opacity="0.8" stroke-width="{{ '0.4' if i in (0, 10) else '0.18' }}"></line>{% endfor %}
@@ -237,7 +237,7 @@
           <dt>Kick passes</dt><dd class="vb-num" id="lv-kp-h">0/0</dd><dd class="vb-num" id="lv-kp-a">0/0</dd>
           <dt>Turnovers</dt><dd class="vb-num" id="lv-to-h">0</dd><dd class="vb-num" id="lv-to-a">0</dd>
         </dl>
-        <p class="vb-meta" id="lv-through">Before kickoff.</p>
+        <p class="vb-meta" id="lv-through">Before the first snap.</p>
       </section>
     </aside>
   </div>

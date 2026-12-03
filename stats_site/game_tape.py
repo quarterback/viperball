@@ -70,6 +70,16 @@ def line_score(fr, game):
     return []
 
 
+def _kp_pass(p):
+    # kick_pass_yards adds a player's passing and receiving yards together;
+    # use the split counters when the game has them.
+    return p.get("kick_pass_passing_yards", p.get("kick_pass_yards", 0))
+
+
+def _kp_rec(p):
+    return p.get("kick_pass_receiving_yards", p.get("kick_pass_yards", 0))
+
+
 def _leaders(fr, names):
     ps = fr.get("player_stats") or {}
     cats = []
@@ -85,7 +95,7 @@ def _leaders(fr, names):
         return sorted(rows, key=lambda r: r["_k"], reverse=True)
 
     def kp(p):
-        s = f"{p.get('kick_passes_completed', 0)} of {p.get('kick_passes_thrown', 0)}, {_yards(p.get('kick_pass_yards', 0))}"
+        s = f"{p.get('kick_passes_completed', 0)} of {p.get('kick_passes_thrown', 0)}, {_yards(_kp_pass(p))}"
         if p.get("kick_pass_tds"):
             s += f", {p['kick_pass_tds']} TD"
         if p.get("kick_pass_interceptions_thrown"):
@@ -97,7 +107,9 @@ def _leaders(fr, names):
         return s + (f", {p['rushing_tds']} TD" if p.get("rushing_tds") else "")
 
     def rec(p):
-        return f"{plural(p.get('kick_pass_receptions', 0), 'catch', 'catches')} for {_yards(p.get('kick_pass_yards', 0))}"
+        s = f"{plural(p.get('kick_pass_receptions', 0), 'catch', 'catches')} for {_yards(_kp_rec(p))}"
+        rt = p.get("kick_pass_receiving_tds")
+        return s + (f", {rt} TD" if rt else "")
 
     def de(p):
         bits = [plural(p.get("tackles", 0), "tackle")]
@@ -111,9 +123,9 @@ def _leaders(fr, names):
         return ", ".join(bits)
 
     for title, key, cond, fmt in (
-        ("Kick passing", lambda p: (p.get("kick_pass_yards", 0), p.get("kick_passes_thrown", 0)), lambda p: p.get("kick_passes_thrown", 0) > 0, kp),
+        ("Kick passing", lambda p: (_kp_pass(p), p.get("kick_passes_thrown", 0)), lambda p: p.get("kick_passes_thrown", 0) > 0, kp),
         ("Rushing", lambda p: p.get("rushing_yards", 0), lambda p: p.get("rush_carries", 0) > 0, rush),
-        ("Receiving", lambda p: (p.get("kick_pass_yards", 0), p.get("kick_pass_receptions", 0)), lambda p: p.get("kick_pass_receptions", 0) > 0, rec),
+        ("Receiving", lambda p: (_kp_rec(p), p.get("kick_pass_receptions", 0)), lambda p: p.get("kick_pass_receptions", 0) > 0, rec),
         ("Defense", lambda p: (p.get("tackles", 0), p.get("sacks", 0)), lambda p: p.get("tackles", 0) > 0, de),
     ):
         rows = best(key, cond, fmt)
@@ -324,6 +336,9 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
             "complete": ln["result"] not in ("kick_pass_incomplete", "kick_pass_intercepted"),
             "head": ln["head"], "text": ln["text"], "meta": ln["chips"],
             "hs": ln["hs"], "as": ln["as"], "score": bool(ln["delta"] >= 1), "change": change,
+            # Any scoreboard change, bells (half a point) included, for the scoring table.
+            "scored": bool(ln["dh"] > 0 or ln["da"] > 0),
+            "upH": bool(ln["dh"] > 0), "upA": bool(ln["da"] > 0),
             "scoreLine": f"{names['home']} {pts(ln['hs'])}, {names['away']} {pts(ln['as'])}",
             "flag": ln["flag"],
             "off": list(lineup.get("offense") or []),
@@ -340,8 +355,14 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
             "who": [plain(x) for x in players[:2] if plain(x)],
             "drive": drive_of.get(i),
         }
-        if o["score"]:
+        if o["scored"]:
             o["textFull"] = one(p, names)[1]
+            # A bell is half a point and play goes on, so it rides along on
+            # another play's row. Name it so the running totals add up.
+            bells = [names[s] for s, g in (("away", ln["da"]), ("home", ln["dh"]))
+                     if g > 0 and round(g * 2) % 2 == 1]
+            if bells:
+                o["bellNote"] = ("Bell, ½ point: " if len(bells) == 1 else "Bells, ½ point each: ") + " and ".join(bells) + "."
         plays_out.append(o)
     # Plays outside any drive (bonus possession notices) join the next drive.
     nxt = None
