@@ -108,7 +108,7 @@ def _standings(standings_rows, n=12) -> str:
     if not rows:
         return ""
     head = (f"## Standings (top {min(n, len(rows))} of {len(rows)})\n\n"
-            "raw o and raw d are points per 10 drives scored and allowed; net rating is the difference; "
+            "raw o and raw d are scoreboard points per 10 drives scored and allowed (including non-drive scores); older saved standings may use estimated offensive drive counts. Net rating is the difference; "
             "tempo is plays per game; luck is wins minus Pythagorean wins.\n\n")
     return head + _table([k.replace("_", " ") for k in keep],
                          ([r.get(k) for k in keep] for r in rows[:n])) + "\n"
@@ -116,7 +116,7 @@ def _standings(standings_rows, n=12) -> str:
 
 def _analytics(games, filters, conferences, training, player_agg) -> str:
     parts = ["## Analytics", "",
-             "The same numbers as the Analytics page. Leaders need at least 3 games.", ""]
+             "The same numbers as the Analytics page. PPD counts audited drive points only, excluding non-drive scoring; it is not simply Raw O/D divided by ten. Leaders need at least 3 games.", ""]
 
     teams = build_report(games, "teams", filters, conferences)["rows"]
     if teams:
@@ -156,8 +156,8 @@ def _analytics(games, filters, conferences, training, player_agg) -> str:
                     if v is not None and w:
                         a[k] += v * w
                         a[k + "_n"] += w
-            parts += ["### Late down decision value (league, weighted by decisions)", "",
-                      "Value is the observed points of the choice; above continue compares it with going for it from similar spots; regret is how much a better choice was worth. Only decisions the model can compare with similar spots get values; n/a means none could be compared yet.", "",
+            parts += ["### Decision value (all eligible downs, league weighted by decisions)", "",
+                      "Value is the observed conditional net points over the current and next possession; above continue and regret are observational comparisons, not causal estimates. Only supported alternatives at a shared context level get values; n/a means insufficient comparison support.", "",
                       _table(["action", "decisions", "compared", "value", "above continue", "regret"],
                              ((act, int(c["n"]), int(c["supported"]), c["value"] / c["value_n"] if c["value_n"] else None,
                                c["above"] / c["above_n"] if c["above_n"] else None,
@@ -186,7 +186,7 @@ def _analytics(games, filters, conferences, training, player_agg) -> str:
     players = [p for p in (player_agg or []) if (_num(p.get("games_played")) or 0) >= 3]
     if players:
         cols = ["name", "team", "tag", "games_played", "war", "wpa", "yards", "tds", "tackles"]
-        parts += ["### Players: WAR leaders", "",
+        parts += ["### Players: WAR heuristic leaders", "",
                   _table(cols, ([p.get(c) for c in cols] for p in _top(players, "war", 10)))]
         by_pos = defaultdict(list)
         for p in players:
@@ -196,8 +196,9 @@ def _analytics(games, filters, conferences, training, player_agg) -> str:
             best = _top(by_pos[pos], "war", 1)
             if best:
                 b = best[0]
-                rows.append((pos, b.get("name"), b.get("team"), b.get("war"), len(by_pos[pos])))
+                rows.append((pos, None, None, None, len(by_pos[pos])) if pos in ("Concierge", "Wide Monitor") else (pos, b.get("name"), b.get("team"), b.get("war"), len(by_pos[pos])))
         parts += ["### Best WAR at each position", "",
+                  "WAR is a yardage-based heuristic, not calibrated wins. It does not measure blocking or coverage; Concierge and Wide Monitor values are not available.", "",
                   _table(["position", "player", "team", "war", "players"], rows)]
     return "\n".join(parts) + "\n"
 
