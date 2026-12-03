@@ -88,6 +88,8 @@ The engine resolves individual plays with actual participating players, six-down
 
 The college Analytics tab opens thirteen views including player and team leaderboards, all scoring channels, expected points, decision value, Delta and bonus context, DTW, play and drive finders, comparisons and a glossary. Group plays by school, down or field zone; inspect individual records and export CSV. State-value and decision estimates are experimental and use supported held-out observations. The existing published EPA and DTW remain separate.
 
+To see the sport played out, watch The Ninth Point (main menu, or /stats/story): an interactive championship film where you call plays and the engine plays every consequence.
+
 To share a sim run with an AI agent or a notebook, use the season digest: one short page of league numbers, analytics and coaching decisions with links to every table. It is at the top of each season page and on the season's Export tab.
 
 **Documentation status:** November 28, 2026. The [development plan](docs/DEVELOPMENT_PLAN.md) tracks deployment and national validation.

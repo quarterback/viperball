@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>The Ninth Point</title>
+<meta name="description" content="An interactive film of a Viperball national championship. Every outcome is played by the Viperball simulation engine.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a night game told like a sports documentary
+   IDEA the broadcast of one championship, with the director's chair handed to the viewer
+   PICTURE the stadium in 3D, full screen, players staged from the engine's own play records
+   COLOUR night #070b10, floodlight ink #f3efe6, Yale blue #3d7fd9, Oregon yellow #fee123, signal red #ff4d3d
+   TYPE Barlow Condensed for broadcast graphics + Source Serif 4 for narration
+   LAYOUT scene fills the screen; scoreboard top left, data panel right on a laptop, lower third captions; phone stacks panel under captions */
+:root{color-scheme:dark;--bg:#070b10;--ink:#f3efe6;--dim:#a9b0b8;--line:rgba(243,239,230,.18);--panel:rgba(7,11,16,.78);--yale:#3d7fd9;--ore:#fee123;--red:#ff4d3d;--ok:#5fd38d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden}
+body{font:17px/1.55 "Source Serif 4",Georgia,serif;-webkit-font-smoothing:antialiased}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ui{position:fixed;inset:0;pointer-events:none;padding:max(14px,env(safe-area-inset-top,0px)) max(4vw,16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(4vw,16px,env(safe-area-inset-left,0px))}
+.ui>*{pointer-events:auto}
+.g{font-family:"Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.01em}
+.board{position:absolute;top:max(14px,env(safe-area-inset-top,0px));left:max(4vw,16px,env(safe-area-inset-left,0px));display:flex;align-items:stretch;border-radius:6px;overflow:hidden;box-shadow:0 2px 0 rgba(0,0,0,.4);font-size:22px;font-weight:600;line-height:1}
+.board[hidden]{display:none}
+.tm{display:flex;align-items:center;gap:10px;padding:8px 12px;color:#fff}
+.tm b{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;min-width:2.2ch;text-align:right}
+.tm.pos::after{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;margin-left:2px}
+.clock{background:#11161d;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;gap:3px;color:var(--ink);font-size:18px}
+.clock small{font-size:14px;color:var(--dim);font-weight:500}
+.tools{position:absolute;top:max(14px,env(safe-area-inset-top,0px));right:max(4vw,16px,env(safe-area-inset-right,0px));display:flex;gap:8px}
+.btn{font:600 18px "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.02em;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;backdrop-filter:blur(6px)}
+.btn:hover{border-color:var(--ink)}
+.btn:focus-visible,.card:focus-visible{outline:3px solid var(--ore);outline-offset:2px}
+.btn.primary{background:var(--ink);color:#0b0f14;border-color:var(--ink)}
+.cap{position:absolute;left:max(4vw,16px,env(safe-area-inset-left,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));width:min(680px,calc(100% - 2*max(4vw,16px)));background:var(--panel);border-left:4px solid var(--ore);border-radius:4px;padding:16px 20px 14px;backdrop-filter:blur(8px)}
+.cap[hidden]{display:none}
+.cap h2{font:700 30px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 6px;letter-spacing:-.005em}
+.cap .kick{font:600 15px "Barlow Condensed",sans-serif;color:var(--ore);margin:0 0 2px}
+.cap p{margin:0 0 10px;max-width:62ch}
+.cap .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cap .row .meta{font:500 15px "Barlow Condensed",sans-serif;color:var(--dim);margin-left:auto}
+.choices{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1000px,calc(100% - 2*max(4vw,16px)));max-height:calc(100% - 140px);overflow:auto;background:rgba(7,11,16,.72);border:1px solid var(--line);border-radius:8px;padding:18px 18px 16px;backdrop-filter:blur(6px)}
+.choices[hidden]{display:none}
+.choices h2{font:700 clamp(30px,4.4vw,48px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px;text-shadow:0 2px 12px #000}
+.choices>p{margin:0 0 16px;max-width:64ch;text-shadow:0 1px 8px #000}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.card{text-align:left;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--c,var(--ore));border-radius:6px;padding:14px 14px 12px;cursor:pointer;backdrop-filter:blur(8px);display:flex;flex-direction:column;gap:6px}
+.card:hover{border-color:var(--ink);border-top-color:var(--c,var(--ore))}
+.card h3{font:700 26px/1 "Barlow Condensed",sans-serif;margin:0}
+.card p{margin:0;font-size:15px;line-height:1.45;color:#d8d4cc}
+.card .data{font:600 16px "Barlow Condensed",sans-serif;color:var(--c,var(--ore));margin-top:auto}
+.card .bar{height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+.card .bar i{display:block;height:100%;background:var(--c,var(--ore))}
+.card .tag{font:600 14px "Barlow Condensed",sans-serif;color:var(--bg);background:var(--ore);align-self:flex-start;padding:1px 7px;border-radius:3px}
+.panel{position:absolute;right:max(4vw,16px,env(safe-area-inset-right,0px));top:76px;width:330px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;backdrop-filter:blur(8px)}
+.panel[hidden]{display:none}
+.panel h4{font:600 16px "Barlow Condensed",sans-serif;margin:0 0 4px;color:var(--dim)}
+.panel .big{font:700 34px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+#wp{width:100%;height:120px;display:block}
+.legend{list-style:none;margin:8px 0 0;padding:0;font:500 15px/1.35 "Barlow Condensed",sans-serif;max-height:38vh;overflow:auto}
+.legend li{display:flex;gap:8px;padding:3px 0;border-top:1px solid var(--line)}
+.legend li b{min-width:4.2ch;color:var(--ore)}
+.legend li span:last-child{color:var(--dim);margin-left:auto;text-align:right}
+.title{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 60%,rgba(7,11,16,.2),rgba(7,11,16,.85))}
+.title[hidden]{display:none}
+.title h1{font:700 clamp(54px,11vw,128px)/.92 "Barlow Condensed",sans-serif;margin:0;letter-spacing:-.01em}
+.title p{max-width:44ch;margin:14px auto 22px;font-size:19px;color:#ddd8cf}
+.title .small{font:500 15px "Barlow Condensed",sans-serif;color:var(--dim);margin-top:16px}
+.loading{font:600 18px "Barlow Condensed",sans-serif;color:var(--dim)}
+@media (max-width:760px){
+  body{font-size:16px}
+  .panel{top:auto;right:max(4vw,16px);left:max(4vw,16px);width:auto;bottom:calc(max(18px,env(safe-area-inset-bottom,0px)) + var(--caph,170px));padding:8px 12px}
+  #wp{height:70px}
+  .legend{max-height:22vh}
+  .cap{width:auto;right:max(4vw,16px)}
+  .cap h2{font-size:25px}
+  .board{font-size:18px}.tm b{font-size:22px}.tm{padding:6px 8px}
+  .tools{top:calc(max(14px,env(safe-area-inset-top,0px)) + 54px)}
+  .tools .btn{min-height:40px;padding:0 12px;font-size:16px}
+  .choices{top:auto;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-height:calc(100% - 90px)}
+  .card h3{font-size:22px}
+}
+@media (prefers-reduced-motion:reduce){.card,.btn{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="ui">
+  <div class="board g" id="board" hidden aria-live="polite"></div>
+  <div class="tools">
+    <button class="btn" id="sound" type="button" aria-pressed="true">Sound on</button>
+    <button class="btn" id="skip" type="button" hidden>Skip ahead</button>
+  </div>
+  <aside class="panel" id="panel" hidden aria-label="Game data">
+    <h4 id="wpLabel">Yale's chance to win</h4>
+    <div class="big" id="wpNow">50%</div>
+    <svg id="wp" role="img" aria-label="Yale's chance to win over the game"></svg>
+    <div id="panelMore"></div>
+  </aside>
+  <section class="cap" id="cap" hidden aria-live="polite"></section>
+  <section class="choices" id="choices" hidden></section>
+  <section class="title" id="title">
+    <div>
+      <h1>The Ninth Point</h1>
+      <p>One night. One championship. Three calls that are yours to make. Every snap you will see is played by the Viperball simulation engine, and every choice changes what it plays next.</p>
+      <button class="btn primary" id="begin" type="button" disabled>Loading the game</button>
+      <div class="small">Sound recommended. Space or Enter continues.</div>
+      <noscript><p>This film needs JavaScript.</p></noscript>
+    </div>
+  </section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="story.js"></script>
+</body>
+</html>

@@ -973,6 +973,14 @@ def data_table(session_id: str, table: str, fmt: str, week: str = "", team: str 
                     headers={**_DATA_HEADERS, "Content-Disposition": f'inline; filename="{name}"'})
 
 
+@router.get("/story")
+def story_film():
+    """The Ninth Point, the interactive championship film. It is a static
+    page with its data built by scripts/build_story.py."""
+    from starlette.responses import RedirectResponse
+    return RedirectResponse("/stats/static/story/index.html", status_code=307)
+
+
 @router.get("/", response_class=HTMLResponse)
 def stats_home(request: Request):
     college = _find_all_sessions()
