@@ -8,7 +8,7 @@ from math import sqrt
 from .analytics_events import possession_boundary, half
 from .epa import calculate_ep
 
-VERSION = "net-possession-exchange-v1"
+VERSION = "net-possession-exchange-v2"
 MIN_ROWS = 30
 MIN_GAMES = 8
 ACTIONS = ("continue","drop_kick","place_kick","punt")
@@ -35,6 +35,21 @@ def state_keys(s,horizon):
     yield ("situation",common,situ)
     yield ("down_distance",common,down,bucket(fp,10),bucket(ytg,5))
     yield ("field_down",common,down,bucket(fp,20))
+
+
+def action_keys(state):
+    """Pool sparse choices while retaining down, distance, field and game state.
+
+    The final level drops exact clock and restart origin but keeps score
+    differential bands, half and bonus context. Never pool on field alone.
+    """
+    keys = list(state_keys(state, 2))
+    yield from keys[:2]
+    side = state["possession"]
+    diff = (state["home_score"] - state["away_score"]) * (1 if side == "home" else -1)
+    yield ("decision_context", keys[0][1], state["down"],
+           bucket(state["field_position"], 10), bucket(state["yards_to_go"], 5),
+           bucket(diff, 10), half(state["quarter"]))
 
 
 def key_text(key):
@@ -67,7 +82,7 @@ def fit(rows,min_rows=MIN_ROWS,min_games=MIN_GAMES):
         # Action alternatives must retain situational context. No fallback to
         # a broad field/down mean; observed selection is confounded.
         if row.get("action") in ACTIONS and row["horizon"]==2:
-            for k in keys[:2]:
+            for k in action_keys(row["state"]):
                 _add(actions,key_text((k,row["action"])),row["game_id"],row["target"])
     return {"version":VERSION,"min_rows":min_rows,"min_games":min_games,
             "states":_summaries(states,min_rows,min_games),
@@ -117,7 +132,7 @@ def alternatives(model,state,chosen):
     Use a common exact context level for every supported action.
     """
     if chosen not in ACTIONS or not 1<=state.get("down",0)<=6:return None
-    for k in list(state_keys(state,2))[:2]:
+    for k in action_keys(state):
         values={a:model["actions"].get(key_text((k,a))) for a in ACTIONS}
         values={a:v for a,v in values.items() if v}
         if chosen not in values or len(values)<2:continue
