@@ -478,11 +478,12 @@ class TeamRecord:
         self.kp_penalties_against += gs.get("penalties", 0)
         self.kp_penalty_yards_against += gs.get("penalty_yards", 0)
 
-        # Estimate own drives from opponent drives (roughly symmetric)
-        scoring = metrics.get("scoring_profile", {})
-        def_impact = metrics.get("defensive_impact", {})
-        own_drives = def_impact.get("opponent_drives", 0)  # Rough proxy: each team gets ~same drives
-        self.kp_own_drives += max(own_drives, gs.get("total_plays", 0) // 6)  # fallback: plays/6
+        # Use recorded offensive drives, including an explicit zero.
+        # Older payloads without a drive count retain the legacy estimate.
+        own_drives = delta.get("team_drives")
+        if own_drives is None:
+            own_drives = max(def_impact.get("opponent_drives", 0), gs.get("total_plays", 0) // 6)
+        self.kp_own_drives += own_drives
 
         # Opponent stats
         self.kp_opp_points += points_against
