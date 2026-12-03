@@ -2309,6 +2309,8 @@ def season_player_stats(
                         "kick_passes_completed": 0,
                         "kick_pass_yards": 0,
                         "kick_pass_tds": 0,
+                        "kick_pass_receiving_yards": 0,
+                        "kick_pass_receiving_tds": 0,
                         "kick_pass_interceptions_thrown": 0,
                         "kick_pass_receptions": 0,
                         "kick_pass_ints": 0,
@@ -2329,6 +2331,8 @@ def season_player_stats(
                         "hurries": 0,
                     }
                 agg = player_agg[key]
+                from engine.kick_pass_stats import with_split
+                p = with_split(p)
                 agg["games_played"] += 1
                 if not agg["tag"]:
                     agg["tag"] = p.get("tag", "")
@@ -2343,6 +2347,7 @@ def season_player_stats(
                     "kick_deflections",
                     "kick_passes_thrown", "kick_passes_completed",
                     "kick_pass_yards", "kick_pass_tds",
+                    "kick_pass_receiving_yards", "kick_pass_receiving_tds",
                     "kick_pass_interceptions_thrown",
                     "kick_pass_receptions", "kick_pass_ints",
                     "keeper_bells", "coverage_snaps",

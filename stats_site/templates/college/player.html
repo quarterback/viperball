@@ -168,7 +168,7 @@
     {% elif st.kick_passes_thrown > 0 and st.kick_passes_thrown >= st.rush_carries %}
       {{ big(st.kick_passes_completed ~ ' of ' ~ st.kick_passes_thrown, 'Kick passes completed') }}{{ big(st.kick_pass_yards, 'Kick pass yards') }}{{ big(st.kick_pass_tds, 'Kick pass touchdowns') }}
     {% elif st.kick_pass_receptions > 0 and st.kick_pass_receptions >= st.rush_carries %}
-      {{ big(st.kick_pass_receptions, 'Catches') }}{{ big(st.kick_pass_yards, 'Receiving yards') }}{{ big(st.kick_pass_tds, 'Receiving touchdowns') }}
+      {{ big(st.kick_pass_receptions, 'Catches') }}{{ big(st.kick_pass_receiving_yards, 'Receiving yards') }}{{ big(st.kick_pass_receiving_tds, 'Receiving touchdowns') }}
     {% else %}
       {{ big(st.rushing_yards, 'Rushing yards') }}{{ big(st.tds, 'Touchdowns') }}{{ big(st.tackles, 'Tackles') }}{% if st.kick_pass_ints %}{{ big(st.kick_pass_ints, 'Interceptions') }}{% endif %}
     {% endif %}
@@ -195,7 +195,7 @@
   <table class="vb-table pl-log" style="min-width:900px">
     <thead><tr>
       <th scope="col">Game</th>
-      {% for label, title in [('Touches', 'Touches'), ('Carries', 'Rushing yards'), ('Yards', 'All yards'), ('TD', 'Touchdowns'), ('Fum', 'Fumbles'), ('Kicks', 'Kicks made of tried'), ('KP', 'Kick passes completed of thrown'), ('KP yds', 'Kick pass yards'), ('Catches', 'Kick pass catches'), ('Returns', 'Return yards'), ('Tackles', 'Tackles'), ('Sacks', 'Sacks'), ('WPA', 'Win probability added')] %}
+      {% for label, title in [('Touches', 'Touches'), ('Carries', 'Rushing yards'), ('Yards', 'All yards'), ('TD', 'Touchdowns'), ('Fum', 'Fumbles'), ('Kicks', 'Kicks made of tried'), ('KP', 'Kick passes completed of thrown'), ('KP yds', 'Kick pass yards'), ('Catches', 'Kick pass catches'), ('Rec yds', 'Receiving yards'), ('Returns', 'Return yards'), ('Tackles', 'Tackles'), ('Sacks', 'Sacks'), ('WPA', 'Win probability added')] %}
       <th scope="col" class="num" title="{{ title }}">{{ label }}</th>
       {% endfor %}
     </tr></thead>
@@ -212,8 +212,9 @@
       <td class="num {% if g.get('fumbles', 0) > 0 %}stat-bad{% endif %}">{{ g.get('fumbles', 0) }}</td>
       <td class="num">{% if g.get('kick_att', 0) > 0 %}{{ g.get('kick_made', 0) }} of {{ g.get('kick_att', 0) }}{% endif %}</td>
       <td class="num">{% if g.get('kick_passes_thrown', 0) > 0 %}{{ g.get('kick_passes_completed', 0) }} of {{ g.get('kick_passes_thrown', 0) }}{% endif %}</td>
-      <td class="num">{% if g.get('kick_passes_thrown', 0) > 0 or g.get('kick_pass_receptions', 0) > 0 %}{{ g.get('kick_pass_yards', 0)|round(0)|int }}{% endif %}</td>
+      <td class="num">{% if g.get('kick_passes_thrown', 0) > 0 %}{{ g.get('kick_pass_yards', 0)|round(0)|int }}{% endif %}</td>
       <td class="num">{% if g.get('kick_pass_receptions', 0) > 0 %}{{ g.get('kick_pass_receptions', 0) }}{% endif %}</td>
+      <td class="num">{% if g.get('kick_pass_receptions', 0) > 0 %}{{ g.get('kick_pass_receiving_yards', 0)|round(0)|int }}{% endif %}</td>
       <td class="num">{% set ret = g.get('kick_return_yards', 0) + g.get('punt_return_yards', 0) %}{% if ret > 0 %}{{ ret|round(0)|int }}{% endif %}</td>
       <td class="num">{{ g.get('tackles', 0) }}</td>
       <td class="num">{{ g.get('sacks', 0) }}</td>
@@ -307,9 +308,9 @@
   {% endif %}
   {% if st.kick_pass_receptions > 0 %}
   <tr><th scope="row">Catches</th><td class="num">{{ st.kick_pass_receptions }}</td></tr>
-  <tr><th scope="row">Receiving yards</th><td class="num">{{ st.kick_pass_yards }}</td></tr>
-  <tr><th scope="row">Receiving touchdowns</th><td class="num">{{ st.kick_pass_tds }}</td></tr>
-  <tr><th scope="row">Yards a catch</th><td class="num">{{ "%.1f"|format(st.kick_pass_yards / [st.kick_pass_receptions, 1]|max) }}</td></tr>
+  <tr><th scope="row">Receiving yards</th><td class="num">{{ st.kick_pass_receiving_yards }}</td></tr>
+  <tr><th scope="row">Receiving touchdowns</th><td class="num">{{ st.kick_pass_receiving_tds }}</td></tr>
+  <tr><th scope="row">Yards a catch</th><td class="num">{{ "%.1f"|format(st.kick_pass_receiving_yards / [st.kick_pass_receptions, 1]|max) }}</td></tr>
   {% endif %}
 </tbody></table></div>
 {% endif %}

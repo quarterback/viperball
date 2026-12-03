@@ -20891,7 +20891,8 @@ class ViperballEngine:
                         "st_tackles": p.game_st_tackles,
                         "kick_passes_thrown": p.game_kick_passes_thrown,
                         "kick_passes_completed": p.game_kick_passes_completed,
-                        "kick_pass_yards": p.game_kick_pass_yards,
+                        # Passing only; receiving is kick_pass_receiving_yards.
+                        "kick_pass_yards": p.game_kick_pass_passing_yards,
                         "kick_pass_passing_yards": p.game_kick_pass_passing_yards,
                         "kick_pass_receiving_yards": p.game_kick_pass_receiving_yards,
                         "kick_pass_tds": p.game_kick_pass_tds,

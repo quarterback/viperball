@@ -262,6 +262,7 @@ class PlayerCareerTracker:
                     "yards": pstats.get("total_yards", 0),
                     "rushing_yards": pstats.get("rushing_yards", 0),
                     "kick_pass_yards": pstats.get("kick_pass_yards", 0),
+                    "kick_pass_receiving_yards": pstats.get("kick_pass_receiving_yards", 0),
                     "tds": pstats.get("touchdowns", 0),
                     "tackles": pstats.get("tackles", 0),
                     "overall": ovr,

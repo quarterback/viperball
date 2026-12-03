@@ -27,7 +27,7 @@
 {% set cat_map = {
   'yards': 'offense', 'tds': 'offense', 'touches': 'offense', 'rush_carries': 'offense', 'rushing_tds': 'offense', 'ypc': 'offense', 'fumbles': 'offense',
   'laterals': 'lateral', 'lateral_rec': 'lateral', 'lateral_tds': 'lateral',
-  'kick_pass_yards': 'kickpass', 'kp_tds': 'kickpass', 'kp_pct': 'kickpass', 'kp_ints': 'kickpass', 'kp_rec': 'kickpass',
+  'kick_pass_yards': 'kickpass', 'kp_tds': 'kickpass', 'kp_pct': 'kickpass', 'kp_ints': 'kickpass', 'kp_rec': 'kickpass', 'rec_yds': 'kickpass', 'rec_tds': 'kickpass',
   'kick_pct': 'kicking',
   'tackles': 'defense', 'tfl': 'defense', 'sacks': 'defense', 'hurries': 'defense', 'def_ints': 'defense',
   'disruption': 'defense', 'pressures': 'defense', 'run_stuffs': 'defense',
@@ -41,7 +41,7 @@
 {% set sort_options = {
   'offense': [('yards', 'Yards'), ('tds', 'TDs'), ('touches', 'Touches'), ('rush_carries', 'Carries'), ('rushing_tds', 'Rush TD'), ('ypc', 'YPC'), ('fumbles', 'Fumbles')],
   'lateral': [('laterals', 'Thrown'), ('lateral_rec', 'Receptions'), ('lateral_tds', 'TDs')],
-  'kickpass': [('kick_pass_yards', 'KP Yards'), ('kp_tds', 'KP TDs'), ('kp_pct', 'KP%'), ('kp_ints', 'KP INTs'), ('kp_rec', 'KP Rec')],
+  'kickpass': [('kick_pass_yards', 'KP Yards'), ('kp_tds', 'KP TDs'), ('kp_pct', 'KP%'), ('kp_ints', 'KP INTs'), ('kp_rec', 'KP Rec'), ('rec_yds', 'Rec Yards'), ('rec_tds', 'Rec TDs')],
   'kicking': [('kick_pct', 'Kick%')],
   'defense': [('disruption', 'Disruption'), ('sacks', 'Sacks'), ('pressures', 'Pressures'), ('tfl', 'TFL'), ('run_stuffs', 'Stuffs'), ('tackles', 'Tackles'), ('hurries', 'Hurries'), ('def_ints', 'INTs')],
   'special': [('kr_yds', 'KR Yards'), ('pr_yds', 'PR Yards'), ('st_tackles', 'ST Tackles')],
@@ -155,7 +155,7 @@
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
     <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
-    {{ pg.th('COMP', 'kick_passes_completed', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('ATT', 'kick_passes_thrown', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP%', 'kp_pct', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP YDS', 'kick_pass_yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP TD', 'kp_tds', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP INT', 'kp_ints', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('REC', 'kp_rec', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('REC YDS', 'kick_pass_yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('REC TD', 'kp_tds', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('COMP', 'kick_passes_completed', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('ATT', 'kick_passes_thrown', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP%', 'kp_pct', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP YDS', 'kick_pass_yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP TD', 'kp_tds', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KP INT', 'kp_ints', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('REC', 'kp_rec', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('REC YDS', 'rec_yds', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('REC TD', 'rec_tds', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -168,8 +168,8 @@
     <td class="num {% if p.kick_pass_tds >= 3 %}stat-elite{% endif %}">{{ p.kick_pass_tds }}</td>
     <td class="num {% if p.kick_pass_interceptions > 3 %}stat-bad{% endif %}">{{ p.kick_pass_interceptions }}</td>
     <td class="num">{{ p.kick_pass_receptions }}</td>
-    <td class="num {% if p.kick_pass_receptions > 0 and p.kick_pass_yards >= 200 %}stat-good{% endif %}">{% if p.kick_pass_receptions > 0 %}{{ p.kick_pass_yards }}{% else %}&mdash;{% endif %}</td>
-    <td class="num {% if p.kick_pass_receptions > 0 and p.kick_pass_tds >= 3 %}stat-elite{% endif %}">{% if p.kick_pass_receptions > 0 %}{{ p.kick_pass_tds }}{% else %}&mdash;{% endif %}</td>
+    <td class="num {% if p.kick_pass_receptions > 0 and p.kick_pass_receiving_yards >= 200 %}stat-good{% endif %}">{% if p.kick_pass_receptions > 0 %}{{ p.kick_pass_receiving_yards }}{% else %}&mdash;{% endif %}</td>
+    <td class="num {% if p.kick_pass_receptions > 0 and p.kick_pass_receiving_tds >= 3 %}stat-elite{% endif %}">{% if p.kick_pass_receptions > 0 %}{{ p.kick_pass_receiving_tds }}{% else %}&mdash;{% endif %}</td>
   </tr>
   {% endfor %}
   </tbody>

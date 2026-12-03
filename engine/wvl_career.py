@@ -277,11 +277,15 @@ class WVLCareerLeague:
             s.games_played += 1
             ry = ps.get("rushing_yards", ps.get("game_rushing_yards", ps.get("yards", 0))) or 0
             ly = ps.get("lateral_yards", ps.get("game_lateral_yards", 0)) or 0
-            kpy = ps.get("kick_pass_yards", ps.get("game_kick_pass_yards", 0)) or 0
+            from engine.kick_pass_stats import split_kick_pass
+            kp = split_kick_pass(ps)
+            kpy = kp["kick_pass_yards"] or 0
+            kry = kp["kick_pass_receiving_yards"] or 0
             s.rushing_yards += ry
             s.lateral_yards += ly
             s.kick_pass_yards += kpy
-            s.total_yards += ry + ly + kpy
+            s.kick_pass_receiving_yards += kry
+            s.total_yards += ry + ly + kpy + kry
             s.touchdowns += ps.get("tds", ps.get("touchdowns", ps.get("game_touchdowns", 0))) or 0
             s.fumbles += ps.get("fumbles", ps.get("game_fumbles", 0)) or 0
             s.tackles += ps.get("tackles", ps.get("game_tackles", 0)) or 0
@@ -292,7 +296,8 @@ class WVLCareerLeague:
             s.touches += rush_car + (ps.get("lateral_receptions", 0) or 0)
             s.dk_makes += ps.get("dk_made", ps.get("game_dk_made", 0)) or 0
             s.dk_attempts += ps.get("dk_att", ps.get("dk_attempted", ps.get("game_dk_attempted", 0))) or 0
-            s.kick_pass_tds += ps.get("kick_pass_tds", ps.get("game_kick_pass_tds", 0)) or 0
+            s.kick_pass_tds += kp["kick_pass_tds"] or 0
+            s.kick_pass_receiving_tds += kp["kick_pass_receiving_tds"] or 0
 
     def _record(self, key: str, pf: int, pa: int) -> None:
         rec = self.standings.get(key)
@@ -513,6 +518,7 @@ class WVLCareerLeague:
                     "rushing_yards": s.rushing_yards,
                     "lateral_yards": s.lateral_yards,
                     "kick_pass_yards": s.kick_pass_yards,
+                    "kick_pass_receiving_yards": s.kick_pass_receiving_yards,
                     "touchdowns": s.touchdowns,
                     "tackles": s.tackles,
                     "fumbles": s.fumbles,

@@ -36,7 +36,7 @@
     <thead>
       <tr>
         <th class="num">Year</th><th>League</th><th>Team</th><th class="num">Games</th><th class="num">Yards</th>
-        <th class="num">Rush yards</th><th class="num">Lateral yards</th><th class="num">Kick pass yards</th><th class="num">TD</th><th class="num">Tackles</th><th class="num">Fumbles</th>
+        <th class="num">Rush yards</th><th class="num">Lateral yards</th><th class="num">Kick pass yards</th><th class="num">Receiving yards</th><th class="num">TD</th><th class="num">Tackles</th><th class="num">Fumbles</th>
       </tr>
     </thead>
     <tbody>
@@ -50,6 +50,7 @@
       <td class="num">{{ s.rushing_yards|stat }}</td>
       <td class="num">{{ s.lateral_yards|stat }}</td>
       <td class="num">{{ s.kick_pass_yards|stat }}</td>
+      <td class="num">{{ (s.kick_pass_receiving_yards or 0)|stat }}</td>
       <td class="num">{{ s.touchdowns }}</td>
       <td class="num">{{ s.tackles }}</td>
       <td class="num">{{ s.fumbles }}</td>

@@ -59,7 +59,7 @@
     <thead><tr>
       <th class="num">Week</th><th><span class="sr-only">Home or away</span></th><th>Opponent</th><th>Result</th>
       <th class="num" title="Touches">TCH</th><th class="num" title="Rushes">RUSH</th><th class="num" title="Yards">YDS</th><th class="num" title="Touchdowns">TD</th><th class="num" title="Fumbles">FUM</th>
-      <th class="num" title="Kick passes">KP</th><th class="num" title="Kick pass yards">KPY</th><th class="num" title="Receptions">REC</th><th class="num" title="Lateral receptions">LAT</th>
+      <th class="num" title="Kick passes">KP</th><th class="num" title="Kick pass yards">KPY</th><th class="num" title="Receptions">REC</th><th class="num" title="Receiving yards">RECY</th><th class="num" title="Lateral receptions">LAT</th>
       <th class="num" title="Tackles">TKL</th><th class="num" title="Tackles for loss">TFL</th><th class="num" title="Sacks">SCK</th><th class="num" title="Hurries">HUR</th>
     </tr></thead>
     <tbody>
@@ -71,7 +71,7 @@
       <td class="num">{{ s.touches or 0 }}</td><td class="num">{{ s.rush_carries or 0 }}</td><td class="num">{{ s.yards or 0 }}</td>
       <td class="num">{{ s.tds or 0 }}</td><td class="num">{{ s.fumbles or 0 }}</td>
       <td class="num">{% if s.kick_passes_thrown %}{{ s.kick_passes_completed or 0 }}/{{ s.kick_passes_thrown }}{% else %}&ndash;{% endif %}</td>
-      <td class="num">{{ s.kick_pass_yards or 0 }}</td><td class="num">{{ s.kick_pass_receptions or 0 }}</td><td class="num">{{ s.lateral_receptions or 0 }}</td>
+      <td class="num">{{ s.kick_pass_yards or 0 }}</td><td class="num">{{ s.kick_pass_receptions or 0 }}</td><td class="num">{{ s.kick_pass_receiving_yards or 0 }}</td><td class="num">{{ s.lateral_receptions or 0 }}</td>
       <td class="num">{{ s.tackles or 0 }}</td><td class="num">{{ s.tfl or 0 }}</td><td class="num">{{ s.sacks or 0 }}</td><td class="num">{{ s.hurries or 0 }}</td>
     </tr>
     {% endfor %}
@@ -80,7 +80,7 @@
       <td class="num">{{ t.touches or 0 }}</td><td class="num">{{ t.rush_carries or 0 }}</td><td class="num">{{ t.yards or 0 }}</td>
       <td class="num">{{ t.tds or 0 }}</td><td class="num">{{ t.fumbles or 0 }}</td>
       <td class="num">{% if t.kick_passes_thrown %}{{ t.kick_passes_completed or 0 }}/{{ t.kick_passes_thrown }}{% else %}&ndash;{% endif %}</td>
-      <td class="num">{{ t.kick_pass_yards or 0 }}</td><td class="num">{{ t.kick_pass_receptions or 0 }}</td><td class="num">{{ t.lateral_receptions or 0 }}</td>
+      <td class="num">{{ t.kick_pass_yards or 0 }}</td><td class="num">{{ t.kick_pass_receptions or 0 }}</td><td class="num">{{ t.kick_pass_receiving_yards or 0 }}</td><td class="num">{{ t.lateral_receptions or 0 }}</td>
       <td class="num">{{ t.tackles or 0 }}</td><td class="num">{{ t.tfl or 0 }}</td><td class="num">{{ t.sacks or 0 }}</td><td class="num">{{ t.hurries or 0 }}</td>
     </tr>
     </tbody>

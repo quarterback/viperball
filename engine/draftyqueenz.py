@@ -149,6 +149,10 @@ SCORING_RULES = {
     "kick_passes_completed": 3.0,     # hard to complete — reward execution
     "kick_pass_yards":    (1.0, 8),   # premium rate like laterals
     "kick_pass_tds":      9.0,        # matches TD value
+    # Receiving was scored through the two keys above when they added the
+    # kicker's and target's numbers together; keep the same value for catches.
+    "kick_pass_receiving_yards": (1.0, 8),
+    "kick_pass_receiving_tds": 9.0,
     "kick_pass_int":     -5.0,        # derived: kick_pass_interceptions_thrown; costlier than fumble
     "kick_pass_receptions": 2.0,      # catching a kicked ball is impressive
     "kick_pass_def_int":  6.0,        # derived: kick_pass_ints; big defensive play
@@ -178,6 +182,8 @@ def score_player(player_stats: Dict) -> float:
     ``player_stats`` uses the same keys produced by
     ``ViperballEngine.generate_game_summary()`` → ``player_stats``.
     """
+    from engine.kick_pass_stats import with_split
+    player_stats = with_split(player_stats)
     pts = 0.0
 
     for stat_key, rule in SCORING_RULES.items():
