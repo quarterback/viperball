@@ -117,13 +117,21 @@
     var pts = function (v) { return String(+(+v).toFixed(1)); };
 
     /* Put each player of the lineup in a slot that suits the position. */
-    function slots(lineup) {
+    function slots(lineup, roles, wide) {
       var free = OFF.slice(), out = [];
+      if (Object.values(roles).indexOf('CC') >= 0) {
+        free = free.map(function (s) {
+          return s.pos === 'OL' ? Object.assign({}, s, { dy: s.dy + (s.dy < 0 ? -2 : 2) }) : s;
+        });
+        free.push({ pos: 'CC', dx: -0.1, dy: 0 });
+      }
+      if (Object.values(roles).indexOf('UB') >= 0) free.push({ pos: 'UB', dx: -4, dy: -9 });
+      if (Object.values(roles).indexOf('SE') >= 0) free.push({ pos: 'SE', dx: -0.8, dy: wide });
       var tags = lineup.map(function (s) { return (s || '').split(' ')[0]; });
       var rest = [];
       tags.forEach(function (t) {
         var k = -1;
-        for (var j = 0; j < free.length; j++) if (free[j].pos === pos(t)) { k = j; break; }
+        for (var j = 0; j < free.length; j++) if (free[j].pos === (roles[t] || pos(t))) { k = j; break; }
         if (k < 0) { rest.push(t); return; }
         out.push({ tag: t, s: free[k] }); free.splice(k, 1);
       });
@@ -155,13 +163,18 @@
         if (gx > 10 && gx < 110) lines.push('<line x1="' + gx + '" y1="0" x2="' + gx + '" y2="53.333" stroke="#f2c94c" stroke-width=".45"/>');
       }
       var keyTags = [p.carrier, p.kicker, p.target].filter(Boolean);
-      slots(p.off || []).forEach(function (o) {
+      var roles = p.roles || {};
+      slots(p.off || [], roles, hy >= 26.67 ? -22 : 22).forEach(function (o) {
         var x = los + dir * o.s.dx, y = clampY(hy + o.s.dy);
         at[o.tag] = [x, y];
-        people.push({ tag: o.tag, side: offSide, x0: x, y0: y, x1: x, y1: y, line: o.s.pos === 'OL', face: faceFor(offSide, full[o.tag]), left: dir < 0 });
+        people.push({ tag: o.tag, side: offSide, x0: x, y0: y, x1: x, y1: y, line: o.s.pos === 'OL' || o.s.pos === 'CC', face: faceFor(offSide, full[o.tag]), left: dir < 0 });
       });
       (p.def || []).forEach(function (t, k) {
-        var d = DEF[k % DEF.length], x = los + dir * d.dx, y = clampY(hy + d.dy);
+        var role = roles[(t || '').split(' ')[0]];
+        var d = DEF[k % DEF.length];
+        if (role === 'WM') d = { dx: p.monitorDepth == null ? 15 : p.monitorDepth, dy: 0 };
+        if (role === 'RV') d = { dx: p.roverDepth == null ? 7 : p.roverDepth, dy: -6 };
+        var x = los + dir * d.dx, y = clampY(hy + d.dy);
         people.push({ tag: (t || '').split(' ')[0], side: defSide, x0: x, y0: y, x1: x, y1: y, def: true, k: k, face: faceFor(defSide, playerName(t)), left: dir > 0 });
       });
       var from = at[p.carrier] || at[p.kicker] || [los - dir * 2, hy];
@@ -206,6 +219,7 @@
       });
       people.forEach(function (q) { if (keyTags.indexOf(q.tag) >= 0 && !q.def) labels.push(q); });
       sc.people = people; sc.labels = labels; sc.lines = lines; sc.p = p;
+      sc.snapStart = at[p.snapper]; sc.snapEnd = at[p.recipient]; sc.actionStart = from;
       return sc;
     }
 
@@ -238,6 +252,12 @@
       if (sc.ballPath) ball = bez(sc.ballPath[0], sc.ballPath[1], sc.ballPath[2], ease(Math.min(1, t / sc.flight)));
       else if (sc.mover && pos[sc.mover + sc.p.side]) ball = pos[sc.mover + sc.p.side];
       else ball = sc.end;
+      if (sc.snapStart && sc.snapEnd && t < .18) {
+        var receive = t < .11 ? sc.snapEnd : sc.actionStart;
+        var start = t < .11 ? sc.snapStart : sc.snapEnd;
+        var transfer = t < .11 ? t / .11 : (t - .11) / .07;
+        ball = [lerp(start[0], receive[0], transfer), lerp(start[1], receive[1], transfer)];
+      }
       g.push('<ellipse cx="' + ball[0] + '" cy="' + ball[1] + '" rx=".95" ry=".65" fill="#8a4b1e" stroke="#fff" stroke-width=".22"/>');
       if (!moving) sc.labels.forEach(function (q) {
         var at = pos[q.tag + q.side] || [q.x1, q.y1];

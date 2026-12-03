@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from engine.player_card import PlayerCard, _get_position_weights
+from engine import thirteen as XIII
 from scripts.generate_names import load_name_pools, REGION_TO_ORIGIN
 from engine.stable_hash import stable_hash
 
@@ -59,6 +60,7 @@ POSITIONS = [
     "Keeper",
     "Offensive Line",
     "Defensive Line",
+    *XIII.POSITIONS,
 ]
 
 # Position distribution for a recruit class (roughly mirrors roster needs)
@@ -71,6 +73,7 @@ _POSITION_WEIGHTS_POOL: List[Tuple[str, float]] = [
     ("Zeroback", 0.08),
     ("Viper", 0.08),
     ("Keeper", 0.10),
+    *((role, .055) for role in XIII.POSITIONS),
 ]
 
 _REGIONS = [
@@ -1047,7 +1050,7 @@ def generate_single_recruit(
     true_dev = rng.choices(dev_options, weights=dev_weights, k=1)[0]
 
     # Height / weight
-    if position in ("Offensive Line", "Defensive Line"):
+    if position in ("Offensive Line", "Defensive Line", XIII.CONCIERGE):
         ht_in = rng.randint(69, 75)
         wt = rng.randint(185, 215)
     elif position == "Viper":
@@ -2046,7 +2049,7 @@ def assign_walkon_players(
     team_roster_counts: Dict[str, int],
     team_portal_losses: Dict[str, int],
     team_portal_gains: Dict[str, int],
-    roster_target: int = 36,
+    roster_target: int = XIII.STANDARD_ROSTER_SIZE,
     max_walkons_per_team: int = 4,
     rng: Optional[random.Random] = None,
 ) -> Dict[str, List[Recruit]]:
@@ -2058,14 +2061,14 @@ def assign_walkon_players(
     2. Didn't fully replace them through portal gains or recruiting
 
     Walk-ons are ONLY high school players (never portal transfers).
-    Rosters can exceed the normal 36-player target to accommodate walk-ons.
+    Rosters can exceed the standard roster target to accommodate walk-ons.
 
     Args:
         unsigned_pool:      Unsigned recruits from the signing phases.
         team_roster_counts: Current roster size per team (after portal/signing).
         team_portal_losses: Number of players each team lost to portal.
         team_portal_gains:  Number of portal players each team gained.
-        roster_target:      Base roster target (typically 36).
+        roster_target:      Base roster target.
         max_walkons_per_team: Cap on walk-ons per team per year.
         rng:                Seeded random.
 
@@ -2127,7 +2130,7 @@ def assign_walkon_players(
 HOLD_FOR_STARS = 5
 
 _GROUP_SIZE = {"Viper": 3, "Zeroback": 3, "Halfback": 4, "Wingback": 4, "Slotback": 4,
-               "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7}
+               "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7, **XIII.DEPTH}
 
 #: With motivations on, how much harder a program leans toward recruits whose
 #: skills fit its scheme (the fit itself stays within plus or minus 8%).

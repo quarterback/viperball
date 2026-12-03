@@ -4,6 +4,7 @@ FastAPI wrapper around the Viperball engine
 """
 
 import json
+from engine.thirteen import DEPTH as _EXPANSION_DEPTH
 import sys
 import os
 import uuid
@@ -2049,10 +2050,9 @@ class UpdatePlayerRequest(BaseModel):
     position: Optional[str] = None
 
 
-VALID_POSITIONS = {
-    "Viper", "Zeroback", "Halfback", "Wingback",
-    "Slotback", "Keeper", "Offensive Line", "Defensive Line",
-}
+from engine.recruiting import POSITIONS as ROSTER_POSITIONS
+
+VALID_POSITIONS = set(ROSTER_POSITIONS)
 
 
 @app.put("/sessions/{session_id}/season/roster/{team_name}")
@@ -6991,7 +6991,7 @@ def my_team_dashboard(session_id: str = ""):
 
     # Ideal roster template
     ideal = {"Viper": 3, "Zeroback": 3, "Halfback": 4, "Wingback": 4,
-             "Slotback": 4, "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7}
+             "Slotback": 4, "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7, **_EXPANSION_DEPTH}
     gaps = {}
     for pos, need in ideal.items():
         have = pos_counts.get(pos, 0)

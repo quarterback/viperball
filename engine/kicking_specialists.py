@@ -44,6 +44,8 @@ BACKS = ("Viper",) + FLANKERS
 
 # How much kicking matters, 0 to 1, by position.
 POSITION_IMPORTANCE: Dict[str, float] = {
+    "Wide Monitor": .75,
+    "Rover": .25,
     "Zeroback": 1.0,
     "Keeper": 0.6,
     "Offensive Line": 0.05,

@@ -10,6 +10,7 @@ import re
 import math
 import random
 import json
+from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass, field
 from enum import Enum
@@ -21,6 +22,7 @@ from engine import cross_code as _XC
 from engine import twist_hitop as _TW
 from engine import defensive_personnel as _DP
 from engine import front_ratings as _FR
+from engine import thirteen as XIII
 from engine.rating_scale import current_to_legacy as _old
 from engine.weather import GameWeather
 # _old(rating): a current scale rating as its 60 to 100 equivalent, for
@@ -213,6 +215,10 @@ V2_ENGINE_CONFIG = {
         # Two-way: the best tacklers among Vipers and flankers also play
         # defensive back (README, Two-Way Play).
         "two_way":         {"side": "defense", "slots": 4, "out": 64, "back": 84, "rest": 0.07, "max_swaps": 2, "load": 1.0},
+        **{role: {"side": "offense" if role in XIII.OFFENSE else "defense",
+                  "slots": 1, "out": 68, "back": 87, "rest": .07, "max_swaps": 1,
+                  "load": 1.3 if role == XIII.CONCIERGE else 1.1}
+           for role in XIII.POSITIONS},
     },
     # Lacrosse style midfield lines: the Viper and four flankers play as
     # one two-way line. Lines change together, any time, including during
@@ -916,6 +922,7 @@ POSITION_TAGS = {
     "Keeper": "KP",
     "Offensive Line": "OL",
     "Defensive Line": "DL",
+    **XIII.TAGS,
 }
 
 WEATHER_CONDITIONS = {
@@ -1172,6 +1179,10 @@ BALL_PLAYING_KEEPER_COVER = 70.0
 
 def assign_archetype(player) -> str:
     pos = player.position
+    if pos in XIII.ARCHETYPES:
+        if player.archetype in XIII.ARCHETYPES[pos]:
+            return player.archetype
+        return XIII.archetype_for(pos, lambda stat: getattr(player, stat))
     # Cutoffs below are old scale numbers (SCALE-01).
     spd = _old(player.speed)
     kick = _old(player.kicking)
@@ -1538,6 +1549,12 @@ def assign_game_roles(team, offense_style: str = "balanced") -> dict:
         p.game_def_role = "STARTER"
     for p in dl[:3]:
         p.game_def_role = "STARTER"
+    for role in XIII.DEFENSE:
+        specialists = [p for p in team.players if p.position == role and p.name not in injured]
+        for p in specialists:
+            p.game_def_role = "ROTATION"
+        if specialists:
+            max(specialists, key=tackle_score).game_def_role = "STARTER"
 
     # ── SPECIAL TEAMS ────────────────────────────────────────────────
     # Philosophy: ST is where backups and depth players earn field time.
@@ -1573,7 +1590,8 @@ def assign_game_roles(team, offense_style: str = "balanced") -> dict:
         return base
 
     st_eligible = [p for p in team.players
-                   if p.position in ("Halfback", "Wingback", "Slotback", "Viper", "Keeper")
+                   if p.position in ("Halfback", "Wingback", "Slotback", "Viper", "Keeper",
+                                     XIII.UPBACK, XIII.SPLIT_END, XIII.WIDE_MONITOR, XIII.ROVER)
                    and p.name not in injured]
 
     for p in st_eligible:
@@ -1586,7 +1604,7 @@ def assign_game_roles(team, offense_style: str = "balanced") -> dict:
             p.game_st_role = "STARTER"
 
     coverage_eligible = [p for p in team.players
-                         if p.position in ("Keeper", "Defensive Line")
+                         if p.position in ("Keeper", "Defensive Line", *XIII.DEFENSE)
                          and p.name not in injured]
     if coverage_eligible:
         coverage_ranked = sorted(coverage_eligible, key=coverage_score, reverse=True)
@@ -1618,6 +1636,9 @@ def assign_game_roles(team, offense_style: str = "balanced") -> dict:
 
 
 def get_archetype_info(archetype: str) -> dict:
+    for variants in XIII.ARCHETYPES.values():
+        if archetype in variants:
+            return {"label": variants[archetype][0]}
     for category, archetypes in POSITION_ARCHETYPES.items():
         if archetype in archetypes:
             return archetypes[archetype]
@@ -1926,12 +1947,17 @@ class Player:
         # Players built without line ratings (team files, old saves, any
         # generator) get stable ones from position and their other ratings.
         _FR.ensure_front_ratings(self)
+        if self.position in XIII.POSITIONS and self.archetype in ("none", "", None):
+            self.archetype = XIII.archetype_for(self.position, lambda stat: getattr(self, stat))
         if self.position in ("Offensive Line", "Defensive Line") and self.archetype in ("none", "", None):
             self.archetype = _FR.assign_line_archetype(self)
 
     @property
     def overall(self) -> int:
-        """Weighted overall rating based on all core and extended attributes."""
+        """Weighted overall rating based on the player's role."""
+        if self.position in XIII.PROFILES:
+            return int(sum(getattr(self, attr) * weight
+                           for attr, weight in XIII.PROFILES[self.position].items()))
         return int((
             self.speed * 1.2 + self.stamina * 1.0 + self.kicking * 0.8 +
             self.lateral_skill * 1.1 + self.tackling * 0.9 +
@@ -4379,7 +4405,13 @@ class ViperballEngine:
                  bonus_possessions: Optional[bool] = None,
                  # Strength and conditioning coach cards (front office dicts).
                  home_sc: Optional[Dict] = None,
-                 away_sc: Optional[Dict] = None):
+                 away_sc: Optional[Dict] = None,
+                 personnel_mode: str = "adaptive"):
+        if personnel_mode not in XIII.PERSONNEL_MODES:
+            raise ValueError(f"Unknown offensive personnel mode: {personnel_mode}")
+        self.personnel_mode = personnel_mode
+        self._off_personnel = {"home": XIII.UPBACK, "away": XIII.UPBACK}
+        self._off_personnel_rng = random.Random(f"offensive-personnel:{seed}" if seed is not None else None)
         # Seed before ALL pregame player/archetype/variance rolls, not only
         # after they have already consumed global RNG. Matched coach-only
         # benchmarks rely on the no-coach-tactics control being identical.
@@ -6185,6 +6217,7 @@ class ViperballEngine:
             diff = self.state.home_score - self.state.away_score
             context = self._package_context(diff if def_side == "home" else -diff)
             context["formation_seen"] = formation
+            context["offense_personnel"] = self._off_personnel[self.state.possession]
             situations = active_situations(context)
             from .defensive_commitments import opponent_passing
             context["pass_adjust"] = round(self._pass_adjust[def_side], 3)
@@ -6200,6 +6233,13 @@ class ViperballEngine:
             weights[target] += total * 0.85 * strength
         weights = self._program_choice_bias(def_side, "defense", weights)
         weights, front_reason = self._adjusted_front(def_side, weights)
+        flex = self._off_personnel[self.state.possession]
+        # Apply the personnel read on the same alignment weights the DC
+        # already uses. The call still competes with its installed plan.
+        lean = "stacked" if flex == XIII.UPBACK else "spread"
+        if lean in weights:
+            instincts = self._def_coaching_mods().get("instincts_factor", .5)
+            weights[lean] += .08 * instincts * sum(weights.values())
         alignment = rng.choices(list(weights), weights=list(weights.values()), k=1)[0]
         blitz_chance = defensive_blitz_probability(
             STYLE_BLITZ_CHANCE.get(self._current_defense_name(), 0.10),
@@ -6209,7 +6249,8 @@ class ViperballEngine:
                 package["blitz_shift"] * package["strength"]))
         blitz = rng.random() < blitz_chance
         call = {"defending_side": def_side, "play_caller_id": tactics.get("coach_id"),
-                "formation_seen": formation, "alignment": alignment, "blitz": blitz,
+                "formation_seen": formation, "offense_personnel": flex,
+                "alignment": alignment, "blitz": blitz,
                 "situations": sorted(situations)}
         if front_reason:
             call["front_reason"] = front_reason
@@ -6979,11 +7020,10 @@ class ViperballEngine:
         Excludes players injured or benched during this game so backups step in.
         """
         unavailable = self._unavailable_in_game(team)
-        if V2_ENGINE_CONFIG.get("shift_rotation_enabled", False):
-            on = [p for p in self._on_field(team, unavailable, "offense")
-                  if p.position != "Offensive Line"]
-            if on:
-                return on
+        on = [p for p, role in self._lineup(team, unavailable, "offense")
+              if role not in ("Offensive Line", XIII.CONCIERGE)]
+        if on:
+            return on
         skill = [p for p in team.players if p.position in
                  ("Zeroback", "Halfback", "Wingback", "Slotback", "Viper")
                  and p.name not in unavailable]
@@ -7008,34 +7048,97 @@ class ViperballEngine:
         fallback = [p for p in team.players if p.name not in unavailable]
         return fallback[:8] if fallback else [p for p in team.players if p.name not in self._ejected_names(team)][:8]
 
-    def _credit_snap_counts(self):
+    def _credit_snap_counts(self, specialist=None):
         """Credit offensive and defensive snap counts to all on-field players."""
         off_team = self.get_offensive_team()
         def_team = self.get_defensive_team()
         off_unavail = self._unavailable_in_game(off_team)
         def_unavail = self._unavailable_in_game(def_team)
-        if V2_ENGINE_CONFIG.get("shift_rotation_enabled", False):
-            off_on = self._on_field(off_team, off_unavail, "offense")
-            def_on = self._on_field(def_team, def_unavail, "defense")
-        else:
-            off_on = [p for p in off_team.players if p.name not in off_unavail]
-            def_on = [p for p in def_team.players if p.name not in def_unavail]
-        self._snap_lineup = {"offense_side":self.state.possession,
-            "offense":[player_label(p) for p in off_on],
-            "defense":[player_label(p) for p in def_on]}
-        for p in off_on:
+        off_line = self._lineup(off_team, off_unavail, "offense")
+        def_line = self._lineup(def_team, def_unavail, "defense")
+        if specialist is not None and all(p is not specialist for p, _ in off_line):
+            off_line = [(specialist, "Punter") if role == "Zeroback" else (p, role)
+                        for p, role in off_line]
+        assignments = {role: p for p, role in off_line}
+        flex = next((role for _, role in off_line if role in XIII.FLEX), None)
+        self._snap_lineup = {
+            "offense_side": self.state.possession,
+            "offense": [player_label(p) for p, _ in off_line],
+            "defense": [player_label(p) for p, _ in def_line],
+            "personnel": flex,
+            "offense_roles": {player_label(p): role for p, role in off_line},
+            "defense_roles": {player_label(p): role for p, role in def_line},
+            "wide_monitor_depth": (XIII.monitor_depth(self.state.field_position)
+                                   if any(role == XIII.WIDE_MONITOR for _, role in def_line) else None),
+            "rover_depth": (self._rover_depth(self._determine_defense_alignment())
+                            if any(role == XIII.ROVER for _, role in def_line) else None),
+            "flex_alignment": "backfield" if flex == XIII.UPBACK else "wide_line" if flex else None,
+            "snapper": player_label(assignments[XIII.CONCIERGE]) if XIII.CONCIERGE in assignments else None,
+            "snap_recipient": None,
+        }
+        recipient = assignments.get("Zeroback") or next(
+            (p for p, role in off_line if role not in ("Offensive Line", XIII.CONCIERGE)), None)
+        self._record_snap_recipient(specialist or recipient)
+        for p, _ in off_line:
             p.game_offensive_snaps += 1
-        for p in def_on:
+        for p, role in def_line:
             p.game_defensive_snaps += 1
-            # Keepers get coverage snap credit on every defensive snap
-            if p.position in ("Keeper",):
+            if role in ("Keeper", XIII.WIDE_MONITOR):
                 p.game_coverage_snaps += 1
         if V2_ENGINE_CONFIG.get("work_rate_enabled", False):
-            self._apply_work_rate(off_team, off_unavail, def_team, def_unavail)
+            self._apply_work_rate(off_team, off_line, def_team, def_line)
+
+    def _record_snap_recipient(self, player):
+        snap = getattr(self, "_snap_lineup", None)
+        if snap and player is not None:
+            label = player_label(player)
+            role = snap["offense_roles"].get(label)
+            if role and role not in ("Offensive Line", "Seagull", XIII.CONCIERGE, XIII.SPLIT_END):
+                snap["snap_recipient"] = label
+
+    def _set_offensive_personnel(self):
+        """The OC calls the flexible slot once, before the defense responds."""
+        from .position_fit import fit
+
+        team = self.get_offensive_team()
+        side = self.state.possession
+        unavailable = self._unavailable_in_game(team)
+        qualities = {}
+        for role in XIII.FLEX:
+            available = self._group_members(team, role)
+            qualities[role] = max((fit(p, role) * self.player_fatigue_modifier(p)
+                                   for p in available if p.name not in unavailable), default=None)
+        ub, se = (qualities[r] for r in XIII.FLEX)
+        if (ub is None) != (se is None):
+            self._off_personnel[side] = XIII.UPBACK if ub is not None else XIII.SPLIT_END
+            return
+        staff = (self._home_coaching_staff if side == "home" else self._away_coaching_staff) or {}
+        oc = staff.get("oc")
+        sliders = getattr(oc, "personality_sliders", None) or {}
+        adaptability = float(sliders.get("adaptability", 50)) / 100
+        opponent = "away" if side == "home" else "home"
+        recent = self._recent_defensive_plays.get(opponent, [])[-12:]
+        deep = sum(row[1] for row in recent) / max(1, len(recent))
+        deep += max(0., self._pass_adjust.get(opponent, 0.))
+        gm = getattr(self, "_gm", None)
+        objective = gm.current_objective(side) if gm else ""
+        st = self.state
+        share = XIII.upback_share(team.offense_style, self.personnel_mode, st.down,
+                                 st.yards_to_go, st.field_position, (ub or 0) - (se or 0),
+                                 adaptability, deep, objective)
+        self._off_personnel[side] = (XIII.UPBACK if self._off_personnel_rng.random() < share
+                                    else XIII.SPLIT_END)
+
+    def _players_in_roles(self, team, side, roles):
+        lineup = self._lineup(team, self._unavailable_in_game(team), side)
+        return [p for p, role in lineup if role in roles]
 
     def _depth_score(self, p, group: str) -> float:
         """Depth chart order inside a position group: starters first, then
         by overall."""
+        if group in XIII.POSITIONS:
+            from .position_fit import fit
+            return fit(p, group)
         if group == "two_way":
             return _tackle_score(p)
         if group in ("Defensive Line", "Keeper"):
@@ -7067,7 +7170,8 @@ class ViperballEngine:
         # Defensive personnel for this snap (engine/defensive_personnel.py).
         pers = ((getattr(self, "_def_personnel", None) or {}).get(sk_, _DP.BASE)
                 if side == "defense" else _DP.BASE)
-        key = (id(team), side, frozenset(unavail), sg_role, short_names, pers)
+        flex = self._off_personnel[sk_] if side == "offense" else None
+        key = (id(team), side, frozenset(unavail), sg_role, short_names, pers, flex)
         if key in cache:
             return cache[key]
         profiles = V2_ENGINE_CONFIG.get("rotation_profiles", {})
@@ -7075,7 +7179,7 @@ class ViperballEngine:
         on = []
         taken = set()
         for group, prof in profiles.items():
-            if prof.get("side") != side:
+            if prof.get("side") != side or group in XIII.POSITIONS:
                 continue
             if lines_on and group in MIDFIELD_GROUPS:
                 continue
@@ -7098,7 +7202,10 @@ class ViperballEngine:
         # Fill depleted positional slots only after normal assignments. An
         # emergency player occupies a real role and cannot occupy two slots.
         slots = {g: prof.get("slots",1) for g,prof in profiles.items()
-                 if prof.get("side") == side and not (lines_on and g in MIDFIELD_GROUPS)}
+                 if prof.get("side") == side and g not in XIII.POSITIONS
+                 and not (lines_on and g in MIDFIELD_GROUPS)}
+        if not lines_on and side == "offense":
+            slots["Slotback"] += 1
         if lines_on:
             slots["Midfield"] = 5 if side == "offense" else 4
         for group, count in slots.items():
@@ -7107,7 +7214,8 @@ class ViperballEngine:
                 continue
             pool = [p for p in team.players if p.name not in unavail and p.name not in taken]
             score_group = "two_way" if group == "Midfield" else group
-            pool.sort(key=lambda p:self._depth_score(p,score_group),reverse=True)
+            pool.sort(key=lambda p: (p.position not in XIII.POSITIONS,
+                                     self._depth_score(p, score_group)), reverse=True)
             for p in pool[:missing]:
                 on.append((p,group))
                 taken.add(p.name)
@@ -7117,12 +7225,25 @@ class ViperballEngine:
             on = self._apply_short_line(team, on, short_names, unavail)
         if pers != _DP.BASE:
             on = self._apply_personnel(team, on, pers, unavail)
+        # The three mandatory positions and the flexible slot are protected
+        # from personnel-group and Seagull swaps. A legacy roster or an
+        # injury shortage uses a real two-way player chosen by position fit.
+        taken = {p.name for p, _ in on}
+        for role in ((XIII.CONCIERGE, flex) if side == "offense" else XIII.DEFENSE):
+            available = [p for p in team.players if p.name not in taken and p.name not in unavail]
+            native = [p for p in available if p.position == role]
+            emergency = [p for p in available if p.position not in XIII.POSITIONS]
+            pool = native or emergency or available
+            if pool:
+                player = max(pool, key=lambda p: self._depth_score(p, role))
+                on.append((player, role))
+                taken.add(player.name)
         cache[key] = on
         return on
 
     def _apply_personnel(self, team, on, name, unavail):
         """Swap players on and off for a defensive personnel group: linemen,
-        backs and Keepers to the group's counts, still eleven on the field.
+        backs and Keepers to the group's counts within the original eleven slots.
         An extra back is the rest of the midfield line first, then a listed
         Seagull, then the best fit on the bench (engine/position_fit.py)."""
         from .position_fit import fit
@@ -7347,12 +7468,14 @@ class ViperballEngine:
         """High school short line: bench midfielders replace linemen and line
         up in the backfield, leaving at least the minimum on the line."""
         on = list(on)
+        flex = self._off_personnel[self._side_key(team)]
+        minimum_lineman = self.line_minimum - 1 - int(flex == XIII.SPLIT_END)
         for name in names:
             p = self._seagull_player(team, name)
             if p is None or name in unavail or any(q.name == name for q, _ in on):
                 continue
             ol = [(i, q) for i, (q, g) in enumerate(on) if g == "Offensive Line"]
-            if len(ol) <= getattr(self, "line_minimum", 5):
+            if len(ol) <= minimum_lineman:
                 break
             idx = min(ol, key=lambda x: x[1].power * 0.5 + x[1].awareness * 0.3 + x[1].agility * 0.2)[0]
             on[idx] = (p, "Backfield")
@@ -7507,8 +7630,10 @@ class ViperballEngine:
                         if p.position in ("Halfback", "Wingback", "Slotback", "Viper")
                         and p.name not in on and p.name not in unavail and p.game_energy >= 60),
                        key=lambda p: (p.speed + getattr(p, "lateral_skill", 35), p.name), reverse=True)
-        room = 5 - getattr(self, "line_minimum", 5)
-        n = min(room, len(bench), 2 if random.random() < SHORT_LINE_TWO else 1)
+        minimum = self.line_minimum
+        current = 5 + 1 + int(self._off_personnel[sk] == XIII.SPLIT_END)
+        target = minimum if random.random() < SHORT_LINE_TWO else minimum + 1
+        n = min(current - target, len(bench))
         names = tuple(p.name for p in bench[:n])
         self._short_line[sk] = names
         self._lineup_cache = {}
@@ -7579,13 +7704,15 @@ class ViperballEngine:
         short = self._set_short_line(off_team)
         self._last_snap_offense = off_sk
         lineup = self._lineup(off_team, self._unavailable_in_game(off_team), "offense")
-        on_line = sum(1 for _, g in lineup if g in ("Offensive Line", "Seagull"))
+        on_line = sum(1 for _, g in lineup
+                      if g in ("Offensive Line", "Seagull", XIII.CONCIERGE, XIII.SPLIT_END))
         ctx = {"movers": 0, "mover_names": [], "viper_motion": False,
                "viper_align": random.choice(["left", "right", "center"]),
                "seagull_line": None, "seagull_line_all": [p.name for p in line_sgs],
                "seagull_slide": False, "jersey_report": jersey_report,
                "seagull_viper": None, "seagull_on_offense": False, "offenders": {},
                "short_line": list(short), "on_line": on_line,
+               "personnel": self._off_personnel[off_sk],
                "defense_seagull": None,
                "defense_personnel_change": bool(getattr(self, "_personnel_changed", False))}
         d_role = self._seagull_roles[self._side_key(def_team)]["defense"] or ()
@@ -7598,7 +7725,8 @@ class ViperballEngine:
         if V2_ENGINE_CONFIG.get("backfield_motion_enabled", True):
             from engine.presnap import (motion_chance, MOTION_DEFAULT_PREF,
                                         MOTION_DECOY_VIPER, SEAGULL_SLIDE_RATE)
-            pool = [p for p, g in lineup if g in ("Midfield", "Backfield") and p.position != "Zeroback"]
+            pool = [p for p, g in lineup if g in ("Midfield", "Backfield", XIII.UPBACK)
+                    and p.position != "Zeroback"]
             late = self.state.down >= 5 or self.state.kick_mode
             chance = motion_chance(self._style_knob("pre_snap_motion", MOTION_DEFAULT_PREF), late)
             movers = []
@@ -7659,6 +7787,7 @@ class ViperballEngine:
                 "seagull_line": ctx["seagull_line"], "seagull_line_all": list(ctx.get("seagull_line_all", [])),
                 "seagull_slide": ctx["seagull_slide"],
                 "short_line": list(ctx.get("short_line", [])), "on_line": ctx.get("on_line"),
+                "personnel": ctx.get("personnel"),
                 "defense_seagull": ctx.get("defense_seagull"),
                 "seagull_viper": ctx["seagull_viper"], "jersey_report": ctx["jersey_report"],
                 "defense_adjusted": bool(ctx.get("defense_adjusted"))}
@@ -7884,7 +8013,9 @@ class ViperballEngine:
                     # Would a fresh backup play about as well as the tired
                     # starter does right now? "rest" is how much worse the
                     # coach accepts to save the starter for later.
-                    tired_now = scale_rating(p.overall) * self.player_fatigue_modifier(p)
+                    rate = (lambda player: self._depth_score(player, group)
+                            if group in XIII.POSITIONS else player.overall)
+                    tired_now = scale_rating(rate(p)) * self.player_fatigue_modifier(p)
                     accept = tired_now * (1.0 - max(0., prof.get("rest", 0.05) + .04 * preference))
                     need = max(60.0, min(prof["back"] - 10, p.game_energy + 25), p.game_energy + 12)
                     cands = [(b, 1.0) for b in self._group_members(team, group)]
@@ -7893,7 +8024,7 @@ class ViperballEngine:
                     backups = [b for b, f in cands
                                if b.name not in unavail and b.name not in on_names
                                and b.game_energy >= need
-                               and scale_rating(b.overall) * f * self.player_fatigue_modifier(b) >= accept]
+                               and scale_rating(rate(b)) * f * self.player_fatigue_modifier(b) >= accept]
                     if not backups:
                         continue
                     resting.add(p.name)
@@ -7911,15 +8042,14 @@ class ViperballEngine:
                     swaps[group] = swaps.get(group, 0) + 1
                     self._lineup_cache = {}
 
-    def _apply_work_rate(self, off_team, off_unavail, def_team, def_unavail):
+    def _apply_work_rate(self, off_team, off_line, def_team, def_line):
         per_snap = V2_ENGINE_CONFIG.get("work_rate_per_snap", 0.45)
         rest = V2_ENGINE_CONFIG.get("bench_recovery_per_snap", 0.5)
         weather = 1.0 + self.weather_info.get("stamina_drain_modifier", 0.0)
         profiles = V2_ENGINE_CONFIG.get("rotation_profiles", {})
         on_by_team = {}
-        for team, unavail, side in ((off_team, off_unavail, "offense"),
-                                    (def_team, def_unavail, "defense")):
-            for p, group in self._lineup(team, unavail, side):
+        for team, lineup in ((off_team, off_line), (def_team, def_line)):
+            for p, group in lineup:
                 if p.name in on_by_team.setdefault(team.name, set()):
                     continue  # two-way player already counted this snap
                 stam_mult = max(0.5, 1.6 - scale_rating(getattr(p, "stamina", 35)) / 100.0)
@@ -7957,8 +8087,10 @@ class ViperballEngine:
     def _punter(self, team):
         """The best punter available on this roster and his profile."""
         unavailable = self._unavailable_in_game(team)
-        players = [p for p in team.players if p.name not in unavailable] or list(team.players)
-        return PUNT.best_punter(players)
+        on_line = self._players_in_roles(team, "offense",
+                                         ("Offensive Line", "Seagull", XIII.CONCIERGE, XIII.SPLIT_END))
+        players = [p for p in team.players if p.name not in unavailable and p not in on_line]
+        return PUNT.best_punter(players or [p for p in team.players if p.name not in unavailable])
 
     def _punt_philosophy(self) -> float:
         """The offense's head coach on punting, -1 never to +1 field position first."""
@@ -7989,31 +8121,31 @@ class ViperballEngine:
         the on-field group decides: zerobacks first, then vipers, then
         slotbacks, then any skill player on the field. Place kicks and punts
         are set pieces, so a specialist can still come on for those."""
-        if not (V2_ENGINE_CONFIG.get("live_kickers_on_field", True)
-                and V2_ENGINE_CONFIG.get("shift_rotation_enabled", False)):
+        if not V2_ENGINE_CONFIG.get("live_kickers_on_field", True):
             return self._kicker_candidates(team)
-        on = self._on_field(team, self._unavailable_in_game(team), "offense")
+        lineup = self._lineup(team, self._unavailable_in_game(team), "offense")
+        skill = [p for p, role in lineup if role not in ("Offensive Line", XIII.CONCIERGE)]
         for pos in ("Zeroback", "Viper", "Slotback"):
-            group = [p for p in on if p.position == pos]
+            group = [p for p, role in lineup if role == pos]
+            if pos != "Zeroback":
+                group = [p for p in skill if p.position == pos]
             if group:
                 return group
-        skill = [p for p in on if p.position != "Offensive Line"]
         return skill or self._kicker_candidates(team)
 
-    def _credit_ol_blocks(self, team, yards_gained: int):
+    def _credit_ol_blocks(self, team, yards_gained: int, carrier=None):
         """Credit OL players with blocks on positive-yard run plays.
 
         1-2 OL get a block credit per positive-yard rush, weighted by
         power + awareness. On big gainers (8+ yards), one blocker may
         earn a pancake (dominant block that sprung the runner).
         """
-        ol_players = [p for p in team.players
-                      if p.position == "Offensive Line"
-                      and p.name not in self._unavailable_in_game(team)]
+        ol_players = self._players_in_roles(team, "offense", ("Offensive Line", XIII.CONCIERGE, XIII.UPBACK))
+        ol_players = [p for p in ol_players if p is not carrier]
         if not ol_players:
             return
 
-        block_weights = [p.power * 0.6 + p.awareness * 0.4 for p in ol_players]
+        block_weights = [_FR.run_block_composite(p) for p in ol_players]
         num_blocks = 1 if yards_gained < 5 else 2
         num_blocks = min(num_blocks, len(ol_players))
 
@@ -11854,6 +11986,8 @@ class ViperballEngine:
         self._snap_star = False
         self._snap_marks = None
         self._snap_receiver = None
+        self._snap_kicker = None
+        self._snap_kick_distance = None
         self._snap_monster = None
         self._possession_snap_count += 1
 
@@ -12033,6 +12167,9 @@ class ViperballEngine:
 
         # Victory formation: kneel when leading late
         if self._should_kneel():
+            self._set_offensive_personnel()
+            self._set_defensive_personnel()
+            self._credit_snap_counts()
             return self.simulate_kneel()
 
         # Kick pass "floor-spacing": a successful kick pass spreads the
@@ -12055,6 +12192,7 @@ class ViperballEngine:
         # Defensive personnel is a dead ball call; then Seagull roles and
         # backfield motion, all before the before the snap fouls, which
         # depend on them (rulebook v2.1, section 12).
+        self._set_offensive_personnel()
         self._set_defensive_personnel()
         self._set_pre_snap()
         pre_snap_pen = self._check_penalties("pre_snap")
@@ -13276,8 +13414,20 @@ class ViperballEngine:
 
         block_prob = base_prob * offense_modifier * defense_modifier * st_modifier
         block_prob *= self._def_sig("kick_rush") ** 1.4
+        block_prob *= self._kick_protection_contest()
 
         return max(0.0, block_prob)
+
+    def _kick_protection_contest(self):
+        """Contest the inside rush with the center and any blocking Upback."""
+        off, defense = self.get_offensive_team(), self.get_defensive_team()
+        protection = self._players_in_roles(off, "offense", (XIII.CONCIERGE, XIII.UPBACK))
+        rush = self._players_in_roles(defense, "defense", ("Defensive Line",))
+        if not (protection and rush):
+            return 1.0
+        blocker = max(_FR.pass_block_composite(p) * self.player_fatigue_modifier(p) for p in protection)
+        rusher = max(_FR.pass_rush_composite(p) * self.player_fatigue_modifier(p) for p in rush)
+        return (rusher + 40) / (blocker + 40)
 
     def calculate_muff_probability(self, returner=None) -> float:
         """
@@ -13516,7 +13666,7 @@ class ViperballEngine:
         if not candidates:
             candidates = [p for p in team.players if p.name not in unavailable]
         eligible = [p for p in candidates
-                    if p.position in ("Defensive Line", "Keeper", "Wingback", "Viper")
+                    if p.position in ("Defensive Line", "Keeper", "Wingback", "Viper", XIII.ROVER)
                     or p.archetype == "diving_wing"]
         pool = eligible or candidates
         if not pool:
@@ -13607,7 +13757,7 @@ class ViperballEngine:
             return random.random() < 0.20
         return False
 
-    def _breakaway_check(self, yards_gained: int, team: Team, family=None) -> int:
+    def _breakaway_check(self, yards_gained: int, team: Team, family=None, carrier=None) -> int:
         """Breakaway system — big gains can extend into huge plays.
 
         Requires 5+ yards to trigger. Base chance from EXPLOSIVE_CHANCE
@@ -13657,6 +13807,20 @@ class ViperballEngine:
                 if help_chance and V2_ENGINE_CONFIG.get("defense_scheme_effects_enabled", True) \
                         and random.random() < help_chance:
                     extra = int(extra * random.uniform(0.10, 0.40))
+                if carrier is not None:
+                    for defender, role in self._lineup(self.get_defensive_team(),
+                            self._unavailable_in_game(self.get_defensive_team()), "defense"):
+                        if role not in XIII.DEFENSE:
+                            continue
+                        depth = (XIII.monitor_depth(self.state.field_position) if role == XIII.WIDE_MONITOR
+                                 else self._rover_depth(self._determine_defense_alignment()))
+                        pursuit = (.45 * defender.speed + .25 * defender.tackling + .30 * defender.awareness)
+                        escape = .70 * carrier.canon_speed + .30 * carrier.power
+                        advantage = pursuit * self.player_fatigue_modifier(defender) - escape
+                        reach = depth - yards_gained + advantage * .45
+                        if reach + random.uniform(-12, 12) > 0:
+                            extra = min(extra, max(0, int(reach) + 4))
+                            break
                 return yards_gained + extra
         return yards_gained
 
@@ -13711,7 +13875,8 @@ class ViperballEngine:
         """
         unavailable = self._unavailable_in_game(team)
         eligible = [p for p in team.players if p.position in
-                    ("Halfback", "Wingback", "Slotback", "Viper", "Keeper")
+                    ("Halfback", "Wingback", "Slotback", "Viper", "Keeper",
+                     XIII.WIDE_MONITOR, XIII.ROVER, XIII.UPBACK, XIII.SPLIT_END)
                     and p.name not in unavailable]
         if not eligible:
             eligible = [p for p in team.players if p.position not in ("Offensive Line", "Defensive Line")
@@ -13752,7 +13917,7 @@ class ViperballEngine:
         """
         unavailable = self._unavailable_in_game(team)
         eligible = [p for p in team.players if p.position in
-                    ("Keeper", "Defensive Line")
+                    ("Keeper", "Defensive Line", *XIII.DEFENSE)
                     and p.name not in unavailable]
         if not eligible:
             eligible = [p for p in team.players if p.name not in unavailable]
@@ -13908,6 +14073,16 @@ class ViperballEngine:
         all_eligible = dl + kp or [p for p in def_team.players if p.name not in injured][:6] or [p for p in def_team.players if p.name not in self._ejected_names(def_team)][:5]
         return {"dl":dl,"keeper":kp,"db":[],"all":all_eligible}
 
+    def _defensive_roles(self, team):
+        return {id(p): role for p, role in
+                self._lineup(team, self._unavailable_in_game(team), "defense")}
+
+    def _rover_depth(self, alignment):
+        """The existing front and opposing personnel determine the Rover's depth."""
+        depth = 4 if self._off_personnel[self.state.possession] == XIII.UPBACK else 9
+        depth += {"stacked": -2, "press": -1, "prevent": 3, "deep": 3}.get(alignment, 0)
+        return max(0, min(depth, 100 - self.state.field_position))
+
     def select_run_tackler(self, def_team, play_family=None):
         """Style-aware run tackler selection.
 
@@ -13920,7 +14095,9 @@ class ViperballEngine:
         for play-by-play descriptions.
         """
         groups = self._get_defenders_by_group(def_team)
-        dl, kp, db = groups["dl"], groups["keeper"], groups["db"]
+        roles = self._defensive_roles(def_team)
+        dl, kp = groups["dl"], groups["keeper"]
+        db = [p for p in groups["db"] if roles.get(id(p)) != XIII.WIDE_MONITOR]
         surface_weights = self._get_personnel_surface_weights("run_tackler")
 
         # Play-family pool composition
@@ -13950,8 +14127,11 @@ class ViperballEngine:
 
         # Personnel-weighted scoring; a better run stopper finds the ball
         # more often (engine/front_ratings.py).
+        rover_depth = self._rover_depth(self._determine_defense_alignment())
         weights = [self._personnel_weighted_score(p, surface_weights)
-                   * max(0.4, _FR.run_stop_composite(p) / 40.0) for p in pool]
+                   * max(0.4, _FR.run_stop_composite(p) / 40.0)
+                   * (10 / max(4, rover_depth) if roles.get(id(p)) == XIII.ROVER else 1)
+                   for p in pool]
 
         # ── Instincts-driven pool tightening ──
         # Elite DCs (instincts > 0.7) narrow the pool to top performers
@@ -13985,6 +14165,7 @@ class ViperballEngine:
         eligible = plan["coverage"] if plan and plan["coverage"] else groups["all"]
 
         style_weights = self._get_personnel_surface_weights("kick_pass_cov")
+        roles = self._defensive_roles(def_team)
 
         # Sub-family attribute emphasis (these override the style pool partially)
         # Blend: 60% sub-family surface, 40% style personnel
@@ -14013,6 +14194,19 @@ class ViperballEngine:
             blended = {k: v / total for k, v in blended.items()}
 
         weights = [self._personnel_weighted_score(p, blended) for p in eligible]
+        distance = getattr(self, "_snap_kick_distance", None)
+        if distance is not None:
+            depth = min(distance, 100 - self.state.field_position)
+            alignment = self._determine_defense_alignment()
+            for i, p in enumerate(eligible):
+                role = roles.get(id(p))
+                if role == XIII.WIDE_MONITOR:
+                    own_depth = XIII.monitor_depth(self.state.field_position)
+                    # Already deep near the landing point. A short kick
+                    # requires closing back downhill after the snap.
+                    weights[i] *= 24 / (6 + abs(depth - own_depth))
+                elif role == XIII.ROVER:
+                    weights[i] *= 15 / (7 + abs(depth - self._rover_depth(alignment)))
         # Coverage comes from the channel the kick is aimed at
         # (field_width.py). Defenders on the far side can still recover.
         weights = self._width_weight(eligible, weights)
@@ -14055,28 +14249,40 @@ class ViperballEngine:
         for p, role in defenders:
             unique.setdefault(p.name, (p, role))
         line = sorted((p for p, role in unique.values() if role == "Defensive Line"), key=score, reverse=True)
-        others = sorted((p for p, role in unique.values() if role != "Defensive Line"), key=score, reverse=True)
+        others = sorted((p for p, role in unique.values()
+                         if role not in ("Defensive Line", XIII.WIDE_MONITOR)), key=score, reverse=True)
         all_on = [p for p, role in unique.values()]
-        base_count = min(2, max(0, len(all_on) - 1))
+        rush_eligible = line + others
+        limit = min(len(rush_eligible), max(0, len(all_on) - 1))
+        base_count = min(2, limit)
         intended = call.get("intended_rushers", 4 if blitz and scheme == "blitz_pack" else 3 if blitz else 2)
-        actual = min(intended, max(0, len(all_on) - 1))
-        rushers = self._choose_rushers(line + others, min(base_count, actual), scheme, call, score)
+        actual = min(intended, limit)
+        rushers = self._choose_rushers(rush_eligible, min(base_count, actual), scheme, call, score)
         if getattr(self, "_edge_rush", False) and (getattr(self, "_def_personnel", None) or {}).get(
                 self._side_key(def_team)) == "three_four":
             # The 3 4's edge backs rush on top of the called rushers.
             edge = [p for p in self._edge_backs(defenders) if p in all_on]
-            actual = min(max(0, len(all_on) - 1), 6, actual + len(edge))  # six rushers at most
+            actual = min(limit, 6, actual + len(edge))  # six rushers at most
             rushers = edge + [p for p in rushers if p not in edge]
         if actual > len(rushers):
-            # The extra assignment can be a midfielder or keeper, but
-            # cannot also appear in the coverage contest.
-            extras = sorted((p for p in all_on if p not in rushers), key=score, reverse=True)
-            rushers += self._choose_rushers(extras, actual-len(rushers), scheme, call, score)
+            # The Rover can join a called pressure; the Wide Monitor
+            # stays deep and none of the rushers can also cover.
+            extras = [p for p in rush_eligible if p not in rushers]
+            rover_depth = self._rover_depth(self._determine_defense_alignment())
+            def extra_score(p):
+                # A Rover near the line has a shorter path to the kicker.
+                # The far alignment is better suited to the coverage call.
+                approach = p.agility / max(4, rover_depth) if unique[p.name][1] == XIII.ROVER else 0
+                return score(p) + approach
+            extras.sort(key=extra_score, reverse=True)
+            rushers += self._choose_rushers(extras, actual-len(rushers), scheme, call, extra_score)
         cover = [p for p in all_on if p not in rushers]
         # A Seagull on the line who is listed on the offensive line stays in
         # to block; any other Seagull releases.
         _sg_off = self._seagull_listing(team) if hasattr(self, "_seagulls") else {}
-        blockers = [p for p, role in attackers if role == "Offensive Line"
+        blockers = [p for p, role in attackers if role in ("Offensive Line", XIII.CONCIERGE, XIII.UPBACK)
+                    and p is not getattr(self, "_snap_receiver", None)
+                    and p is not getattr(self, "_snap_kicker", None)
                     or (role == "Seagull" and "Offensive Line" in _sg_off.get(p.name, ()))]
         def protection(p):
             return _FR.pass_block_composite(p) * self.player_fatigue_modifier(p)
@@ -14214,6 +14420,7 @@ class ViperballEngine:
             "rusher": player_label(rusher) if rusher else None,
             "blocker": player_label(blocker) if blocker else None,
             "subfamily": subfamily.value, "formation": formation,
+            "distance": getattr(self, "_snap_kick_distance", None),
         }
         return sack_base, rusher, blocker
 
@@ -14325,9 +14532,21 @@ class ViperballEngine:
             return sum(vals) / len(vals) if vals else None
         lineup = self._lineup(off_team, self._unavailable_in_game(off_team), "offense") or []
         ol = [p for p, role in lineup if role == "Offensive Line"]
+        point_blockers = [p for p, role in lineup if role in (XIII.CONCIERGE, XIII.UPBACK)
+                          and p is not carrier]
+        # An interior block is part of the point of attack even when the
+        # center grades below the five other linemen.
         block = best(ol, _FR.run_block_composite)
+        point = best(point_blockers, _FR.run_block_composite)
+        if point is not None:
+            block = (.65 * block + .35 * point) if block is not None else point
         dl = self._get_defenders_by_group(def_team)["dl"]
         stop = best(dl, _FR.run_stop_composite)
+        if self._off_personnel[self.state.possession] == XIII.UPBACK:
+            rover = best(self._players_in_roles(def_team, "defense", (XIII.ROVER,)),
+                         _FR.run_stop_composite)
+            if rover is not None:
+                stop = (.8 * stop + .2 * rover) if stop is not None else rover
         runner = (carrier.canon_speed * 0.4 + getattr(carrier, "power", 35) * 0.3
                   + getattr(carrier, "agility", 35) * 0.3) * self.player_fatigue_modifier(carrier)
         man = _FR.run_stop_composite(tackler) * self.player_fatigue_modifier(tackler)
@@ -14779,6 +14998,19 @@ class ViperballEngine:
 
         # ── Pick the matched defender (V4: style-aware personnel selection) ──
         defender, _kp_pool_label = self.select_kick_pass_defender_styled(def_team, subfamily)
+        roles = self._defensive_roles(def_team)
+        release = self._players_in_roles(self.get_offensive_team(), "offense", XIII.FLEX)
+        # The existing marking contest uses the monitor on a Split End's
+        # deep release. An explicit tactical matchup can still override it.
+        if (receiver in release and self._off_personnel[self.state.possession] == XIII.SPLIT_END
+                and subfamily == KickPassSubFamily.BOMB):
+            monitor = next((p for p in self._get_defenders_by_group(def_team)["all"]
+                            if roles.get(id(p)) == XIII.WIDE_MONITOR), None)
+            if monitor is not None:
+                defender = monitor
+                dc_call = self._active_dc_call()
+                if dc_call:
+                    dc_call.setdefault("marks", {})[receiver.name] = monitor.name
         # Handoff Punish (CF04) aims at the defender it scouted on a switch.
         mark = getattr(self, "_snap_mark", None)
         if mark:
@@ -14812,12 +15044,20 @@ class ViperballEngine:
             off_skill = (kicker.kick_accuracy * 0.70
                          + getattr(receiver, 'hands', 70) * 0.30)
 
+        if receiver in release:
+            # Role-specific reception skill is part of the contest even on
+            # games that otherwise use a team halo for non-stars.
+            catching = (receiver.hands * .55 + receiver.agility * .25 + receiver.speed * .20)
+            if use_halo:
+                off_skill = .75 * off_skill + .25 * scale_rating(catching, "rescale_contest")
+            else:
+                off_skill = .80 * off_skill + .20 * catching
         if not use_halo:
             off_skill = scale_rating(off_skill, "rescale_contest") * self._off_form()
         off_skill *= self.player_fatigue_modifier(kicker) * 0.5 + 0.5
 
         # ── Defensive skill (sub-family-specific) ──
-        if use_halo:
+        if use_halo and roles.get(id(defender)) not in XIII.DEFENSE:
             def_skill = def_team.halo_defense
         elif subfamily == KickPassSubFamily.QUICK_KICK:
             def_skill = (defender.speed * 0.50
@@ -14836,7 +15076,7 @@ class ViperballEngine:
                          + getattr(defender, 'awareness', 70) * 0.30
                          + defender.tackling * 0.20)
 
-        if not use_halo:
+        if not use_halo or roles.get(id(defender)) in XIII.DEFENSE:
             def_skill = scale_rating(def_skill, "rescale_contest") * self._def_form()
         def_skill *= self.player_fatigue_modifier(defender) * 0.5 + 0.5
         if id(defender) in getattr(self, "_snap_trailing", ()):
@@ -14989,9 +15229,13 @@ class ViperballEngine:
             edge = self._edge_backs(lineup) if pers == "three_four" and getattr(self, "_edge_rush", False) else []
             shift = (backs + keepers - _DP.BASE_COVER) - len(edge) if pers != _DP.BASE else 0
             self._width_channels = FW.assign_channels(
-                lineup, getattr(self, "_width_x0", FW.MIDDLE),
+                [(p, role) for p, role in lineup if role != XIII.WIDE_MONITOR],
+                getattr(self, "_width_x0", FW.MIDDLE),
                 self._determine_defense_alignment(), dc_q, lean=lean,
                 fair_shift=shift, force_box=[id(p) for p in edge])
+            for p, role in lineup:
+                if role == XIII.WIDE_MONITOR:
+                    self._width_channels["by_id"][id(p)] = "deep"
             self._scheme_channels(self._width_channels, lineup)
             self._package_channels(self._width_channels, [p for p, _r in lineup])
         return self._width_channels
@@ -15176,6 +15420,8 @@ class ViperballEngine:
                 if monster and monster[0] == id(p) and monster[1] == side:
                     # Monster: the field side is his.
                     w *= 2.0
+            elif ch == "deep":
+                pass  # Centered deep help can close to either sideline.
             elif ch == "box" or ch is None:
                 w = w * FW.SIDE_WEIGHT_BOX
             else:
@@ -15303,8 +15549,9 @@ class ViperballEngine:
         # distributing Zerobacks hand off or pitch on the call as before.
         if zb is None or getattr(zb, "game_zb_style", "") not in ("run_dominant", "dual_threat"):
             return None
+        flex = self._players_in_roles(self.get_offensive_team(), "offense", XIII.FLEX)
         others = [(p, w) for p, w in zip(eligible, weights)
-                  if p is not zb and any(pos in player_tag(p) for pos in branches[2])]
+                  if p is not zb and (p in flex or any(pos in player_tag(p) for pos in branches[2]))]
         if not others:
             return None
         def_team = self.get_defensive_team()
@@ -15390,6 +15637,17 @@ class ViperballEngine:
                 eligible_set.add(id(p))
                 weights.append(max(0.05, w))
 
+        # The formation supplies a real runner for each extra package.
+        # Keep the option read and the coordinator's featured-player logic.
+        flex_role = self._off_personnel[self.state.possession]
+        inside = family in (PlayFamily.DIVE_OPTION, PlayFamily.POWER, PlayFamily.DRAW)
+        outside = family in (PlayFamily.SWEEP_OPTION, PlayFamily.SPEED_OPTION, PlayFamily.VIPER_JET)
+        for flex in self._players_in_roles(team, "offense", (flex_role,)):
+            if flex not in eligible and (inside if flex_role == XIII.UPBACK else outside):
+                rating = (flex.power + flex.hands if inside else flex.speed + flex.agility)
+                short = inside and self.state.yards_to_go <= 4
+                eligible.append(flex)
+                weights.append(max(.1, rating / 110) * (1.8 if short else 1) * _fatigue_mult(flex))
         if not eligible:
             eligible = skill_pool[:5]
             weights = [1.0] * len(eligible)
@@ -15445,6 +15703,8 @@ class ViperballEngine:
             player = forced
         if option_read:
             player = option_read["carrier"]
+        if option_read is None and player in self._players_in_roles(team, "offense", (XIII.UPBACK,)):
+            self._record_snap_recipient(player)
         self._touch_star(player)
         if tactics and player.position == tactics["featured_position"]:
             self._coach_tactics_usage[self.state.possession]["featured_rushes"] += 1
@@ -15595,7 +15855,7 @@ class ViperballEngine:
         was_explosive = False
 
         # Breakaway check — good plays can become great plays
-        yards_gained = self._breakaway_check(yards_gained, team, family=family)
+        yards_gained = self._breakaway_check(yards_gained, team, family=family, carrier=player)
 
         # Update hot streak: positive yards = successful contest
         self._update_player_streak(player, yards_gained > 0)
@@ -15791,7 +16051,7 @@ class ViperballEngine:
         # On positive-yard run plays, credit 1-2 OL with blocks.
         # Pancakes on big gainers (8+ yards).
         if yards_gained > 0:
-            self._credit_ol_blocks(team, yards_gained)
+            self._credit_ol_blocks(team, yards_gained, carrier=player)
 
         # In-game injury checks on ball carrier and tackler
         injury_note = ""
@@ -15900,7 +16160,7 @@ class ViperballEngine:
 
         # Breakaway check on trick plays (only if defense didn't read it)
         if not defense_read:
-            yards_gained = self._breakaway_check(yards_gained, team, family=family)
+            yards_gained = self._breakaway_check(yards_gained, team, family=family, carrier=carrier)
 
         was_explosive = False
 
@@ -16139,6 +16399,7 @@ class ViperballEngine:
                 chain_length = len(designed) - 1
                 target = None
                 designed_chain = True
+        self._record_snap_recipient(players_involved[0] if players_involved else None)
         chain_tags = " → ".join(player_tag(p) for p in players_involved)
         chain_labels = [player_label(p) for p in players_involved]
         # Field width: the chain swings toward one side of the field.
@@ -16152,7 +16413,14 @@ class ViperballEngine:
         # vs thrower lateral skill. Laterals are risky — chaos breeds turnovers.
         def_team = self.get_defensive_team()
         lateral_defenders = self._get_defenders_by_group(def_team)["all"]
-        avg_def_awareness = sum(getattr(p, "awareness", 70) for p in lateral_defenders) / max(1,len(lateral_defenders))
+        # A Rover positioned near the supporting runner has a clearer read
+        # of a backward pitch than a defender starting in the deep layer.
+        roles = self._defensive_roles(def_team)
+        awareness_weights = [1.5 if roles.get(id(p)) == XIII.ROVER
+                             else .4 if roles.get(id(p)) == XIII.WIDE_MONITOR else 1
+                             for p in lateral_defenders]
+        avg_def_awareness = sum(p.awareness * w for p, w in zip(lateral_defenders, awareness_weights)
+                                ) / max(1, sum(awareness_weights))
 
         # V4: Style-aware lateral pursuit quality modifier
         _lat_pursuit_mod = self.compute_lateral_pursuit_quality(def_team)
@@ -16193,7 +16461,8 @@ class ViperballEngine:
 
                 # Pick the interceptor (exclude injured/benched defenders)
                 int_candidates = lateral_defenders
-                int_weights = [getattr(p, 'awareness', 70) + p.speed for p in int_candidates]
+                int_weights = [(p.awareness + p.speed + p.hands) * w
+                               for p, w in zip(int_candidates, awareness_weights)]
                 int_weights = self._spread_the_love_defense(int_candidates, int_weights)
                 interceptor = random.choices(int_candidates, weights=int_weights, k=1)[0]
                 interceptor.game_lateral_interceptions += 1
@@ -16443,7 +16712,7 @@ class ViperballEngine:
                                          * (1.0 + self._called_run_delta(family))))
 
         # Breakaway check on lateral chains
-        yards_gained = self._breakaway_check(yards_gained, team)
+        yards_gained = self._breakaway_check(yards_gained, team, carrier=players_involved[-1])
 
         # V2.9: Late-down defensive intensity clamp
         yards_gained = self._late_down_defensive_clamp(yards_gained)
@@ -16543,9 +16812,12 @@ class ViperballEngine:
             alt = self._cross_role(cross["distributor"], skill)
             if alt is not None:
                 kicker = alt
-        eligible_receivers = [p for p in skill if p != kicker]
+        snappers = self._players_in_roles(team, "offense", (XIII.CONCIERGE,))
+        eligible_receivers = [p for p in skill if p != kicker and p not in snappers]
         if not eligible_receivers:
-            eligible_receivers = [p for p in skill]
+            # An exhausted unit cannot put an ineligible player into a
+            # kick-pass target slot. Use the ordinary rushing path instead.
+            return self.simulate_run(PlayFamily.POWER)
         if cross.get("target"):
             named = [p for p in eligible_receivers
                      if p.position in cross["target"] or _plays_as(p) in cross["target"]]
@@ -16558,9 +16830,22 @@ class ViperballEngine:
         # Weighted random selection: favour hands+speed but spread targets.
         # Players who already have many receptions get a usage decay so the
         # offense doesn't force-feed a single receiver all game.
+        subfamily = self._select_kick_pass_subfamily(kicker)
+        flex_player = next(iter(self._players_in_roles(team, "offense", XIII.FLEX)), None)
+        flex_role = self._off_personnel[self.state.possession]
+        self._snap_kicker = kicker
+        self._record_snap_recipient(kicker)
         _recv_weights = []
         for _r in eligible_receivers:
             _base_w = max(1.0, (_r.hands + _r.speed) / 2.0 - 40)
+            if _r is flex_player:
+                # The Upback releases to the outlet; the Split End runs the
+                # perimeter routes. Select within that route using her ratings.
+                deep = subfamily in (KickPassSubFamily.BOMB, KickPassSubFamily.TERRITORY)
+                if deep == (flex_role == XIII.SPLIT_END):
+                    _base_w = max(_base_w, (_r.hands + _r.speed + _r.agility) / 15)
+                else:
+                    _base_w *= .5
             # Usage decay: halve weight per 3 prior receptions (was 4)
             _prior = getattr(_r, "game_kick_pass_receptions", 0)
             _decay = 0.5 ** (_prior / 3.0)
@@ -16589,8 +16874,6 @@ class ViperballEngine:
         kicker_lbl = player_label(kicker)
         receiver_lbl = player_label(receiver)
 
-        # ── Sub-family selection ──
-        subfamily = self._select_kick_pass_subfamily(kicker)
         sf_label = subfamily.value.replace("_", " ")
         from .offensive_concepts import KICK_AND_FOLLOW, follow_read
 
@@ -16646,10 +16929,15 @@ class ViperballEngine:
 
         # ── H2H contest-based completion probability ──
         def_team = self.get_defensive_team()
-        # Field width: the side the kick is aimed at sets who covers it.
+        # Field width: use the Split End's perimeter when the play calls
+        # for her release. A called lane can still cross the formation.
         planned_lane = (self._planned_choice("lane")
                         if subfamily.value == self._planned_choice("kick_pass") else None)
+        if planned_lane is None and receiver is flex_player and flex_role == XIII.SPLIT_END:
+            x = getattr(self, "_width_x0", FW.MIDDLE)
+            planned_lane = "left" if FW.room(x, "left") >= FW.room(x, "right") else "right"
         width = self._width_attack(family.value, planned=planned_lane)
+        self._snap_kick_distance = kick_distance
         rush_plan = self._plan_kick_pass_rush(team, def_team)
         contest_prob, matched_defender = self._contest_kick_pass_prob(
             kicker, receiver, def_team, subfamily=subfamily)
@@ -16847,10 +17135,11 @@ class ViperballEngine:
 
         # ── OL Protection Credits on KP ──
         # Even on non-sack plays, OL earns block credits for protection
-        ol_players = [p for p in team.players if p.position == "Offensive Line"
-                      and p.name not in self._unavailable_in_game(team)]
-        if ol_players and random.random() < 0.35:
-            self._credit_ol_blocks(team, 3)
+        if rush_plan["blockers"] and random.random() < 0.35:
+            blocker = random.choices(rush_plan["blockers"], weights=[
+                _FR.pass_block_composite(p) * self.player_fatigue_modifier(p)
+                for p in rush_plan["blockers"]], k=1)[0]
+            blocker.game_blocks += 1
 
         roll = random.random()
         if self._rush_event is not None:
@@ -16898,7 +17187,8 @@ class ViperballEngine:
 
                 # Build the chain: 2-4 laterals after the catch
                 skill_pool = self._offense_skill(team)
-                chain_players = [p for p in skill_pool if p != receiver]
+                outlets = self._players_in_roles(team, "offense", (XIII.CONCIERGE,))
+                chain_players = [p for p in skill_pool + outlets if p != receiver]
                 if not chain_players:
                     chain_players = list(skill_pool)
                 ordered_chain = False
@@ -17296,7 +17586,7 @@ class ViperballEngine:
 
             # Breakaway check on kick pass completions — deep balls and
             # catch-and-run plays can produce 70+ yard house calls
-            yards_gained = self._breakaway_check(yards_gained, team, family=family)
+            yards_gained = self._breakaway_check(yards_gained, team, family=family, carrier=receiver)
 
             # V2.9: Late-down defensive intensity clamp
             yards_gained = self._late_down_defensive_clamp(yards_gained)
@@ -17579,6 +17869,9 @@ class ViperballEngine:
             self._st_event["fake"] = True
             playmaker = max(self._offense_skill(team),
                             key=lambda p: p.speed * 0.5 + getattr(p, 'agility', 75) * 0.3 + getattr(p, 'hands', 75) * 0.2)
+            if getattr(self, "_snap_lineup", None) is None:
+                self._credit_snap_counts()
+            self._record_snap_recipient(playmaker)
             ftag = player_tag(playmaker)
             # 45% chance of success (first down), 55% turnover on downs
             success_roll = random.random()
@@ -17667,6 +17960,8 @@ class ViperballEngine:
 
         # SPECIAL TEAMS CHAOS: Check for blocked punt FIRST
         receiving_team = self.get_defensive_team()
+        if getattr(self, "_snap_lineup", None) is None:
+            self._credit_snap_counts(specialist=punter)
         block_prob = self.calculate_block_probability(kick_type="punt") * PUNT.BLOCK_MULT[punt_kind]
         if random.random() < block_prob:
             st_blocker = self._st_blocker(receiving_team)
@@ -18109,6 +18404,9 @@ class ViperballEngine:
     def simulate_drop_kick(self, family: PlayFamily = PlayFamily.SNAP_KICK) -> Play:
         team = self.get_offensive_team()
         kicker = max(self._live_kicker_candidates(team), key=lambda p: p.kicking)
+        if getattr(self, "_snap_lineup", None) is None:
+            self._credit_snap_counts()
+        self._record_snap_recipient(kicker)
         ptag = player_tag(kicker)
         kicking_team = self.state.possession
         self._begin_st_event("drop_kick", kicker)
@@ -18138,7 +18436,7 @@ class ViperballEngine:
                 if b > dw_bonus:
                     dw_bonus = b
                     dw_blocker = p
-        dk_block_prob += dw_bonus
+        dk_block_prob = (dk_block_prob + dw_bonus) * self._kick_protection_contest()
 
         offense_style_name = self._current_style().get("name", "")
         dk_block_prob *= OFFENSE_BLOCK_MODIFIERS.get(offense_style_name, 1.0)
@@ -21099,6 +21397,47 @@ def _derive_prestige_from_roster(players: List[Player]) -> int:
     return max(10, min(99, int(round(prestige))))
 
 
+def _add_opening_position_depth(players, team_name, region, gender):
+    """Give legacy opening rosters a stable expansion class, once per load.
+
+    Existing player identities and ratings are preserved. Career rosters
+    use recruiting and the normal depth chart instead of this initializer.
+    """
+    from .coach_roles import stable_rng
+    from .recruiting import _generate_recruit_name
+    from .talent import roll_stats, COLLEGE_YEAR_MOD
+    from statistics import median
+
+    if not players or any(p.position in XIII.POSITIONS for p in players):
+        return
+    rng = stable_rng("opening-thirteen:" + team_name)
+    level = round(median(p.overall for p in players))
+    names = {p.name for p in players}
+    numbers = [n for n in range(1, 100) if n not in {p.number for p in players}]
+    rng.shuffle(numbers)
+    for position, number in zip(XIII.ROSTER_SLOTS, numbers):
+        for _ in range(100):
+            if gender == "male":
+                first = rng.choice(("Adrian", "Andre", "Daniel", "Emil", "Gabriel", "Isaac",
+                                    "Jalen", "Joel", "Julian", "Leo", "Mateo", "Miles", "Rafael"))
+                last = rng.choice(sorted({p.last_name for p in players}))
+            else:
+                first, last = _generate_recruit_name(region, rng)
+            name = f"{first} {last}"
+            if name not in names:
+                break
+        else:
+            name = f"{name} {number}"
+        names.add(name)
+        year = rng.choice(tuple(y for y in COLLEGE_YEAR_MOD if y != "Graduate"))
+        attrs = roll_stats(level, position, rng, year_mod=COLLEGE_YEAR_MOD[year])
+        players.append(Player(
+            number=number, name=name, position=position, year=year,
+            player_id=f"expansion_{team_name}_{number}", **attrs,
+            weight=195 if position == XIII.CONCIERGE else 174,
+        ))
+
+
 def load_team_from_json(filepath: str, fresh: bool = False,
                         program_archetype: Optional[str] = None,
                         conference_floor: int = 0) -> Team:
@@ -21248,6 +21587,11 @@ def load_team_from_json(filepath: str, fresh: bool = False,
             from engine.chemistry import generate_chemistry_attributes as _gen_chem
             _gen_chem(_p)
 
+    from scripts.generate_names import STATE_TO_REGION
+    region = STATE_TO_REGION.get(state, "midwest")
+    mens_leagues = ("nvl_teams", "al_teams", "el_teams", "la_teams", "pl_teams")
+    gender = "male" if Path(filepath).parent.name in mens_leagues else "female"
+    POSITION_ORDER.update({role: i for i, role in enumerate(XIII.POSITIONS, len(POSITION_ORDER))})
     players.sort(key=lambda p: (POSITION_ORDER.get(p.position, 99), p.number))
 
     # V2: Load prestige from team data, or derive from roster floor.
@@ -21260,6 +21604,7 @@ def load_team_from_json(filepath: str, fresh: bool = False,
     else:
         prestige = _derive_prestige_from_roster(players)
 
+    _add_opening_position_depth(players, team_name, region, gender)
     team = Team(
         name=team_name,
         abbreviation=abbreviation,
@@ -21356,12 +21701,10 @@ def generate_team_on_the_fly(
         ("Defensive Line", False),
     ]
 
-    class_distribution = (
-        ["freshman"] * 9
-        + ["sophomore"] * 9
-        + ["junior"] * 9
-        + ["senior"] * 9
-    )
+    ROSTER_TEMPLATE.extend((role, False) for role in XIII.ROSTER_SLOTS)
+
+    classes = ("freshman", "sophomore", "junior", "senior")
+    class_distribution = [classes[i % len(classes)] for i in range(len(ROSTER_TEMPLATE))]
     random.shuffle(class_distribution)
 
     players = []

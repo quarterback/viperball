@@ -124,7 +124,7 @@ def encode_tape(plays) -> str:
         return lineups[key]
 
     cols: dict = {k: [] for k, _ in _COLS}
-    for k in ("P", "D", "pen", "w", "or", "lo", "ld", "im"):
+    for k in ("P", "D", "pen", "w", "or", "lo", "ld", "im", "xiii"):
         cols[k] = []
     for p in plays or ():
         if not isinstance(p, dict):
@@ -149,6 +149,12 @@ def encode_tape(plays) -> str:
         lu = p.get("snap_lineup") or {}
         cols["lo"].append(lineup(lu.get("offense")))
         cols["ld"].append(lineup(lu.get("defense")))
+        roles = {**(lu.get("offense_roles") or {}), **(lu.get("defense_roles") or {})}
+        from .thirteen import TAGS
+        expansion = {TAGS[role]: nm(name) for name, role in roles.items() if role in TAGS}
+        cols["xiii"].append(
+            [expansion, nm(lu.get("snap_recipient")), lu.get("wide_monitor_depth"), lu.get("rover_depth")]
+            if expansion else None)
     # A column that is empty for every play is left out.
     cols = {k: v for k, v in cols.items() if any(x is not None for x in v)}
     doc = {"v": TAPE_VERSION, "n": list(names), "L": [list(k) for k in lineups], "c": cols,
@@ -181,6 +187,7 @@ def tape_plays(tape) -> list:
 
     plain = [(src, col(k)) for k, src in _COLS]
     P, D, pen, w, orr, lo, ld, im = (col(k) for k in ("P", "D", "pen", "w", "or", "lo", "ld", "im"))
+    expansion = col("xiii")
     out = []
     for i in range(n):
         p = {src: c[i] for src, c in plain}
@@ -200,6 +207,11 @@ def tape_plays(tape) -> list:
         for key, ids in (("offense", lo[i]), ("defense", ld[i])):
             if isinstance(ids, int) and 0 <= ids < len(lineups):
                 lineup[key] = labels(lineups[ids])
+        if expansion[i]:
+            roles, recipient, monitor_depth, rover_depth = expansion[i]
+            lineup.update(expansion={role: label(name) for role, name in roles.items()},
+                          snapper=label(roles.get("CC")), snap_recipient=label(recipient),
+                          wide_monitor_depth=monitor_depth, rover_depth=rover_depth)
         p["snap_lineup"] = lineup or None
         out.append(p)
     return out

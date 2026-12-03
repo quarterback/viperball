@@ -379,16 +379,17 @@ class Dynasty:
         roster gaps (below target) are filled with generated freshmen as fallback.
 
         Walk-on recruits (is_walkon=True) allow the roster to exceed the
-        normal 36-player target.
+        standard roster target.
         """
         from engine.game_engine import Player
+        from engine.thirteen import ROSTER_SLOTS, STANDARD_ROSTER_SIZE
         from scripts.generate_names import generate_player_name, build_geo_pipeline
         from scripts.generate_rosters import generate_player_attributes, assign_archetype
 
         if rng is None:
             rng = random.Random()
 
-        ROSTER_TARGET = 36
+        ROSTER_TARGET = STANDARD_ROSTER_SIZE
         ROSTER_TEMPLATE = [
             ("Viper", True), ("Viper", False), ("Viper", False),
             ("Zeroback", False), ("Zeroback", False), ("Zeroback", False),
@@ -408,6 +409,8 @@ class Dynasty:
             ("Defensive Line", False), ("Defensive Line", False),
             ("Defensive Line", False),
         ]
+
+        ROSTER_TEMPLATE[0:0] = [(role, False) for role in ROSTER_SLOTS]
 
         import os
         teams_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "teams")
@@ -1339,7 +1342,8 @@ class Dynasty:
 
         # ── 1c. HC meter advancement + coach attribute development ──
         from engine.coaching import advance_hc_meter, apply_coach_development
-        _OFFENSE_POS = {"Zeroback", "Halfback", "Wingback", "Slotback", "Viper", "Offensive Line"}
+        from engine.thirteen import OFFENSE
+        _OFFENSE_POS = {"Zeroback", "Halfback", "Wingback", "Slotback", "Viper", "Offensive Line", *OFFENSE}
         _DEFENSE_POS = {"Defensive Line", "Keeper"}
 
         development_events = []
@@ -1777,8 +1781,10 @@ class Dynasty:
         # CPU teams make portal offers based on actual roster needs
         team_regions = self._estimate_team_regions()
 
-        # Target roster count per position (total roster ~36)
+        # Target roster count per position.
+        from engine.thirteen import DEPTH
         _TARGET_POS_COUNTS = {
+            **DEPTH,
             "Offensive Line": 8,
             "Defensive Line": 7,
             "Halfback": 4,

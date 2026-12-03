@@ -74,7 +74,7 @@ def instruction(staff, position, style_config=None):
     """
     role = position_role(position)
     coach = (staff or {}).get(role)
-    kicking = (staff or {}).get("pos_kicks") if position in ("Zeroback", "Keeper") else None
+    kicking = (staff or {}).get("pos_kicks") if position in ("Zeroback", "Keeper", "Wide Monitor") else None
     if coach is None and kicking is None:
         return {}
     weights = {}
@@ -84,8 +84,10 @@ def instruction(staff, position, style_config=None):
             continue
         focus = .35 + .45 * max(0., min(1., (member.development - 25) / 70))
         shares.append(focus)
-        for attr in TECHNICAL[key]:
-            weights[attr] = weights.get(attr, 0.) + focus / len(TECHNICAL[key])
+        from .thirteen import PROFILES
+        skills = tuple(PROFILES[position]) if key == role and position in PROFILES else TECHNICAL[key]
+        for attr in skills:
+            weights[attr] = weights.get(attr, 0.) + focus / len(skills)
     from .program_policy import curriculum
     priorities = curriculum(staff, position, style_config)
     # Redistribute the same instructional weight across technical skills.

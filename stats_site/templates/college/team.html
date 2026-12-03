@@ -839,7 +839,7 @@
       <input type="hidden" name="team" value="{{ team_name }}">
       <div class="row">
         <div><label for="np-name">Name</label><input id="np-name" type="text" name="name" required></div>
-        <div><label for="np-pos">Position</label><select id="np-pos" name="position">{% for p in ['Viper','Zeroback','Halfback','Wingback','Slotback','Keeper','Offensive Line','Defensive Line'] %}<option>{{ p }}</option>{% endfor %}</select></div>
+        <div><label for="np-pos">Position</label><select id="np-pos" name="position">{% for p in roster_positions %}<option>{{ p }}</option>{% endfor %}</select></div>
         <div><label for="np-num">Number</label><input id="np-num" type="number" name="attributes.number:int" min="0" max="99" placeholder="Next free"></div>
         <div><label for="np-year">Class</label><select id="np-year" name="attributes.year">{% for y in ['Freshman','Sophomore','Junior','Senior','Graduate'] %}<option>{{ y }}</option>{% endfor %}</select></div>
       </div>

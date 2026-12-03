@@ -159,7 +159,10 @@ NVL_TEAMS = {
     },
 }
 
+from engine.thirteen import DEPTH, STAT_OFFSETS
+
 ROSTER_TEMPLATE = [
+    *DEPTH.items(),
     ("Viper", 3),
     ("Zeroback", 3),
     ("Halfback", 4),
@@ -197,6 +200,8 @@ def gen_pro_player(number: int, position: str, franchise_rating: int,
     used_names.add(player_data["full_name"])
 
     stats = gen_pro_stats(franchise_rating, rng)
+    for attr, offset in STAT_OFFSETS.get(position, {}).items():
+        stats[attr] = min(96, max(10, stats[attr] + offset))
 
     if position in ("Viper", "Zeroback", "Halfback", "Wingback", "Slotback"):
         archetype = assign_archetype(

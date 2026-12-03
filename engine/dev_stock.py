@@ -87,9 +87,9 @@ CATEGORY_LABEL = {
 CATEGORY_OF = {a: k for k, attrs in CATEGORIES.items() for a in attrs}
 
 OFFENSE = {"Zeroback", "Halfback", "Wingback", "Slotback", "Shiftback", "Viper",
-           "Offensive Line"}
+           "Offensive Line", "Concierge", "Upback", "Split End"}
 DEFENSE = {"Defensive Line", "Keeper", "Line Anchor", "Edge Defender", "Spotback",
-           "Cornerback", "Lastback"}
+           "Cornerback", "Lastback", "Wide Monitor", "Rover"}
 
 #: Teaching portfolios, {category: intensity}. The head coach adds a lean
 #: from their affinity (HC_LEAN).
@@ -177,7 +177,9 @@ def player_attrs(card) -> List[str]:
 
 def _weights(card) -> Dict[str, float]:
     from .player_card import _get_position_weights
-    w = _get_position_weights(getattr(card, "position", ""))
+    from .thirteen import PROFILES
+    position = getattr(card, "position", "")
+    w = PROFILES[position] if position in PROFILES else _get_position_weights(position)
     total = sum(w.values())
     return {a: w.get(a, 0.0) / total for a in CATEGORY_OF}
 
@@ -484,10 +486,11 @@ SC_SEASON_OVR_CAP = 1.0
 SC_LINE_ENABLED = True       # False restores the path before she taught the lines
 LINE_ATTRS: Dict[str, Tuple[str, ...]] = {
     "Offensive Line": ("pass_block", "run_block"),
+    "Concierge": ("pass_block", "run_block"),
     "Defensive Line": ("pass_rush_technique", "pass_rush_strength", "run_stop"),
 }
 #: The profile category that says how well a lineman takes line coaching.
-LINE_PROFILE = {"Offensive Line": "blocking", "Defensive Line": "defense"}
+LINE_PROFILE = {"Offensive Line": "blocking", "Concierge": "blocking", "Defensive Line": "defense"}
 STAFF_LINE_SHARE = 0.20      # the rest of the staff's voice on a lineman's line ratings
 SC_LINE_INTENSITY = 1.0           # her line teaching, on the same scale as a coach's portfolio
 SC_LINE_SEASON_RAW_CAP = 12.0# most line points she lands on one lineman in a season
@@ -647,7 +650,8 @@ def sc_line_summary(cards: list, ledger: dict, season: int) -> dict:
     out = {"ol": {}, "dl": {}, "ol_n": 0, "dl_n": 0, "per_lineman": 0.0}
     total = 0
     for side, pos in (("ol", "Offensive Line"), ("dl", "Defensive Line")):
-        group = [c for c in cards if getattr(c, "position", "") == pos
+        roles = (pos, "Concierge") if side == "ol" else (pos,)
+        group = [c for c in cards if getattr(c, "position", "") in roles
                  and getattr(c, "year", "") != "Graduate"]
         out[side + "_n"] = len(group)
         if not group:

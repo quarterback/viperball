@@ -5,7 +5,9 @@ within existing budgets and rules, never player ratings or signing odds.
 """
 from .coach_career import active_management, slider, clip
 
-TARGET_DEPTH = {"Offensive Line":8,"Defensive Line":7,"Halfback":4,
+from .thirteen import DEPTH
+
+TARGET_DEPTH = {**DEPTH, "Offensive Line":8,"Defensive Line":7,"Halfback":4,
                 "Wingback":4,"Slotback":4,"Zeroback":3,"Viper":3,"Keeper":3}
 
 

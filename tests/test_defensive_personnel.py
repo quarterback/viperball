@@ -114,7 +114,7 @@ def test_personnel_snaps_field_eleven_and_are_logged():
     for play in game["play_by_play"]:
         lineup = play.get("snap_lineup") or {}
         if lineup.get("defense"):
-            assert len(lineup["defense"]) == 11, play.get("defense_personnel")
+            assert len(lineup["defense"]) == 13, play.get("defense_personnel")
 
 
 def test_no_personnel_calls_without_defensive_coordinators():

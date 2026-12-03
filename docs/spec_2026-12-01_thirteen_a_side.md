@@ -1,7 +1,7 @@
 # Rules committee decision: Viperball expands to 13-a-side
 
 **Decision date: December 1, 2026.**
-**Status: approved design direction; implementation pending.**
+**Status: personnel expansion implemented on the expansion branch.** The field dimensions and Deep End name are approved for the version 3.0 rules. See the [measured personnel results](aar_2026-12-01_thirteen_a_side.md).
 
 ## Historical record
 
@@ -19,7 +19,17 @@ Every ordinary offensive snap has 13 players: the existing eleven, a mandatory C
 - **Upback (UB):** eligible backfield player, fullback-like lead blocker, protection, short-yardage carries, outlet receiving and lateral support. Can coexist with Halfback. Strength, blocking, balance, awareness, carrying.
 - **Split End (SE):** eligible perimeter receiver aligned wide near the line. Separation, contested catches, downfield kick-pass reception, perimeter carries and lateral support. Speed, acceleration, hands, agility, receiving.
 
+**Deep End (DE)** is the new name for the Keeper, the defensive return position. It works with the returner and covers space behind the front. The Wide Monitor keeps her separate minimum depth requirement.
+
 CC and WM are mandatory, as is RV. UB and SE compete for the additional offensive slot; do not field both in that slot. Preserve two-way and Seagull systems. CC backward-lateral eligibility and special-teams-specific alignment details should be made explicit in implementation; the proposed default is to permit legal backward laterals.
+
+## Return unit proposal from the v3.0 patch
+
+The Wide Monitor would field most deep missed kicks. Deep Ends would escort and block for her and take the safe catch under pressure. A front without a Deep End would keep the extra pressure player and leave the returner without that escort.
+
+The patch also proposes Seagull listings at Upback, Split End and Rover, with Concierge and Wide Monitor excluded. It calls for a 36 player game day roster. The current expansion uses a standard roster of 46 and has no separate game day roster limit.
+
+The return assignments, listing changes and game day roster selection need engine work before they can appear as active rules. The engine and active rulebook still place the Wide Monitor at the goal line when the line of scrimmage is within 15 yards. The field proposal below gives her room to use the end zone when that rule is implemented.
 
 ## Field
 
@@ -153,7 +163,7 @@ Existing repository reports, from separate 11-player runs:
 
 Sources: [engine tuning](https://github.com/quarterback/viperball/blob/82f82d973abff17f2ad5297b878751ac5a1f907b/docs/aar_2026-12-01_engine_tuning_batch.md), [discounts and marks](https://github.com/quarterback/viperball/blob/82f82d973abff17f2ad5297b878751ac5a1f907b/docs/aar_2026-12-01_discounts_and_free_kicks.md), [game-day coaching](https://github.com/quarterback/viperball/blob/f84a7bced9cb08b7be135490cba1371c134cbcd3/docs/aar_2026-12-01_game_day_coaching_overhaul.md).
 
-Expected effects: CC improves protection and interior rushing; WM reduces deep completions and breakaways; RV improves intermediate and lateral containment; UB adds protection and run support; SE stretches coverage and adds receiving options. These are hypotheses, not calibrated effects. Earlier conversational numerical projections were not backed by verifiable executed simulation code or outputs and are excluded from the empirical record. No integrated 13-player engine run exists in this report.
+Expected effects: CC improves protection and interior rushing; WM reduces deep completions and breakaways; RV improves intermediate and lateral containment; UB adds protection and run support; SE stretches coverage and adds receiving options. These are hypotheses, not calibrated effects. Earlier conversational numerical projections were not backed by verifiable executed simulation code or outputs and are excluded from the empirical record. The follow up [personnel report](aar_2026-12-01_thirteen_a_side.md) records the matched seed comparison on the original field.
 
 ## Implementation
 

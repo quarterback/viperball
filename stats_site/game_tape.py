@@ -311,6 +311,11 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
         y1 = float(width.get("end_x") if width.get("end_x") is not None else y0)
         lineup = p.get("snap_lineup") or {}
         players = ln["players"]
+        from engine.thirteen import TAGS
+        expansion = dict(lineup.get("expansion") or {})
+        for roster in ("offense_roles", "defense_roles"):
+            expansion.update({TAGS[role]: name for name, role in (lineup.get(roster) or {}).items()
+                              if role in TAGS})
         o = {
             "i": i, "q": ln["q"], "clock": ln["clock"],
             "side": side, "fp": ln["fp"], "togo": ln["togo"], "dd": ln["dd"], "sit": ln["sit"],
@@ -321,8 +326,13 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
             "hs": ln["hs"], "as": ln["as"], "score": bool(ln["delta"] >= 1), "change": change,
             "scoreLine": f"{names['home']} {pts(ln['hs'])}, {names['away']} {pts(ln['as'])}",
             "flag": ln["flag"],
-            "off": list(lineup.get("offense") or [])[:11],
-            "def": list(lineup.get("defense") or [])[:11],
+            "off": list(lineup.get("offense") or []),
+            "def": list(lineup.get("defense") or []),
+            "roles": {tag(name): role for role, name in expansion.items() if name},
+            "snapper": tag(lineup.get("snapper") or ""),
+            "recipient": tag(lineup.get("snap_recipient") or ""),
+            "monitorDepth": lineup.get("wide_monitor_depth"),
+            "roverDepth": lineup.get("rover_depth"),
             "carrier": tag(players[0]) if players and kind in ("run", "lateral", "punt", "fg") else "",
             "kicker": tag(players[0]) if players and kind == "kick" else "",
             "target": tag(players[1]) if len(players) > 1 and kind == "kick" else "",
@@ -383,7 +393,8 @@ def build(fr, game, abbr=None, mascots=None, faces=None, coaches=None):
 
 
 _LINEUP_ORDER = ("Zeroback", "Halfback", "Wingback", "Slotback", "Viper", "Seagull",
-                 "Offensive Line", "Defensive Line", "Keeper")
+                 "Upback", "Split End", "Concierge", "Offensive Line", "Defensive Line",
+                 "Rover", "Keeper", "Wide Monitor")
 
 
 def _lineups(fr, faces):

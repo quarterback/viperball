@@ -201,7 +201,7 @@ def generate_hs_team(
     school_name: str, state: str, conference: str,
     rng: random.Random,
 ) -> HSTeam:
-    """Generate a full HS team with 24 players across 4 class years."""
+    """Generate a full high school roster across four class years."""
     mascot = rng.choice(HS_MASCOTS)
     offense = rng.choices(HS_OFFENSE_STYLES, weights=HS_OFFENSE_WEIGHTS)[0]
     defense = rng.choice(HS_DEFENSE_STYLES)
@@ -362,18 +362,22 @@ def _hs_fast_sim(
         else:
             away_score += 9
 
-    # Accumulate basic player stats for seniors (for recruit eval)
-    winner = home if home_score > away_score else away
-    loser = away if home_score > away_score else home
-
-    for team, scored in [(home, home_score), (away, away_score)]:
+    # The fast schedule model projects production for the same positions
+    # the full engine uses in title games.
+    from engine.thirteen import DEFENSE, FLEX, UPBACK, UPBACK_SHARE
+    for team in (home, away):
+        style = _HS_OFFENSE_TO_ENGINE.get(team.offense_style, team.offense_style)
+        flex_pool = [p for p in team.players if p.position in FLEX]
+        weights = [p.overall * (UPBACK_SHARE.get(style, .5) if p.position == UPBACK
+                               else 1 - UPBACK_SHARE.get(style, .5)) for p in flex_pool]
+        flex = rng.choices(flex_pool, weights=weights, k=1)[0] if flex_pool else None
         for p in team.players:
             p.season_games += 1
-            if p.position in ("Viper", "Halfback", "Wingback", "Slotback", "Zeroback"):
+            if p is flex or p.position in ("Viper", "Halfback", "Wingback", "Slotback", "Zeroback"):
                 p.season_yards += rng.randint(5, int(15 + p.speed * 0.3))
                 if rng.random() < 0.15 + p.overall * 0.002:
                     p.season_tds += 1
-            if p.position in ("Keeper", "Defensive Line", "Offensive Line"):
+            if p.position in ("Keeper", "Defensive Line", "Offensive Line", *DEFENSE):
                 p.season_tackles += rng.randint(1, int(3 + p.tackling * 0.1))
             if p.position == "Zeroback" and rng.random() < 0.3:
                 p.season_kicks_made += 1

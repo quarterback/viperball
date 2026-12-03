@@ -109,7 +109,7 @@
       {% for p in rows %}
       <tr>
         <td class="pro-no">{{ p.get('number', '') }}</td>
-        <th scope="row"><a class="vb-name" href="/stats/pro/{{ league }}/{{ session_id }}/player/{{ team_key }}/{{ p.get('name', '') }}">{{ p.get('name', '?') }}</a>{% if p.get('archetype') and p.archetype != 'none' %}<br><span class="vb-meta">{{ (p.archetype|replace('_zb', ' zeroback')|replace('_', ' '))|capitalize }}</span>{% elif not poss %}<br><span class="vb-meta">{{ p.get('position', '') }}</span>{% endif %}</th>
+        <th scope="row"><a class="vb-name" href="/stats/pro/{{ league }}/{{ session_id }}/player/{{ team_key }}/{{ p.get('name', '') }}">{{ p.get('name', '?') }}</a>{% if p.get('archetype') and p.archetype != 'none' %}<br><span class="vb-meta">{{ expansion_archetypes.get(p.archetype) or (p.archetype|replace('_zb', ' zeroback')|replace('_', ' '))|capitalize }}</span>{% elif not poss %}<br><span class="vb-meta">{{ p.get('position', '') }}</span>{% endif %}</th>
         <td class="pro-ovr">{{ meter(p.get('overall', 0)) }}</td>
         <td class="num">{{ p.get('speed', '') }}</td>
         <td class="num">{{ p.get('power', '') }}</td>

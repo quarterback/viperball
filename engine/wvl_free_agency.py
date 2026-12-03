@@ -7,7 +7,7 @@ Handles player movement into and within the WVL:
 2. Generate synthetic free agents when no college save exists (Option B)
 3. Run free agency — AI presidents sign players based on needs, budget, attractiveness
 4. Process retirements based on age/overall
-5. Roster management (cuts to maintain 36-player limit)
+5. Roster management (cuts to maintain standard roster limit)
 
 The owner gets ONE targeted free agent pick per offseason (signed at any cost).
 All other signings are fully autonomous via AI president.
@@ -15,6 +15,7 @@ All other signings are fully autonomous via AI president.
 
 import json
 import random
+from .thirteen import ARCHETYPES, DEPTH, STANDARD_ROSTER_SIZE, STAT_OFFSETS
 from engine.rating_scale import current_to_legacy
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -126,11 +127,12 @@ def generate_synthetic_fa_pool(
         stats = {}
         for attr in ["speed", "stamina", "kicking", "lateral_skill", "tackling",
                      "agility", "power", "awareness", "hands", "kick_power", "kick_accuracy"]:
-            val = int(rng.gauss(31, 20))
+            val = int(rng.gauss(31 + STAT_OFFSETS.get(position, {}).get(attr, 0), 20))
             stats[attr] = max(10, min(75, val))
 
         age = rng.choice([21, 22, 22, 22, 23, 23])
-        archetype = rng.choice(POSITION_ARCHETYPES.get(position, ["balanced"]))
+        archetype = ("none" if position in ARCHETYPES
+                     else rng.choice(POSITION_ARCHETYPES.get(position, ["balanced"])))
         potential = rng.choices([1, 2, 3, 4, 5], weights=[5, 15, 40, 30, 10])[0]
 
         card = PlayerCard(
@@ -205,7 +207,7 @@ def compute_fa_attractiveness(
 
 IDEAL_POSITION_COUNTS = {
     "Viper": 3, "Zeroback": 3, "Halfback": 4, "Wingback": 4,
-    "Slotback": 4, "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7,
+    "Slotback": 4, "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7, **DEPTH,
 }
 
 def _compute_roster_needs(roster: List[PlayerCard]) -> Dict[str, int]:
@@ -251,7 +253,7 @@ def run_free_agency(
 
     result = FreeAgencyResult()
     available = list(pool)
-    ROSTER_LIMIT = 36
+    ROSTER_LIMIT = STANDARD_ROSTER_SIZE
 
     # Step 1: Owner's targeted FA signed first
     if owner_club_key and owner_targeted_fa_name:
@@ -377,7 +379,7 @@ def process_retirements(
 
 def apply_roster_cuts(
     team_rosters: Dict[str, List[PlayerCard]],
-    limit: int = 36,
+    limit: int = STANDARD_ROSTER_SIZE,
 ) -> List[Dict]:
     """Cut rosters down to limit. Worst-overall players cut first."""
     cuts = []

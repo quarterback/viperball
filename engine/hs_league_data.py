@@ -1264,7 +1264,10 @@ HS_DEFENSE_STYLES = [
 # ROSTER TEMPLATE (24 players per HS team)
 # ──────────────────────────────────────────────
 
+from engine.thirteen import POSITIONS as EXPANSION_POSITIONS
+
 HS_ROSTER_TEMPLATE = [
+    *EXPANSION_POSITIONS,
     "Offensive Line", "Offensive Line", "Offensive Line",
     "Offensive Line", "Offensive Line", "Offensive Line",
     "Defensive Line", "Defensive Line", "Defensive Line",

@@ -175,7 +175,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
               <input type="hidden" name="_ok" value="Updated {{ r.name }}">
               <input type="text" name="fields.first_name" value="{{ first }}" aria-label="First name" placeholder="First name">
               <input type="text" name="fields.last_name" value="{{ last }}" aria-label="Last name" placeholder="Last name">
-              <select name="fields.position" aria-label="Position">{% for p in ['Viper','Zeroback','Halfback','Wingback','Slotback','Keeper','Offensive Line','Defensive Line'] %}<option {% if r.position_full == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select>
+              <select name="fields.position" aria-label="Position">{% for p in roster_positions %}<option {% if r.position_full == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select>
               <input type="number" name="fields.stars:int" value="{{ r.stars }}" min="1" max="5" aria-label="Stars">
               <input type="text" name="fields.region" value="{{ r.region }}" aria-label="Region" placeholder="Region">
               <input type="text" name="fields.hometown" value="{{ r.hometown }}" aria-label="Hometown" placeholder="Hometown">

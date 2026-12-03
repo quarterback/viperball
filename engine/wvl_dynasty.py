@@ -15,6 +15,7 @@ Key differences from college dynasty:
 
 import json
 import random
+from .thirteen import DEPTH, STANDARD_ROSTER_SIZE
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -526,10 +527,15 @@ class WVLDynasty:
         # Roster cuts — collect released PlayerCard objects to add to FA pool
         cut_cards = []
         for team_key, roster in self._team_rosters.items():
-            if len(roster) > 36:
+            if len(roster) > STANDARD_ROSTER_SIZE:
+                from collections import Counter
+                depth = Counter(c.position for c in roster)
                 roster.sort(key=lambda c: -c.overall)
-                while len(roster) > 36:
-                    cut = roster.pop()
+                while len(roster) > STANDARD_ROSTER_SIZE:
+                    index = next(i for i in range(len(roster) - 1, -1, -1)
+                                 if depth[roster[i].position] > DEPTH.get(roster[i].position, 0))
+                    cut = roster.pop(index)
+                    depth[cut.position] -= 1
                     cut.pro_status = "free_agent"
                     cut_cards.append(cut)
         cuts = [{"player_name": c.full_name, "team_key": "auto", "overall": c.overall} for c in cut_cards]
@@ -796,8 +802,9 @@ class WVLDynasty:
     def sign_free_agent(self, player_name: str, salary_tier: int):
         """Sign a free agent by name from the FA pool."""
         roster = self._team_rosters.get(self.owner.club_key, [])
-        if len(roster) >= 40:
-            return False, "Cannot sign player: roster is at maximum size (40)."
+        max_size = STANDARD_ROSTER_SIZE + 4
+        if len(roster) >= max_size:
+            return False, f"Cannot sign player: roster is at maximum size ({max_size})."
         self._ensure_fa_pool()
         entry = next(
             (e for e in self._fa_pool_dicts

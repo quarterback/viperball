@@ -25,11 +25,13 @@ actual ratings in each contest.
 
 import statistics
 
+from . import thirteen as XIII
+
 CORE = ("speed", "stamina", "kicking", "lateral_skill", "tackling", "agility",
         "power", "awareness", "hands", "kick_power", "kick_accuracy")
 
 GROUPS = ("Zeroback", "Viper", "flanker", "Offensive Line", "Defensive Line",
-          "Keeper", "defensive back")
+          "Keeper", "defensive back", *XIII.POSITIONS)
 
 # The skills each group uses and how much.
 PROFILES = {
@@ -46,6 +48,8 @@ PROFILES = {
     "defensive back": {"tackling": 0.35, "speed": 0.25, "awareness": 0.20, "agility": 0.20},
 }
 
+PROFILES.update(XIII.PROFILES)
+
 # The bare minimums on the two skills a group cannot do without, set near the
 # league average for players who play the group now.
 MINIMUMS = {
@@ -58,6 +62,14 @@ MINIMUMS = {
     "defensive back": {"tackling": 34, "speed": 35},
 }
 
+MINIMUMS.update({
+    XIII.CONCIERGE: {"power": 38, "pass_block": 38},
+    XIII.WIDE_MONITOR: {"speed": 42, "hands": 38},
+    XIII.ROVER: {"tackling": 39, "agility": 36},
+    XIII.UPBACK: {"power": 38, "hands": 35},
+    XIII.SPLIT_END: {"speed": 42, "hands": 38},
+})
+
 # Size. Linemen play at 185 to 215 pounds and everyone else at 160 to 200,
 # so the line groups need weight and the open field groups cannot carry too
 # much of it.
@@ -68,6 +80,8 @@ OWN_GROUP = {"Zeroback": "Zeroback", "Viper": "Viper", "Halfback": "flanker",
              "Wingback": "flanker", "Slotback": "flanker",
              "Offensive Line": "Offensive Line", "Defensive Line": "Defensive Line",
              "Keeper": "Keeper"}
+
+OWN_GROUP.update({role: role for role in XIII.POSITIONS})
 
 
 def own_group(player) -> str:

@@ -33,6 +33,13 @@ def _recruiting_deprecated(rest: str = ""):
 
 TEMPLATES_DIR = os.path.join(os.path.dirname(__file__), "templates")
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
+from engine.recruiting import POSITIONS as ROSTER_POSITIONS
+from engine.thirteen import ARCHETYPES as EXPANSION_ARCHETYPES, DEPTH as EXPANSION_DEPTH
+
+templates.env.globals["roster_positions"] = ROSTER_POSITIONS
+templates.env.globals["expansion_archetypes"] = {
+    key: details[0] for variants in EXPANSION_ARCHETYPES.values() for key, details in variants.items()
+}
 
 # ── Country code → flag emoji ──
 # Maps 2- and 3-letter codes used in hometown_state to ISO 3166-1 alpha-2
@@ -9051,7 +9058,7 @@ def my_team_dashboard(request: Request):
         }
 
     ideal = {"Viper": 3, "Zeroback": 3, "Halfback": 4, "Wingback": 4,
-             "Slotback": 4, "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7}
+             "Slotback": 4, "Keeper": 3, "Offensive Line": 8, "Defensive Line": 7, **EXPANSION_DEPTH}
     gaps = {}
     for pos, need in ideal.items():
         have = pos_counts.get(pos, 0)
