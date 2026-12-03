@@ -20,6 +20,7 @@ from engine.game_engine import load_team_from_json, Team, ViperballEngine
 from engine.weather import generate_game_weather, describe_conditions
 from engine.viperball_metrics import calculate_viperball_metrics
 from engine.stable_hash import stable_hash
+from engine.kick_pass_stats import split_kick_pass
 
 
 DATA_DIR = Path(__file__).parent.parent / "data"
@@ -868,6 +869,8 @@ class ProLeagueSeason:
                     "kick_pass_completions": 0,
                     "kick_pass_attempts": 0,
                     "kick_pass_tds": 0,
+                    "kick_pass_receiving_yards": 0,
+                    "kick_pass_receiving_tds": 0,
                     "kick_pass_receptions": 0,
                     "lateral_yards": 0,
                     "laterals": 0,
@@ -889,6 +892,9 @@ class ProLeagueSeason:
                     "pancakes": 0,
                 }
             acc = self.player_season_stats[team_key][pid]
+            acc.setdefault("kick_pass_receiving_yards", 0)
+            acc.setdefault("kick_pass_receiving_tds", 0)
+            kp = split_kick_pass(ps)
             acc["games"] += 1
             # rushing yards (older saves used other key names)
             acc["rushing_yards"] += ps.get("rushing_yards", ps.get("game_rushing_yards", ps.get("yards", 0)))
@@ -898,13 +904,15 @@ class ProLeagueSeason:
             acc["rushing_carries"] += rush_car + lat_rec
             # touchdowns
             acc["touchdowns"] += ps.get("tds", ps.get("touchdowns", ps.get("game_touchdowns", 0)))
-            # kick pass yards: both use "kick_pass_yards"
-            acc["kick_pass_yards"] += ps.get("kick_pass_yards", ps.get("game_kick_pass_yards", 0))
+            # Kick pass yards are passing; receiving is kept apart.
+            acc["kick_pass_yards"] += kp["kick_pass_yards"]
+            acc["kick_pass_receiving_yards"] += kp["kick_pass_receiving_yards"]
             # kick pass completions
             acc["kick_pass_completions"] += ps.get("kick_passes_completed", ps.get("kick_pass_completions", ps.get("game_kick_pass_completions", 0)))
             # kick pass attempts
             acc["kick_pass_attempts"] += ps.get("kick_passes_thrown", ps.get("kick_pass_attempts", ps.get("game_kick_pass_attempts", 0)))
-            acc["kick_pass_tds"] += ps.get("kick_pass_tds", ps.get("game_kick_pass_tds", 0))
+            acc["kick_pass_tds"] += kp["kick_pass_tds"]
+            acc["kick_pass_receiving_tds"] += kp["kick_pass_receiving_tds"]
             acc["kick_pass_receptions"] += ps.get("kick_pass_receptions", ps.get("game_kick_pass_receptions", 0))
             # lateral yards: both use "lateral_yards"
             acc["lateral_yards"] += ps.get("lateral_yards", ps.get("game_lateral_yards", 0))
@@ -926,7 +934,8 @@ class ProLeagueSeason:
             acc["keeper_bells"] += ps.get("keeper_bells", ps.get("game_keeper_bells", 0))
             acc["blocks"] += ps.get("blocks", ps.get("game_blocks", 0))
             acc["pancakes"] += ps.get("pancakes", ps.get("game_pancakes", 0))
-            acc["total_yards"] = acc["rushing_yards"] + acc["kick_pass_yards"] + acc["lateral_yards"]
+            acc["total_yards"] = (acc["rushing_yards"] + acc["kick_pass_yards"]
+                                  + acc["kick_pass_receiving_yards"] + acc["lateral_yards"])
 
     def get_stat_leaders(self, category: str = "all") -> dict:
         all_players = []
@@ -974,7 +983,8 @@ class ProLeagueSeason:
             "position": p["position"],
             "value": p["total_yards"],
             "total_yards": p["total_yards"], "rushing": p["rushing_yards"],
-            "kick_pass": p["kick_pass_yards"], "games": p["games"],
+            "kick_pass": p["kick_pass_yards"],
+            "receiving": p.get("kick_pass_receiving_yards", 0), "games": p["games"],
         } for p in total if p["total_yards"] > 0]
 
         # Defense

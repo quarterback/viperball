@@ -22,6 +22,7 @@ from engine.weather import generate_game_weather_full, describe_conditions, get_
 from engine.viperball_metrics import calculate_viperball_metrics
 from engine.dtw import calculate_game_dtw
 from engine.stable_hash import stable_hash
+from engine.kick_pass_stats import split_kick_pass
 
 
 FCS_PREFIXES = [
@@ -2367,8 +2368,9 @@ class Season:
                     # Score based on actual game performance
                     yards = p.get("yards", 0)
                     tds = p.get("tds", 0)
-                    kp_yds = p.get("kick_pass_yards", 0)
-                    kp_tds = p.get("kick_pass_tds", 0)
+                    kp = split_kick_pass(p)
+                    kp_yds = kp["kick_pass_yards"]
+                    kp_tds = kp["kick_pass_tds"]
                     tackles = p.get("tackles", 0)
                     sacks = p.get("sacks", 0)
                     tfl = p.get("tfl", 0)
@@ -3267,8 +3269,9 @@ class Season:
                     continue
                 yards = p.get("yards", 0)
                 tds = p.get("tds", 0)
-                kp_yds = p.get("kick_pass_yards", 0)
-                kp_tds = p.get("kick_pass_tds", 0)
+                kp = split_kick_pass(p)
+                kp_yds = kp["kick_pass_yards"]
+                kp_tds = kp["kick_pass_tds"]
                 tackles = p.get("tackles", 0)
                 sacks = p.get("sacks", 0)
                 wpa = p.get("wpa", 0.0)

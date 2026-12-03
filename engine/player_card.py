@@ -66,6 +66,8 @@ class GameLog:
     kick_passes_completed: int = 0
     kick_pass_yards: int = 0
     kick_pass_tds: int = 0
+    kick_pass_receiving_yards: int = 0
+    kick_pass_receiving_tds: int = 0
     kick_pass_interceptions: int = 0
     kick_pass_receptions: int = 0
     kick_pass_ints: int = 0  # defensive INTs
@@ -125,6 +127,8 @@ class GameLog:
             "kick_passes_completed": self.kick_passes_completed,
             "kick_pass_yards": self.kick_pass_yards,
             "kick_pass_tds": self.kick_pass_tds,
+            "kick_pass_receiving_yards": self.kick_pass_receiving_yards,
+            "kick_pass_receiving_tds": self.kick_pass_receiving_tds,
             "kick_pass_interceptions": self.kick_pass_interceptions,
             "kick_pass_receptions": self.kick_pass_receptions,
             "kick_pass_ints": self.kick_pass_ints,
@@ -145,6 +149,8 @@ class GameLog:
 
     @classmethod
     def from_dict(cls, d: dict) -> "GameLog":
+        from engine.kick_pass_stats import with_split
+        d = with_split(d)
         return cls(**{k: d.get(k, 0.0) if k == "wpa" else
                        d.get(k, 0) if k not in ("opponent",) else d.get(k, "")
                       for k in cls.__dataclass_fields__})
@@ -197,6 +203,8 @@ class SeasonStats:
     kick_passes_completed: int = 0
     kick_pass_yards: int = 0
     kick_pass_tds: int = 0
+    kick_pass_receiving_yards: int = 0
+    kick_pass_receiving_tds: int = 0
     kick_pass_interceptions: int = 0
     kick_pass_receptions: int = 0
     kick_pass_ints: int = 0
@@ -295,6 +303,8 @@ class SeasonStats:
         self.kick_passes_completed += log.kick_passes_completed
         self.kick_pass_yards += log.kick_pass_yards
         self.kick_pass_tds += log.kick_pass_tds
+        self.kick_pass_receiving_yards += log.kick_pass_receiving_yards
+        self.kick_pass_receiving_tds += log.kick_pass_receiving_tds
         self.kick_pass_interceptions += log.kick_pass_interceptions
         self.kick_pass_receptions += log.kick_pass_receptions
         self.kick_pass_ints += log.kick_pass_ints
@@ -351,6 +361,8 @@ class SeasonStats:
             "kick_passes_completed": self.kick_passes_completed,
             "kick_pass_yards": self.kick_pass_yards,
             "kick_pass_tds": self.kick_pass_tds,
+            "kick_pass_receiving_yards": self.kick_pass_receiving_yards,
+            "kick_pass_receiving_tds": self.kick_pass_receiving_tds,
             "kick_pass_interceptions": self.kick_pass_interceptions,
             "kick_pass_receptions": self.kick_pass_receptions,
             "kick_pass_ints": self.kick_pass_ints,
@@ -391,6 +403,12 @@ class SeasonStats:
                        d.get(k, 0) if k not in ("team",) else d.get(k, "")
                      for k in cls.__dataclass_fields__ if k != "game_log"})
         obj.game_log = logs
+        if logs and "kick_pass_receiving_tds" not in d:
+            # Saved before kick-pass passing and receiving were split:
+            # rebuild the four totals from the (split) game logs.
+            for k in ("kick_pass_yards", "kick_pass_tds",
+                      "kick_pass_receiving_yards", "kick_pass_receiving_tds"):
+                setattr(obj, k, sum(getattr(g, k) for g in logs))
         return obj
 
 
@@ -976,8 +994,10 @@ def game_result_to_log(player, opponent: str, week: int) -> GameLog:
         lateral_tds=getattr(player, 'game_lateral_tds', 0),
         kick_passes_thrown=getattr(player, 'game_kick_passes_thrown', 0),
         kick_passes_completed=getattr(player, 'game_kick_passes_completed', 0),
-        kick_pass_yards=getattr(player, 'game_kick_pass_yards', 0),
+        kick_pass_yards=getattr(player, 'game_kick_pass_passing_yards', 0),
         kick_pass_tds=getattr(player, 'game_kick_pass_tds', 0),
+        kick_pass_receiving_yards=getattr(player, 'game_kick_pass_receiving_yards', 0),
+        kick_pass_receiving_tds=getattr(player, 'game_kick_pass_receiving_tds', 0),
         kick_pass_interceptions=getattr(player, 'game_kick_pass_interceptions', 0),
         kick_pass_receptions=getattr(player, 'game_kick_pass_receptions', 0),
         kick_pass_ints=getattr(player, 'game_kick_pass_ints', 0),

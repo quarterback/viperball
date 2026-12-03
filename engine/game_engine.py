@@ -1913,7 +1913,8 @@ class Player:
     game_kick_pass_yards: int = 0
     game_kick_pass_passing_yards: int = 0
     game_kick_pass_receiving_yards: int = 0
-    game_kick_pass_tds: int = 0
+    game_kick_pass_tds: int = 0  # thrown (kicked) touchdowns only
+    game_kick_pass_receiving_tds: int = 0
     game_kick_pass_receptions: int = 0
     game_kick_pass_interceptions: int = 0
     # Per-sub-family kick pass stats
@@ -17421,7 +17422,7 @@ class ViperballEngine:
                     scorer = support if give and not chain_fumbled else receiver
                     scorer.game_tds += 1
                     kicker.game_kick_pass_tds += 1
-                    receiver.game_kick_pass_tds = getattr(receiver, 'game_kick_pass_tds', 0) + 1
+                    receiver.game_kick_pass_receiving_tds += 1
                     description = f"{chain_desc} → {total_yards} — TOUCHDOWN!"
                 elif total_yards >= self.state.yards_to_go:
                     result = PlayResult.FIRST_DOWN
@@ -17645,7 +17646,7 @@ class ViperballEngine:
                 yards_gained = 100 - self.state.field_position
                 self.add_score(9)
                 receiver.game_tds += 1
-                receiver.game_kick_pass_tds = getattr(receiver, 'game_kick_pass_tds', 0) + 1
+                receiver.game_kick_pass_receiving_tds += 1
                 kicker.game_kick_pass_tds += 1
                 description = f"{kicker_tag} {sf_label} to {receiver_tag} → {yards_gained} — TOUCHDOWN!"
             elif yards_gained >= self.state.yards_to_go:
@@ -20460,8 +20461,8 @@ class ViperballEngine:
             stats["interception_marks"] = sum(p.game_marks for p in team.players)
             stats["free_kicks_attempted"] = sum(p.game_free_kick_attempts for p in team.players)
             stats["free_kicks_made"] = sum(p.game_free_kick_makes for p in team.players)
-            # Both kicker and target receive a personal KP TD credit;
-            # team touchdowns must count the scoring event only once.
+            # The kicker gets the passing TD and the target the receiving
+            # TD; team touchdowns count the scoring event once.
             stats["kick_pass_tds"] = sum(
                 1 for play in self.play_log
                 if (getattr(play, "snap_possession", None) or play.possession)
@@ -20890,10 +20891,12 @@ class ViperballEngine:
                         "st_tackles": p.game_st_tackles,
                         "kick_passes_thrown": p.game_kick_passes_thrown,
                         "kick_passes_completed": p.game_kick_passes_completed,
-                        "kick_pass_yards": p.game_kick_pass_yards,
+                        # Passing only; receiving is kick_pass_receiving_yards.
+                        "kick_pass_yards": p.game_kick_pass_passing_yards,
                         "kick_pass_passing_yards": p.game_kick_pass_passing_yards,
                         "kick_pass_receiving_yards": p.game_kick_pass_receiving_yards,
                         "kick_pass_tds": p.game_kick_pass_tds,
+                        "kick_pass_receiving_tds": p.game_kick_pass_receiving_tds,
                         "kick_pass_receptions": p.game_kick_pass_receptions,
                         "kick_pass_interceptions_thrown": p.game_kick_pass_interceptions,
                         "tackles": p.game_tackles,

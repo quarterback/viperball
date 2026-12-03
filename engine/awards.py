@@ -344,6 +344,7 @@ _AGG_COUNTING_STATS = [
     "kick_att", "kick_made",
     "kick_passes_thrown", "kick_passes_completed",
     "kick_pass_yards", "kick_pass_tds",
+    "kick_pass_receiving_yards", "kick_pass_receiving_tds",
     "kick_pass_interceptions",
     "tackles", "tfl", "sacks", "hurries",
     "keeper_bells", "kick_deflections",
@@ -370,6 +371,8 @@ def _init_player_stats(p: dict) -> dict:
 
 
 def _accumulate_player_stats(a: dict, p: dict):
+    from engine.kick_pass_stats import with_split
+    p = with_split(p)
     a["games"] += 1
     if not a["tag"]:
         a["tag"] = p.get("tag", "")

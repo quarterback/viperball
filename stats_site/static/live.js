@@ -75,7 +75,8 @@
     $('lv-as').textContent = cur ? cur.as : '0';
     var clock = $('lv-clock'), sit = $('lv-sit'), poss = $('lv-poss');
     if (!cur) {
-      clock.textContent = 'Q1 10:00'; sit.textContent = 'Kickoff'; poss.textContent = 'Press Next play to start';
+      // There is no kickoff in Viperball; before the first snap, show the opening down and distance.
+      clock.textContent = 'Q1 10:00'; sit.textContent = P.length ? P[0].sit : ''; poss.textContent = 'Press Next play to start';
     } else if (n >= P.length) {
       clock.textContent = 'Final'; sit.textContent = cur.sit; poss.textContent = 'Last play of the game';
     } else if (halfOpen) {
@@ -94,7 +95,7 @@
     if (!cur) {
       los.setAttribute('visibility', 'hidden'); gain.setAttribute('visibility', 'hidden');
       ball.setAttribute('cx', '60');
-      svg.setAttribute('aria-label', 'The field before kickoff');
+      svg.setAttribute('aria-label', 'The field before the first snap');
       return;
     }
     for (var i = n - 1; i >= 0 && P[i].dr === cur.dr; i--) {
@@ -131,7 +132,7 @@
     $('lv-stats-h').textContent = second ? 'Second half so far' : 'First half so far';
     var cur = n ? P[n - 1] : null;
     var through = $('lv-through');
-    if (!cur) through.textContent = 'Before kickoff.';
+    if (!cur) through.textContent = 'Before the first snap.';
     else if (n >= P.length) through.textContent = 'Second half, final.';
     else if (halfOpen) through.textContent = 'The whole first half.';
     else through.textContent = 'Through ' + cur.c + ' of the ' + (QWORD[cur.q] || 'extra') + ' quarter.';
@@ -215,7 +216,7 @@
   });
   btnHalf.addEventListener('click', function () { jumpTo(HALF, true); });
   btnEnd.addEventListener('click', function () { jumpTo(P.length, true); });
-  btnRestart.addEventListener('click', function () { jumpTo(0, false); say('Back to kickoff.'); });
+  btnRestart.addEventListener('click', function () { jumpTo(0, false); say('Back to the first snap.'); });
   $('lv-resume').addEventListener('click', function () {
     halfOpen = false;
     draw();

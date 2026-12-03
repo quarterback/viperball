@@ -38,6 +38,7 @@ from engine.game_engine import (
     derive_halo,
 )
 from engine.weather import generate_game_weather
+from engine.kick_pass_stats import split_kick_pass, with_split
 
 _log = logging.getLogger("viperball.fiv")
 
@@ -1130,7 +1131,7 @@ def _play_match(
     for side, team in [("home", home_team), ("away", away_team)]:
         side_stats = player_stats.get(side, [])
         # Build lookup by player name for stat accumulation
-        stats_by_name = {ps.get("name"): ps for ps in side_stats if isinstance(ps, dict)}
+        stats_by_name = {ps.get("name"): with_split(ps) for ps in side_stats if isinstance(ps, dict)}
         for ntp in team.roster:
             ntp.caps += 1
             ntp.eligibility_locked = True
@@ -1142,6 +1143,7 @@ def _play_match(
                     "rushing_yards", "rushing_tds", "rush_carries",
                     "lateral_yards", "lateral_tds", "laterals_thrown", "lateral_receptions",
                     "kick_pass_yards", "kick_pass_tds", "kick_passes_thrown", "kick_passes_completed",
+                    "kick_pass_receiving_yards", "kick_pass_receiving_tds",
                     "kick_pass_interceptions_thrown", "kick_pass_receptions",
                     "tackles", "tfl", "sacks", "hurries", "kick_pass_ints",
                     "yards", "tds", "touches", "fumbles", "all_purpose_yards",
@@ -1801,6 +1803,7 @@ def compute_tournament_stat_leaders(results: List[MatchResult]) -> dict:
             if not isinstance(ps, list):
                 continue
             for stats in ps:
+                stats = with_split(stats)
                 pname = stats.get("name", "Unknown")
                 key = f"{pname}|{nation_code}"
                 if key not in accum:
@@ -1818,6 +1821,7 @@ def compute_tournament_stat_leaders(results: List[MatchResult]) -> dict:
                         "kick_pass_interceptions_thrown": 0,
                         # Receiving
                         "kick_pass_receptions": 0,
+                        "kick_pass_receiving_yards": 0, "kick_pass_receiving_tds": 0,
                         # Laterals
                         "laterals_thrown": 0, "lateral_receptions": 0,
                         "lateral_yards": 0, "lateral_tds": 0, "lateral_assists": 0,
@@ -1840,6 +1844,7 @@ def compute_tournament_stat_leaders(results: List[MatchResult]) -> dict:
                     "kick_pass_yards", "kick_pass_tds",
                     "kick_pass_interceptions_thrown",
                     "kick_pass_receptions",
+                    "kick_pass_receiving_yards", "kick_pass_receiving_tds",
                     "laterals_thrown", "lateral_receptions",
                     "lateral_yards", "lateral_tds", "lateral_assists",
                     "tackles", "tfl", "sacks", "hurries",
@@ -1853,6 +1858,7 @@ def compute_tournament_stat_leaders(results: List[MatchResult]) -> dict:
                 a["long_rush"] = max(a["long_rush"], stats.get("long_rush", 0))
                 a["total_tds"] = (
                     a["rushing_tds"] + a["lateral_tds"] + a["kick_pass_tds"]
+                    + a["kick_pass_receiving_tds"]
                 )
 
     all_players = list(accum.values())
@@ -1907,7 +1913,9 @@ def _compute_golden_boot(results: List[MatchResult]) -> Optional[dict]:
             if isinstance(ps, list):
                 for stats in ps:
                     pname = stats.get("name", "Unknown")
-                    tds = stats.get("rushing_tds", 0) + stats.get("lateral_tds", 0) + stats.get("kick_pass_tds", 0)
+                    kp = split_kick_pass(stats)
+                    tds = (stats.get("rushing_tds", 0) + stats.get("lateral_tds", 0)
+                           + kp["kick_pass_tds"] + kp["kick_pass_receiving_tds"])
                     if tds > 0:
                         if pname not in player_tds:
                             player_tds[pname] = {"name": pname, "nation": nation_code, "tds": 0}

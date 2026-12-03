@@ -623,7 +623,7 @@
     <td class="num {% if p.get('yards', 0) >= 100 %}stat-elite{% elif p.get('yards', 0) >= 50 %}stat-good{% endif %}">{{ p.get('yards', 0) }}</td>
     <td class="num {% if p.get('all_purpose_yards', 0) >= 120 %}stat-elite{% elif p.get('all_purpose_yards', 0) >= 75 %}stat-good{% endif %}">{{ p.get('all_purpose_yards', 0) }}</td>
     <td class="num">{{ p.get('rushing_yards', 0) }}</td>
-    <td class="num">{% if p.get('kick_pass_receptions', 0) > 0 %}{{ p.get('kick_pass_yards', 0) }} <span style="color:var(--fg-dim);font-size:10px">({{ p.kick_pass_receptions }}rec)</span>{% elif p.get('kick_passes_thrown', 0) > 0 %}{{ p.get('kick_pass_yards', 0) }} <span style="color:var(--fg-dim);font-size:10px">({{ p.kick_passes_completed }}/{{ p.kick_passes_thrown }})</span>{% else %}0{% endif %}</td>
+    <td class="num">{% if p.get('kick_pass_receptions', 0) > 0 %}{{ p.get('kick_pass_receiving_yards', 0) }} <span style="color:var(--fg-dim);font-size:10px">({{ p.kick_pass_receptions }}rec)</span>{% elif p.get('kick_passes_thrown', 0) > 0 %}{{ p.get('kick_pass_yards', 0) }} <span style="color:var(--fg-dim);font-size:10px">({{ p.kick_passes_completed }}/{{ p.kick_passes_thrown }})</span>{% else %}0{% endif %}</td>
     <td class="num {% if p.get('tds', 0) > 0 %}stat-elite{% endif %}">{{ p.get('tds', 0) }}</td>
     <td class="num {% if p.get('fumbles', 0) > 0 %}stat-bad{% endif %}">{{ p.get('fumbles', 0) }}</td>
     <td class="num">{{ p.get('laterals_thrown', 0) }}</td>
@@ -675,13 +675,13 @@
     <tr><th>Name</th><th class="num">REC</th><th class="num">YDS</th><th class="num">AVG</th><th class="num">TD</th></tr>
   </thead>
   <tbody>
-  {% for p in kp_receivers|sort(attribute='kick_pass_yards', reverse=true) %}
+  {% for p in kp_receivers|sort(attribute='kick_pass_receiving_yards', reverse=true) %}
   <tr>
     <td>{{ p.get('name', '?') }}</td>
     <td class="num">{{ p.get('kick_pass_receptions', 0) }}</td>
-    <td class="num {% if p.get('kick_pass_yards', 0) >= 50 %}stat-good{% endif %}">{{ p.get('kick_pass_yards', 0) }}</td>
-    <td class="num">{% if p.get('kick_pass_receptions', 0) > 0 %}{{ '%.1f'|format(p.get('kick_pass_yards', 0) / p.get('kick_pass_receptions', 1)) }}{% else %}&mdash;{% endif %}</td>
-    <td class="num {% if p.get('kick_pass_tds', 0) > 0 %}stat-elite{% endif %}">{{ p.get('kick_pass_tds', 0) }}</td>
+    <td class="num {% if p.get('kick_pass_receiving_yards', 0) >= 50 %}stat-good{% endif %}">{{ p.get('kick_pass_receiving_yards', 0) }}</td>
+    <td class="num">{% if p.get('kick_pass_receptions', 0) > 0 %}{{ '%.1f'|format(p.get('kick_pass_receiving_yards', 0) / p.get('kick_pass_receptions', 1)) }}{% else %}&mdash;{% endif %}</td>
+    <td class="num {% if p.get('kick_pass_receiving_tds', 0) > 0 %}stat-elite{% endif %}">{{ p.get('kick_pass_receiving_tds', 0) }}</td>
   </tr>
   {% endfor %}
   </tbody>

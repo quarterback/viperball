@@ -5,6 +5,7 @@ Generates markdown-formatted box scores with advanced metrics
 
 from typing import Dict, List
 from datetime import datetime
+from engine.kick_pass_stats import with_split
 
 
 def _fmt_pts(v):
@@ -298,6 +299,7 @@ class BoxScoreGenerator:
             # Kick passing leaders (throwers)
             all_passers = ([(p, away_name) for p in away_players if p.get('kick_passes_thrown', 0) > 0]
                           + [(p, home_name) for p in home_players if p.get('kick_passes_thrown', 0) > 0])
+            all_passers = [(with_split(p), t) for p, t in all_passers]
             all_passers.sort(key=lambda x: x[0].get('kick_pass_yards', 0), reverse=True)
             if all_passers:
                 lines.append("### Kick Passing")
@@ -313,15 +315,15 @@ class BoxScoreGenerator:
             # Receiving leaders
             all_receivers = ([(p, away_name) for p in away_players if p.get('kick_pass_receptions', 0) > 0]
                             + [(p, home_name) for p in home_players if p.get('kick_pass_receptions', 0) > 0])
-            all_receivers.sort(key=lambda x: x[0].get('kick_pass_yards', 0), reverse=True)
+            all_receivers = [(with_split(p), t) for p, t in all_receivers]
+            all_receivers.sort(key=lambda x: x[0].get('kick_pass_receiving_yards', 0), reverse=True)
             if all_receivers:
                 lines.append("### Receiving")
                 lines.append("")
                 lines.append("| Player | Team | Rec | Yds | TDs |")
                 lines.append("|--------|------|-----|-----|-----|")
                 for recv, team in all_receivers[:5]:
-                    # kick_pass_yards on a receiver is receiving yards
-                    lines.append(f"| {recv['name']} | {team} | {recv.get('kick_pass_receptions', 0)} | {recv.get('kick_pass_yards', 0)} | {recv.get('kick_pass_tds', 0)} |")
+                    lines.append(f"| {recv['name']} | {team} | {recv.get('kick_pass_receptions', 0)} | {recv.get('kick_pass_receiving_yards', 0)} | {recv.get('kick_pass_receiving_tds', 0)} |")
                 lines.append("")
 
             # Defensive leaders

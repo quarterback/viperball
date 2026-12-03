@@ -66,8 +66,8 @@
   <div><dt>Kick pass touchdowns</dt><dd class="{% if st.kick_pass_tds >= 3 %}stat-elite{% endif %}">{{ st.kick_pass_tds }}</dd></div>
   {% elif st.kick_pass_receptions > 0 and st.kick_pass_receptions >= st.rush_carries %}
   <div><dt>Catches</dt><dd class="accent">{{ st.kick_pass_receptions }}</dd></div>
-  <div><dt>Receiving yards</dt><dd class="{% if st.kick_pass_yards >= 500 %}stat-elite{% elif st.kick_pass_yards >= 200 %}stat-good{% endif %}">{{ st.kick_pass_yards }}</dd></div>
-  <div><dt>Receiving touchdowns</dt><dd class="{% if st.kick_pass_tds >= 3 %}stat-elite{% endif %}">{{ st.kick_pass_tds }}</dd></div>
+  <div><dt>Receiving yards</dt><dd class="{% if st.kick_pass_receiving_yards >= 500 %}stat-elite{% elif st.kick_pass_receiving_yards >= 200 %}stat-good{% endif %}">{{ st.kick_pass_receiving_yards }}</dd></div>
+  <div><dt>Receiving touchdowns</dt><dd class="{% if st.kick_pass_receiving_tds >= 3 %}stat-elite{% endif %}">{{ st.kick_pass_receiving_tds }}</dd></div>
   {% else %}
   <div><dt>Yards</dt><dd class="accent">{{ st.yards }}</dd></div>
   <div><dt>Touchdowns</dt><dd class="{% if st.tds >= 5 %}stat-elite{% endif %}">{{ st.tds }}</dd></div>
@@ -148,9 +148,9 @@
     {% endif %}
     {% if st.kick_pass_receptions > 0 %}
     {{ kv('Catches', st.kick_pass_receptions) }}
-    {{ kv('Receiving yards', st.kick_pass_yards, 'stat-elite' if st.kick_pass_yards >= 500 else ('stat-good' if st.kick_pass_yards >= 200 else '')) }}
-    {{ kv('Receiving touchdowns', st.kick_pass_tds, 'stat-elite' if st.kick_pass_tds >= 3 else '') }}
-    {{ kv('Yards a catch', "%.1f"|format(st.kick_pass_yards / [st.kick_pass_receptions, 1]|max)) }}
+    {{ kv('Receiving yards', st.kick_pass_receiving_yards, 'stat-elite' if st.kick_pass_receiving_yards >= 500 else ('stat-good' if st.kick_pass_receiving_yards >= 200 else '')) }}
+    {{ kv('Receiving touchdowns', st.kick_pass_receiving_tds, 'stat-elite' if st.kick_pass_receiving_tds >= 3 else '') }}
+    {{ kv('Yards a catch', "%.1f"|format(st.kick_pass_receiving_yards / [st.kick_pass_receptions, 1]|max)) }}
     {% endif %}
   </tbody></table></div>
   {% endif %}
@@ -205,7 +205,7 @@
         <th class="num">Week</th><th>Opponent</th><th>Result</th>
         <th class="num">Touches</th><th class="num">Rush yards</th><th class="num">Yards</th><th class="num">TD</th>
         <th class="num">Fumbles</th><th class="num">Kicks</th>
-        <th class="num">Kick passes</th><th class="num">Kick pass yards</th><th class="num">Catches</th><th class="num">Return yards</th>
+        <th class="num">Kick passes</th><th class="num">Kick pass yards</th><th class="num">Catches</th><th class="num">Receiving yards</th><th class="num">Return yards</th>
         <th class="num">Tackles</th><th class="num">Sacks</th>
       </tr>
     </thead>
@@ -223,8 +223,9 @@
       <td class="num {% if g.get('fumbles', 0) > 0 %}stat-bad{% endif %}">{{ g.get('fumbles', 0) }}</td>
       <td class="num">{% if g.get('kick_att', 0) > 0 %}{{ g.get('kick_made', 0) }} of {{ g.get('kick_att', 0) }}{% endif %}</td>
       <td class="num">{% if g.get('kick_passes_thrown', 0) > 0 %}{{ g.get('kick_passes_completed', 0) }} of {{ g.get('kick_passes_thrown', 0) }}{% endif %}</td>
-      <td class="num {% if g.get('kick_pass_yards', 0) >= 200 %}stat-elite{% elif g.get('kick_pass_yards', 0) >= 100 %}stat-good{% endif %}">{% if g.get('kick_passes_thrown', 0) > 0 or g.get('kick_pass_receptions', 0) > 0 %}{{ g.get('kick_pass_yards', 0)|stat }}{% endif %}</td>
+      <td class="num {% if g.get('kick_pass_yards', 0) >= 200 %}stat-elite{% elif g.get('kick_pass_yards', 0) >= 100 %}stat-good{% endif %}">{% if g.get('kick_passes_thrown', 0) > 0 %}{{ g.get('kick_pass_yards', 0)|stat }}{% endif %}</td>
       <td class="num">{% if g.get('kick_pass_receptions', 0) > 0 %}{{ g.get('kick_pass_receptions', 0) }}{% endif %}</td>
+      <td class="num">{% if g.get('kick_pass_receptions', 0) > 0 %}{{ g.get('kick_pass_receiving_yards', 0)|stat }}{% endif %}</td>
       <td class="num">{% set ret = g.get('kick_return_yards', 0) + g.get('punt_return_yards', 0) %}{% if ret > 0 %}{{ ret|stat }}{% endif %}</td>
       <td class="num">{{ g.get('tackles', 0) }}</td>
       <td class="num">{{ g.get('sacks', 0) }}</td>

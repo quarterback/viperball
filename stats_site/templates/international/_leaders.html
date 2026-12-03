@@ -11,7 +11,7 @@
       <tr>
         <th class="num">#</th><th>Player</th><th>Nation</th><th class="num">Games</th>
         {% if cat_name == 'scoring' %}
-        <th class="num">TD</th><th class="num">Rush TD</th><th class="num">Kick pass TD</th><th class="num">Lateral TD</th>
+        <th class="num">TD</th><th class="num">Rush TD</th><th class="num">Kick pass TD</th><th class="num">Receiving TD</th><th class="num">Lateral TD</th>
         {% elif cat_name == 'rushing' %}
         <th class="num">Carries</th><th class="num">Yards</th><th class="num">TD</th><th class="num">Longest</th>
         {% elif cat_name == 'kick_passing' %}
@@ -31,7 +31,7 @@
         <td>{% if p.nation %}<a href="/stats/international/team/{{ p.nation }}">{{ p.nation }}</a>{% endif %}</td>
         <td class="num">{{ p.games }}</td>
         {% if cat_name == 'scoring' %}
-        <td class="num stat-elite">{{ p.total_tds }}</td><td class="num">{{ p.rushing_tds }}</td><td class="num">{{ p.kick_pass_tds }}</td><td class="num">{{ p.lateral_tds }}</td>
+        <td class="num stat-elite">{{ p.total_tds }}</td><td class="num">{{ p.rushing_tds }}</td><td class="num">{{ p.kick_pass_tds }}</td><td class="num">{{ p.kick_pass_receiving_tds or 0 }}</td><td class="num">{{ p.lateral_tds }}</td>
         {% elif cat_name == 'rushing' %}
         <td class="num">{{ p.rush_carries }}</td><td class="num stat-elite">{{ p.rushing_yards|stat }}</td><td class="num">{{ p.rushing_tds }}</td><td class="num">{{ p.long_rush|stat }}</td>
         {% elif cat_name == 'kick_passing' %}

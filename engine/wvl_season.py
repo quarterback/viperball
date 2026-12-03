@@ -269,7 +269,8 @@ class WVLMultiTierSeason:
                 "name": p["name"], "team": p["team_name"], "team_key": p["team_key"],
                 "tier": _tier(p), "tier_num": p["tier_num"], "position": p["position"],
                 "total_yards": p["total_yards"], "rushing": p["rushing_yards"],
-                "kick_pass": p["kick_pass_yards"], "games": p["games"],
+                "kick_pass": p["kick_pass_yards"],
+                "receiving": p.get("kick_pass_receiving_yards", 0), "games": p["games"],
             } for p in total if p["total_yards"] > 0],
         }
 

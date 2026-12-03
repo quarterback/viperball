@@ -88,7 +88,7 @@
   {% set career = player.get('career_international_stats', {}) %}
   {% if career %}
   <table class="pl-kv no-sort"><tbody>
-    {% for label, key in [('Games', 'games'), ('Total yards', 'yards'), ('Touchdowns', 'tds'), ('Rushing yards', 'rushing_yards'), ('Rushing touchdowns', 'rushing_tds'), ('Kick pass yards', 'kick_pass_yards'), ('Kick pass touchdowns', 'kick_pass_tds'), ('Lateral yards', 'lateral_yards'), ('Lateral touchdowns', 'lateral_tds'), ('Tackles', 'tackles'), ('Sacks', 'sacks'), ('Win probability added', 'wpa')] %}
+    {% for label, key in [('Games', 'games'), ('Total yards', 'yards'), ('Touchdowns', 'tds'), ('Rushing yards', 'rushing_yards'), ('Rushing touchdowns', 'rushing_tds'), ('Kick pass yards', 'kick_pass_yards'), ('Kick pass touchdowns', 'kick_pass_tds'), ('Receiving yards', 'kick_pass_receiving_yards'), ('Receiving touchdowns', 'kick_pass_receiving_tds'), ('Lateral yards', 'lateral_yards'), ('Lateral touchdowns', 'lateral_tds'), ('Tackles', 'tackles'), ('Sacks', 'sacks'), ('Win probability added', 'wpa')] %}
     {% if career.get(key) %}<tr><th scope="row">{{ label }}</th><td>{{ career[key]|stat }}</td></tr>{% endif %}
     {% endfor %}
   </tbody></table>
@@ -105,7 +105,7 @@
   <table class="lg-table">
     <thead><tr>
       <th>Opponent</th><th>Result</th><th>Competition</th><th class="num">Yards</th><th class="num">TD</th>
-      <th class="num">Rush yards</th><th class="num">Kick pass yards</th><th class="num">Tackles</th><th class="num">WPA</th>
+      <th class="num">Rush yards</th><th class="num">Kick pass yards</th><th class="num">Receiving yards</th><th class="num">Tackles</th><th class="num">WPA</th>
     </tr></thead>
     <tbody>
     {% for g in game_log %}
@@ -117,6 +117,7 @@
       <td class="num {% if g.tds >= 2 %}stat-elite{% elif g.tds >= 1 %}stat-good{% endif %}">{{ g.tds }}</td>
       <td class="num">{{ g.rushing_yards|stat }}</td>
       <td class="num">{{ g.kick_pass_yards|stat }}</td>
+      <td class="num">{{ (g.kick_pass_receiving_yards or 0)|stat }}</td>
       <td class="num">{{ g.tackles }}</td>
       <td class="num">{{ g.wpa|stat(1) }}</td>
     </tr>

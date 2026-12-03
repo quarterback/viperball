@@ -128,7 +128,7 @@
 
 {% if pstats %}
 {% set off_players = [] %}
-{% for p in pstats if p.get('rushing_yards', 0) > 0 or p.get('kick_pass_yards', 0) > 0 or p.get('touchdowns', 0) > 0 %}{% set _ = off_players.append(p) %}{% endfor %}
+{% for p in pstats if p.get('rushing_yards', 0) > 0 or p.get('kick_pass_yards', 0) > 0 or p.get('kick_pass_receiving_yards', 0) > 0 or p.get('touchdowns', 0) > 0 %}{% set _ = off_players.append(p) %}{% endfor %}
 {% set def_players = [] %}
 {% for p in pstats if p.get('tackles', 0) > 0 %}{% set _ = def_players.append(p) %}{% endfor %}
 <section class="lg-sec" aria-labelledby="leaders-h">
@@ -141,7 +141,7 @@
       <tr>
         <th>Player</th><th>Position</th><th class="num">Games</th>
         <th class="num">Rush yards</th><th class="num">Carries</th><th class="num">Yards a carry</th>
-        <th class="num">Kick pass yards</th><th class="num">Lateral yards</th>
+        <th class="num">Kick pass yards</th><th class="num">Receiving yards</th><th class="num">Lateral yards</th>
         <th class="num">TD</th><th class="num">Total yards</th>
       </tr>
     </thead>
@@ -155,6 +155,7 @@
       <td class="num">{{ p.get('rushing_carries', 0) }}</td>
       <td class="num">{% if p.get('rushing_carries', 0) > 0 %}{{ '%.1f'|format(p.get('rushing_yards', 0) / p.get('rushing_carries', 1)) }}{% endif %}</td>
       <td class="num">{{ p.get('kick_pass_yards', 0)|stat }}</td>
+      <td class="num">{{ p.get('kick_pass_receiving_yards', 0)|stat }}</td>
       <td class="num">{{ p.get('lateral_yards', 0)|stat }}</td>
       <td class="num {% if p.get('touchdowns', 0) > 0 %}stat-elite{% endif %}">{{ p.get('touchdowns', 0) }}</td>
       <td class="num {% if p.get('total_yards', 0) >= 300 %}stat-elite{% elif p.get('total_yards', 0) >= 150 %}stat-good{% endif %}">{{ p.get('total_yards', 0)|stat }}</td>
