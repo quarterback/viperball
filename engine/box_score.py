@@ -485,9 +485,24 @@ class BoxScoreGenerator:
         # Challenge summary (if any challenges were used)
         if referee:
             challenged = referee.get('challenged_calls', 0)
-            overturned = referee.get('overturned_calls', 0)
+            reviews = referee.get('review_log')
+            if reviews is None:
+                overturned = referee.get('overturned_calls', 0)
+                booth = 0
+            else:
+                overturned = sum(1 for r in reviews if r.get('by') != 'booth' and r.get('overturned'))
+                booth = sum(1 for r in reviews if r.get('by') == 'booth' and r.get('overturned'))
             if challenged > 0:
                 lines.append(f"*Challenges: {challenged} used, {overturned} overturned*")
+                lines.append("")
+            if booth > 0:
+                lines.append(f"*Booth review: {booth} call{'s' if booth != 1 else ''} reversed*")
+                lines.append("")
+            sc = referee.get('scorecard')
+            if sc and sc.get('calls'):
+                lines.append(f"*Officiating scorecard: {sc['correct']} of {sc['calls']} calls right "
+                             f"({sc['accuracy']}%, expected {sc['expected_accuracy']}%), "
+                             f"impact {sc['impact']} pts, favor {sc['favor']:+.2f} pts toward {home_name}*")
                 lines.append("")
 
             blown_call_log = referee.get('blown_call_log', [])

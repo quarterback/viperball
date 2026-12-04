@@ -2120,7 +2120,8 @@ class Season:
         ref_crew_names = []
         if self.referee_pool is not None:
             _ref_rng = random.Random(random.randint(0, 2**31))
-            ref_crew_names = self.referee_pool.assign_crew(_ref_rng, is_playoff=is_postseason)
+            ref_crew_names = self.referee_pool.assign_crew(_ref_rng, is_playoff=is_postseason,
+                                                           week=game.week)
             if ref_crew_names:
                 from engine.game_engine import RefereeCrew
                 avg_acc = self.referee_pool.get_crew_accuracy(ref_crew_names)
@@ -2167,6 +2168,7 @@ class Season:
         # Record game in referee pool for game log tracking
         if self.referee_pool is not None and ref_crew_names:
             result["week"] = game.week
+            result["is_postseason"] = bool(is_postseason)
             self.referee_pool.record_game(ref_crew_names, result, year=0)
 
         if fcs_side != "home":

@@ -70,12 +70,13 @@ GM_RATING_HELP = {
 #: speed work builds movement, physio prevents injuries and speeds recovery.
 #: Line play is her teaching of the linemen: blocking, run stop, pass rush.
 SC_BASE_RATINGS = ("fitness", "speed", "physio")
-SC_RATINGS = SC_BASE_RATINGS + ("line_play",)
+SC_RATINGS = SC_BASE_RATINGS + ("line_play", "replay")
 SC_RATING_LABEL = {
     "fitness": "Fitness (strength and conditioning)",
     "speed": "Speed and agility work",
     "physio": "Physio (injury prevention and recovery)",
     "line_play": "Line play teaching (blocking, run stop, pass rush)",
+    "replay": "Replay judgment (when to challenge a call)",
 }
 
 #: A GM persona shapes how the pay is spread across the roster. The
@@ -291,6 +292,7 @@ def new_sc(key: str, prestige: int = 50, year: int = 2026) -> dict:
     sc.update({"team": None, "since": year, "contract": rng.randint(2, 4),
                "seasons": 0, "history": [], "last_year": None})
     sc_line_play(sc)
+    sc_replay(sc)
     return sc
 
 
@@ -328,8 +330,29 @@ def sc_line_play(sc: Optional[dict]) -> int:
     return v
 
 
+#: Replay judgment is her own eye for video: watching the sideline replay and
+#: telling the head coach whether a flag or a spot will be overturned. It has
+#: nothing to do with fitness, so it is a personal draw of its own.
+SC_REPLAY_DRAW = (55.0, 15.0)
+
+
+def sc_replay(sc: Optional[dict]) -> int:
+    """Her replay judgment rating, 25 to 95. A coach from before the rating
+    existed gets hers here, drawn once from her id and stored."""
+    if not sc:
+        return 50
+    v = sc.get("replay")
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return int(v)
+    rng = srng("sc-replay", sc.get("id", "sc"))
+    v = _clamp(rng.gauss(*SC_REPLAY_DRAW))
+    sc["replay"] = v
+    return v
+
+
 def sc_overall(sc: dict) -> int:
     sc_line_play(sc)
+    sc_replay(sc)
     return int(round(sum(sc.get(r, 50) for r in SC_RATINGS) / len(SC_RATINGS)))
 
 
@@ -565,6 +588,7 @@ def sc_view(sc: Optional[dict], year: Optional[int] = None) -> Optional[dict]:
         return None
     y = year or sc.get("since", 0)
     sc_line_play(sc)
+    sc_replay(sc)
     rows = []
     for r in reversed(sc.get("lines") or []):
         rows.append({"year": r.get("year"), "team": r.get("team"),
@@ -600,6 +624,7 @@ def record_sc_season(sc: dict, year: int) -> None:
     sc["age"] = sc.get("age", 45) + 1
     sc["contract"] = max(0, sc.get("contract", 1) - 1)
     sc_line_play(sc)
+    sc_replay(sc)
     rng = srng("sc-grow", sc["id"], year)
     for r in SC_RATINGS:
         if sc["age"] < 52 and rng.random() < 0.25:

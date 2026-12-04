@@ -60,6 +60,22 @@ class RefereeGameLog:
     # Game context
     is_playoff: bool = False
     is_overtime: bool = False
+    # Scorecard (engine/officiating.py, scorecard)
+    has_scorecard: bool = False
+    calls: int = 0
+    errors: int = 0
+    expected_errors: float = 0.0
+    accuracy: float = 0.0
+    expected_accuracy: float = 0.0
+    impact: float = 0.0
+    favor: float = 0.0
+    calls_overturned: int = 0
+    value: float = 0.0
+    booth_reviews: int = 0
+
+    @property
+    def above_expected(self) -> float:
+        return round(self.accuracy - self.expected_accuracy, 1)
 
     def to_dict(self) -> dict:
         return {
@@ -81,6 +97,18 @@ class RefereeGameLog:
             "challenges_overturned": self.challenges_overturned,
             "is_playoff": self.is_playoff,
             "is_overtime": self.is_overtime,
+            "has_scorecard": self.has_scorecard,
+            "calls": self.calls,
+            "errors": self.errors,
+            "expected_errors": self.expected_errors,
+            "accuracy": self.accuracy,
+            "expected_accuracy": self.expected_accuracy,
+            "above_expected": self.above_expected,
+            "impact": self.impact,
+            "favor": self.favor,
+            "calls_overturned": self.calls_overturned,
+            "value": self.value,
+            "booth_reviews": self.booth_reviews,
         }
 
     @classmethod
@@ -110,6 +138,35 @@ class RefereeSeasonStats:
     # Home/away penalty balance
     penalties_on_home: int = 0
     penalties_on_away: int = 0
+    # Scorecard totals (games before scorecards existed are left out)
+    scorecard_games: int = 0
+    total_calls: int = 0
+    total_errors: int = 0
+    total_expected_errors: float = 0.0
+    total_impact: float = 0.0
+    total_favor: float = 0.0
+    total_calls_overturned: int = 0
+    total_value: float = 0.0
+
+    @property
+    def accuracy(self) -> float:
+        if not self.total_calls:
+            return 0.0
+        return round(100 * (1 - self.total_errors / self.total_calls), 1)
+
+    @property
+    def expected_accuracy(self) -> float:
+        if not self.total_calls:
+            return 0.0
+        return round(100 * (1 - self.total_expected_errors / self.total_calls), 1)
+
+    @property
+    def above_expected(self) -> float:
+        return round(self.accuracy - self.expected_accuracy, 1)
+
+    @property
+    def value_per_game(self) -> float:
+        return round(self.total_value / max(1, self.scorecard_games), 2)
 
     @property
     def penalties_per_game(self) -> float:
@@ -150,6 +207,18 @@ class RefereeSeasonStats:
             "home_penalty_pct": self.home_penalty_pct,
             "playoff_games": self.playoff_games,
             "overtime_games": self.overtime_games,
+            "scorecard_games": self.scorecard_games,
+            "total_calls": self.total_calls,
+            "total_errors": self.total_errors,
+            "total_expected_errors": round(self.total_expected_errors, 2),
+            "accuracy": self.accuracy,
+            "expected_accuracy": self.expected_accuracy,
+            "above_expected": self.above_expected,
+            "total_impact": round(self.total_impact, 2),
+            "total_favor": round(self.total_favor, 2),
+            "total_calls_overturned": self.total_calls_overturned,
+            "total_value": round(self.total_value, 2),
+            "value_per_game": self.value_per_game,
         }
 
     @classmethod
@@ -220,6 +289,52 @@ class RefereeCard:
     def career_playoff_games(self) -> int:
         return sum(s.playoff_games for s in self.career_seasons)
 
+    def _scorecard_totals(self) -> dict:
+        t = {"games": 0, "calls": 0, "errors": 0, "x_errors": 0.0, "impact": 0.0,
+             "favor": 0.0, "overturned": 0, "value": 0.0}
+        for s in self.career_seasons:
+            t["games"] += s.scorecard_games
+            t["calls"] += s.total_calls
+            t["errors"] += s.total_errors
+            t["x_errors"] += s.total_expected_errors
+            t["impact"] += s.total_impact
+            t["favor"] += s.total_favor
+            t["overturned"] += s.total_calls_overturned
+            t["value"] += s.total_value
+        return t
+
+    @property
+    def rating(self) -> float:
+        """The official's overall rating: points saved against an average
+        crew per game, pulled toward zero when there are few games to judge
+        by (RATING_PRIOR_GAMES of average work are added to every record).
+        Positive is better than average."""
+        t = self._scorecard_totals()
+        return round(t["value"] / (t["games"] + RATING_PRIOR_GAMES), 2)
+
+    def scorecard_summary(self) -> dict:
+        t = self._scorecard_totals()
+        calls = t["calls"]
+        acc = 100 * (1 - t["errors"] / calls) if calls else 0.0
+        xacc = 100 * (1 - t["x_errors"] / calls) if calls else 0.0
+        return {
+            "games": t["games"],
+            "calls": calls,
+            "errors": t["errors"],
+            "expected_errors": round(t["x_errors"], 1),
+            "accuracy": round(acc, 1),
+            "expected_accuracy": round(xacc, 1),
+            "above_expected": round(acc - xacc, 1),
+            "impact": round(t["impact"], 1),
+            "impact_per_game": round(t["impact"] / max(1, t["games"]), 2),
+            "favor": round(t["favor"], 1),
+            "favor_per_game": round(t["favor"] / max(1, t["games"]), 2),
+            "overturned": t["overturned"],
+            "value": round(t["value"], 1),
+            "value_per_game": round(t["value"] / max(1, t["games"]), 2),
+            "rating": self.rating,
+        }
+
     @property
     def tier_label(self) -> str:
         """Human-readable quality tier based on accuracy (hidden from user)."""
@@ -260,6 +375,15 @@ class RefereeCard:
         current_season.total_spot_errors += game_log.spot_errors
         current_season.total_challenges += game_log.challenges_attempted
         current_season.total_overturned += game_log.challenges_overturned
+        if game_log.has_scorecard:
+            current_season.scorecard_games += 1
+            current_season.total_calls += game_log.calls
+            current_season.total_errors += game_log.errors
+            current_season.total_expected_errors += game_log.expected_errors
+            current_season.total_impact += game_log.impact
+            current_season.total_favor += game_log.favor
+            current_season.total_calls_overturned += game_log.calls_overturned
+            current_season.total_value += game_log.value
         if game_log.is_playoff:
             current_season.playoff_games += 1
         if game_log.is_overtime:
@@ -279,6 +403,8 @@ class RefereeCard:
             "career_blown_calls": self.career_blown_calls,
             "career_blown_calls_per_game": self.career_blown_calls_per_game,
             "career_playoff_games": self.career_playoff_games,
+            "rating": self.rating,
+            "scorecard": self.scorecard_summary(),
             "career_seasons": [s.to_dict() for s in self.career_seasons],
             "game_log": [g.to_dict() for g in self.game_log],
         }
@@ -304,6 +430,10 @@ class RefereeCard:
 # ──────────────────────────────────────────────────────────────
 # REFEREE POOL — manages all referees for a league
 # ──────────────────────────────────────────────────────────────
+
+#: Games of average work added to every official's record before rating
+#: them, so a few lucky or unlucky games do not decide a postseason spot.
+RATING_PRIOR_GAMES = 4
 
 # Accuracy/consistency tiers for assigning hidden attributes
 _REF_TIERS = [
@@ -404,22 +534,33 @@ class RefereePool:
             trio.sort(key=lambda n: self.cards[n].accuracy, reverse=True)
             self._crews.append(trio)
 
-    def assign_crew(self, rng: random.Random, is_playoff: bool = False) -> List[str]:
-        """Pick a crew for a game. Playoff games get top-tier crews."""
+    def ranked(self) -> List[RefereeCard]:
+        """Every official, best rating first (experience breaks ties)."""
+        return sorted(self.cards.values(),
+                      key=lambda c: (c.rating, c.years_experience, c.full_name), reverse=True)
+
+    def assign_crew(self, rng: random.Random, is_playoff: bool = False,
+                    week: Optional[int] = None) -> List[str]:
+        """Pick a crew for a game.
+
+        Regular season games get one of the standing crews.  Postseason games
+        get crews built from the best rated officials in the pool who have
+        not already worked a game that week, three at a time, so the last
+        game assigned in a week (the title game stands alone in its week)
+        gets the best officials still available.  Ratings come from the
+        scorecards; no hidden attribute is read."""
         if not self._crews:
             return []
-
-        if is_playoff:
-            # Sort crews by average accuracy, pick from top third
-            sorted_crews = sorted(
-                self._crews,
-                key=lambda c: sum(self.cards[n].accuracy for n in c) / len(c),
-                reverse=True,
-            )
-            top = sorted_crews[:max(1, len(sorted_crews) // 3)]
-            return rng.choice(top)
-        else:
+        if not is_playoff:
             return rng.choice(self._crews)
+        used = self.__dict__.setdefault("_used_by_week", {})
+        taken = used.setdefault(week, set()) if week is not None else set()
+        available = [c.full_name for c in self.ranked() if c.full_name not in taken]
+        if len(available) < 3:
+            available = [c.full_name for c in self.ranked()]
+        crew = available[:3]
+        taken.update(crew)
+        return crew
 
     def get_crew_accuracy(self, crew_names: List[str]) -> float:
         """Average accuracy of a crew."""
@@ -488,9 +629,22 @@ class RefereePool:
             spot_errors=spot,
             challenges_attempted=ref_data.get("challenged_calls", 0),
             challenges_overturned=ref_data.get("overturned_calls", 0),
-            is_playoff=game_data.get("week", 0) >= 900,
+            is_playoff=bool(game_data.get("is_postseason")) or game_data.get("week", 0) >= 900,
             is_overtime=is_ot,
         )
+        sc = ref_data.get("scorecard")
+        if sc:
+            game_log.has_scorecard = True
+            game_log.calls = sc.get("calls", 0)
+            game_log.errors = sc.get("errors", 0)
+            game_log.expected_errors = sc.get("expected_errors", 0.0)
+            game_log.accuracy = sc.get("accuracy", 0.0)
+            game_log.expected_accuracy = sc.get("expected_accuracy", 0.0)
+            game_log.impact = sc.get("impact", 0.0)
+            game_log.favor = sc.get("favor", 0.0)
+            game_log.calls_overturned = sc.get("overturned", 0)
+            game_log.value = sc.get("value", 0.0)
+            game_log.booth_reviews = sc.get("booth_reviews", 0)
 
         for name in crew_names:
             card = self.cards.get(name)

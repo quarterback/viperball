@@ -10,6 +10,7 @@ import re
 import math
 import random
 import json
+from engine.officiating import scorecard as _officiating_scorecard
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from dataclasses import dataclass, field
@@ -1684,6 +1685,12 @@ def player_label(player) -> str:
     return f"{tag} {player.name}"
 
 
+#: Timeouts: six a game for each team, used in either half, and one fresh
+#: timeout in each overtime period (regulation timeouts do not carry over).
+GAME_TIMEOUTS = 6
+OT_TIMEOUTS_PER_PERIOD = 1
+
+
 @dataclass
 class GameState:
     quarter: int = 1
@@ -1705,10 +1712,11 @@ class GameState:
     away_delta_drives: int = 0
     home_delta_scores: int = 0
     away_delta_scores: int = 0
-    # Timeout tracking: 4 per half per team (6-down system = longer drives,
-    # so teams need more timeouts than 4-down football)
-    home_timeouts: int = 4
-    away_timeouts: int = 4
+    # Timeout tracking: 6 per team for the whole game, spent in either half.
+    # Each overtime period gives one fresh timeout; regulation timeouts do
+    # not carry into overtime.
+    home_timeouts: int = GAME_TIMEOUTS
+    away_timeouts: int = GAME_TIMEOUTS
     # 3-minute warning: auto-stop once per half when clock crosses 180s
     three_min_warning_triggered: bool = False
     # 4th Down Movement: when True, team has elected kick mode (snap kick specialist)
@@ -2174,7 +2182,14 @@ class RefereeCrew:
     blown_calls: int = 0
     blown_call_log: list = field(default_factory=list)
     challenged_calls: int = 0       # Total challenges attempted
-    overturned_calls: int = 0       # Challenges that succeeded
+    overturned_calls: int = 0       # Calls reversed by a challenge or the booth
+    # Scorecard (engine/officiating.py, scorecard): every call the crew made,
+    # every replay review, and what an average crew would have got wrong on
+    # the plays that leave no record (bad flags and bad spots).
+    call_log: list = field(default_factory=list)
+    review_log: list = field(default_factory=list)
+    x_errors_extra: float = 0.0
+    x_impact_extra: float = 0.0
 
 
 # ── Named Referee Pool ──────────────────────────────────────────
@@ -4481,6 +4496,8 @@ class ViperballEngine:
         # jersey and the Seagull (engine/presnap.py).
         from engine.presnap import LINE_MINIMUM as _LINE_MINIMUM
         self.officiating_level = officiating_level
+        # Replay review exists only in college games.
+        self._replay_review = (officiating_level == "college")
         self.line_minimum = _LINE_MINIMUM.get(officiating_level, 5)
         self._seagulls = {}            # side -> {name: groups}, listed pregame
         self._seagull_roles = {"home": {"offense": None, "defense": None},
@@ -8590,9 +8607,7 @@ class ViperballEngine:
                 self.recover_energy_halftime()
                 # Clear halftime benches — performance-benched players get second chance
                 self._clear_halftime_benches()
-                # Reset timeouts and 3-minute warning for second half
-                self.state.home_timeouts = 4
-                self.state.away_timeouts = 4
+                # Timeouts last the whole game; only the 3-minute warning resets.
                 self.state.three_min_warning_triggered = False
                 # V2.4: Reset half-level play-family frequency counters
                 # Solved families persist — but the frequency tracking resets
@@ -8740,7 +8755,8 @@ class ViperballEngine:
         Overtime rules:
         - Each OT period is one 8-minute quarter
         - Coin flip determines first possession (alternates each OT)
-        - Each team gets 4 timeouts per OT period (fresh)
+        - Each team gets 1 fresh timeout per OT period; regulation timeouts
+          do not carry over
         - 3-minute warning applies in each OT quarter
         - No limit on OT periods — play until someone wins
         - Maximum 5 OT periods (safety valve to prevent infinite loops)
@@ -8755,9 +8771,9 @@ class ViperballEngine:
             self._apply_weather_period(self.state.quarter)
             self.state.time_remaining = 480  # 8-minute quarters
 
-            # Fresh timeouts each OT period
-            self.state.home_timeouts = 4
-            self.state.away_timeouts = 4
+            # One fresh timeout each OT period; nothing carries over
+            self.state.home_timeouts = OT_TIMEOUTS_PER_PERIOD
+            self.state.away_timeouts = OT_TIMEOUTS_PER_PERIOD
             self.state.three_min_warning_triggered = False
 
             # Alternate possession each OT (the visitors start the first one)
@@ -9536,42 +9552,44 @@ class ViperballEngine:
                             f" ({_to_label}, {to_entry['remaining']} remaining)"
                         )
 
-            # ── Coach challenge system ──
-            # After any play, the disadvantaged coach may challenge the
-            # ruling (spot, catch, fumble, scoring — NOT penalties).
-            # Inside the 3-minute warning, plays are auto-reviewed.
-            # The coach doesn't know if the call is right — they evaluate
-            # based on ref reputation, game situation, and their judgment.
-            is_auto_review = (self.state.quarter in (2, 4)
-                              and self.state.time_remaining <= 180)
-            if is_auto_review:
-                # The booth reviews every play here; a bad spot is fixed.
-                if getattr(play, "_spot_undo", None) and self._undo_spot_error(play):
-                    self.referee_crew.overturned_calls += 1
-                    play.description += " | REPLAY REVIEW — spot corrected"
-            else:
-                challenge_result = self._coach_considers_challenge(play)
-                if challenge_result:
-                    is_success = not challenge_result.startswith("FAILED:")
-                    team_key = challenge_result if is_success else challenge_result.split(":")[1]
-                    team_name = (self.home_team.name if team_key == "home"
-                                else self.away_team.name)
-                    challenges_left = (self.state.home_challenges if team_key == "home"
-                                      else self.state.away_challenges)
-                    if is_success:
-                        fixed = (", spot corrected"
-                                 if getattr(play, "spot_error_corrected", False) else "")
-                        play.description += (
-                            f" | CHALLENGE {team_name} — OVERTURNED{fixed}"
-                            f" ({challenges_left} remaining)"
-                        )
-                    else:
-                        play.description += (
-                            f" | CHALLENGE {team_name} — call stands"
-                            f" ({challenges_left} remaining)"
-                        )
+            # ── Replay review (college only) ──
+            if getattr(self, "_replay_review", False):
+                self._review_spot(play)
+                self._booth_review_result(play)
+            elif getattr(self, "officiating_level", "college") == "pro":
+                # Pro games keep the challenge system they had: the spot, a
+                # turnover, a catch or a short touchdown, never a penalty.
+                is_auto_review = (self.state.quarter in (2, 4)
+                                  and self.state.time_remaining <= 180)
+                if is_auto_review:
+                    # The booth reviews every play here; a bad spot is fixed.
+                    if getattr(play, "_spot_undo", None) and self._undo_spot_error(play):
+                        self.referee_crew.overturned_calls += 1
+                        play.description += " | REPLAY REVIEW — spot corrected"
+                else:
+                    challenge_result = self._coach_considers_challenge(play)
+                    if challenge_result:
+                        is_success = not challenge_result.startswith("FAILED:")
+                        team_key = challenge_result if is_success else challenge_result.split(":")[1]
+                        team_name = (self.home_team.name if team_key == "home"
+                                    else self.away_team.name)
+                        challenges_left = (self.state.home_challenges if team_key == "home"
+                                          else self.state.away_challenges)
+                        if is_success:
+                            fixed = (", spot corrected"
+                                     if getattr(play, "spot_error_corrected", False) else "")
+                            play.description += (
+                                f" | CHALLENGE {team_name} — OVERTURNED{fixed}"
+                                f" ({challenges_left} remaining)"
+                            )
+                        else:
+                            play.description += (
+                                f" | CHALLENGE {team_name} — call stands"
+                                f" ({challenges_left} remaining)"
+                            )
             # Review is over; the bad spot, if any, now stands for good.
             play._spot_undo = None
+            play._spot_record = None
 
             # Increment plays_since_last_touch for all non-involved players
             team_on_off = self.get_offensive_team()
@@ -11007,6 +11025,8 @@ class ViperballEngine:
         self._mid_lines_cache = {}
         row["ejected"] = penalty.ejection = True
         penalty.ejection_reason = penalty.name if kind == "immediate" else "Second unsportsmanlike foul"
+        if kind == "immediate":
+            self._booth_confirm_ejection(penalty, play)
         after = self._lineup(team, self._unavailable_in_game(team), side)
         before_names = {p.name for p, _ in before}
         replacement = next((p for p, group in after if group == role and p.name not in before_names), None)
@@ -11127,6 +11147,15 @@ class ViperballEngine:
                     pen_def["name"], crew, late_close=late_close,
                     playoff=getattr(self, "_is_playoff", False),
                     against_home=(team_name == "home"))
+                if material:
+                    from engine.officiating import average_miss_chance as _avg_miss
+                    _x = _avg_miss(pen_def["name"], crew, late_close=late_close,
+                                   playoff=getattr(self, "_is_playoff", False))
+                else:
+                    _x = 0.0
+                self._log_call("foul", pen_def["name"], wrong=(outcome == "missed"), x=_x,
+                               raw=self._foul_value(pen_def, team_name, snap_side) if material else 0.0,
+                               benefit=team_name)
                 if outcome == "no_call":
                     crew.no_calls = getattr(crew, "no_calls", 0) + 1
                     return None
@@ -11163,6 +11192,11 @@ class ViperballEngine:
         # This penalty is marked blown_call=True internally, but the
         # coach doesn't see that flag — they just see a penalty and
         # decide whether to challenge based on their own judgment.
+        from engine.officiating import (average_phantom_rate as _avg_phantom,
+                                        PHANTOM_TYPICAL_IMPACT as _ph_impact)
+        _xp = _avg_phantom(self.referee_crew)
+        self.referee_crew.x_errors_extra += _xp
+        self.referee_crew.x_impact_extra += _xp * _ph_impact
         if random.random() < self.referee_crew.phantom_flag_rate:
             phantom_penalties = [p for p in penalties if not misconduct_kind(p["name"])]
             if phantom_penalties:
@@ -11190,8 +11224,12 @@ class ViperballEngine:
                     "yards": pen_def["yards"],
                     "field_position": self.state.field_position,
                 })
+                _ph_value = self._foul_value(pen_def, team_name, snap_side)
+                _ph_rec = self._log_call("phantom", pen_def["name"], wrong=True, x=0.0,
+                                         raw=_ph_value,
+                                         benefit=("away" if team_name == "home" else "home"))
 
-                return Penalty(
+                _ph_pen = Penalty(
                     name=pen_def["name"],
                     yards=pen_def["yards"],
                     on_team=team_name,
@@ -11203,9 +11241,12 @@ class ViperballEngine:
                     auto_first=bool(pen_def.get("auto_first", False)),
                     loss_of_down=bool(pen_def.get("loss_of_down", False)),
                 )
+                _ph_pen.call_record = _ph_rec
+                return _ph_pen
 
         return None
 
+    # ── Pro challenge system, kept as it was before college review ──
     def _coach_considers_challenge(self, play) -> Optional[str]:
         """Coach evaluates ANY play and considers challenging the ruling.
 
@@ -11405,6 +11446,250 @@ class ViperballEngine:
 
         return challenger if challenge_succeeds else f"FAILED:{challenger}"
 
+    # ── Replay review (college only; engine/officiating.py) ───────────
+    # The booth reviews every score, turnover and ejection foul, and inside
+    # the 3 minute warning every flag and spot.  Elsewhere a coach may
+    # challenge a flag that was thrown or the spot of the ball.  A foul that
+    # was not called cannot be challenged.  The coach does not know the
+    # truth: her S&C coach reads the sideline replay for her.  A review only
+    # reverses a call the officials really got wrong, and only when the
+    # video shows it.
+
+    def _log_call(self, kind: str, name: str, wrong: bool, x: float, raw: float,
+                  benefit: Optional[str]) -> dict:
+        rec = {"kind": kind, "name": name, "wrong": bool(wrong), "x": round(x, 4),
+               "raw": round(raw, 3), "actual": round(raw, 3) if wrong else 0.0,
+               "benefit": benefit, "quarter": self.state.quarter,
+               "time": self.state.time_remaining, "overturned": False, "reviewed_by": None}
+        self.referee_crew.call_log.append(rec)
+        return rec
+
+    def _ep_value(self, fp: int, yards: int, down: int) -> float:
+        from engine.epa import calculate_ep
+        a = max(1, min(99, fp))
+        b = max(1, min(99, fp + yards))
+        return abs(calculate_ep(b, down) - calculate_ep(a, down))
+
+    def _foul_value(self, pen_def: dict, on_team: str, snap_side: str) -> float:
+        """Expected points a foul is worth to the side it was against."""
+        fp, down = self.state.field_position, self.state.down
+        y = int(pen_def.get("yards", 0) or 0)
+        if on_team == snap_side:
+            v = self._ep_value(fp, -y, down) + (0.3 if pen_def.get("loss_of_down") else 0.0)
+        else:
+            v = self._ep_value(fp, y, down) + (0.4 if pen_def.get("auto_first") else 0.0)
+        return max(0.05, v)
+
+    def _replay_eye(self, side: str) -> float:
+        gm = getattr(self, "_gm", None)
+        if gm is not None:
+            return gm.staff[side].get("sc_replay", 0.5)
+        return 0.5
+
+    def _booth_window(self) -> bool:
+        q = self.state.quarter
+        return (q in (2, 4) or q > 4) and self.state.time_remaining <= 180
+
+    def _can_challenge(self, side: str) -> bool:
+        left = self.state.home_challenges if side == "home" else self.state.away_challenges
+        tos = self.state.home_timeouts if side == "home" else self.state.away_timeouts
+        return left > 0 and tos > 0
+
+    def _challenge_stakes(self, side: str, magnitude: float) -> float:
+        gm = getattr(self, "_gm", None)
+        if gm is not None:
+            lev = gm.challenge_leverage(side)
+        else:
+            lev = 1.0 + (0.5 if abs(self._get_score_diff()) <= 9 else 0.0)
+        return lev * magnitude
+
+    def _record_review(self, by: str, what: str, overturned: bool, play: Play,
+                       detail: str = "", record: Optional[dict] = None) -> None:
+        """Book a review: the challenge spent or the timeout lost, the crew's
+        counts and the play by play."""
+        crew = self.referee_crew
+        crew.review_log.append({"by": by, "what": what, "detail": detail,
+                                "overturned": overturned, "quarter": self.state.quarter,
+                                "time": self.state.time_remaining,
+                                "play_number": self.state.play_number})
+        if record is not None:
+            record["reviewed_by"] = by
+            if overturned:
+                record["overturned"] = True
+                record["actual"] = 0.0
+        if overturned:
+            crew.overturned_calls += 1
+        label = {"flag": f"flag for {detail}" if detail else "flag", "spot": "spot of the ball"}.get(what, what)
+        if by == "booth":
+            if overturned:
+                tail = "flag picked up" if what == "flag" else "spot corrected" if what == "spot" else detail
+                play.description += f" | BOOTH REVIEW of the {label}: overturned, {tail}"
+            elif what in ("flag", "spot"):
+                play.description += f" | BOOTH REVIEW of the {label}: call stands"
+            else:
+                play.description += f" | BOOTH REVIEW: {detail}"
+            return
+        if by == "home":
+            self.state.home_challenges -= 1
+            left = self.state.home_challenges
+        else:
+            self.state.away_challenges -= 1
+            left = self.state.away_challenges
+        crew.challenged_calls += 1
+        team_name = (self.home_team if by == "home" else self.away_team).name
+        if overturned:
+            tail = ", flag picked up" if what == "flag" else ", spot corrected"
+            play.description += (f" | CHALLENGE {team_name} on the {label}: OVERTURNED{tail}"
+                                 f" ({left} remaining)")
+            return
+        play.description += (f" | CHALLENGE {team_name} on the {label}: call stands, timeout charged"
+                             f" ({left} remaining)")
+        if by == "home":
+            self.state.home_timeouts = max(0, self.state.home_timeouts - 1)
+            remaining = self.state.home_timeouts
+        else:
+            self.state.away_timeouts = max(0, self.state.away_timeouts - 1)
+            remaining = self.state.away_timeouts
+        self.timeout_log.append({
+            "quarter": self.state.quarter,
+            "time_remaining": self.state.time_remaining,
+            "team": by,
+            "team_name": team_name,
+            "category": "failed_challenge",
+            "remaining": remaining,
+            "play_number": self.state.play_number,
+        })
+
+    def _review_flag(self, penalty: Penalty, play: Play) -> bool:
+        """Review an accepted flag thrown during or after the play.  Returns
+        True when the flag is picked up and the play stands as it ran.
+        Flags before the snap are not reviewable."""
+        if not getattr(self, "_replay_review", False) or penalty.phase == "pre_snap":
+            return False
+        from engine.officiating import (video_proof, replay_belief, wants_challenge,
+                                        FLAG_PRIOR)
+        wrong = bool(penalty.blown_call)
+        side = penalty.on_team
+        if self._booth_window():
+            # The booth stops the game for a flag that looks wrong.
+            if not wrong:
+                return False
+            by = "booth"
+        else:
+            if not self._can_challenge(side):
+                return False
+            out = self._play_outcome_vs_snap()
+            magnitude = 0.6 + penalty.yards / 15.0 + (0.4 if penalty.auto_first else 0.0)
+            if penalty.on_team == out["snap"] and out["offense_scored"]:
+                magnitude += 1.0   # the flag takes points off the board
+            belief = replay_belief(wrong, self._replay_eye(side), FLAG_PRIOR)
+            if not wants_challenge(belief, self._challenge_stakes(side, magnitude)):
+                return False
+            by = side
+        overturned = wrong and random.random() < video_proof(penalty.name)
+        self._record_review(by, "flag", overturned, play, detail=penalty.name,
+                            record=getattr(penalty, "call_record", None))
+        if overturned:
+            play.flag_picked_up = penalty.name
+        return overturned
+
+    def _review_spot(self, play: Play) -> None:
+        """A coach's challenge of the spot, or the booth inside the 3 minute
+        warning.  Close spots draw challenges whether or not they were
+        wrong; only a real bad spot can be corrected."""
+        from engine.officiating import (replay_belief, wants_challenge, SPOT_PRIOR,
+                                        SPOT_VIDEO_PROOF)
+        off_side = self.state.possession
+        def_side = "away" if off_side == "home" else "home"
+        spot_undo = getattr(play, "_spot_undo", None)
+        wrong = bool(spot_undo)
+        side = None
+        magnitude = 0.8
+        if spot_undo:
+            side = off_side if getattr(play, "spot_error", 0) < 0 else def_side
+            if spot_undo.get("possession") != off_side:
+                side = def_side   # the bad spot turned the ball over
+            if spot_undo["result"] != play.result:
+                magnitude = 1.6   # it gave or took a first down
+        elif play.result == "gain" and play.yards_gained > 0:
+            ytg = getattr(self, "_pre_play_ytg", self.state.yards_to_go)
+            short = ytg - play.yards_gained
+            if 0 < short <= 2 or (self.state.down >= 4 and 0 < short <= 4):
+                side, magnitude = off_side, 1.3
+        elif play.result == "turnover_on_downs":
+            side, magnitude = def_side, 1.6   # the old offense is now on defense
+        if side is None:
+            return
+        record = getattr(play, "_spot_record", None)
+        if self._booth_window():
+            if not wrong:
+                return
+            by = "booth"
+        else:
+            if not self._can_challenge(side):
+                return
+            belief = replay_belief(wrong, self._replay_eye(side), SPOT_PRIOR)
+            if not wants_challenge(belief, self._challenge_stakes(side, magnitude)):
+                return
+            by = side
+        overturned = wrong and random.random() < SPOT_VIDEO_PROOF and self._undo_spot_error(play)
+        self._record_review(by, "spot", overturned, play, record=record)
+
+    def _booth_review_result(self, play: Play) -> None:
+        """The booth reviews every score and every turnover.  Now and then the
+        ruling on the field was wrong (ruled down short, ruled down by
+        contact); the booth reverses it, so the result always stands as it
+        happened and the crew is charged with the call it missed."""
+        from engine.officiating import ruling_error_rate, average_ruling_rate
+        from engine.epa import calculate_ep
+        snap = getattr(self, "_snap_possession", None) or play.possession
+        pre_h, pre_a = getattr(self, "_pre_play_scores", (self.state.home_score, self.state.away_score))
+        home_pts = self.state.home_score - pre_h
+        away_pts = self.state.away_score - pre_a
+        pre_fp = getattr(self, "_pre_play_fp", self.state.field_position)
+        pre_down = getattr(self, "_pre_play_down", self.state.down)
+        if home_pts > 0 or away_pts > 0:
+            scorer = "home" if home_pts > away_pts else "away"
+            pts = max(home_pts, away_pts)
+            if play.play_type in ("drop_kick", "place_kick") and scorer == snap:
+                what, field_call = "kick", "ruled no good on the field"
+            elif scorer == snap:
+                what, field_call = "score", "ruled down short of the goal line on the field"
+            else:
+                what, field_call = "score", "ruled down by contact on the field"
+            # Ruled short, the scorer would have kept the ball near the goal.
+            raw = max(0.5, pts - calculate_ep(98, min(6, pre_down + 1))) if what == "score" and scorer == snap else float(pts)
+            benefit = "away" if scorer == "home" else "home"
+            outcome = "reversed, score counts"
+        elif (self.state.possession != snap
+              and play.result in ("fumble", "kick_pass_intercepted", "lateral_intercepted",
+                                  "interception_mark", "muffed_punt", "chaos_recovery")):
+            what, field_call = "turnover", "ruled down by contact on the field"
+            raw = calculate_ep(pre_fp, pre_down) + 1.0
+            benefit = snap   # the ruling on the field kept the ball for the offense
+            outcome = "reversed, turnover"
+        else:
+            return
+        crew = self.referee_crew
+        x = average_ruling_rate(crew)
+        wrong = random.random() < ruling_error_rate(crew)
+        rec = self._log_call("ruling", what, wrong=wrong, x=x, raw=raw, benefit=benefit)
+        if wrong:
+            self._record_review("booth", what, True, play,
+                                detail=f"{field_call}, {outcome}", record=rec)
+
+    def _booth_confirm_ejection(self, penalty: Penalty, play: Play) -> None:
+        """Every ejection foul goes to the booth.  The officials only flag one
+        that happened, so the booth confirms it."""
+        if not getattr(self, "_replay_review", False):
+            return
+        self.referee_crew.review_log.append({"by": "booth", "what": "ejection",
+                                             "detail": penalty.name, "overturned": False,
+                                             "quarter": self.state.quarter,
+                                             "time": self.state.time_remaining,
+                                             "play_number": self.state.play_number})
+        play.description += f" | BOOTH REVIEW: {penalty.name} confirmed, ejection stands"
+
     def _roll_spot_error(self) -> int:
         """Referee spot error: occasionally the ball is spotted 1-3 yards
         off.  Rolled at the snap (the rate does not depend on the play), so
@@ -11430,14 +11715,20 @@ class ViperballEngine:
         kicker.  The undo record lets a successful challenge put it back."""
         error = getattr(self, "_pending_spot_error", 0)
         self._pending_spot_error = 0
-        if not error:
-            return
         snap = getattr(self, "_snap_possession", None) or self.state.possession
         if (play.result not in ("gain", "first_down")
                 or play.play_type not in SPOT_PLAY_TYPES
                 or self.state.possession != snap
                 or (play.penalty is not None and not play.penalty.declined)
                 or not play.yards_gained):
+            return
+        # A spot the crew had to get right: on the scorecard, an average
+        # crew misses this share of them.
+        from engine.officiating import average_spot_rate, SPOT_TYPICAL_IMPACT
+        _xs = average_spot_rate(self.referee_crew)
+        self.referee_crew.x_errors_extra += _xs
+        self.referee_crew.x_impact_extra += _xs * SPOT_TYPICAL_IMPACT
+        if not error:
             return
 
         pre_fp = getattr(self, "_pre_play_fp", self.state.field_position)
@@ -11499,6 +11790,16 @@ class ViperballEngine:
 
         play.spot_error = error
         play._spot_undo = undo
+        from engine.epa import calculate_ep
+        if self.state.possession == snap:
+            ep_wrong = calculate_ep(self.state.field_position, self.state.down)
+        else:
+            ep_wrong = -calculate_ep(self.state.field_position, 1)
+        ep_true = calculate_ep(undo["field_position"], undo["down"])
+        play._spot_record = self._log_call(
+            "spot", "Spot of the ball", wrong=True, x=0.0,
+            raw=max(0.05, abs(ep_wrong - ep_true)),
+            benefit=snap if ep_wrong > ep_true else ("away" if snap == "home" else "home"))
         self.referee_crew.blown_calls += 1
         self.referee_crew.blown_call_log.append({
             "type": "spot_error",
@@ -11792,8 +12093,13 @@ class ViperballEngine:
     def _apply_during_play_penalty(self, penalty: Penalty, play: Play) -> Play:
         if self._should_decline_penalty(penalty, play):
             penalty.declined = True
+            rec = getattr(penalty, "call_record", None)
+            if rec is not None:
+                rec["actual"] = 0.0   # a declined bad flag cost nothing
             play.penalty = penalty
             play.description += f" [DECLINED: {penalty.name}]"
+            return play
+        if self._review_flag(penalty, play):
             return play
 
         snap = getattr(self, "_snap_possession", None) or self.state.possession
@@ -11863,6 +12169,8 @@ class ViperballEngine:
         """Dead ball foul after the play.  The play stands and the foul is
         walked off from the succeeding spot against whichever side
         committed it, whoever has the ball now."""
+        if self._review_flag(penalty, play):
+            return play
         offending_has_ball = (penalty.on_team == self.state.possession)
         fp, down, ytg = self.state.field_position, self.state.down, self.state.yards_to_go
         if offending_has_ball:
@@ -20660,7 +20968,7 @@ class ViperballEngine:
             stats["timeouts_remaining"] = (self.state.home_timeouts if side == "home"
                                            else self.state.away_timeouts)
             # Timeouts reset each half and OT period; remaining is for the last one.
-            stats["timeouts_remaining_period"] = "OT" if self.state.quarter > 4 else "2H"
+            stats["timeouts_remaining_period"] = "OT" if self.state.quarter > 4 else "game"
             # Breakdown by category
             stats["timeouts_by_category"] = {}
             for t in team_tos:
@@ -21098,6 +21406,9 @@ class ViperballEngine:
                                      if b.get("type") == "phantom_flag"),
                 "home_challenges_remaining": self.state.home_challenges,
                 "away_challenges_remaining": self.state.away_challenges,
+                "replay_review": bool(getattr(self, "_replay_review", False)),
+                "review_log": list(self.referee_crew.review_log),
+                "scorecard": _officiating_scorecard(self.referee_crew),
             },
         }
 

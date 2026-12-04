@@ -31,6 +31,23 @@
 </div>
 
 <div class="sk">
+{% set sc = ref.scorecard %}
+<h2>Scorecard</h2>
+<dl class="sk-figs">
+  <div><dt>Rating</dt><dd>{{ '%+.2f'|format(ref.rating) }}</dd></div>
+  <div><dt>Rank</dt><dd>{{ ref.rank }} of {{ ref.rank_of }}</dd></div>
+  <div><dt>Points saved</dt><dd>{{ '%+.1f'|format(sc.value) }}</dd></div>
+  <div><dt>Accuracy</dt><dd>{{ sc.accuracy }}%</dd></div>
+  <div><dt>Expected accuracy</dt><dd>{{ sc.expected_accuracy }}%</dd></div>
+  <div><dt>Above expected</dt><dd>{{ '%+.1f'|format(sc.above_expected) }}</dd></div>
+  <div><dt>Wrong calls</dt><dd>{{ sc.errors }} of {{ sc.calls }}</dd></div>
+  <div><dt>Impact per game</dt><dd>{{ sc.impact_per_game }} pts</dd></div>
+  <div><dt>Favor per game</dt><dd>{{ '%+.2f'|format(sc.favor_per_game) }} pts</dd></div>
+  <div><dt>Calls overturned</dt><dd>{{ sc.overturned }}</dd></div>
+</dl>
+<p class="hint">Every call this official's crews made is graded against what happened. Accuracy is the share right; expected accuracy is what an average crew would have managed on the same calls, so a hard game does not count against the crew. Impact is the expected points that mistakes left standing moved, and favor is how much of that went toward the home side (negative means the visitors). Points saved is what an average crew would have cost minus what these crews cost; a call fixed on review still counts, at half its points. The rating is points saved per game with four average games added, and the best rated officials work the postseason.</p>
+
+<h2>Career</h2>
 <dl class="sk-figs">
   <div><dt>Games officiated</dt><dd>{{ ref.career_games }}</dd></div>
   <div><dt>Penalties per game</dt><dd>{{ ref.career_penalties_per_game }}</dd></div>
@@ -113,6 +130,12 @@
       <th class="num">Pen yds</th>
       <th class="num">Home/away</th>
       <th class="num">BC</th>
+      <th class="num">Acc%</th>
+      <th class="num">xAcc%</th>
+      <th class="num">Impact</th>
+      <th class="num">Favor</th>
+      <th class="num">Ovt</th>
+      <th class="num">Saved</th>
       <th class="num">Chal</th>
       <th>OT</th>
     </tr>
@@ -127,6 +150,16 @@
       <td class="num">{{ g.penalty_yards }}</td>
       <td class="num">{{ g.penalties_on_home }}H/{{ g.penalties_on_away }}A</td>
       <td class="num {% if g.blown_calls %}stat-bad{% endif %}">{{ g.blown_calls if g.blown_calls else '' }}</td>
+      {% if g.has_scorecard %}
+      <td class="num">{{ g.accuracy }}</td>
+      <td class="num">{{ g.expected_accuracy }}</td>
+      <td class="num">{{ g.impact }}</td>
+      <td class="num">{{ '%+.2f'|format(g.favor) }}</td>
+      <td class="num">{{ g.calls_overturned if g.calls_overturned else '' }}</td>
+      <td class="num {% if g.value > 0 %}stat-good{% elif g.value < 0 %}stat-bad{% endif %}">{{ '%+.2f'|format(g.value) }}</td>
+      {% else %}
+      <td></td><td></td><td></td><td></td><td></td><td></td>
+      {% endif %}
       <td class="num">{{ g.challenges_attempted if g.challenges_attempted else '' }}</td>
       <td>{% if g.is_overtime %}<span class="tag">OT</span>{% endif %}</td>
     </tr>

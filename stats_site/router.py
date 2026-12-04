@@ -4976,7 +4976,7 @@ def _cached_college_player_agg(season):
 # ── Referee Pages ────────────────────────────────────────────
 
 @router.get("/college/{session_id}/referees", response_class=HTMLResponse)
-def college_referees(request: Request, session_id: str, sort: str = "games", dir: str = "", q: str = ""):
+def college_referees(request: Request, session_id: str, sort: str = "rating", dir: str = "", q: str = ""):
     """Listing page for all referees with game activity."""
     api = _get_api()
     sess = api["get_session"](session_id)
@@ -4990,10 +4990,19 @@ def college_referees(request: Request, session_id: str, sort: str = "games", dir
         ))
 
     refs = []
+    ranks = {c.full_name: i + 1 for i, c in enumerate(pool.ranked())}
     for card in pool.get_all_cards():
         if card.career_games == 0:
             continue
+        sc = card.scorecard_summary()
         refs.append({
+            "rank": ranks.get(card.full_name, 0),
+            "rating": card.rating,
+            "value": sc["value"],
+            "accuracy": sc["accuracy"],
+            "above_expected": sc["above_expected"],
+            "favor_per_game": sc["favor_per_game"],
+            "overturned": sc["overturned"],
             "name": card.full_name,
             "referee_id": card.referee_id,
             "years_experience": card.years_experience,
@@ -5006,6 +5015,12 @@ def college_referees(request: Request, session_id: str, sort: str = "games", dir
         })
 
     sort_map = {
+        "rating": "rating",
+        "value": "value",
+        "acc": "accuracy",
+        "aae": "above_expected",
+        "favor": "favor_per_game",
+        "overturned": "overturned",
         "games": "games",
         "name": "name",
         "ppg": "penalties_per_game",
@@ -5015,7 +5030,7 @@ def college_referees(request: Request, session_id: str, sort: str = "games", dir
         "bcpg": "blown_calls_per_game",
     }
     if sort not in sort_map:
-        sort = "games"
+        sort = "rating"
     sort_key = sort_map[sort]
     if dir not in ("asc", "desc"):
         dir = "asc" if sort == "name" else "desc"
@@ -5047,6 +5062,9 @@ def college_referee_profile(request: Request, session_id: str, referee_name: str
 
     ref_data = card.to_dict()
     face_src = _ref_face_url_for(card.referee_id, card.first_name, card.years_experience)
+    ranked = pool.ranked()
+    ref_data["rank"] = next((i + 1 for i, c in enumerate(ranked) if c.full_name == card.full_name), 0)
+    ref_data["rank_of"] = len(ranked)
 
     return templates.TemplateResponse("college/referee.html", _ctx(
         request, section="college", session_id=session_id,

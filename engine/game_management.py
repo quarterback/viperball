@@ -45,6 +45,8 @@ GM_CONFIG = {
     "max_possession_seconds": 200.0,
     "quarter_seconds": 600,
     "overtime_seconds": 480,
+    # What keeping a timeout for the 4th quarter is worth before it starts.
+    "finish_reserve": 0.30,
     # Objective switching: base chance a head coach acts on a changed
     # situation at one look, plus instincts, plus the critical window.
     "switch_base": 0.45,
@@ -275,12 +277,17 @@ def read_staff(staff: Optional[Dict], mods: Optional[Dict], sc: Optional[dict] =
             line = _norm(sc_line_play(sc))
         except Exception:
             line = _norm(sc.get("line_play", 50))
+        try:
+            from .front_office import sc_replay
+            replay = _norm(sc_replay(sc))
+        except Exception:
+            replay = _norm(sc.get("replay", 50))
         profile.update(has_sc=True, sc_line=line, sc_fitness=_norm(sc.get("fitness", 50)),
-                       sc_physio=_norm(sc.get("physio", 50)))
+                       sc_physio=_norm(sc.get("physio", 50)), sc_replay=replay)
     else:
         cards = [c for c in staff.values() if hasattr(c, "rotations")]
         rot = sum(_norm(c.rotations) for c in cards) / len(cards) if cards else 0.5
-        profile.update(has_sc=False, sc_line=0.5, sc_fitness=rot, sc_physio=0.5)
+        profile.update(has_sc=False, sc_line=0.5, sc_fitness=rot, sc_physio=0.5, sc_replay=0.5)
     profile["sc_judgment"] = clip(0.45 * profile["sc_fitness"] + 0.35 * profile["sc_line"]
                                   + 0.20 * profile["sc_physio"])
     return profile
@@ -817,31 +824,44 @@ class GameManager:
     def reserve_value(self, side: str) -> float:
         """What keeping one more timeout is worth to this coach right now.
 
-        Timeouts do not carry over, so the value falls to nothing as the
-        half runs out. Scarce timeouts are worth more. Each team reads it
-        with its own clock management.
+        A team has six timeouts for the whole game, so one spent before the
+        half is one fewer for the finish. The value falls to nothing as the
+        game runs out (in overtime, as the period runs out, since overtime
+        timeouts do not carry over). Scarce timeouts are worth more. Each
+        team reads it with its own clock management.
         """
         tos = self.timeouts(side)
         if tos <= 0:
             return 9.0
         prof = self.staff[side]
-        half_left = self.half_seconds_left()
-        span = self.cfg["quarter_seconds"] * 2.0
         if self.overtime():
+            left = float(self.state.time_remaining)
             span = self.cfg["overtime_seconds"]
-            half_left = float(self.state.time_remaining)
-        horizon = clip(half_left / span)
+            per_half = float(tos)
+            horizon = clip(left / span)
+        else:
+            left = self.game_seconds_left()
+            half = self.cfg["quarter_seconds"] * 2.0
+            # What she has left, spread over the halves still to play.
+            per_half = tos / max(0.5, left / half)
+            # Only in the last quarter does the value run out with the clock.
+            horizon = clip(left / self.cfg["quarter_seconds"]) if self.state.quarter >= 4 else 1.0
         late_need = 1.0
-        if self.state.quarter in (2, 4) or self.overtime():
-            # Keep timeouts for the end of the half, until it arrives.
-            late_need = 1.0 + 0.6 * clip((half_left - 120.0) / 480.0)
-        value = (0.03 + 0.12 / tos) * horizon * late_need
+        if self.state.quarter >= 4 or self.overtime():
+            # Keep timeouts for the finish, until it arrives.
+            late_need = 1.0 + 0.6 * clip((left - 120.0) / 480.0)
+        value = (0.03 + 0.12 / max(0.5, per_half)) * horizon * late_need
+        if not self.overtime() and self.state.quarter < 4:
+            # Six timeouts last the whole game: one spent before the 4th
+            # quarter is one fewer for the finish, when a clock stop can
+            # decide it.  The fewer left, the more the last ones are worth.
+            value += self.cfg["finish_reserve"] / tos
         value *= 0.55 + 0.9 * prof["clock"]
         if prof["hoarder"]:
             value *= 1.7
         if prof["sprinter"]:
             value *= 0.6
-        if half_left <= 30 and self.state.quarter in (2, 4):
+        if left <= 30 and (self.state.quarter >= 4 or self.overtime()):
             value *= 0.2
         return value
 

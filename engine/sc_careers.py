@@ -102,7 +102,7 @@ def career_summary(sc: dict) -> dict:
     rows = sc.get("lines") or []
     return {"sc_id": sc.get("id"), "seasons": sc.get("seasons", 0),
             "reputation": fo.sc_reputation(sc),
-            "ratings": {r: sc.get(r, 50) for r in fo.SC_RATINGS},
+            "ratings": {r: (fo.sc_replay(sc) if r == "replay" else sc.get(r, 50)) for r in fo.SC_RATINGS},
             "programs": [dict(h) for h in (sc.get("history") or [])],
             "line_points": round(fo.sc_line_results(sc, last=len(rows) or 1), 2),
             "injury_edge": round(fo.sc_injury_edge(sc, last=len(rows) or 1), 3),

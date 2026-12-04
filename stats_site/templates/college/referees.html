@@ -16,18 +16,19 @@
 {% block content %}
 <div class="page-header">
   <h1>Officials</h1>
-  <div class="subtitle">Every referee crew chief this season, with flags thrown and calls missed.</div>
+  <div class="subtitle">Every official this season, ranked by scorecard rating. The best rated officials work the postseason.</div>
 </div>
 
 {{ kit.tabs(session_id, 'referees') }}
 
 <div class="sk">
 {% set items = [] %}
-{% for label, key in [('Games', 'games'), ('Name', 'name'), ('Penalties per game', 'ppg'), ('Blown calls', 'blown'), ('Playoff games', 'playoff'), ('Experience', 'exp')] %}
+{% for label, key in [('Rating', 'rating'), ('Value', 'value'), ('Accuracy', 'acc'), ('Overturned', 'overturned'), ('Games', 'games'), ('Name', 'name'), ('Penalties per game', 'ppg'), ('Blown calls', 'blown'), ('Playoff games', 'playoff'), ('Experience', 'exp')] %}
 {% set _ = items.append(('/stats/college/' ~ session_id ~ '/referees' ~ qs(request, sort=key, dir=None, page=None), label, sort == key)) %}
 {% endfor %}
 <div class="sk-tools">{{ pg.search_form(q, 'Find an official', 'Name') }}</div>
 {{ kit.pills('Sort by', items, 'Sort officials') }}
+<p class="hint">Rating is points saved per game against an average crew, judged on every call: fouls seen and missed, bad flags, spots and rulings on scores and turnovers. Four average games are added to every record so a short run does not decide it. Accuracy is the share of calls right; above expected compares it with what an average crew would have managed on the same calls. Favor is how many points the official's uncorrected mistakes moved toward the home side per game (negative means toward the visitors). Overturned counts calls reversed by the booth or a coach's challenge; each one counts against the official at half the points it would have cost.</p>
 
 {% if referees %}
 {{ pg.pager(pager, 'Officials', 'Official pages, top') }}
@@ -35,7 +36,14 @@
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead>
     <tr>
+      <th class="num">Rank</th>
       {{ pg.th('Name', 'name', sort, dir, num=False, first='asc', cls='sk-team') }}
+      {{ pg.th('Rating', 'rating', sort, dir) }}
+      {{ pg.th('Value', 'value', sort, dir) }}
+      {{ pg.th('Acc%', 'acc', sort, dir) }}
+      {{ pg.th('Above exp', 'aae', sort, dir) }}
+      {{ pg.th('Favor/G', 'favor', sort, dir) }}
+      {{ pg.th('Overturned', 'overturned', sort, dir) }}
       {{ pg.th('Experience', 'exp', sort, dir) }}
       {{ pg.th('Games', 'games', sort, dir) }}
       {{ pg.th('Pen/G', 'ppg', sort, dir) }}
@@ -47,7 +55,14 @@
   <tbody>
     {% for r in referees %}
     <tr data-sk-row="{{ r.name }}">
+      <td class="num">{{ r.rank }}</td>
       <td class="sk-team"><span class="sk-name">{% if r.face_src %}<img class="sk-face" src="{{ r.face_src }}" alt="">{% endif %}<a href="/stats/college/{{ session_id }}/referee/{{ r.name }}">{{ r.name }}</a></span></td>
+      <td class="num {% if r.rating > 0 %}stat-good{% elif r.rating < 0 %}stat-bad{% endif %}">{{ '%+.2f'|format(r.rating) }}</td>
+      <td class="num">{{ '%+.1f'|format(r.value) }}</td>
+      <td class="num">{{ r.accuracy }}</td>
+      <td class="num">{{ '%+.1f'|format(r.above_expected) }}</td>
+      <td class="num">{{ '%+.2f'|format(r.favor_per_game) }}</td>
+      <td class="num">{{ r.overturned if r.overturned else '' }}</td>
       <td class="num" data-sort="{{ r.years_experience }}">{{ r.years_experience }} yr{{ 's' if r.years_experience != 1 }}</td>
       <td class="num">{{ r.games }}</td>
       <td class="num">{{ r.penalties_per_game }}</td>

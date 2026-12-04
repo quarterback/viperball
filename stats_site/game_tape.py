@@ -224,10 +224,17 @@ def _officials(fr, names):
         if who:
             out.append(f"{who} got away with {b['penalty_missed'].lower().replace('-', ' ')}" + (f" in the {qtxt} quarter." if qtxt else "."))
     ch = ref.get("challenged_calls") or 0
+    reviews = ref.get("review_log")
     if ch:
-        ov = ref.get("overturned_calls") or 0
+        if reviews is None:
+            ov = ref.get("overturned_calls") or 0
+        else:
+            ov = sum(1 for r in reviews if r.get("by") != "booth" and r.get("overturned"))
         out.append(f"{word(ch, True)} challenge{'s were' if ch != 1 else ' was'} thrown and "
                    + ("none overturned a call." if not ov else f"{word(ov)} overturned a call." if ov == 1 else f"{word(ov)} overturned calls."))
+    booth = sum(1 for r in (reviews or []) if r.get("by") == "booth" and r.get("overturned"))
+    if booth:
+        out.append(f"The booth reversed {word(booth)} call{'s' if booth != 1 else ''} on review.")
     return {"crew": crew, "text": " ".join(out)}
 
 
