@@ -203,7 +203,7 @@ The offense has 40 seconds to snap. Delay of game is a 5 yard penalty and the do
 
 ### Replay Review
 
-Replay review is used in college games only. Professional and high school games have none, and their calls stand.
+Replay review is used in college games. Professional games keep their own coach's challenge: each team has 3 a game for the spot of the ball, a turnover on downs, a fumble or interception ruling, a catch on a kick pass, or a short touchdown, never a penalty; a failed challenge costs a timeout, and inside the 3 minute warning the booth corrects a bad spot. High school games have no review, and their calls stand.
 
 **The booth.** A replay official reviews every score, every turnover and every ejection foul. A wrong ruling on the field (a runner ruled down short of the goal line, a fumble ruled down by contact, a kick ruled no good) is reversed, so the result stands as it happened. Inside the 3 minute warning of each half, and of each overtime period, the booth also reviews every flag thrown during or after a play and every spot; coaches do not challenge there.
 

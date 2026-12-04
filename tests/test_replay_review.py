@@ -64,13 +64,18 @@ def test_college_games_have_a_scorecard_and_reviews_only_reverse_real_mistakes(c
         assert ref["home_challenges_remaining"] >= 0 and ref["away_challenges_remaining"] >= 0
 
 
-def test_pro_games_have_no_replay_review():
-    g = _game(0, level="pro")
-    assert g["referee"]["replay_review"] is False
-    assert g["referee"]["review_log"] == []
-    assert g["referee"]["challenged_calls"] == 0
-    assert not any("CHALLENGE" in p["description"] or "BOOTH REVIEW" in p["description"]
-                   for p in g["play_by_play"])
+def test_pro_games_keep_their_old_challenges_and_high_school_has_no_review():
+    pro = [_game(i, level="pro") for i in range(4)]
+    for g in pro:
+        ref = g["referee"]
+        assert ref["replay_review"] is False and ref["review_log"] == []
+        assert not any("BOOTH REVIEW" in p["description"] for p in g["play_by_play"])
+    # The old pro challenge (spot, turnover, catch, short touchdown) still runs.
+    assert sum(g["referee"]["challenged_calls"] for g in pro) > 0
+    hs = _game(0, level="high_school")
+    assert hs["referee"]["challenged_calls"] == 0 and hs["referee"]["review_log"] == []
+    assert not any("CHALLENGE" in p["description"] or "REVIEW" in p["description"]
+                   for p in hs["play_by_play"])
 
 
 def test_missed_fouls_and_pre_snap_flags_are_never_challenged(college_games):

@@ -9556,6 +9556,37 @@ class ViperballEngine:
             if getattr(self, "_replay_review", False):
                 self._review_spot(play)
                 self._booth_review_result(play)
+            elif getattr(self, "officiating_level", "college") == "pro":
+                # Pro games keep the challenge system they had: the spot, a
+                # turnover, a catch or a short touchdown, never a penalty.
+                is_auto_review = (self.state.quarter in (2, 4)
+                                  and self.state.time_remaining <= 180)
+                if is_auto_review:
+                    # The booth reviews every play here; a bad spot is fixed.
+                    if getattr(play, "_spot_undo", None) and self._undo_spot_error(play):
+                        self.referee_crew.overturned_calls += 1
+                        play.description += " | REPLAY REVIEW — spot corrected"
+                else:
+                    challenge_result = self._coach_considers_challenge(play)
+                    if challenge_result:
+                        is_success = not challenge_result.startswith("FAILED:")
+                        team_key = challenge_result if is_success else challenge_result.split(":")[1]
+                        team_name = (self.home_team.name if team_key == "home"
+                                    else self.away_team.name)
+                        challenges_left = (self.state.home_challenges if team_key == "home"
+                                          else self.state.away_challenges)
+                        if is_success:
+                            fixed = (", spot corrected"
+                                     if getattr(play, "spot_error_corrected", False) else "")
+                            play.description += (
+                                f" | CHALLENGE {team_name} — OVERTURNED{fixed}"
+                                f" ({challenges_left} remaining)"
+                            )
+                        else:
+                            play.description += (
+                                f" | CHALLENGE {team_name} — call stands"
+                                f" ({challenges_left} remaining)"
+                            )
             # Review is over; the bad spot, if any, now stands for good.
             play._spot_undo = None
             play._spot_record = None
@@ -11214,6 +11245,206 @@ class ViperballEngine:
                 return _ph_pen
 
         return None
+
+    # ── Pro challenge system, kept as it was before college review ──
+    def _coach_considers_challenge(self, play) -> Optional[str]:
+        """Coach evaluates ANY play and considers challenging the ruling.
+
+        Coaches challenge more than just penalties — they challenge:
+        - Penalty calls (was there really a foul?)
+        - Spot of the ball (close first-down situations)
+        - Catch/no-catch (kick pass completions near sideline)
+        - Fumble rulings (was it really a fumble?)
+        - Scoring plays (did the ball cross the goal line?)
+
+        The coach does NOT know the truth.  Their decision is based on:
+        - Ref crew reputation (worse crews get challenged more)
+        - Coach judgment quality (clock_management as proxy)
+        - Game situation (close game, late quarter, high stakes)
+        - Play type (close gains near the marker, borderline catches)
+
+        The challenge success rate varies by coach quality, matching
+        real NFL data: ~40-45% average, Daboll at 71%, McDaniel at 21%.
+
+        Returns the challenging team name if challenge was thrown, None otherwise.
+        The caller determines outcome based on whether a blown call existed.
+        """
+        # ── Determine which team might challenge and why ──
+        challenger = None
+        challenge_reason = ""
+        base_prob = 0.0
+
+        off_side = self.state.possession
+        def_side = "away" if off_side == "home" else "home"
+
+        # Penalties are NOT challengeable (same as NFL rules).
+        # Coaches can only challenge the play itself: spot, catch,
+        # fumble, and scoring.
+
+        # Situation 0: the ball really was spotted wrong.  The side it hurt
+        # sees the replay on the board and is far more likely to throw the
+        # flag, most of all when the spot decided a first down.
+        spot_undo = getattr(play, "_spot_undo", None)
+        if spot_undo:
+            challenger = off_side if getattr(play, "spot_error", 0) < 0 else def_side
+            if spot_undo.get("possession") != off_side:
+                # The bad spot turned the ball over: the old offense is now
+                # on defense and it is the side that was hurt.
+                challenger = def_side
+            challenge_reason = "spot"
+            base_prob = 0.35 if spot_undo["result"] != play.result else 0.08
+
+        # Situation 1: Close first-down/scoring situation — offense challenges
+        # the spot of the ball when they JUST missed
+        elif play.result in ("gain",) and play.yards_gained > 0:
+            ytg = getattr(self, '_pre_play_ytg', self.state.yards_to_go)
+            # Just barely short of the first down marker (within 2 yards)
+            if 0 < ytg - play.yards_gained <= 2:
+                challenger = off_side
+                challenge_reason = "spot"
+                base_prob = 0.12  # ~12% when barely short
+
+            # Also challenge close gains on late downs (4th-6th)
+            elif self.state.down >= 4 and 0 < ytg - play.yards_gained <= 4:
+                challenger = off_side
+                challenge_reason = "spot"
+                base_prob = 0.06  # ~6% on late-down close plays
+
+        # Situation 2: Turnover — losing team challenges the ruling
+        elif play.result in ("fumble", "lateral_intercepted", "kick_pass_intercepted"):
+            challenger = off_side
+            challenge_reason = "turnover"
+            base_prob = 0.08  # ~8% on turnovers
+
+        # Situation 3: Incomplete kick pass — offense challenges catch ruling
+        elif play.result in ("incomplete",) or (play.play_type == "kick_pass" and play.yards_gained == 0):
+            challenger = off_side
+            challenge_reason = "catch"
+            base_prob = 0.04  # ~4% on incompletions
+
+        # Situation 4: Touchdown — defense challenges if it was close
+        elif play.result == "touchdown" and play.yards_gained <= 5:
+            challenger = def_side
+            challenge_reason = "scoring"
+            base_prob = 0.06  # ~6% on short TD runs
+
+        # Situation 5: Turnover on downs — offense challenges spot
+        elif play.result == "turnover_on_downs":
+            challenger = off_side
+            challenge_reason = "spot"
+            base_prob = 0.10  # ~10% on TOD (high stakes)
+
+        if challenger is None or base_prob <= 0:
+            return None
+
+        challenges_left = (self.state.home_challenges if challenger == "home"
+                          else self.state.away_challenges)
+        if challenges_left <= 0:
+            return None
+
+        # ── Coach judgment modifiers ──
+        coach_mods = (self.home_coaching_mods if challenger == "home"
+                     else self.away_coaching_mods)
+        clock_mgmt = coach_mods.get("clock_management", 0.5)
+
+        # Ref reputation: worse crews → more suspicious → challenge more
+        ref_factor = 0.8 + (1.0 - self.referee_crew.accuracy) * 4.0  # 0.88-1.16
+
+        # Game situation: close games and late quarters raise stakes
+        score_diff = abs(self._get_score_diff())
+        situation = 1.0
+        if score_diff <= 9:
+            situation *= 1.3  # Close game
+        if self.state.quarter >= 3:
+            situation *= 1.2  # Second half
+
+        # Coach trigger rate: bad coaches challenge MORE (lower threshold)
+        # but succeed LESS (they challenge correct calls too often).
+        # Good coaches challenge LESS but succeed MORE.
+        coach_trigger = 1.2 - clock_mgmt * 0.6  # 0.6-1.2
+
+        gm = getattr(self, "_gm", None)
+        if gm is not None:
+            # The head coach weighs how much this ruling matters against
+            # keeping the challenge for later.
+            situation = gm.challenge_leverage(challenger)
+
+        challenge_prob = base_prob * ref_factor * situation * coach_trigger
+        challenge_prob = max(0.01, min(0.25, challenge_prob))
+
+        if random.random() >= challenge_prob:
+            return None  # Coach decides not to challenge
+
+        # ── Coach throws the flag ──
+        if challenger == "home":
+            self.state.home_challenges -= 1
+        else:
+            self.state.away_challenges -= 1
+
+        self.referee_crew.challenged_calls += 1
+
+        # ── Replay determines the truth ──
+        # Success rate depends on coach quality.  Good coaches pick
+        # better spots — their challenges are more likely to be correct.
+        # NFL data: 21% (McDaniel) to 71% (Daboll), avg ~42%.
+        #
+        # clock_mgmt 0.0 → 25% success (bad judgment)
+        # clock_mgmt 0.5 → 40% success (average)
+        # clock_mgmt 1.0 → 60% success (elite judgment)
+        success_rate = 0.25 + clock_mgmt * 0.35
+
+        # Blown calls are always overturned if challenged
+        has_blown_call = (play.penalty and play.penalty.blown_call) if challenge_reason == "penalty" else False
+        # For non-penalty challenges, the spot/catch/fumble was a
+        # "judgment call" by the ref — success rate applies directly
+        challenge_succeeds = has_blown_call or (random.random() < success_rate)
+        if challenge_reason == "spot":
+            # Replay can measure a spot.  It is overturned exactly when the
+            # officials got it wrong, and the ball moves back when it is.
+            challenge_succeeds = self._undo_spot_error(play)
+
+        if challenge_succeeds:
+            self.referee_crew.overturned_calls += 1
+            self.referee_crew.blown_call_log.append({
+                "type": f"{challenge_reason}_overturned",
+                "quarter": self.state.quarter,
+                "time_remaining": self.state.time_remaining,
+                "reason": challenge_reason,
+                "challenger": challenger,
+                "field_position": self.state.field_position,
+            })
+        else:
+            # Failed challenge — burn a timeout as penalty
+            burned = False
+            if challenger == "home":
+                if self.state.home_timeouts > 0:
+                    self.state.home_timeouts -= 1
+                    burned = True
+            else:
+                if self.state.away_timeouts > 0:
+                    self.state.away_timeouts -= 1
+                    burned = True
+            if burned:
+                self.timeout_log.append({
+                    "quarter": self.state.quarter,
+                    "time_remaining": self.state.time_remaining,
+                    "team": challenger,
+                    "team_name": (self.home_team if challenger == "home" else self.away_team).name,
+                    "category": "failed_challenge",
+                    "remaining": (self.state.home_timeouts if challenger == "home"
+                                  else self.state.away_timeouts),
+                    "play_number": self.state.play_number,
+                })
+            self.referee_crew.blown_call_log.append({
+                "type": "challenge_failed",
+                "quarter": self.state.quarter,
+                "time_remaining": self.state.time_remaining,
+                "reason": challenge_reason,
+                "challenger": challenger,
+                "field_position": self.state.field_position,
+            })
+
+        return challenger if challenge_succeeds else f"FAILED:{challenger}"
 
     # ── Replay review (college only; engine/officiating.py) ───────────
     # The booth reviews every score, turnover and ejection foul, and inside

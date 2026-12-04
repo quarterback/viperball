@@ -854,7 +854,10 @@ Officials do not flag every foul. A foul that happens can be called, let go beca
 
 ### Replay review
 
-Replay review is used in college games only. Professional and high school games have none.
+Replay review is used in college games. Professional games keep their own coach's challenge:
+3 a game for the spot, a turnover on downs, a fumble or interception ruling, a kick pass
+catch or a short touchdown, never a penalty; inside the 3 minute warning the booth corrects a
+bad spot. High school games have no review.
 
 - The booth reviews every score, every turnover and every ejection foul, and reverses a
   wrong ruling on the field.
@@ -1001,10 +1004,10 @@ lateral chain starter.
 
 - Timeouts: 6 per team for the whole game instead of 4 per half; 1 fresh timeout in each
   overtime period, with no carryover from regulation.
-- Replay review in college only: the booth reviews scores, turnovers and ejection fouls,
+- Replay review in college; professional games keep their old challenge; high school has none: the booth reviews scores, turnovers and ejection fouls,
   and every flag and spot inside the 3 minute warning. Coaches may challenge a flag thrown
-  during or after a play or the spot; fouls not called cannot be challenged. Challenges of
-  catches, fumbles and touchdowns are gone (the booth reviews those).
+  during or after a play or the spot; fouls not called cannot be challenged. In college,
+  challenges of catches, fumbles and touchdowns are gone (the booth reviews those).
 - Officiating scorecards and ratings; postseason crews come from the best rated officials.
 
 ### v3.0

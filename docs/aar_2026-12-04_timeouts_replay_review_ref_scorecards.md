@@ -10,8 +10,9 @@ The owner talked through how a team could appeal a bad call, then decided:
    Overtime gives an extra one. Timeouts from regulation do not carry into overtime.
 2. **Review, the hybrid option.** The booth reviews scores, turnovers and ejection fouls;
    coaches challenge everything else that can be challenged. A missed foul cannot be
-   challenged. Review is for college games only: professional games do not get it now and
-   high school games never will.
+   challenged. The new review is for college games. Professional games keep the challenge
+   system they had (the owner did not want it changed), and high school games never get
+   review.
 3. **Who reads the replay.** The strength and conditioning coach, so the seat has more to do
    and is worth having.
 4. **Overturns count against officials.** Build a visible referee scorecard and one overall
@@ -75,7 +76,9 @@ The box score now reads "N used / N left", with "in OT" after an overtime.
 
 ### Replay review (college only)
 
-`ViperballEngine._replay_review` is on only when the officiating level is college.
+`ViperballEngine._replay_review` is on only when the officiating level is college. Pro games
+run the old challenge code unchanged (`_coach_considers_challenge`); high school games have
+no challenges or booth at all (they had the old challenge before).
 
 * **The booth** reviews every score, every turnover and every ejection foul. Now and then
   the ruling on the field was wrong (ruled down short, ruled down by contact, kick ruled no
@@ -155,7 +158,7 @@ overturned, points saved +0.21 (spread 2.9).
 
 `tests/test_replay_review.py`: six timeouts and one per overtime period; used plus left is
 six; college games have a scorecard and every reversal is on the crew's record; pro games
-have no review; only flags, spots, scores, kicks, turnovers and ejections are reviewed; a
+keep the old challenge and high school games have no review; only flags, spots, scores, kicks, turnovers and ejections are reviewed; a
 sharp eye challenges less and wins more; video shows plain view fouls more than holding; an
 overturned call counts half; the S&C replay rating is stable and in her overall; postseason
 crews are the best rated officials not yet working that week; the officials pages show
@@ -170,5 +173,7 @@ TEST_RESULTS_PLACEHOLDER
   the next season. That was already so.
 * The booth only fixes wrong rulings on plays that really were scores or turnovers. A play
   wrongly ruled a score is not modeled.
-* Professional and international games lost their challenges, as asked.
+* Professional and international games keep the old challenge, including its dice roll on
+  catches, fumbles and touchdowns, as the owner asked. High school title games lost the old
+  challenge.
 * The NiceGUI app was not touched.
