@@ -1157,12 +1157,15 @@ async def stats_do(request: Request):
         target = back
         return RedirectResponse(f"{target}{'&' if '?' in target else '?'}err={quote(str(msg or f'Error {code}'))}", status_code=303)
     m = re.match(r"/sessions/([0-9a-f-]{36})(/|$)", path)
+    saved = True
     if m and method != "DELETE":
-        _save_in_background(m.group(1))
+        saved = await run_in_threadpool(_save_session, m.group(1))
     nxt = form.get("_next")
     target = nxt.format(**{k: quote(str(v), safe='') for k, v in fill.items()}) if nxt else back
     ok = form.get("_ok")
-    if ok:
+    if not saved:
+        target = f"{target}{'&' if '?' in target else '?'}err={quote(_SAVE_FAILED)}"
+    elif ok:
         target = f"{target}{'&' if '?' in target else '?'}ok={quote(ok)}"
     return RedirectResponse(target, status_code=303)
 
@@ -1641,11 +1644,13 @@ async def dynasty_new_submit(request: Request):
     if code >= 400:
         msg = data.get("detail", code) if isinstance(data, dict) else code
         return RedirectResponse(f"/stats/dynasty/new?err={quote(str(msg))}", status_code=303)
-    # The dynasty exists once the API call returns. Writing the save can be
-    # slow or fail on a small server; never let it stop the player from
-    # reaching the next step.
-    _save_in_background(sid)
-    return RedirectResponse(f"/stats/dynasty/{sid}/", status_code=303)
+    # Do not report a successful creation until its playable checkpoint
+    # has been written. Keep the in-memory dynasty accessible on failure.
+    saved = await run_in_threadpool(_save_session, sid)
+    target = f"/stats/dynasty/{sid}/"
+    if not saved:
+        target += "?err=" + quote(_SAVE_FAILED)
+    return RedirectResponse(target, status_code=303)
 
 
 def _scout_on(request) -> bool:
@@ -1685,11 +1690,13 @@ def _scouted_offseason_rows(sess, ctx):
 async def dynasty_hub(request: Request, session_id: str):
     code, status = await _api_call("GET", f"/sessions/{session_id}/dynasty/status")
     if code >= 400:
-        raise HTTPException(404, "No dynasty in this session")
+        detail = status.get("detail") if isinstance(status, dict) else None
+        raise HTTPException(code, detail or "No dynasty in this session")
     api = _get_api()
     sess = api["sessions"].get(session_id, {})
     ctx = {"session_id": session_id, "status": status, "phase": sess.get("phase"),
-           "can_download": sess.get("season") is not None}
+           "can_download": sess.get("dynasty") is not None,
+           "save_error": sess.get("_save_error")}
     oc, off = await _api_call("GET", f"/sessions/{session_id}/offseason/status")
     ctx["offseason"] = off if oc < 400 else None
     season = sess.get("season")
@@ -1760,7 +1767,8 @@ async def college_advance(request: Request, session_id: str):
             A.season_portal_skip(session_id)
         except HTTPException as exc:
             return RedirectResponse(f"{back}?err={quote(str(exc.detail))}", status_code=303)
-        _save_in_background(session_id)
+        if not await run_in_threadpool(_save_session, session_id):
+            return RedirectResponse(f"{back}?err={quote(_SAVE_FAILED)}", status_code=303)
     elif what in sim_jobs.LABELS:
         sim_jobs.clear(session_id)
         sim_jobs.start(session_id, what)
@@ -1785,8 +1793,12 @@ async def college_play_by_play(request: Request, session_id: str):
     sess = await run_in_threadpool(A._get_session, session_id)
     season = A._require_season(sess)
     season.keep_play_by_play = form.get("keep") == "1"
-    _save_in_background(session_id)
-    return RedirectResponse(f"/stats/college/{session_id}/", status_code=303)
+    from urllib.parse import quote
+    saved = await run_in_threadpool(_save_session, session_id)
+    target = f"/stats/college/{session_id}/"
+    if not saved:
+        target += "?err=" + quote(_SAVE_FAILED)
+    return RedirectResponse(target, status_code=303)
 
 
 @router.get("/college/{session_id}/job.json", include_in_schema=False)
@@ -1823,38 +1835,34 @@ def _live_career(card, sess, team_name):
     return live(card, sess, team_name)
 
 
-def _save_in_background(session_id: str) -> None:
-    """Write the live save without holding up the page. A failed save is
-    logged with its full trace and never turns a finished action into an
-    error page."""
-    import asyncio
-    import logging
-    from starlette.concurrency import run_in_threadpool
-
-    async def _run():
-        try:
-            await run_in_threadpool(_save_session, session_id)
-        except Exception:
-            logging.getLogger("viperball").exception("Saving session %s failed", session_id)
-    try:
-        asyncio.get_running_loop().create_task(_run())
-    except RuntimeError:
-        try:
-            _save_session(session_id)
-        except Exception:
-            logging.getLogger("viperball").exception("Saving session %s failed", session_id)
+_SAVE_FAILED = ("Your latest progress could not be saved. The last successful save "
+                "is unchanged. Download a backup before closing or restarting the game.")
 
 
-def _save_session(session_id: str):
-    """Write the live save for a session after a change made outside a sim
-    job. Skipped while a job runs; the job saves when it ends."""
+def _save_session(session_id: str) -> bool:
+    """Persist mutations off the event loop before acknowledging the action."""
     from api import sim_jobs
     from engine import live_saves
-    api = _get_api()
-    sess = api["sessions"].get(session_id)
-    if sess is None or sim_jobs.running(session_id):
-        return
-    live_saves.save(session_id, sess)
+    sess = _get_api()["sessions"].get(session_id)
+    if not live_saves.has_game(sess):
+        return True
+    if sim_jobs.running(session_id):
+        return True  # The sim job owns the next checkpoint.
+    return live_saves.save(session_id, sess)
+
+
+@router.post("/college/{session_id}/save")
+async def retry_save(request: Request, session_id: str):
+    from api import sim_jobs
+    from urllib.parse import quote
+    sess = await run_in_threadpool(_get_api()["get_session"], session_id)
+    target = (f"/stats/dynasty/{session_id}/" if sess.get("dynasty") is not None
+              else f"/stats/college/{session_id}/")
+    if sim_jobs.running(session_id):
+        return RedirectResponse(target + "?err=" + quote("A sim is running. Wait until it finishes to save."), status_code=303)
+    saved = await run_in_threadpool(_save_session, session_id)
+    msg = "?ok=" + quote("Saved") if saved else "?err=" + quote(_SAVE_FAILED)
+    return RedirectResponse(target + msg, status_code=303)
 
 
 @router.get("/college/{session_id}/", response_class=HTMLResponse)
@@ -1863,7 +1871,7 @@ def college_season(request: Request, session_id: str):
     try:
         sess = api["get_session"](session_id)
     except HTTPException:
-        raise HTTPException(404, "Session not found")
+        raise
     season = sess.get("season")
     if not season:
         raise HTTPException(404, "No active season")
@@ -1914,6 +1922,7 @@ def college_season(request: Request, session_id: str):
         standings=standings,
         latest_poll=latest_poll,
         dynasty=dynasty,
+        save_error=sess.get("_save_error"),
         total_games=total_games,
         games_played=games_played,
         total_weeks=total_weeks,
