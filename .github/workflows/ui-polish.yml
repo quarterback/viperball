@@ -6,6 +6,12 @@ on:
       - 'stats_site/**'
       - 'nicegui_app/**'
       - 'tests/test_ui_unslop.py'
+      - 'tests/test_dynasty_live_saves.py'
+      - 'engine/live_saves.py'
+      - 'engine/db.py'
+      - 'api/sim_jobs.py'
+      - 'api/main.py'
+      - 'api/saves_api.py'
       - 'scripts/ui_visual_audit.py'
       - '.github/workflows/ui-polish.yml'
   workflow_dispatch:
@@ -23,7 +29,7 @@ jobs:
       - run: python -m pip install -r requirements.txt pytest playwright
       - run: python -m playwright install --with-deps chromium webkit
       - name: Template and page regression
-        run: python -m pytest -q tests/test_ui_unslop.py
+        run: python -m pytest -q tests/test_ui_unslop.py tests/test_dynasty_live_saves.py tests/test_lazy_box_scores.py
       - name: Browser screenshots and keyboard interaction
         run: python scripts/ui_visual_audit.py
       - uses: actions/upload-artifact@v4
