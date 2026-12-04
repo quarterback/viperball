@@ -36,7 +36,7 @@ def test_every_interception_and_pick_six_is_credited_to_a_defender(games):
             assert sum(p["int_return_tds"] for p in players) == thrown["int_return_tds"]
 
 
-def test_timeouts_used_and_remaining_reconcile_per_half(games):
+def test_timeouts_used_and_remaining_reconcile_for_the_game(games):
     for g in games:
         if any(p["quarter"] > 4 for p in g["play_by_play"]):
             continue
@@ -44,8 +44,8 @@ def test_timeouts_used_and_remaining_reconcile_per_half(games):
         for side, _ in sides():
             st = g["stats"][side]
             assert st["timeouts_used"] == logged[side] == st["timeouts_1h"] + st["timeouts_2h"]
-            assert st["timeouts_2h"] + st["timeouts_remaining"] == 4
-            assert st["timeouts_remaining_period"] == "2H"
+            assert st["timeouts_used"] + st["timeouts_remaining"] == 6
+            assert st["timeouts_remaining_period"] == "game"
 
 
 def test_lateral_percent_matches_lateral_efficiency(games):

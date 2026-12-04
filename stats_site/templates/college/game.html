@@ -740,9 +740,9 @@ button.tp-cell:hover { filter: brightness(.95); }
   {% if as_.get('timeouts_used') is not none or hs.get('timeouts_used') is not none %}
   {{ section_header('TIMEOUTS') }}
   <tr>
-    <td class="num">{{ as_.get('timeouts_used', 0) }} used / {{ as_.get('timeouts_remaining', 0) }} left in {{ as_.get('timeouts_remaining_period', '2H') }}</td>
+    <td class="num">{{ as_.get('timeouts_used', 0) }} used / {{ as_.get('timeouts_remaining', 0) }} left{% if as_.get('timeouts_remaining_period') == 'OT' %} in OT{% endif %}</td>
     <td>Timeouts used</td>
-    <td class="num">{{ hs.get('timeouts_used', 0) }} used / {{ hs.get('timeouts_remaining', 0) }} left in {{ hs.get('timeouts_remaining_period', '2H') }}</td>
+    <td class="num">{{ hs.get('timeouts_used', 0) }} used / {{ hs.get('timeouts_remaining', 0) }} left{% if hs.get('timeouts_remaining_period') == 'OT' %} in OT{% endif %}</td>
   </tr>
   <tr>
     <td class="num" style="font-size:12px;">1H: {{ as_.get('timeouts_1h', 0) }} · 2H: {{ as_.get('timeouts_2h', 0) }}</td>
@@ -1276,7 +1276,20 @@ button.tp-cell:hover { filter: brightness(.95); }
   &middot; <span style="color:var(--red)">{{ bc_log|length }} questionable call{{ 's' if bc_log|length != 1 }}</span>
   {% endif %}
   {% if ref.get('challenged_calls', 0) %}
-  &middot; {{ ref.challenged_calls }} challenge{{ 's' if ref.challenged_calls != 1 }} ({{ ref.get('overturned_calls', 0) }} overturned)
+  &middot; {{ ref.challenged_calls }} challenge{{ 's' if ref.challenged_calls != 1 }}
+  {% endif %}
+  {% if ref.get('overturned_calls', 0) %}
+  &middot; {{ ref.overturned_calls }} call{{ 's' if ref.overturned_calls != 1 }} overturned on review
+  {% endif %}
+  {% set rsc = ref.get('scorecard') %}
+  {% if rsc and rsc.get('calls') %}
+  <div style="margin-top:4px">
+    <strong>Scorecard:</strong>
+    {{ rsc.correct }} of {{ rsc.calls }} calls right ({{ rsc.accuracy }}%, expected {{ rsc.expected_accuracy }}%)
+    &middot; impact {{ rsc.impact }} pts
+    &middot; favor {{ '%+.2f'|format(rsc.favor) }} pts{% if rsc.favor > 0 %} toward {{ fr.get('final_score', {}).get('home', {}).get('team', 'the home side') }}{% elif rsc.favor < 0 %} toward {{ fr.get('final_score', {}).get('away', {}).get('team', 'the visitors') }}{% endif %}
+    &middot; points saved {{ '%+.2f'|format(rsc.value) }}
+  </div>
   {% endif %}
 </div>
 {% endif %}

@@ -60,7 +60,8 @@ def test_line_play_rating_is_derived_once_and_stays():
     new = fo.new_sc("seed:team:2026", 60, 2026)
     assert new["line_play"] == fo.sc_line_play(dict(new, line_play=None))
     old = pickle.loads(pickle.dumps({k: v for k, v in new.items() if k != "line_play"}))
-    assert fo.sc_view(old, 2027)["ratings"][-1]["value"] == new["line_play"]
+    ratings = {r["key"]: r["value"] for r in fo.sc_view(old, 2027)["ratings"]}
+    assert ratings["line_play"] == new["line_play"]
 
 
 def test_elite_sc_builds_the_lines_and_a_poor_one_adds_nothing():

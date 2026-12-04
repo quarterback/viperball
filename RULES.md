@@ -1,6 +1,6 @@
-# Viperball Official Rulebook (v3.0)
+# Viperball Official Rulebook (v3.1)
 
-**Current documentation:** Version 3.0 describes thirteen players per side, the Concierge, the flex slot, the Wide Monitor and the Rover. Deep End is the new name for the Keeper return position. See the version history. [College competition rules](COLLEGE_RULES.md) cover league format; [analytics](ANALYTICS.md) covers stat attribution and models. A statistical correction is not a playing-rule change.
+**Current documentation:** Version 3.1 gives each team 6 timeouts per game and adds college replay review and officiating scorecards. Version 3.0 describes thirteen players per side, the Concierge, the flex slot, the Wide Monitor and the Rover. Deep End is the new name for the Keeper return position. See the version history. [College competition rules](COLLEGE_RULES.md) cover league format; [analytics](ANALYTICS.md) covers stat attribution and models. A statistical correction is not a playing-rule change.
 
 This is the full rulebook. The README carries the same rules in shorter form, and the two
 must agree. When the engine and this book disagree, the disagreement is a bug in one of
@@ -94,7 +94,8 @@ The game clock runs between plays except:
 
 ### Timeouts
 
-Each team has 4 timeouts per half. Unused timeouts do not carry over.
+Each team has 6 timeouts per game, to use in either half. Each overtime period gives each
+team 1 fresh timeout; timeouts left from regulation do not carry into overtime.
 
 ### Play clock
 
@@ -851,12 +852,40 @@ side on close calls.
 
 Officials do not flag every foul. A foul that happens can be called, let go because it did not affect the play (holding away from the ball, a word after the whistle instead of a flag), or missed. Fouls in plain view, such as false starts and forward laterals, are almost always flagged; holding and coverage contact are flagged mostly when they affect the play. Crews differ in how tightly they call a game, a crew that leans toward the home side misses a few more home fouls on close calls, and late in a close fourth quarter officials let more judgment calls go. Crews also throw the occasional flag for a foul that did not happen. College crews are less accurate on average than pro crews and spread much further apart, in accuracy, in how tightly they call a game and in home lean, because there are far more of them with less training and review; high school crews spread further still. The box score shows each game's flags, fouls let go, missed calls and bad flags.
 
-### Coach's challenge
+### Replay review
 
-Each team has 3 challenges per game. A coach may challenge the spot of the ball, a turnover
-on downs, a fumble or interception ruling, a kick pass catch or a short touchdown.
-Penalties cannot be challenged. Inside the 3 minute warning, plays are reviewed
-automatically.
+Replay review is used in college games only. Professional and high school games have none.
+
+- The booth reviews every score, every turnover and every ejection foul, and reverses a
+  wrong ruling on the field.
+- Inside the 3 minute warning of each half and of each overtime period, the booth also
+  reviews every flag thrown during or after a play and every spot. Coaches do not
+  challenge there.
+- Elsewhere each team has 3 challenges per game. A coach may challenge a flag thrown during
+  or after a play, or the spot of the ball. Flags before the snap and fouls that were not
+  called cannot be challenged.
+- A team must have a timeout to challenge. A failed challenge costs that timeout.
+- A review reverses a call only when the officials got it wrong and the video shows it.
+  Fouls in plain view almost always show; holding and illegal blocks in the line rarely do.
+  A flag picked up on review comes off and the play stands as it ran.
+- The S&C coach reads the sideline replay for the head coach; her replay judgment sets how
+  well.
+
+### Scorecards and postseason crews
+
+Every college game gives its crew a scorecard. Each call is graded against what happened:
+fouls seen and missed, flags for fouls that did not happen, spots, and rulings on scores
+and turnovers. A foul let go because it did not affect the play counts as right.
+
+- Accuracy is the share of calls right. Expected accuracy is what an average crew at the
+  same level would have managed on the same calls.
+- Impact is the expected points that mistakes left standing moved. Favor is how much of
+  that went toward the home side; negative means toward the visitors.
+- Points saved is what an average crew would have cost on those calls minus what this crew
+  cost. A call overturned on review still counts against the crew, at half its points.
+- An official's rating is points saved per game, with four average games added to every
+  record. Postseason crews are built from the best rated officials who have not already
+  worked a game that week.
 
 ---
 
@@ -866,7 +895,8 @@ automatically.
 - Postseason games (bowls and playoffs) go to overtime.
 - Each overtime period is 8 minutes. The visiting team receives first and possession
   alternates each period. Each period starts from the receiving team's own 20.
-- Each team gets 4 fresh timeouts per period, and the 3 minute warning applies.
+- Each team gets 1 fresh timeout per period. Regulation timeouts do not carry over. The
+  3 minute warning applies.
 - Periods continue until the tie is broken, up to five.
 
 ---
@@ -966,6 +996,16 @@ lateral chain starter.
 ---
 
 ## 20. Version History
+
+### v3.1, December 4, 2026
+
+- Timeouts: 6 per team for the whole game instead of 4 per half; 1 fresh timeout in each
+  overtime period, with no carryover from regulation.
+- Replay review in college only: the booth reviews scores, turnovers and ejection fouls,
+  and every flag and spot inside the 3 minute warning. Coaches may challenge a flag thrown
+  during or after a play or the spot; fouls not called cannot be challenged. Challenges of
+  catches, fumbles and touchdowns are gone (the booth reviews those).
+- Officiating scorecards and ratings; postseason crews come from the best rated officials.
 
 ### v3.0
 

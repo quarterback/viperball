@@ -59,7 +59,7 @@ def test_rule_numbers_match_engine():
     state = GameState()
     assert state.down == 1 and state.yards_to_go == 20
     assert state.time_remaining == 600
-    assert state.home_timeouts == state.away_timeouts == 4
+    assert state.home_timeouts == state.away_timeouts == 6
     assert state.home_challenges == state.away_challenges == 3
     assert V2_ENGINE_CONFIG["play_clock_limit"] == 40
     assert V2_ENGINE_CONFIG.get("starting_yard_line", 20) == 20
@@ -70,7 +70,7 @@ def test_rule_numbers_match_engine():
         assert "four 10 minute quarters" in text.lower() or "four 10-minute quarters" in text.lower()
         assert "40 seconds" in text
         assert "8-minute periods" in text or "8 minutes" in text
-        assert "4 timeouts per half" in text or "4 per half" in text
+        assert "6 timeouts per game" in text
         assert "3 challenges per game" in text
 
 

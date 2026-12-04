@@ -185,3 +185,175 @@ def decide(name: str, crew, late_close: bool = False, playoff: bool = False,
         return ("called" if rng.random() < min(0.99, p) else "missed"), True
     p = call_immaterial * factor
     return ("called" if rng.random() < min(0.95, p) else "no_call"), False
+
+
+# ── Replay review (college only) ────────────────────────────────────────────
+#
+# Pro and high school games have no replay.  In college the booth reviews
+# every score, every turnover and every ejection foul, and inside the 3
+# minute warning it reviews every flag and spot.  Elsewhere a coach may
+# challenge a flag that was thrown or the spot of the ball.  A foul that was
+# not called cannot be challenged.
+#
+# A review only overturns a call the officials really got wrong, and only
+# when the video shows it.  Fouls in plain view show on video almost always;
+# holding inside a pile rarely does, so a bad holding flag often stands.
+VIDEO_PROOF: Dict[str, float] = {
+    "procedural": 0.95,
+    "ball": 0.92,
+    "safety": 0.85,
+    "coverage": 0.70,
+    "conduct": 0.60,
+    "blocking": 0.45,
+}
+SPOT_VIDEO_PROOF = 0.85
+
+# The coach's read of the sideline replay.  Her S&C coach watches it and
+# tells her how sure she is.  What the S&C coach sees is noisy, and the
+# noise shrinks with her replay judgment.  Every staff believes its own eye
+# is good, so a poor one is sure of calls she has wrong and challenges too
+# often.  A flag or spot is challenged when that belief, weighed by how much
+# the call matters, clears the bar.
+REPLAY_NOISE_POOR = 0.60       # signal noise at replay judgment 0
+REPLAY_NOISE_GAIN = 0.40       # noise removed at replay judgment 1
+REPLAY_NOISE_BELIEVED = 0.35   # the noise every staff thinks it has
+CHALLENGE_BAR = 0.50
+FLAG_PRIOR = 0.04              # share of flags a staff expects to be wrong
+SPOT_PRIOR = 0.03              # share of close spots a staff expects to be wrong
+
+# On field rulings on scores and turnovers (did the ball cross, was he down
+# before the ball came out) are wrong now and then.  The booth reviews every
+# one and reverses a wrong ruling, so the game always gets the right result;
+# the crew is charged with the call it got wrong on the field.
+RULING_ERROR_BASE = 0.004
+RULING_ERROR_PER_INACCURACY = 0.2
+
+
+def video_proof(name: str) -> float:
+    return VIDEO_PROOF[foul_class(name)]
+
+
+def ruling_error_rate(crew) -> float:
+    accuracy = getattr(crew, "accuracy", 0.95) or 0.95
+    return RULING_ERROR_BASE + RULING_ERROR_PER_INACCURACY * (1.0 - accuracy)
+
+
+def replay_belief(wrong: bool, eye: float, prior: float, rng=random) -> float:
+    """How sure a staff is that a call is wrong after seeing the replay.
+
+    `eye` is the S&C coach's replay judgment, 0 to 1."""
+    import math
+    noise = REPLAY_NOISE_POOR - REPLAY_NOISE_GAIN * max(0.0, min(1.0, eye))
+    signal = (1.0 if wrong else 0.0) + rng.gauss(0.0, noise)
+    llr = (signal - 0.5) / (REPLAY_NOISE_BELIEVED ** 2)
+    odds = prior / (1.0 - prior) * math.exp(max(-30.0, min(30.0, llr)))
+    return odds / (1.0 + odds)
+
+
+def wants_challenge(belief: float, stakes: float) -> bool:
+    return belief >= CHALLENGE_BAR / max(0.25, stakes)
+
+
+# ── Scorecard (after Umpire Scorecards) ─────────────────────────────────────
+#
+# Every call a crew makes goes on its scorecard: each foul it saw or did not
+# see, each flag for a foul that did not happen, each bad spot and each wrong
+# ruling on a score or turnover.  For every one the engine knows the truth,
+# what the call was worth in expected points, which side it helped, and how
+# likely an average crew at the same level was to miss it.  From those:
+#
+#   accuracy            share of calls right
+#   expected accuracy   what an average crew would have managed on the
+#                       same calls (hard games lower it, easy games raise it)
+#   above expected      the difference
+#   impact              points the crew's uncorrected mistakes moved
+#   favor               of that, how much went to the home side (negative
+#                       means toward the visitors)
+#   overturned          calls reversed by the booth or a coach's challenge
+#   value               points saved against an average crew: the impact
+#                       an average crew would have had, minus this crew's
+#                       impact, minus half of what its overturned calls
+#                       would have cost.  A call fixed on review still
+#                       counts against the crew, at half weight.
+OVERTURN_WEIGHT = 0.5
+#: Typical expected points of a bad flag and of a bad spot (measured over
+#: simulated college games), used for the share an average crew would make.
+PHANTOM_TYPICAL_IMPACT = 0.6
+SPOT_TYPICAL_IMPACT = 0.35
+
+
+def level_accuracy(crew) -> float:
+    return LEVELS.get(getattr(crew, "level", "college") or "college", LEVELS["college"])["acc_mean"]
+
+
+def average_miss_chance(name: str, crew, late_close: bool = False,
+                        playoff: bool = False) -> float:
+    """Chance an average crew at this crew's level misses a foul that
+    affected the play."""
+    from engine.discipline import IMMEDIATE_EJECTION
+    acc = level_accuracy(crew)
+    if name in IMMEDIATE_EJECTION:
+        return 1.0 - min(0.99, acc)
+    cls = foul_class(name)
+    see = FOUL_CLASSES[cls][1]
+    factor = 1.0
+    if cls in JUDGMENT_CLASSES:
+        if late_close:
+            factor *= LATE_CLOSE_CALL_FACTOR
+        if playoff:
+            factor *= PLAYOFF_CALL_FACTOR
+    return 1.0 - min(0.99, see * factor * (acc / 0.95) ** 3)
+
+
+def average_phantom_rate(crew) -> float:
+    return 0.0005 + (1.0 - level_accuracy(crew)) * 0.01
+
+
+def average_spot_rate(crew) -> float:
+    return 0.001 + (1.0 - level_accuracy(crew)) * 0.015
+
+
+def average_ruling_rate(crew) -> float:
+    return RULING_ERROR_BASE + RULING_ERROR_PER_INACCURACY * (1.0 - level_accuracy(crew))
+
+
+def scorecard(crew) -> dict:
+    """One game's scorecard for a crew."""
+    calls = list(getattr(crew, "call_log", None) or [])
+    decisions = len(calls)
+    wrong = [c for c in calls if c.get("wrong")]
+    x_errors = sum(c.get("x", 0.0) for c in calls) + getattr(crew, "x_errors_extra", 0.0)
+    x_impact = (sum(c.get("x", 0.0) * c.get("raw", 0.0) for c in calls)
+                + getattr(crew, "x_impact_extra", 0.0))
+    impact = sum(c.get("actual", 0.0) for c in wrong)
+    favor = sum(c.get("actual", 0.0) * (1 if c.get("benefit") == "home" else -1)
+                for c in wrong if c.get("benefit") in ("home", "away"))
+    overturned = [c for c in wrong if c.get("overturned")]
+    fixed_raw = sum(c.get("raw", 0.0) for c in overturned)
+    value = x_impact - impact - OVERTURN_WEIGHT * fixed_raw
+    acc = 1.0 - len(wrong) / decisions if decisions else 1.0
+    x_acc = 1.0 - x_errors / decisions if decisions else 1.0
+    by_kind = {}
+    for c in wrong:
+        by_kind[c["kind"]] = by_kind.get(c["kind"], 0) + 1
+    reviews = list(getattr(crew, "review_log", None) or [])
+    return {
+        "calls": decisions,
+        "correct": decisions - len(wrong),
+        "errors": len(wrong),
+        "expected_errors": round(x_errors, 2),
+        "accuracy": round(100 * acc, 1),
+        "expected_accuracy": round(100 * x_acc, 1),
+        "above_expected": round(100 * (acc - x_acc), 1),
+        "impact": round(impact, 2),
+        "favor": round(favor, 2),
+        "overturned": len(overturned),
+        "value": round(value, 2),
+        "errors_by_kind": by_kind,
+        "reviews": len(reviews),
+        "booth_reviews": sum(1 for r in reviews if r.get("by") == "booth"),
+        "challenges": sum(1 for r in reviews if r.get("by") != "booth"),
+        "worst": sorted(({k: c.get(k) for k in ("kind", "name", "quarter", "time", "raw",
+                                                   "actual", "benefit", "overturned", "reviewed_by")}
+                         for c in wrong), key=lambda c: -(c.get("raw") or 0))[:5],
+    }

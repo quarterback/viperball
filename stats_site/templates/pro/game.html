@@ -423,9 +423,9 @@
   {% if as_.get('timeouts_used') is not none or hs.get('timeouts_used') is not none %}
   {{ section_header('Timeouts') }}
   <tr>
-    <td class="num">{{ as_.get('timeouts_used', 0) }} used / {{ as_.get('timeouts_remaining', 0) }} left in {{ as_.get('timeouts_remaining_period', '2H') }}</td>
+    <td class="num">{{ as_.get('timeouts_used', 0) }} used / {{ as_.get('timeouts_remaining', 0) }} left{% if as_.get('timeouts_remaining_period') == 'OT' %} in OT{% endif %}</td>
     <td>Timeout usage</td>
-    <td class="num">{{ hs.get('timeouts_used', 0) }} used / {{ hs.get('timeouts_remaining', 0) }} left in {{ hs.get('timeouts_remaining_period', '2H') }}</td>
+    <td class="num">{{ hs.get('timeouts_used', 0) }} used / {{ hs.get('timeouts_remaining', 0) }} left{% if hs.get('timeouts_remaining_period') == 'OT' %} in OT{% endif %}</td>
   </tr>
   <tr>
     <td class="num gm-small">1H: {{ as_.get('timeouts_1h', 0) }} · 2H: {{ as_.get('timeouts_2h', 0) }}</td>
