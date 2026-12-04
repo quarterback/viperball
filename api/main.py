@@ -331,7 +331,7 @@ async def _session_cleanup_loop():
         from api import sim_jobs
         expired = [sid for sid, s in sessions.items()
                    if now - s.get("last_accessed", s.get("created_at", 0)) > SESSION_TTL_SECONDS
-                   and not sim_jobs.running(sid)]
+                   and not sim_jobs.running(sid) and not s.get("_save_error")]
         for sid in expired:
             del sessions[sid]
         # Pro sessions
@@ -1352,7 +1352,8 @@ def _persist_box_scores(session_id: str, games):
 def create_session():
     # Evict oldest session if at capacity
     from api import sim_jobs
-    idle = [sid for sid in sessions if not sim_jobs.running(sid)]
+    idle = [sid for sid, sess in sessions.items()
+            if not sim_jobs.running(sid) and not sess.get("_save_error")]
     if len(sessions) >= MAX_SESSIONS and idle:
         oldest_sid = min(idle, key=lambda s: sessions[s].get("last_accessed", sessions[s].get("created_at", 0)))
         del sessions[oldest_sid]
@@ -3655,7 +3656,7 @@ def list_dynasties_endpoint():
     live = {m["session_id"]: m for m in live_saves.list_all() if m.get("is_dynasty")}
     for key, meta in live.items():
         # Older live metadata may not have coach fields yet.
-        backup = load_blob("dynasty", key) or {} if not meta.get("coach_team") else {}
+        backup = (load_blob("dynasty", key) or {}) if not meta.get("coach_team") else {}
         coach = backup.get("coach", {}) or {}
         out.append({
             "save_key": key,
