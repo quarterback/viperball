@@ -1685,7 +1685,15 @@ button.th-sort:hover { color: var(--fg-bright); }
 {% set breadcrumb_html = self.breadcrumb() %}{% if breadcrumb_html|trim %}<nav aria-label="Breadcrumb">{{ breadcrumb_html }}</nav>{% endif %}
 
 <main id="main" class="container wide" tabindex="-1">
-{% if request and request.query_params.get('err') %}<div class="flash flash-err" role="alert">{{ request.query_params.get('err') }}</div>{% endif %}
+{% if save_error and session_id %}
+<div class="flash flash-err" role="alert">{{ save_error }}
+  <form method="post" action="/stats/college/{{ session_id }}/save" class="inline-form">
+    <button class="vb-btn vb-btn-xs" type="submit">Retry save</button>
+  </form>
+  <a class="vb-btn vb-btn-xs" href="/stats/college/{{ session_id }}/data/download">Download backup</a>
+</div>
+{% endif %}
+{% if request and request.query_params.get('err') and not save_error %}<div class="flash flash-err" role="alert">{{ request.query_params.get('err') }}</div>{% endif %}
 {% if request and request.query_params.get('ok') %}<div class="flash flash-ok" role="status">{{ request.query_params.get('ok') }}</div>{% endif %}
 {% block content %}{% endblock %}
 </main>

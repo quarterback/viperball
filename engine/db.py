@@ -185,6 +185,33 @@ def save_blob(
         conn.close()
 
 
+def save_live_pair(session_id: str, payload: dict, metadata: dict,
+                   label: str = "", user_id: str = "default"):
+    """Commit the playable payload and its index row together.
+
+    A full disk or interrupted transaction must leave the previous pair
+    intact. Neither row generates history.
+    """
+    now = time.time()
+    rows = [(user_id, kind, session_id, label, json.dumps(data, default=str), now, now)
+            for kind, data in (("college_live", payload), ("college_live_meta", metadata))]
+    conn = _connect()
+    try:
+        conn.executemany(
+            """
+            INSERT INTO saves (user_id, save_type, save_key, label, data, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, save_type, save_key)
+            DO UPDATE SET data=excluded.data, label=excluded.label, updated_at=excluded.updated_at
+            """, rows)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def load_blob(
     save_type: str,
     save_key: str,

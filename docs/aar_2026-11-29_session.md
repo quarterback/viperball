@@ -144,4 +144,4 @@
 33. **Keeper WPA and the Best Lateral Specialist.** Keepers and Wide Monitors now carry no WPA, on the model of pitcher FIP, and are judged on KPR and ERA; the Best Lateral Specialist award is retired. Record: the follow up section of [aar_2026-12-02_season_data_fixes.md](aar_2026-12-02_season_data_fixes.md).
 34. **Keeper ERA renamed PAC.** The Keeper's points allowed in coverage per 9 coverage snaps is now called PAC (points allowed in coverage) everywhere it shows. Record: the follow up section of [aar_2026-12-02_season_data_fixes.md](aar_2026-12-02_season_data_fixes.md).
 
-* December 3: Standardized compact win and loss records in active NIL, college coach and pro team views. See [record format AAR](aar_2026-12-03_record_format.md).
+35. **Dynasty save durability.** Save all dynasty phases, open the complete checkpoint in preference to the older backup, commit save state and listing together, and report failed writes. See [dynasty save durability](aar_2026-12-03_dynasty_save_durability.md).

@@ -84,6 +84,8 @@ def _to_summary(save_type: str, meta_row: dict) -> SaveSummary:
         if not progress:
             champ = lm.get("champion")
             progress = f"🏆 {champ}" if champ else (lm.get("phase") or "").replace("_", " ").capitalize()
+    if save_type == "dynasty":
+        progress = "Dynasty only backup (may omit the current season)"
     # Season archives carry their own type/champion/counts in a sidecar meta blob.
     if save_type == "season_archive":
         am = vdb.load_season_archive_meta(save_key) or {}
