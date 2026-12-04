@@ -56,7 +56,7 @@
         {% if P.booster %}<span class="pl-sub">plus {{ P.booster|bucks }} a year from a booster</span>{% endif %}</dd></div>
       {% if P.mentor %}<div><dt>Coaching tree</dt><dd>{{ P.mentor.get('coach_name', P.mentor.get('name', '')) }} <span class="pl-sub">at {{ P.mentor.get('team_name', P.mentor.get('team', '')) }}{% if P.tree_size > 1 %}, {{ P.tree_size }} head coaches in all{% endif %}</span></dd></div>{% endif %}
       <div><dt>Head coach record</dt><dd>{% if P.hc_pct is not none %}{{ P.hc_wins }} and {{ P.hc_losses }} <span class="pl-sub">{{ '%.3f'|format(P.hc_pct) }} winning percentage</span>{% else %}None yet{% endif %}</dd></div>
-      {% if P.split %}<div class="ch-wide"><dt>By school</dt><dd>{% for s in P.split %}{{ s.team }} {{ s.wins }} and {{ s.losses }}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+      {% if P.split %}<div class="ch-wide"><dt>By school</dt><dd>{% for s in P.split %}{{ s.team }} {{ s.wins }}-{{ s.losses }}{% if s.ties %}-{{ s.ties }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
       <div class="ch-wide"><dt>Honors</dt><dd>
         {% set t = P.titles if P.titles else [] %}
         {% if t %}{{ t|length }} national {{ 'title' if t|length == 1 else 'titles' }} ({{ t|join(', ') }}){% else %}No national titles{% endif %},
@@ -79,7 +79,7 @@
   <tbody>
   {% for e in P.earlier %}
   <tr><td>{{ e.first }}{% if e.last != e.first %} to {{ e.last }}{% endif %}</td><td>{{ e.team }}</td><td></td><td>{{ e.role_short }}</td>
-    <td class="num">{% if e.role == 'head_coach' %}{{ e.wins }} and {{ e.losses }}{% else %}&mdash;{% endif %}</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td></td><td></td><td></td>
+    <td class="num">{% if e.role == 'head_coach' %}{{ e.wins }}-{{ e.losses }}{% if e.ties %}-{{ e.ties }}{% endif %}{% else %}&mdash;{% endif %}</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td></td><td></td><td></td>
     <td class="ch-notes">Earlier record, by stint</td></tr>
   {% endfor %}
   {% for s in P.stints %}
@@ -87,8 +87,8 @@
     <tr>
       <td>{{ r.year }}</td><td>{{ r.team }}</td><td>{{ r.conference or '' }}</td><td>{{ r.role_short }}</td>
       {% if r.hc %}
-      <td class="num">{{ r.wins }} and {{ r.losses }}</td>
-      <td class="num">{% if r.conf_wins is not none %}{{ r.conf_wins }} and {{ r.conf_losses }}{% else %}&mdash;{% endif %}</td>
+      <td class="num">{{ r.wins }}-{{ r.losses }}{% if r.ties %}-{{ r.ties }}{% endif %}</td>
+      <td class="num">{% if r.conf_wins is not none %}{{ r.conf_wins }}-{{ r.conf_losses }}{% if r.conf_ties %}-{{ r.conf_ties }}{% endif %}{% else %}&mdash;{% endif %}</td>
       <td class="num">{% if r.expected_wins is not none %}{{ '%.1f'|format(r.expected_wins) }}{% else %}&mdash;{% endif %}</td>
       <td class="num {% if r.expected_wins is not none and r.wins >= r.expected_wins + 1.5 %}ch-over{% elif r.expected_wins is not none and r.wins <= r.expected_wins - 1.5 %}ch-under{% endif %}">{{ r.wins }}</td>
       {% else %}
@@ -102,7 +102,7 @@
     {% endfor %}
     <tr class="ch-sub">
       <td colspan="4">{{ s.team }}, {{ s.years }} {{ 'season' if s.years == 1 else 'seasons' }}</td>
-      <td class="num">{% if s.hc_seasons %}{{ s.wins }} and {{ s.losses }}{% else %}&mdash;{% endif %}</td>
+      <td class="num">{% if s.hc_seasons %}{{ s.wins }}-{{ s.losses }}{% if s.ties %}-{{ s.ties }}{% endif %}{% else %}&mdash;{% endif %}</td>
       <td></td><td></td>
       <td class="num">{% if s.pct is not none %}{{ '%.3f'|format(s.pct) }}{% endif %}</td>
       <td colspan="4"></td>
@@ -121,7 +121,7 @@
 <h2 id="mov-h">Career moves</h2>
 <ul class="ch-moves vb-body" style="padding-left:20px">
   {% for s in feed %}
-  <li>{{ s.first }}{% if s.last != s.first %} to {{ s.last }}{% endif %}: {{ s.team }}, {{ s.roles|join(' then ') }}{% if s.role == 'head_coach' or s.hc_seasons %}, {{ s.wins }} and {{ s.losses }}{% endif %}{% if s.ended %}. {{ s.ended }}{% elif loop.last %}, now{% endif %}.</li>
+  <li>{{ s.first }}{% if s.last != s.first %} to {{ s.last }}{% endif %}: {{ s.team }}, {{ s.roles|join(' then ') }}{% if s.role == 'head_coach' or s.hc_seasons %}, {{ s.wins }}-{{ s.losses }}{% if s.ties %}-{{ s.ties }}{% endif %}{% endif %}{% if s.ended %}. {{ s.ended }}{% elif loop.last %}, now{% endif %}.</li>
   {% endfor %}
 </ul>
 </section>
