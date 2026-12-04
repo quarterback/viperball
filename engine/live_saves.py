@@ -50,7 +50,7 @@ FILE_FORMAT = "viperball-save"
 FILE_VERSION = 2
 
 # Session keys that are bookkeeping for this process, not game state.
-_SKIP_KEYS = {"last_accessed"}
+_SKIP_KEYS = {"last_accessed", "_save_error"}
 
 _secret_lock = threading.Lock()
 _secret_cache: Optional[bytes] = None
@@ -174,12 +174,18 @@ def _unpack(packed: bytes, session_id: str) -> dict:
         raise SaveError(
             "This save was made by an older version of the game and can't be opened."
         ) from exc
-    if not isinstance(state, dict) or "season" not in state:
+    if not isinstance(state, dict) or not has_game(state):
         raise SaveError("This save is damaged.")
     now = time.time()
     state["last_accessed"] = now
     state.setdefault("created_at", now)
     return state
+
+
+def has_game(session: dict) -> bool:
+    """A dynasty is playable even before its first season or between seasons."""
+    return bool(session) and (session.get("season") is not None or
+                              session.get("dynasty") is not None)
 
 
 def summary(session: dict) -> dict:
@@ -194,6 +200,9 @@ def summary(session: dict) -> dict:
         "is_dynasty": dynasty is not None,
         "dynasty_name": getattr(dynasty, "dynasty_name", None),
         "dynasty_year": getattr(dynasty, "current_year", None),
+        "coach_name": getattr(getattr(dynasty, "coach", None), "name", ""),
+        "coach_team": getattr(getattr(dynasty, "coach", None), "team_name", ""),
+        "seasons_played": len(getattr(dynasty, "seasons", {}) or {}),
         "phase": session.get("phase"),
         "saved_at": time.time(),
     }
@@ -219,7 +228,7 @@ def _lock_for(session_id: str) -> threading.Lock:
 def save(session_id: str, session: dict) -> bool:
     """Write the live save for a session. Returns False if there is nothing
     to save. Raises nothing: a failed save is logged and the game goes on."""
-    if not session or session.get("season") is None:
+    if not has_game(session):
         return False
     with _lock_for(session_id):
         try:
@@ -229,14 +238,18 @@ def save(session_id: str, session: dict) -> bool:
             if prev.get("custom_label"):
                 meta["custom_label"] = prev["custom_label"]
             label = meta.get("custom_label") or _label(meta)
-            vdb.save_blob(LIVE_TYPE, session_id, {
+            vdb.save_live_pair(session_id, {
                 "v": FILE_VERSION,
                 "sig": _sign(packed),
                 "data": base64.b64encode(packed).decode("ascii"),
-            }, label=label)
-            vdb.save_blob(META_TYPE, session_id, meta, label=label)
+            }, meta, label=label)
+            session.pop("_save_error", None)
             return True
         except Exception:
+            session["_save_error"] = (
+                "Your latest progress could not be saved. The last successful save "
+                "is unchanged. Download a backup before closing or restarting the game."
+            )
             _log.warning("live save failed for %s", session_id, exc_info=True)
             return False
 
@@ -293,8 +306,7 @@ def fork(session_id: str, new_session_id: str) -> bool:
     vdb.copy_box_scores(session_id, new_session_id)
     label = (meta.get("custom_label") or _label(meta)) + " (copy)"
     meta = {**meta, "custom_label": label}
-    vdb.save_blob(LIVE_TYPE, new_session_id, row, label=label)
-    vdb.save_blob(META_TYPE, new_session_id, meta, label=label)
+    vdb.save_live_pair(new_session_id, row, meta, label=label)
     return True
 
 
@@ -305,8 +317,8 @@ def fork(session_id: str, new_session_id: str) -> bool:
 
 def write_file(session_id: str, session: dict) -> tuple[str, str]:
     """Write a save file to a temp path. Returns (path, download filename)."""
-    if session.get("season") is None:
-        raise SaveError("There is no season to save.")
+    if not has_game(session):
+        raise SaveError("There is no season or dynasty to save.")
     with _lock_for(session_id):
         packed = _pack(session_id, session, inline=True)
     meta = summary(session)
@@ -344,5 +356,6 @@ def read_file(path: str, new_session_id: str) -> dict:
             "VIPERBALL_SAVE_SECRET on both servers to move saves between them."
         )
     session = _unpack(packed, new_session_id)
-    save(new_session_id, session)
+    if not save(new_session_id, session):
+        raise SaveError("The file is valid, but the server could not save it. Keep your original file and try again.")
     return session
