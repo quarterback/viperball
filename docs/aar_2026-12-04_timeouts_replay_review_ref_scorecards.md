@@ -165,7 +165,21 @@ crews are the best rated officials not yet working that week; the officials page
 ratings and scorecards after a played week. Updated: the rules record test, the box score
 timeout test, the S&C view test (looks the rating up by key).
 
-TEST_RESULTS_PLACEHOLDER
+Full suite, run on this change and on an untouched copy of main side by side (FastAPI and
+the other requirements were installed first; without them two test files fail to load on
+both copies):
+
+* Main: 681 pass, 12 fail.
+* This change: 691 pass, 13 fail. Eleven failures are the same tests that fail on main
+  (advanced analytics, coach career page, three defensive tactics tests, walk on depth,
+  corner chase, two S&C line tests that expect 8 offensive linemen where 13 a side carries
+  10, S&C pages, Seagull learning). They were left alone.
+* `test_twist_hitop` failed only here. The extra random rolls for review shift the random
+  sequence, and neither of its two seeded games then had a snap kick in range. It now plays
+  three games and passes.
+* `test_game_management::test_legacy_defensive_reserve_reads_defensive_clock_management`
+  failed in the full run and passes alone and in its file, so it depends on test order; main
+  had one order dependent failure of its own (`test_defensive_personnel`).
 
 ## Left alone and known limits
 

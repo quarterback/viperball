@@ -303,7 +303,8 @@ def _game(offense, defense_pkgs, style, defense, seed):
 
 def test_twist_runs_in_a_full_game_and_plays_what_it_designed():
     seen, offloads = {}, []
-    for seed in (7, 8):
+    # Three games: a snap kick in range does not come up in every game.
+    for seed in (7, 8, 9):
         game = _game(sorted(TW.OFFENSE), [], "ground_control", "drift", seed)
         for pid, branches in game["cross_code"]["home"]["offense"].items():
             for b, n in branches.items():
