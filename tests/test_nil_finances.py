@@ -113,3 +113,26 @@ def test_every_view_renders(tmp_path, monkeypatch):
         assert r.status_code == 301 and r.headers["location"].endswith("/players")
     finally:
         sessions.pop(sid, None)
+
+
+def test_finance_records_preserve_ties_and_compact_display():
+    from stats_site import router as r
+    dyn = _dynasty()
+    season = SimpleNamespace(standings={
+        "Alpha": SimpleNamespace(wins=8, losses=0, ties=1),
+        "Beta": SimpleNamespace(wins=6, losses=1, ties=0),
+        "Gamma": SimpleNamespace(wins=0, losses=0, ties=1),
+    })
+    rows = {x["team"]: x for x in r._fin_rows({"season": season}, dyn, 2026)}
+    assert (rows["Alpha"]["w"], rows["Alpha"]["l"], rows["Alpha"]["t"]) == (8, 0, 1)
+    assert rows["Alpha"]["pct"] == pytest.approx(8.5 / 9)
+    assert rows["Gamma"]["pct"] == 0.5
+    from jinja2 import Environment
+    from pathlib import Path
+    template = (Path(__file__).resolve().parents[1] / "stats_site/templates/nil/conference.html").read_text()
+    import re
+    record = re.search(r'\{\{ r\.w \}\}-\{\{ r\.l \}\}\{% if r\.t %\}-\{\{ r\.t \}\}\{% endif %\}', template)
+    assert record
+    render = Environment().from_string(record.group())
+    assert render.render(r=rows["Alpha"]) == "8-0-1"
+    assert render.render(r=rows["Beta"]) == "6-1"
