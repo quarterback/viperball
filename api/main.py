@@ -3650,8 +3650,25 @@ def dynasty_status(session_id: str):
 def list_dynasties_endpoint():
     """List all saved dynasties with display fields (name, coach, team, year)."""
     from engine.db import list_dynasties as db_list_dynasties, load_blob
+    from engine import live_saves
     out = []
+    live = {m["session_id"]: m for m in live_saves.list_all() if m.get("is_dynasty")}
+    for key, meta in live.items():
+        # Older live metadata may not have coach fields yet.
+        backup = load_blob("dynasty", key) or {} if not meta.get("coach_team") else {}
+        coach = backup.get("coach", {}) or {}
+        out.append({
+            "save_key": key,
+            "dynasty_name": meta.get("dynasty_name") or meta.get("label"),
+            "coach_name": meta.get("coach_name") or coach.get("name", ""),
+            "coach_team": meta.get("coach_team") or coach.get("team_name", coach.get("team", "")),
+            "current_year": meta.get("dynasty_year"),
+            "seasons_played": meta.get("seasons_played", len(coach.get("season_records", {}) or {})),
+            "playable": True,
+        })
     for meta in db_list_dynasties():
+        if meta["save_key"] in live:
+            continue
         data = load_blob("dynasty", meta["save_key"]) or {}
         coach = data.get("coach", {}) or {}
         out.append({
@@ -3661,6 +3678,7 @@ def list_dynasties_endpoint():
             "coach_team": coach.get("team_name", coach.get("team", "")),
             "current_year": data.get("current_year", 0),
             "seasons_played": len(coach.get("season_records", {}) or {}),
+            "playable": False,
         })
     return {"dynasties": out}
 
