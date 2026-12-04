@@ -58,7 +58,7 @@
       <h2 id="res-h">Money against results, {{ year }}</h2>
       {% if me.pct is not none %}
       <dl class="fin-kv">
-        <div><dt>Record</dt><dd>{{ me.w }} and {{ me.l }}</dd></div>
+        <div><dt>Record</dt><dd>{{ me.w }}-{{ me.l }}{% if me.t %}-{{ me.t }}{% endif %}</dd></div>
         <div><dt>Results rank</dt><dd>{{ me.rk.perf }} of {{ nat.programs }}</dd></div>
         <div><dt>Budget rank</dt><dd>{{ me.rk.budget }} of {{ nat.programs }}</dd></div>
         <div><dt>Results against budget</dt><dd>{% if me.rk_gap < 0 %}{{ -me.rk_gap }} places better{% elif me.rk_gap > 0 %}{{ me.rk_gap }} places worse{% else %}level{% endif %}</dd></div>
@@ -89,7 +89,7 @@
         <thead><tr><th scope="col" class="c-id">Season</th><th scope="col" class="num">Budget</th><th scope="col" class="num">Rank</th><th scope="col" class="num">Spending</th><th scope="col" class="num">Balance</th><th scope="col" class="num">Record</th></tr></thead>
         <tbody>
         {% for h in hist|reverse %}
-        <tr><th scope="row" class="c-id"><a href="?year={{ h.year }}">{{ h.year }}</a></th><td class="num" data-sort="{{ h.budget }}">{{ h.budget|bucks(true) }}</td><td class="num">{{ h.rk.budget }}</td><td class="num" data-sort="{{ h.spent }}">{{ h.spent|bucks(true) }}</td><td class="num{% if h.balance < 0 %} neg{% endif %}" data-sort="{{ h.balance }}">{{ h.balance|bucks(true) }}</td><td class="num">{% if h.w is not none %}{{ h.w }} and {{ h.l }}{% endif %}</td></tr>
+        <tr><th scope="row" class="c-id"><a href="?year={{ h.year }}">{{ h.year }}</a></th><td class="num" data-sort="{{ h.budget }}">{{ h.budget|bucks(true) }}</td><td class="num">{{ h.rk.budget }}</td><td class="num" data-sort="{{ h.spent }}">{{ h.spent|bucks(true) }}</td><td class="num{% if h.balance < 0 %} neg{% endif %}" data-sort="{{ h.balance }}">{{ h.balance|bucks(true) }}</td><td class="num">{% if h.w is not none %}{{ h.w }}-{{ h.l }}{% if h.t %}-{{ h.t }}{% endif %}{% endif %}</td></tr>
         {% endfor %}
         </tbody>
       </table>
