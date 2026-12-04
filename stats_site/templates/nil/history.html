@@ -37,7 +37,7 @@
         <td class="num" data-sort="{{ r.budget }}">{{ r.budget|bucks }}</td><td class="num" data-sort="{{ r.d_budget or 0 }}">{{ chg(r.d_budget, r.dp_budget) }}</td>
         <td class="num">{{ r.rk.budget if r.rk else '' }}</td><td class="num" data-sort="{{ r.spent }}">{{ r.spent|bucks }}</td>
         <td class="num{% if r.balance < 0 %} neg{% endif %}" data-sort="{{ r.balance }}">{{ r.balance|bucks }}</td><td class="num">{{ r.used|pct }}</td>
-        {% if team %}<td>{% if r.gm_id %}<a href="/stats/nil/{{ session_id }}/gm/{{ r.gm_id }}">{{ r.gm_name }}</a>{% endif %}</td><td class="num">{% if r.w is not none %}{{ r.w }} and {{ r.l }}{% else %}n/a{% endif %}</td>
+        {% if team %}<td>{% if r.gm_id %}<a href="/stats/nil/{{ session_id }}/gm/{{ r.gm_id }}">{{ r.gm_name }}</a>{% endif %}</td><td class="num">{% if r.w is not none %}{{ r.w }}-{{ r.l }}{% if r.t %}-{{ r.t }}{% endif %}{% else %}n/a{% endif %}</td>
         {% else %}<td class="num">{% if r.disparity %}{{ '%.1f'|format(r.disparity) }}x{% endif %}</td><td class="num">{% if r.pct is not none %}{{ '%.3f'|format(r.pct) }}{% else %}n/a{% endif %}</td>{% endif %}
       </tr>
       {% endfor %}
@@ -178,7 +178,7 @@
       <thead><tr><th scope="col" class="c-id">General manager</th><th scope="col">Program now</th><th scope="col" class="num sort-desc" aria-sort="descending">Seasons</th><th scope="col" class="num">Record</th><th scope="col" class="num">Win pct</th><th scope="col" class="num">Programs</th><th scope="col" class="num">Times fired</th><th scope="col" class="num">Reputation</th><th scope="col" class="num">Seasons on the books</th><th scope="col" class="num">Budget used, career</th><th scope="col" class="num">Seasons over budget</th><th scope="col" class="num">OVR</th></tr></thead>
       <tbody>
       {% for g in gms %}
-      <tr><th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/gm/{{ g.id }}">{{ g.name }}</a></th><td>{% if g.team %}{{ tl(g.team) }}{% else %}<span class="sub">On the market</span>{% endif %}</td><td class="num">{{ g.seasons }}</td><td class="num" data-sort="{{ g.wins }}">{{ g.wins }} and {{ g.losses }}</td><td class="num" data-sort="{{ g.pct or 0 }}">{% if g.pct is not none %}{{ '%.3f'|format(g.pct) }}{% endif %}</td><td class="num">{{ g.stints }}</td><td class="num">{{ g.fired }}</td><td class="num" data-sort="{{ g.reputation }}">{{ g.reputation|round|int }}</td><td class="num">{{ g.book_seasons }}</td><td class="num" data-sort="{{ g.avg_used or 0 }}">{{ g.avg_used|pct }}</td><td class="num">{{ g.overs }}</td><td class="num">{{ g.ovr }}</td></tr>
+      <tr><th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/gm/{{ g.id }}">{{ g.name }}</a></th><td>{% if g.team %}{{ tl(g.team) }}{% else %}<span class="sub">On the market</span>{% endif %}</td><td class="num">{{ g.seasons }}</td><td class="num" data-sort="{{ g.wins }}">{{ g.wins }}-{{ g.losses }}{% if g.ties %}-{{ g.ties }}{% endif %}</td><td class="num" data-sort="{{ g.pct or 0 }}">{% if g.pct is not none %}{{ '%.3f'|format(g.pct) }}{% endif %}</td><td class="num">{{ g.stints }}</td><td class="num">{{ g.fired }}</td><td class="num" data-sort="{{ g.reputation }}">{{ g.reputation|round|int }}</td><td class="num">{{ g.book_seasons }}</td><td class="num" data-sort="{{ g.avg_used or 0 }}">{{ g.avg_used|pct }}</td><td class="num">{{ g.overs }}</td><td class="num">{{ g.ovr }}</td></tr>
       {% endfor %}
       </tbody>
     </table>

@@ -58,7 +58,7 @@
         <td class="num" data-sort="{{ g.spent or -1 }}">{% if g.spent is not none %}{{ g.spent|bucks(true) }}{% endif %}</td>
         <td class="num" data-sort="{{ g.used or -1 }}">{% if g.used is not none %}{{ g.used|pct }}{% endif %}</td>
         <td class="num" data-sort="{{ g.tenure or 0 }}">{% if g.tenure %}{{ g.tenure }} {{ 'season' if g.tenure == 1 else 'seasons' }}{% endif %}</td>
-        <td class="num" data-sort="{{ g.wins }}">{{ g.wins }} and {{ g.losses }}</td>
+        <td class="num" data-sort="{{ g.wins }}">{{ g.wins }}-{{ g.losses }}{% if g.ties %}-{{ g.ties }}{% endif %}</td>
       </tr>
       {% endfor %}
       </tbody>

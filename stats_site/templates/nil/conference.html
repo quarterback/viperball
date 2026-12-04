@@ -69,7 +69,7 @@
         <thead><tr><th scope="col" class="c-id">Program</th><th scope="col" class="num">Record</th><th scope="col" class="num">Results rank in conference</th><th scope="col" class="num">Budget rank in conference</th><th scope="col" class="num">Difference</th><th scope="col" class="num">Spending per win</th></tr></thead>
         <tbody>
         {% for r in perf %}
-        <tr><th scope="row" class="c-id">{{ tl(r.team) }}</th><td class="num" data-sort="{{ r.pct }}">{{ r.w }} and {{ r.l }}</td><td class="num">{{ r.crk_perf }}</td><td class="num">{{ r.crk.budget }}</td><td class="num" data-sort="{{ r.crk.budget - r.crk_perf }}">{{ (r.crk.budget - r.crk_perf)|signed }}</td><td class="num" data-sort="{{ r.per_win or 0 }}">{% if r.per_win %}{{ r.per_win|bucks(true) }}{% else %}no wins{% endif %}</td></tr>
+        <tr><th scope="row" class="c-id">{{ tl(r.team) }}</th><td class="num" data-sort="{{ r.pct }}">{{ r.w }}-{{ r.l }}{% if r.t %}-{{ r.t }}{% endif %}</td><td class="num">{{ r.crk_perf }}</td><td class="num">{{ r.crk.budget }}</td><td class="num" data-sort="{{ r.crk.budget - r.crk_perf }}">{{ (r.crk.budget - r.crk_perf)|signed }}</td><td class="num" data-sort="{{ r.per_win or 0 }}">{% if r.per_win %}{{ r.per_win|bucks(true) }}{% else %}no wins{% endif %}</td></tr>
         {% endfor %}
         </tbody>
       </table>

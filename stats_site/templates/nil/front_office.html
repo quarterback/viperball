@@ -32,7 +32,7 @@
         {% for r in gm.ratings %}<div title="{{ r.help }}"><dt>{{ r.label }}</dt><dd>{{ r.value }}</dd></div>{% endfor %}
         <div><dt>Reputation</dt><dd>{{ gm.reputation }}</dd></div>
       </dl>
-      <p class="vb-meta">With {{ team_name }} since {{ gm.since }}. Record as a GM {{ gm.wins }} and {{ gm.losses }}{% if gm.fired %}, fired {{ gm.fired }} {{ 'time' if gm.fired == 1 else 'times' }}{% endif %}.</p>
+      <p class="vb-meta">With {{ team_name }} since {{ gm.since }}. Record as a GM {{ gm.wins }}-{{ gm.losses }}{% if gm.ties %}-{{ gm.ties }}{% endif %}{% if gm.fired %}, fired {{ gm.fired }} {{ 'time' if gm.fired == 1 else 'times' }}{% endif %}.</p>
       {% if is_mine %}
       <p class="vb-body">The general manager runs the money on their own. You choose the players you want; the GM decides what gets funded. Your one say is firing the GM.</p>
       {% if fired_this_year %}
@@ -49,7 +49,7 @@
       {% if gm.history %}
       <details open><summary class="vb-summary">Career</summary>
         <ul class="vb-stack" style="gap:4px;padding-left:20px;margin:8px 0 0">
-          {% for h in gm.history %}<li class="vb-meta">{{ h.team }}, {{ h['from'] }} to {{ h.to or 'now' }}: {{ h.wins }} and {{ h.losses }}{% if h.left %}, {{ h.left }}{% endif %}</li>{% endfor %}
+          {% for h in gm.history %}<li class="vb-meta">{{ h.team }}, {{ h['from'] }} to {{ h.to or 'now' }}: {{ h.wins }}-{{ h.losses }}{% if h.ties %}-{{ h.ties }}{% endif %}{% if h.left %}, {{ h.left }}{% endif %}</li>{% endfor %}
         </ul>
       </details>
       {% endif %}
