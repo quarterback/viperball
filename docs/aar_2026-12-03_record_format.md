@@ -1,0 +1,3 @@
+# After action record: Win and loss display, December 3, 2026
+
+The owner requires compact sports records throughout the game: `8-0` or `8-0-1` when ties are nonzero. The NIL conference table used `8 and 0`. Related NIL, college coach and pro team templates used the same wording. These now use compact notation. NIL results carry ties from live standings and booked season records when available, and win percentage counts a tie as half a win. Missing results retain their existing placeholder. GM records use ties if supplied by their source; historical sources that do not store ties cannot recover them here. A regression test covers compact formatting and ties. Tests have not been run locally. No changes to the frozen UI or game rules.
