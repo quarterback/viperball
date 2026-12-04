@@ -23,7 +23,7 @@
         {% for r in gm.ratings %}<div title="{{ r.help }}"><dt>{{ r.label }}</dt><dd>{{ r.value }}</dd></div>{% endfor %}
         <div><dt>Reputation</dt><dd>{{ gm.reputation }}</dd></div>
         <div><dt>Seasons as a GM</dt><dd>{{ gm.seasons }}</dd></div>
-        <div><dt>Career record</dt><dd>{{ gm.wins }} and {{ gm.losses }}</dd></div>
+        <div><dt>Career record</dt><dd>{{ gm.wins }}-{{ gm.losses }}{% if gm.ties %}-{{ gm.ties }}{% endif %}</dd></div>
         <div><dt>Times fired</dt><dd>{{ gm.fired }}</dd></div>
         {% if gm.team %}<div><dt>Contract years left</dt><dd>{{ gm.contract }}</dd></div>{% endif %}
       </dl>
@@ -40,7 +40,7 @@
           <th scope="row" class="c-id"><a href="/stats/nil/{{ session_id }}/team/{{ h.team|urlencode }}/history">{{ h.team }}</a></th>
           <td>{% if h.conf %}<a href="/stats/nil/{{ session_id }}/conference/{{ h.conf|urlencode }}">{{ h.conf }}</a>{% endif %}</td>
           <td class="num">{{ h['from'] }}</td><td class="num">{{ h.to or 'now' }}</td>
-          <td class="num">{{ h.wins }} and {{ h.losses }}</td>
+          <td class="num">{{ h.wins }}-{{ h.losses }}{% if h.ties %}-{{ h.ties }}{% endif %}</td>
           <td class="num">{% if h.base is not none %}{{ h.base|bucks(true) }}{% else %}n/a{% endif %}</td>
           <td class="num">{% if h.last %}{{ h.last.budget|bucks(true) }}{% else %}n/a{% endif %}</td>
           <td class="num{% if h.d_budget is not none and h.d_budget < 0 %} neg{% endif %}">{% if h.d_budget is not none %}{{ h.d_budget|bucks(true) }}{% if h.base %} <span class="sub">{{ (h.d_budget / h.base)|pctchg }}</span>{% endif %}{% endif %}</td>
@@ -73,7 +73,7 @@
         <td class="num" data-sort="{{ s.spent }}">{{ s.spent|bucks }}</td>
         <td class="num{% if s.balance < 0 %} neg{% endif %}" data-sort="{{ s.balance }}">{{ s.balance|bucks }}</td>
         <td class="num" data-sort="{{ s.used or 0 }}">{{ s.used|pct }}</td>
-        <td class="num">{% if s.w is not none %}{{ s.w }} and {{ s.l }}{% else %}n/a{% endif %}</td>
+        <td class="num">{% if s.w is not none %}{{ s.w }}-{{ s.l }}{% if s.t %}-{{ s.t }}{% endif %}{% else %}n/a{% endif %}</td>
         <td class="num">{{ s.rk.perf or '' }}</td>
         <td class="num" data-sort="{{ s.per_win or 0 }}">{% if s.per_win %}{{ s.per_win|bucks(true) }}{% endif %}</td>
       </tr>
