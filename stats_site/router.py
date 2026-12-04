@@ -10085,14 +10085,15 @@ def _fin_results(sess, dyn, year):
     for t, h in (getattr(dyn, "team_histories", {}) or {}).items():
         recs = getattr(h, "season_records", {}) or {}
         rec = recs.get(year) or recs.get(str(year))
-        if rec and (rec.get("wins", 0) + rec.get("losses", 0)):
-            out[t] = (int(rec.get("wins", 0)), int(rec.get("losses", 0)))
+        if rec and (rec.get("wins", 0) + rec.get("losses", 0) + rec.get("ties", 0)):
+            out[t] = (int(rec.get("wins", 0)), int(rec.get("losses", 0)), int(rec.get("ties", 0)))
     season = sess.get("season") if sess else None
     if not out and season is not None and year == getattr(dyn, "current_year", None):
         for t, rec in (getattr(season, "standings", {}) or {}).items():
             w, l = int(getattr(rec, "wins", 0) or 0), int(getattr(rec, "losses", 0) or 0)
-            if w + l:
-                out[t] = (w, l)
+            ties = int(getattr(rec, "ties", 0) or 0)
+            if w + l + ties:
+                out[t] = (w, l, ties)
     return out
 
 
@@ -10143,7 +10144,7 @@ def _fin_rows(sess, dyn, y):
             top = (b.get("top") or [None])[0]
             booster = float(b.get("booster", 0) or 0)
         gm = gms.get(b.get("gm"))
-        w, l = res.get(team, (None, None))
+        w, l, t = res.get(team, (None, None, 0))
         row = {
             "team": team, "conf": confs.get(team, ""),
             "market": ne.MARKET_LABEL.get(b.get("market"), b.get("market", "") or ""),
@@ -10159,8 +10160,8 @@ def _fin_rows(sess, dyn, y):
             "booster": booster,
             "gm_id": b.get("gm"), "gm_name": b.get("gm_name") or fo.gm_name(gm),
             "gm_ovr": fo.gm_overall(gm) if gm else None,
-            "w": w, "l": l,
-            "pct": (w / (w + l)) if w is not None and (w + l) else None,
+            "w": w, "l": l, "t": t,
+            "pct": ((w + 0.5 * t) / (w + l + t)) if w is not None and (w + l + t) else None,
             "per_win": (spent / w) if w else None,
             "prestige": b.get("prestige"),
         }
@@ -10226,6 +10227,7 @@ def _fin_conf_rows(rows):
         pcts = [m for m in members if m["pct"] is not None]
         w = sum(m["w"] for m in pcts)
         l = sum(m["l"] for m in pcts)
+        t = sum(m.get("t", 0) for m in pcts)
         out.append({
             "conf": conf, "independent": conf == FIN_INDEPENDENT, "members": len(members),
             "budget": budget, "share": (budget / nat) if nat > 0 else None,
@@ -10234,7 +10236,7 @@ def _fin_conf_rows(rows):
             "hi": hi, "lo": lo,
             "disparity": (hi["budget"] / lo["budget"]) if lo["budget"] > 0 else None,
             "over": sum(1 for m in members if m["over"]), "box": _fin_quartiles(budgets),
-            "w": w, "l": l, "pct": (w / (w + l)) if (w + l) else None,
+            "w": w, "l": l, "t": t, "pct": ((w + 0.5 * t) / (w + l + t)) if (w + l + t) else None,
             "booster": sum(m["booster"] for m in members),
         })
     ranked = [c for c in out if not c["independent"]]
