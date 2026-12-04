@@ -112,13 +112,15 @@ def _run(job: Job, session: dict):
         _log.exception("sim job failed for %s", job.session_id)
         job.error = f"The sim stopped with an error: {exc}"
     finally:
-        _save(job.session_id, session)
+        if not _save(job.session_id, session):
+            warning = session.get("_save_error") or "The latest progress could not be saved."
+            job.error = f"{job.error} {warning}" if job.error else warning
         job.finished_at = time.time()
 
 
 def _save(session_id: str, session: dict):
     from engine import live_saves
-    live_saves.save(session_id, session)
+    return live_saves.save(session_id, session)
 
 
 async def _steps(job: Job, session: dict):
@@ -139,8 +141,10 @@ async def _steps(job: Job, session: dict):
             session["last_accessed"] = time.time()
             if not result.get("games"):
                 break
-            if session.get("phase") == "regular":
-                _save(sid, session)
+            if session.get("phase") == "regular" and not _save(sid, session):
+                # Stop before accumulating another unsaved week. The final
+                # checkpoint retries once and the page reports any failure.
+                raise HTTPException(503, "The sim paused because a checkpoint could not be saved.")
         job.progress = ""
     elif job.what == "bowls":
         await A.run_bowls(sid)
