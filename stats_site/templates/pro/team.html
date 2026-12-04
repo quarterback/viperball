@@ -30,7 +30,7 @@
 <div class="page-header lg-ph">
   <h1>{{ team.get('team_name', team_key) }}</h1>
   <p class="subtitle">
-    {% if rec %}{{ rec.get('wins', 0) }} and {{ rec.get('losses', 0) }}{% if rec.get('ties') %} and {{ rec.ties }}{% endif %} · {% endif %}{{ league_name }}{% if team.get('division') %}, {{ team.division }} division{% endif %}
+    {% if rec %}{{ rec.get('wins', 0) }}-{{ rec.get('losses', 0) }}{% if rec.get('ties') %}-{{ rec.ties }}{% endif %} · {% endif %}{{ league_name }}{% if team.get('division') %}, {{ team.division }} division{% endif %}
   </p>
 </div>
 
