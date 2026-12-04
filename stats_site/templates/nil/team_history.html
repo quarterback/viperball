@@ -57,7 +57,7 @@
         <td class="num" data-sort="{{ h.used or 0 }}">{{ h.used|pct }}</td>
         <td class="num" data-sort="{{ h.top_amount or 0 }}">{% if h.top %}{{ h.top.amount|bucks(true) }} <span class="sub">{{ h.top.name }}</span>{% endif %}</td>
         <td>{% if h.gm_id %}<a href="/stats/nil/{{ session_id }}/gm/{{ h.gm_id }}">{{ h.gm_name }}</a>{% else %}{{ h.gm_name }}{% endif %}</td>
-        <td class="num" data-sort="{{ h.pct if h.pct is not none else -1 }}">{% if h.w is not none %}{{ h.w }} and {{ h.l }}{% else %}n/a{% endif %}</td>
+        <td class="num" data-sort="{{ h.pct if h.pct is not none else -1 }}">{% if h.w is not none %}{{ h.w }}-{{ h.l }}{% if h.t %}-{{ h.t }}{% endif %}{% else %}n/a{% endif %}</td>
         <td class="num">{{ h.rk.perf or '' }}</td>
         <td class="num" data-sort="{{ h.per_win or 0 }}">{% if h.per_win %}{{ h.per_win|bucks(true) }}{% endif %}</td>
       </tr>
