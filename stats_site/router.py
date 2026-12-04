@@ -584,6 +584,10 @@ def _find_all_sessions():
         from engine import live_saves
         live = {r["session_id"] for r in result}
         for meta in sorted(live_saves.list_all(), key=lambda m: m.get("updated_at") or 0):
+            # The college list links to season statistics. Setup and offseason
+            # dynasties belong in the Dynasty and Saves indexes instead.
+            if not meta.get("total_games"):
+                continue
             if meta["session_id"] in live:
                 continue
             result.append({
