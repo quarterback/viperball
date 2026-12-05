@@ -2,12 +2,14 @@
 {% from "_controls.html" import style_selects, action, program_fields %}
 {% from "_playbook_selects.html" import playbook_selects %}
 {% from "_career_kit.html" import kit_css %}
+{% from "_realign.html" import realign_editor, realign_assets %}
 {% set here = '/stats/dynasty/' ~ session_id ~ '/' %}
 {% set c = status.coach %}
 {% set steps = [('nil', 'NIL budget'), ('portal', 'Transfer portal'), ('recruiting', 'Recruiting'), ('ready', 'Finalize')] %}
 {% block title %}{{ status.dynasty_name }} · Viperball Stats{% endblock %}
 {% block head %}
 {{ kit_css() }}
+{{ realign_assets() }}
 <style>
 /* Dynasty hub as a career mode home: the program up top, this year's
    action next to it, then the steps and everything else under tabs. */
@@ -90,7 +92,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
 </div>
 
 <nav class="tabs" aria-label="Dynasty">
-  {% for key, label in [('command', 'This year'), ('programs', 'Programs'), ('history', 'Team history'), ('awards', 'Awards'), ('records', 'Record book')] %}
+  {% for key, label in [('command', 'This year'), ('programs', 'Programs'), ('conferences', 'Conferences'), ('history', 'Team history'), ('awards', 'Awards'), ('records', 'Record book')] %}
   <a href="{{ here }}?view={{ key }}" {% if view == key %}class="active" aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
@@ -261,6 +263,28 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
       </form>
     </section>
   {% endif %}
+
+{% elif view == 'conferences' %}
+  <section class="ck-sec" aria-labelledby="realign-h">
+    <h2 id="realign-h">Conferences</h2>
+    {% if programs.alignment_pending %}
+    <p class="vb-body">You have realignment waiting. It takes effect when the next season starts. Until then the current conferences stay in place.</p>
+    <form method="post" action="/stats/dynasty/{{ session_id }}/conferences" style="margin:0 0 16px">
+      <input type="hidden" name="reset" value="1">
+      <button class="vb-btn vb-btn-sm" type="submit">Keep the current conferences instead</button>
+    </form>
+    {% else %}
+    <p class="vb-body">Changes you save here take effect when the next season starts. The season in progress keeps its conferences.</p>
+    {% endif %}
+    {% if programs.alignment %}
+    <form method="post" action="/stats/dynasty/{{ session_id }}/conferences">
+      {{ realign_editor(programs.alignment, team_cards, start_a=(programs.programs or [])|selectattr('name', 'equalto', c.team)|map(attribute='conference')|first|default('')) }}
+      <div style="margin-top:16px"><button class="vb-btn vb-btn-primary" type="submit">Save realignment</button></div>
+    </form>
+    {% else %}
+    <p class="vb-body">No conference map is available for this dynasty.</p>
+    {% endif %}
+  </section>
 
 {% elif view == 'programs' %}
   <section class="ck-sec" aria-labelledby="prog-h">

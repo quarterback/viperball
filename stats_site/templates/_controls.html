@@ -1,30 +1,5 @@
 {# Shared form pieces for the run controls that replaced the /app workbench. #}
 
-{% macro conference_editor(conferences) %}
-{# One select per team, grouped by its starting conference. The route turns
-   the conf__<team> fields back into {conference: [teams]}. #}
-{% set names = conferences.keys()|list|sort %}
-<div>
-  <label>Conference alignment</label>
-  <div class="hint" style="margin:0 0 8px">{{ names|length }} conferences. Open one to move its teams.</div>
-  {% for conf in names %}
-  <details style="margin:2px 0">
-    <summary style="cursor:pointer;font-size:14px">{{ conf }} <span style="color:var(--fg-dim)">{{ conferences[conf]|length }}</span></summary>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px;margin:8px 0 12px">
-      {% for team in conferences[conf] %}
-      <div style="display:flex;align-items:center;gap:8px;justify-content:space-between">
-        <span style="font-size:14px">{{ team }}</span>
-        <select name="conf__{{ team }}" aria-label="Conference for {{ team }}">
-          {% for c in names %}<option value="{{ c }}" {% if c == conf %}selected{% endif %}>{{ c }}</option>{% endfor %}
-        </select>
-      </div>
-      {% endfor %}
-    </div>
-  </details>
-  {% endfor %}
-</div>
-{% endmacro %}
-
 {% macro style_selects(styles, prefix, current=None) %}
 {% set cur = current or {} %}
 <select name="{{ prefix }}offense_style" aria-label="Offense">

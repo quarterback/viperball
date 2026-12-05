@@ -41,6 +41,34 @@ templates.env.globals["roster_positions"] = ROSTER_POSITIONS
 from engine.custom_programs import STATES as PROGRAM_STATES, prestige_for as _prestige_for
 templates.env.globals["program_states"] = PROGRAM_STATES
 templates.env.globals["level_prestige"] = _prestige_for
+
+
+@__import__("functools").lru_cache(maxsize=1)
+def _conference_order():
+    """Conference names, strongest tier first, then by name. Used by the
+    team pickers' conference filter and the realignment screen."""
+    from api.main import conference_defaults
+    from scripts.generate_rosters import CONFERENCE_TIERS
+    names = list(conference_defaults()["conferences"].keys())
+    return tuple(sorted(names, key=lambda c: (CONFERENCE_TIERS.get(c, 9), c)))
+
+
+templates.env.globals["conference_order"] = lambda: list(_conference_order())
+
+
+@__import__("functools").lru_cache(maxsize=None)
+def _asset_url(name):
+    """/stats/static/<name>?v=<content hash>, so a phone that cached an older
+    copy of a script picks up the new one after a deploy."""
+    import hashlib
+    from pathlib import Path
+    f = Path(__file__).parent / "static" / name
+    try:
+        v = hashlib.sha1(f.read_bytes()).hexdigest()[:10]
+    except OSError:
+        return f"/stats/static/{name}"
+    return f"/stats/static/{name}?v={v}"
+templates.env.globals["asset"] = _asset_url
 templates.env.globals["expansion_archetypes"] = {
     key: details[0] for variants in EXPANSION_ARCHETYPES.values() for key, details in variants.items()
 }
@@ -1409,6 +1437,17 @@ def _form_new_programs(form):
     return out
 
 
+BOWL_GAMES = 16
+
+
+def _form_bowls(form, default=BOWL_GAMES):
+    """The bowls checkbox: on means the full slate of 16, off means none.
+    An older form that still posts bowl_count keeps working."""
+    if "bowl_count" in form:
+        return _form_int(form, "bowl_count", default)
+    return BOWL_GAMES if form.get("bowls") == "1" else 0
+
+
 def _form_int(form, key, default):
     try:
         return int(form.get(key) or default)
@@ -1444,6 +1483,10 @@ async def college_new_submit(request: Request):
                 "st_scheme": form.get(f"h{i}_st_scheme") or "aces",
             }
     confs = _form_conferences(form)
+    from api.main import conference_size_problem
+    problem = confs and conference_size_problem(confs)
+    if problem:
+        return RedirectResponse(f"/stats/college/new?err={quote(problem)}", status_code=303)
     custom = _form_new_programs(form)
     for spec in custom:
         if spec.pop("coach", False) and spec["team_name"] not in human and len(human) < 4:
@@ -1451,7 +1494,7 @@ async def college_new_submit(request: Request):
     req = CreateSeasonRequest(
         name=(form.get("name") or "2026 CVL Season").strip(),
         playoff_size=_form_int(form, "playoff_size", 8),
-        bowl_count=_form_int(form, "bowl_count", 0),
+        bowl_count=_form_bowls(form),
         ai_seed=_form_int(form, "ai_seed", 0),
         history_years=_form_int(form, "history_years", 0),
         human_teams=human,
@@ -1674,6 +1717,10 @@ async def dynasty_new_submit(request: Request):
     from api.main import create_session
     form = await request.form()
     confs = _form_conferences(form)
+    from api.main import conference_size_problem
+    problem = confs and conference_size_problem(confs)
+    if problem:
+        return RedirectResponse(f"/stats/dynasty/new?err={quote(problem)}", status_code=303)
     body = {
         "dynasty_name": (form.get("dynasty_name") or "My Viperball Dynasty").strip(),
         "coach_name": (form.get("coach_name") or "Coach").strip(),
@@ -1686,7 +1733,7 @@ async def dynasty_new_submit(request: Request):
         "history_years": _form_int(form, "history_years", 0),
         "games_per_team": _form_int(form, "games_per_team", 12),
         "playoff_size": _form_int(form, "playoff_size", 8),
-        "bowl_count": _form_int(form, "bowl_count", 4),
+        "bowl_count": _form_bowls(form),
         "num_conferences": len(confs) if confs else 10,
         "conferences": confs,
     }
@@ -1702,6 +1749,35 @@ async def dynasty_new_submit(request: Request):
     if not saved:
         target += "?err=" + quote(_SAVE_FAILED)
     return RedirectResponse(target, status_code=303)
+
+
+@router.post("/dynasty/{session_id}/conferences")
+async def dynasty_realign_submit(request: Request, session_id: str):
+    """Conference realignment from the dynasty hub. The new map is saved as
+    pending and takes effect when the next season starts."""
+    from starlette.responses import RedirectResponse
+    from urllib.parse import quote
+    form = await request.form()
+    back = f"/stats/dynasty/{session_id}/?view=conferences"
+    if form.get("reset") == "1":
+        dyn = _get_api()["sessions"].get(session_id, {}).get("dynasty")
+        if dyn is None:
+            raise HTTPException(404, "No dynasty in this session")
+        dyn.pending_alignment = None
+        saved = await run_in_threadpool(_save_session, session_id)
+        msg = "ok=" + quote("Kept the current conferences") if saved else "err=" + quote(_SAVE_FAILED)
+        return RedirectResponse(f"{back}&{msg}", status_code=303)
+    confs = _form_conferences(form)
+    if not confs:
+        return RedirectResponse(f"{back}&err={quote('No conferences were sent')}", status_code=303)
+    code, data = await _api_call("POST", f"/sessions/{session_id}/dynasty/conferences", {"conferences": confs})
+    if code >= 400:
+        msg = data.get("detail", code) if isinstance(data, dict) else code
+        return RedirectResponse(f"{back}&err={quote(str(msg))}", status_code=303)
+    saved = await run_in_threadpool(_save_session, session_id)
+    if not saved:
+        return RedirectResponse(f"{back}&err={quote(_SAVE_FAILED)}", status_code=303)
+    return RedirectResponse(f"{back}&ok={quote('New conferences saved. They start next season.')}", status_code=303)
 
 
 def _scout_on(request) -> bool:
@@ -1777,6 +1853,7 @@ async def dynasty_hub(request: Request, session_id: str):
     _, awards = await _api_call("GET", f"/sessions/{session_id}/dynasty/awards")
     _, records = await _api_call("GET", f"/sessions/{session_id}/dynasty/record-book")
     ctx["programs"] = progs or {}
+    ctx["team_cards"] = _team_cards()
     ctx["histories"] = sorted((hist or {}).get("team_histories", {}).values(),
                               key=lambda h: (-h.get("total_championships", 0), -h.get("win_percentage", 0)))
     ctx["awards"] = sorted(((int(y), a) for y, a in (awards or {}).get("awards_history", {}).items()), reverse=True)

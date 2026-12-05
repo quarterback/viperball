@@ -1,10 +1,13 @@
 // Game style team picker (templates/_team_picker.html). The native select is
 // the real form field; this script hides it and drives it from a panel with
-// arrows, the team's colors and ratings, and a search list.
+// a conference filter, arrows, a random pick, the team's colors and ratings,
+// a list of the chosen conference's schools, and a search box.
 (function () {
   var dataEl = document.getElementById('tp-data');
   if (!dataEl) return;
   var teams = JSON.parse(dataEl.textContent || '[]');
+  var confEl = document.getElementById('tp-confs');
+  var confOrder = confEl ? JSON.parse(confEl.textContent || '[]') : [];
 
   document.querySelectorAll('[data-tp]').forEach(function (root) {
     var select = root.querySelector('.tp-native');
@@ -13,9 +16,27 @@
     var card = root.querySelector('.tp-card');
     var q = root.querySelector('.tp-q');
     var list = root.querySelector('.tp-list');
+    var confSel = root.querySelector('.tp-conf');
+    var grid = root.querySelector('.tp-grid');
+    var randomBtn = root.querySelector('.tp-random');
     var byValue = {};
     teams.forEach(function (t) { byValue[t[key]] = t; });
     var values = Array.prototype.map.call(select.options, function (o) { return o.value; });
+    var schoolValues = values.filter(function (v) { return byValue[v]; });
+
+    // Conferences in tier order, then any the order list doesn't know.
+    var present = {};
+    schoolValues.forEach(function (v) { present[byValue[v].conf || ''] = true; });
+    var confs = confOrder.filter(function (c) { return present[c]; });
+    Object.keys(present).sort().forEach(function (c) { if (c && confs.indexOf(c) < 0) confs.push(c); });
+    confs.forEach(function (c) {
+      var o = document.createElement('option'); o.value = c; o.textContent = c; confSel.appendChild(o);
+    });
+
+    function pool() {
+      var c = confSel.value;
+      return c ? schoolValues.filter(function (v) { return byValue[v].conf === c; }) : values;
+    }
 
     function show() {
       var t = byValue[select.value];
@@ -24,7 +45,7 @@
       card.style.setProperty('--c2', t ? (t.colors[1] || '#e9ebef') : '#3a3f48');
       card.querySelector('.tp-crest b').textContent = t ? (t.abbr || t.name.slice(0, 3)).toUpperCase() : '?';
       card.querySelector('.tp-name').textContent = t ? t.name : select.options[select.selectedIndex].text;
-      card.querySelector('.tp-sub').textContent = t ? [t.mascot, t.conf, t.town].filter(Boolean).join(' · ') : 'Use the arrows or search to pick a school.';
+      card.querySelector('.tp-sub').textContent = t ? [t.mascot, t.conf, t.town].filter(Boolean).join(' · ') : 'Pick a conference, use the arrows, search, or take a random school.';
       var dl = card.querySelector('.tp-ratings');
       dl.innerHTML = '';
       (t ? t.ratings : []).forEach(function (r) {
@@ -35,20 +56,60 @@
         var dd = document.createElement('dd'); dd.textContent = r[1];
         row.appendChild(dt); row.appendChild(bar); row.appendChild(dd); dl.appendChild(row);
       });
+      markGrid();
       select.dispatchEvent(new Event('change', { bubbles: true }));
     }
+
+    function drawGrid() {
+      grid.innerHTML = '';
+      var c = confSel.value;
+      grid.hidden = !c;
+      if (!c) return;
+      pool().forEach(function (v) {
+        var t = byValue[v];
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'option');
+        b.dataset.value = v;
+        var sw = document.createElement('i'); sw.style.background = t.colors[0];
+        var nm = document.createElement('span'); nm.textContent = t.name;
+        b.appendChild(sw); b.appendChild(nm);
+        b.addEventListener('click', function () { select.value = v; show(); });
+        grid.appendChild(b);
+      });
+      markGrid();
+    }
+    function markGrid() {
+      Array.prototype.forEach.call(grid.children, function (b) {
+        b.setAttribute('aria-selected', b.dataset.value === select.value ? 'true' : 'false');
+      });
+    }
+
     function step(d) {
-      var i = values.indexOf(select.value);
-      i = (i + d + values.length) % values.length;
-      select.value = values[i];
+      var p = pool();
+      if (!p.length) return;
+      var i = p.indexOf(select.value);
+      i = i < 0 ? (d > 0 ? 0 : p.length - 1) : (i + d + p.length) % p.length;
+      select.value = p[i];
       show();
     }
+    function randomPick() {
+      var p = pool().filter(function (v) { return byValue[v] && v !== select.value; });
+      if (!p.length) return;
+      select.value = p[Math.floor(Math.random() * p.length)];
+      show();
+    }
+    function setConf(c) {
+      confSel.value = c;
+      drawGrid();
+    }
+
     function fill() {
       var text = q.value.trim().toLowerCase();
       list.innerHTML = '';
       if (!text) { list.hidden = true; return; }
       teams.filter(function (t) {
-        return values.indexOf(t[key]) >= 0 && (t.name.toLowerCase().indexOf(text) >= 0 || (t.mascot || '').toLowerCase().indexOf(text) >= 0 || (t.abbr || '').toLowerCase() === text);
+        return values.indexOf(t[key]) >= 0 && (t.name.toLowerCase().indexOf(text) >= 0 || (t.mascot || '').toLowerCase().indexOf(text) >= 0 || (t.abbr || '').toLowerCase() === text || (t.town || '').toLowerCase().indexOf(text) >= 0);
       }).slice(0, 40).forEach(function (t, n) {
         var li = document.createElement('li');
         li.setAttribute('role', 'option');
@@ -63,8 +124,20 @@
       });
       list.hidden = !list.children.length;
     }
-    function choose(v) { select.value = v; q.value = ''; list.hidden = true; show(); }
+    function choose(v) {
+      select.value = v; q.value = ''; list.hidden = true;
+      var t = byValue[v];
+      if (t && confSel.value && confSel.value !== t.conf) setConf(t.conf);
+      show();
+    }
 
+    confSel.addEventListener('change', function () {
+      drawGrid();
+      var p = pool();
+      if (confSel.value && p.indexOf(select.value) < 0 && p.length) select.value = p[0];
+      show();
+    });
+    randomBtn.addEventListener('click', randomPick);
     root.querySelector('.tp-arrow.prev').addEventListener('click', function () { step(-1); });
     root.querySelector('.tp-arrow.next').addEventListener('click', function () { step(1); });
     card.tabIndex = 0;
@@ -89,9 +162,15 @@
         if (items[cur]) choose(items[cur].dataset.value);
       } else if (e.key === 'Escape') { list.hidden = true; }
     });
-    select.addEventListener('tp-refresh', show);
+    select.addEventListener('tp-refresh', function () {
+      var t = byValue[select.value];
+      if (t && confSel.value && confSel.value !== t.conf) setConf(t.conf);
+      show();
+    });
     panel.hidden = false;
     root.classList.add('ready');
+    var start = byValue[select.value];
+    if (start && start.conf) setConf(start.conf);
     show();
   });
 })();

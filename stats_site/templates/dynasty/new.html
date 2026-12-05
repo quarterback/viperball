@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_controls.html" import conference_editor %}
+{% from "_realign.html" import realign_editor, realign_assets %}
 {% from "_team_picker.html" import team_picker, team_picker_assets %}
 {% block title %}New dynasty · Viperball Stats{% endblock %}
 
@@ -72,6 +72,7 @@
 }
 </style>
 {{ team_picker_assets(team_cards|selectattr("name", "in", teams)|list) }}
+{{ realign_assets() }}
 {% endblock %}
 
 {% block breadcrumb %}
@@ -139,8 +140,9 @@
       <label class="vb-field" for="games_per_team">Games per team
         <input type="number" id="games_per_team" name="games_per_team" value="12" min="4" max="20">
       </label>
-      <label class="vb-field" for="bowl_count">Bowl games
-        <input type="number" id="bowl_count" name="bowl_count" value="4" min="0" max="16">
+      <label class="vb-check" style="align-self:end">
+        <input type="checkbox" name="bowls" value="1" checked>
+        <span><strong>Bowl games</strong><span>Sixteen bowls for teams that miss the playoff.</span></span>
       </label>
       <label class="vb-field" for="history_years">Years of history
         <input type="number" id="history_years" name="history_years" value="0" min="0" max="100">
@@ -159,9 +161,13 @@
       <input type="checkbox" name="bonus_possessions" value="1">
       <span><strong>Bonus possessions</strong><span>A team that makes an interception gets the ball for two drives in a row. Off means an interception is a normal change of possession.</span></span>
     </label>
-    <details>
-      <summary class="vb-summary">Conference alignment</summary>
-      <div class="dn-more">{{ conference_editor(conferences) }}</div>
+  </section>
+
+  <section aria-labelledby="conf-h">
+    <h2 id="conf-h">5 · Conferences</h2>
+    <details class="rl-wrap">
+      <summary class="vb-summary">Realign conferences</summary>
+      <div style="margin-top:12px">{{ realign_editor(conferences, team_cards) }}</div>
     </details>
   </section>
 

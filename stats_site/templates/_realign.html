@@ -1,0 +1,105 @@
+{# Conference realignment: pick two conferences, tick schools on either side,
+   move or swap them. The hidden conf__<school> fields are the real form
+   values (the route turns them back into {conference: [schools]}); without
+   scripts they simply keep the starting map. static/realign.js drives it. #}
+{% macro realign_editor(conferences, team_cards, start_a='', start_b='') %}
+{% set by_name = {} %}
+{% for t in team_cards %}{% set _ = by_name.update({t.name: t}) %}{% endfor %}
+{% set order = conference_order() %}
+{% set names = (order|select('in', conferences.keys())|list) + (conferences.keys()|reject('in', order)|sort|list) %}
+<div class="rl" data-rl data-min="8" data-max="20" data-a="{{ start_a }}" data-b="{{ start_b }}">
+  <script type="application/json" class="rl-confs">[{% for c in names %}{"name": {{ c|tojson }}, "teams": [{% for t in conferences[c]|sort %}{% set m = by_name.get(t, {}) %}{"n": {{ t|tojson }}, "a": {{ (m.abbr or '')|tojson }}, "s": {{ ((m.town or '').split(', ')[-1] if m.town else '')|tojson }}, "c": {{ ((m.colors or ['#3a3f48'])[0])|tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]}{% if not loop.last %},{% endif %}{% endfor %}]</script>
+  <div class="rl-fields">
+    {% for c in names %}{% for t in conferences[c] %}<input type="hidden" name="conf__{{ t }}" value="{{ c }}">{% endfor %}{% endfor %}
+  </div>
+  <div class="rl-ui" hidden>
+    <p class="rl-intro">Pick two conferences, tick schools on either side and move or swap them. Each conference needs 8 to 20 schools.</p>
+    <div class="rl-pick">
+      <label class="rl-field">First conference<select class="rl-sel-a"></select></label>
+      <label class="rl-field">Second conference<select class="rl-sel-b"></select></label>
+    </div>
+    <div class="rl-sides">
+      <section class="rl-side" data-side="a" aria-label="First conference">
+        <div class="rl-head"><label class="rl-field">Name<input type="text" class="rl-name"></label><span class="rl-count"><b></b><small>schools</small></span></div>
+        <p class="rl-note" hidden></p>
+        <ul class="rl-list"></ul>
+      </section>
+      <div class="rl-moves">
+        <button type="button" class="rl-btn" data-move="ab"></button>
+        <button type="button" class="rl-btn" data-move="ba"></button>
+        <button type="button" class="rl-btn" data-move="swap"></button>
+      </div>
+      <section class="rl-side" data-side="b" aria-label="Second conference">
+        <div class="rl-head"><label class="rl-field">Name<input type="text" class="rl-name"></label><span class="rl-count"><b></b><small>schools</small></span></div>
+        <p class="rl-note" hidden></p>
+        <ul class="rl-list"></ul>
+      </section>
+    </div>
+    <div class="rl-new">
+      <label class="rl-field">New conference<input type="text" class="rl-new-name" placeholder="Name"></label>
+      <button type="button" class="rl-btn rl-new-add">Add conference</button>
+    </div>
+    <details class="rl-all">
+      <summary>All conferences</summary>
+      <ul class="rl-all-list"></ul>
+    </details>
+    <p class="rl-status" role="status" tabindex="-1"></p>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro realign_assets() %}
+<script src="{{ asset('realign.js') }}" defer></script>
+<style>
+.rl { color: #e9ebef; }
+.rl-fields { display: none; }
+.rl-ui { display: flex; flex-direction: column; gap: 16px; }
+.rl-intro { margin: 0; font-size: 15px; line-height: 1.5; color: #9aa1ab; }
+.rl-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; color: #e9ebef; min-width: 0; }
+.rl select, .rl input[type=text] { width: 100%; min-height: 46px; padding: 0 12px; border-radius: 8px; border: 2px solid #3a3f48; background: #121419; color: #fff; font: 600 16px var(--font-ui); box-sizing: border-box; }
+.rl select:focus, .rl input[type=text]:focus { border-color: var(--bar-brand); outline: none; }
+.rl-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rl-sides { display: grid; grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1fr); gap: 12px; align-items: start; }
+.rl-side { background: #16181d; border: 2px solid #2a2f38; border-radius: 14px; overflow: hidden; }
+.rl-side[data-side="a"] { border-color: var(--bar-brand); }
+.rl-head { display: flex; gap: 12px; align-items: flex-end; padding: 14px 14px 10px; }
+.rl-head .rl-field { flex: 1 1 auto; }
+.rl-count { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 56px; }
+.rl-count b { font-family: var(--font-pixel); font-weight: 400; font-size: 32px; line-height: 1; color: #fff; text-shadow: 2px 2px 0 #7a2900; }
+.rl-count small { font-size: 12px; color: #9aa1ab; }
+.rl-note { margin: 0 14px 8px; font-size: 14px; font-weight: 600; color: #ffa36b; }
+.rl-list { list-style: none; margin: 0; padding: 0; max-height: 440px; overflow: auto; }
+.rl-list li:nth-child(odd) { background: #1b1e24; }
+.rl-list label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; cursor: pointer; }
+.rl-list label.on { background: rgba(255,122,46,.16); }
+.rl-list input { width: 20px; height: 20px; margin: 0; accent-color: #ff7a2e; flex-shrink: 0; }
+.rl-list i { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.rl-list span { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 500; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-list small { font-family: var(--font-num); font-size: 13px; color: #9aa1ab; }
+.rl-empty { padding: 16px 14px 20px; font-size: 15px; color: #9aa1ab; }
+.rl-moves { display: flex; flex-direction: column; gap: 10px; padding-top: 84px; }
+.rl-btn { min-height: 48px; padding: 8px 14px; border-radius: 8px; border: 2px solid #e9ebef; background: #121419; color: #fff; font: 600 15px/1.25 var(--font-ui); text-align: left; cursor: pointer; }
+.rl-btn:disabled { border-color: #2a2f38; color: #80868f; cursor: default; }
+.rl-btn:not(:disabled):hover, .rl-btn:focus-visible { border-color: var(--bar-brand); outline: none; }
+.rl-new { display: flex; gap: 10px; align-items: flex-end; }
+.rl-new .rl-field { flex: 1 1 auto; max-width: 360px; }
+.rl-all summary { cursor: pointer; font-weight: 600; font-size: 16px; padding: 10px 0; }
+.rl-all-list { list-style: none; margin: 8px 0 0; padding: 0; columns: 2; column-gap: 24px; }
+.rl-all-list li { break-inside: avoid; }
+.rl-all-list button { display: flex; justify-content: space-between; gap: 10px; width: 100%; min-height: 40px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #e9ebef; font: 500 15px var(--font-ui); text-align: left; cursor: pointer; }
+.rl-all-list button:hover { background: #1d2027; }
+.rl-all-list b { font-family: var(--font-num); font-weight: 400; color: #c9cdd4; }
+.rl-all-list .bad b { color: #ffa36b; }
+.rl-status { margin: 0; font-size: 15px; font-weight: 600; color: #9aa1ab; }
+.rl-status.bad { color: #ffa36b; }
+@media (max-width: 760px) {
+  .rl-pick { grid-template-columns: 1fr; }
+  .rl-sides { grid-template-columns: 1fr; }
+  .rl-moves { padding-top: 0; flex-direction: row; flex-wrap: wrap; }
+  .rl-moves .rl-btn { flex: 1 1 140px; text-align: center; }
+  .rl-list { max-height: 320px; }
+  .rl-all-list { columns: 1; }
+  .rl-new { flex-wrap: wrap; }
+}
+</style>
+{% endmacro %}
