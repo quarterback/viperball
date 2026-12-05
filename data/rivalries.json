@@ -25,10 +25,10 @@
     {"team_a": "Kansas", "team_b": "Kansas State", "name": "Sunflower Showdown", "type": "non_conference"},
     {"team_a": "Baylor", "team_b": "TCU", "name": "Revivalry", "type": "conference"},
 
-    {"team_a": "Oregon", "team_b": "Oregon State", "name": "Civil War", "type": "conference"},
+    {"team_a": "Oregon", "team_b": "Oregon State", "name": "Civil War", "type": "non_conference"},
     {"team_a": "UCLA", "team_b": "USC", "name": "Crosstown Rivalry", "type": "conference"},
-    {"team_a": "Washington", "team_b": "Washington State", "name": "Apple Cup", "type": "conference"},
-    {"team_a": "Arizona", "team_b": "Arizona State", "name": "Territorial Cup", "type": "conference"},
+    {"team_a": "Washington", "team_b": "Washington State", "name": "Apple Cup", "type": "non_conference"},
+    {"team_a": "Arizona", "team_b": "Arizona State", "name": "Territorial Cup", "type": "non_conference"},
     {"team_a": "Stanford", "team_b": "California", "name": "The Big Game", "type": "conference"},
     {"team_a": "Colorado", "team_b": "Utah", "name": "Rumble in the Rockies", "type": "conference"},
 

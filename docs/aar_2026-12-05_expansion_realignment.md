@@ -72,7 +72,19 @@ After seeing the map, the owner made these changes:
 - **Northern Shield (10):** Johns Hopkins leaves; Union and St. Lawrence, RPI's Liberty League rivals, are added as new programs.
 - **Gateway League** is now a major conference: it gets a talent floor of 25 in `scripts/generate_rosters.py`, the same as the SEC.
 
-That makes 340 programs in 29 conferences of 9 to 19. Notre Dame and four to six Pac schools are to move to stronger leagues next; the owner has those choices open, along with getting the P4 leagues to even counts. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
+That makes 340 programs in 29 conferences of 9 to 19.
+
+## Third round: even P4 leagues
+
+- **SEC (18):** Grambling joins, taking LSU's place in Louisiana as another donor backed HBCU.
+- **ACC (16):** Norfolk State joins as another donor backed HBCU.
+- **Big Ten (18):** USC, UCLA, Oregon and Washington join.
+- **Big 12 (12):** Arizona, Colorado and Utah join.
+- **Mountain West (13):** Oregon State and Washington State join.
+- **Pac (10):** Arizona State, BYU, Boise State, California, Fresno State, Gonzaga, LSU, Oklahoma State, San Diego State and Stanford. Its name (still Pac-16 in the files) is open.
+- **Heritage League (12):** without Grambling and Norfolk State. The owner named Tuskegee as a replacement if needed; at 12 it was not, and adding it would make the count odd.
+
+All four P4 leagues are now even. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
 
 ## Checks
 

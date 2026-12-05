@@ -37,6 +37,10 @@
       "name": "NC State"
     },
     {
+      "id": "norfolk_state",
+      "name": "Norfolk State"
+    },
+    {
       "id": "north_carolina",
       "name": "North Carolina"
     },
@@ -117,8 +121,16 @@
       "name": "Alcorn State"
     },
     {
+      "id": "arizona",
+      "name": "Arizona"
+    },
+    {
       "id": "baylor",
       "name": "Baylor"
+    },
+    {
+      "id": "colorado",
+      "name": "Colorado"
     },
     {
       "id": "houston",
@@ -147,6 +159,10 @@
     {
       "id": "texas_tech",
       "name": "Texas Tech"
+    },
+    {
+      "id": "utah",
+      "name": "Utah"
     }
   ],
   "Big East": [
@@ -245,12 +261,28 @@
       "name": "Ohio State"
     },
     {
+      "id": "oregon",
+      "name": "Oregon"
+    },
+    {
       "id": "penn_state",
       "name": "Penn State"
     },
     {
       "id": "purdue",
       "name": "Purdue"
+    },
+    {
+      "id": "ucla",
+      "name": "UCLA"
+    },
+    {
+      "id": "usc",
+      "name": "USC"
+    },
+    {
+      "id": "washington",
+      "name": "Washington"
     },
     {
       "id": "wisconsin",
@@ -439,10 +471,6 @@
       "name": "Delaware State"
     },
     {
-      "id": "grambling",
-      "name": "Grambling"
-    },
-    {
       "id": "hampton",
       "name": "Hampton"
     },
@@ -461,10 +489,6 @@
     {
       "id": "morgan_state",
       "name": "Morgan State"
-    },
-    {
-      "id": "norfolk_state",
-      "name": "Norfolk State"
     },
     {
       "id": "nc_at",
@@ -713,6 +737,10 @@
       "name": "North Dakota State"
     },
     {
+      "id": "oregon_state",
+      "name": "Oregon State"
+    },
+    {
       "id": "san_jose_state",
       "name": "San Jose State"
     },
@@ -723,6 +751,10 @@
     {
       "id": "utah_state",
       "name": "Utah State"
+    },
+    {
+      "id": "washington_state",
+      "name": "Washington State"
     },
     {
       "id": "wyoming",
@@ -815,10 +847,6 @@
   ],
   "Pac-16": [
     {
-      "id": "arizona",
-      "name": "Arizona"
-    },
-    {
       "id": "arizona_state",
       "name": "Arizona State"
     },
@@ -833,10 +861,6 @@
     {
       "id": "cal",
       "name": "California"
-    },
-    {
-      "id": "colorado",
-      "name": "Colorado"
     },
     {
       "id": "fresno_state",
@@ -855,40 +879,12 @@
       "name": "Oklahoma State"
     },
     {
-      "id": "oregon",
-      "name": "Oregon"
-    },
-    {
-      "id": "oregon_state",
-      "name": "Oregon State"
-    },
-    {
       "id": "san_diego_state",
       "name": "San Diego State"
     },
     {
       "id": "stanford",
       "name": "Stanford"
-    },
-    {
-      "id": "ucla",
-      "name": "UCLA"
-    },
-    {
-      "id": "usc",
-      "name": "USC"
-    },
-    {
-      "id": "utah",
-      "name": "Utah"
-    },
-    {
-      "id": "washington",
-      "name": "Washington"
-    },
-    {
-      "id": "washington_state",
-      "name": "Washington State"
     }
   ],
   "Pacific Rim": [
@@ -1157,6 +1153,10 @@
     {
       "id": "georgia",
       "name": "Georgia"
+    },
+    {
+      "id": "grambling",
+      "name": "Grambling"
     },
     {
       "id": "jackson_state",
