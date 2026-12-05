@@ -149,7 +149,51 @@ AI_ARCHETYPE_WEIGHTS = {
     "blue_blood": 4,
 }
 
-# Conference strength floors: minimum effective stat_center for teams in each
+# Conference tiers (the owner's ladder, December 2026). A new game rolls each
+# school's talent level from its conference tier's mix rather than one mix for
+# the whole league. Conferences not listed use AI_ARCHETYPE_WEIGHTS above.
+CONFERENCE_TIERS = {
+    "SEC": 1, "Big Ten": 1, "Yankee Conference": 1,
+    "ACC": 2, "Pac-16": 2, "Big 12": 2, "Big East": 2,
+    "American": 3, "Mountain West": 3, "Sun Belt": 3, "Conference USA": 3,
+    "Ivy League": 3, "Heritage League": 3,
+    "MAC": 4, "Galactic League": 4, "West Coast Conference": 4, "Midwest States": 4,
+    "Horizon League": 4, "Border Conference": 4, "Patriot League": 4, "America East": 4,
+    "Pacific Rim": 4, "Southern Sun Conference": 4, "Moonshine League": 4,
+    "UAA": 3,
+    "NESCAC": 5, "SAA": 5, "Prairie Athletic Union": 5,
+    "Plains Athletic Conference": 5, "Northern Shield": 5,
+}
+TIER_ARCHETYPE_WEIGHTS = {
+    1: {"doormat": 0, "underdog": 3, "punching_above": 12, "regional_power": 30, "national_power": 35, "blue_blood": 20},
+    2: {"doormat": 1, "underdog": 6, "punching_above": 20, "regional_power": 35, "national_power": 28, "blue_blood": 10},
+    3: {"doormat": 4, "underdog": 14, "punching_above": 30, "regional_power": 32, "national_power": 16, "blue_blood": 4},
+    4: {"doormat": 10, "underdog": 25, "punching_above": 33, "regional_power": 24, "national_power": 7, "blue_blood": 1},
+    5: {"doormat": 20, "underdog": 32, "punching_above": 30, "regional_power": 15, "national_power": 3, "blue_blood": 0},
+}
+# Schools that always start a new game at a set level: the owner's donor
+# backed HBCUs in the major conferences.
+PINNED_ARCHETYPES = {
+    school: "regional_power" for school in (
+        "Florida A&M", "Grambling", "Jackson State",
+        "Alabama State", "Norfolk State", "South Carolina State",
+        "Alcorn State", "Prairie View A&M",
+        "North Carolina A&T", "Texas Southern",
+        "Alabama A&M", "Tennessee State",
+    )
+}
+
+
+def archetype_weights_for(conference: str) -> dict:
+    """The talent level mix a school in this conference rolls from."""
+    tier = CONFERENCE_TIERS.get(conference or "")
+    return TIER_ARCHETYPE_WEIGHTS[tier] if tier else AI_ARCHETYPE_WEIGHTS
+
+
+# Conference strength floors. NOTE (December 2026): the roster code no longer
+# reads these (it dropped per team jitter), so they have no effect; the tiers
+# above set conference strength instead. Kept for reference.
+# Original note: minimum effective stat_center for teams in each
 # conference.  The floor constrains the bottom — even the worst team in a strong
 # conference can't generate below the threshold.  Max potential is unconstrained.
 # Format: "Conference Name" -> minimum stat_center (after archetype + jitter).

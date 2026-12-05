@@ -3535,15 +3535,19 @@ class Season:
             self.bowl_games.append(bowl)
 
 
-def _pick_ai_archetype() -> str:
-    """Pick a random archetype for an AI team from a weighted distribution.
+def _pick_ai_archetype(conference: str = "", team_name: str = "") -> str:
+    """Pick an archetype for an AI team.
 
-    Creates a realistic league where most teams are mid-tier with a few
-    elite programs and a handful of weak ones.
+    A pinned school (scripts/generate_rosters.PINNED_ARCHETYPES) always gets
+    its level. Otherwise the roll uses its conference tier's mix, or the
+    league wide mix for a conference without a tier.
     """
-    from scripts.generate_rosters import AI_ARCHETYPE_WEIGHTS
-    keys = list(AI_ARCHETYPE_WEIGHTS.keys())
-    weights = [AI_ARCHETYPE_WEIGHTS[k] for k in keys]
+    from scripts.generate_rosters import PINNED_ARCHETYPES, archetype_weights_for
+    if team_name in PINNED_ARCHETYPES:
+        return PINNED_ARCHETYPES[team_name]
+    mix = archetype_weights_for(conference)
+    keys = list(mix.keys())
+    weights = [mix[k] for k in keys]
     return random.choices(keys, weights=weights)[0]
 
 
@@ -3579,7 +3583,7 @@ def load_teams_from_directory(
         conf_floor = CONFERENCE_FLOORS.get(conference, 0)
         arch = archetypes.get(team_name)
         if arch is None and fresh:
-            arch = _pick_ai_archetype()
+            arch = _pick_ai_archetype(conference, team_name)
         team = load_team_from_json(str(team_file), fresh=fresh,
                                    program_archetype=arch, conference_floor=conf_floor)
         teams[team.name] = team
@@ -3621,7 +3625,7 @@ def load_teams_with_states(
         conf_floor = CONFERENCE_FLOORS.get(conference, 0)
         arch = archetypes.get(team_name)
         if arch is None and fresh:
-            arch = _pick_ai_archetype()
+            arch = _pick_ai_archetype(conference, team_name)
         team = load_team_from_json(str(team_file), fresh=fresh,
                                    program_archetype=arch, conference_floor=conf_floor)
         teams[team.name] = team

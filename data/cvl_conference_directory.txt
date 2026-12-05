@@ -39,7 +39,7 @@ AMERICA EAST (11 teams)
    11. Vermont (UVM), Catamounts, Burlington, VT
 
 ----------------------------------------------------------------------
-AMERICAN (11 teams)
+AMERICAN (12 teams)
 ----------------------------------------------------------------------
     1. Alabama A&M (AAMU), Bulldogs, Huntsville, AL
     2. Charlotte (CLT), 49ers, Charlotte, NC
@@ -47,11 +47,12 @@ AMERICAN (11 teams)
     4. Florida Atlantic (FAU), Owls, Boca Raton, FL
     5. North Texas (UNT), Mean Green, Denton, TX
     6. Tennessee State (TNST), Tigers, Nashville, TN
-    7. Tulsa (TLSA), Golden Hurricane, Tulsa, OK
-    8. UAB (UAB), Blazers, Birmingham, AL
-    9. UCF (UCF), Knights, Orlando, FL
-   10. USF (USF), Bulls, Tampa, FL
-   11. UTSA (UTSA), Roadrunners, San Antonio, TX
+    7. Tulane (TLNE), Green Wave, New Orleans, LA
+    8. Tulsa (TLSA), Golden Hurricane, Tulsa, OK
+    9. UAB (UAB), Blazers, Birmingham, AL
+   10. UCF (UCF), Knights, Orlando, FL
+   11. USF (USF), Bulls, Tampa, FL
+   12. UTSA (UTSA), Roadrunners, San Antonio, TX
 
 ----------------------------------------------------------------------
 BIG 12 (12 teams)
@@ -236,7 +237,7 @@ MOONSHINE LEAGUE (9 teams)
     9. Weber State (WSU), Wildcats, Ogden, UT
 
 ----------------------------------------------------------------------
-MOUNTAIN WEST (13 teams)
+MOUNTAIN WEST (14 teams)
 ----------------------------------------------------------------------
     1. Colorado Mines (MINES), Orediggers, Golden, CO
     2. Hawaii (HAW), Rainbow Warriors, Honolulu, HI
@@ -245,12 +246,13 @@ MOUNTAIN WEST (13 teams)
     5. New Mexico (UNM), Lobos, Albuquerque, NM
     6. North Dakota State (NDSU), Bison, Fargo, ND
     7. Oregon State (ORST), Beavers, Corvallis, OR
-    8. San Jose State (SJSU), Spartans, San Jose, CA
-    9. Tarleton State (TAR), Texans, Stephenville, TX
-   10. UNLV (UNLV), Rebels, Las Vegas, NV
-   11. Utah State (USU), Aggies, Logan, UT
-   12. Washington State (WSU), Cougars, Pullman, WA
-   13. Wyoming (WYO), Cowboys, Laramie, WY
+    8. Rice (RICE), Owls, Houston, TX
+    9. San Jose State (SJSU), Spartans, San Jose, CA
+   10. Tarleton State (TAR), Texans, Stephenville, TX
+   11. UNLV (UNLV), Rebels, Las Vegas, NV
+   12. Utah State (USU), Aggies, Logan, UT
+   13. Washington State (WSU), Cougars, Pullman, WA
+   14. Wyoming (WYO), Cowboys, Laramie, WY
 
 ----------------------------------------------------------------------
 NESCAC (10 teams)
@@ -426,7 +428,7 @@ SUN BELT (12 teams)
    12. UL Monroe (ULM), Warhawks, Monroe, LA
 
 ----------------------------------------------------------------------
-UAA (11 teams)
+UAA (9 teams)
 ----------------------------------------------------------------------
     1. Brandeis (BRND), Judges, Waltham, MA
     2. Carnegie Mellon (CMU), Tartans, Pittsburgh, PA
@@ -435,10 +437,8 @@ UAA (11 teams)
     5. Emory (EMRY), Eagles, Atlanta, GA
     6. Johns Hopkins (JHU), Blue Jays, Baltimore, MD
     7. NYU (NYU), Violets, New York, NY
-    8. Rice (RICE), Owls, Houston, TX
-    9. Rochester (ROCH), Yellowjackets, Rochester, NY
-   10. Tulane (TLNE), Green Wave, New Orleans, LA
-   11. Wash U (WUSTL), Bears, St. Louis, MO
+    8. Rochester (ROCH), Yellowjackets, Rochester, NY
+    9. Wash U (WUSTL), Bears, St. Louis, MO
 
 ----------------------------------------------------------------------
 WEST COAST CONFERENCE (9 teams)

@@ -115,7 +115,25 @@ Midwest States had grown to 17. The owner chose to split off a Horizon group, na
 - **Border Conference (10):** Chicago State joins as a new program in place of Texas State.
 - **Mountain West (13):** Tarleton State joins as a new program, and Colorado Mines moves in from the Moonshine League (now 9).
 
-That makes 344 programs, still even. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
+That makes 344 programs, still even.
+
+## Conference strength: tiers and pinned HBCUs
+
+The talent floors in `scripts/generate_rosters.py` had stopped doing anything: the roster code still accepted a floor but no longer read it, after per team jitter was removed. Every school rolled its talent level from one league wide mix, so a fresh league came out flat, with conference averages between 49 and 57 and the SEC level with the NESCAC.
+
+Each conference now has a tier from the owner's ladder, and each tier has its own mix of talent levels. `_pick_ai_archetype` in `engine/season.py` rolls from the school's tier; a conference without a tier uses the old league mix. The floors stay in the file, marked as unused.
+
+- **Tier 1:** SEC, Big Ten, Yankee Conference
+- **Tier 2:** ACC, Pac-16, Big 12, Big East
+- **Tier 3:** American, Mountain West, Sun Belt, Conference USA, Ivy League, Heritage League, UAA
+- **Tier 4:** MAC, Galactic League, West Coast Conference, Midwest States, Horizon League, Border Conference, Patriot League, America East, Pacific Rim, Southern Sun Conference, Moonshine League
+- **Tier 5:** NESCAC, SAA, Prairie Athletic Union, Plains Athletic Conference, Northern Shield
+
+The twelve donor backed HBCUs in the major conferences (Florida A&M, Grambling and Jackson State in the SEC; Alabama State, Norfolk State and South Carolina State in the ACC; Alcorn State and Prairie View A&M in the Big 12; North Carolina A&T and Texas Southern in the Pac-16; Alabama A&M and Tennessee State in the American) are pinned at Regional Power in every new game.
+
+Across three fresh leagues, conference averages now run about 61 to 65 in tier 1, 58 to 61 in tier 2, 55 to 56 in tier 3 and 47 to 53 in tiers 4 and 5, which overlap. The pinned HBCUs average 56.5, below their conferences' averages.
+
+Tulane moved from the UAA to the American (12) and Rice to the Mountain West (14), back to real football leagues; the UAA (9) is now a tier 3 mid-major, with Carnegie Mellon and Johns Hopkins staying. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
 
 ## Checks
 

@@ -137,6 +137,10 @@
       "name": "Tennessee State"
     },
     {
+      "id": "tulane",
+      "name": "Tulane"
+    },
+    {
       "id": "tulsa",
       "name": "Tulsa"
     },
@@ -747,6 +751,10 @@
       "name": "Oregon State"
     },
     {
+      "id": "rice",
+      "name": "Rice"
+    },
+    {
       "id": "san_jose_state",
       "name": "San Jose State"
     },
@@ -1339,16 +1347,8 @@
       "name": "NYU"
     },
     {
-      "id": "rice",
-      "name": "Rice"
-    },
-    {
       "id": "rochester",
       "name": "Rochester"
-    },
-    {
-      "id": "tulane",
-      "name": "Tulane"
     },
     {
       "id": "wash_u",
