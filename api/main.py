@@ -3009,6 +3009,7 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
     if req.pinned_matchups:
         pinned = [(pair[0], pair[1]) for pair in req.pinned_matchups if len(pair) == 2]
 
+    apply_pending_alignment(dynasty)
     conf_dict = dynasty.get_conferences_dict()
 
     # ── Program registry: add custom programs, drop retired ones ──
@@ -3273,12 +3274,80 @@ def list_programs(session_id: str):
         })
     out.sort(key=lambda p: p["name"])
     active_count = sum(1 for p in out if not p["retired"])
+    pending = getattr(dynasty, "pending_alignment", None)
     return {
         "programs": out,
         "conferences": list(dynasty.conferences.keys()),
         "active_count": active_count,
         "even": active_count % 2 == 0,
+        # The map the realignment screen edits: a saved one waiting for next
+        # season if there is one, otherwise the current conferences.
+        "alignment": pending or {c: list(conf.teams) for c, conf in dynasty.conferences.items() if conf.teams},
+        "alignment_pending": bool(pending),
     }
+
+
+class DynastyAlignmentRequest(BaseModel):
+    conferences: Dict[str, List[str]]
+
+
+CONFERENCE_MIN, CONFERENCE_MAX = 8, 20
+
+
+def conference_size_problem(conferences: Dict[str, List[str]]) -> Optional[str]:
+    """Plain message for the first conference outside 8 to 20 programs, or None."""
+    for name, teams in sorted(conferences.items()):
+        if teams and not CONFERENCE_MIN <= len(teams) <= CONFERENCE_MAX:
+            return (f"{name} has {len(teams)} programs. Each conference needs "
+                    f"{CONFERENCE_MIN} to {CONFERENCE_MAX}.")
+    return None
+
+
+@app.post("/sessions/{session_id}/dynasty/conferences")
+def set_dynasty_alignment(session_id: str, req: DynastyAlignmentRequest):
+    """Save a new conference map. It takes effect when the next season starts,
+    so the season in progress keeps its conferences."""
+    from engine.db import save_dynasty as db_save_dynasty
+    session = _get_session(session_id)
+    dynasty = _require_dynasty(session)
+    retired = set(getattr(dynasty, "retired_programs", []) or [])
+    active = {t for conf in dynasty.conferences.values() for t in conf.teams if t not in retired}
+    new = {name.strip(): list(teams) for name, teams in req.conferences.items() if name.strip() and teams}
+    listed = [t for teams in new.values() for t in teams]
+    dupes = sorted({t for t in listed if listed.count(t) > 1})
+    if dupes:
+        raise HTTPException(status_code=400, detail=f"{dupes[0]} is in more than one conference.")
+    unknown = sorted(set(listed) - active)
+    if unknown:
+        raise HTTPException(status_code=400, detail=f"{unknown[0]} isn't an active program.")
+    missing = sorted(active - set(listed))
+    if missing:
+        raise HTTPException(status_code=400, detail=f"{missing[0]} has no conference.")
+    problem = conference_size_problem(new)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
+    dynasty.pending_alignment = {name: sorted(teams) for name, teams in new.items()}
+    db_save_dynasty(dynasty, save_key=session_id)
+    return {"saved": True, "applies": "next season", "conferences": len(new)}
+
+
+def apply_pending_alignment(dynasty) -> bool:
+    """Swap in a saved conference map at the season boundary. Programs added
+    after it was saved keep their conference; retired ones are left out."""
+    from engine.dynasty import Conference
+    pending = getattr(dynasty, "pending_alignment", None)
+    if not pending:
+        return False
+    retired = set(getattr(dynasty, "retired_programs", []) or [])
+    current = {t: c for c, conf in dynasty.conferences.items() for t in conf.teams}
+    new = {c: [t for t in teams if t in current and t not in retired] for c, teams in pending.items()}
+    placed = {t for teams in new.values() for t in teams}
+    for t, c in current.items():
+        if t not in placed and t not in retired:
+            new.setdefault(c, []).append(t)
+    dynasty.conferences = {c: Conference(name=c, teams=teams) for c, teams in new.items() if teams}
+    dynasty.pending_alignment = None
+    return True
 
 
 @app.post("/sessions/{session_id}/dynasty/program/add")

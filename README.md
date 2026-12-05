@@ -127,9 +127,10 @@ The sport evolved from early American football's pre-forward-pass era, retaining
 17. [Overtime](#overtime)
 18. [Weather](#weather)
 19. [Game Day](#game-day)
-20. [Coaching Staffs and Team Installation](#coaching-staffs-and-team-installation)
-21. [Roster and Substitution Rules](#roster-and-substitution-rules)
-22. [Glossary](#glossary)
+20. [League Format](#league-format)
+21. [Coaching Staffs and Team Installation](#coaching-staffs-and-team-installation)
+22. [Roster and Substitution Rules](#roster-and-substitution-rules)
+23. [Glossary](#glossary)
 
 ---
 
@@ -894,6 +895,14 @@ The team roster and My Team pages show each midfielder's line (1, 2 or 3) for th
 ### Home Field and Travel
 
 There is no automatic home field bonus. The home team's edge comes from the visitors' travel: an away team starts with less energy the farther it travelled, from nothing for a same-state trip to the most for a cross-country one. Officiating crews can also lean slightly toward the home side on close calls.
+
+---
+
+## League Format
+
+**Conferences.** Every conference has 8 to 20 programs. A single season or a new dynasty can be realigned on its setup page, on a board that shows every conference as a column: select schools in any column and move them into another conference, swap two schools, rename a conference or start a new one. A setup with a conference outside 8 to 20 is refused. In a dynasty the Conferences tab saves a new map that takes effect when the next season starts; the season in progress keeps its conferences.
+
+**Bowls.** Bowl games are on or off. On means 16 bowls for teams that miss the playoff; off means none.
 
 ---
 

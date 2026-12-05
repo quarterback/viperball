@@ -41,6 +41,57 @@ templates.env.globals["roster_positions"] = ROSTER_POSITIONS
 from engine.custom_programs import STATES as PROGRAM_STATES, prestige_for as _prestige_for
 templates.env.globals["program_states"] = PROGRAM_STATES
 templates.env.globals["level_prestige"] = _prestige_for
+
+
+@__import__("functools").lru_cache(maxsize=1)
+def _conference_order():
+    """Conference names, strongest tier first, then by name. Used by the
+    team pickers' conference filter and the realignment screen."""
+    from api.main import conference_defaults
+    from scripts.generate_rosters import CONFERENCE_TIERS
+    names = list(conference_defaults()["conferences"].keys())
+    return tuple(sorted(names, key=lambda c: (CONFERENCE_TIERS.get(c, 9), c)))
+
+
+templates.env.globals["conference_order"] = lambda: list(_conference_order())
+
+
+def _conference_tiers():
+    try:
+        from scripts.generate_rosters import CONFERENCE_TIERS
+        return dict(CONFERENCE_TIERS)
+    except Exception:  # pragma: no cover
+        return {}
+templates.env.globals["conference_tiers"] = _conference_tiers
+
+# Short names for tabs and other tight spots, the way sports games list
+# conferences. Anything not listed falls back to its full name, or its
+# initials when that is long (see school_grid.js).
+CONFERENCE_SHORT = {
+    "Yankee Conference": "Yankee", "Mountain West": "MWC", "American": "AAC",
+    "Conference USA": "C-USA", "Heritage League": "Heritage", "Ivy League": "Ivy",
+    "America East": "AmEast", "Border Conference": "Border", "Galactic League": "Galactic",
+    "Horizon League": "Horizon", "Midwest States": "Midwest", "Moonshine League": "Moonshine",
+    "Pacific Rim": "Pac Rim", "Patriot League": "Patriot", "Southern Sun Conference": "SoSun",
+    "West Coast Conference": "WCC", "Northern Shield": "Shield",
+    "Plains Athletic Conference": "Plains", "Prairie Athletic Union": "Prairie",
+}
+templates.env.globals["conference_short"] = lambda: dict(CONFERENCE_SHORT)
+
+
+@__import__("functools").lru_cache(maxsize=None)
+def _asset_url(name):
+    """/stats/static/<name>?v=<content hash>, so a phone that cached an older
+    copy of a script picks up the new one after a deploy."""
+    import hashlib
+    from pathlib import Path
+    f = Path(__file__).parent / "static" / name
+    try:
+        v = hashlib.sha1(f.read_bytes()).hexdigest()[:10]
+    except OSError:
+        return f"/stats/static/{name}"
+    return f"/stats/static/{name}?v={v}"
+templates.env.globals["asset"] = _asset_url
 templates.env.globals["expansion_archetypes"] = {
     key: details[0] for variants in EXPANSION_ARCHETYPES.values() for key, details in variants.items()
 }
@@ -1329,32 +1380,102 @@ def _book_choices(form, prefix=""):
 _TEAM_CARDS = None
 
 
+_MARKET_LABEL = {"mega": "Very large", "large": "Large", "medium": "Medium", "small": "Small"}
+_MARKET_ORDER = ["small", "medium", "large", "mega"]
+_ACADEMIC_LABEL = {"elite_academic": "Elite", "high_academic": "High", "above_average": "Above average",
+                   "standard": "Standard", "flexible": "Flexible"}
+_ACADEMIC_ORDER = ["flexible", "standard", "above_average", "high_academic", "elite_academic"]
+
+
 def _team_cards():
-    """Every school as a card for the team pickers: name, file key, mascot,
-    conference, colors and a few team ratings. Built once per server."""
+    """Every school as a card for the school grid: identity, colors and the
+    institutional facts that hold in every new game (conference and its tier,
+    home market, academics, recruiting home region, protected rivals), with
+    national and conference comparisons. Ratings come from the team file and
+    only describe the team the quick game plays; new seasons and dynasties
+    build fresh rosters, so their pages leave ratings out. Built once."""
     global _TEAM_CARDS
     if _TEAM_CARDS is not None:
         return _TEAM_CARDS
+    import json as _json
     from api.main import get_available_teams
-    cards = []
+    from engine.geography import STATE_TO_BASE_REGION
+    from engine.nil_system import estimate_market_tier
+    from engine.recruiting import get_academic_tier
+    try:
+        from scripts.generate_rosters import CONFERENCE_TIERS
+    except Exception:  # pragma: no cover
+        CONFERENCE_TIERS = {}
     try:
         from engine.game_engine import load_team_from_json
+        from stats_site.team_ratings import card_ratings
     except Exception:  # pragma: no cover
         load_team_from_json = None
+    rivals = {}
+    try:
+        rpath = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "rivalries.json")
+        with open(rpath) as f:
+            for r in _json.load(f).get("protected_rivalries", []):
+                a, b, nm = r.get("team_a"), r.get("team_b"), r.get("name") or ""
+                if a and b:
+                    rivals.setdefault(a, []).append({"vs": b, "name": nm})
+                    rivals.setdefault(b, []).append({"vs": a, "name": nm})
+    except Exception:
+        rivals = {}
+    cards = []
     for t in sorted(get_available_teams(), key=lambda t: t.get("name", "")):
+        name = t.get("name", "")
+        raw = {}
+        try:
+            with open(t["file"]) as f:
+                raw = _json.load(f)
+        except Exception:
+            raw = {}
         ratings = []
         if load_team_from_json and t.get("file"):
             try:
-                team = load_team_from_json(t["file"])
-                from stats_site.team_ratings import card_ratings
-                ratings = card_ratings(team)
+                ratings = card_ratings(load_team_from_json(t["file"]))
             except Exception:
                 ratings = []
-        cards.append({"key": t.get("key"), "name": t.get("name"), "abbr": t.get("abbreviation") or "",
-                      "mascot": t.get("mascot") or "", "conf": t.get("conference") or "",
-                      "town": ", ".join(x for x in (t.get("city"), t.get("state")) if x),
-                      "colors": _team_colors(t.get("name", "")) or ["#3a3f48", "#e9ebef"],
-                      "ratings": ratings})
+        state = t.get("state") or ""
+        conf = t.get("conference") or ""
+        try:
+            acad = get_academic_tier(name, team_data=raw)
+        except Exception:
+            acad = "standard"
+        colors = (_team_colors(name) or ["#3a3f48"])[:2]
+        if len(colors) < 2:
+            colors.append("#16181d")
+        cards.append({"key": t.get("key"), "name": name, "abbr": t.get("abbreviation") or "",
+                      "mascot": t.get("mascot") or "", "conf": conf,
+                      "city": t.get("city") or "", "state": state,
+                      "town": ", ".join(x for x in (t.get("city"), state) if x),
+                      "colors": colors, "ratings": ratings,
+                      "tier": CONFERENCE_TIERS.get(conf, 0),
+                      "market": estimate_market_tier(state) if state else "medium",
+                      "academics": acad,
+                      "region": STATE_TO_BASE_REGION.get(state, ""),
+                      "rivals": rivals.get(name, [])})
+    # Comparisons: share of programs nationally with a smaller market or
+    # lower academic tier, and academic place inside the conference.
+    n = len(cards) or 1
+    for key, order in (("market", _MARKET_ORDER), ("academics", _ACADEMIC_ORDER)):
+        ranks = [order.index(c[key]) if c[key] in order else 0 for c in cards]
+        for c, r in zip(cards, ranks):
+            c[key + "_pct"] = round(100 * sum(1 for x in ranks if x < r) / n)
+    by_conf = {}
+    for c in cards:
+        by_conf.setdefault(c["conf"], []).append(c)
+    for members in by_conf.values():
+        def acad_key(c):
+            return (_ACADEMIC_ORDER.index(c["academics"]) if c["academics"] in _ACADEMIC_ORDER else 0)
+        ordered = sorted(members, key=acad_key, reverse=True)
+        for c in members:
+            c["academics_conf_rank"] = 1 + sum(1 for o in ordered if acad_key(o) > acad_key(c))
+            c["conf_size"] = len(members)
+    for c in cards:
+        c["market_label"] = _MARKET_LABEL.get(c["market"], c["market"].title())
+        c["academics_label"] = _ACADEMIC_LABEL.get(c["academics"], c["academics"].replace("_", " ").title())
     _TEAM_CARDS = cards
     return cards
 
@@ -1409,6 +1530,17 @@ def _form_new_programs(form):
     return out
 
 
+BOWL_GAMES = 16
+
+
+def _form_bowls(form, default=BOWL_GAMES):
+    """The bowls checkbox: on means the full slate of 16, off means none.
+    An older form that still posts bowl_count keeps working."""
+    if "bowl_count" in form:
+        return _form_int(form, "bowl_count", default)
+    return BOWL_GAMES if form.get("bowls") == "1" else 0
+
+
 def _form_int(form, key, default):
     try:
         return int(form.get(key) or default)
@@ -1444,6 +1576,10 @@ async def college_new_submit(request: Request):
                 "st_scheme": form.get(f"h{i}_st_scheme") or "aces",
             }
     confs = _form_conferences(form)
+    from api.main import conference_size_problem
+    problem = confs and conference_size_problem(confs)
+    if problem:
+        return RedirectResponse(f"/stats/college/new?err={quote(problem)}", status_code=303)
     custom = _form_new_programs(form)
     for spec in custom:
         if spec.pop("coach", False) and spec["team_name"] not in human and len(human) < 4:
@@ -1451,7 +1587,7 @@ async def college_new_submit(request: Request):
     req = CreateSeasonRequest(
         name=(form.get("name") or "2026 CVL Season").strip(),
         playoff_size=_form_int(form, "playoff_size", 8),
-        bowl_count=_form_int(form, "bowl_count", 0),
+        bowl_count=_form_bowls(form),
         ai_seed=_form_int(form, "ai_seed", 0),
         history_years=_form_int(form, "history_years", 0),
         human_teams=human,
@@ -1674,6 +1810,10 @@ async def dynasty_new_submit(request: Request):
     from api.main import create_session
     form = await request.form()
     confs = _form_conferences(form)
+    from api.main import conference_size_problem
+    problem = confs and conference_size_problem(confs)
+    if problem:
+        return RedirectResponse(f"/stats/dynasty/new?err={quote(problem)}", status_code=303)
     body = {
         "dynasty_name": (form.get("dynasty_name") or "My Viperball Dynasty").strip(),
         "coach_name": (form.get("coach_name") or "Coach").strip(),
@@ -1686,7 +1826,7 @@ async def dynasty_new_submit(request: Request):
         "history_years": _form_int(form, "history_years", 0),
         "games_per_team": _form_int(form, "games_per_team", 12),
         "playoff_size": _form_int(form, "playoff_size", 8),
-        "bowl_count": _form_int(form, "bowl_count", 4),
+        "bowl_count": _form_bowls(form),
         "num_conferences": len(confs) if confs else 10,
         "conferences": confs,
     }
@@ -1702,6 +1842,35 @@ async def dynasty_new_submit(request: Request):
     if not saved:
         target += "?err=" + quote(_SAVE_FAILED)
     return RedirectResponse(target, status_code=303)
+
+
+@router.post("/dynasty/{session_id}/conferences")
+async def dynasty_realign_submit(request: Request, session_id: str):
+    """Conference realignment from the dynasty hub. The new map is saved as
+    pending and takes effect when the next season starts."""
+    from starlette.responses import RedirectResponse
+    from urllib.parse import quote
+    form = await request.form()
+    back = f"/stats/dynasty/{session_id}/?view=conferences"
+    if form.get("reset") == "1":
+        dyn = _get_api()["sessions"].get(session_id, {}).get("dynasty")
+        if dyn is None:
+            raise HTTPException(404, "No dynasty in this session")
+        dyn.pending_alignment = None
+        saved = await run_in_threadpool(_save_session, session_id)
+        msg = "ok=" + quote("Kept the current conferences") if saved else "err=" + quote(_SAVE_FAILED)
+        return RedirectResponse(f"{back}&{msg}", status_code=303)
+    confs = _form_conferences(form)
+    if not confs:
+        return RedirectResponse(f"{back}&err={quote('No conferences were sent')}", status_code=303)
+    code, data = await _api_call("POST", f"/sessions/{session_id}/dynasty/conferences", {"conferences": confs})
+    if code >= 400:
+        msg = data.get("detail", code) if isinstance(data, dict) else code
+        return RedirectResponse(f"{back}&err={quote(str(msg))}", status_code=303)
+    saved = await run_in_threadpool(_save_session, session_id)
+    if not saved:
+        return RedirectResponse(f"{back}&err={quote(_SAVE_FAILED)}", status_code=303)
+    return RedirectResponse(f"{back}&ok={quote('New conferences saved. They start next season.')}", status_code=303)
 
 
 def _scout_on(request) -> bool:
@@ -1777,6 +1946,7 @@ async def dynasty_hub(request: Request, session_id: str):
     _, awards = await _api_call("GET", f"/sessions/{session_id}/dynasty/awards")
     _, records = await _api_call("GET", f"/sessions/{session_id}/dynasty/record-book")
     ctx["programs"] = progs or {}
+    ctx["team_cards"] = _team_cards()
     ctx["histories"] = sorted((hist or {}).get("team_histories", {}).values(),
                               key=lambda h: (-h.get("total_championships", 0), -h.get("win_percentage", 0)))
     ctx["awards"] = sorted(((int(y), a) for y, a in (awards or {}).get("awards_history", {}).items()), reverse=True)

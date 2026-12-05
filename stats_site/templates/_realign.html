@@ -1,0 +1,97 @@
+{# Conference realignment board: every conference as a column of compact
+   school rows. Tap schools in any column to select them, then move them into
+   another conference with its Move here button, or swap two schools. The
+   hidden conf__<school> fields are the real form values (the route turns
+   them back into {conference: [schools]}); without scripts they keep the
+   starting map. static/realign.js drives it. #}
+{% macro realign_editor(conferences, team_cards, start_a='', start_b='') %}
+{% set by_name = {} %}
+{% for t in team_cards %}{% set _ = by_name.update({t.name: t}) %}{% endfor %}
+{% set order = conference_order() %}
+{% set names = (order|select('in', conferences.keys())|list) + (conferences.keys()|reject('in', order)|sort|list) %}
+<div class="rl" data-rl data-min="8" data-max="20" data-focus="{{ start_a }}">
+  <script type="application/json" class="rl-confs">[{% for c in names %}{"name": {{ c|tojson }}, "teams": [{% for t in conferences[c]|sort %}{% set m = by_name.get(t, {}) %}{"n": {{ t|tojson }}, "a": {{ (m.abbr or '')|tojson }}, "s": {{ (m.state or '')|tojson }}, "c": {{ (m.colors or ['#3a3f48', '#16181d'])|tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]}{% if not loop.last %},{% endif %}{% endfor %}]</script>
+  <script type="application/json" class="rl-tiers">{{ conference_tiers()|tojson }}</script>
+  <div class="rl-fields">
+    {% for c in names %}{% for t in conferences[c] %}<input type="hidden" name="conf__{{ t }}" value="{{ c }}">{% endfor %}{% endfor %}
+  </div>
+  <div class="rl-ui" hidden>
+    <p class="rl-intro">Tap schools in any conference to select them, then press Move here on the conference they should join. Select one school in each of two conferences to swap them. Every conference needs 8 to 20 schools.</p>
+    <div class="rl-tools">
+      <input type="search" class="rl-q" placeholder="Find a school" aria-label="Find a school on the board" autocomplete="off">
+      <label class="rl-newf"><span class="rl-sr">New conference name</span><input type="text" class="rl-new-name" placeholder="New conference name"></label>
+      <button type="button" class="rl-btn rl-new-add">Add conference</button>
+    </div>
+    <div class="rl-board"></div>
+    <div class="rl-dock" role="region" aria-label="Selected schools">
+      <p class="rl-status" role="status" tabindex="-1"></p>
+      <div class="rl-dock-acts">
+        <button type="button" class="rl-btn rl-swap" hidden>Swap</button>
+        <button type="button" class="rl-btn rl-clear" hidden>Clear selection</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro realign_assets() %}
+<script src="{{ asset('realign.js') }}" defer></script>
+<style>
+.rl { color: #e9ebef; }
+.rl-fields { display: none; }
+.rl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rl-ui { display: flex; flex-direction: column; gap: 14px; }
+.rl-intro { margin: 0; font-size: 15px; line-height: 1.5; color: #9aa1ab; max-width: 760px; }
+.rl-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.rl-tools input { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 2px solid #3a3f48; background: #121419; color: #fff; font: 500 16px var(--font-ui); box-sizing: border-box; }
+.rl-tools input:focus { border-color: var(--bar-brand); outline: none; }
+.rl-q { flex: 1 1 220px; }
+.rl-newf { flex: 0 1 260px; display: flex; }
+.rl-newf input { width: 100%; }
+.rl-btn { min-height: 44px; padding: 0 14px; border-radius: 8px; border: 2px solid #e9ebef; background: #121419; color: #fff; font: 600 15px var(--font-ui); cursor: pointer; }
+.rl .rl-btn:hover, .rl .rl-btn:focus-visible { border-color: var(--bar-brand); color: #fff; outline: none; }
+
+/* The board: one column per conference. */
+.rl-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; align-items: start; }
+.rl-col { background: #16181d; border: 2px solid #2a2f38; border-radius: 10px; overflow: hidden; }
+.rl-col.bad { border-color: #ffa36b; }
+.rl-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 6px; background: #1d2027; }
+.rl .rl-name { flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #fff; font: 600 15px var(--font-ui); }
+.rl .rl-name:hover { border-color: #3a3f48; }
+.rl .rl-name:focus { border-color: var(--bar-brand); background: #121419; outline: none; }
+.rl-count { flex-shrink: 0; font: 400 18px var(--font-pixel); color: #fff; }
+.rl-col.bad .rl-count { color: #ffa36b; }
+.rl-tier { flex-shrink: 0; padding: 2px 5px; border-radius: 4px; background: #2a2f38; font-size: 11px; font-weight: 700; color: #c9cdd4; }
+.rl-toggle { display: none; }
+.rl-here { display: block; width: calc(100% - 16px); margin: 8px 8px 2px; min-height: 38px; border: 2px dashed var(--bar-brand); border-radius: 6px; background: rgba(255,122,46,.1); color: #fff; font: 600 14px var(--font-ui); cursor: pointer; }
+.rl .rl-here:hover, .rl .rl-here:focus-visible { color: #fff; background: rgba(255,122,46,.22); outline: none; }
+.rl-warn { margin: 6px 10px 0; font-size: 13px; font-weight: 600; color: #ffa36b; }
+.rl-rows { list-style: none; margin: 0; padding: 4px 0; }
+.rl-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 10px; border: 0; background: transparent; color: #e9ebef; font: 500 14px var(--font-ui); text-align: left; cursor: pointer; }
+.rl .rl-row:hover { background: #1d2027; color: #fff; }
+.rl-row:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.rl-row[aria-pressed="true"] { background: rgba(255,122,46,.2); color: #fff; }
+.rl-row[aria-pressed="true"]::after { content: ''; margin-left: auto; width: 8px; height: 8px; border-radius: 2px; background: var(--bar-brand); flex-shrink: 0; }
+.rl .rl-row.found { box-shadow: inset 3px 0 0 #fff; background: #23272f; }
+.rl-chip { flex-shrink: 0; width: 22px; height: 16px; border-radius: 3px; background: linear-gradient(var(--c1) 0 60%, var(--c2) 60% 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.rl-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-row small { flex-shrink: 0; margin-left: auto; font-size: 12px; color: #80868f; }
+.rl-row[aria-pressed="true"] small { display: none; }
+.rl-empty { padding: 10px; font-size: 14px; color: #9aa1ab; }
+
+/* The dock stays in view at the foot of the board. */
+.rl-dock { position: sticky; bottom: var(--rl-dock-bottom, 12px); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 2px solid #2a2f38; border-radius: 10px; background: #121419; }
+.rl-dock.on { border-color: var(--bar-brand); }
+.rl-status { margin: 0; font-size: 15px; font-weight: 600; color: #c9cdd4; }
+.rl-status.bad { color: #ffa36b; }
+.rl-dock-acts { display: flex; gap: 8px; }
+
+@media (max-width: 760px) {
+  .rl-board { grid-template-columns: 1fr; gap: 6px; }
+  .rl-toggle { display: inline-grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; color: #c9cdd4; font-size: 14px; cursor: pointer; }
+  .rl-col:not(.open) .rl-rows, .rl-col:not(.open) .rl-empty { display: none; }
+  .rl-col.open .rl-toggle { transform: rotate(180deg); }
+  .rl-row { min-height: 40px; font-size: 15px; }
+}
+</style>
+{% endmacro %}

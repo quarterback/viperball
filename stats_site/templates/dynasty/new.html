@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% from "_controls.html" import conference_editor %}
-{% from "_team_picker.html" import team_picker, team_picker_assets %}
+{% from "_realign.html" import realign_editor, realign_assets %}
+{% from "_school_grid.html" import school_grid, school_grid_assets %}
 {% block title %}New dynasty · Viperball Stats{% endblock %}
 
 {% macro book_select(playbooks, side, label) %}
@@ -37,8 +37,31 @@
 .dn select, .dn input[type=text], .dn input[type=number] { background: #121419 !important; color: #fff !important; border: 2px solid #3a3f48 !important; }
 .dn a { color: var(--bar-brand); }
 .dn-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; max-width: 820px; }
-.dn-program { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 28px; align-items: start; }
-.dn-program .tp { max-width: 560px; }
+.dn-pick { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.dn-pick .sg-grid { max-height: 470px; overflow-y: auto; padding: 4px; }
+.dn-program { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.pv { position: sticky; top: 16px; background: #16181d; border: 2px solid #2a2f38; border-radius: 14px; overflow: hidden; }
+.pv-crest { height: 120px; box-sizing: border-box; padding-top: 16px; display: grid; place-items: start center; font: 400 54px/1 var(--font-pixel); color: var(--sg-fg); text-shadow: 0 3px 0 rgba(0,0,0,.35);
+  background: linear-gradient(var(--c1) 0 72%, var(--c2) 72% 100%); }
+.pv-in { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
+.pv-state { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--bar-brand); }
+.pv h3 { margin: 2px 0 0; font-size: 26px; line-height: 1.1; color: #fff; }
+.pv-sub { margin: 4px 0 0; font-size: 15px; color: #c9cdd4; }
+.pv dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.pv dt { font-size: 12px; font-weight: 600; letter-spacing: .04em; color: #9aa1ab; }
+.pv dd { margin: 2px 0 0; font-size: 17px; font-weight: 600; color: #fff; }
+.pv dd small { display: block; font-size: 13px; font-weight: 500; color: #9aa1ab; margin-top: 2px; }
+.pv h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; letter-spacing: .04em; color: #9aa1ab; }
+.pv-opps { display: flex; flex-wrap: wrap; gap: 4px; }
+.pv-opps button { width: 42px; height: 30px; border: 0; border-radius: 4px; padding: 4px 0 0; display: grid; place-items: start center; cursor: pointer; font: 700 10px/1 var(--font-ui); color: var(--sg-fg);
+  background: linear-gradient(var(--c1) 0 72%, var(--c2) 72% 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.pv-opps button:hover { color: var(--sg-fg); filter: brightness(1.1); }
+.pv-opps button:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+.pv-rivals { margin: 0; padding: 0; list-style: none; font-size: 15px; color: #e9ebef; }
+.pv-rivals li + li { margin-top: 4px; }
+.pv-rivals small { color: #9aa1ab; }
+.pv-note { margin: 0; font-size: 14px; color: #9aa1ab; }
+.pv-empty { padding: 28px 18px; font-size: 15px; color: #9aa1ab; }
 .dn-books { display: flex; flex-direction: column; gap: 14px; }
 .dn-arch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .dn-arch legend { padding: 0; margin-bottom: 12px; }
@@ -62,7 +85,7 @@
 .dn-bar > div { padding: 16px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 .dn-bar span { font-size: 16px; color: #d4d8de; }
 .dn-bar .vb-btn { font: 400 24px var(--font-pixel); letter-spacing: .1em; min-height: 60px; padding: 0 32px; box-shadow: 0 5px 0 #7a2900; }
-@media (max-width: 900px) { .dn-program { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .dn-pick { grid-template-columns: minmax(0, 1fr); } .pv { position: static; } .dn-pick .sg-grid { max-height: 380px; } }
 @media (max-width: 768px) {
   .dn { padding: 18px 14px 0; gap: 40px; }
   .dn .page-header h1 { font-size: 32px; }
@@ -70,8 +93,10 @@
   .dn-bar > div { padding: 14px 16px; }
   .dn-bar .vb-btn { flex: 1 1 auto; font-size: 20px; }
 }
+.dn { --rl-dock-bottom: 96px; }
 </style>
-{{ team_picker_assets(team_cards|selectattr("name", "in", teams)|list) }}
+{{ school_grid_assets(team_cards|selectattr("name", "in", teams)|list) }}
+{{ realign_assets() }}
 {% endblock %}
 
 {% block breadcrumb %}
@@ -101,8 +126,11 @@
 
   <section aria-labelledby="program-h">
     <h2 id="program-h">2 · Your program</h2>
+    <div class="dn-pick">
+      {{ school_grid('dn-schools', [{'name': 'coach_team', 'label': 'Your program', 'short': '★', 'value': '', 'required': True}], team_cards|selectattr('name', 'in', teams)|list) }}
+      <aside class="pv" id="dn-preview" aria-label="Program preview" hidden></aside>
+    </div>
     <div class="dn-program">
-      {{ team_picker('coach_team', 'SCHOOL', team_cards|selectattr('name', 'in', teams)|list, value_key='name') }}
       <div class="dn-books">
         {{ book_select(playbooks, 'offense', 'Offense playbook') }}
         {{ book_select(playbooks, 'defense', 'Defense playbook') }}
@@ -139,8 +167,9 @@
       <label class="vb-field" for="games_per_team">Games per team
         <input type="number" id="games_per_team" name="games_per_team" value="12" min="4" max="20">
       </label>
-      <label class="vb-field" for="bowl_count">Bowl games
-        <input type="number" id="bowl_count" name="bowl_count" value="4" min="0" max="16">
+      <label class="vb-check" style="align-self:end">
+        <input type="checkbox" name="bowls" value="1" checked>
+        <span><strong>Bowl games</strong><span>Sixteen bowls for teams that miss the playoff.</span></span>
       </label>
       <label class="vb-field" for="history_years">Years of history
         <input type="number" id="history_years" name="history_years" value="0" min="0" max="100">
@@ -159,9 +188,13 @@
       <input type="checkbox" name="bonus_possessions" value="1">
       <span><strong>Bonus possessions</strong><span>A team that makes an interception gets the ball for two drives in a row. Off means an interception is a normal change of possession.</span></span>
     </label>
-    <details>
-      <summary class="vb-summary">Conference alignment</summary>
-      <div class="dn-more">{{ conference_editor(conferences) }}</div>
+  </section>
+
+  <section aria-labelledby="conf-h">
+    <h2 id="conf-h">5 · Conferences</h2>
+    <details class="rl-wrap">
+      <summary class="vb-summary">Realign conferences</summary>
+      <div style="margin-top:12px">{{ realign_editor(conferences, team_cards) }}</div>
     </details>
   </section>
 
@@ -186,6 +219,77 @@
   form.addEventListener('change', refresh);
   form.addEventListener('input', refresh);
   refresh();
+
+  // The program preview: what holds for this school in every new dynasty.
+  // Rosters are built when the dynasty starts, so no ratings show here.
+  var STATES = {AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+  var grid = document.getElementById('dn-schools');
+  var pv = document.getElementById('dn-preview');
+  var chosen = null, looking = null;
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function ordinal(n) { var s = ['th','st','nd','rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  function confOf(name) {
+    var f = form.querySelector('input[name="conf__' + (window.CSS && CSS.escape ? CSS.escape(name) : name) + '"]');
+    return f ? f.value : window.sgSchools.byName[name].cf;
+  }
+  function level() {
+    var r = form.querySelector('input[name=program_archetype]:checked');
+    return r ? r.closest('label').querySelector('strong').textContent : '';
+  }
+  function row(dl, label, value, note) {
+    var d = el('div'); d.append(el('dt', null, label));
+    var dd = el('dd', null, value); if (note) dd.appendChild(el('small', null, note));
+    d.appendChild(dd); dl.appendChild(d);
+  }
+  function draw() {
+    var S = window.sgSchools; if (!S) return;
+    var name = looking || chosen;
+    pv.hidden = false;
+    pv.innerHTML = '';
+    if (!name) { pv.appendChild(el('p', 'pv-empty', 'Pick a school to see the program you would take over.')); return; }
+    var t = S.byName[name], mine = name === chosen;
+    var crest = el('div', 'pv-crest', t.a); window.sgPaint(crest, t); pv.appendChild(crest);
+    var inn = el('div', 'pv-in'); pv.appendChild(inn);
+    var head = el('div');
+    head.append(el('p', 'pv-state', mine ? 'YOUR PROGRAM' : 'LOOKING AT'), el('h3', null, t.n),
+      el('p', 'pv-sub', [t.m, [t.ci, STATES[t.st] || t.st].filter(Boolean).join(', ')].filter(Boolean).join(' · ')));
+    inn.appendChild(head);
+    // Conference facts follow any realignment made further down the page.
+    var conf = confOf(t.n), members = S.all.filter(function (x) { return confOf(x.n) === conf; });
+    var tierOf = {}; S.all.forEach(function (x) { tierOf[x.cf] = x.ti; });
+    var tier = tierOf[conf] || 0;
+    var nconf = Object.keys(tierOf).filter(function (c) { return tierOf[c] === tier; }).length;
+    var arank = 1 + members.filter(function (x) { return x.ap > t.ap; }).length;
+    var home = STATES[t.st] || t.st;
+    var dl = el('dl');
+    row(dl, 'Conference', conf, tier ? 'Tier ' + tier + ' of 5, one of ' + nconf + ' at that level' : 'A new conference');
+    row(dl, 'Starting level', level(), 'Your choice under Program archetype');
+    row(dl, 'NIL market', t.mk, 'Bigger than ' + t.mp + '% of programs');
+    row(dl, 'Academics', t.ac, ordinal(arank) + ' of ' + members.length + ' in the conference');
+    row(dl, 'Recruiting home', t.rg || home, 'Recruiting distances count from ' + home);
+    row(dl, 'Conference size', members.length + ' schools', '');
+    inn.appendChild(dl);
+    if (t.rv && t.rv.length) {
+      var rv = el('div'); rv.appendChild(el('h4', null, 'PROTECTED RIVALS'));
+      var ul = el('ul', 'pv-rivals');
+      t.rv.forEach(function (r) { var li = el('li', null, r.vs + ' '); if (r.name) li.appendChild(el('small', null, r.name)); ul.appendChild(li); });
+      rv.appendChild(ul); inn.appendChild(rv);
+    }
+    var opp = el('div'); opp.appendChild(el('h4', null, 'CONFERENCE OPPONENTS'));
+    var strip = el('div', 'pv-opps');
+    members.filter(function (x) { return x.n !== t.n; }).forEach(function (x) {
+      var b = el('button', null, x.a); b.type = 'button'; b.title = x.n; b.setAttribute('aria-label', 'Look at ' + x.n);
+      window.sgPaint(b, x);
+      b.addEventListener('click', function () { grid.sgChoose(x.n); });
+      strip.appendChild(b);
+    });
+    opp.appendChild(strip); inn.appendChild(opp);
+    inn.appendChild(el('p', 'pv-note', 'A new roster is built when the dynasty begins.'));
+  }
+  grid.addEventListener('sg-change', function (e) { chosen = e.detail.schools[0]; looking = null; draw(); });
+  grid.addEventListener('sg-focus', function (e) { looking = e.detail.school; draw(); });
+  form.addEventListener('change', function (e) { if (e.target.name === 'program_archetype') draw(); });
+  form.addEventListener('rl-change', draw);
 })();
 </script>
 {% endblock %}
