@@ -172,9 +172,10 @@ TIER_ARCHETYPE_WEIGHTS = {
     5: {"doormat": 50, "underdog": 40, "punching_above": 10, "regional_power": 0, "national_power": 0, "blue_blood": 0},
 }
 # Schools that always start a new game at a set level: the owner's donor
-# backed HBCUs in the major conferences.
+# backed HBCUs in the major conferences, built as programs that are strong at
+# this sport whatever their profile in others, like a hockey or lacrosse school.
 PINNED_ARCHETYPES = {
-    school: "regional_power" for school in (
+    school: "national_power" for school in (
         "Florida A&M", "Grambling", "Jackson State",
         "Alabama State", "Norfolk State", "South Carolina State",
         "Alcorn State", "Prairie View A&M",
