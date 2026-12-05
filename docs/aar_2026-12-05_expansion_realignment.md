@@ -1,24 +1,24 @@
-# After action record: 329 programs and a new conference map
+# After action record: 338 programs and a new conference map
 
 Date: 2026-12-05
 
 ## What the owner asked for
 
-Reset the starting conferences, since some schools sat in the wrong region and sizes ran from 9 to 16. Add the 40 FBS programs the league was missing and the 55 schools left in the owner's non football Division I plan, plus the rest of the UAA and NESCAC, Mount Union, North Central, Mary Hardin-Baylor, Wisconsin-Whitewater, three D2 programs (Pittsburg State, Valdosta State, Minnesota State), Loras, Carroll (Montana) and Grand View. Keep the HBCUs together in the Heritage League, except for a donor backed counterfactual that moves seven into major conferences: South Carolina State and Alabama State to the ACC, Jackson State to the SEC, Alcorn State and Prairie View A&M to the Big 12, and Alabama A&M and Tennessee State to the American. Bring back the Big East. Keep the created leagues where they make sense, and add conferences as needed. The owner will make more swaps after seeing the map.
+Reset the starting conferences, since some schools sat in the wrong region and sizes ran from 9 to 16. Add the 40 FBS programs the league was missing and the 55 schools left in the owner's non football Division I plan, plus the rest of the UAA and NESCAC, Mount Union, North Central, Mary Hardin-Baylor, Wisconsin-Whitewater, three D2 programs (Pittsburg State, Valdosta State, Minnesota State), Loras, Carroll (Montana) and Grand View. Keep the HBCUs together in the Heritage League, except for a donor backed counterfactual that moves seven into major conferences: South Carolina State and Alabama State to the ACC, Jackson State to the SEC, Alcorn State and Prairie View A&M to the Big 12, and Alabama A&M and Tennessee State to the American. Bring back the Big East, with Notre Dame. Keep the created leagues where they make sense, and add conferences as needed. The owner will make more swaps after seeing the map. After the first map the owner moved Notre Dame to the Big East and, since 329 is an odd count, asked about bringing up the Southern Athletic Association; its nine 2026 to 2027 members came up as their own league.
 
 ## What changed
 
-**The league grew from 205 to 329 programs in 29 conferences, each with 8 to 20 programs.** New Mexico State was on both the FBS list and the non football plan, so the plan added 54, not 55. Besides the programs the owner named, the Heritage League gained North Carolina A&T, Morgan State, Norfolk State, Southern and Arkansas-Pine Bluff, from the list of missing HBCUs shared before the owner's answer. The count is odd, so a dynasty retires Coast Guard as before.
+**The league grew from 205 to 338 programs in 30 conferences, each with 8 to 20 programs.** New Mexico State was on both the FBS list and the non football plan, so the plan added 54, not 55. Besides the programs the owner named, the Heritage League gained North Carolina A&T, Morgan State, Norfolk State, Southern and Arkansas-Pine Bluff, from the list of missing HBCUs shared before the owner's answer. The count is even, so a dynasty no longer retires Coast Guard at the start; the rule still applies whenever retirements or additions make the count odd. The program count test now retires one program first to keep testing that rule. NESCAC's Trinity is now Trinity (CT), beside the SAA's Trinity (TX). Millsaps leaves the real SAA after 2026 to 2027; it stays here.
 
-`scripts/realign_2026_12.py` holds every new school's details and the whole map. It creates the 124 team files, sets every program's conference, rebuilds `data/conferences.json` and `data/cvl_conference_directory.txt`, and sets each protected rivalry's type to match. It can be rerun: existing files keep their rosters and staffs.
+`scripts/realign_2026_12.py` holds every new school's details and the whole map. It creates the 133 team files, sets every program's conference, rebuilds `data/conferences.json` and `data/cvl_conference_directory.txt`, and sets each protected rivalry's type to match. It can be rerun: existing files keep their rosters and staffs.
 
 | Conference | Programs | Notes |
 |---|---|---|
 | ACC | 15 | adds Louisville and the two donor HBCUs |
 | SEC | 15 | adds Jackson State |
 | Big 12 | 13 | adds Kansas, Alcorn State, Prairie View A&M; UCF to the American, BYU to the Pac-16 |
-| Big Ten | 14 | Kansas to the Big 12, Rutgers to the Big East |
-| Big East | 11 | the classic core: Boston College, Georgetown, Pittsburgh, Providence, Rutgers, Seton Hall, St. John's, Syracuse, Temple, UConn, Villanova |
+| Big Ten | 13 | Kansas to the Big 12; Rutgers and Notre Dame to the Big East |
+| Big East | 12 | the classic core: Boston College, Georgetown, Notre Dame, Pittsburgh, Providence, Rutgers, Seton Hall, St. John's, Syracuse, Temple, UConn, Villanova |
 | Pac-16 | 16 | adds BYU, Boise State, Fresno State, San Diego State; Idaho, Nevada and Wyoming to the Mountain West, Alaska Anchorage to the Pacific Rim |
 | American | 14 | new, real 2026 members plus the two donor HBCUs, without Army, Navy and Temple |
 | Sun Belt | 14 | new |
@@ -42,6 +42,7 @@ Reset the starting conferences, since some schools sat in the wrong region and s
 | Prairie Athletic Union | 12 | Midwest small colleges and the D3 powers |
 | UAA | 8 | new, the real eight |
 | NESCAC | 11 | new, the real eleven |
+| SAA | 9 | new: Berry, Centre, Maryville, Millsaps, Oglethorpe, Rhodes, Sewanee, Southwestern, Trinity (TX) |
 | Northern Shield | 9 | the Northeast small colleges and academies |
 
 Most conferences now average under 400 miles between members, against up to 800 before. The two that do not are the Pacific Rim (Alaska Anchorage) and the Mountain West (Hawaii).
@@ -56,7 +57,7 @@ Most conferences now average under 400 miles between members, against up to 800 
 
 ## Checks
 
-A new season with all 329 programs builds 1,974 games, 12 for every program, with all 29 conferences intact and a staff for every program; one week of 145 games took 92 seconds, so a season runs about 21 minutes. A new dynasty starts and retires Coast Guard. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
+A new season with all 338 programs builds 2,028 games, 12 for every program, with all 30 conferences intact and a staff for every program. One week of 145 games took 92 seconds with 329 programs, so a season runs about 21 to 22 minutes. Notre Dame plays all five of its protected rivals (USC, Navy, Stanford, Purdue, Michigan State) and 7 Big East games; Purdue and Michigan State are now non conference rivalries. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
 
 ## Open for the owner
 

@@ -320,6 +320,7 @@ CONF_ABBREVS = {
     "American": "AAC",
     "MAC": "MAC",
     "UAA": "UAA",
+    "SAA": "SAA",
     "NESCAC": "NESCAC",
     "Pacific Rim": "PR",
     "Gateway League": "GWL",

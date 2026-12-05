@@ -58,7 +58,7 @@
     {"team_a": "Notre Dame", "team_b": "USC", "name": "Notre Dame-USC Rivalry", "type": "non_conference"},
     {"team_a": "Notre Dame", "team_b": "Navy", "name": "Notre Dame-Navy Game", "type": "non_conference"},
     {"team_a": "Notre Dame", "team_b": "Stanford", "name": "Legends Trophy", "type": "non_conference"},
-    {"team_a": "Notre Dame", "team_b": "Purdue", "name": "Shillelagh Trophy", "type": "conference"},
-    {"team_a": "Notre Dame", "team_b": "Michigan State", "name": "Megaphone Trophy", "type": "conference"}
+    {"team_a": "Notre Dame", "team_b": "Purdue", "name": "Shillelagh Trophy", "type": "non_conference"},
+    {"team_a": "Notre Dame", "team_b": "Michigan State", "name": "Megaphone Trophy", "type": "non_conference"}
   ]
 }

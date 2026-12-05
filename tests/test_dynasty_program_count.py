@@ -16,6 +16,8 @@ def _start(coach_team):
     c = TestClient(api.app)
     sid = c.post("/sessions", json={}).json()["session_id"]
     c.post(f"/sessions/{sid}/dynasty", json={"coach_team": coach_team, "dynasty_name": "T"}).raise_for_status()
+    # The league itself is even (338), so retire one program to make the count odd.
+    c.post(f"/sessions/{sid}/dynasty/program/retire", json={"team": "Hartford"}).raise_for_status()
     r = c.post(f"/sessions/{sid}/dynasty/start-season", json={})
     r.raise_for_status()
     return r.json(), api.sessions[sid]

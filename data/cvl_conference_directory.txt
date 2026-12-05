@@ -1,6 +1,6 @@
 ======================================================================
 COLLEGIATE VIPERBALL LEAGUE (CVL)
-Conference Directory: 329 Teams, 29 Conferences
+Conference Directory: 338 Teams, 30 Conferences
 ======================================================================
 
 ----------------------------------------------------------------------
@@ -58,22 +58,23 @@ BIG 12 (13 teams)
    13. Texas Tech (TTU), Red Raiders, Lubbock, TX
 
 ----------------------------------------------------------------------
-BIG EAST (11 teams)
+BIG EAST (12 teams)
 ----------------------------------------------------------------------
     1. Boston College (BC), Eagles, Chestnut Hill, MA
     2. Georgetown (GTWN), Hoyas, Washington, DC
-    3. Pittsburgh (PITT), Panthers, Pittsburgh, PA
-    4. Providence (PC), Friars, Providence, RI
-    5. Rutgers (RUTG), Scarlet Knights, New Brunswick, NJ
-    6. Seton Hall (SHU), Pirates, South Orange, NJ
-    7. St. John's (SJU), Red Storm, Queens, NY
-    8. Syracuse (SYR), Orange, Syracuse, NY
-    9. Temple (TEM), Owls, Philadelphia, PA
-   10. UConn (CONN), Huskies, Storrs, CT
-   11. Villanova (NOVA), Wildcats, Villanova, PA
+    3. Notre Dame (ND), Fighting Irish, Notre Dame, IN
+    4. Pittsburgh (PITT), Panthers, Pittsburgh, PA
+    5. Providence (PC), Friars, Providence, RI
+    6. Rutgers (RUTG), Scarlet Knights, New Brunswick, NJ
+    7. Seton Hall (SHU), Pirates, South Orange, NJ
+    8. St. John's (SJU), Red Storm, Queens, NY
+    9. Syracuse (SYR), Orange, Syracuse, NY
+   10. Temple (TEM), Owls, Philadelphia, PA
+   11. UConn (CONN), Huskies, Storrs, CT
+   12. Villanova (NOVA), Wildcats, Villanova, PA
 
 ----------------------------------------------------------------------
-BIG TEN (14 teams)
+BIG TEN (13 teams)
 ----------------------------------------------------------------------
     1. Illinois (ILL), Fighting Illini, Champaign, IL
     2. Indiana (IND), Hoosiers, Bloomington, IN
@@ -84,11 +85,10 @@ BIG TEN (14 teams)
     7. Missouri (MIZ), Tigers, Columbia, MO
     8. Nebraska (NEB), Cornhuskers, Lincoln, NE
     9. Northwestern (NW), Wildcats, Evanston, IL
-   10. Notre Dame (ND), Fighting Irish, Notre Dame, IN
-   11. Ohio State (OSU), Buckeyes, Columbus, OH
-   12. Penn State (PSU), Nittany Lions, University Park, PA
-   13. Purdue (PUR), Boilermakers, West Lafayette, IN
-   14. Wisconsin (WIS), Badgers, Madison, WI
+   10. Ohio State (OSU), Buckeyes, Columbus, OH
+   11. Penn State (PSU), Nittany Lions, University Park, PA
+   12. Purdue (PUR), Boilermakers, West Lafayette, IN
+   13. Wisconsin (WIS), Badgers, Madison, WI
 
 ----------------------------------------------------------------------
 BORDER CONFERENCE (10 teams)
@@ -260,7 +260,7 @@ NESCAC (11 teams)
     5. Connecticut College (CONNC), Camels, New London, CT
     6. Hamilton (HAM), Continentals, Clinton, NY
     7. Middlebury (MIDD), Panthers, Middlebury, VT
-    8. Trinity (TRIN), Bantams, Hartford, CT
+    8. Trinity (CT) (TRIN), Bantams, Hartford, CT
     9. Tufts (TUFTS), Jumbos, Medford, MA
    10. Wesleyan (WES), Cardinals, Middletown, CT
    11. Williams (WILL), Ephs, Williamstown, MA
@@ -356,6 +356,19 @@ PRAIRIE ATHLETIC UNION (12 teams)
    10. Oberlin (OBER), Yeomen, Oberlin, OH
    11. Wisconsin-River Falls (UWRF), Falcons, River Falls, WI
    12. Wisconsin-Whitewater (UWW), Warhawks, Whitewater, WI
+
+----------------------------------------------------------------------
+SAA (9 teams)
+----------------------------------------------------------------------
+    1. Berry (BERRY), Vikings, Mount Berry, GA
+    2. Centre (CENT), Colonels, Danville, KY
+    3. Maryville (MARY), Scots, Maryville, TN
+    4. Millsaps (MILL), Majors, Jackson, MS
+    5. Oglethorpe (OGLE), Stormy Petrels, Atlanta, GA
+    6. Rhodes (RHO), Lynx, Memphis, TN
+    7. Sewanee (SEW), Tigers, Sewanee, TN
+    8. Southwestern (SWU), Pirates, Georgetown, TX
+    9. Trinity (TX) (TU), Tigers, San Antonio, TX
 
 ----------------------------------------------------------------------
 SEC (15 teams)

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""December 2026 expansion and realignment: 205 programs to 329.
+"""December 2026 expansion and realignment: 205 programs to 338.
 
 Adds the 40 FBS programs that were missing, the 54 schools left in
 data/schools/d1_non_football.json (New Mexico State is counted with FBS),
 the rest of the UAA and NESCAC, a handful of small college powers and
-eight HBCUs, then sets every program's conference.
+eight HBCUs and the nine SAA schools, then sets every program's conference.
 
     python scripts/realign_2026_12.py            # write files
     python scripts/realign_2026_12.py --check    # report only
@@ -85,7 +85,7 @@ NEW = {
     "colby": ("Colby", "COLBY", "Mules", "Waterville", "ME", ["Royal Blue", "Gray"], "high_academic"),
     "connecticut_college": ("Connecticut College", "CONNC", "Camels", "New London", "CT", ["Navy", "White"], "high_academic"),
     "hamilton": ("Hamilton", "HAM", "Continentals", "Clinton", "NY", ["Navy", "Sand"], "high_academic"),
-    "trinity": ("Trinity", "TRIN", "Bantams", "Hartford", "CT", ["Navy", "Gold"], "high_academic"),
+    "trinity": ("Trinity (CT)", "TRIN", "Bantams", "Hartford", "CT", ["Navy", "Gold"], "high_academic"),
     "tufts": ("Tufts", "TUFTS", "Jumbos", "Medford", "MA", ["Navy", "Light Blue"], "high_academic"),
     "wesleyan": ("Wesleyan", "WES", "Cardinals", "Middletown", "CT", ["Cardinal", "Black"], "high_academic"),
     "williams": ("Williams", "WILL", "Ephs", "Williamstown", "MA", ["Purple", "Gold"], "elite_academic"),
@@ -100,6 +100,16 @@ NEW = {
     "loras": ("Loras", "LOR", "Duhawks", "Dubuque", "IA", ["Purple", "Gold"], "standard"),
     "carroll": ("Carroll", "CARR", "Fighting Saints", "Helena", "MT", ["Purple", "Gold"], "standard"),
     "grand_view": ("Grand View", "GV", "Vikings", "Des Moines", "IA", ["Navy", "Gold"], "flexible"),
+    # SAA (2026 to 2027 members)
+    "berry": ("Berry", "BERRY", "Vikings", "Mount Berry", "GA", ["Navy", "Gray"], "above_average"),
+    "centre": ("Centre", "CENT", "Colonels", "Danville", "KY", ["Old Gold", "White"], "high_academic"),
+    "maryville": ("Maryville", "MARY", "Scots", "Maryville", "TN", ["Orange", "Garnet"], "standard"),
+    "millsaps": ("Millsaps", "MILL", "Majors", "Jackson", "MS", ["Purple", "White"], "above_average"),
+    "oglethorpe": ("Oglethorpe", "OGLE", "Stormy Petrels", "Atlanta", "GA", ["Black", "Gold"], "above_average"),
+    "rhodes": ("Rhodes", "RHO", "Lynx", "Memphis", "TN", ["Cardinal", "Black"], "high_academic"),
+    "sewanee": ("Sewanee", "SEW", "Tigers", "Sewanee", "TN", ["Purple", "White"], "high_academic"),
+    "southwestern": ("Southwestern", "SWU", "Pirates", "Georgetown", "TX", ["Gold", "Black"], "above_average"),
+    "trinity_tx": ("Trinity (TX)", "TU", "Tigers", "San Antonio", "TX", ["Maroon", "White"], "high_academic"),
     # HBCUs
     "alcorn_state": ("Alcorn State", "ALCN", "Braves", "Lorman", "MS", ["Purple", "Gold"], "flexible"),
     "prairie_view_am": ("Prairie View A&M", "PVAMU", "Panthers", "Prairie View", "TX", ["Purple", "Gold"], "flexible"),
@@ -153,8 +163,8 @@ ALIGNMENT = {
     "Big 12": ["Alcorn State", "Baylor", "Houston", "Iowa State", "Kansas", "Kansas State", "Oklahoma",
                "Oklahoma State", "Prairie View A&M", "SMU", "TCU", "Texas", "Texas Tech"],
     "Big Ten": ["Illinois", "Indiana", "Iowa", "Michigan", "Michigan State", "Minnesota", "Missouri", "Nebraska",
-                "Northwestern", "Notre Dame", "Ohio State", "Penn State", "Purdue", "Wisconsin"],
-    "Big East": ["Boston College", "Georgetown", "Pittsburgh", "Providence", "Rutgers", "Seton Hall",
+                "Northwestern", "Ohio State", "Penn State", "Purdue", "Wisconsin"],
+    "Big East": ["Boston College", "Georgetown", "Notre Dame", "Pittsburgh", "Providence", "Rutgers", "Seton Hall",
                  "St. John's", "Syracuse", "Temple", "UConn", "Villanova"],
     "Pac-16": ["Arizona", "Arizona State", "BYU", "Boise State", "California", "Colorado", "Fresno State",
                "Oregon", "Oregon State", "San Diego State", "Stanford", "UCLA", "USC", "Utah", "Washington",
@@ -203,8 +213,10 @@ ALIGNMENT = {
                                "Monmouth", "Mount Union", "North Central", "Oberlin", "Wisconsin-River Falls",
                                "Wisconsin-Whitewater"],
     "UAA": ["Brandeis", "Carnegie Mellon", "Case Western", "Chicago", "Emory", "NYU", "Rochester", "Wash U"],
-    "NESCAC": ["Amherst", "Bates", "Bowdoin", "Colby", "Connecticut College", "Hamilton", "Middlebury", "Trinity",
-               "Tufts", "Wesleyan", "Williams"],
+    "NESCAC": ["Amherst", "Bates", "Bowdoin", "Colby", "Connecticut College", "Hamilton", "Middlebury",
+               "Trinity (CT)", "Tufts", "Wesleyan", "Williams"],
+    "SAA": ["Berry", "Centre", "Maryville", "Millsaps", "Oglethorpe", "Rhodes", "Sewanee", "Southwestern",
+            "Trinity (TX)"],
     "Northern Shield": ["Coast Guard", "Haverford", "Ithaca", "Johns Hopkins", "Merchant Marine", "Oswego State",
                         "RPI", "SUNY Plattsburgh", "Swarthmore"],
 }

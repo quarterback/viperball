@@ -183,6 +183,10 @@
       "name": "Georgetown"
     },
     {
+      "id": "notre_dame",
+      "name": "Notre Dame"
+    },
+    {
       "id": "pitt",
       "name": "Pittsburgh"
     },
@@ -255,10 +259,6 @@
     {
       "id": "northwestern",
       "name": "Northwestern"
-    },
-    {
-      "id": "notre_dame",
-      "name": "Notre Dame"
     },
     {
       "id": "ohio_state",
@@ -794,7 +794,7 @@
     },
     {
       "id": "trinity",
-      "name": "Trinity"
+      "name": "Trinity (CT)"
     },
     {
       "id": "tufts",
@@ -1091,6 +1091,44 @@
     {
       "id": "wisconsin_whitewater",
       "name": "Wisconsin-Whitewater"
+    }
+  ],
+  "SAA": [
+    {
+      "id": "berry",
+      "name": "Berry"
+    },
+    {
+      "id": "centre",
+      "name": "Centre"
+    },
+    {
+      "id": "maryville",
+      "name": "Maryville"
+    },
+    {
+      "id": "millsaps",
+      "name": "Millsaps"
+    },
+    {
+      "id": "oglethorpe",
+      "name": "Oglethorpe"
+    },
+    {
+      "id": "rhodes",
+      "name": "Rhodes"
+    },
+    {
+      "id": "sewanee",
+      "name": "Sewanee"
+    },
+    {
+      "id": "southwestern",
+      "name": "Southwestern"
+    },
+    {
+      "id": "trinity_tx",
+      "name": "Trinity (TX)"
     }
   ],
   "SEC": [
