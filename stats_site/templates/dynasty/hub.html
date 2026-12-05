@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_controls.html" import style_selects, action %}
+{% from "_controls.html" import style_selects, action, program_fields %}
 {% from "_playbook_selects.html" import playbook_selects %}
 {% from "_career_kit.html" import kit_css %}
 {% set here = '/stats/dynasty/' ~ session_id ~ '/' %}
@@ -273,14 +273,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
         <input type="hidden" name="_back" value="{{ here }}?view=programs">
         <input type="hidden" name="_ok" value="Program added">
         <div class="ck-fields">
-          <label class="vb-field">Name<input type="text" name="team_name" required></label>
-          <label class="vb-field">Conference<select name="conference">{% for cf in programs.conferences or [] %}<option>{{ cf }}</option>{% endfor %}</select></label>
-          <label class="vb-field">Abbreviation<input type="text" name="abbreviation"></label>
-          <label class="vb-field">Mascot<input type="text" name="mascot"></label>
-          <label class="vb-field">City<input type="text" name="city"></label>
-          <label class="vb-field">State<input type="text" name="state"></label>
-          <label class="vb-field">Prestige<input type="number" name="prestige:int" min="1" max="99"></label>
-          <label class="vb-field">Archetype<select name="program_archetype"><option value="">None</option>{% for k, a in archetypes.items() %}<option value="{{ k }}">{{ a.label }}</option>{% endfor %}</select></label>
+          {{ program_fields(programs.conferences or [], archetypes) }}
         </div>
         <div><button class="vb-btn vb-btn-primary" type="submit">Add program</button></div>
       </form>

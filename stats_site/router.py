@@ -38,6 +38,9 @@ from engine.recruiting import POSITIONS as ROSTER_POSITIONS
 from engine.thirteen import ARCHETYPES as EXPANSION_ARCHETYPES, DEPTH as EXPANSION_DEPTH
 
 templates.env.globals["roster_positions"] = ROSTER_POSITIONS
+from engine.custom_programs import STATES as PROGRAM_STATES, prestige_for as _prestige_for
+templates.env.globals["program_states"] = PROGRAM_STATES
+templates.env.globals["level_prestige"] = _prestige_for
 templates.env.globals["expansion_archetypes"] = {
     key: details[0] for variants in EXPANSION_ARCHETYPES.values() for key, details in variants.items()
 }
@@ -1367,6 +1370,32 @@ def _form_conferences(form):
     return out or None
 
 
+NEW_PROGRAM_SLOTS = 4
+
+
+def _form_new_programs(form):
+    """np<i>_ fields -> program specs for CreateSeasonRequest. Slots without
+    a name are skipped."""
+    out = []
+    for i in range(NEW_PROGRAM_SLOTS):
+        p = f"np{i}_"
+        name = (form.get(p + "team_name") or "").strip()
+        if not name:
+            continue
+        out.append({
+            "team_name": name,
+            "conference": form.get(p + "conference") or "",
+            "abbreviation": form.get(p + "abbreviation") or "",
+            "mascot": form.get(p + "mascot") or "",
+            "city": form.get(p + "city") or "",
+            "state": form.get(p + "state") or "",
+            "program_archetype": form.get(p + "program_archetype") or None,
+            "colors": [form.get(p + "color1") or "", form.get(p + "color2") or ""],
+            "coach": form.get(p + "coach") == "1",
+        })
+    return out
+
+
 def _form_int(form, key, default):
     try:
         return int(form.get(key) or default)
@@ -1378,7 +1407,7 @@ def _form_int(form, key, default):
 def college_new_form(request: Request):
     return templates.TemplateResponse("college/new.html", _ctx(
         request, section="college", playoff_sizes=[4, 8, 12, 16, 24, 32], **_setup_data(),
-        team_cards=_team_cards(),
+        team_cards=_team_cards(), new_program_slots=NEW_PROGRAM_SLOTS,
     ))
 
 
@@ -1402,6 +1431,10 @@ async def college_new_submit(request: Request):
                 "st_scheme": form.get(f"h{i}_st_scheme") or "aces",
             }
     confs = _form_conferences(form)
+    custom = _form_new_programs(form)
+    for spec in custom:
+        if spec.pop("coach", False) and spec["team_name"] not in human and len(human) < 4:
+            human.append(spec["team_name"])
     req = CreateSeasonRequest(
         name=(form.get("name") or "2026 CVL Season").strip(),
         playoff_size=_form_int(form, "playoff_size", 8),
@@ -1416,6 +1449,7 @@ async def college_new_submit(request: Request):
         bonus_possessions=form.get("bonus_possessions") == "1",
         conferences=confs,
         num_conferences=len(confs) if confs else 10,
+        custom_programs=custom or None,
     )
     sid = create_session()["session_id"]
     try:
@@ -2003,6 +2037,14 @@ def _team_colors(team_name: str) -> list:
             out = [_COLOR_HEX[n.lower()] for n in names if n and n.lower() in _COLOR_HEX][:2]
     except Exception:
         out = []
+    if not out:
+        # Programs added in a dynasty or season keep their colors with the save.
+        # Not cached, since the program can be added after the first lookup.
+        try:
+            from engine.custom_programs import colors_for
+            return colors_for(team_name, _get_api()["sessions"])
+        except Exception:
+            return []
     _team_color_cache[team_name] = out
     return out
 

@@ -415,6 +415,8 @@ class CreateSeasonRequest(BaseModel):
     rivalries: Optional[Dict[str, Dict[str, Optional[str]]]] = None
     # Give computer teams without a playbook a ready made or saved one.
     computer_playbooks: bool = False
+    # Programs added for this season (engine/custom_programs.py make_spec fields).
+    custom_programs: Optional[List[Dict[str, object]]] = None
 
 
 class CreateDynastyRequest(BaseModel):
@@ -1451,6 +1453,29 @@ def create_season_endpoint(session_id: str, req: CreateSeasonRequest):
                 tname, {"offense_style": "balanced", "defense_style": "swarm", "st_scheme": "aces"}
             ))
 
+    # Programs added for this season: built from their starting level and home
+    # state, placed in their conference, run by the computer.
+    custom_specs = []
+    if req.custom_programs:
+        from engine.custom_programs import make_spec, build_team as _build_custom
+        conferences = {c: list(m) for c, m in conferences.items()}
+        for raw in req.custom_programs:
+            try:
+                spec = make_spec(**{k: raw.get(k) for k in (
+                    "team_name", "conference", "abbreviation", "mascot", "city", "state",
+                    "program_archetype", "prestige", "colors") if raw.get(k) is not None})
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            if spec["team_name"] in teams:
+                raise HTTPException(status_code=400, detail=f"'{spec['team_name']}' already exists")
+            team = _build_custom(spec)
+            teams[spec["team_name"]] = team
+            team_states[spec["team_name"]] = team.state
+            conferences.setdefault(spec["conference"], []).append(spec["team_name"])
+            style_configs[spec["team_name"]] = dict((req.human_configs or {}).get(spec["team_name"]) or {
+                "offense_style": "balanced", "defense_style": "swarm", "st_scheme": "aces"})
+            custom_specs.append(spec)
+
     from engine.custom_playbooks import apply_schools, assign_computer_books, library_snapshot, resolve_choices
     try:
         if set(req.playbooks) - (set(req.human_teams) & teams.keys()):
@@ -1472,6 +1497,14 @@ def create_season_endpoint(session_id: str, req: CreateSeasonRequest):
     )
 
     coaching_staffs = load_coaching_staffs_from_directory(TEAMS_DIR)
+    if custom_specs:
+        from engine.coaching import generate_coaching_staff
+        staff_rng = random.Random(req.ai_seed or stable_hash(session_id))
+        for spec in custom_specs:
+            coaching_staffs[spec["team_name"]] = generate_coaching_staff(
+                team_name=spec["team_name"], prestige=spec["prestige"], rng=staff_rng,
+                all_team_names=list(teams.keys()),
+            )
 
     if req.computer_playbooks:
         excluded = set(req.human_teams) | (teams.keys() - coaching_staffs.keys())
@@ -1494,6 +1527,7 @@ def create_season_endpoint(session_id: str, req: CreateSeasonRequest):
     season.playbook_assignments = assignments
     season.keep_play_by_play = req.keep_play_by_play
     season.bonus_possessions = bool(req.bonus_possessions)
+    season.custom_programs = custom_specs
 
     history_results = []
     history_years = max(0, min(100, req.history_years))
@@ -2980,23 +3014,15 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
     # ── Program registry: add custom programs, drop retired ones ──
     # Applied here (the season boundary) so the schedule rebuilds around the new
     # team set and constraints (even counts, etc.) are enforced by create_season.
-    from engine.game_engine import generate_team_on_the_fly as _gen_team
+    from engine.custom_programs import build_team as _build_custom
     for spec in getattr(dynasty, "custom_programs", []) or []:
         tname = spec.get("team_name")
         if not tname or tname in teams:
             continue
         try:
-            t = _gen_team(
-                team_name=tname,
-                abbreviation=spec.get("abbreviation") or tname[:4].upper(),
-                mascot=spec.get("mascot") or "Team",
-                program_archetype=spec.get("program_archetype"),
-            )
-            t.city = spec.get("city", "")
-            t.state = spec.get("state", "")
-            t.prestige = int(spec.get("prestige", 50))
+            t = _build_custom(spec)
             teams[tname] = t
-            team_states[tname] = spec.get("state", "")
+            team_states[tname] = t.state
             dynasty.team_prestige[tname] = int(spec.get("prestige", 50))
             style_configs[tname] = ai_configs.get(
                 tname, {"offense_style": "balanced", "defense_style": "swarm", "st_scheme": "aces"}
@@ -3198,8 +3224,11 @@ class AddProgramRequest(BaseModel):
     mascot: str = "Team"
     city: str = ""
     state: str = ""
-    prestige: int = 45
+    # Left out, prestige comes from the starting level (program_archetype).
+    prestige: Optional[int] = None
     program_archetype: Optional[str] = None
+    color1: str = ""
+    color2: str = ""
 
 
 class ProgramRequest(BaseModel):
@@ -3257,26 +3286,28 @@ def add_program(session_id: str, req: AddProgramRequest):
     """Add a new program — joins the league at the next start-season (schedule rebuilds)."""
     from engine.dynasty import Conference, TeamHistory
     from engine.db import save_dynasty as db_save_dynasty
+    from engine.custom_programs import make_spec
     session = _get_session(session_id)
     dynasty = _require_dynasty(session)
-    name = req.team_name.strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Empty name")
+    try:
+        spec = make_spec(
+            req.team_name, req.conference, abbreviation=req.abbreviation, mascot=req.mascot,
+            city=req.city, state=req.state, program_archetype=req.program_archetype,
+            prestige=req.prestige, colors=[req.color1, req.color2],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    name = spec["team_name"]
     if name in dynasty.team_histories or any(name in c.teams for c in dynasty.conferences.values()):
         raise HTTPException(status_code=400, detail=f"'{name}' already exists")
-    if req.conference not in dynasty.conferences:
-        dynasty.conferences[req.conference] = Conference(name=req.conference, teams=[])
-    dynasty.conferences[req.conference].teams.append(name)
+    if spec["conference"] not in dynasty.conferences:
+        dynasty.conferences[spec["conference"]] = Conference(name=spec["conference"], teams=[])
+    dynasty.conferences[spec["conference"]].teams.append(name)
     dynasty.team_histories[name] = TeamHistory(team_name=name)
-    dynasty.team_prestige[name] = int(req.prestige)
+    dynasty.team_prestige[name] = spec["prestige"]
     if not hasattr(dynasty, "custom_programs") or dynasty.custom_programs is None:
         dynasty.custom_programs = []
-    dynasty.custom_programs.append({
-        "team_name": name, "abbreviation": req.abbreviation or name[:4].upper(),
-        "mascot": req.mascot, "city": req.city, "state": req.state,
-        "prestige": int(req.prestige), "program_archetype": req.program_archetype,
-        "conference": req.conference,
-    })
+    dynasty.custom_programs.append(spec)
     db_save_dynasty(dynasty, save_key=session_id)
     return {"added": True, "team_name": name, "applies": "next season"}
 

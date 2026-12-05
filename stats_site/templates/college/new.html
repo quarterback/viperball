@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_controls.html" import conference_editor %}
+{% from "_controls.html" import conference_editor, program_fields %}
 {% from "_team_picker.html" import team_picker, team_picker_assets %}
 {% block title %}New season · Viperball Stats{% endblock %}
 
@@ -49,6 +49,20 @@
 .ns-game .ns-bar { margin: 0 -32px; border-radius: 0; background: #16181d; border-top: 2px solid #2a2f38; }
 .ns-game .ns-bar .vb-btn { font: 400 24px var(--font-pixel); letter-spacing: .1em; min-height: 60px; box-shadow: 0 5px 0 #7a2900; }
 .ns-game .tp { max-width: 560px; }
+.ns-game input[type=color] { background: #121419; border: 2px solid #3a3f48; }
+.ns-program { display: flex; flex-direction: column; gap: 14px; }
+.ns-program[hidden] { display: none; }
+.np-arch { grid-column: 1 / -1; border: 0; margin: 0; padding: 0; }
+.np-arch legend { padding: 0; margin-bottom: 10px; }
+.np-arch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.np-arch label { position: relative; display: block; cursor: pointer; }
+.np-arch input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+.np-arch span { display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box; padding: 14px 16px; border: 2px solid #3a3f48; border-radius: 10px; background: #121419; }
+.np-arch strong { font-family: var(--font-pixel); font-weight: 400; font-size: 17px; color: #fff; line-height: 1.15; }
+.np-arch small { font-size: 14px; line-height: 1.45; color: #b9bec7; }
+.np-arch .np-prestige { font-family: var(--font-num); font-size: 13px; color: #ffa36b; }
+.np-arch input:checked + span { border-color: var(--bar-brand); background: rgba(255,122,46,.12); }
+.np-arch input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 768px) { .ns-form.ns-game { padding: 18px 14px 0; } .ns-game .ns-bar { margin: 0 -14px; } .ns-game .page-header h1 { font-size: 32px; } }
 /* New season form (design canvas "New season"). */
 .ns-form { max-width: 1040px; display: flex; flex-direction: column; gap: 56px; padding-bottom: 32px; }
@@ -176,6 +190,26 @@
         {{ conference_editor(conferences) }}
       </div>
     </details>
+    <details id="ns-programs">
+      <summary class="vb-summary">New programs</summary>
+      <p class="vb-meta" style="font-size:15px;margin-top:10px">Add a school that isn't in the league. It gets a coaching staff and a full roster at its starting level, and recruits from around its home state. Leave the name empty to skip a slot.</p>
+      {% for i in range(new_program_slots) %}
+      <div class="vb-card vb-card-tight ns-program" data-program="{{ i }}">
+        <div class="ns-team-head">
+          <span class="vb-state">New program {{ i + 1 }}</span>
+          {% if i > 0 %}<button type="button" class="vb-btn vb-btn-sm ns-program-remove" hidden>Remove</button>{% endif %}
+        </div>
+        <div class="ns-fields">
+          {{ program_fields(conferences.keys()|list|sort, archetypes, prefix='np' ~ i ~ '_', required=False, tiles=True) }}
+        </div>
+        <label class="vb-check">
+          <input type="checkbox" name="np{{ i }}_coach" value="1">
+          <span><strong>Coach this program</strong><span>Counts as one of your four schools.</span></span>
+        </label>
+      </div>
+      {% endfor %}
+      <button type="button" class="vb-btn vb-btn-dashed" id="ns-program-add" style="align-self:flex-start" hidden>Add another program</button>
+    </details>
   </section>
 
   <div class="ns-bar">
@@ -226,6 +260,34 @@
   });
   form.addEventListener('change', refresh);
   refresh();
+
+  // New programs: one slot at first, more on request. A removed slot is
+  // cleared so the server skips it.
+  var slots = Array.prototype.slice.call(form.querySelectorAll('.ns-program'));
+  var addProg = document.getElementById('ns-program-add');
+  function named(slot) { return slot.querySelector('input[name$="_team_name"]').value.trim(); }
+  function refreshPrograms() {
+    addProg.hidden = slots.every(function (s) { return !s.hidden; });
+  }
+  slots.forEach(function (slot, i) {
+    if (i > 0 && !named(slot)) slot.hidden = true;
+    var rm = slot.querySelector('.ns-program-remove');
+    if (rm) {
+      rm.hidden = false;
+      rm.addEventListener('click', function () {
+        slot.querySelector('input[name$="_team_name"]').value = '';
+        slot.hidden = true;
+        refreshPrograms();
+        addProg.focus();
+      });
+    }
+  });
+  addProg.addEventListener('click', function () {
+    var next = slots.filter(function (s) { return s.hidden; })[0];
+    if (next) { next.hidden = false; next.querySelector('input').focus(); }
+    refreshPrograms();
+  });
+  refreshPrograms();
 })();
 </script>
 {% endblock %}

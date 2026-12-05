@@ -48,3 +48,37 @@
   <button class="{{ cls }}" type="submit">{{ label }}</button>
 </form>
 {% endmacro %}
+
+{% macro program_fields(conferences, archetypes, prefix='', required=True, level='punching_above', colors=('#c8102e', '#ffffff'), tiles=False) %}
+{# Fields for a new program. The state list is the one the distance math
+   knows, so recruiting always has a home to measure from. Prestige comes
+   from the starting level. #}
+<label class="vb-field">Name<input type="text" name="{{ prefix }}team_name"{% if required %} required{% endif %}></label>
+<label class="vb-field">Short name<input type="text" name="{{ prefix }}abbreviation" maxlength="5"><span class="vb-meta">Up to five letters.</span></label>
+<label class="vb-field">Mascot<input type="text" name="{{ prefix }}mascot"></label>
+<label class="vb-field">Conference<select name="{{ prefix }}conference">{% for cf in conferences %}<option>{{ cf }}</option>{% endfor %}</select></label>
+<label class="vb-field">City<input type="text" name="{{ prefix }}city"></label>
+<label class="vb-field">State<select name="{{ prefix }}state"{% if required %} required{% endif %}>
+  <option value="">Choose a state</option>
+  {% for st in program_states %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
+</select><span class="vb-meta">Recruits weigh the miles from here, and the first roster comes from this region.</span></label>
+<label class="vb-field">Main color<input type="color" name="{{ prefix }}color1" value="{{ colors[0] }}"></label>
+<label class="vb-field">Second color<input type="color" name="{{ prefix }}color2" value="{{ colors[1] }}"></label>
+{% if tiles %}
+<fieldset class="np-arch">
+  <legend class="vb-field">Starting level</legend>
+  <div class="np-arch-grid">
+  {% for k, a in archetypes.items() %}
+    <label>
+      <input type="radio" name="{{ prefix }}program_archetype" value="{{ k }}"{% if k == level %} checked{% endif %}>
+      <span><strong>{{ a.label }}</strong><small class="np-prestige">Prestige {{ level_prestige(k) }}</small><small>{{ a.description }}</small></span>
+    </label>
+  {% endfor %}
+  </div>
+</fieldset>
+{% else %}
+<label class="vb-field">Starting level<select name="{{ prefix }}program_archetype">
+  {% for k, a in archetypes.items() %}<option value="{{ k }}"{% if k == level %} selected{% endif %}>{{ a.label }} · prestige {{ level_prestige(k) }}</option>{% endfor %}
+</select></label>
+{% endif %}
+{% endmacro %}
