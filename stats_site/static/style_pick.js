@@ -36,6 +36,9 @@
     return svg;
   }
 
+  window.spField = field;
+  window.spData = DATA;
+
   function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
   document.querySelectorAll('[data-sp]').forEach(function (root) {

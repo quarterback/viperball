@@ -91,6 +91,12 @@ templates.env.globals["style_scouting"] = _style_scouting
 templates.env.globals["style_football"] = _style_football
 
 
+def _playbook_cards():
+    from stats_site.style_scouting import playbook_cards
+    return playbook_cards()
+templates.env.globals["playbook_cards"] = _playbook_cards
+
+
 @__import__("functools").lru_cache(maxsize=None)
 def _asset_url(name):
     """/stats/static/<name>?v=<content hash>, so a phone that cached an older
@@ -1269,9 +1275,21 @@ def saves_page(request: Request):
     mode = request.query_params.get("mode", "")
     if mode:
         rows = [r for r in rows if r.get("mode") == mode]
+    if request.query_params.get("sort") == "size":
+        rows.sort(key=lambda r: r.get("sizeMb") or 0, reverse=True)
+    storage = None
+    try:
+        from engine.db import disk_status
+        ds = disk_status()
+        if ds.get("free_mb") is not None and ds.get("total_mb"):
+            used = ds["total_mb"] - ds["free_mb"]
+            storage = {**ds, "used_mb": used, "low": ds["free_mb"] < max(150.0, ds["total_mb"] * 0.1)}
+    except Exception:
+        storage = None
     page_rows, pager = _paginate(rows, request, per_page=25)
     return templates.TemplateResponse("saves.html", _ctx(
-        request, section="saves", saves=page_rows, pager=pager,
+        request, section="saves", saves=page_rows, pager=pager, storage=storage,
+        sort=request.query_params.get("sort", ""),
         modes=[(m, m.capitalize()) for m in modes], mode=mode))
 
 

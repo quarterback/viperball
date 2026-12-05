@@ -225,6 +225,14 @@ def _lock_for(session_id: str) -> threading.Lock:
         return _write_locks.setdefault(session_id, threading.Lock())
 
 
+def _disk_full(exc: BaseException) -> bool:
+    import errno
+    if isinstance(exc, OSError) and getattr(exc, "errno", None) == errno.ENOSPC:
+        return True
+    msg = str(exc).lower()
+    return "disk is full" in msg or "no space left" in msg or "database or disk is full" in msg
+
+
 def save(session_id: str, session: dict) -> bool:
     """Write the live save for a session. Returns False if there is nothing
     to save. Raises nothing: a failed save is logged and the game goes on."""
@@ -245,8 +253,12 @@ def save(session_id: str, session: dict) -> bool:
             }, meta, label=label)
             session.pop("_save_error", None)
             return True
-        except Exception:
+        except Exception as exc:
             session["_save_error"] = (
+                "The server's save storage is full, so your latest progress could not be saved. "
+                "The last successful save is unchanged. Delete saves you no longer need on the "
+                "Saves page, then press Retry save."
+                if _disk_full(exc) else
                 "Your latest progress could not be saved. The last successful save "
                 "is unchanged. Download a backup before closing or restarting the game."
             )
