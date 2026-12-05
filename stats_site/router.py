@@ -64,6 +64,20 @@ def _conference_tiers():
         return {}
 templates.env.globals["conference_tiers"] = _conference_tiers
 
+# Short names for tabs and other tight spots, the way sports games list
+# conferences. Anything not listed falls back to its full name, or its
+# initials when that is long (see school_grid.js).
+CONFERENCE_SHORT = {
+    "Yankee Conference": "Yankee", "Mountain West": "MWC", "American": "AAC",
+    "Conference USA": "C-USA", "Heritage League": "Heritage", "Ivy League": "Ivy",
+    "America East": "AmEast", "Border Conference": "Border", "Galactic League": "Galactic",
+    "Horizon League": "Horizon", "Midwest States": "Midwest", "Moonshine League": "Moonshine",
+    "Pacific Rim": "Pac Rim", "Patriot League": "Patriot", "Southern Sun Conference": "SoSun",
+    "West Coast Conference": "WCC", "Northern Shield": "Shield",
+    "Plains Athletic Conference": "Plains", "Prairie Athletic Union": "Prairie",
+}
+templates.env.globals["conference_short"] = lambda: dict(CONFERENCE_SHORT)
+
 
 @__import__("functools").lru_cache(maxsize=None)
 def _asset_url(name):

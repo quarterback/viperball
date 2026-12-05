@@ -8,6 +8,13 @@
   if (!dataEl) return;
   var ALL = JSON.parse(dataEl.textContent || '[]');
   var CONF_ORDER = JSON.parse((document.getElementById('sg-confs') || {}).textContent || '[]');
+  var SHORT = JSON.parse((document.getElementById('sg-conf-short') || {}).textContent || '{}');
+  // A tab shows a short name; a long name with no short form gets initials.
+  function shortName(c) {
+    if (SHORT[c]) return SHORT[c];
+    if (c.length <= 10) return c;
+    return c.split(/\s+/).map(function (w) { return /^\d/.test(w) ? w : w.charAt(0).toUpperCase(); }).join('');
+  }
   var byName = {}, byKey = {};
   ALL.forEach(function (t) { byName[t.n] = t; byKey[t.k] = t; });
 
@@ -154,7 +161,8 @@
         b.className = 'sg-tab';
         b.setAttribute('role', 'tab');
         b.setAttribute('aria-selected', (!q.value && c === tab) ? 'true' : 'false');
-        b.textContent = c || 'All';
+        b.textContent = c ? shortName(c) : 'All';
+        if (c) { b.title = c; b.setAttribute('aria-label', c + (picked[c] ? ', ' + picked[c] + ' picked' : '')); }
         if (c && picked[c]) {
           var n = document.createElement('i');
           n.textContent = picked[c];

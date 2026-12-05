@@ -40,3 +40,7 @@ These come from data that holds in every new game: the conference tier table, th
 ## Checks
 
 `tests/test_school_grid.py` checks that each screen has one grid with its slots and no old picker, that ratings appear only on the quick game, that the institutional facts are filled, and that a quick game still runs from the grid's fields. `tests/test_realign_and_bowls.py` now checks for the board. The custom program, bonus possession, unslop, accessibility, frozen NiceGUI and root redirect tests pass. In a browser at desktop and phone widths: picking and replacing season slots, search picks, the dynasty preview, Random matchup, selecting, moving and swapping on the board, and the hidden conference fields after a swap, with no script errors. The full suite was not run.
+
+## Follow up: short conference names on the tabs
+
+The owner pointed out that a tab strip like this lists conferences by short name. The tabs now read Big Ten, SEC, Yankee, ACC, Big 12, Big East, MWC, Pac-16, AAC, C-USA, Heritage, Ivy, Sun Belt, UAA, AmEast, Border, Galactic, Horizon, MAC, Midwest, Moonshine, Pac Rim, Patriot, SoSun, WCC, NESCAC, Shield, Plains, Prairie and SAA. The table is `CONFERENCE_SHORT` in the router. A conference without an entry keeps its full name when it is 10 characters or fewer and otherwise shows its initials, so a renamed or new conference still fits. The full name stays in the tab's tooltip and screen reader label and in the line under the search.
