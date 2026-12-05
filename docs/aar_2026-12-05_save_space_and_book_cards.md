@@ -38,3 +38,9 @@ The owner said no game on the server is in use and nothing saved there needs to 
 ## For the owner
 
 After this deploys the server starts empty of saves. Open `/api/health` on the live site to see `save_storage.free_mb`; it should be close to the whole volume.
+
+## Follow up: the clear could not run on a full disk
+
+After the deploy, `/api/health` showed `db_mb` 1004.1, `free_mb` 0.0 and `total_mb` 1021.0. The volume was completely full, and the one time row clear could not run: SQLite in WAL mode writes to the log before it deletes anything, so a delete fails when there are zero bytes free. The marker row could not be written either.
+
+`reset_saves_file_once()` in `engine/db.py` now runs when the database module loads, before anything opens the file, on the Fly server only and never under the tests. It reads the saved playbooks with a read only connection, deletes the database file and its WAL, shared memory and journal files, starts a fresh database, writes the playbooks back, and leaves a marker file (`.saves_reset_2026_12_05`) next to the database so it never runs again. A fresh file exists before the hub restore thread starts, so the restore (which only runs when the file is missing) does not pull the old saves back. A test checks that it does nothing off the server, keeps playbooks, empties everything else and runs once.

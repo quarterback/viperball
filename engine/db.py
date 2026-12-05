@@ -2029,6 +2029,68 @@ def load_hall_of_fame(user_id: str = "default") -> list:
 # AUTO-INITIALIZE on import
 # ═══════════════════════════════════════════════════════════════
 
+_RESET_MARK_FILE = ".saves_reset_2026_12_05"
+
+
+def reset_saves_file_once() -> bool:
+    """One time reset the owner asked for on 2026-12-05: no game on the
+    server was in use, and the 1 GB volume was full (0 MB free), so SQLite
+    could not even delete rows (a delete has to write the WAL first). This
+    removes the saves database file itself, starts a fresh one and carries
+    the saved playbooks over. Runs on the Fly server only, once: a marker
+    file next to the database stops it from running again. Starting a fresh
+    file also keeps the hub restore from pulling old saves back, since that
+    only runs when the file is missing."""
+    path = _db_path
+    marker = path.parent / _RESET_MARK_FILE
+    if not _os.environ.get("FLY_APP_NAME") or _os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    if marker.exists() or not path.exists():
+        return False
+    books = []
+    try:
+        ro = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
+        books = ro.execute(
+            "SELECT user_id, save_type, save_key, label, data, created_at, updated_at "
+            "FROM saves WHERE save_type='playbook'").fetchall()
+        ro.close()
+    except Exception:
+        _log.warning("Could not read playbooks before the reset", exc_info=True)
+    for suffix in ("", "-wal", "-shm", "-journal", ".restore"):
+        try:
+            Path(str(path) + suffix).unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            _log.warning("Could not remove %s%s", path, suffix, exc_info=True)
+    init_db()
+    if books:
+        conn = _connect()
+        try:
+            conn.executemany(
+                "INSERT OR REPLACE INTO saves (user_id, save_type, save_key, label, data, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)", [tuple(b) for b in books])
+            conn.commit()
+        finally:
+            conn.close()
+    try:
+        marker.write_text(f"Saves reset at {time.time()}; kept {len(books)} playbooks.\n")
+    except OSError:
+        _log.warning("Could not write the reset marker", exc_info=True)
+    # The row level clear has nothing left to do.
+    try:
+        save_blob("maintenance", "clear_saved_games_2026_12_05", {"deleted": 0, "by": "file reset"})
+    except Exception:
+        pass
+    _log.warning("Saves database reset at the owner's request; kept %d playbooks", len(books))
+    return True
+
+
+try:
+    reset_saves_file_once()
+except Exception as e:
+    _log.warning(f"Saves reset failed: {e}", exc_info=True)
+
 try:
     init_db()
 except Exception as e:

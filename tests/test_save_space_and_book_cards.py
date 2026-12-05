@@ -93,3 +93,29 @@ def test_one_time_clear_of_saved_games_keeps_playbooks():
     vdb.save_blob("college_live_meta", "new_game", {"x": 2})
     assert vdb.clear_saved_games_once() == 0
     assert vdb.load_blob("college_live_meta", "new_game") == {"x": 2}
+
+
+def test_saves_file_reset_runs_once_on_the_server_only(tmp_path, monkeypatch):
+    from engine import db as vdb
+    old = vdb.get_db_path()
+    try:
+        path = tmp_path / "viperball.db"
+        vdb.set_db_path(path)
+        vdb.init_db()
+        vdb.save_blob("college_live", "old_game", {"x": 1})
+        vdb.save_blob("playbook", "my_book", {"name": "Mine"})
+        # Not on Fly, or under the tests: nothing happens.
+        monkeypatch.delenv("FLY_APP_NAME", raising=False)
+        assert vdb.reset_saves_file_once() is False
+        monkeypatch.setenv("FLY_APP_NAME", "viperball")
+        monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+        assert vdb.reset_saves_file_once() is True
+        assert vdb.load_blob("college_live", "old_game") is None
+        assert vdb.load_blob("playbook", "my_book") == {"name": "Mine"}
+        assert vdb.clear_saved_games_once() == 0
+        # Once only.
+        vdb.save_blob("college_live", "new_game", {"x": 2})
+        assert vdb.reset_saves_file_once() is False
+        assert vdb.load_blob("college_live", "new_game") == {"x": 2}
+    finally:
+        vdb.set_db_path(old)
