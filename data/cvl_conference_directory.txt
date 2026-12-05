@@ -152,21 +152,18 @@ GALACTIC LEAGUE (13 teams)
    13. VCU (VCU), Rams, Richmond, VA
 
 ----------------------------------------------------------------------
-HERITAGE LEAGUE (13 teams)
+HERITAGE LEAGUE (10 teams)
 ----------------------------------------------------------------------
     1. Arkansas-Pine Bluff (UAPB), Golden Lions, Pine Bluff, AR
     2. Bethune-Cookman (BCU), Wildcats, Daytona Beach, FL
     3. Delaware State (DSU), Hornets, Dover, DE
     4. Hampton (HAMP), Pirates, Hampton, VA
-    5. Howard (HOW), Bison, Washington, DC
-    6. Kentucky State (KYSU), Thorobreds, Frankfort, KY
-    7. Mississippi Valley State (MVSU), Delta Devils, Itta Bena, MS
-    8. Morgan State (MORG), Bears, Baltimore, MD
-    9. North Carolina A&T (NCAT), Aggies, Greensboro, NC
-   10. North Carolina Central (NCCU), Eagles, Durham, NC
-   11. Southern (SU), Jaguars, Baton Rouge, LA
-   12. Texas Southern (TXSO), Tigers, Houston, TX
-   13. Tuskegee (TUSK), Golden Tigers, Tuskegee, AL
+    5. Kentucky State (KYSU), Thorobreds, Frankfort, KY
+    6. Mississippi Valley State (MVSU), Delta Devils, Itta Bena, MS
+    7. Morgan State (MORG), Bears, Baltimore, MD
+    8. North Carolina Central (NCCU), Eagles, Durham, NC
+    9. Southern (SU), Jaguars, Baton Rouge, LA
+   10. Tuskegee (TUSK), Golden Tigers, Tuskegee, AL
 
 ----------------------------------------------------------------------
 HORIZON LEAGUE (9 teams)
@@ -182,16 +179,18 @@ HORIZON LEAGUE (9 teams)
     9. Wright State (WRST), Raiders, Dayton, OH
 
 ----------------------------------------------------------------------
-IVY LEAGUE (8 teams)
+IVY LEAGUE (10 teams)
 ----------------------------------------------------------------------
     1. Brown (BRWN), Bears, Providence, RI
     2. Columbia (CLMB), Lions, New York, NY
     3. Cornell (COR), Big Red, Ithaca, NY
     4. Dartmouth (DART), Big Green, Hanover, NH
     5. Harvard (HARV), Crimson, Cambridge, MA
-    6. Penn (PENN), Quakers, Philadelphia, PA
-    7. Princeton (PRIN), Tigers, Princeton, NJ
-    8. Yale (YALE), Bulldogs, New Haven, CT
+    6. Howard (HOW), Bison, Washington, DC
+    7. Penn (PENN), Quakers, Philadelphia, PA
+    8. Princeton (PRIN), Tigers, Princeton, NJ
+    9. Spelman (SPEL), Jaguars, Atlanta, GA
+   10. Yale (YALE), Bulldogs, New Haven, CT
 
 ----------------------------------------------------------------------
 MAC (13 teams)
@@ -269,21 +268,20 @@ NESCAC (10 teams)
    10. Williams (WILL), Ephs, Williamstown, MA
 
 ----------------------------------------------------------------------
-NORTHERN SHIELD (10 teams)
+NORTHERN SHIELD (9 teams)
 ----------------------------------------------------------------------
     1. Coast Guard (USCG), Bears, New London, CT
     2. Haverford (HAVR), Fords, Haverford, PA
     3. Ithaca (ITHA), Bombers, Ithaca, NY
-    4. Merchant Marine (USMM), Mariners, Kings Point, NY
-    5. Oswego State (OSWE), Lakers, Oswego, NY
-    6. RPI (RPI), Engineers, Troy, NY
-    7. SUNY Plattsburgh (PLAT), Cardinals, Plattsburgh, NY
-    8. St. Lawrence (STLAW), Saints, Canton, NY
-    9. Swarthmore (SWAT), Garnet, Swarthmore, PA
-   10. Union (UNION), Garnet Chargers, Schenectady, NY
+    4. Oswego State (OSWE), Lakers, Oswego, NY
+    5. RPI (RPI), Engineers, Troy, NY
+    6. SUNY Plattsburgh (PLAT), Cardinals, Plattsburgh, NY
+    7. St. Lawrence (STLAW), Saints, Canton, NY
+    8. Swarthmore (SWAT), Garnet, Swarthmore, PA
+    9. Union (UNION), Garnet Chargers, Schenectady, NY
 
 ----------------------------------------------------------------------
-PAC-16 (11 teams)
+PAC-16 (13 teams)
 ----------------------------------------------------------------------
     1. Arizona State (ASU), Sun Devils, Tempe, AZ
     2. BYU (BYU), Cougars, Provo, UT
@@ -293,9 +291,11 @@ PAC-16 (11 teams)
     6. Fresno State (FRES), Bulldogs, Fresno, CA
     7. Gonzaga (GU), Bulldogs, Spokane, WA
     8. LSU (LSU), Tigers, Baton Rouge, LA
-    9. Oklahoma State (OKST), Cowboys, Stillwater, OK
-   10. San Diego State (SDSU), Aztecs, San Diego, CA
-   11. Stanford (STAN), Cardinal, Stanford, CA
+    9. North Carolina A&T (NCAT), Aggies, Greensboro, NC
+   10. Oklahoma State (OKST), Cowboys, Stillwater, OK
+   11. San Diego State (SDSU), Aztecs, San Diego, CA
+   12. Stanford (STAN), Cardinal, Stanford, CA
+   13. Texas Southern (TXSO), Tigers, Houston, TX
 
 ----------------------------------------------------------------------
 PACIFIC RIM (13 teams)

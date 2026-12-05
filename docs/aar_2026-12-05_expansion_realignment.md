@@ -100,7 +100,14 @@ Notre Dame and Navy now meet as a conference game.
 
 ## Fifth round: Midwest States split
 
-Midwest States had grown to 17. The owner chose to split off a Horizon group, named the Horizon League (9): Cleveland State, Detroit Mercy, Green Bay, Milwaukee, Northern Kentucky, UIC and Wright State from Midwest States, with Ferris State and Grand Valley State from the Plains. Midwest States keeps the Missouri Valley schools (10) and the Plains drops to 9. The owner kept the name America East for the old Yankee group. That makes 30 conferences. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
+Midwest States had grown to 17. The owner chose to split off a Horizon group, named the Horizon League (9): Cleveland State, Detroit Mercy, Green Bay, Milwaukee, Northern Kentucky, UIC and Wright State from Midwest States, with Ferris State and Grand Valley State from the Plains. Midwest States keeps the Missouri Valley schools (10) and the Plains drops to 9. The owner kept the name America East for the old Yankee group. That makes 30 conferences.
+
+## Sixth round: the Pac, the Ivy and Merchant Marine
+
+- **Pac (13):** North Carolina A&T and Texas Southern join from the Heritage League, for the geography.
+- **Ivy League (10):** Howard joins from the Heritage League, with Spelman as a new program, since this is a women's sport.
+- **Merchant Marine is sunset** to keep the count even at 342. The Northern Shield drops to 9 and the Heritage League to 10.
+- Merchant Marine was the backup in the odd count rule. A Coast Guard dynasty with an odd count (only possible after retirements) now stops with the existing message to add or retire a program; the test says so. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
 
 ## Checks
 

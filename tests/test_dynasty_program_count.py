@@ -1,4 +1,5 @@
-"""An odd program count retires Coast Guard (Merchant Marine if Coast Guard is yours)."""
+"""An odd program count retires Coast Guard. Merchant Marine, the old backup, was sunset in
+December 2026, so a Coast Guard dynasty with an odd count is asked to add or retire a program."""
 
 import os
 import random
@@ -30,7 +31,14 @@ def test_odd_count_retires_coast_guard():
     assert len(sess["season"].teams) % 2 == 0
 
 
-def test_coast_guard_dynasty_retires_merchant_marine():
-    body, sess = _start("Coast Guard")
-    assert body.get("auto_retired") == "Merchant Marine"
-    assert "Coast Guard" in sess["season"].teams
+def test_coast_guard_dynasty_with_odd_count_asks_for_a_change():
+    os.environ.setdefault("VIPERBALL_DB_PATH", os.path.join(tempfile.mkdtemp(), "g.db"))
+    from fastapi.testclient import TestClient
+    import api.main as api
+    c = TestClient(api.app)
+    sid = c.post("/sessions", json={}).json()["session_id"]
+    c.post(f"/sessions/{sid}/dynasty", json={"coach_team": "Coast Guard", "dynasty_name": "T"}).raise_for_status()
+    c.post(f"/sessions/{sid}/dynasty/program/retire", json={"team": "Hartford"}).raise_for_status()
+    r = c.post(f"/sessions/{sid}/dynasty/start-season", json={})
+    assert r.status_code == 400
+    assert "odd" in r.json()["detail"]

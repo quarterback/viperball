@@ -483,10 +483,6 @@
       "name": "Hampton"
     },
     {
-      "id": "howard",
-      "name": "Howard"
-    },
-    {
       "id": "kentucky_state",
       "name": "Kentucky State"
     },
@@ -499,20 +495,12 @@
       "name": "Morgan State"
     },
     {
-      "id": "nc_at",
-      "name": "North Carolina A&T"
-    },
-    {
       "id": "north_carolina_central",
       "name": "North Carolina Central"
     },
     {
       "id": "southern",
       "name": "Southern"
-    },
-    {
-      "id": "texas_southern",
-      "name": "Texas Southern"
     },
     {
       "id": "tuskegee",
@@ -579,12 +567,20 @@
       "name": "Harvard"
     },
     {
+      "id": "howard",
+      "name": "Howard"
+    },
+    {
       "id": "penn",
       "name": "Penn"
     },
     {
       "id": "princeton",
       "name": "Princeton"
+    },
+    {
+      "id": "spelman",
+      "name": "Spelman"
     },
     {
       "id": "yale",
@@ -835,10 +831,6 @@
       "name": "Ithaca"
     },
     {
-      "id": "merchant_marine",
-      "name": "Merchant Marine"
-    },
-    {
       "id": "oswego",
       "name": "Oswego State"
     },
@@ -897,6 +889,10 @@
       "name": "LSU"
     },
     {
+      "id": "nc_at",
+      "name": "North Carolina A&T"
+    },
+    {
       "id": "oklahoma_state",
       "name": "Oklahoma State"
     },
@@ -907,6 +903,10 @@
     {
       "id": "stanford",
       "name": "Stanford"
+    },
+    {
+      "id": "texas_southern",
+      "name": "Texas Southern"
     }
   ],
   "Pacific Rim": [
