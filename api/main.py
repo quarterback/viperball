@@ -371,7 +371,11 @@ async def _clear_heavy_history():
     the disk. Clear them in the background at start."""
     def _run():
         try:
-            from engine.db import clear_heavy_history, compress_dynasty_copies
+            from engine.db import clear_heavy_history, clear_saved_games_once, compress_dynasty_copies
+            # The owner asked for every old saved game on the server to be
+            # deleted (2026-12-05). Runs once; a marker row stops it after.
+            if not os.environ.get("PYTEST_CURRENT_TEST"):
+                clear_saved_games_once()
             clear_heavy_history()
             # Dynasty copies were stored as plain JSON (about 50 MB each at
             # 344 programs) and filled the volume. Compress any left over.

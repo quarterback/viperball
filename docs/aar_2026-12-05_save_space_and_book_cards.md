@@ -29,8 +29,12 @@ Deleting a playable dynasty on the Saves page removed its live save, box scores 
 
 ## Checks
 
-`tests/test_save_space_and_book_cards.py` checks the compressed copy and that it still opens and lists, that an older plain copy is compressed and opens, that the Saves page shows storage and sizes and lists the dynasty once, that deleting the dynasty removes its copy, that the health check reports storage, the full disk message, and that every ready made book has a card and the page loads them. The custom playbook, live save, lazy box score, style name, school grid, realignment, accessibility, unslop, frozen NiceGUI and root redirect tests pass. Checked in a browser on the dynasty hub, the season page on a phone, and the Saves page. The full suite was not run.
+`tests/test_save_space_and_book_cards.py` checks the compressed copy and that it still opens and lists, that an older plain copy is compressed and opens, that the Saves page shows storage and sizes and lists the dynasty once, that deleting the dynasty removes its copy, that the health check reports storage, the full disk message, and that every ready made book has a card and the page loads them, and that the one time clear removes saved games, keeps playbooks and runs only once. The custom playbook, live save, lazy box score, style name, school grid, realignment, accessibility, unslop, frozen NiceGUI and root redirect tests pass. Checked in a browser on the dynasty hub, the season page on a phone, and the Saves page. The full suite was not run.
+
+## One time clear of old saves
+
+The owner said no game on the server is in use and nothing saved there needs to be kept. `clear_saved_games_once()` runs in the background at the first start after this deploys. It deletes every saved game and everything stored with one: live saves and their summaries, dynasty copies, game results, season and league archives, pro and women's league and career saves, hall of fame, save notes, and all save history. Then it vacuums to give the space back. Saved playbooks stay, since they are the player's own library rather than old games. A marker row stops it from ever running again, so games started after the deploy are safe. It does not run under the test suite.
 
 ## For the owner
 
-After this deploys, open `/api/health` on the live site to see `save_storage.free_mb`. If it is near zero, delete saves you no longer need on the Saves page (Biggest first helps); the startup compression then has room to shrink the rest.
+After this deploys the server starts empty of saves. Open `/api/health` on the live site to see `save_storage.free_mb`; it should be close to the whole volume.

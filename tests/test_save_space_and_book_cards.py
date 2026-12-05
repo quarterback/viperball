@@ -75,3 +75,21 @@ def test_playbook_cards_cover_every_book_and_page_loads_them():
     html = _client().get("/stats/college/new").text
     assert 'data-book="offense"' in html and "book_card.js?v=" in html and 'id="bk-data"' in html
     assert 'label="Ironclad (Power I)"' in html
+
+
+def test_one_time_clear_of_saved_games_keeps_playbooks():
+    from engine import db as vdb
+    con = sqlite3.connect(vdb._db_path)
+    con.execute("DELETE FROM saves WHERE save_type='maintenance'")
+    con.commit()
+    for t, k in (("dynasty", "old_a"), ("college_live", "old_b"), ("college_live_meta", "old_b"),
+                 ("box_score", "old_b__w1__A_at_B"), ("season_archive", "old_c"), ("pro_league", "old_d")):
+        vdb.save_blob(t, k, {"x": 1})
+    vdb.save_blob("playbook", "my_book", {"name": "Mine"})
+    assert vdb.clear_saved_games_once() >= 6
+    left = {r[0] for r in con.execute("SELECT DISTINCT save_type FROM saves")}
+    assert left <= {"playbook", "maintenance"} and vdb.load_blob("playbook", "my_book") == {"name": "Mine"}
+    # Runs once only.
+    vdb.save_blob("college_live_meta", "new_game", {"x": 2})
+    assert vdb.clear_saved_games_once() == 0
+    assert vdb.load_blob("college_live_meta", "new_game") == {"x": 2}

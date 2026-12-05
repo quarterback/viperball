@@ -1652,6 +1652,40 @@ def load_dynasty(save_key: str = "current", user_id: str = "default"):
         return None
 
 
+_CLEAR_MARK = ("maintenance", "clear_saved_games_2026_12_05")
+# Game data cleared by the one time cleanup. Saved playbooks ("playbook") are
+# the player's own library, not old games, so they stay.
+_CLEAR_KEEP = ("playbook", "maintenance")
+
+
+def clear_saved_games_once() -> int:
+    """One time cleanup the owner asked for on 2026-12-05, when no game on
+    the server was in use: delete every saved game and everything stored
+    with one (live saves, dynasty copies, game results, archives, league and
+    career saves, hall of fame, notes) and all save history, then give the
+    space back. Saved playbooks stay. A marker row keeps this from running
+    again. Returns rows deleted."""
+    if load_blob(*_CLEAR_MARK) is not None:
+        return 0
+    marks = ",".join("?" * len(_CLEAR_KEEP))
+    conn = _connect()
+    try:
+        n = conn.execute(f"DELETE FROM saves WHERE save_type NOT IN ({marks})", _CLEAR_KEEP).rowcount
+        conn.execute(f"DELETE FROM save_history WHERE save_type NOT IN ({marks})", _CLEAR_KEEP)
+        conn.commit()
+    finally:
+        conn.close()
+    _log.info(f"Cleared {n} saved game rows")
+    try:
+        conn = _connect()
+        conn.execute("VACUUM")
+        conn.close()
+    except Exception:
+        _log.warning("VACUUM after clearing saved games failed", exc_info=True)
+    save_blob(*_CLEAR_MARK, {"deleted": n, "at": time.time()})
+    return n
+
+
 def compress_dynasty_copies(user_id: str = "default") -> int:
     """Rewrite older uncompressed dynasty copies in the compressed form, one
     at a time, so a full disk gets space back. Returns rows rewritten."""
