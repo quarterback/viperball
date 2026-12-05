@@ -135,7 +135,24 @@ Across three fresh leagues, conference averages now run about 61 to 65 in tier 1
 
 Tulane and Rice moved from the UAA to the Mountain West (15), back to real football, and the owner raised the Mountain West to tier 2. The UAA (9) is now a tier 3 mid-major, with Carnegie Mellon and Johns Hopkins staying. The tier averages above were measured before the Mountain West moved up.
 
-The owner found those gaps far too narrow, so each tier's mix now leans hard on its own talent levels: tier 1 is all Regional Power or better, mostly National Power and Blue Blood; tier 5 is mostly Doormat and Underdog. Measured across three fresh leagues, school prestige now averages 67.7 in tier 1, 60.5 in tier 2, 55.9 in tier 3, 49.9 in tier 4 and 43.9 in tier 5, a spread of about 24 points against about 14 before. The talent levels themselves average 42 (Doormat) to 74 (Blue Blood), so about 32 points is the most the tiers can spread without changing the talent levels. The pinned HBCUs averaged 57.3 at Regional Power, below every tier 1 and tier 2 conference, so the owner moved them to National Power: they are built as programs that are strong at this sport whatever their profile in other sports, the way a hockey or lacrosse school is. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
+The owner found those gaps far too narrow, so each tier's mix now leans hard on its own talent levels: tier 1 is all Regional Power or better, mostly National Power and Blue Blood; tier 5 is mostly Doormat and Underdog. Measured across three fresh leagues, school prestige now averages 67.7 in tier 1, 60.5 in tier 2, 55.9 in tier 3, 49.9 in tier 4 and 43.9 in tier 5, a spread of about 24 points against about 14 before. The talent levels themselves average 42 (Doormat) to 74 (Blue Blood), so about 32 points is the most the tiers can spread without changing the talent levels. The pinned HBCUs averaged 57.3 at Regional Power, below every tier 1 and tier 2 conference, so the owner moved them to National Power: they are built as programs that are strong at this sport whatever their profile in other sports, the way a hockey or lacrosse school is.
+
+## Why prestige was so narrow, and the fix
+
+The owner asked for programs to range from the 20s to the 80s. They ran only about 42 to 74. Since the November rating rework, every program draws its players from one league wide talent ladder (2% transcendent down to 23% project players), and a program's talent level only shifts each player's roll by a fraction of its gap from the middle: `ARCHETYPE_SHIFT_SCALE` was 0.35, a shift of about minus 8 to plus 9 levels. Every roster kept the same mix of stars and projects, so a Blue Blood roster averaged about 46 overall and a Doormat about 31. The prestige formula was set in November for team averages of 18 to 59, which today's rosters never reach.
+
+The shift is now 0.7 (about minus 16 to plus 18 levels). Starting prestige by talent level, measured over 30 programs each:
+
+| Level | At 0.35 | At 0.7 |
+|---|---|---|
+| Doormat | 41 (35 to 51) | 32 (26 to 40) |
+| Underdog | 45 (40 to 51) | 36 (31 to 42) |
+| Punching Above Their Weight | 51 (40 to 66) | 50 (39 to 65) |
+| Regional Power | 58 (46 to 72) | 61 (49 to 75) |
+| National Power | 66 (55 to 78) | 75 (64 to 88) |
+| Blue Blood | 74 (60 to 84) | 90 (77 to 99) |
+
+With the tiers, a fresh league's tier averages went from 67, 62, 57, 50 and 44 to 78, 68, 59, 46 and 35. Every roster still mixes stars and weaker players; the whole mix moves up or down with the program. In the first week of a season (mostly non conference games), games won by 30 or more rose from 16% to 26% and the median margin from 17 to 18 points, since strong and weak programs are now further apart. The engine's rating gap dial (`rating_scale_slope`) is the lever if that runs too high. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
 
 ## Checks
 

@@ -297,9 +297,12 @@ TALENT_LADDER = [
 # How far a player's individual stats swing around her level.
 PLAYER_STAT_SPREAD = 10
 # How much of a program's archetype gap carries into its players' rolls.
-# The archetype centers run 15 (doormat) to 64 (blue blood); at 0.35 that
-# is a shift of about -8 to +9 levels.
-ARCHETYPE_SHIFT_SCALE = 0.35
+# The archetype centers run 15 (doormat) to 64 (blue blood); at 0.7 that is a
+# shift of about -16 to +18 levels. At the old 0.35 every program drew nearly
+# the same players, so starting prestige only ran about 42 to 74; at 0.7 a
+# doormat starts around 26 to 40 and a blue blood around 77 to 99 (owner's
+# call, December 2026: programs should range from the 20s to the 80s and up).
+ARCHETYPE_SHIFT_SCALE = 0.7
 ARCHETYPE_SHIFT_PIVOT = 38
 
 
