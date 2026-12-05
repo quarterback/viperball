@@ -124,8 +124,8 @@ The talent floors in `scripts/generate_rosters.py` had stopped doing anything: t
 Each conference now has a tier from the owner's ladder, and each tier has its own mix of talent levels. `_pick_ai_archetype` in `engine/season.py` rolls from the school's tier; a conference without a tier uses the old league mix. The floors stay in the file, marked as unused.
 
 - **Tier 1:** SEC, Big Ten, Yankee Conference
-- **Tier 2:** ACC, Pac-16, Big 12, Big East
-- **Tier 3:** American, Mountain West, Sun Belt, Conference USA, Ivy League, Heritage League, UAA
+- **Tier 2:** ACC, Pac-16, Big 12, Big East, Mountain West
+- **Tier 3:** American, Sun Belt, Conference USA, Ivy League, Heritage League, UAA
 - **Tier 4:** MAC, Galactic League, West Coast Conference, Midwest States, Horizon League, Border Conference, Patriot League, America East, Pacific Rim, Southern Sun Conference, Moonshine League
 - **Tier 5:** NESCAC, SAA, Prairie Athletic Union, Plains Athletic Conference, Northern Shield
 
@@ -133,7 +133,7 @@ The twelve donor backed HBCUs in the major conferences (Florida A&M, Grambling a
 
 Across three fresh leagues, conference averages now run about 61 to 65 in tier 1, 58 to 61 in tier 2, 55 to 56 in tier 3 and 47 to 53 in tiers 4 and 5, which overlap. The pinned HBCUs average 56.5, below their conferences' averages.
 
-Tulane moved from the UAA to the American (12) and Rice to the Mountain West (14), back to real football leagues; the UAA (9) is now a tier 3 mid-major, with Carnegie Mellon and Johns Hopkins staying. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
+Tulane and Rice moved from the UAA to the Mountain West (15), back to real football, and the owner raised the Mountain West to tier 2. The UAA (9) is now a tier 3 mid-major, with Carnegie Mellon and Johns Hopkins staying. The tier averages above were measured before the Mountain West moved up. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
 
 ## Checks
 

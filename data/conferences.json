@@ -137,10 +137,6 @@
       "name": "Tennessee State"
     },
     {
-      "id": "tulane",
-      "name": "Tulane"
-    },
-    {
       "id": "tulsa",
       "name": "Tulsa"
     },
@@ -761,6 +757,10 @@
     {
       "id": "tarleton_state",
       "name": "Tarleton State"
+    },
+    {
+      "id": "tulane",
+      "name": "Tulane"
     },
     {
       "id": "unlv",

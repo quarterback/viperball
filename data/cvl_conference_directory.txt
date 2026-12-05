@@ -39,7 +39,7 @@ AMERICA EAST (11 teams)
    11. Vermont (UVM), Catamounts, Burlington, VT
 
 ----------------------------------------------------------------------
-AMERICAN (12 teams)
+AMERICAN (11 teams)
 ----------------------------------------------------------------------
     1. Alabama A&M (AAMU), Bulldogs, Huntsville, AL
     2. Charlotte (CLT), 49ers, Charlotte, NC
@@ -47,12 +47,11 @@ AMERICAN (12 teams)
     4. Florida Atlantic (FAU), Owls, Boca Raton, FL
     5. North Texas (UNT), Mean Green, Denton, TX
     6. Tennessee State (TNST), Tigers, Nashville, TN
-    7. Tulane (TLNE), Green Wave, New Orleans, LA
-    8. Tulsa (TLSA), Golden Hurricane, Tulsa, OK
-    9. UAB (UAB), Blazers, Birmingham, AL
-   10. UCF (UCF), Knights, Orlando, FL
-   11. USF (USF), Bulls, Tampa, FL
-   12. UTSA (UTSA), Roadrunners, San Antonio, TX
+    7. Tulsa (TLSA), Golden Hurricane, Tulsa, OK
+    8. UAB (UAB), Blazers, Birmingham, AL
+    9. UCF (UCF), Knights, Orlando, FL
+   10. USF (USF), Bulls, Tampa, FL
+   11. UTSA (UTSA), Roadrunners, San Antonio, TX
 
 ----------------------------------------------------------------------
 BIG 12 (12 teams)
@@ -237,7 +236,7 @@ MOONSHINE LEAGUE (9 teams)
     9. Weber State (WSU), Wildcats, Ogden, UT
 
 ----------------------------------------------------------------------
-MOUNTAIN WEST (14 teams)
+MOUNTAIN WEST (15 teams)
 ----------------------------------------------------------------------
     1. Colorado Mines (MINES), Orediggers, Golden, CO
     2. Hawaii (HAW), Rainbow Warriors, Honolulu, HI
@@ -249,10 +248,11 @@ MOUNTAIN WEST (14 teams)
     8. Rice (RICE), Owls, Houston, TX
     9. San Jose State (SJSU), Spartans, San Jose, CA
    10. Tarleton State (TAR), Texans, Stephenville, TX
-   11. UNLV (UNLV), Rebels, Las Vegas, NV
-   12. Utah State (USU), Aggies, Logan, UT
-   13. Washington State (WSU), Cougars, Pullman, WA
-   14. Wyoming (WYO), Cowboys, Laramie, WY
+   11. Tulane (TLNE), Green Wave, New Orleans, LA
+   12. UNLV (UNLV), Rebels, Las Vegas, NV
+   13. Utah State (USU), Aggies, Logan, UT
+   14. Washington State (WSU), Cougars, Pullman, WA
+   15. Wyoming (WYO), Cowboys, Laramie, WY
 
 ----------------------------------------------------------------------
 NESCAC (10 teams)

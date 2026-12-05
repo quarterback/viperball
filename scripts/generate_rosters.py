@@ -154,8 +154,8 @@ AI_ARCHETYPE_WEIGHTS = {
 # the whole league. Conferences not listed use AI_ARCHETYPE_WEIGHTS above.
 CONFERENCE_TIERS = {
     "SEC": 1, "Big Ten": 1, "Yankee Conference": 1,
-    "ACC": 2, "Pac-16": 2, "Big 12": 2, "Big East": 2,
-    "American": 3, "Mountain West": 3, "Sun Belt": 3, "Conference USA": 3,
+    "ACC": 2, "Pac-16": 2, "Big 12": 2, "Big East": 2, "Mountain West": 2,
+    "American": 3, "Sun Belt": 3, "Conference USA": 3,
     "Ivy League": 3, "Heritage League": 3,
     "MAC": 4, "Galactic League": 4, "West Coast Conference": 4, "Midwest States": 4,
     "Horizon League": 4, "Border Conference": 4, "Patriot League": 4, "America East": 4,
