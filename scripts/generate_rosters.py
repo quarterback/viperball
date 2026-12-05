@@ -165,11 +165,11 @@ CONFERENCE_TIERS = {
     "Plains Athletic Conference": 5, "Northern Shield": 5,
 }
 TIER_ARCHETYPE_WEIGHTS = {
-    1: {"doormat": 0, "underdog": 3, "punching_above": 12, "regional_power": 30, "national_power": 35, "blue_blood": 20},
-    2: {"doormat": 1, "underdog": 6, "punching_above": 20, "regional_power": 35, "national_power": 28, "blue_blood": 10},
-    3: {"doormat": 4, "underdog": 14, "punching_above": 30, "regional_power": 32, "national_power": 16, "blue_blood": 4},
-    4: {"doormat": 10, "underdog": 25, "punching_above": 33, "regional_power": 24, "national_power": 7, "blue_blood": 1},
-    5: {"doormat": 20, "underdog": 32, "punching_above": 30, "regional_power": 15, "national_power": 3, "blue_blood": 0},
+    1: {"doormat": 0, "underdog": 0, "punching_above": 0, "regional_power": 15, "national_power": 40, "blue_blood": 45},
+    2: {"doormat": 0, "underdog": 0, "punching_above": 10, "regional_power": 45, "national_power": 35, "blue_blood": 10},
+    3: {"doormat": 0, "underdog": 5, "punching_above": 35, "regional_power": 45, "national_power": 15, "blue_blood": 0},
+    4: {"doormat": 5, "underdog": 30, "punching_above": 50, "regional_power": 15, "national_power": 0, "blue_blood": 0},
+    5: {"doormat": 50, "underdog": 40, "punching_above": 10, "regional_power": 0, "national_power": 0, "blue_blood": 0},
 }
 # Schools that always start a new game at a set level: the owner's donor
 # backed HBCUs in the major conferences.
