@@ -1,4 +1,4 @@
-# After action record: 342 programs and a new conference map
+# After action record: 344 programs and a new conference map
 
 Date: 2026-12-05
 
@@ -107,11 +107,19 @@ Midwest States had grown to 17. The owner chose to split off a Horizon group, na
 - **Pac (13):** North Carolina A&T and Texas Southern join from the Heritage League, for the geography.
 - **Ivy League (10):** Howard joins from the Heritage League, with Spelman as a new program, since this is a women's sport.
 - **Merchant Marine is sunset** to keep the count even at 342. The Northern Shield drops to 9 and the Heritage League to 10.
-- Merchant Marine was the backup in the odd count rule. A Coast Guard dynasty with an odd count (only possible after retirements) now stops with the existing message to add or retire a program; the test says so. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
+- Merchant Marine was the backup in the odd count rule. A Coast Guard dynasty with an odd count (only possible after retirements) now stops with the existing message to add or retire a program; the test says so.
+
+## Seventh round: the Pac reaches 16
+
+- **Pac-16 (16):** Memphis (from the American, now 11), Texas State (from the Border Conference) and Air Force (from the Mountain West) join, so the name now matches: Air Force, Arizona State, BYU, Boise State, California, Colorado State, Fresno State, Gonzaga, LSU, Memphis, North Carolina A&T, Oklahoma State, San Diego State, Stanford, Texas Southern, Texas State.
+- **Border Conference (10):** Chicago State joins as a new program in place of Texas State.
+- **Mountain West (13):** Tarleton State joins as a new program, and Colorado Mines moves in from the Moonshine League (now 9).
+
+That makes 344 programs, still even. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
 
 ## Checks
 
-A new season with all 342 programs builds 2,052 games, 12 for every program, with all 30 conferences intact and a staff for every program. One week of 145 games took 92 seconds with 329 programs, so a season runs about 21 to 22 minutes. Notre Dame plays all five of its protected rivals (USC, Navy, Stanford, Purdue, Michigan State) and 7 Big East games; Purdue and Michigan State are now non conference rivalries. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
+A new season with all 344 programs builds 2,064 games, 12 for every program, with all 30 conferences intact and a staff for every program. One week of 145 games took 92 seconds with 329 programs, so a season runs about 21 to 22 minutes. Notre Dame plays all five of its protected rivals (USC, Navy, Stanford, Purdue, Michigan State) and 7 Big East games; Purdue and Michigan State are now non conference rivalries. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
 
 ## Open for the owner
 

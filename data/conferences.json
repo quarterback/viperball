@@ -129,10 +129,6 @@
       "name": "Florida Atlantic"
     },
     {
-      "id": "memphis",
-      "name": "Memphis"
-    },
-    {
       "id": "north_texas",
       "name": "North Texas"
     },
@@ -329,6 +325,10 @@
   ],
   "Border Conference": [
     {
+      "id": "chicago_state",
+      "name": "Chicago State"
+    },
+    {
       "id": "east_texas_am",
       "name": "East Texas A&M"
     },
@@ -351,10 +351,6 @@
     {
       "id": "sam_houston",
       "name": "Sam Houston"
-    },
-    {
-      "id": "texas_state",
-      "name": "Texas State"
     },
     {
       "id": "little_rock",
@@ -689,10 +685,6 @@
       "name": "Carroll"
     },
     {
-      "id": "colorado_mines",
-      "name": "Colorado Mines"
-    },
-    {
       "id": "denver",
       "name": "Denver"
     },
@@ -727,8 +719,8 @@
   ],
   "Mountain West": [
     {
-      "id": "air_force",
-      "name": "Air Force"
+      "id": "colorado_mines",
+      "name": "Colorado Mines"
     },
     {
       "id": "hawaii",
@@ -757,6 +749,10 @@
     {
       "id": "san_jose_state",
       "name": "San Jose State"
+    },
+    {
+      "id": "tarleton_state",
+      "name": "Tarleton State"
     },
     {
       "id": "unlv",
@@ -857,6 +853,10 @@
   ],
   "Pac-16": [
     {
+      "id": "air_force",
+      "name": "Air Force"
+    },
+    {
       "id": "arizona_state",
       "name": "Arizona State"
     },
@@ -889,6 +889,10 @@
       "name": "LSU"
     },
     {
+      "id": "memphis",
+      "name": "Memphis"
+    },
+    {
       "id": "nc_at",
       "name": "North Carolina A&T"
     },
@@ -907,6 +911,10 @@
     {
       "id": "texas_southern",
       "name": "Texas Southern"
+    },
+    {
+      "id": "texas_state",
+      "name": "Texas State"
     }
   ],
   "Pacific Rim": [

@@ -1,6 +1,6 @@
 ======================================================================
 COLLEGIATE VIPERBALL LEAGUE (CVL)
-Conference Directory: 342 Teams, 30 Conferences
+Conference Directory: 344 Teams, 30 Conferences
 ======================================================================
 
 ----------------------------------------------------------------------
@@ -39,20 +39,19 @@ AMERICA EAST (11 teams)
    11. Vermont (UVM), Catamounts, Burlington, VT
 
 ----------------------------------------------------------------------
-AMERICAN (12 teams)
+AMERICAN (11 teams)
 ----------------------------------------------------------------------
     1. Alabama A&M (AAMU), Bulldogs, Huntsville, AL
     2. Charlotte (CLT), 49ers, Charlotte, NC
     3. East Carolina (ECU), Pirates, Greenville, NC
     4. Florida Atlantic (FAU), Owls, Boca Raton, FL
-    5. Memphis (MEM), Tigers, Memphis, TN
-    6. North Texas (UNT), Mean Green, Denton, TX
-    7. Tennessee State (TNST), Tigers, Nashville, TN
-    8. Tulsa (TLSA), Golden Hurricane, Tulsa, OK
-    9. UAB (UAB), Blazers, Birmingham, AL
-   10. UCF (UCF), Knights, Orlando, FL
-   11. USF (USF), Bulls, Tampa, FL
-   12. UTSA (UTSA), Roadrunners, San Antonio, TX
+    5. North Texas (UNT), Mean Green, Denton, TX
+    6. Tennessee State (TNST), Tigers, Nashville, TN
+    7. Tulsa (TLSA), Golden Hurricane, Tulsa, OK
+    8. UAB (UAB), Blazers, Birmingham, AL
+    9. UCF (UCF), Knights, Orlando, FL
+   10. USF (USF), Bulls, Tampa, FL
+   11. UTSA (UTSA), Roadrunners, San Antonio, TX
 
 ----------------------------------------------------------------------
 BIG 12 (12 teams)
@@ -109,13 +108,13 @@ BIG TEN (18 teams)
 ----------------------------------------------------------------------
 BORDER CONFERENCE (10 teams)
 ----------------------------------------------------------------------
-    1. East Texas A&M (ETAMU), Lions, Commerce, TX
-    2. Grand Canyon (GCU), Antelopes, Phoenix, AZ
-    3. Mary Hardin-Baylor (UMHB), Crusaders, Belton, TX
-    4. New Mexico State (NMSU), Aggies, Las Cruces, NM
-    5. Oral Roberts (ORU), Golden Eagles, Tulsa, OK
-    6. Sam Houston (SHSU), Bearkats, Huntsville, TX
-    7. Texas State (TXST), Bobcats, San Marcos, TX
+    1. Chicago State (CHST), Cougars, Chicago, IL
+    2. East Texas A&M (ETAMU), Lions, Commerce, TX
+    3. Grand Canyon (GCU), Antelopes, Phoenix, AZ
+    4. Mary Hardin-Baylor (UMHB), Crusaders, Belton, TX
+    5. New Mexico State (NMSU), Aggies, Las Cruces, NM
+    6. Oral Roberts (ORU), Golden Eagles, Tulsa, OK
+    7. Sam Houston (SHSU), Bearkats, Huntsville, TX
     8. UALR (UALR), Trojans, Little Rock, AR
     9. UT Arlington (UTA), Mavericks, Arlington, TX
    10. UTEP (UTEP), Miners, El Paso, TX
@@ -224,23 +223,22 @@ MIDWEST STATES (10 teams)
    10. Wichita State (WSU), Shockers, Wichita, KS
 
 ----------------------------------------------------------------------
-MOONSHINE LEAGUE (10 teams)
+MOONSHINE LEAGUE (9 teams)
 ----------------------------------------------------------------------
     1. Carroll (CARR), Fighting Saints, Helena, MT
-    2. Colorado Mines (MINES), Orediggers, Golden, CO
-    3. Denver (DU), Pioneers, Denver, CO
-    4. Idaho State (IDST), Bengals, Pocatello, ID
-    5. Montana (UM), Grizzlies, Missoula, MT
-    6. Montana State (MSU), Bobcats, Bozeman, MT
-    7. Northern Arizona (NAU), Lumberjacks, Flagstaff, AZ
-    8. Northern Colorado (UNC), Bears, Greeley, CO
-    9. Utah Valley (UVU), Wolverines, Orem, UT
-   10. Weber State (WSU), Wildcats, Ogden, UT
+    2. Denver (DU), Pioneers, Denver, CO
+    3. Idaho State (IDST), Bengals, Pocatello, ID
+    4. Montana (UM), Grizzlies, Missoula, MT
+    5. Montana State (MSU), Bobcats, Bozeman, MT
+    6. Northern Arizona (NAU), Lumberjacks, Flagstaff, AZ
+    7. Northern Colorado (UNC), Bears, Greeley, CO
+    8. Utah Valley (UVU), Wolverines, Orem, UT
+    9. Weber State (WSU), Wildcats, Ogden, UT
 
 ----------------------------------------------------------------------
-MOUNTAIN WEST (12 teams)
+MOUNTAIN WEST (13 teams)
 ----------------------------------------------------------------------
-    1. Air Force (AFA), Falcons, Colorado Springs, CO
+    1. Colorado Mines (MINES), Orediggers, Golden, CO
     2. Hawaii (HAW), Rainbow Warriors, Honolulu, HI
     3. Idaho (IDHO), Vandals, Moscow, ID
     4. Nevada (NEV), Wolf Pack, Reno, NV
@@ -248,10 +246,11 @@ MOUNTAIN WEST (12 teams)
     6. North Dakota State (NDSU), Bison, Fargo, ND
     7. Oregon State (ORST), Beavers, Corvallis, OR
     8. San Jose State (SJSU), Spartans, San Jose, CA
-    9. UNLV (UNLV), Rebels, Las Vegas, NV
-   10. Utah State (USU), Aggies, Logan, UT
-   11. Washington State (WSU), Cougars, Pullman, WA
-   12. Wyoming (WYO), Cowboys, Laramie, WY
+    9. Tarleton State (TAR), Texans, Stephenville, TX
+   10. UNLV (UNLV), Rebels, Las Vegas, NV
+   11. Utah State (USU), Aggies, Logan, UT
+   12. Washington State (WSU), Cougars, Pullman, WA
+   13. Wyoming (WYO), Cowboys, Laramie, WY
 
 ----------------------------------------------------------------------
 NESCAC (10 teams)
@@ -281,21 +280,24 @@ NORTHERN SHIELD (9 teams)
     9. Union (UNION), Garnet Chargers, Schenectady, NY
 
 ----------------------------------------------------------------------
-PAC-16 (13 teams)
+PAC-16 (16 teams)
 ----------------------------------------------------------------------
-    1. Arizona State (ASU), Sun Devils, Tempe, AZ
-    2. BYU (BYU), Cougars, Provo, UT
-    3. Boise State (BSU), Broncos, Boise, ID
-    4. California (CAL), Golden Bears, Berkeley, CA
-    5. Colorado State (CSU), Rams, Fort Collins, CO
-    6. Fresno State (FRES), Bulldogs, Fresno, CA
-    7. Gonzaga (GU), Bulldogs, Spokane, WA
-    8. LSU (LSU), Tigers, Baton Rouge, LA
-    9. North Carolina A&T (NCAT), Aggies, Greensboro, NC
-   10. Oklahoma State (OKST), Cowboys, Stillwater, OK
-   11. San Diego State (SDSU), Aztecs, San Diego, CA
-   12. Stanford (STAN), Cardinal, Stanford, CA
-   13. Texas Southern (TXSO), Tigers, Houston, TX
+    1. Air Force (AFA), Falcons, Colorado Springs, CO
+    2. Arizona State (ASU), Sun Devils, Tempe, AZ
+    3. BYU (BYU), Cougars, Provo, UT
+    4. Boise State (BSU), Broncos, Boise, ID
+    5. California (CAL), Golden Bears, Berkeley, CA
+    6. Colorado State (CSU), Rams, Fort Collins, CO
+    7. Fresno State (FRES), Bulldogs, Fresno, CA
+    8. Gonzaga (GU), Bulldogs, Spokane, WA
+    9. LSU (LSU), Tigers, Baton Rouge, LA
+   10. Memphis (MEM), Tigers, Memphis, TN
+   11. North Carolina A&T (NCAT), Aggies, Greensboro, NC
+   12. Oklahoma State (OKST), Cowboys, Stillwater, OK
+   13. San Diego State (SDSU), Aztecs, San Diego, CA
+   14. Stanford (STAN), Cardinal, Stanford, CA
+   15. Texas Southern (TXSO), Tigers, Houston, TX
+   16. Texas State (TXST), Bobcats, San Marcos, TX
 
 ----------------------------------------------------------------------
 PACIFIC RIM (13 teams)
