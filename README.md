@@ -128,9 +128,10 @@ The sport evolved from early American football's pre-forward-pass era, retaining
 18. [Weather](#weather)
 19. [Game Day](#game-day)
 20. [League Format](#league-format)
-21. [Coaching Staffs and Team Installation](#coaching-staffs-and-team-installation)
-22. [Roster and Substitution Rules](#roster-and-substitution-rules)
-23. [Glossary](#glossary)
+21. [Team Styles](#team-styles)
+22. [Coaching Staffs and Team Installation](#coaching-staffs-and-team-installation)
+23. [Roster and Substitution Rules](#roster-and-substitution-rules)
+24. [Glossary](#glossary)
 
 ---
 
@@ -903,6 +904,31 @@ There is no automatic home field bonus. The home team's edge comes from the visi
 **Conferences.** Every conference has 8 to 20 programs. A single season or a new dynasty can be realigned on its setup page, on a board that shows every conference as a column: select schools in any column and move them into another conference, swap two schools, rename a conference or start a new one. A setup with a conference outside 8 to 20 is refused. In a dynasty the Conferences tab saves a new map that takes effect when the next season starts; the season in progress keeps its conferences.
 
 **Bowls.** Bowl games are on or off. On means 16 bowls for teams that miss the playoff; off means none.
+
+---
+
+## Team Styles
+
+Every team picks an offense, a defense and a special teams unit. Each keeps its Viperball name, and the style menus show the football scheme, formation or unit it plays like beside it, with a scouting card drawn from the engine's own numbers. The football names are a reading aid; they change nothing about how a style plays.
+
+| Offense | Plays like | Defense | Plays like | Special teams | Plays like |
+|---|---|---|---|---|---|
+| Ground Control | Pro Style Power | Swarm Defense | Tampa 2 Zone | Aces | Standard Units |
+| Lateral Spread | Spread Option | Blitz Pack | Zero Blitz | Iron Curtain | Coverage Team |
+| Boot Raid | Air Raid | Shadow Defense | Spy | Lightning Returns | Return Team |
+| Ball Control | Clock Control | Fortress | 46 Bear | Block Party | Block Team |
+| Ghost Formation | Jet Motion | Predator Defense | Ball Hawk | Chaos Unit | Fake Team |
+| Stampede | Speed Option | Drift Defense | Bend Don't Break | | |
+| Chain Gang | Hook and Lateral | Chaos Defense | Stunt Front | | |
+| Slick 'n Slide | Zone Read | Lockdown | Press Man | | |
+| Balanced | Multiple | Keeper Hunt | Max Kick Rush | | |
+| East Coast | West Coast | Rotation Defense | Platoon | | |
+| Shock & Awe | Four Verticals | | | | |
+| Six Shooter | Play Action Pro | | | | |
+| Quick Strike | Hurry Up | | | | |
+| Mousetrap | Wing T Misdirection | | | | |
+| Mismatch | Matchup Spread | | | | |
+| Ironclad | Power I | | | | |
 
 ---
 

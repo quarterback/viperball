@@ -1,0 +1,46 @@
+{# Team style menus with their football meaning. Each menu stays a plain
+   select (the option text reads "Ironclad (Power I)"); static/style_pick.js
+   lays the Viperball name and its football name over the closed menu and
+   draws a scouting card for the chosen style: how it lines up and what it
+   leans on, from the engine's own numbers (stats_site/style_scouting.py). #}
+{% macro style_pick(kind, options, name, label, default) %}
+{% set football = style_football(kind) %}
+<div class="sp" data-sp="{{ kind }}">
+  <label class="vb-field sp-field">{{ label }}
+    <span class="sp-box">
+      <select name="{{ name }}">
+        {% for k, v in options.items() %}<option value="{{ k }}"{% if k == default %} selected{% endif %}>{{ v.label }}{% if football.get(k) %} ({{ football[k] }}){% endif %}</option>{% endfor %}
+      </select>
+      <span class="sp-face" aria-hidden="true" hidden><b></b><small></small></span>
+    </span>
+  </label>
+  <div class="sp-card" hidden></div>
+</div>
+{% endmacro %}
+
+{% macro style_pick_assets() %}
+<script id="sp-data" type="application/json">{{ style_scouting()|tojson }}</script>
+<script src="{{ asset('style_pick.js') }}" defer></script>
+<style>
+.sp { --sp-fg: var(--fg-bright, #fff); --sp-muted: var(--fg-mid, #9aa1ab); --sp-bg: var(--bg-alt, #121419); --sp-line: var(--border, #2a2f38); --sp-hot: var(--bar-brand, #ff7a2e);
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sp-box { position: relative; display: block; }
+.sp-box select { width: 100%; }
+.sp.on .sp-box select { color: transparent !important; }
+.sp.on .sp-box select option { color: var(--sp-fg) !important; background: var(--sp-bg) !important; }
+.sp.on .sp-box::after { content: ''; position: absolute; right: 16px; top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--sp-muted); border-bottom: 2px solid var(--sp-muted); transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.sp-face { position: absolute; left: 14px; right: 34px; top: 0; bottom: 0; display: flex; align-items: center; gap: 8px; pointer-events: none; overflow: hidden; white-space: nowrap; }
+.sp-face b { font-weight: 600; font-size: 16px; color: var(--sp-fg); }
+.sp-face small { font-size: 13px; color: var(--sp-muted); overflow: hidden; text-overflow: ellipsis; }
+.sp-card { border: 2px solid var(--sp-line); border-radius: 10px; overflow: hidden; background: var(--sp-bg); }
+.sp-card svg { display: block; width: 100%; height: auto; background: #1b4d2e; }
+.sp-in { padding: 10px 12px 12px; }
+.sp-tag { display: block; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--sp-hot); }
+.sp-big { margin: 2px 0 0; font-size: 17px; font-weight: 600; color: var(--sp-fg); }
+.sp-sub { margin: 2px 0 8px; font-size: 13px; color: var(--sp-muted); }
+.sp-bar { display: grid; grid-template-columns: 112px 1fr 30px; gap: 8px; align-items: center; margin-top: 4px; font-size: 13px; color: var(--sp-muted); }
+.sp-bar i { display: block; height: 6px; border-radius: 3px; background: var(--sp-line); overflow: hidden; }
+.sp-bar i b { display: block; height: 100%; background: var(--sp-hot); }
+.sp-bar span { font-family: var(--font-num); color: var(--sp-fg); text-align: right; }
+</style>
+{% endmacro %}

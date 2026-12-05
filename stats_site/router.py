@@ -79,6 +79,18 @@ CONFERENCE_SHORT = {
 templates.env.globals["conference_short"] = lambda: dict(CONFERENCE_SHORT)
 
 
+def _style_scouting():
+    from stats_site.style_scouting import scouting
+    return scouting()
+
+
+def _style_football(kind):
+    from stats_site.style_scouting import OFFENSE_FOOTBALL, DEFENSE_FOOTBALL, ST_FOOTBALL
+    return {"offense": OFFENSE_FOOTBALL, "defense": DEFENSE_FOOTBALL, "st": ST_FOOTBALL}.get(kind, {})
+templates.env.globals["style_scouting"] = _style_scouting
+templates.env.globals["style_football"] = _style_football
+
+
 @__import__("functools").lru_cache(maxsize=None)
 def _asset_url(name):
     """/stats/static/<name>?v=<content hash>, so a phone that cached an older

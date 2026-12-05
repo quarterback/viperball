@@ -2,6 +2,7 @@
 {% from "_controls.html" import program_fields %}
 {% from "_realign.html" import realign_editor, realign_assets %}
 {% from "_school_grid.html" import school_grid, school_grid_assets %}
+{% from "_style_pick.html" import style_pick, style_pick_assets %}
 {% block title %}New season · Viperball Stats{% endblock %}
 
 {% macro book_select(playbooks, prefix, side, label) %}
@@ -19,14 +20,6 @@
       {% for book in books %}<option value="{{ book.id }}">{{ book.group_label }}</option>{% endfor %}
     </optgroup>
     {% endfor %}
-  </select>
-</label>
-{% endmacro %}
-
-{% macro style_field(options, name, label, default) %}
-<label class="vb-field">{{ label }}
-  <select name="{{ name }}">
-    {% for k, v in options.items() %}<option value="{{ k }}" {% if k == default %}selected{% endif %}>{{ v.label }}</option>{% endfor %}
   </select>
 </label>
 {% endmacro %}
@@ -97,8 +90,11 @@
   .ns-bar .vb-btn { flex: 1 1 auto; }
 }
 .ns-form { --rl-dock-bottom: 96px; }
+.ns-game .sp { --sp-fg: #fff; --sp-muted: #9aa1ab; --sp-bg: #121419; --sp-line: #2a2f38; }
+.ns-fields { align-items: start; }
 </style>
 {{ school_grid_assets(team_cards|selectattr("name", "in", teams)|list) }}
+{{ style_pick_assets() }}
 {{ realign_assets() }}
 {% endblock %}
 
@@ -132,9 +128,9 @@
         <span class="vb-state">School {{ i + 1 }} settings<b class="ns-team-name"></b></span>
       </div>
       <div class="ns-fields">
-        {{ style_field(styles.offense_styles, p ~ 'offense_style', 'Offense', 'balanced') }}
-        {{ style_field(styles.defense_styles, p ~ 'defense_style', 'Defense', 'swarm') }}
-        {{ style_field(styles.st_schemes, p ~ 'st_scheme', 'Special teams', 'aces') }}
+        {{ style_pick('offense', styles.offense_styles, p ~ 'offense_style', 'Offense', 'balanced') }}
+        {{ style_pick('defense', styles.defense_styles, p ~ 'defense_style', 'Defense', 'swarm') }}
+        {{ style_pick('st', styles.st_schemes, p ~ 'st_scheme', 'Special teams', 'aces') }}
       </div>
       <details>
         <summary class="vb-summary" style="font-size:15px">Playbooks</summary>
