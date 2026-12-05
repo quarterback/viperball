@@ -1101,7 +1101,7 @@ def get_recommended_bowl_count(league_size: int, playoff_size: int) -> int:
 
 
 MAX_CONFERENCE_GAMES = 8  # hard cap on conference games per team per season
-MIN_CONFERENCE_SIZE = 9   # conferences need ≥9 teams to guarantee 8 conf games
+MIN_CONFERENCE_SIZE = 8   # the smallest conference the owner allows; 8 teams play 7 conference games
 
 
 def get_non_conference_slots(
@@ -1677,7 +1677,7 @@ class Season:
         guaranteed to appear in the schedule. AI teams' remaining non-conference
         slots are auto-filled.
         """
-        # Consolidate undersized conferences so every team gets ≥8 conf games
+        # Consolidate conferences under the 8 team minimum
         self._consolidate_small_conferences()
 
         game_counts = {name: 0 for name in team_names}

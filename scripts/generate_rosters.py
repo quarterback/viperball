@@ -502,6 +502,9 @@ def generate_roster(school_data):
     ]
 
     ROSTER_TEMPLATE.extend((position, False) for position in ROSTER_SLOTS)
+    # The 13 a side slots make the roster longer than the 36 class years above.
+    while len(class_distribution) < len(ROSTER_TEMPLATE):
+        class_distribution.append(random.choice(['freshman', 'sophomore', 'junior', 'senior']))
 
     for i, (position, is_viper) in enumerate(ROSTER_TEMPLATE):
         # Special handling for Viper (jersey #1 or low number)
@@ -570,6 +573,7 @@ def generate_roster(school_data):
                 'hands': attributes['hands'],
                 'kick_power': attributes['kick_power'],
                 'kick_accuracy': attributes['kick_accuracy'],
+                'work_rate': attributes['work_rate'],
             }
         }
 
@@ -670,7 +674,7 @@ def generate_roster(school_data):
         'identity': identity,
         'recruiting_pipeline': recruiting_pipeline,
         'roster': {
-            'size': 36,
+            'size': len(roster),
             'players': roster
         },
         'team_stats': {

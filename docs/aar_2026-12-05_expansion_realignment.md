@@ -1,0 +1,66 @@
+# After action record: 329 programs and a new conference map
+
+Date: 2026-12-05
+
+## What the owner asked for
+
+Reset the starting conferences, since some schools sat in the wrong region and sizes ran from 9 to 16. Add the 40 FBS programs the league was missing and the 55 schools left in the owner's non football Division I plan, plus the rest of the UAA and NESCAC, Mount Union, North Central, Mary Hardin-Baylor, Wisconsin-Whitewater, three D2 programs (Pittsburg State, Valdosta State, Minnesota State), Loras, Carroll (Montana) and Grand View. Keep the HBCUs together in the Heritage League, except for a donor backed counterfactual that moves seven into major conferences: South Carolina State and Alabama State to the ACC, Jackson State to the SEC, Alcorn State and Prairie View A&M to the Big 12, and Alabama A&M and Tennessee State to the American. Bring back the Big East. Keep the created leagues where they make sense, and add conferences as needed. The owner will make more swaps after seeing the map.
+
+## What changed
+
+**The league grew from 205 to 329 programs in 29 conferences, each with 8 to 20 programs.** New Mexico State was on both the FBS list and the non football plan, so the plan added 54, not 55. Besides the programs the owner named, the Heritage League gained North Carolina A&T, Morgan State, Norfolk State, Southern and Arkansas-Pine Bluff, from the list of missing HBCUs shared before the owner's answer. The count is odd, so a dynasty retires Coast Guard as before.
+
+`scripts/realign_2026_12.py` holds every new school's details and the whole map. It creates the 124 team files, sets every program's conference, rebuilds `data/conferences.json` and `data/cvl_conference_directory.txt`, and sets each protected rivalry's type to match. It can be rerun: existing files keep their rosters and staffs.
+
+| Conference | Programs | Notes |
+|---|---|---|
+| ACC | 15 | adds Louisville and the two donor HBCUs |
+| SEC | 15 | adds Jackson State |
+| Big 12 | 13 | adds Kansas, Alcorn State, Prairie View A&M; UCF to the American, BYU to the Pac-16 |
+| Big Ten | 14 | Kansas to the Big 12, Rutgers to the Big East |
+| Big East | 11 | the classic core: Boston College, Georgetown, Pittsburgh, Providence, Rutgers, Seton Hall, St. John's, Syracuse, Temple, UConn, Villanova |
+| Pac-16 | 16 | adds BYU, Boise State, Fresno State, San Diego State; Idaho, Nevada and Wyoming to the Mountain West, Alaska Anchorage to the Pacific Rim |
+| American | 14 | new, real 2026 members plus the two donor HBCUs, without Army, Navy and Temple |
+| Sun Belt | 14 | new |
+| Conference USA | 8 | new |
+| MAC | 13 | new; Buffalo, Toledo, UMass and Western Michigan join from other leagues |
+| Mountain West | 10 | rebuilt as the real football league |
+| Border Conference | 10 | Texas and the desert border: UTEP, New Mexico State, Grand Canyon and the Texas schools |
+| Moonshine League | 10 | the Rocky Mountain small schools, with Carroll |
+| West Coast Conference | 10 | the real Catholic WCC |
+| Pacific Rim | 13 | new: the Big West schools plus the Northwest small schools and Alaska Anchorage |
+| Heritage League | 15 | the HBCUs outside the donor placements |
+| Ivy League | 10 | unchanged, with Army and Navy |
+| Patriot League | 8 | new |
+| Yankee Conference | 11 | rebuilt as the America East analog |
+| Galactic League | 12 | the Atlantic 10 and MAAC analog |
+| Southern Sun Conference | 9 | new, Carolinas and Florida |
+| Gateway League | 8 | new: the Midwest Catholic schools from the old Big East and the plan |
+| Great Lakes Union | 8 | new: Horizon schools plus Ferris State and Grand Valley State |
+| Midwest States | 12 | rebuilt as the Missouri Valley analog |
+| Plains Athletic Conference | 10 | new: the Dakotas, Omaha, St. Thomas and the plains D2 schools |
+| Prairie Athletic Union | 12 | Midwest small colleges and the D3 powers |
+| UAA | 8 | new, the real eight |
+| NESCAC | 11 | new, the real eleven |
+| Northern Shield | 9 | the Northeast small colleges and academies |
+
+Most conferences now average under 400 miles between members, against up to 800 before. The two that do not are the Pacific Rim (Alaska Anchorage) and the Mountain West (Hawaii).
+
+**Engine.** The schedule builder merged any conference under 9 programs so that every team played 8 conference games, which swallowed all five 8 program leagues. The minimum is now 8, the owner's floor; those teams play 7 conference games and 5 outside.
+
+**Roster script.** `scripts/generate_rosters.py` crashed for any school because the 13 a side slots made the roster longer than the 36 class years it rolled. It now rolls enough class years, stores the roster's real size and writes work rate with the other ratings.
+
+**Site.** Team colors now find a school's file by its name in the file, so Florida A&M, Saint Mary's and the new names with symbols get their colors. Abbreviations were added for the new conference names. The README gives the new size.
+
+**Design canvas.** The Conferences artboard now holds the new map, opening on the Big East and the Heritage League; the offseason and phone artboards show the new counts.
+
+## Checks
+
+A new season with all 329 programs builds 1,974 games, 12 for every program, with all 29 conferences intact and a staff for every program; one week of 145 games took 92 seconds, so a season runs about 21 minutes. A new dynasty starts and retires Coast Guard. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
+
+## Open for the owner
+
+- Conference talent floors in `scripts/generate_rosters.py` still cover only the SEC, Big Ten, ACC, Big East, Pac-16 and the Yankee Conference. The Big 12 and the American have none, and the Yankee Conference keeps a floor of 28 (higher than the SEC's 25) though it is now the America East analog.
+- Seven of the new schools (Xavier, St. John's, Seton Hall, Lipscomb, Valparaiso, Pepperdine, Saint Louis) and Emory were removed in an earlier realignment and are back by request.
+- Hartford plays D3 in real life now; it sits in the Yankee Conference.
+- New programs have no protected rivalries yet, such as the Bayou Classic (Southern and Grambling) or Temple and Villanova.

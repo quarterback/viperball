@@ -1,0 +1,2199 @@
+{
+  "team_info": {
+    "school_id": "east_carolina",
+    "school_name": "East Carolina",
+    "abbreviation": "ECU",
+    "mascot": "Pirates",
+    "conference": "American",
+    "city": "Greenville",
+    "state": "NC",
+    "colors": [
+      "Purple",
+      "Gold"
+    ],
+    "academic_tier": "standard",
+    "median_gpa": 3.06,
+    "median_vat": 1100
+  },
+  "program_archetype": "underdog",
+  "program_infrastructure": {
+    "facilities": 4,
+    "campus_life": 3,
+    "location": 2,
+    "coaching_development": 3,
+    "nil_program": 4
+  },
+  "identity": {
+    "style": "balanced",
+    "philosophy": "lateral_heavy",
+    "tempo": "variable",
+    "two_way_emphasis": "high"
+  },
+  "recruiting_pipeline": {
+    "south": 0.5,
+    "mid_atlantic": 0.2,
+    "midwest": 0.15,
+    "texas_southwest": 0.049999999999999996,
+    "northeast": 0.049999999999999996,
+    "west_coast": 0.049999999999999996
+  },
+  "roster": {
+    "size": 46,
+    "players": [
+      {
+        "number": 1,
+        "name": "Tú Ly",
+        "position": "Viper",
+        "height": "6-0",
+        "weight": 171,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Can Tho",
+          "state": "VNM",
+          "country": "Vietnam",
+          "region": "vietnamese"
+        },
+        "high_school": "Can Tho South High School",
+        "nationality": "Vietnamese",
+        "archetype": "hybrid_viper",
+        "potential": 1,
+        "development": "slow",
+        "stats": {
+          "speed": 10,
+          "stamina": 10,
+          "kicking": 10,
+          "lateral_skill": 10,
+          "tackling": 10,
+          "agility": 13,
+          "power": 10,
+          "awareness": 10,
+          "hands": 13,
+          "kick_power": 10,
+          "kick_accuracy": 10,
+          "work_rate": 10
+        }
+      },
+      {
+        "number": 2,
+        "name": "Tara Stafford",
+        "position": "Rover",
+        "height": "5-10",
+        "weight": 181,
+        "year": "Senior",
+        "hometown": {
+          "city": "Charlottesville",
+          "state": "VA",
+          "country": "USA",
+          "region": "mid_atlantic"
+        },
+        "high_school": "Charlottesville High School",
+        "nationality": "American",
+        "archetype": "none",
+        "potential": 1,
+        "development": "normal",
+        "stats": {
+          "speed": 27,
+          "stamina": 38,
+          "kicking": 10,
+          "lateral_skill": 40,
+          "tackling": 42,
+          "agility": 56,
+          "power": 41,
+          "awareness": 36,
+          "hands": 26,
+          "kick_power": 34,
+          "kick_accuracy": 19,
+          "work_rate": 36
+        }
+      },
+      {
+        "number": 6,
+        "name": "Mindy Vines-Bright",
+        "position": "Halfback",
+        "height": "5-9",
+        "weight": 168,
+        "year": "Senior",
+        "hometown": {
+          "city": "Chattanooga",
+          "state": "TN",
+          "country": "USA",
+          "region": "south"
+        },
+        "high_school": "Chattanooga East High School",
+        "nationality": "American",
+        "archetype": "reliable_flanker",
+        "potential": 2,
+        "development": "slow",
+        "stats": {
+          "speed": 68,
+          "stamina": 52,
+          "kicking": 33,
+          "lateral_skill": 60,
+          "tackling": 45,
+          "agility": 56,
+          "power": 26,
+          "awareness": 65,
+          "hands": 56,
+          "kick_power": 75,
+          "kick_accuracy": 53,
+          "work_rate": 52
+        }
+      },
+      {
+        "number": 9,
+        "name": "Kezia James",
+        "position": "Concierge",
+        "height": "6-0",
+        "weight": 187,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Port-au-Prince",
+          "state": "HAI",
+          "country": "Haiti",
+          "region": "caribbean"
+        },
+        "high_school": "Port-au-Prince High School",
+        "nationality": "Caribbean",
+        "archetype": "none",
+        "potential": 1,
+        "development": "slow",
+        "stats": {
+          "speed": 10,
+          "stamina": 10,
+          "kicking": 10,
+          "lateral_skill": 10,
+          "tackling": 22,
+          "agility": 39,
+          "power": 14,
+          "awareness": 31,
+          "hands": 12,
+          "kick_power": 12,
+          "kick_accuracy": 16,
+          "work_rate": 31
+        }
+      },
+      {
+        "number": 11,
+        "name": "Selja Siren",
+        "position": "Offensive Line",
+        "height": "5-10",
+        "weight": 192,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Uppsala",
+          "state": "SWE",
+          "country": "Sweden",
+          "region": "nordic"
+        },
+        "high_school": "Uppsala gymnasium",
+        "nationality": "Nordic",
+        "archetype": "none",
+        "potential": 1,
+        "development": "late_bloomer",
+        "stats": {
+          "speed": 30,
+          "stamina": 41,
+          "kicking": 33,
+          "lateral_skill": 48,
+          "tackling": 29,
+          "agility": 42,
+          "power": 40,
+          "awareness": 39,
+          "hands": 35,
+          "kick_power": 34,
+          "kick_accuracy": 46,
+          "work_rate": 32
+        }
+      },
+      {
+        "number": 12,
+        "name": "Monique Sheridan",
+        "position": "Zeroback",
+        "height": "6-0",
+        "weight": 186,
+        "year": "Junior",
+        "hometown": {
+          "city": "London",
+          "state": "ENG",
+          "country": "United Kingdom",
+          "region": "uk_european"
+        },
+        "high_school": "London Academy",
+        "nationality": "Irish",
+        "archetype": "dual_threat_zb",
+        "potential": 1,
+        "development": "normal",
+        "stats": {
+          "speed": 21,
+          "stamina": 21,
+          "kicking": 24,
+          "lateral_skill": 31,
+          "tackling": 29,
+          "agility": 20,
+          "power": 46,
+          "awareness": 20,
+          "hands": 21,
+          "kick_power": 36,
+          "kick_accuracy": 25,
+          "work_rate": 39
+        }
+      },
+      {
+        "number": 15,
+        "name": "Ngaio Brown",
+        "position": "Rover",
+        "height": "6-0",
+        "weight": 175,
+        "year": "Sophomore",
+        "hometown": {
+          "city": "Rotorua",
+          "state": "",
+          "country": "New Zealand",
+          "region": "new_zealand"
+        },
+        "high_school": "Rotorua High School",
+        "nationality": "New Zealander",
+        "archetype": "none",
+        "potential": 1,
+        "development": "slow",
+        "stats": {
+          "speed": 20,
+          "stamina": 36,
+          "kicking": 27,
+          "lateral_skill": 10,
+          "tackling": 28,
+          "agility": 17,
+          "power": 30,
+          "awareness": 38,
+          "hands": 10,
+          "kick_power": 47,
+          "kick_accuracy": 11,
+          "work_rate": 32
+        }
+      },
+      {
+        "number": 18,
+        "name": "Rachael Ryan",
+        "position": "Offensive Line",
+        "height": "6-1",
+        "weight": 197,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Sydney",
+          "state": "NSW",
+          "country": "Australia",
+          "region": "australian"
+        },
+        "high_school": "Fort Street High",
+        "nationality": "Australian",
+        "archetype": "none",
+        "potential": 1,
+        "development": "normal",
+        "stats": {
+          "speed": 10,
+          "stamina": 10,
+          "kicking": 10,
+          "lateral_skill": 10,
+          "tackling": 13,
+          "agility": 10,
+          "power": 19,
+          "awareness": 10,
+          "hands": 10,
+          "kick_power": 27,
+          "kick_accuracy": 21,
+          "work_rate": 27
+        }
+      },
+      {
+        "number": 20,
+        "name": "Nardos Haile",
+        "position": "Defensive Line",
+        "height": "5-10",
+        "weight": 199,
+        "year": "Junior",
+        "hometown": {
+          "city": "Addis Ababa",
+          "state": "ETH",
+          "country": "Ethiopia",
+          "region": "ethiopian"
+        },
+        "high_school": "Addis Ababa North High School",
+        "nationality": "Ethiopian",
+        "archetype": "none",
+        "potential": 1,
+        "development": "late_bloomer",
+        "stats": {
+          "speed": 48,
+          "stamina": 56,
+          "kicking": 38,
+          "lateral_skill": 36,
+          "tackling": 47,
+          "agility": 60,
+          "power": 37,
+          "awareness": 44,
+          "hands": 29,
+          "kick_power": 24,
+          "kick_accuracy": 43,
+          "work_rate": 67
+        }
+      },
+      {
+        "number": 23,
+        "name": "Ra Klein",
+        "position": "Wingback",
+        "height": "5-7",
+        "weight": 161,
+        "year": "Sophomore",
+        "hometown": {
+          "city": "Chesapeake",
+          "state": "VA",
+          "country": "USA",
+          "region": "mid_atlantic"
+        },
+        "high_school": "Chesapeake East High School",
+        "nationality": "American",
+        "archetype": "reliable_flanker",
+        "potential": 1,
+        "development": "slow",
+        "stats": {
+          "speed": 13,
+          "stamina": 14,
+          "kicking": 10,
+          "lateral_skill": 10,
+          "tackling": 10,
+          "agility": 11,
+          "power": 10,
+          "awareness": 10,
+          "hands": 12,
+          "kick_power": 10,
+          "kick_accuracy": 16,
+          "work_rate": 34
+        }
+      },
+      {
+        "number": 25,
+        "name": "Hope Villanueva",
+        "position": "Defensive Line",
+        "height": "6-0",
+        "weight": 186,
+        "year": "Junior",
+        "hometown": {
+          "city": "Pattaya",
+          "state": "THA",
+          "country": "Thailand",
+          "region": "southeast_asian"
+        },
+        "high_school": "Pattaya High School",
+        "nationality": "Southeast Asian",
+        "archetype": "none",
+        "potential": 2,
+        "development": "normal",
+        "stats": {
+          "speed": 32,
+          "stamina": 62,
+          "kicking": 57,
+          "lateral_skill": 70,
+          "tackling": 55,
+          "agility": 48,
+          "power": 59,
+          "awareness": 48,
+          "hands": 40,
+          "kick_power": 57,
+          "kick_accuracy": 70,
+          "work_rate": 44
+        }
+      },
+      {
+        "number": 26,
+        "name": "Maddie Morse",
+        "position": "Zeroback",
+        "height": "5-11",
+        "weight": 194,
+        "year": "Senior",
+        "hometown": {
+          "city": "Chattanooga",
+          "state": "TN",
+          "country": "USA",
+          "region": "south"
+        },
+        "high_school": "Chattanooga High School",
+        "nationality": "American",
+        "archetype": "dual_threat_zb",
+        "potential": 2,
+        "development": "normal",
+        "stats": {
+          "speed": 12,
+          "stamina": 28,
+          "kicking": 10,
+          "lateral_skill": 15,
+          "tackling": 19,
+          "agility": 20,
+          "power": 33,
+          "awareness": 14,
+          "hands": 10,
+          "kick_power": 17,
+          "kick_accuracy": 10,
+          "work_rate": 35
+        }
+      },
+      {
+        "number": 27,
+        "name": "Kezia Bailey",
+        "position": "Upback",
+        "height": "5-8",
+        "weight": 198,
+        "year": "Junior",
+        "hometown": {
+          "city": "Montego Bay",
+          "state": "JAM",
+          "country": "Jamaica",
+          "region": "caribbean"
+        },
+        "high_school": "Montego Bay High School",
+        "nationality": "Caribbean",
+        "archetype": "none",
+        "potential": 2,
+        "development": "normal",
+        "stats": {
+          "speed": 37,
+          "stamina": 22,
+          "kicking": 54,
+          "lateral_skill": 29,
+          "tackling": 52,
+          "agility": 24,
+          "power": 55,
+          "awareness": 59,
+          "hands": 57,
+          "kick_power": 57,
+          "kick_accuracy": 24,
+          "work_rate": 14
+        }
+      },
+      {
+        "number": 30,
+        "name": "Siena O'Brien",
+        "position": "Concierge",
+        "height": "6-0",
+        "weight": 179,
+        "year": "Junior",
+        "hometown": {
+          "city": "Bristol",
+          "state": "ENG",
+          "country": "United Kingdom",
+          "region": "uk_european"
+        },
+        "high_school": "Bristol Academy",
+        "nationality": "Irish",
+        "archetype": "none",
+        "potential": 1,
+        "development": "normal",
+        "stats": {
+          "speed": 15,
+          "stamina": 17,
+          "kicking": 12,
+          "lateral_skill": 13,
+          "tackling": 13,
+          "agility": 10,
+          "power": 13,
+          "awareness": 10,
+          "hands": 13,
+          "kick_power": 16,
+          "kick_accuracy": 13,
+          "work_rate": 40
+        }
+      },
+      {
+        "number": 31,
+        "name": "Isabel Machado",
+        "position": "Defensive Line",
+        "height": "5-9",
+        "weight": 208,
+        "year": "Junior",
+        "hometown": {
+          "city": "Luanda",
+          "state": "AGO",
+          "country": "Angola",
+          "region": "lusophone_african"
+        },
+        "high_school": "Luanda Central High School",
+        "nationality": "Angolan",
+        "archetype": "none",
+        "potential": 2,
+        "development": "late_bloomer",
+        "stats": {
+          "speed": 18,
+          "stamina": 11,
+          "kicking": 10,
+          "lateral_skill": 10,
+          "tackling": 18,
+          "agility": 10,
+          "power": 10,
+          "awareness": 15,
+          "hands": 10,
+          "kick_power": 10,
+          "kick_accuracy": 10,
+          "work_rate": 19
+        }
+      },
+      {
+        "number": 33,
+        "name": "Belinda Johnson",
+        "position": "Halfback",
+        "height": "5-9",
+        "weight": 190,
+        "year": "Sophomore",
+        "hometown": {
+          "city": "Perth",
+          "state": "WA",
+          "country": "Australia",
+          "region": "australian"
+        },
+        "high_school": "Christ Church Grammar",
+        "nationality": "Australian",
+        "archetype": "speed_flanker",
+        "potential": 1,
+        "development": "late_bloomer",
+        "stats": {
+          "speed": 88,
+          "stamina": 81,
+          "kicking": 83,
+          "lateral_skill": 94,
+          "tackling": 79,
+          "agility": 82,
+          "power": 77,
+          "awareness": 77,
+          "hands": 68,
+          "kick_power": 82,
+          "kick_accuracy": 80,
+          "work_rate": 70
+        }
+      },
+      {
+        "number": 36,
+        "name": "Ha Purnama",
+        "position": "Defensive Line",
+        "height": "6-3",
+        "weight": 210,
+        "year": "Sophomore",
+        "hometown": {
+          "city": "Phnom Penh",
+          "state": "KHM",
+          "country": "Cambodia",
+          "region": "southeast_asian"
+        },
+        "high_school": "Phnom Penh High School",
+        "nationality": "Southeast Asian",
+        "archetype": "none",
+        "potential": 3,
+        "development": "slow",
+        "stats": {
+          "speed": 30,
+          "stamina": 41,
+          "kicking": 22,
+          "lateral_skill": 16,
+          "tackling": 40,
+          "agility": 21,
+          "power": 11,
+          "awareness": 24,
+          "hands": 27,
+          "kick_power": 24,
+          "kick_accuracy": 16,
+          "work_rate": 20
+        }
+      },
+      {
+        "number": 38,
+        "name": "Sierra Morrow",
+        "position": "Keeper",
+        "height": "5-5",
+        "weight": 176,
+        "year": "Junior",
+        "hometown": {
+          "city": "Charleston",
+          "state": "SC",
+          "country": "USA",
+          "region": "south"
+        },
+        "high_school": "Charleston High School",
+        "nationality": "American",
+        "archetype": "tackle_keeper",
+        "potential": 2,
+        "development": "normal",
+        "stats": {
+          "speed": 10,
+          "stamina": 23,
+          "kicking": 24,
+          "lateral_skill": 32,
+          "tackling": 14,
+          "agility": 29,
+          "power": 10,
+          "awareness": 17,
+          "hands": 30,
+          "kick_power": 10,
+          "kick_accuracy": 11,
+          "work_rate": 42
+        }
+      },
+      {
+        "number": 39,
+        "name": "Noeline Lubega",
+        "position": "Keeper",
+        "height": "6-0",
+        "weight": 173,
+        "year": "Junior",
+        "hometown": {
+          "city": "Nairobi",
+          "state": "KEN",
+          "country": "Kenya",
+          "region": "east_african"
+        },
+        "high_school": "Nairobi Central High School",
+        "nationality": "East African",
+        "archetype": "tackle_keeper",
+        "potential": 2,
+        "development": "slow",
+        "stats": {
+          "speed": 31,
+          "stamina": 10,
+          "kicking": 32,
+          "lateral_skill": 22,
+          "tackling": 21,
+          "agility": 32,
+          "power": 23,
+          "awareness": 26,
+          "hands": 20,
+          "kick_power": 22,
+          "kick_accuracy": 28,
+          "work_rate": 33
+        }
+      },
+      {
+        "number": 42,
+        "name": "Laney Gecse",
+        "position": "Defensive Line",
+        "height": "6-3",
+        "weight": 197,
+        "year": "Sophomore",
+        "hometown": {
+          "city": "Green Bay",
+          "state": "WI",
+          "country": "USA",
+          "region": "midwest"
+        },
+        "high_school": "Green Bay East High School",
+        "nationality": "American",
+        "archetype": "none",
+        "potential": 1,
+        "development": "slow",
+        "stats": {
+          "speed": 14,
+          "stamina": 22,
+          "kicking": 14,
+          "lateral_skill": 22,
+          "tackling": 25,
+          "agility": 26,
+          "power": 10,
+          "awareness": 14,
+          "hands": 37,
+          "kick_power": 28,
+          "kick_accuracy": 10,
+          "work_rate": 46
+        }
+      },
+      {
+        "number": 43,
+        "name": "Shatha Al-Dosari",
+        "position": "Wingback",
+        "height": "5-6",
+        "weight": 183,
+        "year": "Sophomore",
+        "hometown": {
+          "city": "Alexandria",
+          "state": "EGY",
+          "country": "Egypt",
+          "region": "arabic"
+        },
+        "high_school": "Alexandria Academy",
+        "nationality": "Arabic",
+        "archetype": "reliable_flanker",
+        "potential": 1,
+        "development": "slow",
+        "stats": {
+          "speed": 20,
+          "stamina": 14,
+          "kicking": 16,
+          "lateral_skill": 30,
+          "tackling": 19,
+          "agility": 22,
+          "power": 10,
+          "awareness": 10,
+          "hands": 23,
+          "kick_power": 17,
+          "kick_accuracy": 10,
+          "work_rate": 31
+        }
+      },
+      {
+        "number": 49,
+        "name": "Vivian Collins",
+        "position": "Defensive Line",
+        "height": "5-9",
+        "weight": 193,
+        "year": "Senior",
+        "hometown": {
+          "city": "Norfolk",
+          "state": "VA",
+          "country": "USA",
+          "region": "mid_atlantic"
+        },
+        "high_school": "Norfolk South High School",
+        "nationality": "American",
+        "archetype": "none",
+        "potential": 2,
+        "development": "normal",
+        "stats": {
+          "speed": 67,
+          "stamina": 78,
+          "kicking": 85,
+          "lateral_skill": 63,
+          "tackling": 85,
+          "agility": 68,
+          "power": 36,
+          "awareness": 60,
+          "hands": 57,
+          "kick_power": 65,
+          "kick_accuracy": 55,
+          "work_rate": 62
+        }
+      },
+      {
+        "number": 52,
+        "name": "Genet Amente",
+        "position": "Wide Monitor",
+        "height": "5-9",
+        "weight": 183,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Addis Ababa",
+          "state": "ETH",
+          "country": "Ethiopia",
+          "region": "ethiopian"
+        },
+        "high_school": "Addis Ababa South High School",
+        "nationality": "Ethiopian",
+        "archetype": "none",
+        "potential": 3,
+        "development": "normal",
+        "stats": {
+          "speed": 50,
+          "stamina": 21,
+          "kicking": 33,
+          "lateral_skill": 21,
+          "tackling": 21,
+          "agility": 34,
+          "power": 13,
+          "awareness": 10,
+          "hands": 40,
+          "kick_power": 24,
+          "kick_accuracy": 44,
+          "work_rate": 30
+        }
+      },
+      {
+        "number": 53,
+        "name": "Esther Juarez",
+        "position": "Halfback",
+        "height": "5-5",
+        "weight": 184,
+        "year": "Senior",
+        "hometown": {
+          "city": "Asheville",
+          "state": "NC",
+          "country": "USA",
+          "region": "south"
+        },
+        "high_school": "Asheville East High School",
+        "nationality": "American",
+        "archetype": "reliable_flanker",
+        "potential": 3,
+        "development": "late_bloomer",
+        "stats": {
+          "speed": 56,
+          "stamina": 35,
+          "kicking": 49,
+          "lateral_skill": 65,
+          "tackling": 21,
+          "agility": 82,
+          "power": 57,
+          "awareness": 52,
+          "hands": 59,
+          "kick_power": 61,
+          "kick_accuracy": 54,
+          "work_rate": 44
+        }
+      },
+      {
+        "number": 57,
+        "name": "Hana Papalii",
+        "position": "Halfback",
+        "height": "5-8",
+        "weight": 186,
+        "year": "Junior",
+        "hometown": {
+          "city": "Apia",
+          "state": "",
+          "country": "Pacific Islands",
+          "region": "pacific_islander"
+        },
+        "high_school": "Apia High School",
+        "nationality": "Pacific Islander",
+        "archetype": "reliable_flanker",
+        "potential": 1,
+        "development": "normal",
+        "stats": {
+          "speed": 10,
+          "stamina": 10,
+          "kicking": 10,
+          "lateral_skill": 19,
+          "tackling": 10,
+          "agility": 18,
+          "power": 15,
+          "awareness": 10,
+          "hands": 27,
+          "kick_power": 10,
+          "kick_accuracy": 17,
+          "work_rate": 37
+        }
+      },
+      {
+        "number": 62,
+        "name": "Sarita Vu",
+        "position": "Viper",
+        "height": "5-9",
+        "weight": 161,
+        "year": "Senior",
+        "hometown": {
+          "city": "Can Tho",
+          "state": "VNM",
+          "country": "Vietnam",
+          "region": "southeast_asian"
+        },
+        "high_school": "Can Tho High School",
+        "nationality": "Southeast Asian",
+        "archetype": "hybrid_viper",
+        "potential": 1,
+        "development": "slow",
+        "stats": {
+          "speed": 60,
+          "stamina": 69,
+          "kicking": 61,
+          "lateral_skill": 69,
+          "tackling": 65,
+          "agility": 71,
+          "power": 62,
+          "awareness": 89,
+          "hands": 61,
+          "kick_power": 61,
+          "kick_accuracy": 69,
+          "work_rate": 25
+        }
+      },
+      {
+        "number": 66,
+        "name": "Alexis Fletcher",
+        "position": "Offensive Line",
+        "height": "6-0",
+        "weight": 190,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Port of Spain",
+          "state": "TTO",
+          "country": "Trinidad and Tobago",
+          "region": "caribbean"
+        },
+        "high_school": "Port of Spain High School",
+        "nationality": "Caribbean",
+        "archetype": "none",
+        "potential": 5,
+        "development": "quick",
+        "stats": {
+          "speed": 57,
+          "stamina": 71,
+          "kicking": 65,
+          "lateral_skill": 76,
+          "tackling": 83,
+          "agility": 81,
+          "power": 71,
+          "awareness": 77,
+          "hands": 67,
+          "kick_power": 61,
+          "kick_accuracy": 58,
+          "work_rate": 36
+        }
+      },
+      {
+        "number": 69,
+        "name": "Marta Avila",
+        "position": "Keeper",
+        "height": "5-6",
+        "weight": 177,
+        "year": "Senior",
+        "hometown": {
+          "city": "Lubbock",
+          "state": "TX",
+          "country": "USA",
+          "region": "texas_southwest"
+        },
+        "high_school": "Lubbock West High School",
+        "nationality": "American",
+        "archetype": "return_keeper",
+        "potential": 1,
+        "development": "quick",
+        "stats": {
+          "speed": 83,
+          "stamina": 73,
+          "kicking": 85,
+          "lateral_skill": 48,
+          "tackling": 85,
+          "agility": 85,
+          "power": 54,
+          "awareness": 85,
+          "hands": 85,
+          "kick_power": 72,
+          "kick_accuracy": 59,
+          "work_rate": 56
+        }
+      },
+      {
+        "number": 70,
+        "name": "Jona Williams",
+        "position": "Defensive Line",
+        "height": "5-11",
+        "weight": 190,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Greensboro",
+          "state": "NC",
+          "country": "USA",
+          "region": "south"
+        },
+        "high_school": "Greensboro High School",
+        "nationality": "American",
+        "archetype": "none",
+        "potential": 3,
+        "development": "quick",
+        "stats": {
+          "speed": 28,
+          "stamina": 48,
+          "kicking": 32,
+          "lateral_skill": 37,
+          "tackling": 53,
+          "agility": 34,
+          "power": 40,
+          "awareness": 44,
+          "hands": 43,
+          "kick_power": 28,
+          "kick_accuracy": 43,
+          "work_rate": 40
+        }
+      },
+      {
+        "number": 71,
+        "name": "Ellie Cervantes",
+        "position": "Slotback",
+        "height": "5-10",
+        "weight": 188,
+        "year": "Sophomore",
+        "hometown": {
+          "city": "Cleveland",
+          "state": "OH",
+          "country": "USA",
+          "region": "midwest"
+        },
+        "high_school": "Cleveland Central High School",
+        "nationality": "American",
+        "archetype": "reliable_flanker",
+        "potential": 2,
+        "development": "slow",
+        "stats": {
+          "speed": 23,
+          "stamina": 38,
+          "kicking": 14,
+          "lateral_skill": 29,
+          "tackling": 11,
+          "agility": 36,
+          "power": 31,
+          "awareness": 36,
+          "hands": 25,
+          "kick_power": 10,
+          "kick_accuracy": 15,
+          "work_rate": 25
+        }
+      },
+      {
+        "number": 72,
+        "name": "Evie Onye",
+        "position": "Slotback",
+        "height": "5-9",
+        "weight": 188,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Durham",
+          "state": "NC",
+          "country": "USA",
+          "region": "south"
+        },
+        "high_school": "Durham South High School",
+        "nationality": "American",
+        "archetype": "reliable_flanker",
+        "potential": 2,
+        "development": "normal",
+        "stats": {
+          "speed": 11,
+          "stamina": 19,
+          "kicking": 10,
+          "lateral_skill": 11,
+          "tackling": 27,
+          "agility": 10,
+          "power": 10,
+          "awareness": 10,
+          "hands": 10,
+          "kick_power": 10,
+          "kick_accuracy": 11,
+          "work_rate": 15
+        }
+      },
+      {
+        "number": 73,
+        "name": "Hanna O'Connor",
+        "position": "Offensive Line",
+        "height": "6-3",
+        "weight": 210,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Alexandria",
+          "state": "VA",
+          "country": "USA",
+          "region": "mid_atlantic"
+        },
+        "high_school": "Alexandria High School",
+        "nationality": "American",
+        "archetype": "none",
+        "potential": 2,
+        "development": "late_bloomer",
+        "stats": {
+          "speed": 44,
+          "stamina": 11,
+          "kicking": 25,
+          "lateral_skill": 27,
+          "tackling": 37,
+          "agility": 26,
+          "power": 20,
+          "awareness": 46,
+          "hands": 24,
+          "kick_power": 21,
+          "kick_accuracy": 33,
+          "work_rate": 28
+        }
+      },
+      {
+        "number": 74,
+        "name": "Desiree O'Connor",
+        "position": "Upback",
+        "height": "6-1",
+        "weight": 181,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Miami",
+          "state": "FL",
+          "country": "USA",
+          "region": "south"
+        },
+        "high_school": "Miami Country Day",
+        "nationality": "American",
+        "archetype": "none",
+        "potential": 2,
+        "development": "slow",
+        "stats": {
+          "speed": 24,
+          "stamina": 15,
+          "kicking": 10,
+          "lateral_skill": 22,
+          "tackling": 10,
+          "agility": 13,
+          "power": 10,
+          "awareness": 10,
+          "hands": 10,
+          "kick_power": 25,
+          "kick_accuracy": 10,
+          "work_rate": 26
+        }
+      },
+      {
+        "number": 76,
+        "name": "Laycee Prieskorn",
+        "position": "Wingback",
+        "height": "5-10",
+        "weight": 169,
+        "year": "Senior",
+        "hometown": {
+          "city": "Chattanooga",
+          "state": "TN",
+          "country": "USA",
+          "region": "south"
+        },
+        "high_school": "Chattanooga Central High School",
+        "nationality": "American",
+        "archetype": "reliable_flanker",
+        "potential": 1,
+        "development": "late_bloomer",
+        "stats": {
+          "speed": 10,
+          "stamina": 30,
+          "kicking": 11,
+          "lateral_skill": 23,
+          "tackling": 10,
+          "agility": 36,
+          "power": 10,
+          "awareness": 20,
+          "hands": 16,
+          "kick_power": 10,
+          "kick_accuracy": 10,
+          "work_rate": 37
+        }
+      },
+      {
+        "number": 78,
+        "name": "Orielle Robinson",
+        "position": "Offensive Line",
+        "height": "6-3",
+        "weight": 194,
+        "year": "Sophomore",
+        "hometown": {
+          "city": "Bridgetown",
+          "state": "BRB",
+          "country": "Barbados",
+          "region": "caribbean"
+        },
+        "high_school": "Bridgetown High School",
+        "nationality": "Caribbean",
+        "archetype": "none",
+        "potential": 1,
+        "development": "quick",
+        "stats": {
+          "speed": 48,
+          "stamina": 67,
+          "kicking": 46,
+          "lateral_skill": 49,
+          "tackling": 62,
+          "agility": 64,
+          "power": 72,
+          "awareness": 35,
+          "hands": 49,
+          "kick_power": 52,
+          "kick_accuracy": 49,
+          "work_rate": 49
+        }
+      },
+      {
+        "number": 80,
+        "name": "Freya Stewart",
+        "position": "Viper",
+        "height": "5-9",
+        "weight": 167,
+        "year": "Junior",
+        "hometown": {
+          "city": "Newcastle",
+          "state": "NSW",
+          "country": "Australia",
+          "region": "australian"
+        },
+        "high_school": "Fremantle - AFLW Academy",
+        "nationality": "Australian",
+        "archetype": "hybrid_viper",
+        "potential": 2,
+        "development": "slow",
+        "stats": {
+          "speed": 49,
+          "stamina": 56,
+          "kicking": 51,
+          "lateral_skill": 49,
+          "tackling": 34,
+          "agility": 37,
+          "power": 36,
+          "awareness": 59,
+          "hands": 49,
+          "kick_power": 41,
+          "kick_accuracy": 49,
+          "work_rate": 46
+        }
+      },
+      {
+        "number": 81,
+        "name": "Vanina Rojas",
+        "position": "Split End",
+        "height": "5-10",
+        "weight": 192,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Córdoba",
+          "state": "ARG",
+          "country": "Argentina",
+          "region": "latin_american"
+        },
+        "high_school": "Colegio Córdoba",
+        "nationality": "Latin American",
+        "archetype": "none",
+        "potential": 1,
+        "development": "normal",
+        "stats": {
+          "speed": 42,
+          "stamina": 42,
+          "kicking": 37,
+          "lateral_skill": 31,
+          "tackling": 30,
+          "agility": 49,
+          "power": 37,
+          "awareness": 38,
+          "hands": 37,
+          "kick_power": 46,
+          "kick_accuracy": 19,
+          "work_rate": 24
+        }
+      },
+      {
+        "number": 82,
+        "name": "Amari Ijeboi",
+        "position": "Zeroback",
+        "height": "5-9",
+        "weight": 174,
+        "year": "Senior",
+        "hometown": {
+          "city": "Manchester",
+          "state": "NH",
+          "country": "USA",
+          "region": "northeast"
+        },
+        "high_school": "Manchester West High School",
+        "nationality": "American",
+        "archetype": "dual_threat_zb",
+        "potential": 5,
+        "development": "quick",
+        "stats": {
+          "speed": 24,
+          "stamina": 22,
+          "kicking": 20,
+          "lateral_skill": 10,
+          "tackling": 19,
+          "agility": 25,
+          "power": 12,
+          "awareness": 41,
+          "hands": 16,
+          "kick_power": 30,
+          "kick_accuracy": 15,
+          "work_rate": 38
+        },
+        "program_icon": true
+      },
+      {
+        "number": 83,
+        "name": "Dana Esquerra",
+        "position": "Wingback",
+        "height": "5-7",
+        "weight": 171,
+        "year": "Junior",
+        "hometown": {
+          "city": "Eugene",
+          "state": "OR",
+          "country": "USA",
+          "region": "west_coast"
+        },
+        "high_school": "Eugene East High School",
+        "nationality": "American",
+        "archetype": "reliable_flanker",
+        "potential": 2,
+        "development": "slow",
+        "stats": {
+          "speed": 10,
+          "stamina": 19,
+          "kicking": 10,
+          "lateral_skill": 17,
+          "tackling": 10,
+          "agility": 27,
+          "power": 28,
+          "awareness": 10,
+          "hands": 10,
+          "kick_power": 10,
+          "kick_accuracy": 24,
+          "work_rate": 10
+        }
+      },
+      {
+        "number": 84,
+        "name": "Sophie Bos",
+        "position": "Slotback",
+        "height": "5-10",
+        "weight": 164,
+        "year": "Senior",
+        "hometown": {
+          "city": "Rotterdam",
+          "state": "NED",
+          "country": "Netherlands",
+          "region": "dutch"
+        },
+        "high_school": "Rotterdam Lyceum",
+        "nationality": "Dutch",
+        "archetype": "reliable_flanker",
+        "potential": 3,
+        "development": "quick",
+        "stats": {
+          "speed": 35,
+          "stamina": 39,
+          "kicking": 27,
+          "lateral_skill": 39,
+          "tackling": 12,
+          "agility": 52,
+          "power": 36,
+          "awareness": 14,
+          "hands": 26,
+          "kick_power": 27,
+          "kick_accuracy": 28,
+          "work_rate": 56
+        }
+      },
+      {
+        "number": 87,
+        "name": "Wati Widodo",
+        "position": "Offensive Line",
+        "height": "6-1",
+        "weight": 194,
+        "year": "Sophomore",
+        "hometown": {
+          "city": "Luang Prabang",
+          "state": "LAO",
+          "country": "Laos",
+          "region": "southeast_asian"
+        },
+        "high_school": "Luang Prabang High School",
+        "nationality": "Southeast Asian",
+        "archetype": "none",
+        "potential": 1,
+        "development": "normal",
+        "stats": {
+          "speed": 29,
+          "stamina": 25,
+          "kicking": 22,
+          "lateral_skill": 19,
+          "tackling": 28,
+          "agility": 29,
+          "power": 39,
+          "awareness": 22,
+          "hands": 19,
+          "kick_power": 11,
+          "kick_accuracy": 42,
+          "work_rate": 45
+        }
+      },
+      {
+        "number": 89,
+        "name": "Jane Fischer",
+        "position": "Wide Monitor",
+        "height": "5-7",
+        "weight": 182,
+        "year": "Senior",
+        "hometown": {
+          "city": "Charlotte",
+          "state": "NC",
+          "country": "USA",
+          "region": "south"
+        },
+        "high_school": "Charlotte North High School",
+        "nationality": "American",
+        "archetype": "none",
+        "potential": 1,
+        "development": "normal",
+        "stats": {
+          "speed": 29,
+          "stamina": 11,
+          "kicking": 20,
+          "lateral_skill": 16,
+          "tackling": 10,
+          "agility": 22,
+          "power": 11,
+          "awareness": 17,
+          "hands": 39,
+          "kick_power": 31,
+          "kick_accuracy": 19,
+          "work_rate": 18
+        }
+      },
+      {
+        "number": 91,
+        "name": "Shaundene Jeudy",
+        "position": "Split End",
+        "height": "6-1",
+        "weight": 198,
+        "year": "Senior",
+        "hometown": {
+          "city": "Port of Spain",
+          "state": "TTO",
+          "country": "Trinidad and Tobago",
+          "region": "caribbean"
+        },
+        "high_school": "Port of Spain High School",
+        "nationality": "Caribbean",
+        "archetype": "none",
+        "potential": 2,
+        "development": "slow",
+        "stats": {
+          "speed": 25,
+          "stamina": 11,
+          "kicking": 19,
+          "lateral_skill": 21,
+          "tackling": 10,
+          "agility": 29,
+          "power": 20,
+          "awareness": 10,
+          "hands": 26,
+          "kick_power": 15,
+          "kick_accuracy": 19,
+          "work_rate": 10
+        }
+      },
+      {
+        "number": 93,
+        "name": "Ruby Hall",
+        "position": "Offensive Line",
+        "height": "6-1",
+        "weight": 213,
+        "year": "Sophomore",
+        "hometown": {
+          "city": "Brisbane",
+          "state": "QLD",
+          "country": "Australia",
+          "region": "australian"
+        },
+        "high_school": "Brisbane Grammar",
+        "nationality": "Australian",
+        "archetype": "none",
+        "potential": 1,
+        "development": "slow",
+        "stats": {
+          "speed": 18,
+          "stamina": 25,
+          "kicking": 23,
+          "lateral_skill": 15,
+          "tackling": 23,
+          "agility": 13,
+          "power": 11,
+          "awareness": 40,
+          "hands": 10,
+          "kick_power": 16,
+          "kick_accuracy": 22,
+          "work_rate": 13
+        }
+      },
+      {
+        "number": 94,
+        "name": "Jordan Anthony",
+        "position": "Offensive Line",
+        "height": "5-10",
+        "weight": 206,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Chattanooga",
+          "state": "TN",
+          "country": "USA",
+          "region": "south"
+        },
+        "high_school": "Chattanooga South High School",
+        "nationality": "American",
+        "archetype": "none",
+        "potential": 1,
+        "development": "normal",
+        "stats": {
+          "speed": 45,
+          "stamina": 51,
+          "kicking": 66,
+          "lateral_skill": 57,
+          "tackling": 64,
+          "agility": 49,
+          "power": 55,
+          "awareness": 44,
+          "hands": 47,
+          "kick_power": 66,
+          "kick_accuracy": 56,
+          "work_rate": 59
+        }
+      },
+      {
+        "number": 98,
+        "name": "Ella Moore",
+        "position": "Slotback",
+        "height": "6-0",
+        "weight": 167,
+        "year": "Freshman",
+        "hometown": {
+          "city": "Virginia Beach",
+          "state": "VA",
+          "country": "USA",
+          "region": "mid_atlantic"
+        },
+        "high_school": "Virginia Beach High School",
+        "nationality": "American",
+        "archetype": "reliable_flanker",
+        "potential": 2,
+        "development": "late_bloomer",
+        "stats": {
+          "speed": 32,
+          "stamina": 10,
+          "kicking": 21,
+          "lateral_skill": 10,
+          "tackling": 10,
+          "agility": 14,
+          "power": 10,
+          "awareness": 10,
+          "hands": 10,
+          "kick_power": 17,
+          "kick_accuracy": 21,
+          "work_rate": 25
+        }
+      }
+    ]
+  },
+  "team_stats": {
+    "avg_speed": 32,
+    "avg_weight": 185,
+    "avg_stamina": 32,
+    "kicking_strength": 30,
+    "lateral_proficiency": 31,
+    "defensive_strength": 31
+  },
+  "coaching": {
+    "head_coach": "Harley Brown",
+    "head_coach_gender": "neutral",
+    "philosophy": "Balanced approach adapting to opponent",
+    "coaching_style": "risk-taking",
+    "experience": "24 years",
+    "background": "Offensive innovator"
+  },
+  "rating_scale": "current",
+  "coaching_staff": {
+    "head_coach": {
+      "coach_id": "coach_harley_brown_336",
+      "first_name": "Harley",
+      "last_name": "Brown",
+      "gender": "neutral",
+      "age": 61,
+      "role": "head_coach",
+      "classification": "gameday_manager",
+      "instincts": 50,
+      "leadership": 52,
+      "composure": 63,
+      "rotations": 46,
+      "development": 46,
+      "recruiting": 64,
+      "contract_salary": 2082747,
+      "contract_years_remaining": 2,
+      "contract_buyout": 4165494,
+      "year_signed": 2026,
+      "team_name": "East Carolina",
+      "career_wins": 272,
+      "career_losses": 52,
+      "championships": 4,
+      "seasons_coached": 27,
+      "career_history": [],
+      "is_former_player": false,
+      "former_player_id": null,
+      "philosophy": "Defensive stability and ball control",
+      "coaching_style": "adaptive",
+      "personality": "intense competitor",
+      "background": "Former college assistant promoted to head coach",
+      "sub_archetype": "clock_surgeon",
+      "personality_sliders": {
+        "aggression": 54,
+        "risk_tolerance": 64,
+        "chaos_appetite": 28,
+        "tempo_preference": 56,
+        "composure_tendency": 59,
+        "adaptability": 56,
+        "stubbornness": 28,
+        "player_trust": 53,
+        "variance_tolerance": 59,
+        "touchdown_finish": 51,
+        "late_down_aggression": 66,
+        "run_lean": 50,
+        "kick_pass_lean": 70,
+        "lateral_lean": 25,
+        "turnover_caution": 30
+      },
+      "hidden_traits": [],
+      "hc_affinity": "special_teams_guru",
+      "wants_hc": false,
+      "alma_mater": "",
+      "conference_titles": 0,
+      "playoff_appearances": 0,
+      "playoff_wins": 0,
+      "championship_appearances": 0,
+      "career_awards": [],
+      "coaching_tree": [],
+      "hc_meter": 0,
+      "message": 50,
+      "standard": 52,
+      "growth": 46,
+      "tactical_profile": {
+        "version": 1,
+        "coach_id": "coach_harley_brown_336",
+        "origin_role": "head_coach",
+        "signature_seed_version": "coach-tactics-v1",
+        "identity": {
+          "offense_interpretation": "spread_motion",
+          "defense_interpretation": "turnover_hunt"
+        },
+        "offense": {
+          "formation_bias": {
+            "spread": 0.121,
+            "split": 0.056,
+            "heavy": -0.102,
+            "tight": -0.074
+          },
+          "family_bias": {
+            "sweep_option": 0.084,
+            "speed_option": 0.074,
+            "viper_jet": 0.046
+          },
+          "kick_pass_bias": {
+            "kick_lateral": 0.102,
+            "quick_kick": 0.056,
+            "bomb": -0.046
+          },
+          "featured_position": "Wingback"
+        },
+        "defense": {
+          "pressure_bias": 0.056,
+          "run_support_bias": -0.056,
+          "coverage_focus": "opportunistic",
+          "read_focus": [
+            "kick_pass",
+            "lateral"
+          ]
+        },
+        "head_coach": {
+          "delegation": 0.672,
+          "adaptation_preference": 0.28
+        },
+        "special_teams": {
+          "field_position_bias": -0.14,
+          "return_aggression": 0.04
+        },
+        "specialties": [
+          "perimeter_mismatch",
+          "kick_lateral_spacing"
+        ],
+        "vulnerabilities": [
+          "weak_interior_protection"
+        ],
+        "revision": 0
+      },
+      "career_development": {
+        "version": 1,
+        "tier": 1,
+        "interest_rate": 0.9228,
+        "role_years": {
+          "head_coach": 0,
+          "oc": 0,
+          "dc": 0,
+          "stc": 0,
+          "pos_zb": 0,
+          "pos_backs": 0,
+          "pos_ol": 0,
+          "pos_dl": 0,
+          "pos_coverage": 0,
+          "pos_kicks": 0
+        },
+        "reputation": 69.883,
+        "ambition": 0.693,
+        "ever_head_coach": true,
+        "fractional_growth": {},
+        "history": [],
+        "legacy_role_years": {
+          "head_coach": 27
+        },
+        "career_path": {
+          "primary": "stc",
+          "secondary": null,
+          "intent": "specialist",
+          "position_advancement": "teaching",
+          "teaching_role": "pos_kicks",
+          "cross_after": 5
+        },
+        "management": {
+          "specialty": "stc",
+          "retained_call": null,
+          "delegation": 0.672,
+          "development": 0.3,
+          "recruiting": 0.557,
+          "continuity": 0.405,
+          "game_management": 0.45,
+          "staff_management": 0.386
+        },
+        "requires_calls": false
+      }
+    },
+    "oc": {
+      "coach_id": "coach_kelly_ferrara_532",
+      "first_name": "Kelly",
+      "last_name": "Ferrara",
+      "gender": "female",
+      "age": 32,
+      "role": "oc",
+      "classification": "scheme_master",
+      "instincts": 67,
+      "leadership": 63,
+      "composure": 76,
+      "rotations": 55,
+      "development": 62,
+      "recruiting": 42,
+      "contract_salary": 949109,
+      "contract_years_remaining": 1,
+      "contract_buyout": 1898218,
+      "year_signed": 2026,
+      "team_name": "East Carolina",
+      "career_wins": 4,
+      "career_losses": 8,
+      "championships": 0,
+      "seasons_coached": 1,
+      "career_history": [],
+      "is_former_player": false,
+      "former_player_id": null,
+      "philosophy": "Defensive stability and ball control",
+      "coaching_style": "traditional",
+      "personality": "detail-oriented strategist",
+      "background": "First-time head coach with strong pedigree",
+      "sub_archetype": "innovator",
+      "personality_sliders": {
+        "aggression": 84,
+        "risk_tolerance": 72,
+        "chaos_appetite": 55,
+        "tempo_preference": 45,
+        "composure_tendency": 13,
+        "adaptability": 45,
+        "stubbornness": 74,
+        "player_trust": 60,
+        "variance_tolerance": 59,
+        "touchdown_finish": 38,
+        "late_down_aggression": 59,
+        "run_lean": 39,
+        "kick_pass_lean": 44,
+        "lateral_lean": 48,
+        "turnover_caution": 28
+      },
+      "hidden_traits": [
+        "lateral_enthusiast"
+      ],
+      "hc_affinity": "defensive_mind",
+      "wants_hc": true,
+      "alma_mater": "",
+      "conference_titles": 0,
+      "playoff_appearances": 0,
+      "playoff_wins": 0,
+      "championship_appearances": 0,
+      "career_awards": [],
+      "coaching_tree": [],
+      "hc_meter": 0,
+      "message": 50,
+      "standard": 63,
+      "growth": 62,
+      "tactical_profile": {
+        "version": 1,
+        "coach_id": "coach_kelly_ferrara_532",
+        "origin_role": "oc",
+        "signature_seed_version": "coach-tactics-v1",
+        "identity": {
+          "offense_interpretation": "vertical_attack",
+          "defense_interpretation": "selective_pressure"
+        },
+        "offense": {
+          "formation_bias": {
+            "spread": 0.108,
+            "split": 0.036,
+            "tight": -0.063,
+            "heavy": -0.081
+          },
+          "family_bias": {
+            "kick_pass": 0.126,
+            "counter": 0.045,
+            "power": -0.072
+          },
+          "kick_pass_bias": {
+            "bomb": 0.108,
+            "territory": 0.036,
+            "quick_kick": -0.081
+          },
+          "featured_position": "Viper"
+        },
+        "defense": {
+          "pressure_bias": 0.099,
+          "run_support_bias": -0.027,
+          "coverage_focus": "intermediate",
+          "read_focus": [
+            "kick_pass",
+            "trick"
+          ]
+        },
+        "head_coach": {
+          "delegation": 0.548,
+          "adaptation_preference": -0.29
+        },
+        "special_teams": {
+          "field_position_bias": -0.22,
+          "return_aggression": 0.34
+        },
+        "specialties": [
+          "deep_kick_after_run",
+          "spread_against_pressure"
+        ],
+        "vulnerabilities": [
+          "long_release_exposure"
+        ],
+        "revision": 0
+      },
+      "career_development": {
+        "version": 1,
+        "tier": 1,
+        "interest_rate": 0.4905,
+        "role_years": {
+          "head_coach": 0,
+          "oc": 0,
+          "dc": 0,
+          "stc": 0,
+          "pos_zb": 0,
+          "pos_backs": 0,
+          "pos_ol": 0,
+          "pos_dl": 0,
+          "pos_coverage": 0,
+          "pos_kicks": 0
+        },
+        "reputation": 49.028,
+        "ambition": 0.908,
+        "ever_head_coach": false,
+        "fractional_growth": {},
+        "history": [],
+        "legacy_role_years": {
+          "oc": 1
+        },
+        "career_path": {
+          "primary": "oc",
+          "secondary": null,
+          "intent": "specialist",
+          "position_advancement": "teaching",
+          "teaching_role": "pos_ol",
+          "cross_after": 6
+        }
+      }
+    },
+    "dc": {
+      "coach_id": "coach_jordan_kim_796",
+      "first_name": "Jordan",
+      "last_name": "Kim",
+      "gender": "neutral",
+      "age": 54,
+      "role": "dc",
+      "classification": "players_coach",
+      "instincts": 61,
+      "leadership": 70,
+      "composure": 70,
+      "rotations": 45,
+      "development": 79,
+      "recruiting": 68,
+      "contract_salary": 1726456,
+      "contract_years_remaining": 3,
+      "contract_buyout": 2589684,
+      "year_signed": 2026,
+      "team_name": "East Carolina",
+      "career_wins": 115,
+      "career_losses": 161,
+      "championships": 4,
+      "seasons_coached": 23,
+      "career_history": [],
+      "is_former_player": false,
+      "former_player_id": null,
+      "philosophy": "Balanced approach adapting to opponent",
+      "coaching_style": "aggressive",
+      "personality": "demanding but fair",
+      "background": "Turnaround specialist known for rebuilding programs",
+      "sub_archetype": "mentor",
+      "personality_sliders": {
+        "aggression": 83,
+        "risk_tolerance": 31,
+        "chaos_appetite": 53,
+        "tempo_preference": 76,
+        "composure_tendency": 38,
+        "adaptability": 52,
+        "stubbornness": 43,
+        "player_trust": 42,
+        "variance_tolerance": 89,
+        "touchdown_finish": 37,
+        "late_down_aggression": 43,
+        "run_lean": 44,
+        "kick_pass_lean": 41,
+        "lateral_lean": 35,
+        "turnover_caution": 52
+      },
+      "hidden_traits": [],
+      "hc_affinity": "offensive_mind",
+      "wants_hc": false,
+      "alma_mater": "",
+      "conference_titles": 0,
+      "playoff_appearances": 0,
+      "playoff_wins": 0,
+      "championship_appearances": 0,
+      "career_awards": [],
+      "coaching_tree": [],
+      "hc_meter": 0,
+      "message": 50,
+      "standard": 70,
+      "growth": 79,
+      "tactical_profile": {
+        "version": 1,
+        "coach_id": "coach_jordan_kim_796",
+        "origin_role": "dc",
+        "signature_seed_version": "coach-tactics-v1",
+        "identity": {
+          "offense_interpretation": "balanced",
+          "defense_interpretation": "run_wall"
+        },
+        "offense": {
+          "formation_bias": {
+            "split": 0.06,
+            "spread": 0.017,
+            "heavy": -0.043,
+            "tight": -0.034
+          },
+          "family_bias": {
+            "counter": 0.051,
+            "dive_option": 0.034,
+            "kick_pass": 0.017
+          },
+          "kick_pass_bias": {
+            "territory": 0.051,
+            "quick_kick": 0.034,
+            "bomb": -0.043
+          },
+          "featured_position": "Slotback"
+        },
+        "defense": {
+          "pressure_bias": -0.034,
+          "run_support_bias": 0.111,
+          "coverage_focus": "short",
+          "read_focus": [
+            "run",
+            "lateral"
+          ]
+        },
+        "head_coach": {
+          "delegation": 0.605,
+          "adaptation_preference": 0.09
+        },
+        "special_teams": {
+          "field_position_bias": 0.19,
+          "return_aggression": 0.33
+        },
+        "specialties": [
+          "interior_gap_fit",
+          "short_yardage_stand"
+        ],
+        "vulnerabilities": [
+          "deep_kick_seams"
+        ],
+        "revision": 0
+      },
+      "career_development": {
+        "version": 1,
+        "tier": 1,
+        "interest_rate": 0.7236,
+        "role_years": {
+          "head_coach": 0,
+          "oc": 0,
+          "dc": 0,
+          "stc": 0,
+          "pos_zb": 0,
+          "pos_backs": 0,
+          "pos_ol": 0,
+          "pos_dl": 0,
+          "pos_coverage": 0,
+          "pos_kicks": 0
+        },
+        "reputation": 55.083,
+        "ambition": 0.481,
+        "ever_head_coach": false,
+        "fractional_growth": {},
+        "history": [],
+        "legacy_role_years": {
+          "dc": 23
+        },
+        "career_path": {
+          "primary": "dc",
+          "secondary": null,
+          "intent": "specialist",
+          "position_advancement": "teaching",
+          "teaching_role": "pos_coverage",
+          "cross_after": 4
+        }
+      }
+    },
+    "stc": {
+      "coach_id": "coach_danielle_miller_571",
+      "first_name": "Danielle",
+      "last_name": "Miller",
+      "gender": "female",
+      "age": 51,
+      "role": "stc",
+      "classification": "gameday_manager",
+      "instincts": 72,
+      "leadership": 63,
+      "composure": 68,
+      "rotations": 57,
+      "development": 71,
+      "recruiting": 75,
+      "contract_salary": 1471917,
+      "contract_years_remaining": 3,
+      "contract_buyout": 2207875,
+      "year_signed": 2026,
+      "team_name": "East Carolina",
+      "career_wins": 111,
+      "career_losses": 117,
+      "championships": 2,
+      "seasons_coached": 19,
+      "career_history": [],
+      "is_former_player": false,
+      "former_player_id": null,
+      "philosophy": "Multiple lateral chains and perimeter speed",
+      "coaching_style": "aggressive",
+      "personality": "intense competitor",
+      "background": "Defense-minded tactician",
+      "sub_archetype": "clock_surgeon",
+      "personality_sliders": {
+        "aggression": 52,
+        "risk_tolerance": 73,
+        "chaos_appetite": 44,
+        "tempo_preference": 49,
+        "composure_tendency": 46,
+        "adaptability": 53,
+        "stubbornness": 65,
+        "player_trust": 61,
+        "variance_tolerance": 34,
+        "touchdown_finish": 65,
+        "late_down_aggression": 59,
+        "run_lean": 71,
+        "kick_pass_lean": 71,
+        "lateral_lean": 17,
+        "turnover_caution": 45
+      },
+      "hidden_traits": [
+        "fg_conservative",
+        "anti_hero_ball"
+      ],
+      "hc_affinity": "balanced",
+      "wants_hc": true,
+      "alma_mater": "",
+      "conference_titles": 0,
+      "playoff_appearances": 0,
+      "playoff_wins": 0,
+      "championship_appearances": 0,
+      "career_awards": [],
+      "coaching_tree": [],
+      "hc_meter": 0,
+      "message": 50,
+      "standard": 63,
+      "growth": 71,
+      "tactical_profile": {
+        "version": 1,
+        "coach_id": "coach_danielle_miller_571",
+        "origin_role": "stc",
+        "signature_seed_version": "coach-tactics-v1",
+        "identity": {
+          "offense_interpretation": "balanced",
+          "defense_interpretation": "selective_pressure"
+        },
+        "offense": {
+          "formation_bias": {
+            "split": 0.077,
+            "spread": 0.022,
+            "heavy": -0.055,
+            "tight": -0.044
+          },
+          "family_bias": {
+            "counter": 0.066,
+            "dive_option": 0.044,
+            "kick_pass": 0.022
+          },
+          "kick_pass_bias": {
+            "territory": 0.066,
+            "quick_kick": 0.044,
+            "bomb": -0.055
+          },
+          "featured_position": "Slotback"
+        },
+        "defense": {
+          "pressure_bias": 0.122,
+          "run_support_bias": -0.033,
+          "coverage_focus": "intermediate",
+          "read_focus": [
+            "kick_pass",
+            "trick"
+          ]
+        },
+        "head_coach": {
+          "delegation": 0.577,
+          "adaptation_preference": -0.12
+        },
+        "special_teams": {
+          "field_position_bias": -0.23,
+          "return_aggression": 0.02
+        },
+        "specialties": [
+          "timed_pressure",
+          "late_down_disguise"
+        ],
+        "vulnerabilities": [
+          "uncovered_perimeter"
+        ],
+        "revision": 0
+      },
+      "career_development": {
+        "version": 1,
+        "tier": 1,
+        "interest_rate": 0.8426,
+        "role_years": {
+          "head_coach": 0,
+          "oc": 0,
+          "dc": 0,
+          "stc": 0,
+          "pos_zb": 0,
+          "pos_backs": 0,
+          "pos_ol": 0,
+          "pos_dl": 0,
+          "pos_coverage": 0,
+          "pos_kicks": 0
+        },
+        "reputation": 53.539,
+        "ambition": 0.742,
+        "ever_head_coach": false,
+        "fractional_growth": {},
+        "history": [],
+        "legacy_role_years": {
+          "stc": 19
+        },
+        "career_path": {
+          "primary": "stc",
+          "secondary": null,
+          "intent": "specialist",
+          "position_advancement": "teaching",
+          "teaching_role": "pos_kicks",
+          "cross_after": 6
+        }
+      }
+    }
+  }
+}
