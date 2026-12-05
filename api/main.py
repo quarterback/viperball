@@ -52,6 +52,32 @@ from engine.game_engine import WEATHER_CONDITIONS, DEFENSE_STYLES, POSITION_TAGS
 app = FastAPI(title="Viperball Simulation API", version="1.0.0")
 
 
+# The last few unexpected errors, so they can be read from /api/health in a
+# browser when the server logs are out of reach.
+import collections as _collections
+_RECENT_ERRORS = _collections.deque(maxlen=10)
+
+
+@app.exception_handler(Exception)
+async def _api_crash(request, exc):
+    """An unexpected error in an API call: log it in full, keep a short note
+    for /api/health, and answer with a detail that names the error so the
+    page that made the call can show it."""
+    import traceback as _tb
+    from fastapi.responses import JSONResponse
+    logging.getLogger("viperball").exception("API call failed: %s %s", request.method, request.url.path)
+    frames = _tb.extract_tb(exc.__traceback__)[-4:]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    where = [f"{os.path.relpath(f.filename, root)}:{f.lineno} in {f.name}" for f in frames]
+    text = f"{type(exc).__name__}: {str(exc)[:240]}"
+    _RECENT_ERRORS.appendleft({
+        "at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
+        "call": f"{request.method} {request.url.path}",
+        "error": text, "where": where,
+    })
+    return JSONResponse({"detail": f"Something went wrong on the server ({text})"}, status_code=500)
+
+
 def _restore_db_from_hub():
     """Re-seed the saves DB from the hub's snapshot after a deploy.
 
@@ -318,6 +344,7 @@ def health_check():
         "wvl_sessions": len(wvl_sessions),
         "memory_mb": round(mem_kb / 1024, 1),
         "save_storage": _save_storage(),
+        "recent_errors": list(_RECENT_ERRORS),
     }
 
 
