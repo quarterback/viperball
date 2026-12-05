@@ -56,7 +56,7 @@
     {"team_a": "Iowa", "team_b": "Iowa State", "name": "Cy-Hawk Trophy", "type": "non_conference"},
     {"team_a": "Oklahoma", "team_b": "Oklahoma State", "name": "Bedlam Series", "type": "non_conference"},
     {"team_a": "Notre Dame", "team_b": "USC", "name": "Notre Dame-USC Rivalry", "type": "non_conference"},
-    {"team_a": "Notre Dame", "team_b": "Navy", "name": "Notre Dame-Navy Game", "type": "non_conference"},
+    {"team_a": "Notre Dame", "team_b": "Navy", "name": "Notre Dame-Navy Game", "type": "conference"},
     {"team_a": "Notre Dame", "team_b": "Stanford", "name": "Legends Trophy", "type": "non_conference"},
     {"team_a": "Notre Dame", "team_b": "Purdue", "name": "Shillelagh Trophy", "type": "non_conference"},
     {"team_a": "Notre Dame", "team_b": "Michigan State", "name": "Megaphone Trophy", "type": "non_conference"}

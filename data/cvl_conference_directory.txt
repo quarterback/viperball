@@ -1,6 +1,6 @@
 ======================================================================
 COLLEGIATE VIPERBALL LEAGUE (CVL)
-Conference Directory: 340 Teams, 29 Conferences
+Conference Directory: 342 Teams, 29 Conferences
 ======================================================================
 
 ----------------------------------------------------------------------
@@ -22,6 +22,21 @@ ACC (16 teams)
    14. Virginia Tech (VT), Hokies, Blacksburg, VA
    15. Wake Forest (WAKE), Demon Deacons, Winston-Salem, NC
    16. West Virginia (WVU), Mountaineers, Morgantown, WV
+
+----------------------------------------------------------------------
+AMERICA EAST (11 teams)
+----------------------------------------------------------------------
+    1. Albany (UALB), Great Danes, Albany, NY
+    2. Binghamton (BING), Bearcats, Binghamton, NY
+    3. Hartford (HART), Hawks, West Hartford, CT
+    4. Maine (ME), Black Bears, Orono, ME
+    5. NJIT (NJIT), Highlanders, Newark, NJ
+    6. New Hampshire (UNH), Wildcats, Durham, NH
+    7. Northeastern (NU), Huskies, Boston, MA
+    8. Stony Brook (SBU), Seawolves, Stony Brook, NY
+    9. UMBC (UMBC), Retrievers, Baltimore, MD
+   10. UMass Lowell (UML), River Hawks, Lowell, MA
+   11. Vermont (UVM), Catamounts, Burlington, VT
 
 ----------------------------------------------------------------------
 AMERICAN (12 teams)
@@ -56,20 +71,18 @@ BIG 12 (12 teams)
    12. Utah (UTAH), Utes, Salt Lake City, UT
 
 ----------------------------------------------------------------------
-BIG EAST (12 teams)
+BIG EAST (10 teams)
 ----------------------------------------------------------------------
-    1. Boston College (BC), Eagles, Chestnut Hill, MA
-    2. Georgetown (GTWN), Hoyas, Washington, DC
-    3. Notre Dame (ND), Fighting Irish, Notre Dame, IN
-    4. Pittsburgh (PITT), Panthers, Pittsburgh, PA
-    5. Providence (PC), Friars, Providence, RI
-    6. Rutgers (RUTG), Scarlet Knights, New Brunswick, NJ
+    1. Butler (BUT), Bulldogs, Indianapolis, IN
+    2. Creighton (CU), Bluejays, Omaha, NE
+    3. DePaul (DEP), Blue Demons, Chicago, IL
+    4. Georgetown (GTWN), Hoyas, Washington, DC
+    5. Marquette (MU), Golden Eagles, Milwaukee, WI
+    6. Providence (PC), Friars, Providence, RI
     7. Seton Hall (SHU), Pirates, South Orange, NJ
     8. St. John's (SJU), Red Storm, Queens, NY
-    9. Syracuse (SYR), Orange, Syracuse, NY
-   10. Temple (TEM), Owls, Philadelphia, PA
-   11. UConn (CONN), Huskies, Storrs, CT
-   12. Villanova (NOVA), Wildcats, Villanova, PA
+    9. Villanova (NOVA), Wildcats, Villanova, PA
+   10. Xavier (XAV), Musketeers, Cincinnati, OH
 
 ----------------------------------------------------------------------
 BIG TEN (18 teams)
@@ -122,35 +135,24 @@ CONFERENCE USA (10 teams)
    10. Western Kentucky (WKU), Hilltoppers, Bowling Green, KY
 
 ----------------------------------------------------------------------
-GALACTIC LEAGUE (10 teams)
+GALACTIC LEAGUE (13 teams)
 ----------------------------------------------------------------------
     1. Davidson (DAV), Wildcats, Davidson, NC
-    2. Duquesne (DUQ), Dukes, Pittsburgh, PA
-    3. George Mason (GMU), Patriots, Fairfax, VA
-    4. Iona (IONA), Gaels, New Rochelle, NY
-    5. La Salle (LAS), Explorers, Philadelphia, PA
-    6. Manhattan (MAN), Jaspers, Bronx, NY
-    7. Quinnipiac (QU), Bobcats, Hamden, CT
-    8. Rhode Island (URI), Rams, Kingston, RI
-    9. Richmond (RICH), Spiders, Richmond, VA
-   10. VCU (VCU), Rams, Richmond, VA
+    2. Dayton (UD), Flyers, Dayton, OH
+    3. Duquesne (DUQ), Dukes, Pittsburgh, PA
+    4. George Mason (GMU), Patriots, Fairfax, VA
+    5. Iona (IONA), Gaels, New Rochelle, NY
+    6. La Salle (LAS), Explorers, Philadelphia, PA
+    7. Loyola Chicago (LUC), Ramblers, Chicago, IL
+    8. Manhattan (MAN), Jaspers, Bronx, NY
+    9. Quinnipiac (QU), Bobcats, Hamden, CT
+   10. Rhode Island (URI), Rams, Kingston, RI
+   11. Richmond (RICH), Spiders, Richmond, VA
+   12. Saint Louis (SLU), Billikens, St. Louis, MO
+   13. VCU (VCU), Rams, Richmond, VA
 
 ----------------------------------------------------------------------
-GATEWAY LEAGUE (10 teams)
-----------------------------------------------------------------------
-    1. Butler (BUT), Bulldogs, Indianapolis, IN
-    2. Creighton (CU), Bluejays, Omaha, NE
-    3. Dayton (UD), Flyers, Dayton, OH
-    4. DePaul (DEP), Blue Demons, Chicago, IL
-    5. Detroit Mercy (UDM), Titans, Detroit, MI
-    6. Loyola Chicago (LUC), Ramblers, Chicago, IL
-    7. Marquette (MU), Golden Eagles, Milwaukee, WI
-    8. Saint Louis (SLU), Billikens, St. Louis, MO
-    9. Valparaiso (VALP), Beacons, Valparaiso, IN
-   10. Xavier (XAV), Musketeers, Cincinnati, OH
-
-----------------------------------------------------------------------
-HERITAGE LEAGUE (12 teams)
+HERITAGE LEAGUE (13 teams)
 ----------------------------------------------------------------------
     1. Arkansas-Pine Bluff (UAPB), Golden Lions, Pine Bluff, AR
     2. Bethune-Cookman (BCU), Wildcats, Daytona Beach, FL
@@ -164,20 +166,19 @@ HERITAGE LEAGUE (12 teams)
    10. North Carolina Central (NCCU), Eagles, Durham, NC
    11. Southern (SU), Jaguars, Baton Rouge, LA
    12. Texas Southern (TXSO), Tigers, Houston, TX
+   13. Tuskegee (TUSK), Golden Tigers, Tuskegee, AL
 
 ----------------------------------------------------------------------
-IVY LEAGUE (10 teams)
+IVY LEAGUE (8 teams)
 ----------------------------------------------------------------------
-    1. Army (ARMY), Black Knights, West Point, NY
-    2. Brown (BRWN), Bears, Providence, RI
-    3. Columbia (CLMB), Lions, New York, NY
-    4. Cornell (COR), Big Red, Ithaca, NY
-    5. Dartmouth (DART), Big Green, Hanover, NH
-    6. Harvard (HARV), Crimson, Cambridge, MA
-    7. Navy (NAVY), Midshipmen, Annapolis, MD
-    8. Penn (PENN), Quakers, Philadelphia, PA
-    9. Princeton (PRIN), Tigers, Princeton, NJ
-   10. Yale (YALE), Bulldogs, New Haven, CT
+    1. Brown (BRWN), Bears, Providence, RI
+    2. Columbia (CLMB), Lions, New York, NY
+    3. Cornell (COR), Big Red, Ithaca, NY
+    4. Dartmouth (DART), Big Green, Hanover, NH
+    5. Harvard (HARV), Crimson, Cambridge, MA
+    6. Penn (PENN), Quakers, Philadelphia, PA
+    7. Princeton (PRIN), Tigers, Princeton, NJ
+    8. Yale (YALE), Bulldogs, New Haven, CT
 
 ----------------------------------------------------------------------
 MAC (13 teams)
@@ -197,23 +198,25 @@ MAC (13 teams)
    13. Western Michigan (WMU), Broncos, Kalamazoo, MI
 
 ----------------------------------------------------------------------
-MIDWEST STATES (15 teams)
+MIDWEST STATES (17 teams)
 ----------------------------------------------------------------------
     1. Bradley (BU), Braves, Peoria, IL
     2. Cleveland State (CLEV), Vikings, Cleveland, OH
-    3. Drake (DU), Bulldogs, Des Moines, IA
-    4. Evansville (EVAN), Purple Aces, Evansville, IN
-    5. Green Bay (GB), Phoenix, Green Bay, WI
-    6. Illinois State (ILST), Redbirds, Normal, IL
-    7. Indiana State (ISU), Sycamores, Terre Haute, IN
-    8. Milwaukee (MKE), Panthers, Milwaukee, WI
-    9. Murray State (MUR), Racers, Murray, KY
-   10. Northern Iowa (UNI), Panthers, Cedar Falls, IA
-   11. Northern Kentucky (NKU), Norse, Highland Heights, KY
-   12. Southern Illinois (SIU), Salukis, Carbondale, IL
-   13. UIC (UIC), Flames, Chicago, IL
-   14. Wichita State (WSU), Shockers, Wichita, KS
-   15. Wright State (WRST), Raiders, Dayton, OH
+    3. Detroit Mercy (UDM), Titans, Detroit, MI
+    4. Drake (DU), Bulldogs, Des Moines, IA
+    5. Evansville (EVAN), Purple Aces, Evansville, IN
+    6. Green Bay (GB), Phoenix, Green Bay, WI
+    7. Illinois State (ILST), Redbirds, Normal, IL
+    8. Indiana State (ISU), Sycamores, Terre Haute, IN
+    9. Milwaukee (MKE), Panthers, Milwaukee, WI
+   10. Murray State (MUR), Racers, Murray, KY
+   11. Northern Iowa (UNI), Panthers, Cedar Falls, IA
+   12. Northern Kentucky (NKU), Norse, Highland Heights, KY
+   13. Southern Illinois (SIU), Salukis, Carbondale, IL
+   14. UIC (UIC), Flames, Chicago, IL
+   15. Valparaiso (VALP), Beacons, Valparaiso, IN
+   16. Wichita State (WSU), Shockers, Wichita, KS
+   17. Wright State (WRST), Raiders, Dayton, OH
 
 ----------------------------------------------------------------------
 MOONSHINE LEAGUE (10 teams)
@@ -230,21 +233,20 @@ MOONSHINE LEAGUE (10 teams)
    10. Weber State (WSU), Wildcats, Ogden, UT
 
 ----------------------------------------------------------------------
-MOUNTAIN WEST (13 teams)
+MOUNTAIN WEST (12 teams)
 ----------------------------------------------------------------------
     1. Air Force (AFA), Falcons, Colorado Springs, CO
-    2. Colorado State (CSU), Rams, Fort Collins, CO
-    3. Hawaii (HAW), Rainbow Warriors, Honolulu, HI
-    4. Idaho (IDHO), Vandals, Moscow, ID
-    5. Nevada (NEV), Wolf Pack, Reno, NV
-    6. New Mexico (UNM), Lobos, Albuquerque, NM
-    7. North Dakota State (NDSU), Bison, Fargo, ND
-    8. Oregon State (ORST), Beavers, Corvallis, OR
-    9. San Jose State (SJSU), Spartans, San Jose, CA
-   10. UNLV (UNLV), Rebels, Las Vegas, NV
-   11. Utah State (USU), Aggies, Logan, UT
-   12. Washington State (WSU), Cougars, Pullman, WA
-   13. Wyoming (WYO), Cowboys, Laramie, WY
+    2. Hawaii (HAW), Rainbow Warriors, Honolulu, HI
+    3. Idaho (IDHO), Vandals, Moscow, ID
+    4. Nevada (NEV), Wolf Pack, Reno, NV
+    5. New Mexico (UNM), Lobos, Albuquerque, NM
+    6. North Dakota State (NDSU), Bison, Fargo, ND
+    7. Oregon State (ORST), Beavers, Corvallis, OR
+    8. San Jose State (SJSU), Spartans, San Jose, CA
+    9. UNLV (UNLV), Rebels, Las Vegas, NV
+   10. Utah State (USU), Aggies, Logan, UT
+   11. Washington State (WSU), Cougars, Pullman, WA
+   12. Wyoming (WYO), Cowboys, Laramie, WY
 
 ----------------------------------------------------------------------
 NESCAC (10 teams)
@@ -275,18 +277,19 @@ NORTHERN SHIELD (10 teams)
    10. Union (UNION), Garnet Chargers, Schenectady, NY
 
 ----------------------------------------------------------------------
-PAC-16 (10 teams)
+PAC-16 (11 teams)
 ----------------------------------------------------------------------
     1. Arizona State (ASU), Sun Devils, Tempe, AZ
     2. BYU (BYU), Cougars, Provo, UT
     3. Boise State (BSU), Broncos, Boise, ID
     4. California (CAL), Golden Bears, Berkeley, CA
-    5. Fresno State (FRES), Bulldogs, Fresno, CA
-    6. Gonzaga (GU), Bulldogs, Spokane, WA
-    7. LSU (LSU), Tigers, Baton Rouge, LA
-    8. Oklahoma State (OKST), Cowboys, Stillwater, OK
-    9. San Diego State (SDSU), Aztecs, San Diego, CA
-   10. Stanford (STAN), Cardinal, Stanford, CA
+    5. Colorado State (CSU), Rams, Fort Collins, CO
+    6. Fresno State (FRES), Bulldogs, Fresno, CA
+    7. Gonzaga (GU), Bulldogs, Spokane, WA
+    8. LSU (LSU), Tigers, Baton Rouge, LA
+    9. Oklahoma State (OKST), Cowboys, Stillwater, OK
+   10. San Diego State (SDSU), Aztecs, San Diego, CA
+   11. Stanford (STAN), Cardinal, Stanford, CA
 
 ----------------------------------------------------------------------
 PACIFIC RIM (13 teams)
@@ -445,16 +448,15 @@ WEST COAST CONFERENCE (9 teams)
     9. Seattle U (SEA), Redhawks, Seattle, WA
 
 ----------------------------------------------------------------------
-YANKEE CONFERENCE (11 teams)
+YANKEE CONFERENCE (10 teams)
 ----------------------------------------------------------------------
-    1. Albany (UALB), Great Danes, Albany, NY
-    2. Binghamton (BING), Bearcats, Binghamton, NY
-    3. Hartford (HART), Hawks, West Hartford, CT
-    4. Maine (ME), Black Bears, Orono, ME
-    5. NJIT (NJIT), Highlanders, Newark, NJ
-    6. New Hampshire (UNH), Wildcats, Durham, NH
-    7. Northeastern (NU), Huskies, Boston, MA
-    8. Stony Brook (SBU), Seawolves, Stony Brook, NY
-    9. UMBC (UMBC), Retrievers, Baltimore, MD
-   10. UMass Lowell (UML), River Hawks, Lowell, MA
-   11. Vermont (UVM), Catamounts, Burlington, VT
+    1. Army (ARMY), Black Knights, West Point, NY
+    2. Boston College (BC), Eagles, Chestnut Hill, MA
+    3. Navy (NAVY), Midshipmen, Annapolis, MD
+    4. Notre Dame (ND), Fighting Irish, Notre Dame, IN
+    5. Pittsburgh (PITT), Panthers, Pittsburgh, PA
+    6. Rutgers (RUTG), Scarlet Knights, New Brunswick, NJ
+    7. Syracuse (SYR), Orange, Syracuse, NY
+    8. Temple (TEM), Owls, Philadelphia, PA
+    9. UConn (CONN), Huskies, Storrs, CT
+   10. William & Mary (WM), Tribe, Williamsburg, VA

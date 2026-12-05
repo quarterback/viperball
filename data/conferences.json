@@ -65,6 +65,52 @@
       "name": "West Virginia"
     }
   ],
+  "America East": [
+    {
+      "id": "albany",
+      "name": "Albany"
+    },
+    {
+      "id": "binghamton",
+      "name": "Binghamton"
+    },
+    {
+      "id": "hartford",
+      "name": "Hartford"
+    },
+    {
+      "id": "maine",
+      "name": "Maine"
+    },
+    {
+      "id": "njit",
+      "name": "NJIT"
+    },
+    {
+      "id": "new_hampshire",
+      "name": "New Hampshire"
+    },
+    {
+      "id": "northeastern",
+      "name": "Northeastern"
+    },
+    {
+      "id": "stony_brook",
+      "name": "Stony Brook"
+    },
+    {
+      "id": "umbc",
+      "name": "UMBC"
+    },
+    {
+      "id": "umass_lowell",
+      "name": "UMass Lowell"
+    },
+    {
+      "id": "vermont",
+      "name": "Vermont"
+    }
+  ],
   "American": [
     {
       "id": "alabama_am",
@@ -167,28 +213,28 @@
   ],
   "Big East": [
     {
-      "id": "boston_college",
-      "name": "Boston College"
+      "id": "butler",
+      "name": "Butler"
+    },
+    {
+      "id": "creighton",
+      "name": "Creighton"
+    },
+    {
+      "id": "depaul",
+      "name": "DePaul"
     },
     {
       "id": "georgetown",
       "name": "Georgetown"
     },
     {
-      "id": "notre_dame",
-      "name": "Notre Dame"
-    },
-    {
-      "id": "pitt",
-      "name": "Pittsburgh"
+      "id": "marquette",
+      "name": "Marquette"
     },
     {
       "id": "providence",
       "name": "Providence"
-    },
-    {
-      "id": "rutgers",
-      "name": "Rutgers"
     },
     {
       "id": "seton_hall",
@@ -199,20 +245,12 @@
       "name": "St. John's"
     },
     {
-      "id": "syracuse",
-      "name": "Syracuse"
-    },
-    {
-      "id": "temple",
-      "name": "Temple"
-    },
-    {
-      "id": "uconn",
-      "name": "UConn"
-    },
-    {
       "id": "villanova",
       "name": "Villanova"
+    },
+    {
+      "id": "xavier",
+      "name": "Xavier"
     }
   ],
   "Big Ten": [
@@ -379,6 +417,10 @@
       "name": "Davidson"
     },
     {
+      "id": "dayton",
+      "name": "Dayton"
+    },
+    {
       "id": "duquesne",
       "name": "Duquesne"
     },
@@ -393,6 +435,10 @@
     {
       "id": "la_salle",
       "name": "La Salle"
+    },
+    {
+      "id": "loyola_chicago",
+      "name": "Loyola Chicago"
     },
     {
       "id": "manhattan",
@@ -411,50 +457,12 @@
       "name": "Richmond"
     },
     {
-      "id": "vcu",
-      "name": "VCU"
-    }
-  ],
-  "Gateway League": [
-    {
-      "id": "butler",
-      "name": "Butler"
-    },
-    {
-      "id": "creighton",
-      "name": "Creighton"
-    },
-    {
-      "id": "dayton",
-      "name": "Dayton"
-    },
-    {
-      "id": "depaul",
-      "name": "DePaul"
-    },
-    {
-      "id": "detroit_mercy",
-      "name": "Detroit Mercy"
-    },
-    {
-      "id": "loyola_chicago",
-      "name": "Loyola Chicago"
-    },
-    {
-      "id": "marquette",
-      "name": "Marquette"
-    },
-    {
       "id": "saint_louis",
       "name": "Saint Louis"
     },
     {
-      "id": "valparaiso",
-      "name": "Valparaiso"
-    },
-    {
-      "id": "xavier",
-      "name": "Xavier"
+      "id": "vcu",
+      "name": "VCU"
     }
   ],
   "Heritage League": [
@@ -505,13 +513,13 @@
     {
       "id": "texas_southern",
       "name": "Texas Southern"
+    },
+    {
+      "id": "tuskegee",
+      "name": "Tuskegee"
     }
   ],
   "Ivy League": [
-    {
-      "id": "army",
-      "name": "Army"
-    },
     {
       "id": "brown",
       "name": "Brown"
@@ -531,10 +539,6 @@
     {
       "id": "harvard",
       "name": "Harvard"
-    },
-    {
-      "id": "navy",
-      "name": "Navy"
     },
     {
       "id": "penn",
@@ -613,6 +617,10 @@
       "name": "Cleveland State"
     },
     {
+      "id": "detroit_mercy",
+      "name": "Detroit Mercy"
+    },
+    {
       "id": "drake",
       "name": "Drake"
     },
@@ -655,6 +663,10 @@
     {
       "id": "uic",
       "name": "UIC"
+    },
+    {
+      "id": "valparaiso",
+      "name": "Valparaiso"
     },
     {
       "id": "wichita_state",
@@ -711,10 +723,6 @@
     {
       "id": "air_force",
       "name": "Air Force"
-    },
-    {
-      "id": "colorado_state",
-      "name": "Colorado State"
     },
     {
       "id": "hawaii",
@@ -861,6 +869,10 @@
     {
       "id": "cal",
       "name": "California"
+    },
+    {
+      "id": "colorado_state",
+      "name": "Colorado State"
     },
     {
       "id": "fresno_state",
@@ -1373,48 +1385,44 @@
   ],
   "Yankee Conference": [
     {
-      "id": "albany",
-      "name": "Albany"
+      "id": "army",
+      "name": "Army"
     },
     {
-      "id": "binghamton",
-      "name": "Binghamton"
+      "id": "boston_college",
+      "name": "Boston College"
     },
     {
-      "id": "hartford",
-      "name": "Hartford"
+      "id": "navy",
+      "name": "Navy"
     },
     {
-      "id": "maine",
-      "name": "Maine"
+      "id": "notre_dame",
+      "name": "Notre Dame"
     },
     {
-      "id": "njit",
-      "name": "NJIT"
+      "id": "pitt",
+      "name": "Pittsburgh"
     },
     {
-      "id": "new_hampshire",
-      "name": "New Hampshire"
+      "id": "rutgers",
+      "name": "Rutgers"
     },
     {
-      "id": "northeastern",
-      "name": "Northeastern"
+      "id": "syracuse",
+      "name": "Syracuse"
     },
     {
-      "id": "stony_brook",
-      "name": "Stony Brook"
+      "id": "temple",
+      "name": "Temple"
     },
     {
-      "id": "umbc",
-      "name": "UMBC"
+      "id": "uconn",
+      "name": "UConn"
     },
     {
-      "id": "umass_lowell",
-      "name": "UMass Lowell"
-    },
-    {
-      "id": "vermont",
-      "name": "Vermont"
+      "id": "william_mary",
+      "name": "William & Mary"
     }
   ]
 }

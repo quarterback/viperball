@@ -1,4 +1,4 @@
-# After action record: 340 programs and a new conference map
+# After action record: 342 programs and a new conference map
 
 Date: 2026-12-05
 
@@ -84,11 +84,23 @@ That makes 340 programs in 29 conferences of 9 to 19.
 - **Pac (10):** Arizona State, BYU, Boise State, California, Fresno State, Gonzaga, LSU, Oklahoma State, San Diego State and Stanford. Its name (still Pac-16 in the files) is open.
 - **Heritage League (12):** without Grambling and Norfolk State. The owner named Tuskegee as a replacement if needed; at 12 it was not, and adding it would make the count odd.
 
-All four P4 leagues are now even. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
+All four P4 leagues are now even.
+
+## Fourth round: Big East, Yankee Conference, Pac
+
+- **Big East (10):** its real 2026 form without UConn: Butler, Creighton, DePaul, Georgetown, Marquette, Providence, St. John's, Seton Hall, Villanova, Xavier.
+- **Yankee Conference (10):** now a football league of the old Big East's football schools with UConn, plus Army and Navy from the Ivy League and William & Mary (a new program; it played in the real Yankee Conference): Army, Boston College, Navy, Notre Dame, Pittsburgh, Rutgers, Syracuse, Temple, UConn, William & Mary.
+- **America East (11):** the former Yankee Conference schools keep their league under the real name of that group, since the name went to the football league.
+- **The Gateway League is gone.** Its five Big East schools left; Dayton, Loyola Chicago and Saint Louis joined the Galactic League (13), as in the real Atlantic 10, and Detroit Mercy and Valparaiso joined Midwest States (17). Its talent floor of 25 is removed until floors are set.
+- **Pac (11):** Colorado State joins from the Mountain West (12). Boise State was already in.
+- **Heritage League (13):** Tuskegee joins, keeping the count even at 342 after William & Mary.
+- **Ivy League (8):** the real eight, without Army and Navy.
+
+Notre Dame and Navy now meet as a conference game. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
 
 ## Checks
 
-A new season with all 340 programs builds 2,040 games, 12 for every program, with all 29 conferences intact and a staff for every program. One week of 145 games took 92 seconds with 329 programs, so a season runs about 21 to 22 minutes. Notre Dame plays all five of its protected rivals (USC, Navy, Stanford, Purdue, Michigan State) and 7 Big East games; Purdue and Michigan State are now non conference rivalries. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
+A new season with all 342 programs builds 2,052 games, 12 for every program, with all 29 conferences intact and a staff for every program. One week of 145 games took 92 seconds with 329 programs, so a season runs about 21 to 22 minutes. Notre Dame plays all five of its protected rivals (USC, Navy, Stanford, Purdue, Michigan State) and 7 Big East games; Purdue and Michigan State are now non conference rivalries. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
 
 ## Open for the owner
 
