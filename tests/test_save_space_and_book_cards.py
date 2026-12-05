@@ -7,6 +7,7 @@ a full disk gets a message that says so. Each playbook menu gets a card built
 from the book's packages.
 """
 
+import html
 import os
 import re
 import sqlite3
@@ -25,7 +26,7 @@ def _client():
 
 def _dynasty(c):
     page = c.get("/stats/dynasty/new").text
-    fields = dict(re.findall(r'name="(conf__[^"]+)" value="([^"]+)"', page))
+    fields = {html.unescape(k): html.unescape(v) for k, v in re.findall(r'name=\"(conf__[^\"]+)\" value=\"([^\"]+)\"', page)}
     r = c.post("/stats/dynasty/new", data={**fields, "coach_team": "Portland", "coach_name": "Ron", "bowls": "1"},
                follow_redirects=False)
     assert "err=" not in r.headers["location"]

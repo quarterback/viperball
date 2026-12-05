@@ -6,6 +6,7 @@ conference outside 8 to 20. In a dynasty a new map waits until the next
 season starts.
 """
 
+import html
 import os
 import random
 import re
@@ -23,8 +24,8 @@ def _client():
     return TestClient(main.fastapi_app)
 
 
-def _fields(html):
-    return dict(re.findall(r'name="(conf__[^"]+)" value="([^"]+)"', html))
+def _fields(page):
+    return {html.unescape(k): html.unescape(v) for k, v in re.findall(r'name="(conf__[^"]+)" value="([^"]+)"', page)}
 
 
 def test_setup_pages_carry_the_realign_screen_and_bowls_switch():
