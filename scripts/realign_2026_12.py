@@ -209,13 +209,11 @@ ALIGNMENT = {
     "Southern Sun Conference": ["Belmont", "Charleston", "Florida Gulf Coast", "High Point", "Lipscomb",
                                "North Florida", "UNC Asheville", "UNC Greensboro", "Valdosta State",
                                "Winthrop"],
-    "Midwest States": ["Bradley", "Cleveland State", "Detroit Mercy", "Drake", "Evansville", "Green Bay",
-                      "Illinois State", "Indiana State", "Milwaukee", "Murray State", "Northern Iowa",
-                      "Northern Kentucky", "Southern Illinois", "UIC", "Valparaiso", "Wichita State",
-                      "Wright State"],
-    "Plains Athletic Conference": ["Ferris State", "Grand Valley State", "Minnesota State", "Nebraska Omaha",
-                                  "North Dakota", "Northwest Missouri State", "Pittsburg State",
-                                  "South Dakota", "South Dakota State", "St. Thomas", "Western Illinois"],
+    "Midwest States": ["Bradley", "Drake", "Evansville", "Illinois State", "Indiana State", "Murray State",
+                      "Northern Iowa", "Southern Illinois", "Valparaiso", "Wichita State"],
+    "Plains Athletic Conference": ["Minnesota State", "Nebraska Omaha", "North Dakota",
+                                  "Northwest Missouri State", "Pittsburg State", "South Dakota",
+                                  "South Dakota State", "St. Thomas", "Western Illinois"],
     "Prairie Athletic Union": ["Grand View", "Greenville", "Grinnell", "Lake Forest", "Lawrence", "Loras",
                               "Monmouth", "Mount Union", "North Central", "Oberlin", "Wisconsin-River Falls",
                               "Wisconsin-Whitewater"],
@@ -231,6 +229,8 @@ ALIGNMENT = {
                     "Stony Brook", "UMBC", "UMass Lowell", "Vermont"],
     "Yankee Conference": ["Army", "Boston College", "Navy", "Notre Dame", "Pittsburgh", "Rutgers",
                          "Syracuse", "Temple", "UConn", "William & Mary"],
+    "Horizon League": ["Cleveland State", "Detroit Mercy", "Ferris State", "Grand Valley State", "Green Bay",
+                      "Milwaukee", "Northern Kentucky", "UIC", "Wright State"],
 }
 
 TIER_ACADEMICS = {  # (median GPA, median VAT) centers, from the existing files

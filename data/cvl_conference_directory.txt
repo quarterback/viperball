@@ -1,6 +1,6 @@
 ======================================================================
 COLLEGIATE VIPERBALL LEAGUE (CVL)
-Conference Directory: 342 Teams, 29 Conferences
+Conference Directory: 342 Teams, 30 Conferences
 ======================================================================
 
 ----------------------------------------------------------------------
@@ -169,6 +169,19 @@ HERITAGE LEAGUE (13 teams)
    13. Tuskegee (TUSK), Golden Tigers, Tuskegee, AL
 
 ----------------------------------------------------------------------
+HORIZON LEAGUE (9 teams)
+----------------------------------------------------------------------
+    1. Cleveland State (CLEV), Vikings, Cleveland, OH
+    2. Detroit Mercy (UDM), Titans, Detroit, MI
+    3. Ferris State (FSU), Bulldogs, Big Rapids, MI
+    4. Grand Valley State (GVSU), Lakers, Allendale, MI
+    5. Green Bay (GB), Phoenix, Green Bay, WI
+    6. Milwaukee (MKE), Panthers, Milwaukee, WI
+    7. Northern Kentucky (NKU), Norse, Highland Heights, KY
+    8. UIC (UIC), Flames, Chicago, IL
+    9. Wright State (WRST), Raiders, Dayton, OH
+
+----------------------------------------------------------------------
 IVY LEAGUE (8 teams)
 ----------------------------------------------------------------------
     1. Brown (BRWN), Bears, Providence, RI
@@ -198,25 +211,18 @@ MAC (13 teams)
    13. Western Michigan (WMU), Broncos, Kalamazoo, MI
 
 ----------------------------------------------------------------------
-MIDWEST STATES (17 teams)
+MIDWEST STATES (10 teams)
 ----------------------------------------------------------------------
     1. Bradley (BU), Braves, Peoria, IL
-    2. Cleveland State (CLEV), Vikings, Cleveland, OH
-    3. Detroit Mercy (UDM), Titans, Detroit, MI
-    4. Drake (DU), Bulldogs, Des Moines, IA
-    5. Evansville (EVAN), Purple Aces, Evansville, IN
-    6. Green Bay (GB), Phoenix, Green Bay, WI
-    7. Illinois State (ILST), Redbirds, Normal, IL
-    8. Indiana State (ISU), Sycamores, Terre Haute, IN
-    9. Milwaukee (MKE), Panthers, Milwaukee, WI
-   10. Murray State (MUR), Racers, Murray, KY
-   11. Northern Iowa (UNI), Panthers, Cedar Falls, IA
-   12. Northern Kentucky (NKU), Norse, Highland Heights, KY
-   13. Southern Illinois (SIU), Salukis, Carbondale, IL
-   14. UIC (UIC), Flames, Chicago, IL
-   15. Valparaiso (VALP), Beacons, Valparaiso, IN
-   16. Wichita State (WSU), Shockers, Wichita, KS
-   17. Wright State (WRST), Raiders, Dayton, OH
+    2. Drake (DU), Bulldogs, Des Moines, IA
+    3. Evansville (EVAN), Purple Aces, Evansville, IN
+    4. Illinois State (ILST), Redbirds, Normal, IL
+    5. Indiana State (ISU), Sycamores, Terre Haute, IN
+    6. Murray State (MUR), Racers, Murray, KY
+    7. Northern Iowa (UNI), Panthers, Cedar Falls, IA
+    8. Southern Illinois (SIU), Salukis, Carbondale, IL
+    9. Valparaiso (VALP), Beacons, Valparaiso, IN
+   10. Wichita State (WSU), Shockers, Wichita, KS
 
 ----------------------------------------------------------------------
 MOONSHINE LEAGUE (10 teams)
@@ -323,19 +329,17 @@ PATRIOT LEAGUE (10 teams)
    10. Loyola Maryland (LOYMD), Greyhounds, Baltimore, MD
 
 ----------------------------------------------------------------------
-PLAINS ATHLETIC CONFERENCE (11 teams)
+PLAINS ATHLETIC CONFERENCE (9 teams)
 ----------------------------------------------------------------------
-    1. Ferris State (FSU), Bulldogs, Big Rapids, MI
-    2. Grand Valley State (GVSU), Lakers, Allendale, MI
-    3. Minnesota State (MNSU), Mavericks, Mankato, MN
-    4. Nebraska Omaha (UNO), Mavericks, Omaha, NE
-    5. North Dakota (UND), Fighting Hawks, Grand Forks, ND
-    6. Northwest Missouri State (NWMSU), Bearcats, Maryville, MO
-    7. Pittsburg State (PITST), Gorillas, Pittsburg, KS
-    8. South Dakota (USD), Coyotes, Vermillion, SD
-    9. South Dakota State (SDSU), Jackrabbits, Brookings, SD
-   10. St. Thomas (STMN), Tommies, St. Paul, MN
-   11. Western Illinois (WIU), Leathernecks, Macomb, IL
+    1. Minnesota State (MNSU), Mavericks, Mankato, MN
+    2. Nebraska Omaha (UNO), Mavericks, Omaha, NE
+    3. North Dakota (UND), Fighting Hawks, Grand Forks, ND
+    4. Northwest Missouri State (NWMSU), Bearcats, Maryville, MO
+    5. Pittsburg State (PITST), Gorillas, Pittsburg, KS
+    6. South Dakota (USD), Coyotes, Vermillion, SD
+    7. South Dakota State (SDSU), Jackrabbits, Brookings, SD
+    8. St. Thomas (STMN), Tommies, St. Paul, MN
+    9. Western Illinois (WIU), Leathernecks, Macomb, IL
 
 ----------------------------------------------------------------------
 PRAIRIE ATHLETIC UNION (12 teams)

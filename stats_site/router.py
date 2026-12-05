@@ -321,13 +321,14 @@ CONF_ABBREVS = {
     "MAC": "MAC",
     "UAA": "UAA",
     "America East": "AE",
+    "Horizon League": "HL",
     "SAA": "SAA",
     "NESCAC": "NESCAC",
     "Pacific Rim": "PR",
     "Gateway League": "GWL",
     "Great Lakes Union": "GLU",
     "West Coast Conference": "WCC",
-    "Heritage League": "HL",
+    "Heritage League": "HER",
     "Midwest States": "MSC",
 }
 

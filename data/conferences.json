@@ -519,6 +519,44 @@
       "name": "Tuskegee"
     }
   ],
+  "Horizon League": [
+    {
+      "id": "cleveland_state",
+      "name": "Cleveland State"
+    },
+    {
+      "id": "detroit_mercy",
+      "name": "Detroit Mercy"
+    },
+    {
+      "id": "ferris_state",
+      "name": "Ferris State"
+    },
+    {
+      "id": "grand_valley_state",
+      "name": "Grand Valley State"
+    },
+    {
+      "id": "green_bay",
+      "name": "Green Bay"
+    },
+    {
+      "id": "milwaukee",
+      "name": "Milwaukee"
+    },
+    {
+      "id": "northern_kentucky",
+      "name": "Northern Kentucky"
+    },
+    {
+      "id": "uic",
+      "name": "UIC"
+    },
+    {
+      "id": "wright_state",
+      "name": "Wright State"
+    }
+  ],
   "Ivy League": [
     {
       "id": "brown",
@@ -613,24 +651,12 @@
       "name": "Bradley"
     },
     {
-      "id": "cleveland_state",
-      "name": "Cleveland State"
-    },
-    {
-      "id": "detroit_mercy",
-      "name": "Detroit Mercy"
-    },
-    {
       "id": "drake",
       "name": "Drake"
     },
     {
       "id": "evansville",
       "name": "Evansville"
-    },
-    {
-      "id": "green_bay",
-      "name": "Green Bay"
     },
     {
       "id": "illinois_state",
@@ -641,10 +667,6 @@
       "name": "Indiana State"
     },
     {
-      "id": "milwaukee",
-      "name": "Milwaukee"
-    },
-    {
       "id": "murray_state",
       "name": "Murray State"
     },
@@ -653,16 +675,8 @@
       "name": "Northern Iowa"
     },
     {
-      "id": "northern_kentucky",
-      "name": "Northern Kentucky"
-    },
-    {
       "id": "southern_illinois",
       "name": "Southern Illinois"
-    },
-    {
-      "id": "uic",
-      "name": "UIC"
     },
     {
       "id": "valparaiso",
@@ -671,10 +685,6 @@
     {
       "id": "wichita_state",
       "name": "Wichita State"
-    },
-    {
-      "id": "wright_state",
-      "name": "Wright State"
     }
   ],
   "Moonshine League": [
@@ -996,14 +1006,6 @@
     }
   ],
   "Plains Athletic Conference": [
-    {
-      "id": "ferris_state",
-      "name": "Ferris State"
-    },
-    {
-      "id": "grand_valley_state",
-      "name": "Grand Valley State"
-    },
     {
       "id": "minnesota_state",
       "name": "Minnesota State"

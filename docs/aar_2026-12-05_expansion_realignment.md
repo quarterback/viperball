@@ -96,11 +96,15 @@ All four P4 leagues are now even.
 - **Heritage League (13):** Tuskegee joins, keeping the count even at 342 after William & Mary.
 - **Ivy League (8):** the real eight, without Army and Navy.
 
-Notre Dame and Navy now meet as a conference game. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
+Notre Dame and Navy now meet as a conference game.
+
+## Fifth round: Midwest States split
+
+Midwest States had grown to 17. The owner chose to split off a Horizon group, named the Horizon League (9): Cleveland State, Detroit Mercy, Green Bay, Milwaukee, Northern Kentucky, UIC and Wright State from Midwest States, with Ferris State and Grand Valley State from the Plains. Midwest States keeps the Missouri Valley schools (10) and the Plains drops to 9. The owner kept the name America East for the old Yankee group. That makes 30 conferences. Notre Dame is still in the Big East (12). The Civil War, Apple Cup and Territorial Cup became non conference rivalries. Conference talent floors will be set after the owner settles the map; they predate this realignment. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
 
 ## Checks
 
-A new season with all 342 programs builds 2,052 games, 12 for every program, with all 29 conferences intact and a staff for every program. One week of 145 games took 92 seconds with 329 programs, so a season runs about 21 to 22 minutes. Notre Dame plays all five of its protected rivals (USC, Navy, Stanford, Purdue, Michigan State) and 7 Big East games; Purdue and Michigan State are now non conference rivalries. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
+A new season with all 342 programs builds 2,052 games, 12 for every program, with all 30 conferences intact and a staff for every program. One week of 145 games took 92 seconds with 329 programs, so a season runs about 21 to 22 minutes. Notre Dame plays all five of its protected rivals (USC, Navy, Stanford, Purdue, Michigan State) and 7 Big East games; Purdue and Michigan State are now non conference rivalries. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
 
 ## Open for the owner
 
