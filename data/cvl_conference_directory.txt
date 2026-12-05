@@ -251,7 +251,7 @@ MOUNTAIN WEST (10 teams)
    10. Wyoming (WYO), Cowboys, Laramie, WY
 
 ----------------------------------------------------------------------
-NESCAC (11 teams)
+NESCAC (10 teams)
 ----------------------------------------------------------------------
     1. Amherst (AMH), Mammoths, Amherst, MA
     2. Bates (BATES), Bobcats, Lewiston, ME
@@ -260,10 +260,9 @@ NESCAC (11 teams)
     5. Connecticut College (CONNC), Camels, New London, CT
     6. Hamilton (HAM), Continentals, Clinton, NY
     7. Middlebury (MIDD), Panthers, Middlebury, VT
-    8. Trinity (CT) (TRIN), Bantams, Hartford, CT
-    9. Tufts (TUFTS), Jumbos, Medford, MA
-   10. Wesleyan (WES), Cardinals, Middletown, CT
-   11. Williams (WILL), Ephs, Williamstown, MA
+    8. Tufts (TUFTS), Jumbos, Medford, MA
+    9. Wesleyan (WES), Cardinals, Middletown, CT
+   10. Williams (WILL), Ephs, Williamstown, MA
 
 ----------------------------------------------------------------------
 NORTHERN SHIELD (9 teams)
@@ -358,17 +357,18 @@ PRAIRIE ATHLETIC UNION (12 teams)
    12. Wisconsin-Whitewater (UWW), Warhawks, Whitewater, WI
 
 ----------------------------------------------------------------------
-SAA (9 teams)
+SAA (10 teams)
 ----------------------------------------------------------------------
     1. Berry (BERRY), Vikings, Mount Berry, GA
     2. Centre (CENT), Colonels, Danville, KY
-    3. Maryville (MARY), Scots, Maryville, TN
-    4. Millsaps (MILL), Majors, Jackson, MS
-    5. Oglethorpe (OGLE), Stormy Petrels, Atlanta, GA
-    6. Rhodes (RHO), Lynx, Memphis, TN
-    7. Sewanee (SEW), Tigers, Sewanee, TN
-    8. Southwestern (SWU), Pirates, Georgetown, TX
-    9. Trinity (TX) (TU), Tigers, San Antonio, TX
+    3. Colorado College (COLC), Tigers, Colorado Springs, CO
+    4. Hendrix (HEN), Warriors, Conway, AR
+    5. Millsaps (MILL), Majors, Jackson, MS
+    6. Oglethorpe (OGLE), Stormy Petrels, Atlanta, GA
+    7. Rhodes (RHO), Lynx, Memphis, TN
+    8. Sewanee (SEW), Tigers, Sewanee, TN
+    9. Southwestern (SWU), Pirates, Georgetown, TX
+   10. Trinity (TRIN), Tigers, San Antonio, TX
 
 ----------------------------------------------------------------------
 SEC (15 teams)

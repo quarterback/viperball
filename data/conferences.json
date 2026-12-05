@@ -793,10 +793,6 @@
       "name": "Middlebury"
     },
     {
-      "id": "trinity",
-      "name": "Trinity (CT)"
-    },
-    {
       "id": "tufts",
       "name": "Tufts"
     },
@@ -1103,8 +1099,12 @@
       "name": "Centre"
     },
     {
-      "id": "maryville",
-      "name": "Maryville"
+      "id": "colorado_college",
+      "name": "Colorado College"
+    },
+    {
+      "id": "hendrix",
+      "name": "Hendrix"
     },
     {
       "id": "millsaps",
@@ -1127,8 +1127,8 @@
       "name": "Southwestern"
     },
     {
-      "id": "trinity_tx",
-      "name": "Trinity (TX)"
+      "id": "trinity",
+      "name": "Trinity"
     }
   ],
   "SEC": [
