@@ -149,7 +149,52 @@ AI_ARCHETYPE_WEIGHTS = {
     "blue_blood": 4,
 }
 
-# Conference strength floors: minimum effective stat_center for teams in each
+# Conference tiers (the owner's ladder, December 2026). A new game rolls each
+# school's talent level from its conference tier's mix rather than one mix for
+# the whole league. Conferences not listed use AI_ARCHETYPE_WEIGHTS above.
+CONFERENCE_TIERS = {
+    "SEC": 1, "Big Ten": 1, "Yankee Conference": 1,
+    "ACC": 2, "Pac-16": 2, "Big 12": 2, "Big East": 2, "Mountain West": 2,
+    "American": 3, "Sun Belt": 3, "Conference USA": 3,
+    "Ivy League": 3, "Heritage League": 3,
+    "MAC": 4, "Galactic League": 4, "West Coast Conference": 4, "Midwest States": 4,
+    "Horizon League": 4, "Border Conference": 4, "Patriot League": 4, "America East": 4,
+    "Pacific Rim": 4, "Southern Sun Conference": 4, "Moonshine League": 4,
+    "UAA": 3,
+    "NESCAC": 5, "SAA": 5, "Prairie Athletic Union": 5,
+    "Plains Athletic Conference": 5, "Northern Shield": 5,
+}
+TIER_ARCHETYPE_WEIGHTS = {
+    1: {"doormat": 0, "underdog": 0, "punching_above": 0, "regional_power": 15, "national_power": 40, "blue_blood": 45},
+    2: {"doormat": 0, "underdog": 0, "punching_above": 10, "regional_power": 45, "national_power": 35, "blue_blood": 10},
+    3: {"doormat": 0, "underdog": 5, "punching_above": 35, "regional_power": 45, "national_power": 15, "blue_blood": 0},
+    4: {"doormat": 5, "underdog": 30, "punching_above": 50, "regional_power": 15, "national_power": 0, "blue_blood": 0},
+    5: {"doormat": 50, "underdog": 40, "punching_above": 10, "regional_power": 0, "national_power": 0, "blue_blood": 0},
+}
+# Schools that always start a new game at a set level: the owner's donor
+# backed HBCUs in the major conferences, built as programs that are strong at
+# this sport whatever their profile in others, like a hockey or lacrosse school.
+PINNED_ARCHETYPES = {
+    school: "national_power" for school in (
+        "Florida A&M", "Grambling", "Jackson State",
+        "Alabama State", "Norfolk State", "South Carolina State",
+        "Alcorn State", "Prairie View A&M",
+        "North Carolina A&T", "Texas Southern",
+        "Alabama A&M", "Tennessee State",
+    )
+}
+
+
+def archetype_weights_for(conference: str) -> dict:
+    """The talent level mix a school in this conference rolls from."""
+    tier = CONFERENCE_TIERS.get(conference or "")
+    return TIER_ARCHETYPE_WEIGHTS[tier] if tier else AI_ARCHETYPE_WEIGHTS
+
+
+# Conference strength floors. NOTE (December 2026): the roster code no longer
+# reads these (it dropped per team jitter), so they have no effect; the tiers
+# above set conference strength instead. Kept for reference.
+# Original note: minimum effective stat_center for teams in each
 # conference.  The floor constrains the bottom — even the worst team in a strong
 # conference can't generate below the threshold.  Max potential is unconstrained.
 # Format: "Conference Name" -> minimum stat_center (after archetype + jitter).
@@ -252,9 +297,12 @@ TALENT_LADDER = [
 # How far a player's individual stats swing around her level.
 PLAYER_STAT_SPREAD = 10
 # How much of a program's archetype gap carries into its players' rolls.
-# The archetype centers run 15 (doormat) to 64 (blue blood); at 0.35 that
-# is a shift of about -8 to +9 levels.
-ARCHETYPE_SHIFT_SCALE = 0.35
+# The archetype centers run 15 (doormat) to 64 (blue blood); at 0.7 that is a
+# shift of about -16 to +18 levels. At the old 0.35 every program drew nearly
+# the same players, so starting prestige only ran about 42 to 74; at 0.7 a
+# doormat starts around 26 to 40 and a blue blood around 77 to 99 (owner's
+# call, December 2026: programs should range from the 20s to the 80s and up).
+ARCHETYPE_SHIFT_SCALE = 0.7
 ARCHETYPE_SHIFT_PIVOT = 38
 
 
@@ -502,6 +550,9 @@ def generate_roster(school_data):
     ]
 
     ROSTER_TEMPLATE.extend((position, False) for position in ROSTER_SLOTS)
+    # The 13 a side slots make the roster longer than the 36 class years above.
+    while len(class_distribution) < len(ROSTER_TEMPLATE):
+        class_distribution.append(random.choice(['freshman', 'sophomore', 'junior', 'senior']))
 
     for i, (position, is_viper) in enumerate(ROSTER_TEMPLATE):
         # Special handling for Viper (jersey #1 or low number)
@@ -570,6 +621,7 @@ def generate_roster(school_data):
                 'hands': attributes['hands'],
                 'kick_power': attributes['kick_power'],
                 'kick_accuracy': attributes['kick_accuracy'],
+                'work_rate': attributes['work_rate'],
             }
         }
 
@@ -670,7 +722,7 @@ def generate_roster(school_data):
         'identity': identity,
         'recruiting_pipeline': recruiting_pipeline,
         'roster': {
-            'size': 36,
+            'size': len(roster),
             'players': roster
         },
         'team_stats': {

@@ -317,6 +317,19 @@ CONF_ABBREVS = {
     "Metropolitan Athletic Union": "MAU",
     "Big Trail": "BT",
     "Big East": "BE",
+    "American": "AAC",
+    "MAC": "MAC",
+    "UAA": "UAA",
+    "America East": "AE",
+    "Horizon League": "HL",
+    "SAA": "SAA",
+    "NESCAC": "NESCAC",
+    "Pacific Rim": "PR",
+    "Gateway League": "GWL",
+    "Great Lakes Union": "GLU",
+    "West Coast Conference": "WCC",
+    "Heritage League": "HER",
+    "Midwest States": "MSC",
 }
 
 
@@ -1987,6 +2000,30 @@ _COLOR_HEX = {
 _team_color_cache: dict = {}
 
 
+_team_file_cache: dict = {}
+
+
+def _team_file_index() -> dict:
+    """School name to team file, read once. File names don't always follow
+    the school name (Florida A&M is florida_am, Saint Mary's is saint_marys)."""
+    if not _team_file_cache:
+        import json as _json
+        teams_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "teams")
+        for fname in os.listdir(teams_dir):
+            if not fname.endswith(".json"):
+                continue
+            path = os.path.join(teams_dir, fname)
+            try:
+                with open(path) as f:
+                    info = _json.load(f).get("team_info") or {}
+            except Exception:
+                continue
+            name = info.get("school_name") or info.get("school")
+            if name:
+                _team_file_cache[name] = path
+    return _team_file_cache
+
+
 def _team_colors(team_name: str) -> list:
     """Up to two hex colors for a school, from its team file. Empty when the
     file or its colors are missing (fill in schools, for example)."""
@@ -1995,8 +2032,9 @@ def _team_colors(team_name: str) -> list:
     out = []
     try:
         import json as _json
-        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "teams",
-                            team_name.lower().replace(" ", "_").replace("-", "_") + ".json")
+        path = _team_file_index().get(team_name) or os.path.join(
+            os.path.dirname(os.path.dirname(__file__)), "data", "teams",
+            team_name.lower().replace(" ", "_").replace("-", "_") + ".json")
         if os.path.exists(path):
             with open(path) as f:
                 names = (_json.load(f).get("team_info") or {}).get("colors") or []
