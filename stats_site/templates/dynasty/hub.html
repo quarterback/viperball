@@ -3,7 +3,7 @@
 {% from "_playbook_selects.html" import playbook_selects %}
 {% from "_career_kit.html" import kit_css %}
 {% from "_realign.html" import realign_editor, realign_assets %}
-{% from "_style_pick.html" import style_pick_assets %}
+{% from "_style_pick.html" import style_pick_assets, book_card_assets %}
 {% set here = '/stats/dynasty/' ~ session_id ~ '/' %}
 {% set c = status.coach %}
 {% set steps = [('nil', 'NIL budget'), ('portal', 'Transfer portal'), ('recruiting', 'Recruiting'), ('ready', 'Finalize')] %}
@@ -12,6 +12,7 @@
 {{ kit_css() }}
 {{ realign_assets() }}
 {{ style_pick_assets() }}
+{{ book_card_assets() }}
 <style>
 /* Dynasty hub as a career mode home: the program up top, this year's
    action next to it, then the steps and everything else under tabs. */

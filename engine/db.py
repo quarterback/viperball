@@ -1595,13 +1595,44 @@ def deserialize_dynasty(data: dict):
 # HIGH-LEVEL SAVE/LOAD FOR DYNASTY
 # ═══════════════════════════════════════════════════════════════
 
+def _dynasty_summary(data: dict) -> dict:
+    """The few fields the dynasty list reads, kept outside the compressed
+    copy so listing never has to open it."""
+    coach = data.get("coach") or {}
+    return {
+        "dynasty_name": data.get("dynasty_name", ""),
+        "current_year": data.get("current_year", 0),
+        "seasons_played": len(coach.get("season_records") or {}),
+        "coach": {"name": coach.get("name", ""),
+                  "team_name": coach.get("team_name", coach.get("team", ""))},
+    }
+
+
+def _pack_dynasty(data: dict) -> dict:
+    """A dynasty copy is about 50 MB of JSON at 344 programs. Stored gzip
+    compressed (about a fifth of that) with its list fields alongside."""
+    import base64
+    import gzip
+    raw = json.dumps(data, default=str).encode("utf-8")
+    return {"packed": 1, **_dynasty_summary(data),
+            "gz": base64.b64encode(gzip.compress(raw, 6)).decode("ascii")}
+
+
+def _unpack_dynasty(row: dict) -> dict:
+    if not isinstance(row, dict) or "gz" not in row:
+        return row  # an older, uncompressed copy
+    import base64
+    import gzip
+    return json.loads(gzip.decompress(base64.b64decode(row["gz"])).decode("utf-8"))
+
+
 def save_dynasty(dynasty, save_key: str = "current", user_id: str = "default"):
     """Save a dynasty to the database. A failure is logged, never raised:
     the live save (engine/live_saves.py) holds the whole session, and a
     failed copy here must not stop the game."""
     try:
         data = serialize_dynasty(dynasty)
-        save_blob("dynasty", save_key, data,
+        save_blob("dynasty", save_key, _pack_dynasty(data),
                   label=dynasty.dynasty_name, user_id=user_id)
         _log.info(f"Saved dynasty '{dynasty.dynasty_name}' (key={save_key}) for user={user_id}")
     except Exception:
@@ -1611,14 +1642,85 @@ def save_dynasty(dynasty, save_key: str = "current", user_id: str = "default"):
 
 def load_dynasty(save_key: str = "current", user_id: str = "default"):
     """Load a dynasty from the database. Returns the Dynasty or None."""
-    data = load_blob("dynasty", save_key, user_id=user_id)
-    if data is None:
+    row = load_blob("dynasty", save_key, user_id=user_id)
+    if row is None:
         return None
     try:
-        return deserialize_dynasty(data)
+        return deserialize_dynasty(_unpack_dynasty(row))
     except Exception as e:
         _log.warning(f"Failed to deserialize dynasty: {e}")
         return None
+
+
+def compress_dynasty_copies(user_id: str = "default") -> int:
+    """Rewrite older uncompressed dynasty copies in the compressed form, one
+    at a time, so a full disk gets space back. Returns rows rewritten."""
+    conn = _connect()
+    try:
+        keys = [r[0] for r in conn.execute(
+            "SELECT save_key FROM saves WHERE user_id=? AND save_type='dynasty' "
+            "AND substr(data, 1, 12) != ?", (user_id, '{"packed": 1')).fetchall()]
+    finally:
+        conn.close()
+    done = 0
+    for key in keys:
+        try:
+            row = load_blob("dynasty", key, user_id=user_id)
+            if not isinstance(row, dict) or "gz" in row:
+                continue
+            packed = _pack_dynasty(row)
+            conn = _connect()
+            try:
+                conn.execute("UPDATE saves SET data=? WHERE user_id=? AND save_type='dynasty' AND save_key=?",
+                             (json.dumps(packed), user_id, key))
+                conn.commit()
+            finally:
+                conn.close()
+            done += 1
+        except Exception:
+            _log.warning("Compressing dynasty copy %s failed", key, exc_info=True)
+    if done:
+        _log.info(f"Compressed {done} dynasty copies")
+        try:
+            conn = _connect()
+            conn.execute("VACUUM")
+            conn.close()
+        except Exception:
+            _log.warning("VACUUM after compressing dynasty copies failed", exc_info=True)
+    return done
+
+
+def disk_status() -> dict:
+    """Size of the saves database and the free space on its disk, in MB."""
+    import shutil
+    path = Path(_db_path)
+    out = {"db_mb": 0.0, "free_mb": None, "total_mb": None}
+    size = 0
+    for extra in ("", "-wal", "-journal"):
+        try:
+            size += Path(str(path) + extra).stat().st_size
+        except OSError:
+            pass
+    out["db_mb"] = round(size / 1e6, 1)
+    try:
+        du = shutil.disk_usage(str(path.parent))
+        out["free_mb"] = round(du.free / 1e6, 1)
+        out["total_mb"] = round(du.total / 1e6, 1)
+    except OSError:
+        pass
+    return out
+
+
+def box_score_bytes_by_session(user_id: str = "default") -> dict:
+    """Bytes of stored game results per session id."""
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT substr(save_key, 1, instr(save_key, '__') - 1) AS sid, SUM(length(data)) "
+            "FROM saves WHERE user_id=? AND save_type=? GROUP BY sid", (user_id, _BOX_SCORE_TYPE)).fetchall()
+        return {r[0]: int(r[1] or 0) for r in rows}
+    finally:
+        conn.close()
 
 
 def list_dynasties(user_id: str = "default") -> list[dict]:

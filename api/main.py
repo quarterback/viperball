@@ -317,7 +317,16 @@ def health_check():
         "pro_sessions": len(pro_sessions),
         "wvl_sessions": len(wvl_sessions),
         "memory_mb": round(mem_kb / 1024, 1),
+        "save_storage": _save_storage(),
     }
+
+
+def _save_storage():
+    try:
+        from engine.db import disk_status
+        return disk_status()
+    except Exception:
+        return {}
 
 
 async def _session_cleanup_loop():
@@ -362,8 +371,11 @@ async def _clear_heavy_history():
     the disk. Clear them in the background at start."""
     def _run():
         try:
-            from engine.db import clear_heavy_history
+            from engine.db import clear_heavy_history, compress_dynasty_copies
             clear_heavy_history()
+            # Dynasty copies were stored as plain JSON (about 50 MB each at
+            # 344 programs) and filled the volume. Compress any left over.
+            compress_dynasty_copies()
         except Exception:
             logging.getLogger("viperball").warning("Clearing save history failed", exc_info=True)
     asyncio.get_event_loop().run_in_executor(None, _run)
@@ -3764,7 +3776,7 @@ def list_dynasties_endpoint():
             "coach_name": meta.get("coach_name") or coach.get("name", ""),
             "coach_team": meta.get("coach_team") or coach.get("team_name", coach.get("team", "")),
             "current_year": meta.get("dynasty_year"),
-            "seasons_played": meta.get("seasons_played", len(coach.get("season_records", {}) or {})),
+            "seasons_played": meta.get("seasons_played", backup.get("seasons_played", len(coach.get("season_records", {}) or {}))),
             "playable": True,
         })
     for meta in db_list_dynasties():
@@ -3778,7 +3790,7 @@ def list_dynasties_endpoint():
             "coach_name": coach.get("name", ""),
             "coach_team": coach.get("team_name", coach.get("team", "")),
             "current_year": data.get("current_year", 0),
-            "seasons_played": len(coach.get("season_records", {}) or {}),
+            "seasons_played": data.get("seasons_played", len(coach.get("season_records", {}) or {})),
             "playable": False,
         })
     return {"dynasties": out}

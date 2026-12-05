@@ -67,6 +67,7 @@ class SaveSummary(BaseModel):
     notes: str
     createdAt: str
     lastSimmedAt: str
+    sizeMb: Optional[float] = None
 
 
 def _to_summary(save_type: str, meta_row: dict) -> SaveSummary:
@@ -112,16 +113,36 @@ def _to_summary(save_type: str, meta_row: dict) -> SaveSummary:
 
 @router.get("", response_model=list[SaveSummary])
 def list_all_saves():
-    """Every experiment across every mode, newest first."""
+    """Every experiment across every mode, newest first, each with the space
+    it takes: its own row plus the game results and copies stored with it."""
     out: list[SaveSummary] = []
     live = {r["save_key"] for r in vdb.list_saves(save_type="college_live")}
+    try:
+        boxes = vdb.box_score_bytes_by_session()
+    except Exception:
+        boxes = {}
+    copies = {r["save_key"]: r.get("data_size") or 0 for r in vdb.list_saves(save_type="dynasty")}
     for save_type in _TYPE_TO_MODE:
         for row in vdb.list_saves(save_type=save_type):
+            key = row["save_key"]
             # The stats autosave of a playable season would list it twice.
-            if save_type == "season_archive" and row["save_key"].startswith("college_") \
-                    and row["save_key"][len("college_"):] in live:
+            if save_type == "season_archive" and key.startswith("college_") \
+                    and key[len("college_"):] in live:
                 continue
-            out.append(_to_summary(save_type, row))
+            # A playable dynasty's backup copy is counted with it and
+            # deleted with it, so it is not listed on its own.
+            if save_type == "dynasty" and key in live:
+                continue
+            size = row.get("data_size") or 0
+            if save_type in ("college_live", "college"):
+                size += boxes.get(key, 0)
+            if save_type == "college_live":
+                size += copies.get(key, 0)
+            if save_type == "season_archive" and key.startswith("college_"):
+                size += boxes.get(key[len("college_"):], 0)
+            summary = _to_summary(save_type, row)
+            summary.sizeMb = round(size / 1e6, 1)
+            out.append(summary)
     out.sort(key=lambda s: s.lastSimmedAt, reverse=True)
     return out
 
@@ -200,6 +221,10 @@ def delete(save_id: str):
         sessions.pop(save_key, None)
         vdb.delete_box_scores_for_session(save_key)
         vdb.delete_season_archive(f"college_{save_key}")
+        # A dynasty's backup copy goes with it. Left behind, each one held
+        # tens of MB and the volume filled up.
+        vdb.delete_blob("dynasty", save_key)
+        vdb.delete_blob(_META_TYPE, f"dynasty{SEP}{save_key}")
     elif save_type == "college":
         # Clear the league's box scores and archive summary too.
         vdb.delete_box_scores_for_session(save_key)

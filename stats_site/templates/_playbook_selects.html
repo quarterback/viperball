@@ -3,13 +3,13 @@
     {% set options = playbooks|selectattr('side', 'equalto', side)|list %}
     {% set saved = options|rejectattr('house')|list %}
     {% set cur = current.get(side) %}
-    <select name="{{ name_fmt.format(prefix=prefix, side=side) }}" aria-label="{{ side|capitalize }} playbook">
+    <select name="{{ name_fmt.format(prefix=prefix, side=side) }}" aria-label="{{ side|capitalize }} playbook" data-book="{{ side }}" data-style="{{ prefix }}{{ side }}_style">
       <option value="">{{ side|capitalize }} book · {{ default_label }}</option>
       {% if saved %}<optgroup label="Your playbooks">
         {% for book in saved %}<option value="{{ book.id }}" {% if cur and cur.get('revision') and cur.get('revision') == book.get('revision') %}selected{% endif %}>{{ book.name }}</option>{% endfor %}
       </optgroup>{% endif %}
       {% for school, books in options|selectattr('house')|groupby('school_label') %}
-      <optgroup label="{{ school }}">
+      <optgroup label="{{ school }}{% set fb = style_football(side).get((books|first).school) %}{% if fb %} ({{ fb }}){% endif %}">
         {% for book in books %}<option value="{{ book.id }}" {% if cur and cur.get('revision') and cur.get('revision') == book.get('revision') %}selected{% endif %}>{{ book.group_label }}</option>{% endfor %}
       </optgroup>
       {% endfor %}

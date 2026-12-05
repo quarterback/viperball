@@ -115,3 +115,73 @@ def scouting():
             "bars": [["Coverage", cov[key]], ["Returns", ret[key]], ["Kick blocks", blk[key]], ["Fakes", fake[key]]],
         }
     return {"offense": offense, "defense": defense, "st": st}
+
+
+SITUATION_SHORT = {
+    "short_yardage": "Short yardage", "goal_line": "Goal line", "long_yardage": "Long yardage",
+    "backed_up": "Backed up", "first_play_of_drive": "First play of a drive",
+    "two_minute": "Two minute", "protect_lead": "Protecting a lead", "trailing": "Trailing",
+}
+
+
+@lru_cache(maxsize=1)
+def _house_cards():
+    from engine.custom_playbooks import house_books
+    books = {}
+    for b in house_books():
+        books[b["id"]] = _book_entry(b)
+    return books
+
+
+def _book_entry(b):
+    return {"name": b.get("name", ""), "side": b.get("side", ""), "school": b.get("school", ""),
+            "lead": b.get("preferred"), "packages": list(b.get("packages") or []),
+            "group": b.get("group_label", "")}
+
+
+@lru_cache(maxsize=1)
+def _package_cards():
+    from engine.custom_playbooks import house_books
+    from engine.playbook_catalog import get_package, vocabulary
+    vocab = vocabulary()
+    pers_plain = {k: v.get("plain", k) for k, v in (vocab.get("personnel") or {}).items()}
+    ids = {p for b in house_books() for p in (b.get("packages") or [])}
+    return {pid: _package_entry(pid, get_package, pers_plain) for pid in ids}
+
+
+def _package_entry(pid, get_package, pers_plain):
+    try:
+        p = get_package(pid)
+    except Exception:
+        return None
+    return {
+        "name": p.get("name", pid), "summary": p.get("summary", ""),
+        "formations": list(p.get("formation_tags") or []),
+        "plays": [t.replace("_", " ") for t in (p.get("play_family_tags") or [])],
+        "when": [SITUATION_SHORT.get(t, t.replace("_", " ").capitalize()) for t in (p.get("situation_tags") or [])],
+        "needs": [{"tag": t.replace("_", " ").capitalize(), "plain": pers_plain.get(t, "")}
+                  for t in (p.get("personnel_tags") or [])],
+    }
+
+
+def playbook_cards():
+    """What each playbook holds, for the card under a playbook menu: its base
+    school, its lead package and each package's formation, play types,
+    situations and the roster it needs. Ready made books are cached; saved
+    books are read fresh."""
+    from engine.custom_playbooks import list_books
+    from engine.playbook_catalog import get_package, vocabulary
+    books = dict(_house_cards())
+    packages = dict(_package_cards())
+    vocab = vocabulary()
+    pers_plain = {k: v.get("plain", k) for k, v in (vocab.get("personnel") or {}).items()}
+    try:
+        saved = list_books()
+    except Exception:
+        saved = []
+    for b in saved:
+        books[b["id"]] = _book_entry(b)
+        for pid in b.get("packages") or []:
+            if pid not in packages:
+                packages[pid] = _package_entry(pid, get_package, pers_plain)
+    return {"books": books, "packages": {k: v for k, v in packages.items() if v}}

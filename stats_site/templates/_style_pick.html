@@ -44,3 +44,28 @@
 .sp-bar span { font-family: var(--font-num); color: var(--sp-fg); text-align: right; }
 </style>
 {% endmacro %}
+
+{# The card under a playbook menu: the book's base school, its lead package
+   and what each package runs, when, and the roster it needs. Needs
+   style_pick_assets() first for the field drawing. #}
+{% macro book_card_assets() %}
+<script id="bk-data" type="application/json">{{ playbook_cards()|tojson }}</script>
+<script src="{{ asset('book_card.js') }}" defer></script>
+<style>
+.bk { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bk-card { border: 2px solid var(--sp-line, var(--border, #2a2f38)); border-radius: 10px; overflow: hidden; background: var(--sp-bg, var(--bg-alt, #121419)); color: var(--sp-fg, var(--fg-bright, #fff)); }
+.bk-card svg { display: block; width: 100%; height: auto; background: #1b4d2e; }
+.bk-in { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.bk-tag { display: block; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--bar-brand, #ff7a2e); }
+.bk-big { margin: 2px 0 0; font-size: 17px; font-weight: 600; }
+.bk-sub { margin: 2px 0 0; font-size: 13px; color: var(--sp-muted, var(--fg-mid, #9aa1ab)); }
+.bk-needs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bk-needs li { padding: 3px 8px; border-radius: 4px; background: var(--sp-line, var(--border, #2a2f38)); font-size: 13px; font-weight: 600; }
+.bk-pk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.bk-pk li { padding-top: 8px; border-top: 1px solid var(--sp-line, var(--border, #2a2f38)); }
+.bk-pk b { font-size: 15px; font-weight: 600; }
+.bk-pk i { font-style: normal; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: var(--bar-brand, #ff7a2e); color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.bk-pk p { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--sp-muted, var(--fg-mid, #9aa1ab)); }
+.bk-pk p.bk-sum { color: var(--sp-fg, var(--fg-bright, #fff)); font-size: 14px; }
+</style>
+{% endmacro %}

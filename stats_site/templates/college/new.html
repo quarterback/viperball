@@ -2,7 +2,7 @@
 {% from "_controls.html" import program_fields %}
 {% from "_realign.html" import realign_editor, realign_assets %}
 {% from "_school_grid.html" import school_grid, school_grid_assets %}
-{% from "_style_pick.html" import style_pick, style_pick_assets %}
+{% from "_style_pick.html" import style_pick, style_pick_assets, book_card_assets %}
 {% block title %}New season · Viperball Stats{% endblock %}
 
 {% macro book_select(playbooks, prefix, side, label) %}
@@ -10,13 +10,13 @@
 {% set options = playbooks|selectattr('side', 'equalto', side)|list %}
 {% set saved = options|rejectattr('house')|list %}
 <label class="vb-field">{{ label }}
-  <select name="{{ prefix }}{{ side }}_book">
+  <select name="{{ prefix }}{{ side }}_book" data-book="{{ side }}" data-style="{{ prefix }}{{ side }}_style">
     <option value="">Use the school's book</option>
     {% if saved %}<optgroup label="Your playbooks">
       {% for book in saved %}<option value="{{ book.id }}">{{ book.name }}</option>{% endfor %}
     </optgroup>{% endif %}
     {% for school, books in options|selectattr('house')|groupby('school_label') %}
-    <optgroup label="{{ school }}">
+    <optgroup label="{{ school }}{% set fb = style_football(side).get((books|first).school) %}{% if fb %} ({{ fb }}){% endif %}">
       {% for book in books %}<option value="{{ book.id }}">{{ book.group_label }}</option>{% endfor %}
     </optgroup>
     {% endfor %}
@@ -95,6 +95,7 @@
 </style>
 {{ school_grid_assets(team_cards|selectattr("name", "in", teams)|list) }}
 {{ style_pick_assets() }}
+{{ book_card_assets() }}
 {{ realign_assets() }}
 {% endblock %}
 
