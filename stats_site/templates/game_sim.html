@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_team_picker.html" import team_picker, team_picker_assets %}
+{% from "_school_grid.html" import school_grid, school_grid_assets %}
 {% block title %}Quick game · Viperball{% endblock %}
 
 {% block head %}
@@ -12,8 +12,9 @@
 .qg-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .qg-tools a { color: #b9bec7; font-size: 14px; padding: 6px 10px; border: 1px solid #3a3f48; border-radius: 999px; text-decoration: none; }
 .qg-tools a:hover, .qg-tools a[aria-current] { color: #fff; border-color: var(--bar-brand); }
-.qg-match { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 18px; align-items: center; }
-.qg-vs { font-family: var(--font-pixel); font-size: 44px; color: var(--bar-brand); text-shadow: 3px 3px 0 #000; }
+.qg .sg-slot { background: rgba(18,20,25,.9); }
+.qg .sg-grid { max-height: 300px; overflow-y: auto; padding: 4px; }
+.qg .sg.sg-match .sg-vs { font-size: 44px; color: var(--bar-brand); text-shadow: 3px 3px 0 #000; }
 .qg-weather { border: 0; margin: 0; padding: 0; }
 .qg-weather legend { padding: 0; margin-bottom: 10px; font-family: var(--font-pixel); font-size: 16px; letter-spacing: .14em; color: var(--bar-brand); }
 .qg-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
@@ -34,13 +35,12 @@
 @media (max-width: 860px) {
   .qg-in { padding: 18px 14px 22px; gap: 18px; }
   .qg-top h1 { font-size: 30px; }
-  .qg-match { grid-template-columns: minmax(0, 1fr); }
-  .qg-vs { text-align: center; font-size: 30px; }
+  .qg .sg.sg-match .sg-vs { font-size: 22px; }
   .qg-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .qg-go { width: 100%; }
 }
 </style>
-{{ team_picker_assets(team_cards) }}
+{{ school_grid_assets(team_cards, ratings=True) }}
 {% endblock %}
 
 {% block content %}
@@ -56,11 +56,9 @@
         <a href="/stats/playbooks">Playbooks</a>
       </nav>
     </div>
-    <div class="qg-match">
-      {{ team_picker('away', 'AWAY', team_cards, value_key='key', selected=picks[0]) }}
-      <span class="qg-vs" aria-hidden="true">VS</span>
-      {{ team_picker('home', 'HOME', team_cards, value_key='key', selected=picks[1]) }}
-    </div>
+    {{ school_grid('qg-schools', [{'name': 'away', 'label': 'Away', 'short': 'A', 'value': picks[0], 'required': True},
+                                  {'name': 'home', 'label': 'Home', 'short': 'H', 'value': picks[1], 'required': True}],
+                   team_cards, value_key='key', variant='sg-match', random_all='Random matchup') }}
     <fieldset class="qg-weather">
       <legend>CONDITIONS</legend>
       {% set glyphs = {'clear': '&#9728;', 'rain': '&#9730;', 'snow': '&#10052;', 'sleet': '&#10053;', 'heat': '&#9832;', 'wind': '&#8776;'} %}

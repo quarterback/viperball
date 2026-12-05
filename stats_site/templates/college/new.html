@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_controls.html" import program_fields %}
 {% from "_realign.html" import realign_editor, realign_assets %}
-{% from "_team_picker.html" import team_picker, team_picker_assets %}
+{% from "_school_grid.html" import school_grid, school_grid_assets %}
 {% block title %}New season · Viperball Stats{% endblock %}
 
 {% macro book_select(playbooks, prefix, side, label) %}
@@ -49,7 +49,7 @@
 .ns-game a { color: var(--bar-brand); }
 .ns-game .ns-bar { margin: 0 -32px; border-radius: 0; background: #16181d; border-top: 2px solid #2a2f38; }
 .ns-game .ns-bar .vb-btn { font: 400 24px var(--font-pixel); letter-spacing: .1em; min-height: 60px; box-shadow: 0 5px 0 #7a2900; }
-.ns-game .tp { max-width: 560px; }
+.ns-team-head .vb-state b { color: var(--bar-brand); font-weight: 600; }
 .ns-game input[type=color] { background: #121419; border: 2px solid #3a3f48; }
 .ns-program { display: flex; flex-direction: column; gap: 14px; }
 .ns-program[hidden] { display: none; }
@@ -96,8 +96,9 @@
   .ns-bar > div { padding: 14px 16px; }
   .ns-bar .vb-btn { flex: 1 1 auto; }
 }
+.ns-form { --rl-dock-bottom: 96px; }
 </style>
-{{ team_picker_assets(team_cards|selectattr("name", "in", teams)|list) }}
+{{ school_grid_assets(team_cards|selectattr("name", "in", teams)|list) }}
 {{ realign_assets() }}
 {% endblock %}
 
@@ -119,16 +120,17 @@
   <section aria-labelledby="teams-h">
     <div class="ns-intro">
       <h2 id="teams-h">1 · Your schools</h2>
-      <p class="vb-meta" style="font-size:15px">Up to four. Leave it empty and the computer runs every team.</p>
+      <p class="vb-meta" style="font-size:15px">Up to four. Tap a school to fill the highlighted slot, or tap a slot to change its school. Leave every slot open and the computer runs every team.</p>
     </div>
+    {% set slots = [] %}
+    {% for i in range(4) %}{% set _ = slots.append({'name': 'human_' ~ i, 'label': 'School ' ~ (i + 1), 'short': (i + 1)|string, 'value': ''}) %}{% endfor %}
+    {{ school_grid('ns-schools', slots, team_cards|selectattr('name', 'in', teams)|list) }}
     {% for i in range(4) %}
     {% set p = 'h' ~ i ~ '_' %}
     <div class="vb-card vb-card-tight ns-team" data-team="{{ i }}">
       <div class="ns-team-head">
-        <span class="vb-state">Team {{ i + 1 }}</span>
-        {% if i > 0 %}<button type="button" class="vb-btn vb-btn-sm ns-remove" hidden>Remove</button>{% endif %}
+        <span class="vb-state">School {{ i + 1 }} settings<b class="ns-team-name"></b></span>
       </div>
-      {{ team_picker('human_' ~ i, 'SCHOOL', team_cards|selectattr('name', 'in', teams)|list, value_key='name', allow_none=True, none_label='No school yet') }}
       <div class="ns-fields">
         {{ style_field(styles.offense_styles, p ~ 'offense_style', 'Offense', 'balanced') }}
         {{ style_field(styles.defense_styles, p ~ 'defense_style', 'Defense', 'swarm') }}
@@ -144,7 +146,6 @@
       </details>
     </div>
     {% endfor %}
-    <button type="button" class="vb-btn vb-btn-dashed" id="ns-add" style="align-self:flex-start" hidden>Add another team</button>
   </section>
 
   <section aria-labelledby="format-h">
@@ -232,40 +233,26 @@
 
 <script>
 (function () {
-  // Show one team card at first and add more on request. Without script all
-  // four stay visible and the form works the same.
+  // Each school's settings show once that slot has a school. Without
+  // script all four stay visible and the form works the same.
   var form = document.getElementById('ns-form');
+  var grid = document.getElementById('ns-schools');
   var cards = Array.prototype.slice.call(form.querySelectorAll('.ns-team'));
-  var add = document.getElementById('ns-add');
   var summary = document.getElementById('ns-summary');
-  function school(card) { return card.querySelector('.tp-native').value; }
+  var picked = [];
   function refresh() {
-    var shown = cards.filter(function (c) { return !c.hidden; });
-    add.hidden = shown.length >= cards.length;
-    var picked = cards.map(school).filter(Boolean);
     var size = (form.querySelector('input[name=playoff_size]:checked') || {}).value || '8';
-    var coach = picked.length === 0 ? 'The computer runs every team'
-      : picked.length === 1 ? 'You coach ' + picked[0] : 'You coach ' + picked.length + ' teams';
+    var n = picked.filter(Boolean);
+    var coach = n.length === 0 ? 'The computer runs every team'
+      : n.length === 1 ? 'You coach ' + n[0] : 'You coach ' + n.length + ' teams';
     summary.textContent = coach + ' · ' + size + ' team playoff';
   }
-  cards.forEach(function (card, i) {
-    if (i > 0 && !school(card)) card.hidden = true;
-    var rm = card.querySelector('.ns-remove');
-    if (rm) {
-      rm.hidden = false;
-      rm.addEventListener('click', function () {
-        var sel = card.querySelector('.tp-native');
-        sel.value = '';
-        sel.dispatchEvent(new Event('tp-refresh'));
-        card.hidden = true;
-        refresh();
-        add.focus();
-      });
-    }
-  });
-  add.addEventListener('click', function () {
-    var next = cards.filter(function (c) { return c.hidden; })[0];
-    if (next) { next.hidden = false; (next.querySelector('.tp-q') || next.querySelector('.tp-native')).focus(); }
+  grid.addEventListener('sg-change', function (e) {
+    picked = e.detail.schools;
+    cards.forEach(function (card, i) {
+      card.hidden = !picked[i];
+      card.querySelector('.ns-team-name').textContent = picked[i] ? ': ' + picked[i] : '';
+    });
     refresh();
   });
   form.addEventListener('change', refresh);

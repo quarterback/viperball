@@ -56,6 +56,15 @@ def _conference_order():
 templates.env.globals["conference_order"] = lambda: list(_conference_order())
 
 
+def _conference_tiers():
+    try:
+        from scripts.generate_rosters import CONFERENCE_TIERS
+        return dict(CONFERENCE_TIERS)
+    except Exception:  # pragma: no cover
+        return {}
+templates.env.globals["conference_tiers"] = _conference_tiers
+
+
 @__import__("functools").lru_cache(maxsize=None)
 def _asset_url(name):
     """/stats/static/<name>?v=<content hash>, so a phone that cached an older
@@ -1357,32 +1366,102 @@ def _book_choices(form, prefix=""):
 _TEAM_CARDS = None
 
 
+_MARKET_LABEL = {"mega": "Very large", "large": "Large", "medium": "Medium", "small": "Small"}
+_MARKET_ORDER = ["small", "medium", "large", "mega"]
+_ACADEMIC_LABEL = {"elite_academic": "Elite", "high_academic": "High", "above_average": "Above average",
+                   "standard": "Standard", "flexible": "Flexible"}
+_ACADEMIC_ORDER = ["flexible", "standard", "above_average", "high_academic", "elite_academic"]
+
+
 def _team_cards():
-    """Every school as a card for the team pickers: name, file key, mascot,
-    conference, colors and a few team ratings. Built once per server."""
+    """Every school as a card for the school grid: identity, colors and the
+    institutional facts that hold in every new game (conference and its tier,
+    home market, academics, recruiting home region, protected rivals), with
+    national and conference comparisons. Ratings come from the team file and
+    only describe the team the quick game plays; new seasons and dynasties
+    build fresh rosters, so their pages leave ratings out. Built once."""
     global _TEAM_CARDS
     if _TEAM_CARDS is not None:
         return _TEAM_CARDS
+    import json as _json
     from api.main import get_available_teams
-    cards = []
+    from engine.geography import STATE_TO_BASE_REGION
+    from engine.nil_system import estimate_market_tier
+    from engine.recruiting import get_academic_tier
+    try:
+        from scripts.generate_rosters import CONFERENCE_TIERS
+    except Exception:  # pragma: no cover
+        CONFERENCE_TIERS = {}
     try:
         from engine.game_engine import load_team_from_json
+        from stats_site.team_ratings import card_ratings
     except Exception:  # pragma: no cover
         load_team_from_json = None
+    rivals = {}
+    try:
+        rpath = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "rivalries.json")
+        with open(rpath) as f:
+            for r in _json.load(f).get("protected_rivalries", []):
+                a, b, nm = r.get("team_a"), r.get("team_b"), r.get("name") or ""
+                if a and b:
+                    rivals.setdefault(a, []).append({"vs": b, "name": nm})
+                    rivals.setdefault(b, []).append({"vs": a, "name": nm})
+    except Exception:
+        rivals = {}
+    cards = []
     for t in sorted(get_available_teams(), key=lambda t: t.get("name", "")):
+        name = t.get("name", "")
+        raw = {}
+        try:
+            with open(t["file"]) as f:
+                raw = _json.load(f)
+        except Exception:
+            raw = {}
         ratings = []
         if load_team_from_json and t.get("file"):
             try:
-                team = load_team_from_json(t["file"])
-                from stats_site.team_ratings import card_ratings
-                ratings = card_ratings(team)
+                ratings = card_ratings(load_team_from_json(t["file"]))
             except Exception:
                 ratings = []
-        cards.append({"key": t.get("key"), "name": t.get("name"), "abbr": t.get("abbreviation") or "",
-                      "mascot": t.get("mascot") or "", "conf": t.get("conference") or "",
-                      "town": ", ".join(x for x in (t.get("city"), t.get("state")) if x),
-                      "colors": _team_colors(t.get("name", "")) or ["#3a3f48", "#e9ebef"],
-                      "ratings": ratings})
+        state = t.get("state") or ""
+        conf = t.get("conference") or ""
+        try:
+            acad = get_academic_tier(name, team_data=raw)
+        except Exception:
+            acad = "standard"
+        colors = (_team_colors(name) or ["#3a3f48"])[:2]
+        if len(colors) < 2:
+            colors.append("#16181d")
+        cards.append({"key": t.get("key"), "name": name, "abbr": t.get("abbreviation") or "",
+                      "mascot": t.get("mascot") or "", "conf": conf,
+                      "city": t.get("city") or "", "state": state,
+                      "town": ", ".join(x for x in (t.get("city"), state) if x),
+                      "colors": colors, "ratings": ratings,
+                      "tier": CONFERENCE_TIERS.get(conf, 0),
+                      "market": estimate_market_tier(state) if state else "medium",
+                      "academics": acad,
+                      "region": STATE_TO_BASE_REGION.get(state, ""),
+                      "rivals": rivals.get(name, [])})
+    # Comparisons: share of programs nationally with a smaller market or
+    # lower academic tier, and academic place inside the conference.
+    n = len(cards) or 1
+    for key, order in (("market", _MARKET_ORDER), ("academics", _ACADEMIC_ORDER)):
+        ranks = [order.index(c[key]) if c[key] in order else 0 for c in cards]
+        for c, r in zip(cards, ranks):
+            c[key + "_pct"] = round(100 * sum(1 for x in ranks if x < r) / n)
+    by_conf = {}
+    for c in cards:
+        by_conf.setdefault(c["conf"], []).append(c)
+    for members in by_conf.values():
+        def acad_key(c):
+            return (_ACADEMIC_ORDER.index(c["academics"]) if c["academics"] in _ACADEMIC_ORDER else 0)
+        ordered = sorted(members, key=acad_key, reverse=True)
+        for c in members:
+            c["academics_conf_rank"] = 1 + sum(1 for o in ordered if acad_key(o) > acad_key(c))
+            c["conf_size"] = len(members)
+    for c in cards:
+        c["market_label"] = _MARKET_LABEL.get(c["market"], c["market"].title())
+        c["academics_label"] = _ACADEMIC_LABEL.get(c["academics"], c["academics"].replace("_", " ").title())
     _TEAM_CARDS = cards
     return cards
 

@@ -900,7 +900,7 @@ There is no automatic home field bonus. The home team's edge comes from the visi
 
 ## League Format
 
-**Conferences.** Every conference has 8 to 20 programs. A single season or a new dynasty can be realigned on its setup page: pick two conferences, tick schools on either side and move or swap them, rename a conference or start a new one. A setup with a conference outside 8 to 20 is refused. In a dynasty the Conferences tab saves a new map that takes effect when the next season starts; the season in progress keeps its conferences.
+**Conferences.** Every conference has 8 to 20 programs. A single season or a new dynasty can be realigned on its setup page, on a board that shows every conference as a column: select schools in any column and move them into another conference, swap two schools, rename a conference or start a new one. A setup with a conference outside 8 to 20 is refused. In a dynasty the Conferences tab saves a new map that takes effect when the next season starts; the season in progress keeps its conferences.
 
 **Bowls.** Bowl games are on or off. On means 16 bowls for teams that miss the playoff; off means none.
 

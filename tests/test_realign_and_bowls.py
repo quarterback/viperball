@@ -31,7 +31,7 @@ def test_setup_pages_carry_the_realign_screen_and_bowls_switch():
     c = _client()
     for path in ("/stats/college/new", "/stats/dynasty/new"):
         html = c.get(path).text
-        assert "data-rl" in html and 'name="bowls"' in html
+        assert "data-rl" in html and 'name="bowls"' in html and "rl-board" in html
         assert 'name="bowl_count"' not in html
         assert len(_fields(html)) >= 300
 
