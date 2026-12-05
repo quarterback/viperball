@@ -1,16 +1,12 @@
 {# Shared form pieces for the run controls that replaced the /app workbench. #}
 
+{% from "_style_pick.html" import style_pick %}
 {% macro style_selects(styles, prefix, current=None) %}
+{# Pages that use this also call style_pick_assets() from _style_pick.html. #}
 {% set cur = current or {} %}
-<select name="{{ prefix }}offense_style" aria-label="Offense">
-  {% for k, v in styles.offense_styles.items() %}<option value="{{ k }}" {% if cur.get('offense_style', 'balanced') == k %}selected{% endif %}>{{ v.label }}</option>{% endfor %}
-</select>
-<select name="{{ prefix }}defense_style" aria-label="Defense">
-  {% for k, v in styles.defense_styles.items() %}<option value="{{ k }}" {% if cur.get('defense_style', 'swarm') == k %}selected{% endif %}>{{ v.label }}</option>{% endfor %}
-</select>
-<select name="{{ prefix }}st_scheme" aria-label="Special teams">
-  {% for k, v in styles.st_schemes.items() %}<option value="{{ k }}" {% if cur.get('st_scheme', 'aces') == k %}selected{% endif %}>{{ v.label }}</option>{% endfor %}
-</select>
+{{ style_pick('offense', styles.offense_styles, prefix ~ 'offense_style', 'Offense', cur.get('offense_style', 'balanced')) }}
+{{ style_pick('defense', styles.defense_styles, prefix ~ 'defense_style', 'Defense', cur.get('defense_style', 'swarm')) }}
+{{ style_pick('st', styles.st_schemes, prefix ~ 'st_scheme', 'Special teams', cur.get('st_scheme', 'aces')) }}
 {% endmacro %}
 
 {% macro action(path, label, back, ok=None, method='POST', cls='btn-small', confirm=None, hidden={}) %}
