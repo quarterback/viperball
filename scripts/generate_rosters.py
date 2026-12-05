@@ -162,6 +162,7 @@ CONFERENCE_FLOORS = {
     "Yankee Conference": 28,  # range ~50-28 — high floor
     "Pac-12": 28,        # range ~52-28
     "Pac-16": 28,        # alias — Pac-12 may be renamed Pac-16
+    "Gateway League": 25,  # made a major conference by the owner (December 2026)
 }
 
 # Default archetype (matches existing generation behavior)

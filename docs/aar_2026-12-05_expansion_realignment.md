@@ -1,4 +1,4 @@
-# After action record: 338 programs and a new conference map
+# After action record: 340 programs and a new conference map
 
 Date: 2026-12-05
 
@@ -55,9 +55,28 @@ Most conferences now average under 400 miles between members, against up to 800 
 
 **Design canvas.** The Conferences artboard now holds the new map, opening on the Big East and the Heritage League; the offseason and phone artboards show the new counts.
 
+## Second round (the owner's moves)
+
+After seeing the map, the owner made these changes:
+
+- **UAA (11):** Johns Hopkins, Rice and Tulane join.
+- **SEC (17):** Florida A&M, Texas and Oklahoma join; LSU leaves.
+- **Pac-16 (19):** LSU, Oklahoma State and Gonzaga join. The owner calls this league the Pac-12; the name is open until its membership settles.
+- **Big Ten (14):** Kansas joins. Missouri was already there.
+- **Big 12 (9):** loses Texas, Oklahoma, Oklahoma State and Kansas.
+- **Patriot League (10):** Hofstra and Fairfield join from the Galactic League (10).
+- **Conference USA (10):** Old Dominion and Marshall join from the Sun Belt (12).
+- **Southern Sun Conference (10):** Belmont joins.
+- **The Great Lakes Union is gone.** Detroit Mercy and Valparaiso join the Gateway League (10); Cleveland State, Green Bay, Milwaukee, Northern Kentucky and Wright State join Midwest States (15); Ferris State and Grand Valley State join the Plains Athletic Conference.
+- **Mountain West (11):** North Dakota State joins from the Plains (11).
+- **Northern Shield (10):** Johns Hopkins leaves; Union and St. Lawrence, RPI's Liberty League rivals, are added as new programs.
+- **Gateway League** is now a major conference: it gets a talent floor of 25 in `scripts/generate_rosters.py`, the same as the SEC.
+
+That makes 340 programs in 29 conferences of 9 to 19. Notre Dame and four to six Pac schools are to move to stronger leagues next; the owner has those choices open, along with getting the P4 leagues to even counts. Four protected rivalries changed type with these moves: Southwest Classic and Bedlam are now non conference games; Sunflower Showdown is non conference; the Border War is a conference game again.
+
 ## Checks
 
-A new season with all 338 programs builds 2,028 games, 12 for every program, with all 30 conferences intact and a staff for every program. One week of 145 games took 92 seconds with 329 programs, so a season runs about 21 to 22 minutes. Notre Dame plays all five of its protected rivals (USC, Navy, Stanford, Purdue, Michigan State) and 7 Big East games; Purdue and Michigan State are now non conference rivalries. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
+A new season with all 340 programs builds 2,040 games, 12 for every program, with all 29 conferences intact and a staff for every program. One week of 145 games took 92 seconds with 329 programs, so a season runs about 21 to 22 minutes. Notre Dame plays all five of its protected rivals (USC, Navy, Stanford, Purdue, Michigan State) and 7 Big East games; Purdue and Michigan State are now non conference rivalries. Every program's colors are in the site's color list. The setup page and a new season's pages load. The program count, schedule, frozen NiceGUI and root redirect tests pass. The full suite was not run.
 
 ## Open for the owner
 

@@ -87,16 +87,8 @@
       "name": "North Texas"
     },
     {
-      "id": "rice",
-      "name": "Rice"
-    },
-    {
       "id": "tennessee_state",
       "name": "Tennessee State"
-    },
-    {
-      "id": "tulane",
-      "name": "Tulane"
     },
     {
       "id": "tulsa",
@@ -137,20 +129,8 @@
       "name": "Iowa State"
     },
     {
-      "id": "kansas",
-      "name": "Kansas"
-    },
-    {
       "id": "kansas_state",
       "name": "Kansas State"
-    },
-    {
-      "id": "oklahoma",
-      "name": "Oklahoma"
-    },
-    {
-      "id": "oklahoma_state",
-      "name": "Oklahoma State"
     },
     {
       "id": "prairie_view_am",
@@ -163,10 +143,6 @@
     {
       "id": "tcu",
       "name": "TCU"
-    },
-    {
-      "id": "texas",
-      "name": "Texas"
     },
     {
       "id": "texas_tech",
@@ -235,6 +211,10 @@
     {
       "id": "iowa",
       "name": "Iowa"
+    },
+    {
+      "id": "kansas",
+      "name": "Kansas"
     },
     {
       "id": "michigan",
@@ -341,12 +321,20 @@
       "name": "Liberty"
     },
     {
+      "id": "marshall",
+      "name": "Marshall"
+    },
+    {
       "id": "middle_tennessee",
       "name": "Middle Tennessee"
     },
     {
       "id": "missouri_state",
       "name": "Missouri State"
+    },
+    {
+      "id": "old_dominion",
+      "name": "Old Dominion"
     },
     {
       "id": "western_kentucky",
@@ -363,16 +351,8 @@
       "name": "Duquesne"
     },
     {
-      "id": "fairfield",
-      "name": "Fairfield"
-    },
-    {
       "id": "george_mason",
       "name": "George Mason"
-    },
-    {
-      "id": "hofstra",
-      "name": "Hofstra"
     },
     {
       "id": "iona",
@@ -421,6 +401,10 @@
       "name": "DePaul"
     },
     {
+      "id": "detroit_mercy",
+      "name": "Detroit Mercy"
+    },
+    {
       "id": "loyola_chicago",
       "name": "Loyola Chicago"
     },
@@ -433,42 +417,12 @@
       "name": "Saint Louis"
     },
     {
+      "id": "valparaiso",
+      "name": "Valparaiso"
+    },
+    {
       "id": "xavier",
       "name": "Xavier"
-    }
-  ],
-  "Great Lakes Union": [
-    {
-      "id": "cleveland_state",
-      "name": "Cleveland State"
-    },
-    {
-      "id": "detroit_mercy",
-      "name": "Detroit Mercy"
-    },
-    {
-      "id": "ferris_state",
-      "name": "Ferris State"
-    },
-    {
-      "id": "grand_valley_state",
-      "name": "Grand Valley State"
-    },
-    {
-      "id": "green_bay",
-      "name": "Green Bay"
-    },
-    {
-      "id": "milwaukee",
-      "name": "Milwaukee"
-    },
-    {
-      "id": "northern_kentucky",
-      "name": "Northern Kentucky"
-    },
-    {
-      "id": "wright_state",
-      "name": "Wright State"
     }
   ],
   "Heritage League": [
@@ -483,10 +437,6 @@
     {
       "id": "delaware_state",
       "name": "Delaware State"
-    },
-    {
-      "id": "florida_am",
-      "name": "Florida A&M"
     },
     {
       "id": "grambling",
@@ -631,12 +581,12 @@
   ],
   "Midwest States": [
     {
-      "id": "belmont",
-      "name": "Belmont"
-    },
-    {
       "id": "bradley",
       "name": "Bradley"
+    },
+    {
+      "id": "cleveland_state",
+      "name": "Cleveland State"
     },
     {
       "id": "drake",
@@ -647,12 +597,20 @@
       "name": "Evansville"
     },
     {
+      "id": "green_bay",
+      "name": "Green Bay"
+    },
+    {
       "id": "illinois_state",
       "name": "Illinois State"
     },
     {
       "id": "indiana_state",
       "name": "Indiana State"
+    },
+    {
+      "id": "milwaukee",
+      "name": "Milwaukee"
     },
     {
       "id": "murray_state",
@@ -663,6 +621,10 @@
       "name": "Northern Iowa"
     },
     {
+      "id": "northern_kentucky",
+      "name": "Northern Kentucky"
+    },
+    {
       "id": "southern_illinois",
       "name": "Southern Illinois"
     },
@@ -671,12 +633,12 @@
       "name": "UIC"
     },
     {
-      "id": "valparaiso",
-      "name": "Valparaiso"
-    },
-    {
       "id": "wichita_state",
       "name": "Wichita State"
+    },
+    {
+      "id": "wright_state",
+      "name": "Wright State"
     }
   ],
   "Moonshine League": [
@@ -745,6 +707,10 @@
     {
       "id": "new_mexico",
       "name": "New Mexico"
+    },
+    {
+      "id": "ndsu",
+      "name": "North Dakota State"
     },
     {
       "id": "san_jose_state",
@@ -819,10 +785,6 @@
       "name": "Ithaca"
     },
     {
-      "id": "johns_hopkins",
-      "name": "Johns Hopkins"
-    },
-    {
       "id": "merchant_marine",
       "name": "Merchant Marine"
     },
@@ -839,8 +801,16 @@
       "name": "SUNY Plattsburgh"
     },
     {
+      "id": "st_lawrence",
+      "name": "St. Lawrence"
+    },
+    {
       "id": "swarthmore",
       "name": "Swarthmore"
+    },
+    {
+      "id": "union",
+      "name": "Union"
     }
   ],
   "Pac-16": [
@@ -871,6 +841,18 @@
     {
       "id": "fresno_state",
       "name": "Fresno State"
+    },
+    {
+      "id": "gonzaga",
+      "name": "Gonzaga"
+    },
+    {
+      "id": "lsu",
+      "name": "LSU"
+    },
+    {
+      "id": "oklahoma_state",
+      "name": "Oklahoma State"
     },
     {
       "id": "oregon",
@@ -977,8 +959,16 @@
       "name": "Colgate"
     },
     {
+      "id": "fairfield",
+      "name": "Fairfield"
+    },
+    {
       "id": "fordham",
       "name": "Fordham"
+    },
+    {
+      "id": "hofstra",
+      "name": "Hofstra"
     },
     {
       "id": "holy_cross",
@@ -999,6 +989,14 @@
   ],
   "Plains Athletic Conference": [
     {
+      "id": "ferris_state",
+      "name": "Ferris State"
+    },
+    {
+      "id": "grand_valley_state",
+      "name": "Grand Valley State"
+    },
+    {
       "id": "minnesota_state",
       "name": "Minnesota State"
     },
@@ -1009,10 +1007,6 @@
     {
       "id": "north_dakota",
       "name": "North Dakota"
-    },
-    {
-      "id": "ndsu",
-      "name": "North Dakota State"
     },
     {
       "id": "nw_missouri_state",
@@ -1153,6 +1147,10 @@
       "name": "Florida"
     },
     {
+      "id": "florida_am",
+      "name": "Florida A&M"
+    },
+    {
       "id": "florida_state",
       "name": "Florida State"
     },
@@ -1165,12 +1163,12 @@
       "name": "Jackson State"
     },
     {
-      "id": "lsu",
-      "name": "LSU"
-    },
-    {
       "id": "mississippi_state",
       "name": "Mississippi State"
+    },
+    {
+      "id": "oklahoma",
+      "name": "Oklahoma"
     },
     {
       "id": "ole_miss",
@@ -1185,6 +1183,10 @@
       "name": "Tennessee"
     },
     {
+      "id": "texas",
+      "name": "Texas"
+    },
+    {
       "id": "texas_am",
       "name": "Texas A&M"
     },
@@ -1194,6 +1196,10 @@
     }
   ],
   "Southern Sun Conference": [
+    {
+      "id": "belmont",
+      "name": "Belmont"
+    },
     {
       "id": "charleston",
       "name": "Charleston"
@@ -1265,14 +1271,6 @@
       "name": "Louisiana Tech"
     },
     {
-      "id": "marshall",
-      "name": "Marshall"
-    },
-    {
-      "id": "old_dominion",
-      "name": "Old Dominion"
-    },
-    {
       "id": "south_alabama",
       "name": "South Alabama"
     },
@@ -1311,12 +1309,24 @@
       "name": "Emory"
     },
     {
+      "id": "johns_hopkins",
+      "name": "Johns Hopkins"
+    },
+    {
       "id": "nyu",
       "name": "NYU"
     },
     {
+      "id": "rice",
+      "name": "Rice"
+    },
+    {
       "id": "rochester",
       "name": "Rochester"
+    },
+    {
+      "id": "tulane",
+      "name": "Tulane"
     },
     {
       "id": "wash_u",
@@ -1324,10 +1334,6 @@
     }
   ],
   "West Coast Conference": [
-    {
-      "id": "gonzaga",
-      "name": "Gonzaga"
-    },
     {
       "id": "loyola_marymount",
       "name": "Loyola Marymount"
