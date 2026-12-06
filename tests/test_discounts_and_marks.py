@@ -29,7 +29,7 @@ def _bm():
 @pytest.fixture(scope="module")
 def matchups():
     bm = _bm()
-    teams, styles, pairs = bm.build_matchups(8, 11)
+    teams, styles, pairs = bm.build_matchups(24, 11)
     return bm, teams, styles, pairs
 
 
@@ -180,7 +180,11 @@ def test_returns_are_shorter_than_before():
 
 def test_games_reconcile_and_marks_never_earn_a_bonus(matchups):
     seen_mark = False
-    for i in range(6):
+    # Lateral intercepts are rare under the rugby passing model, so keep
+    # playing past six games until a mark turns up.
+    for i in range(len(matchups[3])):
+        if i >= 6 and seen_mark:
+            break
         r = _engine(matchups, i, bonus_possessions=True).simulate_game()
         plays = r["play_by_play"]
         final = {s: r["final_score"][s]["score"] for s in ("home", "away")}

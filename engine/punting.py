@@ -64,13 +64,22 @@ def drive_value(yard: float) -> float:
 
 
 def sixth_down_conversion(ytg: int) -> float:
-    """How often a 6th down try gains the first down in this engine."""
+    """How often a 6th down try gains the first down in this engine.
+
+    Measured December 2026 over about 500 simulated games, after the 4th
+    and 5th down defense was stiffened. Long tries convert far less often
+    than short ones, which the old flat 28% for 4 to 19 yards hid.
+    """
     if ytg <= 1:
-        return 0.47
+        return 0.45
     if ytg <= 3:
-        return 0.33
+        return 0.35
+    if ytg <= 7:
+        return 0.32
+    if ytg <= 12:
+        return 0.26
     if ytg < 20:
-        return 0.28
+        return 0.18
     return 0.10
 
 
