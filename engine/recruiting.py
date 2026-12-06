@@ -33,7 +33,8 @@ from typing import Dict, List, Optional, Tuple
 
 from engine.player_card import PlayerCard, _get_position_weights
 from engine import thirteen as XIII
-from scripts.generate_names import load_name_pools, REGION_TO_ORIGIN
+from scripts.generate_names import load_name_pools, REGION_TO_ORIGIN, INTERNATIONAL_BASELINE
+from scripts.feeder_markets import COUNTRY_BY_CODE, FEEDER_MARKETS, feeder_hometown
 from engine.stable_hash import stable_hash
 
 
@@ -81,11 +82,7 @@ _REGIONS = [
     "west_coast", "texas_southwest",
 ]
 
-_INTL_REGIONS = [
-    "australian", "canadian_english", "canadian_french",
-    "new_zealand", "uk_european", "latin_american", "african",
-    "nordic", "caribbean",
-]
+_INTL_REGIONS = list(INTERNATIONAL_BASELINE)
 
 
 def _pick_position(rng: random.Random) -> str:
@@ -94,10 +91,11 @@ def _pick_position(rng: random.Random) -> str:
 
 
 def _pick_region(rng: random.Random) -> str:
-    """70 % domestic, 30 % international."""
-    if rng.random() < 0.70:
+    """Draw the standalone recruit population from domestic and supported international markets."""
+    if rng.random() < 0.41:
         return rng.choice(_REGIONS)
-    return rng.choice(_INTL_REGIONS)
+    markets = list(FEEDER_MARKETS)
+    return rng.choices(markets, weights=[INTERNATIONAL_BASELINE.get(k, 0) for k in markets], k=1)[0]
 
 
 # ──────────────────────────────────────────────
@@ -484,10 +482,10 @@ class Recruit:
             number=0,  # assigned later by roster manager
             position=self.position,
             archetype="none",  # computed later
-            nationality=_region_to_nationality(self.region),
+            nationality=_region_to_nationality(self.region, self.hometown),
             hometown_city=self.hometown.split(",")[0].strip(),
             hometown_state=self.hometown.split(",")[-1].strip() if "," in self.hometown else "",
-            hometown_country="USA" if self.region in _REGIONS else self.region.replace("_", " ").title(),
+            hometown_country=recruit_country(self.region, self.hometown),
             high_school=self.high_school,
             height=self.height,
             weight=self.weight,
@@ -577,7 +575,11 @@ def _potential_range(true_pot: int) -> str:
     return "Low (1-2★)"
 
 
-def _region_to_nationality(region: str) -> str:
+def _region_to_nationality(region: str, hometown: str = "") -> str:
+    if region not in _REGIONS:
+        location = COUNTRY_BY_CODE.get(hometown.rsplit(',', 1)[-1].strip())
+        if location:
+            return location[1]
     mapping = {
         "northeast": "American", "mid_atlantic": "American",
         "south": "American", "midwest": "American",
@@ -588,7 +590,16 @@ def _region_to_nationality(region: str) -> str:
         "african": "Nigerian", "caribbean": "Jamaican",
         "nordic": "Nordic",
     }
-    return mapping.get(region, "American")
+    return mapping.get(region, REGION_TO_ORIGIN.get(region, ("", "American"))[1])
+
+
+def recruit_country(region: str, hometown: str) -> str:
+    if region in _REGIONS:
+        return "USA"
+    location = COUNTRY_BY_CODE.get(hometown.rsplit(',', 1)[-1].strip())
+    if location:
+        return location[0]
+    return region.replace("_", " ").title()
 
 
 # ──────────────────────────────────────────────
@@ -903,7 +914,7 @@ def _generate_recruit_name(region: str, rng: random.Random) -> Tuple[str, str]:
         }
         first_pool_key = _american_region_map.get(region, 'american_midwest')
     else:
-        first_pool_key = _first_pool_map.get(origin, 'american_midwest')
+        first_pool_key = _first_pool_map.get(origin, origin if origin in first_names else 'american_midwest')
 
     if first_pool_key in first_names:
         first = rng.choice(first_names[first_pool_key])
@@ -968,6 +979,9 @@ def _generate_recruit_name(region: str, rng: random.Random) -> Tuple[str, str]:
 
 
 def _generate_hometown(region: str, rng: random.Random) -> str:
+    home = feeder_hometown(region, rng)
+    if home:
+        return f"{home['city']}, {home['state']}"
     towns = _HOMETOWN_BY_REGION.get(region, _HOMETOWN_BY_REGION["midwest"])
     return rng.choice(towns)
 
@@ -1035,7 +1049,8 @@ def generate_single_recruit(
 
     first, last = _generate_recruit_name(region, rng)
     hometown = _generate_hometown(region, rng)
-    hs = _generate_high_school(hometown, rng)
+    hs = (f"{hometown.split(',')[0]} youth football" if region in FEEDER_MARKETS
+          else _generate_high_school(hometown, rng))
 
     _s = roll_stats(level, position, rng, year_mod=COLLEGE_YEAR_MOD["Freshman"] - hs_year_gap)
     speed, stamina, agility = _s["speed"], _s["stamina"], _s["agility"]
@@ -2150,6 +2165,7 @@ def auto_recruit_team(
     style_config: Optional[Dict[str, str]] = None,
     position_staff: Optional[Dict] = None,
     world=None,
+    recruiting_network=None,
 ) -> Tuple[RecruitingBoard, Dict[str, float]]:
     """
     Auto-recruit for a CPU team. Returns the board and NIL offers dict.
@@ -2222,6 +2238,10 @@ def auto_recruit_team(
             geo = 1.0 if d is None else (1.5 if d <= 150 else 1.3 if d <= 500 else 1.1 if d <= 900 else 1.0)
             geo = 1.0 + (geo - 1.0) * (1.0 - 0.8 * local_reach)
 
+        # Overseas relationships improve targeting, not ability.
+        if recruiting_network and recruit.region not in _REGIONS:
+            geo *= 1.0 + .03 * min(5, max(0, recruiting_network.get(recruit.region, 0)))
+
         # Position need: deprioritise positions we're already stacked at
         depth = pos_depth.get(recruit.position, 0)
         if depth >= 5:
@@ -2293,6 +2313,7 @@ def run_full_recruiting_cycle(
     team_position_staffs: Optional[Dict[str, Dict]] = None,
     world=None,
     before_signing=None,
+    dynasty=None,
 ) -> Dict[str, object]:
     """
     Run a complete recruiting cycle with phased signing.
@@ -2345,9 +2366,14 @@ def run_full_recruiting_cycle(
                 style_config=(team_style_configs or {}).get(team),
                 position_staff=(team_position_staffs or {}).get(team),
                 world=world,
+                recruiting_network=(getattr(dynasty, 'nil_state', {}) or {}).get('recruiting_networks', {}).get(team, {}),
             )
             boards[team] = board
             all_nil[team] = nil
+
+    if dynasty is not None:
+        from engine.commissioner_recruiting import merge_funding
+        all_nil = merge_funding(dynasty, year, pool, boards, all_nil, nil_budgets)
 
     # A last look at the offers before anyone signs: boosters raising one
     # offer for a franchise player (engine/nil_economy.py).
@@ -2407,6 +2433,7 @@ def run_full_recruiting_cycle(
         "pool": pool,
         "signed": signed,
         "boards": boards,
+        "nil_offers": all_nil,
         "class_rankings": rankings,
         "signing_log": phased_result["signing_log"],
         "phase_summary": phased_result["phase_summary"],
@@ -3174,6 +3201,7 @@ def class_record(pool, signed_by_team=None) -> list:
                      "ovr": int(getattr(r, "true_overall", 0) or 0),
                      "pot": int(getattr(r, "true_potential", 0) or 0),
                      "home": getattr(r, "hometown", ""), "hs": getattr(r, "high_school", ""),
+                     "region": r.region, "country": recruit_country(r.region, r.hometown),
                      "to": team, "walkon": bool(getattr(r, "is_walkon", False))})
     rows.sort(key=lambda x: (-x["stars"], -x["ovr"], x["name"]))
     for i, row in enumerate(rows, 1):
