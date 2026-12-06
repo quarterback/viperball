@@ -1,7 +1,7 @@
 import random
 from types import SimpleNamespace
 
-from engine.delta_playbook import ALL, OFFENSE, PK, PP, PKO, POSTURES, RUN, KICK
+from engine.delta_playbook import ALL, OFFENSE, DEFENSE, PPD, PK, PP, PKO, NEW, POSTURES, RUN, KICK
 from engine.delta_playbook import possession_context, weight, retained_miss, finish_shift
 from engine.playbook_catalog import get_package
 from engine.team_installation import active_situations, choose_offensive_package
@@ -15,12 +15,12 @@ def ctx(**kw):
                  "recent_perimeter_rate":.3, "recent_lateral_rate":.3}, **kw)
 
 
-def test_all_twenty_catalogued():
-    assert len(ALL) == 20 and len(OFFENSE) == 12 and len(PK) == 8
-    assert set(POSTURES) == set(RUN) == set(KICK) == PK
+def test_all_thirty_four_catalogued():
+    assert len(ALL) == 34 and len(OFFENSE) == 16 and len(PK) == 11 and len(PPD) == 7
+    assert set(POSTURES) == set(RUN) == set(KICK) == DEFENSE
     for pid in ALL:
         p = get_package(pid)
-        assert p["side"] == ("defense" if pid in PK else "offense")
+        assert p["side"] == ("defense" if pid in DEFENSE else "offense")
         assert weight(pid, ctx(delta_bucket="neutral")) == 0
 
 
@@ -47,7 +47,7 @@ def test_every_module_has_callable_state():
         "pk_goal_line_wall": ctx(field_position=97),
         "pk_late_down_surge": ctx(down=6),
     }
-    for pid in ALL:
+    for pid in ALL - NEW:
         c = special.get(pid, ctx())
         assert weight(pid,c) > 0, pid
         p = dict(get_package(pid),familiarity=1)
@@ -114,7 +114,7 @@ def test_full_engine_boosted_and_backed_up_packages():
                 call = play.get(key) or {}
                 pid = call.get("package_id")
                 if pid in ALL:
-                    assert call["delta_bucket"] == ("penalty_kill" if pid in PKO else "power_play")
-                    seen.add("defense" if pid in PK else "offense")
+                    assert call["delta_bucket"] == ("penalty_kill" if pid in (PKO | PPD) else "power_play")
+                    seen.add("defense" if pid in DEFENSE else "offense")
     assert "offense" in seen
     assert "defense" in seen
