@@ -12,12 +12,13 @@ Each school has a year-specific plan with territory access, individual scouting 
 
 The global market is browsable; open a territory before scouting or offering to an international prospect. Domestic recruits do not need a territory unlocked. Filter by school, territory, country, position, name/hometown or current manual targets. A school may compete for the same prospect as another school.
 
-## Scholarship and NIL accounting
-Roster vacancies are distinct from money. An offer can include no aid, a quarter, half, three quarters or full first-year entry aid (full = ₳30,000), plus separate NIL. The whole quoted cost is reserved against the school's existing recruiting allocation, not against new funding. NIL is capped by the existing per-player budget limit. Withdrawing or reducing an offer releases its reservation. This version funds entry aid for the first season only; renewal is not implied.
+## Recruiting capacity and NIL
 
-Manual targets reserve funds first. Automatic offers use the remainder unless disabled. The existing phased signing and player-motivation models resolve competing offers, with aid and NIL contributing to the offer's financial value. Only accepted offers become commitments; entry aid is booked separately from player NIL and deducted from the annual spending envelope. The existing booster mechanism applies to NIL. No matching, coaching, game or player abilities are directly overridden.
+Roster vacancies and scouting points constrain recruitment. An optional NIL offer reserves money against the existing program recruiting allocation, within its existing per-player limit. Withdrawing or reducing the offer releases that reservation. There is no additional scholarship payment, international-player payroll, or aid renewal system.
 
-The legacy commissioner editor remains available for explicit direct assignments; those are overrides, not funded offers.
+Manual targets reserve funds first; automatic offers use the remainder unless disabled. The existing phased signing and player-motivation models resolve competing offers. Once a player signs, the regular NIL engine handles her compensation, retention and market value on the same basis as domestic players. Accepted explicit NIL offers become ordinary commitments; recruits without offers receive the regular pay-sheet allocation. Existing booster rules continue to apply. Overseas origin does not change player financial eligibility or ability.
+
+The legacy commissioner editor remains available for explicit direct assignments. These are overrides, not NIL offers.
 
 ## Review
 Historical recruiting records retain country and territory. The signing-day tracker retains the actual signing phases. The existing roster-continuity benchmark checks domestic and international graduating identities and ratings. Run `python -m pytest tests/test_international_recruiting.py tests/test_college_feeder_identity.py tests/test_nil_finances.py` before merging, followed by the dynasty benchmark and a browser smoke test of the market and signing day. Full integration execution was not available in the authoring environment.
