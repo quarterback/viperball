@@ -274,7 +274,7 @@ Option plays are read live. On a dive option the Zeroback reads one defender: if
 
 A player may throw, toss, or hand the ball to a teammate who is **beside or behind** them. There is no limit to the number of lateral passes on a single play. A lateral that travels forward, even slightly, is an **Illegal Forward Lateral** (5 yards, loss of down).
 
-Lateral passing is the primary method of distributing the ball to playmakers in space. Some offenses build their entire identity around multi-player lateral chains — sequences of 3, 4, or even 5 consecutive laterals on a single play. These chains are high-reward but carry genuine risk: every exchange is a potential fumble, and the risk compounds with each additional lateral.
+Lateral passing is the primary method of distributing the ball to playmakers in space. Some offenses build their entire identity around lateral chains of 3, 4 or even 5 passes on a single play. Laterals are passed the way rugby union and league pass: one pass in good hands is safe, and the risk builds a little with each exchange in the chain.
 
 A lateral that is dropped or not caught is a **live ball** — either team may recover it.
 
@@ -608,13 +608,17 @@ A typical chain works like this:
 3. The Wingback reverses field and laterals to the Viper cutting left
 4. The Viper turns upfield and is tackled — or laterals again
 
-Each lateral in the chain carries risk. A bobbled exchange, a pass that drifts forward, or a defender reading the chain and jumping the lateral can all produce turnovers. The risk increases with each additional lateral in the chain — a 4-lateral chain is significantly more dangerous than a 2-lateral chain.
+**How chains are played (rugby passing model, December 2026).** Rugby teams pass the ball well over a hundred times a match and lose only a handful of those passes, so Viperball laterals work the same way.
 
-Teams that build their offense around lateral chains (the **Chain Gang** and **Lateral Spread** schemes) accept higher turnover rates in exchange for explosive, multi-directional plays that are nearly impossible to defend consistently.
+* **Handling errors.** Each exchange has a small chance of going to ground, set by the passer's lateral skill and the catcher's hands. A chain's risk is the sum of its exchanges, so a 5 pass chain is riskier than a 2 pass chain but no single pass is a gamble. Errors climb in rain, snow and sleet and as the attacking side tires. When a chain is dropped, the catcher on the exchange that failed is charged with it.
+* **Intercepts.** A defender has to read a flat pass and step into it, so intercepts are rare. The first pass off the snap is the hardest to read. Each later pass is wider and flatter and gives the defense longer to read it, so the last passes of a long chain are picked off most. A rush defense that comes up fast jumps more passes than a drift defense.
+* **Line breaks.** Passing moves are how rugby attacks get outside the last defender. Each pass draws a tackler, and the overlap opens on the edge. A chain that keeps the ball can break the line for a big gain, more often with more passes, a quick final carrier and room on the wide side, and less often against good pursuit. A rush defense that comes up to jump the pass leaves the edge open when it misses, and a drift defense holds it.
+
+With these settings, a lateral chain is lost about once in 13 tries (intercepts about once in 30), gains about as much as a run on average, and breaks the line about once in 15 tries for roughly a quarter of its yards. Teams that build their offense around lateral chains (the **Chain Gang** and **Lateral Spread** schemes) accept more turnovers than a running team in exchange for the bigger plays.
 
 ### Fumbles on Laterals
 
-A dropped lateral is a **live ball**. Either team may recover it. The recovering team earns a bell (0.5 points). Lateral fumbles are the primary source of turnovers in Viperball — they occur more frequently than kick pass interceptions and are often more impactful because they happen in open space with players scattered.
+A dropped lateral is a **live ball**. Either team may recover it. The recovering team earns a bell (0.5 points). If the offense falls on it, the play is dead there and the down is used.
 
 ---
 
