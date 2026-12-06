@@ -86,7 +86,7 @@
 <form class="market-offer" method="post" action="/stats/do">
 <input type="hidden" name="_path" value="{{ endpoint }}"><input type="hidden" name="_back" value="{{ back }}">
 <input type="hidden" name="team" value="{{ m.team }}"><input type="hidden" name="action" value="offer"><input type="hidden" name="recruit_id" value="{{ r.id }}">
-<label>Aid<select name="aid:float">{% for frac,label in [(0,'None'),(.25,'¼'),(.5,'½'),(.75,'¾'),(1,'Full')] %}<option value="{{ frac }}" {% if (r.offer and r.offer.aid == frac) or (not r.offer and frac == .5) %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Aid<select name="aid:float">{% for frac,label in [(0,'None'),(0.25,'¼'),(0.5,'½'),(0.75,'¾'),(1,'Full')] %}<option value="{{ frac }}" {% if (r.offer and r.offer.aid == frac) or (not r.offer and frac == 0.5) %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <label>NIL (₳)<input type="number" min="0" max="{{ m.nil_limit }}" step="1" name="nil:float" value="{{ r.offer.nil if r.offer else 0 }}" required></label>
 <button type="submit" class="vb-btn vb-btn-xs vb-btn-ink">{{ 'Update' if r.offer else 'Offer' }}</button>
 </form>
