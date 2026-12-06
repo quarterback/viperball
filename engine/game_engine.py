@@ -81,6 +81,16 @@ V2_ENGINE_CONFIG = {
     "delta_execution_run": 0.16,
     "delta_execution_kick": 0.08,
     "delta_execution_pressure": 0.5,
+    # On a penalty kill snap (the opponent on the power play) the defense
+    # reaches for its Delta package this many times as often, up to 95%.
+    "delta_pk_call_boost": 1.6,
+    # The Delta defense's read: once the offense has run a kind of play
+    # twice on this Delta drive, a defense in a Delta package takes away
+    # (or, under a weak coordinator, gives up) this share of it per unit of
+    # edge. At the 0.35 edge cap: 8.75% of run and lateral yards and 3.5
+    # points of kick pass completion.
+    "delta_defense_read": 0.25,
+    "delta_defense_read_kick": 0.10,
     # CCH-04: team familiarity and installed package decisions.
     "team_installation_enabled": True,
     "offensive_packages_enabled": True,
@@ -6628,7 +6638,12 @@ class ViperballEngine:
         rng = self._defensive_package_rng[side]
         # Keep the base call available even at full installation. Competition
         # between packages does not inflate the overall activation probability.
-        if rng.random() >= 0.90 * max(p["familiarity"]*p["eligibility"] for p in choices):
+        activation = 0.90 * max(p["familiarity"]*p["eligibility"] for p in choices)
+        delta_choices = [p for p in choices if p.get("delta_scheme_id")]
+        if context.get("delta_bucket") == "power_play" and delta_choices:
+            # Penalty kill: the unit is on the field to run its scheme.
+            activation = min(0.95, activation * V2_ENGINE_CONFIG.get("delta_pk_call_boost", 1.6))
+        if rng.random() >= activation:
             return None
         preferred = (unit.get("custom_book") or {}).get("preferred")
         selected = next((p for p in choices if p["package_id"] == preferred), None)
@@ -6789,6 +6804,28 @@ class ViperballEngine:
         dfn = "away" if off == "home" else "home"
         return (edge(books.get(off), family_for(bucket))
                 - edge(books.get(dfn), family_for(bucket, defense=True)))
+
+    def _delta_defense_read(self, play_family, kick=False) -> float:
+        """The Delta defense adjusting during the drive. Once the offense has
+        run this kind of play twice on a power play or penalty kill drive, a
+        defense in a Delta package leans on it by its coordinator's edge.
+        Returns a yards multiplier, or for kick passes a completion change.
+        Neutral (1.0 or 0.0) otherwise."""
+        neutral = 0.0 if kick else 1.0
+        if not V2_ENGINE_CONFIG.get("delta_execution_enabled", True):
+            return neutral
+        if (getattr(self, "_delta_playbook_context", None) or {}).get("delta_bucket") not in ("power_play", "penalty_kill"):
+            return neutral
+        e = self._active_dc_call().get("delta_edge")
+        dc_type = PLAY_FAMILY_TO_DC_TYPE.get(play_family)
+        if not e or not dc_type:
+            return neutral
+        freq = self._home_family_freq_drive if self.state.possession == "home" else self._away_family_freq_drive
+        if freq.get(dc_type, 0) < 2:
+            return neutral
+        if kick:
+            return -V2_ENGINE_CONFIG.get("delta_defense_read_kick", 0.10) * e
+        return 1.0 - V2_ENGINE_CONFIG.get("delta_defense_read", 0.25) * e
 
     def _coaching_mods(self) -> Dict:
         """Return coaching modifiers for the team currently on offense."""
@@ -15478,6 +15515,8 @@ class ViperballEngine:
         _dnet = self._delta_execution_net()
         if _dnet:
             center *= 1.0 + V2_ENGINE_CONFIG.get("delta_execution_run", 0.16) * _dnet
+        if play_family is not None:
+            center *= self._delta_defense_read(play_family)
 
         # ── Game rhythm — all coaching rhythm effects flow through here ──
         rhythm = self.home_game_rhythm if self.state.possession == "home" else self.away_game_rhythm
@@ -17333,6 +17372,8 @@ class ViperballEngine:
         _dnet = self._delta_execution_net()
         if _dnet and yards_gained > 0:
             yards_gained = max(0, round(yards_gained * (1.0 + V2_ENGINE_CONFIG.get("delta_execution_run", 0.16) * _dnet)))
+        if yards_gained > 0:
+            yards_gained = max(0, round(yards_gained * self._delta_defense_read(family)))
 
         # Line break. Rugby's passing moves are how attacks get outside the
         # last defender: each pass draws a tackler and the overlap opens on
@@ -17639,6 +17680,9 @@ class ViperballEngine:
         if _dnet:
             completion_prob = max(0.08, min(0.92, completion_prob
                                             + V2_ENGINE_CONFIG.get("delta_execution_kick", 0.08) * _dnet))
+        _dread = self._delta_defense_read(family, kick=True)
+        if _dread:
+            completion_prob = max(0.08, min(0.92, completion_prob + _dread))
         # Coordinator's extra defender on a dominant receiver (_note_offense_result).
         _focus_yac_mult = 1.0
         _fdef = "away" if self.state.possession == "home" else "home"

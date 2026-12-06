@@ -35,6 +35,24 @@ A probe ran paired games with the home coordinator at 95 and then at 25, with th
 
 The power play gap was clear. The penalty kill showed up in points allowed more than in drives held scoreless, because many power play drives score with laterals and snap kicks, which the ratings didn't reach yet. Lateral yards and snap kick pressure were added after that, and Ron asked to push before another probe ran, so the effect of that last change isn't measured.
 
+## Follow up: the penalty kill
+
+Ron picked two fixes for the weaker penalty kill.
+
+- **The defense adjusts during the drive.** `_delta_defense_read` in `engine/game_engine.py`: once the offense has run the same kind of play (run, lateral or kick pass) twice on a Delta drive, a defense in one of its Delta packages leans on it by its coordinator's edge. At the edge cap that takes away 8.75 percent of run and lateral yards and 3.5 points of kick pass completion, or gives up as much under a weak coordinator. The offense already had a matching read.
+- **More Delta calls on the penalty kill.** When the opponent is on the power play, the defense's chance of calling a Delta package is multiplied by 1.6, up to 95 percent. Over 20 games the share of those snaps with a Delta package rose from 38 to 59 percent.
+
+The weights are `delta_defense_read` 0.25, `delta_defense_read_kick` 0.10 and `delta_pk_call_boost` 1.6.
+
+The same paired probe, 600 games, with everything in:
+
+| Home coordinator | Power play scored | PP points per drive | Penalty kill held scoreless | Opponent points per PP drive |
+|---|---|---|---|---|
+| 95 | 40.6% | 2.54 | 60.1% | 2.24 |
+| 25 | 38.7% | 2.26 | 57.7% | 2.49 |
+
+The penalty kill gap grew from 0.7 to 2.4 points of drives held scoreless, and from 0.16 to 0.25 points allowed per drive. The power play gap in points per drive held at about 0.28. Its gap in drives scored came in smaller this run (1.9 points), within the swing seen between earlier runs.
+
 ## Checks
 
 - `tests/test_delta_coaching.py` (new, 8 tests) and the updated Delta scheme and playbook tests.
@@ -42,5 +60,4 @@ The power play gap was clear. The penalty kill showed up in points allowed more 
 
 ## Open
 
-- Measure the penalty kill again with laterals and snap kick pressure included.
 - Ron hasn't played it yet. Tuning waits for his read.
