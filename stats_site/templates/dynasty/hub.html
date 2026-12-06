@@ -154,6 +154,13 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
     </table></div>
 
     {% elif ph == 'recruiting' and recruiting %}
+    {% if recruiting.market_only %}
+    <h3>Recruiting market</h3>
+    <p class="vb-body">Scout international territories, make funded offers for any program, or leave recruiting to the staffs.</p>
+    <div class="ck-actions"><a class="vb-btn vb-btn-primary" href="/stats/dynasty/{{ session_id }}/recruiting-market">Open recruiting market</a>{{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/resolve', 'Auto-resolve signing day', here, cls='vb-btn') }}</div>
+    <p><a href="{{ here }}?legacy_recruiting=1">Commissioner editor and direct assignments</a></p>
+    {% else %}
+    <p><a href="/stats/dynasty/{{ session_id }}/recruiting-market">Open recruiting market</a></p>
     {% set b = recruiting.board %}
     <header style="display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between">
       <dl class="ck-tiles" style="flex:1 1 480px">
@@ -216,6 +223,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
       </tbody>
     </table></div>
 
+    {% endif %}
     {% elif ph == 'ready' %}
     <p class="vb-body">The offseason is done. Finalizing graduates the seniors, adds the new class and opens the {{ status.current_year }} season setup.</p>
     <div class="ck-actions">{{ action('/sessions/' ~ session_id ~ '/offseason/complete', 'Finalize offseason', here, cls='vb-btn vb-btn-primary dh-go') }}</div>

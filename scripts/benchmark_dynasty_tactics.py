@@ -68,6 +68,8 @@ def add_play(bucket, play):
         bucket["completions"] += int(r["completed"])
         bucket["rushers"] += r["rusher_count"]
 
+from engine.thirteen import PLAYERS_PER_SIDE
+
 def measure_game(game, year, groups, packages, teams, changes, fatigue, records):
     fr = game.full_result
     if not fr or "defensive_rush" not in fr:
@@ -87,11 +89,11 @@ def measure_game(game, year, groups, packages, teams, changes, fatigue, records)
                 continue
             for unit in ("offense","defense"):
                 people = lineup[unit]
-                if len(people) != len(set(people)) or len(people)>11:
+                if len(people) != len(set(people)) or len(people)>PLAYERS_PER_SIDE:
                     raise RuntimeError("Invalid snap lineup")
                 groups["participation:"+unit]["snaps"] += 1
                 groups["participation:"+unit]["players"] += len(people)
-                groups["participation:"+unit]["short"] += int(len(people)<11)
+                groups["participation:"+unit]["short"] += int(len(people)<PLAYERS_PER_SIDE)
             rush = play.get("rush_event") or {}
             if rush and set(rush["defenders_on_field"]) != set(lineup["defense"]):
                 raise RuntimeError("Rush personnel differ from credited defenders")
@@ -260,7 +262,10 @@ def run(seasons, nteams, seed, out, *, national=False, longitudinal=False, analy
         expected_rosters=None
         for index in range(seasons):
             year=2026+index
-            setup=post(base+"/dynasty/start-season",{"ai_seed":seed+year,"offense_style":"balanced","defense_style":"swarm"})
+            # The benchmark reads every game's full play by play, which a
+            # season keeps only for human teams unless asked (engine/play_log.py).
+            setup=post(base+"/dynasty/start-season",{"ai_seed":seed+year,"offense_style":"balanced","defense_style":"swarm",
+                                                     "keep_play_by_play":True})
             sess=api.sessions[sid]
             dyn, season=sess["dynasty"],sess["season"]
             if dyn.current_year != year:
@@ -544,7 +549,7 @@ def run(seasons, nteams, seed, out, *, national=False, longitudinal=False, analy
             if observer:
                 observer.developed(year,off["player_cards"])
             if {r.recruit_id:asdict(r) for r in off["recruit_pool"]} != expected_graduates:
-                raise RuntimeError("College recruiting pool is not the tracked HS senior cohort")
+                raise RuntimeError("College recruiting pool is not the tracked graduating cohort")
             reserve_ids = {r.recruit_id for r in off["hs_walkon_reserve"]}
             if reserve_ids != hs_seniors-set(expected_graduates):
                 raise RuntimeError("High school walk-on reserve does not reconcile with actual seniors")
@@ -617,6 +622,12 @@ def run(seasons, nteams, seed, out, *, national=False, longitudinal=False, analy
                 for row in rows:
                     pid = row["player_id"]
                     if pid not in (signed_ids|walkon_ids)-emergency_ids:
+                        continue
+                    if pid.startswith("INTL-"):
+                        origin = expected_graduates.get(pid)
+                        if origin is None or row["high_school"] != origin["high_school"] or any(
+                                row["ratings"][attr] != origin["true_"+attr] for attr in STAT_KEYS):
+                            raise RuntimeError("College signing altered authoritative overseas cohort identity")
                         continue
                     if pid not in hs_seniors:
                         raise RuntimeError("New college recruit has no graduating HS identity")

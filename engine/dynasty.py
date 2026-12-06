@@ -36,6 +36,7 @@ from engine.recruiting import (
     simulate_recruit_decisions,
     commissioner_force_sign,
     _region_to_nationality,
+    recruit_country,
     _REGIONS,
 )
 from engine.transfer_portal import (
@@ -464,9 +465,9 @@ class Dynasty:
                     kick_accuracy=recruit.true_kick_accuracy,
                     archetype="none",  # assigned later
                     player_id=recruit.recruit_id,
-                    nationality=_region_to_nationality(recruit.region),
+                    nationality=_region_to_nationality(recruit.region, recruit.hometown),
                     hometown_city=recruit.hometown.split(",")[0].strip(),
-                    hometown_country="USA" if recruit.region in _REGIONS else recruit.region.replace("_", " ").title(),
+                    hometown_country=recruit_country(recruit.region, recruit.hometown),
                     high_school=recruit.high_school,
                     height=recruit.height,
                     weight=recruit.weight,
@@ -1988,11 +1989,12 @@ class Dynasty:
             team_style_configs={**season.style_configs, **self.coaching_history.get(year, {}).get("planned_schools", {})},
             team_position_staffs=self._coaching_staffs,
             world=_recruit_world,
+            dynasty=self,
             before_signing=lambda boards, all_nil, pool: nil_economy.franchise_recruit_offers(
                 self, boards, all_nil, pool, year, _recruit_world),
         )
         nil_economy.record_signings(self, recruit_result["signed"],
-                                    {t: {} for t in recruit_result["signed"]}, year)
+                                    recruit_result["nil_offers"], year)
 
         # Store signed recruits for roster maintenance in advance_season()
         self._pending_signed_recruits = recruit_result["signed"]

@@ -1967,7 +1967,10 @@ async def dynasty_hub(request: Request, session_id: str):
                 ctx["portal"]["entries"] = sorted(ctx["portal"].get("entries", []),
                                                   key=lambda e: -(e.get("overall") or 0))
         elif ph == "recruiting":
-            _, ctx["recruiting"] = await _api_call("GET", f"/sessions/{session_id}/offseason/recruiting")
+            if request.query_params.get("legacy_recruiting") == "1":
+                _, ctx["recruiting"] = await _api_call("GET", f"/sessions/{session_id}/offseason/recruiting")
+            else:
+                ctx["recruiting"] = {"market_only": True}
         if _scout_on(request):
             _scouted_offseason_rows(sess, ctx)
         ctx["scout_on"] = _scout_on(request)
@@ -1996,6 +1999,23 @@ async def dynasty_hub(request: Request, session_id: str):
         except Exception:
             ctx["front_gm"] = None
     return templates.TemplateResponse("dynasty/hub.html", _ctx(request, section="dynasty", **ctx))
+
+
+
+@router.get("/dynasty/{session_id}/recruiting-market", response_class=HTMLResponse)
+async def dynasty_recruiting_market(request: Request, session_id: str):
+    from urllib.parse import urlencode
+    allowed = {"team", "region", "country", "position", "search", "targets", "page"}
+    params = {k: v for k, v in request.query_params.items() if k in allowed and v != ""}
+    query = urlencode(params)
+    path = f"/sessions/{session_id}/offseason/recruiting/market"
+    code, data = await _api_call("GET", path + ("?" + query if query else ""))
+    if code >= 400:
+        raise HTTPException(code, data.get("detail", "Recruiting market unavailable"))
+    params["team"] = data["team"]
+    back = f"/stats/dynasty/{session_id}/recruiting-market?" + urlencode(params)
+    return templates.TemplateResponse("dynasty/recruiting_market.html", _ctx(
+        request, section="dynasty", session_id=session_id, m=data, back=back))
 
 
 @router.post("/college/{session_id}/advance")

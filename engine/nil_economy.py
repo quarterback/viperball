@@ -1351,6 +1351,7 @@ def record_portal(dynasty, portal, year: int, world=None) -> None:
 
 def record_signings(dynasty, signed: Dict[str, list], nil_offers: Dict[str, Dict[str, float]],
                     year: int) -> None:
+    from engine.international_recruiting import is_international
     st = state(dynasty)
     pending = st["pending"].setdefault(str(year), {})
     bids = (st["open"].get(str(year)) or {}).get("franchise_bids") or {}
@@ -1358,6 +1359,8 @@ def record_signings(dynasty, signed: Dict[str, list], nil_offers: Dict[str, Dict
         gm = st["gms"].get(team) or {}
         bid = bids.get(team) or {}
         for r in recruits:
+            if getattr(r, "is_walkon", False):
+                continue  # An unsigned offer does not become a NIL commitment.
             amt = (nil_offers.get(team) or {}).get(getattr(r, "recruit_id", ""), 0.0)
             key = f"{r.recruit_id}|{r.first_name} {r.last_name}"
             if bid.get("recruit") == r.recruit_id:
@@ -1368,6 +1371,9 @@ def record_signings(dynasty, signed: Dict[str, list], nil_offers: Dict[str, Dict
                                price=int(bid["price"]), gm=int(bid["gm"]), booster=int(bid["booster"]))
             if amt > 0:
                 pending.setdefault(team, {})[key] = {"amount": amt * close_factor(gm), "kind": "recruit"}
+            if is_international(r):
+                network = st.setdefault("recruiting_networks", {}).setdefault(team, {})
+                network[r.region] = min(5, network.get(r.region, 0) + 1)
 
 
 # --- the franchise player ---------------------------------------------------------

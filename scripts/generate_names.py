@@ -21,6 +21,10 @@ Usage:
 """
 
 import json
+try:
+    from scripts.feeder_markets import FEEDER_WEIGHTS, FEEDER_MARKETS, feeder_hometown
+except ModuleNotFoundError:  # direct script invocation
+    from feeder_markets import FEEDER_WEIGHTS, FEEDER_MARKETS, feeder_hometown
 import random
 import os
 from pathlib import Path
@@ -169,6 +173,20 @@ INTERNATIONAL_BASELINE = {
     'central_asian': 0.006,
 }
 
+# Preserve the 41/59 opening-roster split, with three quarters of the overseas
+# draw in the established feeder markets and the rest in the wider world.
+_other_markets = {k: v for k, v in INTERNATIONAL_BASELINE.items()
+                  if k not in FEEDER_WEIGHTS}
+INTERNATIONAL_BASELINE = {
+    **{k: .59 * .25 * v / sum(_other_markets.values())
+       for k, v in _other_markets.items()},
+    **{k: .59 * .75 * v / sum(FEEDER_WEIGHTS.values())
+       for k, v in FEEDER_WEIGHTS.items()},
+}
+DEFAULT_PIPELINE = {**{k: DEFAULT_PIPELINE[k] for k in (
+    'northeast', 'mid_atlantic', 'south', 'midwest', 'west_coast', 'texas_southwest')},
+    **INTERNATIONAL_BASELINE}
+
 # Keys considered domestic (US) regions
 DOMESTIC_KEYS = {'northeast', 'mid_atlantic', 'south', 'midwest', 'west_coast', 'texas_southwest'}
 
@@ -212,7 +230,11 @@ REGION_TO_ORIGIN = {
     'lusophone_african': ('lusophone_african', 'Angolan'),
     'vietnamese': ('vietnamese', 'Vietnamese'),
     'cambodian': ('cambodian', 'Cambodian'),
-    'other_intl': ('irish_european', 'European'),
+    'fijian': ('fijian', 'Fijian'),
+    'samoan': ('samoan', 'Samoan'),
+    'tongan': ('tongan', 'Tongan'),
+    'south_african': ('south_african', 'South African'),
+    'other_intl': ('irish_european', 'Irish'),
 }
 
 # Map US state abbreviations to primary recruiting region
@@ -262,7 +284,7 @@ def build_geo_pipeline(state: str) -> Dict[str, float]:
       - Remaining regions split remaining 15%
 
     The international baseline is added automatically in select_origin().
-    Returns only domestic region weights (will be normalized to 66% in select_origin).
+    Returns only domestic region weights (will be normalized to 41% in select_origin).
     """
     home = STATE_TO_REGION.get(state, 'midwest')
     neighbors = REGION_NEIGHBORS.get(home, [])
@@ -294,7 +316,7 @@ def select_origin(recruiting_pipeline: Optional[Dict[str, float]] = None) -> Tup
     Select origin and region based on recruiting pipeline weights.
 
     When a school-specific pipeline is provided, its domestic region weights are
-    normalized to 66% of the total, and the global international baseline (34%) is
+    normalized to 41% of the total, and the international baseline (59%) is
     always blended in so every team reflects the league's international composition.
 
     Args:
@@ -307,7 +329,7 @@ def select_origin(recruiting_pipeline: Optional[Dict[str, float]] = None) -> Tup
         pipeline = DEFAULT_PIPELINE
     else:
         # Separate domestic keys from any legacy international keys
-        domestic = {k: v for k, v in recruiting_pipeline.items() if k in DOMESTIC_KEYS}
+        domestic = {k: v for k, v in recruiting_pipeline.items() if k in DOMESTIC_KEYS and v > 0}
         if domestic:
             # Normalize domestic portion to 41% of total
             dom_total = sum(domestic.values())
@@ -316,9 +338,14 @@ def select_origin(recruiting_pipeline: Optional[Dict[str, float]] = None) -> Tup
             # Fallback: use default domestic distribution at 41%
             default_dom = {k: v for k, v in DEFAULT_PIPELINE.items() if k in DOMESTIC_KEYS}
             dom_total = sum(default_dom.values())
-            domestic_norm = {k: v / dom_total * 0.50 for k, v in default_dom.items()}
-        # Always use the global international baseline (34%)
-        pipeline = {**domestic_norm, **INTERNATIONAL_BASELINE}
+            domestic_norm = {k: v / dom_total * 0.41 for k, v in default_dom.items()}
+        # School overseas weights are relative within the international share.
+        overseas = {k: v for k, v in recruiting_pipeline.items()
+                    if k in INTERNATIONAL_BASELINE and v > 0}
+        if overseas:
+            total_overseas = sum(overseas.values())
+            overseas = {k: .59 * v / total_overseas for k, v in overseas.items()}
+        pipeline = {**domestic_norm, **(overseas or INTERNATIONAL_BASELINE)}
 
     # Normalize weights
     total = sum(pipeline.values())
@@ -397,6 +424,8 @@ def select_first_name(origin: str, region: str, pools: Dict) -> str:
 
     if origin == 'american':
         pool_key = pool_key_map['american'].get(region, 'american_midwest')
+    elif origin in first_names:
+        pool_key = origin
     elif origin in pool_key_map:
         pool_key = pool_key_map[origin]
     else:
@@ -518,6 +547,8 @@ def select_surname(origin: str, region: str, pools: Dict) -> str:
         selected_pool = 'vietnamese'
     elif origin == 'cambodian':
         selected_pool = 'cambodian'
+    elif origin in surnames:
+        selected_pool = origin
     else:
         selected_pool = 'american_general'
 
@@ -528,6 +559,11 @@ def select_surname(origin: str, region: str, pools: Dict) -> str:
 def select_hometown(origin: str, region: str, pools: Dict) -> Dict[str, str]:
     """Select a hometown based on origin and region."""
     cities = pools['cities']
+
+    # Existing Australian and Canadian records carry state/province codes.
+    # Other primary feeder markets use specific country-coded locations.
+    if origin in FEEDER_MARKETS and origin not in ('australian', 'canadian_english', 'canadian_french'):
+        return feeder_hometown(origin, random)
 
     if origin == 'australian':
         city_pool = cities['australia']['major'] + cities['australia']['secondary']
@@ -893,6 +929,9 @@ def select_high_school(origin: str, hometown: Dict, pools: Dict) -> str:
     """Select a high school based on origin and hometown."""
     high_schools = pools['high_schools']
 
+    if origin in ('fijian', 'samoan', 'tongan', 'south_african'):
+        return f"{hometown['city']} youth football"
+
     if origin == 'australian':
         if random.random() < 0.3:
             return random.choice(high_schools['aflw_academies'])
@@ -1038,7 +1077,7 @@ def generate_player_name(
     high_school = select_high_school(origin, hometown, pools)
 
     origin_tags = [origin, region]
-    nationality = get_nationality(origin, region)
+    nationality = hometown.get('nationality') or get_nationality(origin, region)
 
     player_id = f"{first_name.lower().replace(' ', '_')}_{last_name.lower().replace(' ', '_')}_{random.randint(1000, 9999)}"
 

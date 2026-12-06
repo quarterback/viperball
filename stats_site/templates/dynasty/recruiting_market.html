@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "_controls.html" import action %}
+{% from "_career_kit.html" import kit_css %}
+{% set home = '/stats/dynasty/' ~ session_id ~ '/' %}
+{% set endpoint = '/sessions/' ~ session_id ~ '/offseason/recruiting/market' %}
+{% block title %}Recruiting market · Viperball Stats{% endblock %}
+{% block head %}
+{{ kit_css() }}
+<style>
+.market-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0}
+.market-filters label{display:flex;flex-direction:column;gap:4px}
+.market-filters select,.market-filters input,.market-offer select,.market-offer input{min-height:36px;max-width:100%}
+.market-offer{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+.market-offer label{display:flex;flex-direction:column;gap:3px;font-size:.85rem}
+.market-offer input{width:9em}
+.market-numbers{display:flex;flex-wrap:wrap;gap:20px;margin:18px 0}
+.market-numbers div{min-width:112px}
+.market-numbers dt{color:var(--muted);font-size:.85rem}
+.market-numbers dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.market-table td{vertical-align:top}
+.market-table td:first-child{min-width:210px;white-space:normal}
+.market-table details{margin-top:5px}
+</style>
+{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide"><a href="/stats/dynasty/">Dynasty</a> / <a href="{{ home }}">Offseason</a> / Recruiting market</div></div>
+{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Recruiting market · {{ m.year }}</h1></div>
+<p class="vb-meta">{{ m.international_count }} international prospects · {{ m.domestic_count }} domestic prospects. Change schools freely; coaching and game simulation remain automatic.</p>
+<form class="market-filters" method="get" action="{{ request.url.path }}">
+  <label>Recruiting for<select name="team">{% for t in m.schools %}<option value="{{ t }}" {% if t == m.team %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label>Territory<select name="region">{% for value, label in [('international','All international'),('domestic','Domestic'),('all','All prospects')] %}<option value="{{ value }}" {% if m.region == value %}selected{% endif %}>{{ label }}</option>{% endfor %}{% for t in m.markets %}<option value="{{ t.region }}" {% if m.region == t.region %}selected{% endif %}>{{ t.label }} ({{ t.count }})</option>{% endfor %}</select></label>
+  <label>Country<select name="country"><option value="">All countries</option>{% for c in m.countries %}<option {% if m.country == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+  <label>Position<select name="position"><option value="">All positions</option>{% for p in m.positions %}<option {% if m.position == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+  <label>Name or hometown<input name="search" value="{{ m.search }}" type="search"></label>
+  <label><span>My targets</span><input type="checkbox" name="targets" value="1" {% if m.targets %}checked{% endif %}></label>
+  <button class="vb-btn" type="submit">Apply</button>
+</form>
+<h2>{{ m.team }}</h2>
+<dl class="market-numbers">
+  <div><dt>Program budget</dt><dd>₳{{ "{:,}".format(m.annual_budget) }}</dd></div>
+  <div><dt>Recruiting allocation</dt><dd>₳{{ "{:,}".format(m.budget) }}</dd></div>
+  <div><dt>Reserved offers</dt><dd>₳{{ "{:,}".format(m.reserved) }}</dd></div>
+  <div><dt>Available</dt><dd>₳{{ "{:,}".format(m.remaining) }}</dd></div>
+  <div><dt>Roster vacancies</dt><dd>{{ m.vacancies }}</dd></div>
+  <div><dt>Targets</dt><dd>{{ m.offer_count }}</dd></div>
+  <div><dt>Scouting points</dt><dd>{{ m.points }}</dd></div>
+</dl>
+<div class="ck-actions">
+  {{ action(endpoint, 'Automatic offers: on' if m.auto_fill else 'Automatic offers: off', back, hidden={'team':m.team,'action':'auto_fill','auto_fill:bool':0 if m.auto_fill else 1}, cls='vb-btn vb-btn-sm') }}
+  <a href="{{ home }}?legacy_recruiting=1" class="vb-btn vb-btn-sm">Commissioner editor / direct assignment</a>
+  {{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/resolve', 'Resolve signing day', home, cls='vb-btn vb-btn-primary') }}
+</div>
+<p class="vb-meta">Automatic offers use unreserved recruiting funds unless switched off. An offer reserves existing NIL funds, not a separate scholarship payment. Once signed, every recruit enters the ordinary NIL system. No offer guarantees a signing. A direct assignment is an explicit commissioner override.</p>
+<details {% if m.region not in ['all','international','domestic'] %}open{% endif %}>
+<summary>Scouting territories</summary>
+<div class="table-scroll"><table class="vb-table">
+<thead><tr><th>Territory</th><th class="num">Prospects</th><th>Relationship</th><th></th></tr></thead>
+<tbody>{% for t in m.markets %}<tr>
+<td><a href="{{ request.url.path }}{{ qs(request, region=t.region, country=None, page=None) }}">{{ t.label }}</a></td><td class="num">{{ t.count }}</td>
+<td>{{ t.network }}/5</td><td>{% if t.open %}Open{% else %}{{ action(endpoint, 'Scout territory (' ~ t.cost ~ ' pts)', back, hidden={'team':m.team,'action':'territory','region':t.region}, cls='vb-btn vb-btn-xs') }}{% endif %}</td>
+</tr>{% endfor %}</tbody>
+</table></div>
+</details>
+<h2>Prospects <span class="vb-meta">{{ m.total }}</span></h2>
+<div class="table-scroll"><table class="vb-table market-table">
+<thead><tr><th>Player</th><th>Pos.</th><th class="num">Stars</th><th>Scouting</th><th>Offer</th></tr></thead>
+<tbody>
+{% for r in m.recruits %}
+<tr>
+<td><strong>{{ r.name }}</strong><br><span class="vb-meta">{{ r.hometown }} · {{ r.country }}</span><br><span class="vb-meta">{{ r.school }}</span>{% if r.outlook %}<br><span class="vb-meta">{{ r.outlook }}</span>{% endif %}</td>
+<td>{{ r.position }}</td><td class="num">{{ r.stars }}</td>
+<td>{% if not r.accessible %}
+{{ action(endpoint, 'Open territory', back, hidden={'team':m.team,'action':'territory','region':r.region}, cls='vb-btn vb-btn-xs') }}
+{% else %}
+{% if r.level == 'none' %}{{ action(endpoint, 'Scout (1 pt)', back, hidden={'team':m.team,'action':'scout','level':'basic','recruit_id':r.id}, cls='vb-btn vb-btn-xs') }}{% endif %}
+{% if r.level != 'full' %}{{ action(endpoint, 'Full scout (' ~ (2 if r.level == 'basic' else 3) ~ ' pts)', back, hidden={'team':m.team,'action':'scout','level':'full','recruit_id':r.id}, cls='vb-btn vb-btn-xs') }}{% endif %}
+{% if r.report %}<details><summary>{{ 'Full report' if r.level == 'full' else 'Basic report' }}{% if r.report.true_overall is defined %} · {{ r.report.true_overall }} OVR{% endif %}</summary>
+{% for k,v in (r.report.scouted or {}).items() %}<span class="vb-meta">{{ k|replace('_',' ')|title }} {{ v }}</span><br>{% endfor %}
+{% if r.report.potential is defined %}<span class="vb-meta">Potential {{ r.report.potential }} · {{ r.report.development }}</span>{% endif %}
+{% if r.report.potential_range is defined %}<span class="vb-meta">Potential {{ r.report.potential_range }}</span>{% endif %}
+</details>{% endif %}
+{% endif %}</td>
+<td>{% if r.accessible and m.vacancies > 0 %}
+<form class="market-offer" method="post" action="/stats/do">
+<input type="hidden" name="_path" value="{{ endpoint }}"><input type="hidden" name="_back" value="{{ back }}">
+<input type="hidden" name="team" value="{{ m.team }}"><input type="hidden" name="action" value="offer"><input type="hidden" name="recruit_id" value="{{ r.id }}">
+<label>NIL (₳)<input type="number" min="0" max="{{ m.nil_limit }}" step="1" name="nil:float" value="{{ r.offer.nil if r.offer else 0 }}" required></label>
+<button type="submit" class="vb-btn vb-btn-xs vb-btn-ink">{{ 'Update' if r.offer else 'Offer' }}</button>
+</form>
+{% elif not r.accessible %}<span class="vb-meta">Scout territory first</span>{% else %}<span class="vb-meta">No roster vacancies</span>{% endif %}
+{% if r.offer %}<div class="vb-meta">Reserved ₳{{ "{:,.0f}".format(r.offer.nil) }}</div>{{ action(endpoint, 'Withdraw', back, hidden={'team':m.team,'action':'withdraw','recruit_id':r.id}, cls='vb-btn vb-btn-xs') }}{% endif %}</td>
+</tr>
+{% else %}<tr><td colspan="5">No prospects match these filters.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="ck-actions">
+{% if m.page > 1 %}<a class="vb-btn" href="{{ request.url.path }}{{ qs(request, page=m.page-1) }}">Previous</a>{% endif %}
+<span>Page {{ m.page }} of {{ m.pages }}</span>
+{% if m.page < m.pages %}<a class="vb-btn" href="{{ request.url.path }}{{ qs(request, page=m.page+1) }}">Next</a>{% endif %}
+</div>
+{% endblock %}
