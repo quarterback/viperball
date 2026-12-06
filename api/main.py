@@ -4430,6 +4430,151 @@ def offseason_portal_resolve(session_id: str):
     }
 
 
+
+# League-wide commissioner recruiting. The active coach never changes.
+class MarketRecruitAction(BaseModel):
+    team: str
+    action: str
+    recruit_id: str = ""
+    region: str = ""
+    level: str = "basic"
+    aid: float = 0.0
+    nil: float = 0.0
+    auto_fill: bool = True
+
+
+def _commissioner_market_context(session, team=None):
+    from engine.roster_continuity import projected_rosters, COLLEGE_ROSTER_TARGET
+    from engine import commissioner_recruiting as market
+    dynasty = _require_dynasty(session)
+    off = _require_offseason(session)
+    if off.get("phase") != "recruiting":
+        raise HTTPException(409, "The recruiting market is not open.")
+    try:
+        rosters = projected_rosters(off.get("player_cards", {}), off.get("portal"))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    retired = set(getattr(dynasty, "retired_programs", []) or [])
+    schools = sorted(t for t in rosters if t not in retired and t in dynasty._nil_programs)
+    if not schools:
+        raise HTTPException(409, "No active programs have recruiting allocations.")
+    team = team or (dynasty.coach.team_name if dynasty.coach.team_name in schools else schools[0])
+    if team not in schools:
+        raise HTTPException(404, "Unknown or inactive program.")
+    overrides = len({r.recruit_id for r in off.get("manual_signings", {}).get(team, [])})
+    vacancies = max(0, COLLEGE_ROSTER_TARGET - len(rosters[team]) - overrides)
+    return dynasty, off, team, schools, vacancies, market
+
+
+@app.get("/sessions/{session_id}/offseason/recruiting/market")
+def commissioner_recruiting_market(session_id: str, team: Optional[str] = None,
+                                  region: str = "international", country: str = "",
+                                  position: str = "", search: str = "", targets: bool = False,
+                                  page: int = 1):
+    from scripts.feeder_markets import FEEDER_MARKETS, COUNTRY_BY_CODE
+    from engine.international_recruiting import is_international
+    from engine.recruiting import recruit_country
+    from engine import motivation
+    from engine.roster_continuity import projected_rosters
+    dynasty, off, team, schools, vacancies, market = _commissioner_market_context(_get_session(session_id), team)
+    year = dynasty.current_year
+    plan = market.plan_for(dynasty, year, team)
+    budget, annual = market.program_budget(dynasty, team)
+    from engine.nil_economy import PLAYER_CAP
+    from collections import Counter
+    pool = [r for r in off.get("recruit_pool", []) if not r.signed and not r.committed_to]
+    counts = Counter(r.region for r in pool if is_international(r))
+    country_counts = Counter(recruit_country(r.region, r.hometown) for r in pool if is_international(r))
+    market_labels = {"irish_european": "Ireland", "uk_european": "Britain / Northern Ireland",
+                     "australian": "Australia", "new_zealand": "New Zealand",
+                     "canadian_english": "English Canada", "canadian_french": "Francophone Canada",
+                     "fijian": "Fiji", "samoan": "Samoa", "tongan": "Tonga",
+                     "south_african": "South Africa", "caribbean": "Caribbean"}
+    network = market.networks(dynasty, team)
+    markets = [{"region": k, "label": market_labels.get(k, k.replace("_", " ").title()),
+                "count": counts[k], "open": k in plan["markets"],
+                "network": network.get(k, 0),
+                "cost": market.KNOWN_MARKET_COST if network.get(k, 0) else market.MARKET_COST}
+               for k in FEEDER_MARKETS]
+    previous_season = dynasty.seasons.get(year - 1)
+    rosters = projected_rosters(off.get("player_cards", {}), off.get("portal"))
+    world = motivation.World.build(dynasty, {team: rosters[team]}, year, previous_season)
+    query = search.strip().casefold()
+    rows = []
+    for r in pool:
+        international = is_international(r)
+        if region == "international" and not international:
+            continue
+        if region == "domestic" and international:
+            continue
+        if region not in ("all", "international", "domestic") and r.region != region:
+            continue
+        if country and recruit_country(r.region, r.hometown) != country:
+            continue
+        if position and position != r.position:
+            continue
+        if targets and r.recruit_id not in plan["offers"]:
+            continue
+        if query and query not in (r.full_name + " " + r.hometown).casefold():
+            continue
+        rows.append(r)
+    rows.sort(key=lambda r: (-r.stars, r.full_name.casefold(), r.recruit_id))
+    total = len(rows)
+    pages = max(1, (total + 49) // 50)
+    page = min(pages, max(1, page))
+    visible = []
+    for r in rows[(page-1)*50:page*50]:
+        report = plan["reports"].get(r.recruit_id, {})
+        visible.append({"id": r.recruit_id, "name": r.full_name, "position": r.position,
+                        "hometown": r.hometown, "country": recruit_country(r.region, r.hometown),
+                        "region": r.region, "stars": r.stars, "school": r.high_school,
+                        "international": is_international(r),
+                        "accessible": not is_international(r) or r.region in plan["markets"],
+                        "report": report.get("report", {}), "level": report.get("level", "none"),
+                        "offer": plan["offers"].get(r.recruit_id),
+                        "outlook": motivation.recruit_outlook(r, team, world)})
+    return {"team": team, "schools": schools, "year": year, "vacancies": vacancies,
+            "budget": budget, "annual_budget": annual, "reserved": market.reserved(plan),
+            "remaining": max(0, budget - market.reserved(plan)),
+            "nil_limit": int(PLAYER_CAP * annual), "aid_unit": market.FULL_AID,
+            "points": market.SCOUT_POINTS - plan["scouting_spent"], "markets": markets,
+            "countries": sorted(country_counts), "positions": sorted({r.position for r in pool}),
+            "recruits": visible, "total": total, "page": page, "pages": pages,
+            "offer_count": len(plan["offers"]), "auto_fill": plan.get("auto_fill", True),
+            "international_count": sum(counts.values()), "domestic_count": len(pool)-sum(counts.values()),
+            "region": region, "country": country, "position": position,
+            "search": search, "targets": targets}
+
+
+@app.post("/sessions/{session_id}/offseason/recruiting/market")
+def commissioner_recruiting_action(session_id: str, req: MarketRecruitAction):
+    dynasty, off, team, _, vacancies, market = _commissioner_market_context(_get_session(session_id), req.team)
+    year = dynasty.current_year
+    try:
+        if req.action == "territory":
+            market.open_market(dynasty, year, team, req.region)
+        elif req.action == "auto_fill":
+            market.plan_for(dynasty, year, team, create=True)["auto_fill"] = req.auto_fill
+        elif req.action == "withdraw":
+            market.withdraw(dynasty, year, team, req.recruit_id)
+        elif req.action in ("scout", "offer"):
+            recruit = next((r for r in off.get("recruit_pool", []) if r.recruit_id == req.recruit_id), None)
+            if recruit is None or recruit.signed or recruit.committed_to:
+                raise ValueError("Recruit unavailable.")
+            if req.action == "scout":
+                from engine.position_staff import scouting_error
+                staff = dynasty._coaching_staffs.get(team, {})
+                market.scout(dynasty, year, team, recruit, req.level,
+                             scouting_error=scouting_error(staff, recruit.position))
+            else:
+                market.set_offer(dynasty, year, team, recruit, req.aid, req.nil, vacancies)
+        else:
+            raise ValueError("Unknown recruiting action.")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"team": team, "updated": True}
+
+
 @app.get("/sessions/{session_id}/offseason/recruiting")
 def offseason_recruiting(session_id: str):
     session = _get_session(session_id)
@@ -4577,7 +4722,12 @@ def assign_recruit(session_id: str, req: AssignRecruitRequest):
     recruit_pool = offseason.get("recruit_pool", [])
     if req.recruit_index < 0 or req.recruit_index >= len(recruit_pool):
         raise HTTPException(status_code=400, detail="Invalid recruit index")
+    _, _, _, _, vacancies, _ = _commissioner_market_context(session, req.team)
+    if vacancies <= 0:
+        raise HTTPException(409, "This program has no open roster places.")
     recruit = recruit_pool[req.recruit_index]
+    if recruit.signed or recruit.committed_to:
+        raise HTTPException(409, "Recruit already committed.")
     recruit.committed_to = req.team
     recruit.signed = True
     if hasattr(recruit, "status"):
@@ -4597,6 +4747,8 @@ def offseason_recruiting_resolve(session_id: str):
     offseason = _require_offseason(session)
     recruit_pool = offseason.get("recruit_pool", [])
     recruit_board = offseason.get("recruit_board")
+    if offseason.get("phase") != "recruiting":
+        raise HTTPException(409, "Recruiting is already closed.")
 
     if recruit_board is None:
         raise HTTPException(status_code=400, detail="No recruiting board found")
@@ -4608,7 +4760,7 @@ def offseason_recruiting_resolve(session_id: str):
 
     boards = {human_team: recruit_board}
     all_nil = {human_team: offseason.get("nil_offers", {})}
-    from engine import nil_economy
+    from engine import nil_economy, commissioner_recruiting as market
     if not all_nil[human_team] and nil_economy.gm_for(dynasty, human_team) is not None:
         # The head coach chose the recruits; the general manager prices them.
         human_prog = dynasty._nil_programs.get(human_team)
@@ -4625,7 +4777,8 @@ def offseason_recruiting_resolve(session_id: str):
         player_cards = projected_rosters(offseason.get("player_cards", {}), portal)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    recruit_board.scholarships_available = max(0, COLLEGE_ROSTER_TARGET-len(player_cards.get(human_team, [])))
+    human_overrides = len({r.recruit_id for r in offseason.get("manual_signings", {}).get(human_team, [])})
+    recruit_board.scholarships_available = max(0, COLLEGE_ROSTER_TARGET-len(player_cards.get(human_team, []))-human_overrides)
     team_rosters: Dict[str, list] = {}
     for tn, cards in player_cards.items():
         team_rosters[tn] = [{"position": getattr(c, "position", ""), "overall": c.overall,
@@ -4643,7 +4796,11 @@ def offseason_recruiting_resolve(session_id: str):
         dynasty, {t: r for t, r in team_rosters.items() if t not in retired}, year,
         previous_season, style_configs=team_style_configs)
     for team_name in player_cards:
-        if team_name == human_team or team_name in retired:
+        if team_name in retired:
+            continue
+        # The legacy coach board remains supported; otherwise the coach school
+        # is automated like every other program.
+        if team_name == human_team and recruit_board.offered:
             continue
         prestige = dynasty.team_prestige.get(team_name, 50)
         nil_prog = dynasty._nil_programs.get(team_name)
@@ -4651,7 +4808,8 @@ def offseason_recruiting_resolve(session_id: str):
 
         # Count real vacancies after graduation and confirmed transfers,
         # not the old minimum six / extra four scholarships formula.
-        open_spots = max(0, COLLEGE_ROSTER_TARGET - len(player_cards.get(team_name, [])))
+        overrides = len({r.recruit_id for r in offseason.get("manual_signings", {}).get(team_name, [])})
+        open_spots = max(0, COLLEGE_ROSTER_TARGET - len(player_cards.get(team_name, [])) - overrides)
 
         board, nil = auto_recruit_team(
             team_name=team_name,
@@ -4665,6 +4823,7 @@ def offseason_recruiting_resolve(session_id: str):
             coaching_staff=(dynasty._coaching_staffs or {}).get(team_name),
             style_config=team_style_configs.get(team_name),
             world=world,
+            recruiting_network=market.networks(dynasty, team_name),
         )
         boards[team_name] = board
         all_nil[team_name] = nil
@@ -4682,7 +4841,13 @@ def offseason_recruiting_resolve(session_id: str):
         if human_nil_prog:
             human_nil_prog.recruiting_pool += int(recruit_nil_boost * 0.3)
 
-    # Boosters at the smaller programs raise one offer each for a franchise player.
+    budgets = {t: market.program_budget(dynasty, t)[0] if t in dynasty._nil_programs else 0 for t in boards}
+    try:
+        all_nil, aid_offers = market.merge_funding(dynasty, year, recruit_pool, boards, all_nil, budgets)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+    # Boosters at the smaller programs raise one NIL offer each for a franchise player.
     nil_economy.franchise_recruit_offers(dynasty, boards, all_nil, recruit_pool, year, world)
 
     # Phased signing so the Signing Day Tracker has early/regular/post-bowl data.
@@ -4691,13 +4856,13 @@ def offseason_recruiting_resolve(session_id: str):
         team_boards=boards,
         team_prestige=recruiting_prestige,
         team_regions=team_regions,
-        nil_offers=all_nil,
+        nil_offers=market.decision_offers(all_nil, aid_offers),
         rng=rng,
         team_rosters=team_rosters if team_rosters else None,
         world=world,
     )
     signed = phased["signed_by_team"]
-    nil_economy.record_signings(dynasty, signed, all_nil, year)
+    nil_economy.record_signings(dynasty, signed, all_nil, year, aid_offers)
 
     rankings_tuples = []
     for team, recruits in signed.items():
@@ -4718,6 +4883,11 @@ def offseason_recruiting_resolve(session_id: str):
         "signing_log": phased.get("signing_log", []),
         "phase_summary": phased.get("phase_summary", {}),
         "walkons": {},
+        "scholarship_awards": {t: [{"id": r.recruit_id, "name": r.full_name,
+                                   "fraction": aid_offers[t][r.recruit_id],
+                                   "amount": market.aid_cost(aid_offers[t][r.recruit_id])}
+                                  for r in rows if aid_offers.get(t, {}).get(r.recruit_id, 0)]
+                               for t, rows in signed.items()},
         "recruits": __import__("engine.recruiting", fromlist=["class_record"]).class_record(recruit_pool, signed),
     }
     dynasty._last_recruit_pool = recruit_pool
