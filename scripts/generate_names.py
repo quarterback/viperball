@@ -234,6 +234,14 @@ REGION_TO_ORIGIN = {
     'samoan': ('samoan', 'Samoan'),
     'tongan': ('tongan', 'Tongan'),
     'south_african': ('south_african', 'South African'),
+    'melanesian': ('melanesian', 'Melanesian'),
+    'cook_islands_niue': ('cook_islands_niue', 'Cook Islander'),
+    'kenyan': ('kenyan', 'Kenyan'),
+    'ugandan': ('east_african', 'Ugandan'),
+    'ghanaian': ('ghanaian', 'Ghanaian'),
+    'nigerian': ('nigerian', 'Nigerian'),
+    'maltese': ('maltese', 'Maltese'),
+    'hong_kong': ('hong_kong', 'Hong Konger'),
     'other_intl': ('irish_european', 'Irish'),
 }
 

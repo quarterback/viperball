@@ -301,6 +301,9 @@ class Dynasty:
     # Programs taken out of the league (by the player, or Coast Guard to keep
     # an even count). Older saves may lack it; read it with getattr.
     retired_programs: List[str] = field(default_factory=list)
+    # Where recruiting classes come from, nation by nation
+    # (engine/nationality_mix.py). None means the default mix.
+    nationality_mix: Optional[Dict[str, float]] = None
 
     # Team prestige ratings (updated each offseason)
     team_prestige: Dict[str, int] = field(default_factory=dict)

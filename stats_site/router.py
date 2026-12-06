@@ -1525,6 +1525,22 @@ def _setup_data():
     }
 
 
+def _form_mix(form):
+    """The nations editor form (templates/_nationality_editor.html) as
+    {nation key: percent}. An unchecked nation counts as 0."""
+    mix = {}
+    for name, value in form.multi_items():
+        if not name.startswith("pct__"):
+            continue
+        key = name[5:]
+        try:
+            pct = float(value or 0)
+        except ValueError:
+            pct = 0.0
+        mix[key] = pct if form.get("on__" + key) else 0.0
+    return mix
+
+
 def _form_conferences(form):
     """conf__<team> fields -> {conference: [teams]} (None if the form had none)."""
     out = {}
@@ -1827,9 +1843,13 @@ async def dynasty_index(request: Request):
 
 @router.get("/dynasty/new", response_class=HTMLResponse)
 def dynasty_new_form(request: Request):
+    from engine import nationality_mix as nm
+    mix = nm.load_pregame()
+    nations = {"custom": mix is not None,
+               "overseas": round(nm.overseas_share(mix or nm.default_mix()) * 100)}
     return templates.TemplateResponse("dynasty/new.html", _ctx(
         request, section="dynasty", playoff_sizes=[4, 8, 12, 16, 24, 32], **_setup_data(),
-        team_cards=_team_cards(),
+        team_cards=_team_cards(), nations=nations,
     ))
 
 
@@ -1872,6 +1892,48 @@ async def dynasty_new_submit(request: Request):
     if not saved:
         target += "?err=" + quote(_SAVE_FAILED)
     return RedirectResponse(target, status_code=303)
+
+
+@router.post("/dynasty/{session_id}/nationalities")
+async def dynasty_nationalities_submit(request: Request, session_id: str):
+    """The nations editor in the commissioner editor: where this dynasty's
+    future recruiting classes come from."""
+    from starlette.responses import RedirectResponse
+    from urllib.parse import quote
+    form = await request.form()
+    back = f"/stats/dynasty/{session_id}/?view=editor"
+    code, data = await _api_call("POST", f"/sessions/{session_id}/dynasty/nationality-mix",
+                                 {"mix": _form_mix(form)})
+    if code >= 400:
+        msg = data.get("detail", code) if isinstance(data, dict) else code
+        return RedirectResponse(f"{back}&err={quote(str(msg))}", status_code=303)
+    saved = await run_in_threadpool(_save_session, session_id)
+    if not saved:
+        return RedirectResponse(f"{back}&err={quote(_SAVE_FAILED)}", status_code=303)
+    return RedirectResponse(f"{back}&ok={quote('Nations saved. They apply to new classes.')}", status_code=303)
+
+
+@router.get("/editor/", response_class=HTMLResponse)
+async def pregame_editor(request: Request):
+    """The editor from the main menu: settings the next new dynasty starts with."""
+    code, mix_view = await _api_call("GET", "/editor/nationality-mix")
+    if code >= 400:
+        raise HTTPException(code, "The editor isn't available")
+    return templates.TemplateResponse("editor/index.html", _ctx(
+        request, section="tools", nation_mix=mix_view))
+
+
+@router.post("/editor/nationalities")
+async def pregame_nationalities_submit(request: Request):
+    from starlette.responses import RedirectResponse
+    from urllib.parse import quote
+    form = await request.form()
+    back = "/stats/editor/"
+    code, data = await _api_call("POST", "/editor/nationality-mix", {"mix": _form_mix(form)})
+    if code >= 400:
+        msg = data.get("detail", code) if isinstance(data, dict) else code
+        return RedirectResponse(f"{back}?err={quote(str(msg))}", status_code=303)
+    return RedirectResponse(f"{back}?ok={quote('Saved. Your next new dynasty will use these nations.')}", status_code=303)
 
 
 @router.post("/dynasty/{session_id}/conferences")
@@ -1993,6 +2055,9 @@ async def dynasty_hub(request: Request, session_id: str):
     _coach_team = getattr(getattr(_dyn, "coach", None), "team_name", None)
     ctx["current_books"] = (getattr(_dyn, "playbook_assignments", {}) or {}).get(_coach_team, {}) if _dyn else {}
     ctx["view"] = request.query_params.get("view", "command")
+    if ctx["view"] == "editor":
+        code, mix_view = await _api_call("GET", f"/sessions/{session_id}/dynasty/nationality-mix")
+        ctx["nation_mix"] = mix_view if code < 400 else None
     if _dyn is not None and _coach_team:
         try:
             ctx["front_gm"], _ = _front_office_ctx(_dyn, _coach_team, _dyn.current_year)

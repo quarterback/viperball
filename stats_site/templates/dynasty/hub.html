@@ -3,6 +3,7 @@
 {% from "_playbook_selects.html" import playbook_selects %}
 {% from "_career_kit.html" import kit_css %}
 {% from "_realign.html" import realign_editor, realign_assets %}
+{% from "_nationality_editor.html" import nationality_editor %}
 {% from "_style_pick.html" import style_pick_assets, book_card_assets %}
 {% set here = '/stats/dynasty/' ~ session_id ~ '/' %}
 {% set c = status.coach %}
@@ -95,7 +96,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
 </div>
 
 <nav class="tabs" aria-label="Dynasty">
-  {% for key, label in [('command', 'This year'), ('programs', 'Programs'), ('conferences', 'Conferences'), ('history', 'Team history'), ('awards', 'Awards'), ('records', 'Record book')] %}
+  {% for key, label in [('command', 'This year'), ('programs', 'Programs'), ('conferences', 'Conferences'), ('editor', 'Commissioner editor'), ('history', 'Team history'), ('awards', 'Awards'), ('records', 'Record book')] %}
   <a href="{{ here }}?view={{ key }}" {% if view == key %}class="active" aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
@@ -295,6 +296,21 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
     {% else %}
     <p class="vb-body">No conference map is available for this dynasty.</p>
     {% endif %}
+  </section>
+
+{% elif view == 'editor' %}
+  <section class="ck-sec" aria-labelledby="ed-h">
+    <h2 id="ed-h">Commissioner editor</h2>
+    <h3>Nations</h3>
+    <p class="vb-body">Set each nation's share of every recruiting class.</p>
+    {% if nation_mix %}
+    {{ nationality_editor(nation_mix, '/stats/dynasty/' ~ session_id ~ '/nationalities',
+         'Changes apply to classes that start ninth grade in ' ~ nation_mix.takes_effect_year ~ ' and later. Players already in the pipeline don\'t change.') }}
+    {% else %}
+    <p class="vb-body">The nations editor isn't available for this dynasty.</p>
+    {% endif %}
+    <h3 style="margin-top:24px">Recruits</h3>
+    <p class="vb-body">To edit recruits or sign them directly to a program, open <a href="{{ here }}?view=command&amp;legacy_recruiting=1#offseason">This year</a> during recruiting.</p>
   </section>
 
 {% elif view == 'programs' %}
