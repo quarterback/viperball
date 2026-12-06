@@ -4438,7 +4438,6 @@ class MarketRecruitAction(BaseModel):
     recruit_id: str = ""
     region: str = ""
     level: str = "basic"
-    aid: float = 0.0
     nil: float = 0.0
     auto_fill: bool = True
 
@@ -4536,7 +4535,7 @@ def commissioner_recruiting_market(session_id: str, team: Optional[str] = None,
     return {"team": team, "schools": schools, "year": year, "vacancies": vacancies,
             "budget": budget, "annual_budget": annual, "reserved": market.reserved(plan),
             "remaining": max(0, budget - market.reserved(plan)),
-            "nil_limit": int(PLAYER_CAP * annual), "aid_unit": market.FULL_AID,
+            "nil_limit": int(PLAYER_CAP * annual),
             "points": market.SCOUT_POINTS - plan["scouting_spent"], "markets": markets,
             "countries": sorted(country_counts), "positions": sorted({r.position for r in pool}),
             "recruits": visible, "total": total, "page": page, "pages": pages,
@@ -4567,7 +4566,7 @@ def commissioner_recruiting_action(session_id: str, req: MarketRecruitAction):
                 market.scout(dynasty, year, team, recruit, req.level,
                              scouting_error=scouting_error(staff, recruit.position))
             else:
-                market.set_offer(dynasty, year, team, recruit, req.aid, req.nil, vacancies)
+                market.set_offer(dynasty, year, team, recruit, req.nil, vacancies)
         else:
             raise ValueError("Unknown recruiting action.")
     except ValueError as exc:
@@ -4843,7 +4842,7 @@ def offseason_recruiting_resolve(session_id: str):
 
     budgets = {t: market.program_budget(dynasty, t)[0] if t in dynasty._nil_programs else 0 for t in boards}
     try:
-        all_nil, aid_offers = market.merge_funding(dynasty, year, recruit_pool, boards, all_nil, budgets)
+        all_nil = market.merge_funding(dynasty, year, recruit_pool, boards, all_nil, budgets)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
 
@@ -4856,13 +4855,13 @@ def offseason_recruiting_resolve(session_id: str):
         team_boards=boards,
         team_prestige=recruiting_prestige,
         team_regions=team_regions,
-        nil_offers=market.decision_offers(all_nil, aid_offers),
+        nil_offers=all_nil,
         rng=rng,
         team_rosters=team_rosters if team_rosters else None,
         world=world,
     )
     signed = phased["signed_by_team"]
-    nil_economy.record_signings(dynasty, signed, all_nil, year, aid_offers)
+    nil_economy.record_signings(dynasty, signed, all_nil, year)
 
     rankings_tuples = []
     for team, recruits in signed.items():
@@ -4883,11 +4882,6 @@ def offseason_recruiting_resolve(session_id: str):
         "signing_log": phased.get("signing_log", []),
         "phase_summary": phased.get("phase_summary", {}),
         "walkons": {},
-        "scholarship_awards": {t: [{"id": r.recruit_id, "name": r.full_name,
-                                   "fraction": aid_offers[t][r.recruit_id],
-                                   "amount": market.aid_cost(aid_offers[t][r.recruit_id])}
-                                  for r in rows if aid_offers.get(t, {}).get(r.recruit_id, 0)]
-                               for t, rows in signed.items()},
         "recruits": __import__("engine.recruiting", fromlist=["class_record"]).class_record(recruit_pool, signed),
     }
     dynasty._last_recruit_pool = recruit_pool
