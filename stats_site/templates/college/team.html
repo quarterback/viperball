@@ -111,7 +111,7 @@
   <div class="tm-id">
     <p class="tm-crumb"><a href="/stats/">Home</a> / <a href="/stats/college/{{ session_id }}/">Season</a>{% if record and record.conference %} / {{ record.conference }}{% endif %}</p>
     <h1>{{ team.name }} {{ team.mascot }}</h1>
-    <p class="tm-line">{% if record %}{{ record.wins }} and {{ record.losses }}{% if record.ties %} and {{ record.ties }}{% endif %}{% endif %}{% if team.city and team.state %}{% if record %} · {% endif %}{{ team.city }}, {{ team.state }}{% endif %}{% if hc %} · Head coach {{ hc.name }}{% endif %}{% if prestige %} · Prestige {{ prestige }}{% endif %}</p>
+    <p class="tm-line">{% if record %}{{ record.wins }}-{{ record.losses }}{% if record.ties %}-{{ record.ties }}{% endif %}{% endif %}{% if team.city and team.state %}{% if record %} · {% endif %}{{ team.city }}, {{ team.state }}{% endif %}{% if hc %} · Head coach {{ hc.name }}{% endif %}{% if prestige %} · Prestige {{ prestige }}{% endif %}</p>
     {% if banners %}
     <div class="tm-banners">
       {% for b in banners %}<span class="vb-chip">{% if b.count > 1 %}{{ b.count }} times {% endif %}{{ b.label }}{% if b.years %} {{ b.years|join(', ') }}{% endif %}</span>{% endfor %}
@@ -121,7 +121,7 @@
   {% if last %}
   {% set lh = (last.home_team == team_name) %}
   {% set my = last.home_score if lh else last.away_score %}{% set op = last.away_score if lh else last.home_score %}
-  <a class="vb-btn tm-last" href="/stats/college/{{ session_id }}/game/{{ last.week }}/{{ last.week_game_idx }}">Last game: {% if my > op %}won{% elif my < op %}lost{% else %}tied{% endif %} {{ sc(my) }} to {{ sc(op) }}</a>
+  <a class="vb-btn tm-last" href="/stats/college/{{ session_id }}/game/{{ last.week }}/{{ last.week_game_idx }}">Last game: {% if my > op %}won{% elif my < op %}lost{% else %}tied{% endif %} {{ sc([my, op]|max) }}-{{ sc([my, op]|min) }}</a>
   {% endif %}
 </div>
 
@@ -253,7 +253,7 @@
         <td>{{ c.calls|join(", ") if c.calls else "None" }}{% if c.former_hc %} <span class="vb-chip">Former HC</span>{% endif %}</td>
         <td>{{ c.classification_label }}</td>
         <td>{{ c.composure_label }}</td>
-        <td class="num">{{ c.career_wins }} and {{ c.career_losses }}</td>
+        <td class="num">{{ c.career_wins }}-{{ c.career_losses }}</td>
         <td class="num">{{ '%.3f'|format(c.win_pct) }}</td>
         <td class="num" data-sort="{{ c.salary or 0 }}">{% if c.salary %}{{ c.salary|bucks }}{% endif %}</td>
         <td class="num">{{ c.years_left }}</td>
@@ -384,7 +384,7 @@
     <tr>
       <td class="vb-num">{% if g.get('bowl_name') %}Bowl{% elif g.get('is_playoff') %}Playoff{% else %}{{ g.week }}{% endif %}</td>
       <td>{{ 'vs' if is_home else 'at' }} <a href="/stats/college/{{ session_id }}/team/{{ opponent }}">{{ opponent }}</a></td>
-      <td>{% if g.completed %}<a href="/stats/college/{{ session_id }}/game/{{ g.week }}/{{ g.week_game_idx }}"><span class="{% if my > op %}w{% elif my < op %}l{% else %}t{% endif %}">{% if my > op %}Won{% elif my < op %}Lost{% else %}Tied{% endif %}</span> {{ sc(my) }} to {{ sc(op) }}</a>{% else %}<span class="vb-meta">Not played yet</span>{% endif %}</td>
+      <td>{% if g.completed %}<a href="/stats/college/{{ session_id }}/game/{{ g.week }}/{{ g.week_game_idx }}"><span class="{% if my > op %}w{% elif my < op %}l{% else %}t{% endif %}">{% if my > op %}W{% elif my < op %}L{% else %}T{% endif %}</span> {{ sc([my, op]|max) }}-{{ sc([my, op]|min) }}</a>{% else %}<span class="vb-meta">Not played yet</span>{% endif %}</td>
       <td class="num">{% if g.completed and g.get('home_dtw') is not none %}{% set my_dtw = g.home_dtw if is_home else g.away_dtw %}{% set opp_dtw = g.away_dtw if is_home else g.home_dtw %}<span class="{% if my_dtw > opp_dtw %}stat-good{% elif my_dtw < opp_dtw %}stat-bad{% endif %}">{{ "%.0f"|format(my_dtw * 100) }}%</span>{% if g.get('dtw_upset') %} <span class="vb-chip" title="The team that deserved to win lost">Upset</span>{% endif %}{% endif %}</td>
       <td><span class="vb-chips">
         {% if g.get('bowl_name') %}<span class="vb-chip">{{ g.bowl_name }}</span>{% endif %}
@@ -426,7 +426,7 @@
     <div><dt title="Actual wins minus expected wins. Above zero means lucky.">Luck</dt><dd class="{% if record.dtw.luck_differential > 1 %}stat-good{% elif record.dtw.luck_differential < -1 %}stat-bad{% endif %}">{{ "%+.1f"|format(record.dtw.luck_differential) }}</dd></div>
     <div><dt title="Wins where the opponent deserved to win more">Lucky wins</dt><dd>{{ record.dtw.lucky_wins }}</dd></div>
     <div><dt title="Losses where this team deserved to win more">Unlucky losses</dt><dd>{{ record.dtw.unlucky_losses }}</dd></div>
-    <div><dt>Deserved record</dt><dd>{{ record.dtw.dtw_record|replace('-', ' and ') }}</dd></div>
+    <div><dt>Deserved record</dt><dd>{{ record.dtw.dtw_record }}</dd></div>
     <div><dt>Expected win rate</dt><dd>{{ "%.1f"|format(record.dtw.expected_win_pct * 100) }}%</dd></div>
     <div><dt title="Scoring efficiency on penalty kill drives while leading">Penalty kill efficiency</dt><dd>{{ "%.2f"|format(record.dtw.avg_pk_efficiency) }}</dd></div>
     <div><dt title="Gap between power play and penalty kill scoring rates. Lower is better.">Mess rate</dt><dd class="{% if record.dtw.avg_mess_rate > 30 %}stat-bad{% elif record.dtw.avg_mess_rate < 10 %}stat-good{% endif %}">{{ record.dtw.avg_mess_rate }}%</dd></div>

@@ -201,9 +201,9 @@
       <td>
         {% if g.get('completed') and g.get('score') %}
         {% set sp = g.score.split('-') %}
-        {% set word = 'Won' if g.get('won') == true else ('Tied' if g.get('won') is none else 'Lost') %}
+        {% set word = 'W' if g.get('won') == true else ('T' if g.get('won') is none else 'L') %}
         {% set cls = 'w' if g.get('won') == true else ('t' if g.get('won') is none else 'l') %}
-        {% if g.get('matchup_key') %}<a href="/stats/pro/{{ league }}/{{ session_id }}/game/{{ g.week }}/{{ g.matchup_key }}">{% endif %}<span class="lg-res {{ cls }}">{{ word }}</span> {{ sp[0] }} to {{ sp[1] if sp|length > 1 else '' }}{% if g.get('matchup_key') %}</a>{% endif %}
+        {% if g.get('matchup_key') %}<a href="/stats/pro/{{ league }}/{{ session_id }}/game/{{ g.week }}/{{ g.matchup_key }}">{% endif %}<span class="lg-res {{ cls }}">{{ word }}</span> {% if sp|length > 1 %}{{ [sp[0]|float, sp[1]|float]|max|stat }}-{{ [sp[0]|float, sp[1]|float]|min|stat }}{% else %}{{ sp[0] }}{% endif %}{% if g.get('matchup_key') %}</a>{% endif %}
         {% elif g.get('result') %}{{ g.result }}
         {% else %}<span class="vb-meta">Not played yet</span>
         {% endif %}

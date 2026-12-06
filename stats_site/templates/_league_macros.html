@@ -23,11 +23,10 @@
 </li>
 {% endmacro %}
 
-{# Win, loss or tie word for a result column #}
+{# Result column the way sports sites print it: W, L or T, then the winning score first (W 34-17, L 24-17) #}
 {% macro result(us, them, href=none) %}
 {% set cls = 'w' if us > them else ('l' if us < them else 't') %}
-{% set word = 'Won' if us > them else ('Lost' if us < them else 'Tied') %}
-{% if href %}<a href="{{ href }}">{% endif %}<span class="lg-res {{ cls }}">{{ word }}</span> {{ us|stat }} to {{ them|stat }}{% if href %}</a>{% endif %}
+{% if href %}<a href="{{ href }}">{% endif %}<span class="lg-res {{ cls }}">{{ cls|upper }}</span> {{ [us, them]|max|stat }}-{{ [us, them]|min|stat }}{% if href %}</a>{% endif %}
 {% endmacro %}
 
 {# Rating meter, the same bar the college roster uses #}
