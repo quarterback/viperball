@@ -587,6 +587,30 @@ class FormationShell(Enum):
 # Plays that end with the officials spotting the ball, and the yardage
 # counters a bad spot changes.
 SPOT_PLAY_TYPES = {"run", "lateral_chain", "kick_pass", "trick_play"}
+
+# Field goals before 6th down only late in a half (December 2026): seconds
+# left in the 2nd quarter and in the 4th quarter.
+FG_EARLY_WINDOW_HALF = 180
+FG_EARLY_WINDOW_GAME = 300
+
+# Late down defensive clamp bases (see _late_down_defensive_clamp).
+LATE_DOWN_CLAMP_4TH = 0.36
+LATE_DOWN_CLAMP_5TH = 0.52
+
+# Rugby passing model for laterals (December 2026). Rugby union and league
+# teams pass the ball well over a hundred times a match and lose only a
+# handful of passes to handling errors and intercepts, so one pass is safe
+# and the risk builds over a chain. Laterals follow that shape.
+LATERAL_EXCHANGE_RISK = 0.022    # handling error on one exchange, average hands
+LATERAL_ERROR_FLOOR = 0.01       # whole chain, after weather, fatigue and style
+LATERAL_ERROR_CAP = 0.22
+LATERAL_INT_BASE = 0.006         # intercept on one pass, average reader and passer
+LATERAL_INT_DEPTH_STEP = 0.35    # each later, wider pass is easier to read
+LATERAL_INT_FLOOR = 0.002
+LATERAL_INT_CAP = 0.035
+LATERAL_INT_CAP_TRAP = 0.06      # a defense built to jump the chain
+LATERAL_BREAK_BASE = 0.07        # chain that keeps the ball gets outside the last man
+LATERAL_BREAK_YARDS = 15         # average gain on a line break before any breakaway
 SPOT_YARD_COUNTERS = ("game_yards", "game_rushing_yards", "game_lateral_yards",
                       "game_kick_pass_yards", "game_kick_pass_passing_yards",
                       "game_kick_pass_receiving_yards")
@@ -10469,6 +10493,14 @@ class ViperballEngine:
         elif quarter >= 3 and score_diff > 9:
             clock_pressure = True  # Comfortable lead, take safe points
 
+        # Field goals wait for 6th down (December 2026). Before 6th down a
+        # coach keeps driving and saves the tee for the last down, except
+        # late in a half: the last three minutes before halftime, the last
+        # five of the game, and overtime. Snap kicks keep their own rules.
+        fg_window = ((quarter == 2 and time_left <= FG_EARLY_WINDOW_HALF)
+                     or (quarter == 4 and time_left <= FG_EARLY_WINDOW_GAME)
+                     or quarter > 4)
+
         # "Green light" — kicker/coach traits that authorize early kicks
         off_mods = self._coaching_mods()
         trait_fx = off_mods.get("hidden_trait_effects", {})
@@ -10564,7 +10596,7 @@ class ViperballEngine:
             if garbage_trailing:
                 if fg_distance <= dk_comfort and dk_success >= bar(0.50):
                     return PlayType.DROP_KICK
-                if fg_distance <= 35 and pk_success >= 0.75:
+                if fg_window and fg_distance <= 35 and pk_success >= 0.75:
                     return PlayType.PLACE_KICK
 
             # Stalled drive in range: a snap kick is legal on any down and a
@@ -10582,8 +10614,9 @@ class ViperballEngine:
                     and fg_distance <= dk_comfort and dk_success >= bar(0.70) + self._miss_turnover_margin()):
                 return PlayType.DROP_KICK
 
-            # Badly stalled and out of snap kick range: take the field goal.
-            if (not pk_futile and dk_success < bar(0.55)
+            # Badly stalled and out of snap kick range late in a half: take
+            # the field goal.
+            if (fg_window and not pk_futile and dk_success < bar(0.55)
                     and ytg >= V2_ENGINE_CONFIG.get("kick_4th_down_fg_min_ytg", 14) + td_lean * (25 if td_lean > 0 else 12)
                     and pk_success >= V2_ENGINE_CONFIG.get("kick_fg_min_success", 0.70)):
                 return PlayType.PLACE_KICK
@@ -10628,7 +10661,8 @@ class ViperballEngine:
 
             # Bonus possessions: more liberal — cash in points.
             # Still prefer going for it on short yardage.
-            if is_bonus and ytg >= 8 and best_kick and not dk_futile:
+            if (is_bonus and ytg >= 8 and best_kick and not dk_futile
+                    and (best_kick == PlayType.DROP_KICK or fg_window)):
                 return best_kick
 
             # Clock pressure: end of half or late Q4 with long yardage.
@@ -10637,7 +10671,7 @@ class ViperballEngine:
             if clock_pressure and ytg >= 12 and best_kick:
                 if not dk_futile and dk_success >= bar(0.35):
                     return PlayType.DROP_KICK
-                if not pk_futile and pk_success >= 0.40:
+                if fg_window and not pk_futile and pk_success >= 0.40:
                     return PlayType.PLACE_KICK
 
             # V3.2 — Garbage-time trailing: don't save for 6th.
@@ -10648,7 +10682,7 @@ class ViperballEngine:
             if garbage_trailing:
                 if fg_distance <= dk_comfort and dk_success >= bar(0.40):
                     return PlayType.DROP_KICK
-                if fg_distance <= 40 and pk_success >= 0.65:
+                if fg_window and fg_distance <= 40 and pk_success >= 0.65:
                     return PlayType.PLACE_KICK
 
             # 5th down is the natural snap kick down: a miss keeps the ball
@@ -10662,9 +10696,10 @@ class ViperballEngine:
                                    + 4 * territory_bias + td_lean * 12 - clinic_kick_shift)):
                 return PlayType.DROP_KICK
 
-            # Stalled outside snap kick range but inside field goal range:
-            # put 3 on the board. A miss on 5th down keeps the ball.
-            if (not pk_futile and pk_success >= V2_ENGINE_CONFIG.get("kick_fg_min_success", 0.70)
+            # Stalled outside snap kick range but inside field goal range,
+            # late in a half: put 3 on the board. A miss on 5th down keeps
+            # the ball.
+            if (fg_window and not pk_futile and pk_success >= V2_ENGINE_CONFIG.get("kick_fg_min_success", 0.70)
                     and ytg >= V2_ENGINE_CONFIG.get("kick_5th_down_fg_min_ytg", 8) + td_lean * 12):
                 return PlayType.PLACE_KICK
 
@@ -10877,11 +10912,14 @@ class ViperballEngine:
         matchup_scale = max(0.15, min(2.2, math.exp(gap_norm * 5.0)))
 
         # Base clamp probability per down, scaled by matchup
+        # December 2026: the 4th and 5th down bases went up (from 20% and
+        # 35%, then a second step on the owner's call) so more series stall
+        # short of the line to gain and end in a 6th down punt or kick.
         if down == 4:
-            clamp_prob = min(0.45, 0.20 * matchup_scale)
+            clamp_prob = min(0.60, LATE_DOWN_CLAMP_4TH * matchup_scale)
             yard_range = (-0.10, 0.25)
         elif down == 5:
-            clamp_prob = min(0.60, 0.35 * matchup_scale)
+            clamp_prob = min(0.72, LATE_DOWN_CLAMP_5TH * matchup_scale)
             yard_range = (-0.15, 0.20)
         else:  # down >= 6
             # 6th down: coin-flip baseline, matchup can push above 50%
@@ -14867,6 +14905,54 @@ class ViperballEngine:
         }
         return sack_base, rusher, blocker
 
+    # ── Rugby passing model for laterals (December 2026) ──
+    def _lateral_exchange_risk(self, passer, catcher) -> float:
+        """Handling risk on one lateral exchange.
+
+        Rugby teams make well over a hundred passes a match and lose only a
+        handful to handling errors, so a single pass is safe in good hands.
+        A poor passer or poor hands on the catch raise it.
+        """
+        pass_skill = scale_rating(getattr(passer, "lateral_skill", 70), "rescale_turnovers")
+        hands = scale_rating(getattr(catcher, "hands", 70), "rescale_turnovers")
+        risk = LATERAL_EXCHANGE_RISK
+        risk *= 1 + (70 - pass_skill) / 80.0
+        risk *= 1 + (70 - hands) / 80.0
+        return max(0.005, min(0.08, risk))
+
+    def _lateral_fatigue_mult(self) -> float:
+        """Handling errors climb as the attacking side tires."""
+        stamina = (self.state.home_stamina if self.state.possession == "home"
+                   else self.state.away_stamina)
+        return 1.0 + max(0.0, 80.0 - stamina) / 60.0
+
+    def _lateral_pass_read(self, pass_index: int) -> float:
+        """How readable a pass is to the defense.
+
+        The first pass off the snap is quick and short. Each later pass in
+        a chain is wider and flatter, and the defense has had longer to read
+        it. A rush defense that comes up fast jumps more of them.
+        """
+        pressure = self._current_defense().get("pressure_factor", 0.5)
+        return (1.0 + LATERAL_INT_DEPTH_STEP * pass_index) * (0.7 + 0.6 * pressure)
+
+    def _lateral_break_chance(self, chain_length, carrier, width, pursuit_mod) -> float:
+        """Chance a chain that keeps the ball beats the last defender."""
+        speed = scale_rating(getattr(carrier, "speed", 70), "rescale_speed")
+        chance = LATERAL_BREAK_BASE
+        chance *= 1 + 0.15 * max(0, chain_length - 2)
+        chance *= 1 + (speed - 75) / 60.0
+        chance *= 1 + max(-0.5, width.get("value", 0.0))
+        chance *= self._lateral_edge_room()
+        chance /= max(0.85, pursuit_mod)
+        return max(0.02, min(0.20, chance))
+
+    def _lateral_edge_room(self) -> float:
+        """Yard multiplier on a chain that survives: a rush defense leaves
+        the edge open, a drift defense holds it."""
+        pressure = self._current_defense().get("pressure_factor", 0.5)
+        return max(0.90, min(1.15, 1.0 + 0.25 * (pressure - 0.5)))
+
     def compute_lateral_pursuit_quality(self, def_team) -> float:
         """Style-aware lateral pursuit quality modifier.
 
@@ -15942,6 +16028,8 @@ class ViperballEngine:
                 tags.append("checked up short of the goal line")
         if st.get("sideline_room") is not None and st["sideline_room"] <= 8:
             tags.append("caught near the sideline")
+        if (ctx or {}).get("line_break") and play.play_type == "lateral_chain":
+            tags.append("line break")
         if tags and play.description:
             head, sep, tail = play.description.partition(" | ")
             play.description = f"{head} [{', '.join(tags)}]{sep}{tail}"
@@ -15955,6 +16043,7 @@ class ViperballEngine:
             "room": (ctx or {}).get("room"), "defenders": (ctx or {}).get("defenders"),
             "value": (ctx or {}).get("value"),
             "end_x": round(x_end, 2), "out_of_bounds": out or None,
+            "line_break": (ctx or {}).get("line_break") or None,
         }
 
     def _calculate_viper_advantage(self, viper_alignment, play_direction):
@@ -16854,9 +16943,11 @@ class ViperballEngine:
         width = self._width_attack(family.value, planned=planned_lane)
 
         # ── Lateral interception check ──
-        # Defenders can read the lateral and pick it off.
-        # ~3% base per lateral in the chain, modified by defender awareness
-        # vs thrower lateral skill. Laterals are risky — chaos breeds turnovers.
+        # Rugby passing model (December 2026). In rugby union and league a
+        # pass is the safe way to move the ball, and an intercept is rare: a
+        # defender has to read a flat pass and step into it. The risk grows
+        # on the later, wider passes of a chain, where the defense has had
+        # time to read it, and against a rush defense that comes up fast.
         def_team = self.get_defensive_team()
         lateral_defenders = self._get_defenders_by_group(def_team)["all"]
         # A Rover positioned near the supporting runner has a clearer read
@@ -16879,7 +16970,10 @@ class ViperballEngine:
         for lat_idx in range(chain_length):
             thrower = players_involved[lat_idx] if lat_idx < len(players_involved) else players_involved[-1]
             thrower_skill = getattr(thrower, 'lateral_skill', 70)
-            int_chance = 0.05 * (1 + (scale_rating(avg_def_awareness, "rescale_turnovers") - 70) / 100) * (1 - (scale_rating(thrower_skill, "rescale_turnovers") - 70) / 200)
+            int_chance = (LATERAL_INT_BASE
+                          * (1 + (scale_rating(avg_def_awareness, "rescale_turnovers") - 70) / 100)
+                          * (1 - (scale_rating(thrower_skill, "rescale_turnovers") - 70) / 200))
+            int_chance *= self._lateral_pass_read(lat_idx)
             int_chance *= _gm_int_red
             int_chance *= self._def_sig("lateral_int")
             # V4: Pursuit quality scales INT/fumble chance
@@ -16896,7 +16990,9 @@ class ViperballEngine:
             elif trap.get("package_id") == _XC.D_STAGGER and lat_idx >= 1:
                 # A defender sits at the second runner's depth.
                 int_chance *= 1 + trap.get("package_strength", 0.0) * .50
-            int_chance = max(0.025, min(0.15 if trap.get("package_id") == "chaos_lateral_trap" else 0.10, int_chance))
+            int_chance = max(LATERAL_INT_FLOOR,
+                             min(LATERAL_INT_CAP_TRAP if trap.get("package_id") == "chaos_lateral_trap"
+                                 else LATERAL_INT_CAP, int_chance))
             if random.random() < int_chance:
                 if target is not None and self._offensive_plan_event is not None:
                     self._offensive_plan_event["clinic_intercepted_transfer"] = lat_idx + 1
@@ -16981,13 +17077,22 @@ class ViperballEngine:
                         laterals=chain_length,
                     )
 
-        # ── Lateral fumble check ──
-        base_lateral_fumble = 0.12
-        fumble_prob = base_lateral_fumble + (chain_length - 2) * 0.05
-        if target is not None:
-            from .clinic_playbook import compound_fumble_probability
-            fumble_prob = compound_fumble_probability(chain_length, base_lateral_fumble)
+        # ── Lateral handling error check ──
+        # Rugby passing model (December 2026). Each exchange carries a small
+        # handling risk set by the passer's lateral skill and the catcher's
+        # hands, so a chain's risk compounds pass by pass instead of starting
+        # from a flat chance. Errors climb in the wet and as legs go.
+        exchange_risks = []
+        for ex in range(chain_length):
+            passer = players_involved[min(ex, len(players_involved) - 1)]
+            catcher = players_involved[min(ex + 1, len(players_involved) - 1)]
+            exchange_risks.append(self._lateral_exchange_risk(passer, catcher))
+        fumble_prob = 1.0
+        for r in exchange_risks:
+            fumble_prob *= (1.0 - r)
+        fumble_prob = 1.0 - fumble_prob
         fumble_prob *= self._ball_handling("lateral_fumble_mult")
+        fumble_prob *= self._lateral_fatigue_mult()
         delta_call = self._active_dc_call()
         if delta_call.get("package_id") == "ppd_strip_exchange":
             fumble_prob *= 1 + .15 * delta_call.get("package_strength", 0.0)
@@ -17003,7 +17108,7 @@ class ViperballEngine:
             # how often it comes loose (a lineman's hands show here).
             worst = min(_old(getattr(p, "hands", 35)) for p in players_involved[1:])
             fumble_prob *= 1 + max(0.0, 70 - worst) / 60.0
-        fumble_prob = max(0.05, min(0.40, fumble_prob))
+        fumble_prob = max(LATERAL_ERROR_FLOOR, min(LATERAL_ERROR_CAP, fumble_prob))
         if target is not None and self._offensive_plan_event is not None:
             self._offensive_plan_event["clinic_fumble_probability"] = round(fumble_prob, 4)
 
@@ -17011,7 +17116,10 @@ class ViperballEngine:
             yards_gained = random.randint(-5, 8)
             old_pos = self.state.field_position
 
-            fumbler = random.choice(players_involved)
+            # The catcher on the exchange that went wrong drops it; the
+            # riskier exchanges are the likelier ones to fail.
+            failed = random.choices(range(len(exchange_risks)), weights=exchange_risks, k=1)[0]
+            fumbler = players_involved[min(failed + 1, len(players_involved) - 1)]
             fumbler.game_fumbles += 1
 
             recovered_by, is_bell = self._resolve_fumble_recovery(self.state.field_position, fumbler)
@@ -17160,11 +17268,30 @@ class ViperballEngine:
                                          * self._defense_read_yard_multiplier(family)
                                          * (1.0 + self._called_run_delta(family))))
 
+        # A rush defense that came up to jump the pass has left the edge;
+        # a chain that gets past it finds more room. A drift defense
+        # gives up fewer intercepts and holds the edge better.
+        if yards_gained > 0:
+            yards_gained = max(0, round(yards_gained * self._lateral_edge_room()))
+
+        # Line break. Rugby's passing moves are how attacks get outside the
+        # last defender: each pass draws a tackler and the overlap opens on
+        # the edge. Longer chains, quick carriers and room on the wide side
+        # make the break likelier; good pursuit and a held edge take it away.
+        line_break = False
+        if not width.get("squeezed") and random.random() < self._lateral_break_chance(
+                chain_length, players_involved[-1], width, _lat_pursuit_mod):
+            line_break = True
+            width["line_break"] = True
+            yards_gained = max(yards_gained, int(random.gauss(LATERAL_BREAK_YARDS, 5)))
+
         # Breakaway check on lateral chains
         yards_gained = self._breakaway_check(yards_gained, team, carrier=players_involved[-1])
 
-        # V2.9: Late-down defensive intensity clamp
-        yards_gained = self._late_down_defensive_clamp(yards_gained)
+        # V2.9: Late-down defensive intensity clamp. A line break is already
+        # past the last defender, so the clamp does not cut it short.
+        if not line_break:
+            yards_gained = self._late_down_defensive_clamp(yards_gained)
         if yards_gained < 0:
             lat_tackler.game_tfl += 1
         new_position = min(100, self.state.field_position + yards_gained)
@@ -17682,11 +17809,13 @@ class ViperballEngine:
                     lat_player.game_touches += 1
 
                     # Lateral fumble check
-                    lat_fum_rate = 0.03 + (chain_fumble_bonus if lat_i == 0 else 0.0)
                     thrower = receiver if lat_i == 0 else lat_player
                     thrower_skill = getattr(thrower, 'lateral_skill', 70)
-                    lat_fum_rate *= (1 - (scale_rating(thrower_skill, "rescale_turnovers") - 70) / 200)
-                    lat_fum_rate = max(0.015, min(0.08, lat_fum_rate))
+                    lat_fum_rate = (self._lateral_exchange_risk(thrower, lat_player)
+                                    + (chain_fumble_bonus if lat_i == 0 else 0.0))
+                    lat_fum_rate *= self._ball_handling("lateral_fumble_mult")
+                    lat_fum_rate *= self._lateral_fatigue_mult()
+                    lat_fum_rate = max(0.008, min(0.08, lat_fum_rate))
 
                     if random.random() < lat_fum_rate:
                         chain_fumbled = True
@@ -17718,7 +17847,10 @@ class ViperballEngine:
                             break
 
                     # Lateral INT check
-                    int_rate = 0.05 * (1 + (scale_rating(avg_def_aware, "rescale_turnovers") - 70) / 100) * (1 - (scale_rating(thrower_skill, "rescale_turnovers") - 70) / 200)
+                    int_rate = (LATERAL_INT_BASE
+                                * (1 + (scale_rating(avg_def_aware, "rescale_turnovers") - 70) / 100)
+                                * (1 - (scale_rating(thrower_skill, "rescale_turnovers") - 70) / 200))
+                    int_rate *= self._lateral_pass_read(lat_i)
                     # V4: Pursuit quality scales INT chance
                     int_rate *= _kl_pursuit_mod
                     int_rate *= self._def_sig("lateral_int")
@@ -17729,7 +17861,7 @@ class ViperballEngine:
                         if lat_i == 0:
                             self._cross_count(_kl_trap["defending_side"], "defense",
                                               _XC.D_STAGGER, "second_runner_covered")
-                    int_rate = max(0.025, min(0.10, int_rate))
+                    int_rate = max(LATERAL_INT_FLOOR, min(LATERAL_INT_CAP, int_rate))
                     if random.random() < int_rate:
                         chain_intercepted = True
                         kl_interceptor = (max(lat_defenders, key=lambda d: getattr(d, "awareness", 70) + d.speed)

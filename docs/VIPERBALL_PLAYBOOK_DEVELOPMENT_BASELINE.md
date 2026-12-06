@@ -134,8 +134,7 @@ Accuracy drops with distance. A kicker with 85+ rating hitting from 30–35 yard
 Laterals are spice, not the main course. Any backward or sideways pass that remains live if it hits the ground. A lateral chain is when the ball passes through multiple sets of hands on a single play.
 
 **Risk profile per lateral:**
-- Fumble: 12% base + 5% per additional lateral in the chain
-- Interception: 3% per lateral
+- Superseded December 2026 by the rugby passing model in the README (The Lateral Game): a small handling risk on each exchange from the passer's lateral skill and the catcher's hands, rare intercepts that rise on later passes and against a rush defense, and line breaks for chains that keep the ball. See [aar_2026-12-06_rugby_laterals.md](aar_2026-12-06_rugby_laterals.md).
 - Yardage: gauss(0.8, 1.0) + 0.4 yards per lateral in the chain
 
 A 4-lateral chain faces roughly 23% total turnover risk. When it works, it's a highlight reel. When it doesn't, it's a Bell for the other team.
