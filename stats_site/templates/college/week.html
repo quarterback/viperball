@@ -76,7 +76,7 @@
   .sb-box { font-size: 14px; white-space: nowrap; margin-left: auto; order: 3; min-height: 44px; }
   .sb-pill { min-height: 44px; padding: 0 16px; font-size: 14px; order: 4; }
 }
-@media (max-width: 480px) { .sb-tools { gap: 10px; } .sb-tools .sb-search { grid-column: 1 / -1; order: -1; } .sb-tools .sb-weekpick { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .sb-tools { gap: 10px; } .sb-tools .sb-search { grid-column: 1 / -1; } .sb-tools .sb-weekpick { grid-column: 1 / -1; } }
 .week-games { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); column-gap: 48px; }
 .week-game { display: grid; grid-template-columns: 1fr 200px; gap: 28px; align-items: center; padding: 16px 0; border-top: 1px solid var(--border); }
 .week-line { display: flex; align-items: center; gap: 12px; min-height: 36px; }
@@ -163,6 +163,14 @@
     <h2 id="res-h">Scores</h2>
     <form id="sb-weekform" method="get" action="/stats/college/{{ session_id }}/week" hidden></form>
     <form class="sb-tools" id="sb-tools" role="search" onsubmit="return false">
+      <label class="vb-field"><span>Show</span>
+        <select id="sb-show" data-default="{{ 'top25' if report.rows|selectattr('best_rank', 'lt', 99)|list else 'all' }}">
+          <option value="top25">Top 25</option>
+          <option value="all">All conferences</option>
+                    {% for c in report.conferences %}<option value="c:{{ c }}">{{ c }}</option>{% endfor %}
+          {% if report.yours %}<option value="yours">Your teams</option>{% endif %}
+        </select>
+      </label>
       <div class="vb-field sb-weekpick"><label for="sb-week">Week</label>
         <div class="sb-weekrow">
         {% if prev_week %}<a class="sb-arrow" href="/stats/college/{{ session_id }}/week/{{ prev_week }}" aria-label="Previous week">&#8249;</a>{% else %}<span class="sb-arrow off" aria-hidden="true">&#8249;</span>{% endif %}
@@ -174,14 +182,6 @@
         {% if next_week %}<a class="sb-arrow" href="/stats/college/{{ session_id }}/week/{{ next_week }}" aria-label="Next week">&#8250;</a>{% else %}<span class="sb-arrow off" aria-hidden="true">&#8250;</span>{% endif %}
         </div>
       </div>
-      <label class="vb-field"><span>Show</span>
-        <select id="sb-show" data-default="{{ 'top25' if report.rows|selectattr('best_rank', 'lt', 99)|list else 'all' }}">
-          <option value="top25">Top 25</option>
-          <option value="all">All conferences</option>
-                    {% for c in report.conferences %}<option value="c:{{ c }}">{{ c }}</option>{% endfor %}
-          {% if report.yours %}<option value="yours">Your teams</option>{% endif %}
-        </select>
-      </label>
       <label class="vb-field sb-search"><span>Find a team</span>
         <input type="search" id="sb-q" placeholder="School name" autocomplete="off">
       </label>

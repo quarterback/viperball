@@ -55,7 +55,7 @@
         <span class="pl-sub">{{ P.years_left }} {{ 'year' if P.years_left == 1 else 'years' }} left{% if P.buyout %}, buyout {{ P.buyout|bucks }}{% endif %}</span>
         {% if P.booster %}<span class="pl-sub">plus {{ P.booster|bucks }} a year from a booster</span>{% endif %}</dd></div>
       {% if P.mentor %}<div><dt>Coaching tree</dt><dd>{{ P.mentor.get('coach_name', P.mentor.get('name', '')) }} <span class="pl-sub">at {{ P.mentor.get('team_name', P.mentor.get('team', '')) }}{% if P.tree_size > 1 %}, {{ P.tree_size }} head coaches in all{% endif %}</span></dd></div>{% endif %}
-      <div><dt>Head coach record</dt><dd>{% if P.hc_pct is not none %}{{ P.hc_wins }} and {{ P.hc_losses }} <span class="pl-sub">{{ '%.3f'|format(P.hc_pct) }} winning percentage</span>{% else %}None yet{% endif %}</dd></div>
+      <div><dt>Head coach record</dt><dd>{% if P.hc_pct is not none %}{{ P.hc_wins }}-{{ P.hc_losses }} <span class="pl-sub">{{ '%.3f'|format(P.hc_pct) }} winning percentage</span>{% else %}None yet{% endif %}</dd></div>
       {% if P.split %}<div class="ch-wide"><dt>By school</dt><dd>{% for s in P.split %}{{ s.team }} {{ s.wins }}-{{ s.losses }}{% if s.ties %}-{{ s.ties }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
       <div class="ch-wide"><dt>Honors</dt><dd>
         {% set t = P.titles if P.titles else [] %}
