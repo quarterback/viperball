@@ -544,7 +544,7 @@ def run(seasons, nteams, seed, out, *, national=False, longitudinal=False, analy
             if observer:
                 observer.developed(year,off["player_cards"])
             if {r.recruit_id:asdict(r) for r in off["recruit_pool"]} != expected_graduates:
-                raise RuntimeError("College recruiting pool is not the tracked HS senior cohort")
+                raise RuntimeError("College recruiting pool is not the tracked graduating cohort")
             reserve_ids = {r.recruit_id for r in off["hs_walkon_reserve"]}
             if reserve_ids != hs_seniors-set(expected_graduates):
                 raise RuntimeError("High school walk-on reserve does not reconcile with actual seniors")
@@ -617,6 +617,12 @@ def run(seasons, nteams, seed, out, *, national=False, longitudinal=False, analy
                 for row in rows:
                     pid = row["player_id"]
                     if pid not in (signed_ids|walkon_ids)-emergency_ids:
+                        continue
+                    if pid.startswith("INTL-"):
+                        origin = expected_graduates.get(pid)
+                        if origin is None or row["high_school"] != origin["high_school"] or any(
+                                row["ratings"][attr] != origin["true_"+attr] for attr in STAT_KEYS):
+                            raise RuntimeError("College signing altered authoritative overseas cohort identity")
                         continue
                     if pid not in hs_seniors:
                         raise RuntimeError("New college recruit has no graduating HS identity")
