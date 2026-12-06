@@ -248,11 +248,14 @@ If a team fails to gain 20 yards in six downs, the opposing team takes possessio
 A snap kick is legal on any down. It is a shot at goal from open play, in the spirit of Australian rules and Gaelic football. Because a missed snap kick on downs 1 through 5 keeps the ball (see [Missed Snap Kicks](#missed-snap-kicks)), coaches follow a simple logic:
 
 - **Downs 1 through 3:** advance the ball and chase the 9-point touchdown. The exception is late in a half: in the last two minutes, a team in range takes the shot on any down when the points matter.
-- **4th down:** kick only when the drive has stalled, the first down is far away, and the kicker is in range.
-- **5th down:** the natural kicking down. A miss still leaves 6th down for a second try.
+- **4th down:** snap kick only when the drive has stalled, the first down is far away, and the kicker is in range.
+- **5th down:** the natural snap kicking down. A miss still leaves 6th down for a second try.
+- **Field goals wait for 6th down.** Before 6th down a team keeps driving and saves the tee for the last down. The exception is late in a half: in the last three minutes before halftime, the last five minutes of the game and overtime, a stalled team in range can take the field goal on 4th or 5th down.
 - **6th down:** the last chance. A miss here is a turnover, so a team kicks, punts, or goes for it. The coach weighs the snap kick and the field goal each on its own, by the points each is worth after the make chance and what the other team does with the ball next, against the punt and going for it. Most teams take the surer field goal over a snap kick. Late in a game the head coach also weighs each option by what it does to the chance to win, so a trailing team almost never punts once the clock is short (see Game day management).
 
-A field goal is the answer when a drive stalls outside snap kick range. Off a tee the ball carries farther than a drop kick, so a team that cannot get close enough for its snap kicker still puts 3 points on the board on 4th, 5th or 6th down.
+A field goal is the answer when a drive stalls outside snap kick range. Off a tee the ball carries farther than a drop kick, so a team that cannot get close enough for its snap kicker still puts 3 points on the board on 6th down, or on 4th or 5th down late in a half.
+
+**Stalled drives.** Defenses tighten as a series wears on. On 4th, 5th and 6th down the defense has a growing chance to stop a play short, and a better defense against a weaker offense stops more. A series that stalls ends on 6th down in a kick, a punt or a try that fails. On 6th down a coach goes by how often a try really converts: a little under half the time from 1 yard, about a third from 2 to 7 yards, about a quarter from 8 to 12 yards, under one in five from 13 to 19 yards and one in ten from farther. Inside its own 30, a team punts on 6th down far more often than it goes for it.
 
 Near the goal line, teams keep driving for the touchdown. Late in a game, a team does not take a kick that cannot tie or win when no possession would be left for the rest of the points.
 

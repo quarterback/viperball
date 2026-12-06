@@ -588,6 +588,15 @@ class FormationShell(Enum):
 # counters a bad spot changes.
 SPOT_PLAY_TYPES = {"run", "lateral_chain", "kick_pass", "trick_play"}
 
+# Field goals before 6th down only late in a half (December 2026): seconds
+# left in the 2nd quarter and in the 4th quarter.
+FG_EARLY_WINDOW_HALF = 180
+FG_EARLY_WINDOW_GAME = 300
+
+# Late down defensive clamp bases (see _late_down_defensive_clamp).
+LATE_DOWN_CLAMP_4TH = 0.28
+LATE_DOWN_CLAMP_5TH = 0.43
+
 # Rugby passing model for laterals (December 2026). Rugby union and league
 # teams pass the ball well over a hundred times a match and lose only a
 # handful of passes to handling errors and intercepts, so one pass is safe
@@ -10484,6 +10493,14 @@ class ViperballEngine:
         elif quarter >= 3 and score_diff > 9:
             clock_pressure = True  # Comfortable lead, take safe points
 
+        # Field goals wait for 6th down (December 2026). Before 6th down a
+        # coach keeps driving and saves the tee for the last down, except
+        # late in a half: the last three minutes before halftime, the last
+        # five of the game, and overtime. Snap kicks keep their own rules.
+        fg_window = ((quarter == 2 and time_left <= FG_EARLY_WINDOW_HALF)
+                     or (quarter == 4 and time_left <= FG_EARLY_WINDOW_GAME)
+                     or quarter > 4)
+
         # "Green light" — kicker/coach traits that authorize early kicks
         off_mods = self._coaching_mods()
         trait_fx = off_mods.get("hidden_trait_effects", {})
@@ -10579,7 +10596,7 @@ class ViperballEngine:
             if garbage_trailing:
                 if fg_distance <= dk_comfort and dk_success >= bar(0.50):
                     return PlayType.DROP_KICK
-                if fg_distance <= 35 and pk_success >= 0.75:
+                if fg_window and fg_distance <= 35 and pk_success >= 0.75:
                     return PlayType.PLACE_KICK
 
             # Stalled drive in range: a snap kick is legal on any down and a
@@ -10597,8 +10614,9 @@ class ViperballEngine:
                     and fg_distance <= dk_comfort and dk_success >= bar(0.70) + self._miss_turnover_margin()):
                 return PlayType.DROP_KICK
 
-            # Badly stalled and out of snap kick range: take the field goal.
-            if (not pk_futile and dk_success < bar(0.55)
+            # Badly stalled and out of snap kick range late in a half: take
+            # the field goal.
+            if (fg_window and not pk_futile and dk_success < bar(0.55)
                     and ytg >= V2_ENGINE_CONFIG.get("kick_4th_down_fg_min_ytg", 14) + td_lean * (25 if td_lean > 0 else 12)
                     and pk_success >= V2_ENGINE_CONFIG.get("kick_fg_min_success", 0.70)):
                 return PlayType.PLACE_KICK
@@ -10643,7 +10661,8 @@ class ViperballEngine:
 
             # Bonus possessions: more liberal — cash in points.
             # Still prefer going for it on short yardage.
-            if is_bonus and ytg >= 8 and best_kick and not dk_futile:
+            if (is_bonus and ytg >= 8 and best_kick and not dk_futile
+                    and (best_kick == PlayType.DROP_KICK or fg_window)):
                 return best_kick
 
             # Clock pressure: end of half or late Q4 with long yardage.
@@ -10652,7 +10671,7 @@ class ViperballEngine:
             if clock_pressure and ytg >= 12 and best_kick:
                 if not dk_futile and dk_success >= bar(0.35):
                     return PlayType.DROP_KICK
-                if not pk_futile and pk_success >= 0.40:
+                if fg_window and not pk_futile and pk_success >= 0.40:
                     return PlayType.PLACE_KICK
 
             # V3.2 — Garbage-time trailing: don't save for 6th.
@@ -10663,7 +10682,7 @@ class ViperballEngine:
             if garbage_trailing:
                 if fg_distance <= dk_comfort and dk_success >= bar(0.40):
                     return PlayType.DROP_KICK
-                if fg_distance <= 40 and pk_success >= 0.65:
+                if fg_window and fg_distance <= 40 and pk_success >= 0.65:
                     return PlayType.PLACE_KICK
 
             # 5th down is the natural snap kick down: a miss keeps the ball
@@ -10677,9 +10696,10 @@ class ViperballEngine:
                                    + 4 * territory_bias + td_lean * 12 - clinic_kick_shift)):
                 return PlayType.DROP_KICK
 
-            # Stalled outside snap kick range but inside field goal range:
-            # put 3 on the board. A miss on 5th down keeps the ball.
-            if (not pk_futile and pk_success >= V2_ENGINE_CONFIG.get("kick_fg_min_success", 0.70)
+            # Stalled outside snap kick range but inside field goal range,
+            # late in a half: put 3 on the board. A miss on 5th down keeps
+            # the ball.
+            if (fg_window and not pk_futile and pk_success >= V2_ENGINE_CONFIG.get("kick_fg_min_success", 0.70)
                     and ytg >= V2_ENGINE_CONFIG.get("kick_5th_down_fg_min_ytg", 8) + td_lean * 12):
                 return PlayType.PLACE_KICK
 
@@ -10892,11 +10912,14 @@ class ViperballEngine:
         matchup_scale = max(0.15, min(2.2, math.exp(gap_norm * 5.0)))
 
         # Base clamp probability per down, scaled by matchup
+        # December 2026: the 4th and 5th down bases went up (from 20% and
+        # 35%) so more series stall short of the line to gain and end in a
+        # 6th down punt or kick.
         if down == 4:
-            clamp_prob = min(0.45, 0.20 * matchup_scale)
+            clamp_prob = min(0.50, LATE_DOWN_CLAMP_4TH * matchup_scale)
             yard_range = (-0.10, 0.25)
         elif down == 5:
-            clamp_prob = min(0.60, 0.35 * matchup_scale)
+            clamp_prob = min(0.65, LATE_DOWN_CLAMP_5TH * matchup_scale)
             yard_range = (-0.15, 0.20)
         else:  # down >= 6
             # 6th down: coin-flip baseline, matchup can push above 50%
