@@ -1365,6 +1365,8 @@ def record_signings(dynasty, signed: Dict[str, list], nil_offers: Dict[str, Dict
         gm = st["gms"].get(team) or {}
         bid = bids.get(team) or {}
         for r in recruits:
+            if getattr(r, "is_walkon", False):
+                continue  # An unsigned offer does not become a walk-on award.
             amt = (nil_offers.get(team) or {}).get(getattr(r, "recruit_id", ""), 0.0)
             key = f"{r.recruit_id}|{r.first_name} {r.last_name}"
             if bid.get("recruit") == r.recruit_id:
