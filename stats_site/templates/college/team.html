@@ -411,6 +411,8 @@
     <div><dt>Points per drive</dt><dd>{{ record.avg_ppd }}</dd></div>
     <div><dt>Team rating</dt><dd>{{ record.avg_team_rating }}</dd></div>
     <div><dt>Turnover margin</dt><dd class="{% if record.avg_to_margin > 0 %}stat-good{% elif record.avg_to_margin < 0 %}stat-bad{% endif %}">{{ "%+.1f"|format(record.avg_to_margin) }}</dd></div>
+    {% if record.total_series %}<div><dt><abbr title="Sets of six downs that gained the 20 yards or scored a touchdown">Series converted</abbr></dt><dd>{{ record.season_series_pct }}%</dd></div>
+    <div><dt><abbr title="The average down a converted set was gained on. Fewer means the offense moves faster.">Downs per conversion</abbr></dt><dd>{{ '%.2f'|format(record.season_downs_per_conversion) }}</dd></div>{% endif %}
     <div><dt>Conversion rate</dt><dd>{{ record.avg_conversion_pct }}%</dd></div>
     <div><dt>Lateral rate</dt><dd>{{ record.avg_lateral_pct }}%</dd></div>
     <div><dt>Fifth down conversions</dt><dd class="{% if record.season_5d_pct >= 55 %}stat-good{% elif record.season_5d_pct < 35 %}stat-bad{% endif %}">{{ record.season_5d_pct }}%</dd></div>
@@ -631,14 +633,14 @@
   <div><strong>Special teams</strong>{% for key, label in [('kr_yds', 'Kick return yards'), ('pr_yds', 'Punt return yards'), ('st_tackles', 'Tackles')] %}{{ sortlink(key, label) }}{% endfor %}
     <strong>Keeper</strong>{{ sortlink('bells', 'Bells') }}{{ sortlink('deflections', 'Deflections') }}
     <strong>Line</strong>{{ sortlink('blocks', 'Blocks') }}{{ sortlink('pancakes', 'Pancakes') }}
-    <strong>Impact</strong>{{ sortlink('wpa', 'Win probability added') }}</div>
+    <strong>Series</strong>{{ sortlink('conversions', 'Conversions') }}{{ sortlink('stops', 'Stops') }}</div>
 </div>
 <div class="table-scroll">
 <table class="vb-table" style="min-width:1200px">
   <thead>
     <tr>
       <th class="num">No.</th><th>Name</th><th>Pos</th><th>Yr</th>
-      {% for key, label, title in [('', 'GP', 'Games played'), ('touches', 'TCH', 'Touches'), ('yards', 'YDS', 'Yards'), ('ypc', 'Y/T', 'Yards a touch'), ('tds', 'TD', 'Touchdowns'), ('rushing_tds', 'RTD', 'Rushing touchdowns'), ('fumbles', 'FUM', 'Fumbles'), ('laterals', 'LAT', 'Laterals thrown'), ('kick_pct', 'K%', 'Kick rate'), ('kick_pass_yards', 'KP', 'Kick passes'), ('punting', 'PUN', 'Punting rating'), ('tackles', 'TKL', 'Tackles'), ('tfl', 'TFL', 'Tackles for loss'), ('sacks', 'SCK', 'Sacks'), ('hurries', 'HUR', 'Hurries'), ('kr_yds', 'RTN', 'Return yards'), ('bells', 'BEL', 'Bells'), ('blocks', 'BLK', 'Blocks'), ('pancakes', 'PAN', 'Pancakes'), ('wpa', 'WPA', 'Win probability added')] %}
+      {% for key, label, title in [('', 'GP', 'Games played'), ('touches', 'TCH', 'Touches'), ('yards', 'YDS', 'Yards'), ('ypc', 'Y/T', 'Yards a touch'), ('tds', 'TD', 'Touchdowns'), ('rushing_tds', 'RTD', 'Rushing touchdowns'), ('fumbles', 'FUM', 'Fumbles'), ('laterals', 'LAT', 'Laterals thrown'), ('kick_pct', 'K%', 'Kick rate'), ('kick_pass_yards', 'KP', 'Kick passes'), ('punting', 'PUN', 'Punting rating'), ('tackles', 'TKL', 'Tackles'), ('tfl', 'TFL', 'Tackles for loss'), ('sacks', 'SCK', 'Sacks'), ('hurries', 'HUR', 'Hurries'), ('kr_yds', 'RTN', 'Return yards'), ('bells', 'BEL', 'Bells'), ('blocks', 'BLK', 'Blocks'), ('pancakes', 'PAN', 'Pancakes'), ('conversions', 'CNV', 'Conversions: touches that gained the 20 yards or scored'), ('stops', 'STP', 'Stops: plays that ended the other team\'s set and won the ball')] %}
       <th class="num" title="{{ title }}" {% if key and sort == key %}style="color:var(--accent)"{% endif %}><abbr title="{{ title }}" style="text-decoration:none">{{ label }}</abbr></th>
       {% endfor %}
     </tr>
@@ -669,7 +671,8 @@
     <td class="num">{{ p.keeper_bells }}</td>
     <td class="num">{{ p.blocks }}</td>
     <td class="num">{{ p.pancakes }}</td>
-    <td class="num {% if p.wpa >= 2 %}stat-good{% elif p.wpa < -1 %}stat-bad{% endif %}">{{ p.wpa }}</td>
+    <td class="num">{{ p.conversions or 0 }}</td>
+    <td class="num">{{ p.stops or 0 }}</td>
   </tr>
   {% endfor %}
   </tbody>

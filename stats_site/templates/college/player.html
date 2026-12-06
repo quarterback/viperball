@@ -184,18 +184,20 @@
     {% set yds_vals = game_log|map(attribute='yards')|map('round', 0)|map('int')|list %}
     {% set td_vals = game_log|map(attribute='tds')|list %}
     {% set tkl_vals = game_log|map(attribute='tackles')|list %}
-    {% set wpa_vals = game_log|map(attribute='wpa')|list %}
+    {% set cnv_vals = game_log|map(attribute='conversions')|map('default', 0)|list %}
+    {% set stp_vals = game_log|map(attribute='stops')|map('default', 0)|list %}
     {% if yds_vals|sum > 0 %}<span class="vb-meta">Yards <span class="sparkline" data-values="{{ yds_vals|join(',') }}" data-width="80" data-height="18"></span></span>{% endif %}
     {% if td_vals|sum > 0 %}<span class="vb-meta">Touchdowns <span class="sparkline" data-values="{{ td_vals|join(',') }}" data-width="80" data-height="18" data-color="var(--green)"></span></span>{% endif %}
     {% if tkl_vals|sum > 0 %}<span class="vb-meta">Tackles <span class="sparkline" data-values="{{ tkl_vals|join(',') }}" data-width="80" data-height="18" data-color="var(--cyan)"></span></span>{% endif %}
-    <span class="vb-meta">Win probability added <span class="sparkline" data-values="{{ wpa_vals|join(',') }}" data-width="80" data-height="18" data-color="var(--yellow)"></span></span>
+    {% if cnv_vals|sum > 0 %}<span class="vb-meta">Conversions <span class="sparkline" data-values="{{ cnv_vals|join(',') }}" data-width="80" data-height="18" data-color="var(--yellow)"></span></span>{% endif %}
+    {% if stp_vals|sum > 0 %}<span class="vb-meta">Stops <span class="sparkline" data-values="{{ stp_vals|join(',') }}" data-width="80" data-height="18" data-color="var(--yellow)"></span></span>{% endif %}
   </div>
   {% endif %}
   <div class="table-scroll">
   <table class="vb-table pl-log" style="min-width:900px">
     <thead><tr>
       <th scope="col">Game</th>
-      {% for label, title in [('Touches', 'Touches'), ('Carries', 'Rushing yards'), ('Yards', 'All yards'), ('TD', 'Touchdowns'), ('Fum', 'Fumbles'), ('Kicks', 'Kicks made of tried'), ('KP', 'Kick passes completed of thrown'), ('KP yds', 'Kick pass yards'), ('Catches', 'Kick pass catches'), ('Rec yds', 'Receiving yards'), ('Returns', 'Return yards'), ('Tackles', 'Tackles'), ('Sacks', 'Sacks'), ('WPA', 'Win probability added')] %}
+      {% for label, title in [('Touches', 'Touches'), ('Carries', 'Rushing yards'), ('Yards', 'All yards'), ('TD', 'Touchdowns'), ('Fum', 'Fumbles'), ('Kicks', 'Kicks made of tried'), ('KP', 'Kick passes completed of thrown'), ('KP yds', 'Kick pass yards'), ('Catches', 'Kick pass catches'), ('Rec yds', 'Receiving yards'), ('Returns', 'Return yards'), ('Tackles', 'Tackles'), ('Sacks', 'Sacks'), ('Conv', 'Conversions: touches that gained the 20 yards or scored'), ('Stops', 'Stops: plays that ended the other team\'s set and won the ball')] %}
       <th scope="col" class="num" title="{{ title }}">{{ label }}</th>
       {% endfor %}
     </tr></thead>
@@ -218,7 +220,8 @@
       <td class="num">{% set ret = g.get('kick_return_yards', 0) + g.get('punt_return_yards', 0) %}{% if ret > 0 %}{{ ret|round(0)|int }}{% endif %}</td>
       <td class="num">{{ g.get('tackles', 0) }}</td>
       <td class="num">{{ g.get('sacks', 0) }}</td>
-      <td class="num">{{ '{:+.1f}'.format(g.get('wpa', 0) or 0) }}</td>
+      <td class="num">{{ g.get('conversions', 0) or 0 }}</td>
+      <td class="num">{{ g.get('stops', 0) or 0 }}</td>
     </tr>
     {% endfor %}
     </tbody>
@@ -356,10 +359,10 @@
 </tbody></table></div>
 {% endif %}
 {% if st.plays_involved > 0 %}
-<div><h3>Impact</h3><table class="vb-table"><tbody>
-  <tr><th scope="row">Win probability added</th><td class="num">{{ "%.2f"|format(st.wpa) }}</td></tr>
+<div><h3>Series</h3><table class="vb-table"><tbody>
+  <tr><th scope="row">Conversions</th><td class="num">{{ st.conversions or 0 }}</td></tr>
+  <tr><th scope="row">Stops</th><td class="num">{{ st.stops or 0 }}</td></tr>
   <tr><th scope="row">Plays involved</th><td class="num">{{ st.plays_involved }}</td></tr>
-  <tr><th scope="row">Added a play</th><td class="num">{{ "%.3f"|format(st.wpa_per_play) }}</td></tr>
   {% if st.offensive_snaps > 0 %}<tr><th scope="row">Offensive snaps</th><td class="num">{{ st.offensive_snaps }}</td></tr>{% endif %}
   {% if st.defensive_snaps > 0 %}<tr><th scope="row">Defensive snaps</th><td class="num">{{ st.defensive_snaps }}</td></tr>{% endif %}
 </tbody></table></div>

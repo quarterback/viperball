@@ -3269,7 +3269,7 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
                     "muffs": 0, "st_tackles": 0,
                     "keeper_tackles": 0, "kick_deflections": 0,
                     "coverage_snaps": 0, "blocks": 0, "pancakes": 0,
-                    "wpa": 0.0, "plays_involved": 0,
+                    "wpa": 0.0, "plays_involved": 0, "conversions": 0, "stops": 0,
                     "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
                 }
             agg = player_season_stats[key]
@@ -3300,6 +3300,8 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
             ]:
                 agg[stat] += p.get(stat, 0)
             agg["wpa"] += p.get("wpa", 0.0)
+            agg["conversions"] += p.get("conversions", 0) or 0
+            agg["stops"] += p.get("stops", 0) or 0
 
     for r in player_season_stats.values():
         r["yards"] = int(round(r.get("yards", 0)))
@@ -3346,6 +3348,8 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
         entry.setdefault("blocks", 0)
         entry.setdefault("pancakes", 0)
         entry.setdefault("wpa", 0)
+        entry.setdefault("conversions", 0)
+        entry.setdefault("stops", 0)
         entry.setdefault("kick_pass_yards", 0)
         entry.setdefault("kick_pass_tds", 0)
         entry.setdefault("kick_pass_interceptions", 0)
@@ -3378,7 +3382,7 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
         "st_tackles": "st_tackles",
         "bells": "keeper_bells", "deflections": "kick_deflections",
         "blocks": "blocks", "pancakes": "pancakes",
-        "wpa": "wpa",
+        "conversions": "conversions", "stops": "stops", "wpa": "conversions",
     }
     sort_key = roster_sorts.get(sort, "yards")
     sorted_roster.sort(key=lambda x: x.get(sort_key, 0), reverse=True)
@@ -4587,7 +4591,7 @@ def _aggregate_player_season_totals(season, team_name, player_name):
         "completions_allowed_in_coverage": 0,
         "blocks": 0, "pancakes": 0,
         "offensive_snaps": 0, "defensive_snaps": 0,
-        "wpa": 0.0, "plays_involved": 0,
+        "wpa": 0.0, "plays_involved": 0, "conversions": 0, "stops": 0,
         "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
     }
     for game in _all_college_games(season):
@@ -4625,7 +4629,7 @@ def _aggregate_player_season_totals(season, team_name, player_name):
                     "completions_allowed_in_coverage",
                     "blocks", "pancakes",
                     "offensive_snaps", "defensive_snaps",
-                    "wpa", "plays_involved",
+                    "wpa", "plays_involved", "conversions", "stops",
                     "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
                 ]:
                     season_totals[stat] += pg.get(stat, 0)
@@ -4851,7 +4855,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
         # Snap counts
         "offensive_snaps": 0, "defensive_snaps": 0,
         # Impact
-        "wpa": 0.0, "plays_involved": 0,
+        "wpa": 0.0, "plays_involved": 0, "conversions": 0, "stops": 0,
         "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
     }
     for game in _all_college_games(season):
@@ -4901,7 +4905,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
                     "completions_allowed_in_coverage",
                     "blocks", "pancakes",
                     "offensive_snaps", "defensive_snaps",
-                    "wpa", "plays_involved",
+                    "wpa", "plays_involved", "conversions", "stops",
                     "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
                 ]:
                     season_totals[stat] += pg.get(stat, 0)
@@ -5179,7 +5183,7 @@ def _cached_college_player_agg(season):
                         "muffs": 0, "st_tackles": 0,
                         "keeper_tackles": 0, "kick_deflections": 0,
                         "coverage_snaps": 0, "blocks": 0, "pancakes": 0,
-                        "wpa": 0.0, "plays_involved": 0,
+                        "wpa": 0.0, "plays_involved": 0, "conversions": 0, "stops": 0,
                         "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
                         "run_stuffs": 0, "disruption": 0.0, "pressures": 0,
                     }
@@ -5215,6 +5219,8 @@ def _cached_college_player_agg(season):
                 ]:
                     agg[stat] += p.get(stat, 0)
                 agg["wpa"] += p.get("wpa", 0.0)
+                agg["conversions"] += p.get("conversions", 0) or 0
+                agg["stops"] += p.get("stops", 0) or 0
                 agg["run_stuffs"] += p.get("run_stuffs", 0) or 0
                 agg["pressures"] += (p.get("sacks", 0) or 0) + (p.get("hurries", 0) or 0)
                 agg["disruption"] += _disruption_score(p)
@@ -5363,7 +5369,7 @@ _PLAYER_CATS = {
     "special": ("kr_yds", ["kr_yds", "pr_yds", "st_tackles"]),
     "keeper": ("bells", ["bells", "deflections"]),
     "line": ("blocks", ["blocks", "pancakes"]),
-    "impact": ("wpa", ["wpa", "war", "zbr", "vpr"]),
+    "impact": ("conversions", ["conversions", "stops", "war", "zbr", "vpr"]),
 }
 
 
@@ -5406,8 +5412,10 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         "bells": "keeper_bells", "deflections": "kick_deflections",
         # Line Play
         "blocks": "blocks", "pancakes": "pancakes",
-        # Impact
-        "wpa": "wpa",
+        # Series: conversions (touches that gained the 20 yards or scored)
+        # and stops (plays that ended the other team's set and won the ball).
+        # Old links that asked for WPA land on conversions.
+        "conversions": "conversions", "stops": "stops", "wpa": "conversions",
         # Analytics
         "war": "war", "zbr": "zbr", "vpr": "vpr",
     }
@@ -5596,7 +5604,7 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
-    view = view or ("players" if sort in ("war","zbr","vpr","wpa","wpa_per_play","yards","ypc","tds") else "overview")
+    view = view or ("players" if sort in ("war","zbr","vpr","conversions","stops","wpa","wpa_per_play","yards","ypc","tds") else "overview")
     if view not in VIEWS:
         raise HTTPException(400, "Unknown analytics view")
     if scope not in ("all","regular","postseason"):scope="all"
@@ -5628,9 +5636,9 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
         # Player totals are for the whole current season; game filters apply
         # to the separate event/team tools, not to this legacy aggregation.
         cols=[("name","Player"),("team","Team"),("tag","Pos"),("games_played","G"),("touches","Touches"),
-              ("war","WAR"),("zbr","ZBR"),("vpr","VPR"),("wpa","WPA"),("wpa_per_play","WPA/P"),
+              ("war","WAR"),("zbr","ZBR"),("vpr","VPR"),("conversions","Conversions"),("stops","Stops"),
               ("yards","Yds"),("yards_per_touch","Y/T"),("tds","TD"),("tackles","Tkl"),("sacks","Sacks"),("kick_att","Kick att"),("kick_made","Kick made")]
-        sort="yards_per_touch" if sort=="ypc" else sort or "war"
+        sort="yards_per_touch" if sort=="ypc" else "conversions" if sort in ("wpa","wpa_per_play") else sort or "war"
     elif view=="glossary":
         rows=[];cols=[]
     elif view=="player_compare":
@@ -7264,7 +7272,7 @@ def pro_player(request: Request, league: str, session_id: str, team_key: str, pl
         "completions_allowed_in_coverage": 0,
         "blocks": 0, "pancakes": 0,
         "offensive_snaps": 0, "defensive_snaps": 0,
-        "wpa": 0.0, "plays_involved": 0,
+        "wpa": 0.0, "plays_involved": 0, "conversions": 0, "stops": 0,
         "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
     }
     game_log = []
@@ -7291,7 +7299,7 @@ def pro_player(request: Request, league: str, session_id: str, team_key: str, pl
         "completions_allowed_in_coverage",
         "blocks", "pancakes",
         "offensive_snaps", "defensive_snaps",
-        "wpa", "plays_involved",
+        "wpa", "plays_involved", "conversions", "stops",
         "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
     ]
     for week_num, week_games in season.results.items():
@@ -7836,7 +7844,7 @@ def intl_player(request: Request, nation_code: str, player_name: str):
                     "lateral_yards": pstat.get("lateral_yards", 0),
                     "tackles": pstat.get("tackles", 0),
                     "sacks": pstat.get("sacks", 0),
-                    "wpa": pstat.get("wpa", 0),
+                    "wpa": pstat.get("wpa", 0), "conversions": pstat.get("conversions", 0), "stops": pstat.get("stops", 0),
                 })
                 break
 
@@ -10611,13 +10619,15 @@ def _fin_players(sess, dyn, y, rows=None):
 
 
 def _fin_wpa(sess, dyn, y):
-    """Win probability added by player for the season being played: the
-    production number the player page already shows. Empty for earlier
-    seasons, whose game logs are not kept."""
+    """Series plays by player for the season being played: conversions
+    (touches that gained the 20 yards or scored) plus stops (plays that
+    ended the other team's set and won the ball). Empty for earlier seasons,
+    whose game logs are not kept. The name stays for the callers; it no
+    longer reads WPA."""
     season = sess.get("season") if sess else None
     if season is None or y != getattr(dyn, "current_year", None):
         return {}
-    cached = _cache_get(season, "fin-wpa")
+    cached = _cache_get(season, "fin-series")
     if cached is not None:
         return cached
     out = {}
@@ -10627,8 +10637,8 @@ def _fin_wpa(sess, dyn, y):
         for side, team in (("home", g.home_team), ("away", g.away_team)):
             for pg in (g.full_result.get("player_stats", {}) or {}).get(side, []) or []:
                 k = (team, pg.get("name"))
-                out[k] = out.get(k, 0.0) + float(pg.get("wpa", 0) or 0)
-    _cache_set(season, "fin-wpa", out)
+                out[k] = out.get(k, 0.0) + float((pg.get("conversions", 0) or 0) + (pg.get("stops", 0) or 0))
+    _cache_set(season, "fin-series", out)
     return out
 
 

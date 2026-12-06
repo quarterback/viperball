@@ -185,7 +185,7 @@ def _analytics(games, filters, conferences, training, player_agg) -> str:
 
     players = [p for p in (player_agg or []) if (_num(p.get("games_played")) or 0) >= 3]
     if players:
-        cols = ["name", "team", "tag", "games_played", "war", "wpa", "yards", "tds", "tackles"]
+        cols = ["name", "team", "tag", "games_played", "war", "conversions", "stops", "yards", "tds", "tackles"]
         parts += ["### Players: WAR heuristic leaders", "",
                   _table(cols, ([p.get(c) for c in cols] for p in _top(players, "war", 10)))]
         by_pos = defaultdict(list)

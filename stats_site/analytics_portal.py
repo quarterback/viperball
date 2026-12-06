@@ -474,7 +474,8 @@ def player_compare(rows, selected):
     metrics=[
         ("war","WAR",lambda p:p.get("touches",0)>=5),
         ("yards_per_touch","Yards/touch",lambda p:p.get("touches",0)>=10),
-        ("wpa_per_play","Legacy WPA/play",lambda p:p.get("plays_involved",0)>=10),
+        ("conversions","Conversions",lambda p:p.get("touches",0)>=10),
+        ("stops","Stops",lambda p:p.get("tackles",0)>=10),
         ("zbr","Zeroback rating",lambda p:p.get("zbr",0)>0),
         ("vpr","Viper rating",lambda p:p.get("vpr",0)>0),
         ("tackles","Tackles",lambda p:p.get("games_played",0)>0),

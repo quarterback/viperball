@@ -1,0 +1,23 @@
+{# Series and the rest of the stats built from Viperball's own rules
+   (engine/native_stats.py), for a game's team box. Needs as_ and hs, the
+   away and home team stats. Games played before these stats existed have
+   no "native" block, so nothing shows for them. #}
+{% set an = as_.get('native') or {} %}{% set hn = hs.get('native') or {} %}
+{% if an or hn %}
+{% macro both(key, fmt='%s', suffix='') %}<td class="num">{% if an.get(key) is not none %}{{ fmt|format(an.get(key)) }}{{ suffix }}{% endif %}</td>{{ caller() }}<td class="num">{% if hn.get(key) is not none %}{{ fmt|format(hn.get(key)) }}{{ suffix }}{% endif %}</td>{% endmacro %}
+{% macro sixth(n) %}{% set s = n.get('sixth_down') or {} %}{% if s.get('plays') %}{% set bits = [] %}{% if s.went_for_it %}{% set _ = bits.append('went for it ' ~ s.went_for_it ~ ' (' ~ s.converted ~ ' made it)') %}{% endif %}{% if s.snap_kick %}{% set _ = bits.append('snap kicked ' ~ s.snap_kick ~ ' (' ~ s.snap_kick_made ~ ' good)') %}{% endif %}{% if s.place_kick %}{% set _ = bits.append('place kicked ' ~ s.place_kick ~ ' (' ~ s.place_kick_made ~ ' good)') %}{% endif %}{% if s.punt %}{% set _ = bits.append('punted ' ~ s.punt) %}{% endif %}{{ bits|join(', ') }}{% else %}None{% endif %}{% endmacro %}
+<tr style="border-top:2px solid var(--border)"><td colspan="3" style="color:var(--accent);font-weight:bold;font-size:12px;letter-spacing:0;padding-top:8px">SERIES</td></tr>
+<tr><td class="num">{{ an.get('series_converted', 0) }}/{{ an.get('series', 0) }} ({{ '%.0f'|format(an.get('conversion_rate', 0)) }}%)</td><td><abbr title="Sets of six downs that gained the 20 yards or scored a touchdown">Series converted</abbr></td><td class="num">{{ hn.get('series_converted', 0) }}/{{ hn.get('series', 0) }} ({{ '%.0f'|format(hn.get('conversion_rate', 0)) }}%)</td></tr>
+<tr>{% call both('downs_per_conversion', '%.2f') %}<td><abbr title="The average down a converted set was gained on. Fewer means the offense moves faster.">Downs per conversion</abbr></td>{% endcall %}</tr>
+<tr><td class="num" style="white-space:normal">{{ sixth(an) }}</td><td><abbr title="What the offense did on 6th down, the last down of a set">On 6th down</abbr></td><td class="num" style="white-space:normal">{{ sixth(hn) }}</td></tr>
+{% if an.get('snap_kick_tries') or hn.get('snap_kick_tries') %}
+<tr>{% call both('snap_kick_points_per_try', '%.2f') %}<td><abbr title="Points scored per snap kick tried; a good snap kick is worth 5">Snap kick points per try</abbr></td>{% endcall %}</tr>
+{% endif %}
+{% if an.get('lateral_chains') or hn.get('lateral_chains') %}
+<tr>{% call both('yards_per_chain', '%.1f') %}<td><abbr title="Yards gained per lateral chain">Yards per lateral chain</abbr></td>{% endcall %}</tr>
+<tr>{% call both('chain_loss_rate', '%.0f', '%') %}<td><abbr title="Share of lateral chains that lost the ball">Chains that lost the ball</abbr></td>{% endcall %}</tr>
+{% endif %}
+{% if an.get('punts_flipped') or hn.get('punts_flipped') %}
+<tr>{% call both('field_flip_per_punt', '%.1f') %}<td><abbr title="Yards between the spot of the punt and where the other team started, counted for the punting team">Field flip per punt</abbr></td>{% endcall %}</tr>
+{% endif %}
+{% endif %}
