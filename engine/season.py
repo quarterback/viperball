@@ -2127,6 +2127,9 @@ class Season:
                 team_stats=self._roster_profiles.get(_tname),
                 year=getattr(self, "dynasty_year", None),
                 books=self.playbook_assignments.get(_tname))
+            if _rec and any(k.startswith("delta_") for k in _cfg):
+                from engine.delta_schemes import apply_program_choices
+                apply_program_choices(_rec, _cfg)
             _tobj.installation = _rec
             _installs.append(_rec)
 

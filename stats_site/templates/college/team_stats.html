@@ -45,7 +45,7 @@
   'turnover_margin': 'turnovers', 'takeaways': 'turnovers', 'turnovers_lost': 'turnovers',
   'penalties': 'penalties', 'penalty_yards': 'penalties', 'opp_penalties': 'penalties',
   'epa': 'efficiency', 'avg_epa': 'efficiency', 'avg_team_rating': 'efficiency', 'avg_viper_eff': 'efficiency',
-  'delta_yards': 'delta', 'bonus_possessions': 'bonus',
+  'delta_yards': 'delta', 'pp_pct': 'delta', 'pk_pct': 'delta', 'bonus_possessions': 'bonus',
 } %}
 {% set active_cat = cat or cat_map.get(sort, 'scoring_off') %}
 
@@ -586,15 +586,18 @@
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
     <th class="num">#</th>{{ pg.th('Team', 'team', sort, dir, num=False, first='asc', cls='sk-team', keep={'cat': active_cat}) }}{{ pg.th('Conf', 'conference', sort, dir, num=False, first='asc', keep={'cat': active_cat}) }}{{ pg.th('W-L', 'wins', sort, dir, num=False, keep={'cat': active_cat}) }}{{ pg.th('GP', 'games', sort, dir, keep={'cat': active_cat}) }}
-    {{ pg.th('Δ YDS', 'delta_yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Δ drives', 'delta_drives', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Δ scores', 'delta_scores', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('KILL%', 'kill_rate', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('Δ YDS', 'delta_yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PP', 'pp_drives', sort, dir, keep={'cat': active_cat}, tip='Power play drives') }}{{ pg.th('PP%', 'pp_pct', sort, dir, keep={'cat': active_cat}, tip='Power play drives that scored') }}{{ pg.th('PK', 'opp_pp_drives', sort, dir, keep={'cat': active_cat}, tip='Opponent power play drives faced') }}{{ pg.th('PK%', 'pk_pct', sort, dir, keep={'cat': active_cat}, tip='Opponent power play drives held scoreless') }}{{ pg.th('PK OFF', 'delta_drives', sort, dir, keep={'cat': active_cat}, tip='Own penalty kill drives') }}{{ pg.th('PK OFF%', 'kill_rate', sort, dir, keep={'cat': active_cat}, tip='Own penalty kill drives that scored') }}
   </tr></thead>
   <tbody>
   {% for t in teams %}
   <tr data-sk-row="{{ t.team }}">
     {{ team_row(t, pager.offset + loop.index) }}
     <td class="num {% if t.delta_yards > 0 %}stat-good{% elif t.delta_yards < 0 %}stat-bad{% endif %}">{{ t.delta_yards|round(0)|int }}</td>
+    <td class="num">{{ t.pp_drives }}</td>
+    <td class="num">{{ '%.1f%%'|format(t.pp_pct) if t.pp_pct is not none else '—' }}</td>
+    <td class="num">{{ t.opp_pp_drives }}</td>
+    <td class="num">{{ '%.1f%%'|format(t.pk_pct) if t.pk_pct is not none else '—' }}</td>
     <td class="num">{{ t.delta_drives }}</td>
-    <td class="num">{{ t.delta_scores }}</td>
     <td class="num">{{ t.kill_rate if t.kill_rate is not none else '—' }}{% if t.kill_rate is not none %}%{% endif %}</td>
   </tr>
   {% endfor %}

@@ -71,6 +71,14 @@ V2_ENGINE_CONFIG = {
     "coach_tactics_enabled": True,
     # CCH-03: independent defensive-coordinator decisions and ablation.
     "defensive_coach_tactics_enabled": True,
+    # Delta execution: on power play and penalty kill drives, the special
+    # teams coordinators' Power play and Penalty kill ratings tilt run yards
+    # and kick pass completion (engine/delta_schemes.py edge). The net edge
+    # runs from -0.7 to 0.7, so runs move at most 7 percent and kick passes
+    # at most 3.5 points of completion.
+    "delta_execution_enabled": True,
+    "delta_execution_run": 0.10,
+    "delta_execution_kick": 0.05,
     # CCH-04: team familiarity and installed package decisions.
     "team_installation_enabled": True,
     "offensive_packages_enabled": True,
@@ -4732,7 +4740,6 @@ class ViperballEngine:
             if V2_ENGINE_CONFIG.get("special_teams_tactics_enabled", True) else {}
             for side, staff in (("home", home_coaching), ("away", away_coaching))
         }
-        from .delta_schemes import new_book
         self._delta_books = {}
         self._delta_offense_cache = {}
         if (V2_ENGINE_CONFIG.get("delta_schemes_enabled", True)
@@ -4746,8 +4753,11 @@ class ViperballEngine:
                 if coach is None or profile.get("coach_id") != coach.coach_id:
                     continue
                 saved = (getattr(team, "installation", None) or {}).get("delta_schemes")
-                prefs = ensure_coach_tactical_profile(coach).get("special_teams", {}).get("delta_schemes")
-                self._delta_books[side] = saved if saved and saved.get("coach_id") == coach.coach_id else new_book(coach.coach_id, prefs)
+                if saved and saved.get("coach_id") == coach.coach_id:
+                    self._delta_books[side] = saved
+                else:
+                    from .delta_schemes import choose_book
+                    self._delta_books[side] = choose_book(staff)
         self._st_calls = {"home": {}, "away": {}}
         self._st_event = None
 
@@ -6169,6 +6179,17 @@ class ViperballEngine:
             if read is None:
                 from .delta_playbook import read as delta_read
                 read, changes = delta_read(package["package_id"], self._active_dc_call().get("alignment"))
+                if changes and package.get("delta_scheme_id"):
+                    # A sharper coordinator leans harder into the open play
+                    # and less into the closed one.
+                    from .delta_schemes import edge as _delta_edge, tilt
+                    off_side = self.state.possession
+                    e = _delta_edge(getattr(self, "_delta_books", {}).get(off_side),
+                                    package["delta_scheme_id"].split("_", 1)[0])
+                    if e:
+                        changes = {f: tilt(v, e, good_when_negative=False) for f, v in changes.items()}
+                        if self._offensive_plan_event is not None:
+                            self._offensive_plan_event["delta_edge"] = e
             for family, delta in changes.items():
                 bias[family] = bias.get(family, 0.0) + delta
             if read and self._offensive_plan_event is not None:
@@ -6390,6 +6411,8 @@ class ViperballEngine:
                 call["delta_scheme_id"] = package["delta_scheme_id"]
                 call["delta_unit"] = package["delta_scheme_id"].split("_", 1)[0]
                 call["delta_stc_id"] = self._delta_books[def_side]["coach_id"]
+                from .delta_schemes import edge as _delta_edge
+                call["delta_edge"] = _delta_edge(self._delta_books[def_side], call["delta_unit"])
             call["package_strength"] = package["strength"]
             call["package_eligibility"] = package["eligibility"]
             if package["package_id"] == _DP.TRIANGLE_TWO:
@@ -6666,7 +6689,13 @@ class ViperballEngine:
             table = call.get("dynamic_run_deltas") or {**self._PACKAGE_RUN_DELTAS, **RUN, **_XC.RUN, **_DP.RUN, **_TW.RUN}.get(call["package_id"], {})
             target = table.get(family.value, baseline)
             strength = call.get("package_strength", call["package_familiarity"])
-            delta = baseline + strength * (target - baseline)
+            shift = strength * (target - baseline)
+            if call.get("delta_edge"):
+                # The coordinator's execution: a Delta unit gets more of
+                # what its scheme takes away and gives up less.
+                from .delta_schemes import tilt
+                shift = tilt(shift, call["delta_edge"])
+            delta = baseline + shift
             call["run_alignment_delta"] = baseline
             call["run_tactical_delta"] = delta
             return delta
@@ -6680,6 +6709,9 @@ class ViperballEngine:
         table = call.get("dynamic_kick_deltas") or {**self._PACKAGE_KICK_DELTAS, **KICK, **_XC.KICK, **_DP.KICK, **_TW.KICK}.get(call["package_id"], {})
         delta = table.get(subfamily.value, 0.0)
         delta *= call.get("package_strength", call["package_familiarity"])
+        if call.get("delta_edge"):
+            from .delta_schemes import tilt
+            delta = tilt(delta, call["delta_edge"])
         call["kick_tactical_delta"] = delta
         return delta
 
@@ -6739,6 +6771,22 @@ class ViperballEngine:
             "read_attempts": dict(used["read_attempts"]),
             "read_successes": dict(used["read_successes"]),
         }
+
+    def _delta_execution_net(self) -> float:
+        """On a power play or penalty kill drive, the offense's special teams
+        coordinator edge in her unit minus the defense's edge in hers
+        (engine/delta_schemes.py). Zero on neutral drives or without books."""
+        if not V2_ENGINE_CONFIG.get("delta_execution_enabled", True):
+            return 0.0
+        bucket = (getattr(self, "_delta_playbook_context", None) or {}).get("delta_bucket")
+        books = getattr(self, "_delta_books", None) or {}
+        if bucket not in ("power_play", "penalty_kill") or not books:
+            return 0.0
+        from .delta_schemes import edge, family_for
+        off = self.state.possession
+        dfn = "away" if off == "home" else "home"
+        return (edge(books.get(off), family_for(bucket))
+                - edge(books.get(dfn), family_for(bucket, defense=True)))
 
     def _coaching_mods(self) -> Dict:
         """Return coaching modifiers for the team currently on offense."""
@@ -15423,6 +15471,12 @@ class ViperballEngine:
         if off_yard_bonus:
             center *= (1.0 + off_yard_bonus)
 
+        # Delta execution: on a power play or penalty kill drive the special
+        # teams coordinators' ratings decide how cleanly each unit runs.
+        _dnet = self._delta_execution_net()
+        if _dnet:
+            center *= 1.0 + V2_ENGINE_CONFIG.get("delta_execution_run", 0.10) * _dnet
+
         # ── Game rhythm — all coaching rhythm effects flow through here ──
         rhythm = self.home_game_rhythm if self.state.possession == "home" else self.away_game_rhythm
         center *= rhythm
@@ -17574,6 +17628,11 @@ class ViperballEngine:
         if _ctx and (receiver.name in _ctx["mover_names"]
                      or (_ctx["seagull_slide"] and receiver.name == _ctx["seagull_line"])):
             completion_prob = min(0.92, completion_prob + V2_ENGINE_CONFIG.get("motion_route_start", 0.03))
+        # Delta execution on power play and penalty kill drives.
+        _dnet = self._delta_execution_net()
+        if _dnet:
+            completion_prob = max(0.08, min(0.92, completion_prob
+                                            + V2_ENGINE_CONFIG.get("delta_execution_kick", 0.05) * _dnet))
         # Coordinator's extra defender on a dominant receiver (_note_offense_result).
         _focus_yac_mult = 1.0
         _fdef = "away" if self.state.possession == "home" else "home"

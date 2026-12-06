@@ -539,16 +539,20 @@
 <table class="lg-table lg-norank">
   <thead><tr>
     <th class="num">#</th><th>Team</th><th>Division</th><th class="num">W-L</th><th class="num">GP</th>
-    <th class="num">&Delta; Yds</th><th class="num">&Delta; Drives</th><th class="num">&Delta; Scores</th>
-    <th class="num">Kill%</th>
+    <th class="num">&Delta; Yds</th><th class="num" title="Power play drives">PP</th><th class="num" title="Power play drives that scored">PP%</th>
+    <th class="num" title="Opponent power play drives faced">PK</th><th class="num" title="Opponent power play drives held scoreless">PK%</th>
+    <th class="num" title="Own penalty kill drives">PK Off</th><th class="num" title="Own penalty kill drives that scored">PK Off%</th>
   </tr></thead>
   <tbody>
   {% for t in teams %}
   <tr>
     {{ team_row(t, loop.index) }}
     <td class="num {% if t.delta_yards > 0 %}stat-good{% elif t.delta_yards < 0 %}stat-bad{% endif %}">{{ t.delta_yards|round(0)|int }}</td>
+    <td class="num">{{ t.pp_drives }}</td>
+    <td class="num">{{ '%.1f%%'|format(t.pp_pct) if t.pp_pct is not none else '' }}</td>
+    <td class="num">{{ t.opp_pp_drives }}</td>
+    <td class="num">{{ '%.1f%%'|format(t.pk_pct) if t.pk_pct is not none else '' }}</td>
     <td class="num">{{ t.delta_drives }}</td>
-    <td class="num">{{ t.delta_scores }}</td>
     <td class="num">{{ t.kill_rate if t.kill_rate is not none else '' }}{% if t.kill_rate is not none %}%{% endif %}</td>
   </tr>
   {% endfor %}

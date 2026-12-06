@@ -617,6 +617,17 @@ class CoachCard:
     standard: int = 50
     growth: int = 50
 
+    # ─── Delta ratings (25-95) ───
+    # How well this coach runs Delta play. power_play covers the units with
+    # the advantage (power play offense, and the defense against a team on
+    # the penalty kill); penalty_kill covers the two units at a disadvantage.
+    # They matter most for the special teams coordinator, who runs the
+    # execution. 0 means unset: __post_init__ fills it from a stable hash of
+    # the coach and her existing ratings, so older saves load without using
+    # the random stream.
+    power_play: int = 0
+    penalty_kill: int = 0
+
     # CCH-01: individual tactical identity persists on the coach card.
     # Existing saves omit this field; __post_init__ generates a stable
     # versioned profile without consuming the game/season random stream.
@@ -635,6 +646,10 @@ class CoachCard:
         if self.growth == 50 and self.development != 50:
             self.growth = self.development
         # `message` has no obvious legacy mirror — leave at 50 unless explicitly set.
+        if not self.power_play or not self.penalty_kill:
+            pp, pk = delta_ratings_for(self)
+            self.power_play = self.power_play or pp
+            self.penalty_kill = self.penalty_kill or pk
 
         # A coach owns a stable tactical identity across schools and roles.
         # All runtime effects remain disabled until CCH-02.
@@ -704,18 +719,27 @@ class CoachCard:
             return "Ice"
 
     @property
+    def delta_rating(self) -> float:
+        """Average of the two Delta ratings."""
+        return (self.power_play + self.penalty_kill) / 2.0
+
+    @property
     def visible_score(self) -> int:
         """Weighted average of visible attributes — drives salary calculation.
 
-        Instincts is excluded (hidden).
+        Instincts is excluded (hidden). A special teams coordinator is paid
+        partly for her Delta ratings.
         """
-        return int(
+        base = (
             self.leadership * 0.20
             + self.composure * 0.10
             + self.rotations * 0.15
             + self.development * 0.25
             + self.recruiting * 0.30
         )
+        if self.role == "stc":
+            base = base * 0.75 + self.delta_rating * 0.25
+        return int(base)
 
     @property
     def win_percentage(self) -> float:
@@ -726,8 +750,10 @@ class CoachCard:
 
     @property
     def overall(self) -> int:
-        """0-99 overall rating using ALL 6 attributes (including instincts)."""
-        return int(
+        """0-99 overall rating using ALL 6 attributes (including instincts).
+        For a special teams coordinator a quarter comes from her Delta
+        ratings, so hiring and the portal weigh them."""
+        base = (
             self.instincts * 0.20
             + self.leadership * 0.20
             + self.composure * 0.10
@@ -735,6 +761,9 @@ class CoachCard:
             + self.development * 0.15
             + self.recruiting * 0.20
         )
+        if self.role == "stc":
+            base = base * 0.75 + self.delta_rating * 0.25
+        return int(base)
 
     @property
     def star_rating(self) -> str:
@@ -801,6 +830,8 @@ class CoachCard:
             "message": self.message,
             "standard": self.standard,
             "growth": self.growth,
+            "power_play": self.power_play,
+            "penalty_kill": self.penalty_kill,
             "tactical_profile": self.tactical_profile,
             "career_development": self.career_development,
         }
@@ -857,6 +888,8 @@ class CoachCard:
             message=d.get("message", 50),
             standard=d.get("standard", 50),
             growth=d.get("growth", 50),
+            power_play=d.get("power_play", 0),
+            penalty_kill=d.get("penalty_kill", 0),
             tactical_profile=d.get("tactical_profile", {}),
             career_development=d.get("career_development", {}),
         )
@@ -866,6 +899,26 @@ class CoachCard:
             if key in d:
                 setattr(card, key, d[key])
         return card
+
+
+def delta_ratings_for(card) -> tuple:
+    """Power play and penalty kill ratings for a coach who has none yet.
+
+    Read from her instincts and rotations (reading the game and managing
+    units), with a stable per coach lean toward one side so some coaches
+    are power play specialists and others penalty kill specialists. Special
+    teams coordinators run higher. No random numbers are drawn.
+    """
+    from .stable_hash import stable_hash
+    base = 0.55 * card.instincts + 0.45 * card.rotations
+    role = {"stc": 8, "head_coach": 0}.get(card.role, -6)
+    h = stable_hash("delta-ratings-v1:" + str(card.coach_id))
+    spread = (h % 31) - 15                 # -15..15, shared level
+    lean = ((h // 31) % 25) - 12           # -12..12, PP versus PK
+    pp = base + role + spread + lean
+    pk = base + role + spread - lean
+    clamp = lambda v: int(max(25, min(95, round(v))))
+    return clamp(pp), clamp(pk)
 
 
 # ──────────────────────────────────────────────

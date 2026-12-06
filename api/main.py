@@ -497,6 +497,9 @@ class DynastyStartSeasonRequest(BaseModel):
     offense_style: str = "balanced"
     defense_style: str = "swarm"
     st_scheme: str = "aces"
+    # The program's Delta schemes by unit (ppo, ppd, pko, pkd). None keeps
+    # the schemes its staff picks (engine/delta_schemes.py).
+    delta_schemes: Optional[Dict[str, str]] = None
     # Saved playbook IDs for the coach's program by side. None keeps the
     # current books; an empty value for a side drops that side's book.
     playbooks: Optional[Dict[str, str]] = None
@@ -3026,6 +3029,7 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
                 "offense_style": req.offense_style,
                 "defense_style": req.defense_style,
                 "st_scheme": req.st_scheme,
+                **{f"delta_{unit}": sid for unit, sid in (req.delta_schemes or {}).items() if sid},
             }
         },
         seed=seed,
@@ -5231,6 +5235,8 @@ def _serialize_coach_card(card) -> dict:
         "rotations": card.rotations,
         "development": card.development,
         "recruiting": card.recruiting,
+        "power_play": card.power_play,
+        "penalty_kill": card.penalty_kill,
         "visible_score": card.visible_score,
         "career_wins": card.career_wins,
         "career_losses": card.career_losses,
