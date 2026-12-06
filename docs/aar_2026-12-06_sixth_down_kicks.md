@@ -54,3 +54,23 @@ I ran the game management, kick accuracy, offensive concepts, engine tuning, rul
 
 * Coaches' punting philosophy is unchanged. Most head coaches already lean a little toward punting.
 * More punts would need either a stiffer defense, which costs scoring, or more conservative coaches, which turns failed 6th down tries into punts without making more drives stall.
+
+## Follow up: a stiffer 4th and 5th down defense
+
+The owner chose the stiffer defense to get more punts. The clamp now starts at 36% on 4th down and 52% on 5th down, with caps of 60% and 72%. The 6th down clamp and the 6th down conversion table are unchanged; a 250 game check found 6th down tries still convert at about the table's rates.
+
+150 games, the same matchups and seeds, per team game:
+
+| | Before this PR | First step | Second step |
+|---|---|---|---|
+| Punts | 0.99 | 1.23 | 1.41 |
+| Drives ending in a punt | 0.82 | 0.94 | 1.23 |
+| Field goal attempts | 3.62 | 1.80 | 2.15 |
+| Snap kick attempts | 1.46 | 1.77 | 1.83 |
+| Touchdowns | 2.24 | 2.52 | 2.20 |
+| Turnovers on downs | 0.64 | 0.64 | 0.66 |
+| Points per game (both teams) | 66.2 | 63.1 | 59.6 |
+
+On 6th down inside its own 30, a team now punts 0.77 times per game and goes for it 0.07 times. Between its own 30 and midfield it punts 0.60 times and goes for it 0.43 times.
+
+The game management, kick accuracy, engine tuning, defensive losses, marks and rules doc tests pass (52).

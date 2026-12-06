@@ -594,8 +594,8 @@ FG_EARLY_WINDOW_HALF = 180
 FG_EARLY_WINDOW_GAME = 300
 
 # Late down defensive clamp bases (see _late_down_defensive_clamp).
-LATE_DOWN_CLAMP_4TH = 0.28
-LATE_DOWN_CLAMP_5TH = 0.43
+LATE_DOWN_CLAMP_4TH = 0.36
+LATE_DOWN_CLAMP_5TH = 0.52
 
 # Rugby passing model for laterals (December 2026). Rugby union and league
 # teams pass the ball well over a hundred times a match and lose only a
@@ -10913,13 +10913,13 @@ class ViperballEngine:
 
         # Base clamp probability per down, scaled by matchup
         # December 2026: the 4th and 5th down bases went up (from 20% and
-        # 35%) so more series stall short of the line to gain and end in a
-        # 6th down punt or kick.
+        # 35%, then a second step on the owner's call) so more series stall
+        # short of the line to gain and end in a 6th down punt or kick.
         if down == 4:
-            clamp_prob = min(0.50, LATE_DOWN_CLAMP_4TH * matchup_scale)
+            clamp_prob = min(0.60, LATE_DOWN_CLAMP_4TH * matchup_scale)
             yard_range = (-0.10, 0.25)
         elif down == 5:
-            clamp_prob = min(0.65, LATE_DOWN_CLAMP_5TH * matchup_scale)
+            clamp_prob = min(0.72, LATE_DOWN_CLAMP_5TH * matchup_scale)
             yard_range = (-0.15, 0.20)
         else:  # down >= 6
             # 6th down: coin-flip baseline, matchup can push above 50%
