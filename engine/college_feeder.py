@@ -12,6 +12,7 @@ from engine.recruiting import (
     _rank_hs_class, seed_recruiting_interest,
 )
 from engine.talent import STAT_KEYS
+from engine.nationality_mix import mix_of
 from engine.international_recruiting import INTERNATIONAL_SHARE, is_international, validate_prospect, overseas_rows
 
 GRADE = {"Freshman": "9th", "Sophomore": "10th", "Junior": "11th", "Senior": "12th"}
@@ -57,7 +58,8 @@ def verify_pipeline(league, pipeline):
     return seen
 
 
-def pipeline_from_league(league, size_per_class, team_names, prestige=None, previous=None, international_share=0.0):
+def pipeline_from_league(league, size_per_class, team_names, prestige=None, previous=None, international_share=0.0,
+                         nationality_mix=None):
     """Track the domestic competition and separate overseas cohorts.
 
     Domestic players are always authoritative competition identities.
@@ -97,7 +99,7 @@ def pipeline_from_league(league, size_per_class, team_names, prestige=None, prev
                 new_rows.append(prospect)
             rows.append(prospect)
         overseas, new_overseas = overseas_rows(league.year, grade, len(rows),
-                                               previous, international_share)
+                                               previous, international_share, nationality_mix)
         rows.extend(overseas)
         new_rows.extend(new_overseas)
         if team_names and new_rows:
@@ -189,7 +191,8 @@ def _ensure_college_feeder(dynasty, year=None, team_names=None, size_per_class=N
         raise ValueError(f"High school feeder year {league.year} does not match {year}")
     if pipeline is None or pipeline.source_league_year != year:
         pipeline = pipeline_from_league(league,size,names,dynasty.team_prestige,
-                                       international_share=INTERNATIONAL_SHARE)
+                                       international_share=INTERNATIONAL_SHARE,
+                                       nationality_mix=mix_of(dynasty))
     else:
         verify_pipeline(league,pipeline)
     dynasty._hs_league, dynasty._hs_pipeline = league,pipeline
@@ -216,7 +219,8 @@ def _advance_college_feeder(dynasty, year, team_names=None, size_per_class=None,
     league = _isolated_sim(advance_hs_league(dynasty._hs_league,year,
                                             rng=random.Random(f"hs-development:{year}")))
     new = pipeline_from_league(league,size,names,dynasty.team_prestige,previous=old,
-                               international_share=INTERNATIONAL_SHARE)
+                               international_share=INTERNATIONAL_SHARE,
+                               nationality_mix=mix_of(dynasty))
     if {r.recruit_id for r in graduates} & set(competition_index(league)):
         raise ValueError("High school graduate remained in active competition")
     dynasty._hs_league, dynasty._hs_pipeline = league,new

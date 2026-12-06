@@ -33,7 +33,10 @@ def validate_prospect(prospect, league_year, grade):
         raise ValueError("International prospect has inconsistent cohort or geography")
 
 
-def overseas_rows(league_year, grade, domestic_count, previous, share):
+def overseas_rows(league_year, grade, domestic_count, previous, share, mix=None):
+    """Overseas prospects for one grade. A new cohort is drawn only when no
+    earlier one exists; `mix` (engine/nationality_mix.py) sets how many come
+    from each country, and when it is given its overseas share wins."""
     from engine.recruiting import (
         HSProspect, generate_single_recruit, _apply_hs_development,
         _apply_scouting_noise,
@@ -60,21 +63,33 @@ def overseas_rows(league_year, grade, domestic_count, previous, share):
     if returning:
         # Do not redraw or resize an existing cohort as teams enter/exit.
         return returning, []
+    from engine.nationality_mix import allot, country_weights, default_mix, overseas_share, with_share
+    mix = mix or with_share(default_mix(), share)
+    share = overseas_share(mix)
+    if not 0 <= share < 1:
+        raise ValueError("International share must be between zero and one")
     count = round(domestic_count * share / (1 - share))
     new = []
-    markets = tuple(FEEDER_WEIGHTS)
-    # Largest remainder quotas give small markets a stable share without
+    # Largest remainder quotas give small nations a stable share without
     # drawing a different country each time the board is opened.
-    quotas = [count * FEEDER_WEIGHTS[k] / sum(FEEDER_WEIGHTS.values()) for k in markets]
-    amounts = [int(q) for q in quotas]
-    order = sorted(range(len(markets)), key=lambda i: (-(quotas[i] - amounts[i]), i))
-    for i in order[:count - sum(amounts)]:
-        amounts[i] += 1
-    regions = [k for k, n in zip(markets, amounts) for _ in range(n)]
-    rng.shuffle(regions)
-    for i, region in enumerate(regions):
+    amounts = allot(count, country_weights(mix))
+    slots = [key for key in sorted(amounts) for _ in range(amounts[key])]
+    rng.shuffle(slots)
+    for i, (region, code) in enumerate(slots):
         rid = f"{PREFIX}{graduating}-{i:05d}"
         r = generate_single_recruit(rid, region=region, rng=rng, hs_year_gap=3-idx)
+        _place(r, region, code)
         new.append(HSProspect(recruit=r, grade=grade,
                              scouted_stars=_apply_scouting_noise(r.stars, grade, rng)))
     return new, new
+
+
+def _place(recruit, region, code):
+    """Put a generated prospect in a town of the country her slot is for.
+    The town draw has its own seed, so it never moves the class's ratings."""
+    if recruit.hometown.rsplit(",", 1)[-1].strip() == code:
+        return
+    cities = next(m[3] for m in FEEDER_MARKETS[region] if m[0] == code)
+    city = random.Random(f"intl-home:{recruit.recruit_id}").choice(cities)
+    recruit.hometown = f"{city}, {code}"
+    recruit.high_school = f"{city} youth football"

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_nationality_editor.html" import nationality_editor %}
+{% block title %}Editor · Viperball Stats{% endblock %}
+{% block content %}
+<div class="vb-page">
+  <section class="ck-sec" aria-labelledby="ed-h">
+    <h1 id="ed-h">Editor</h1>
+    <p class="vb-body">What you save here applies to your next new dynasty. To change a dynasty in progress, use the Commissioner editor tab on its page.</p>
+    <h2>Nations</h2>
+    <p class="vb-body">Set each nation's share of every recruiting class.</p>
+    {{ nationality_editor(nation_mix, '/stats/editor/nationalities',
+         'A new dynasty fills all four of its high school classes from these nations, including its first signing class.') }}
+  </section>
+</div>
+{% endblock %}

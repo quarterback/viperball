@@ -141,6 +141,8 @@ CVL_STATE_TO_FIV_CODE: Dict[str, str] = {
     "FIN": "FIN",
     # Australian / NZ
     "VIC": "AUS", "NSW": "AUS", "QLD": "AUS", "WA": "AUS", "SA": "AUS", "TAS": "AUS",
+    # Pacific. Cook Islanders and Niueans hold New Zealand citizenship.
+    "PNG": "PNG", "COK": "NZL", "NIU": "NZL",
     # Canadian provinces → CAN
     "ON": "CAN", "BC": "CAN", "AB": "CAN", "QC": "CAN",
     "MB": "CAN", "SK": "CAN", "NS": "CAN", "NB": "CAN",

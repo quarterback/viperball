@@ -3,7 +3,7 @@
 Open a dynasty's offseason, finish the portal phase, then select **Open recruiting market**. You can choose any active school without changing your coach or controlling its games. Resolve signing day once after making the desired offers; schools without manual targets recruit automatically.
 
 ## Player pool
-The existing domestic feeder retains its competition-backed identities. Overseas cohorts are tracked separately from grade 9 through their graduating year and keep their names, hometowns and identities as they develop. They supplement rather than replace the domestic pool. New cohorts target 40% of the combined tracked class. The initial overseas weighting prioritizes Ireland, Australia, Britain and Northern Ireland, New Zealand, Canada, the Caribbean, South Africa, Fiji, Samoa and Tonga. These are game design weights, not participation estimates. Nationality does not increase ratings.
+The existing domestic feeder retains its competition-backed identities. Overseas cohorts are tracked separately from grade 9 through their graduating year and keep their names, hometowns and identities as they develop. They supplement rather than replace the domestic pool. New cohorts target 40% of the combined tracked class. Each nation's share of overseas players comes from the nations editor (`engine/nationality_mix.py`). The default shares are in `scripts/feeder_markets.py`. They are game design choices, not counts of real players. Nationality does not increase ratings.
 
 The feeder geography and name tables also support opening roster generation. Existing saved player identities are not regenerated; old saves with an existing domestic board gain the overseas intake at the next cohort rollover.
 

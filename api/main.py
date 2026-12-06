@@ -2883,6 +2883,12 @@ def create_dynasty_endpoint(session_id: str, req: CreateDynastyRequest):
         bowl_count=req.bowl_count,
     )
     dynasty.bonus_possessions = bool(req.bonus_possessions)
+    # The mix saved in the editor before setup, if any (engine/nationality_mix.py).
+    try:
+        from engine.nationality_mix import load_pregame
+        dynasty.nationality_mix = load_pregame()
+    except Exception:
+        dynasty.nationality_mix = None
 
     if books:
         dynasty.playbook_assignments[req.coach_team] = books
@@ -3328,6 +3334,77 @@ def list_programs(session_id: str):
         "alignment": pending or {c: list(conf.teams) for c, conf in dynasty.conferences.items() if conf.teams},
         "alignment_pending": bool(pending),
     }
+
+
+class NationalityMixRequest(BaseModel):
+    mix: Optional[Dict[str, float]] = None
+    reset: bool = False
+
+
+def _mix_view(mix, domestic_count):
+    from engine import nationality_mix as nm
+    current = nm.clean(mix) if mix else nm.clean(nm.default_mix())
+    counts = nm.per_class(current, domestic_count)
+    rows = []
+    for n in nm.nations():
+        rows.append({**n, "percent": round(current.get(n["key"], 0.0), 2),
+                     "default": round(nm.clean(nm.default_mix()).get(n["key"], 0.0), 2),
+                     "per_class": counts.get(n["key"], 0)})
+    return {"nations": rows, "custom": not nm.is_default(mix),
+            "overseas_share": round(nm.overseas_share(current) * 100, 1),
+            "domestic_per_class": int(domestic_count),
+            "overseas_per_class": sum(v for k, v in counts.items() if k != nm.DOMESTIC),
+            "min_domestic": nm.MIN_DOMESTIC}
+
+
+def _domestic_per_class(team_count):
+    # Same class size as engine/college_feeder.py.
+    return max(300, int(team_count) * 12)
+
+
+@app.get("/editor/nationality-mix")
+def get_pregame_nationality_mix():
+    """The mix the next new dynasty starts with."""
+    from engine.nationality_mix import load_pregame
+    return _mix_view(load_pregame(), _domestic_per_class(len(load_teams_from_directory(TEAMS_DIR))))
+
+
+@app.post("/editor/nationality-mix")
+def set_pregame_nationality_mix(req: NationalityMixRequest):
+    from engine import nationality_mix as nm
+    try:
+        mix = None if req.reset else nm.clean(req.mix)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    nm.save_pregame(None if nm.is_default(mix) else mix)
+    return get_pregame_nationality_mix()
+
+
+@app.get("/sessions/{session_id}/dynasty/nationality-mix")
+def get_dynasty_nationality_mix(session_id: str):
+    dynasty = _require_dynasty(_get_session(session_id))
+    retired = set(getattr(dynasty, "retired_programs", []) or [])
+    teams = [t for t in dynasty.team_histories if t not in retired]
+    view = _mix_view(getattr(dynasty, "nationality_mix", None), _domestic_per_class(len(teams)))
+    view["takes_effect_year"] = int(dynasty.current_year) + 1
+    return view
+
+
+@app.post("/sessions/{session_id}/dynasty/nationality-mix")
+def set_dynasty_nationality_mix(session_id: str, req: NationalityMixRequest):
+    """Change where future classes come from. Classes already in the
+    pipeline keep their players; the next class to enter ninth grade
+    follows the new mix."""
+    from engine import nationality_mix as nm
+    from engine.db import save_dynasty as db_save_dynasty
+    dynasty = _require_dynasty(_get_session(session_id))
+    try:
+        mix = None if req.reset else nm.clean(req.mix)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    dynasty.nationality_mix = None if nm.is_default(mix) else mix
+    db_save_dynasty(dynasty, save_key=session_id)
+    return get_dynasty_nationality_mix(session_id)
 
 
 class DynastyAlignmentRequest(BaseModel):
@@ -4488,7 +4565,11 @@ def commissioner_recruiting_market(session_id: str, team: Optional[str] = None,
                      "australian": "Australia", "new_zealand": "New Zealand",
                      "canadian_english": "English Canada", "canadian_french": "Francophone Canada",
                      "fijian": "Fiji", "samoan": "Samoa", "tongan": "Tonga",
-                     "south_african": "South Africa", "caribbean": "Caribbean"}
+                     "south_african": "South Africa", "caribbean": "Caribbean",
+                     "melanesian": "Papua New Guinea, Solomon Islands and Vanuatu",
+                     "cook_islands_niue": "Cook Islands and Niue", "kenyan": "Kenya",
+                     "ugandan": "Uganda", "ghanaian": "Ghana", "nigerian": "Nigeria",
+                     "maltese": "Malta", "hong_kong": "Hong Kong"}
     network = market.networks(dynasty, team)
     markets = [{"region": k, "label": market_labels.get(k, k.replace("_", " ").title()),
                 "count": counts[k], "open": k in plan["markets"],
