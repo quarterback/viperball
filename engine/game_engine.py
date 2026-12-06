@@ -4710,6 +4710,7 @@ class ViperballEngine:
         }
         from .delta_schemes import new_book
         self._delta_books = {}
+        self._delta_offense_cache = {}
         if (V2_ENGINE_CONFIG.get("delta_schemes_enabled", True)
                 and V2_ENGINE_CONFIG.get("team_installation_enabled", True)
                 and V2_ENGINE_CONFIG.get("special_teams_tactics_enabled", True)):
@@ -5058,8 +5059,11 @@ class ViperballEngine:
         if not book or not family or not tactics:
             return tactics
         from .delta_schemes import overlay_packages
-        return {**tactics, "delta_book": book,
-                "packages": overlay_packages(tactics.get("packages"), book, family, authority)}
+        cache = self.__dict__.setdefault("_delta_offense_cache", {})
+        key = (side, family)
+        if key not in cache:
+            cache[key] = overlay_packages(tactics.get("packages"), book, family, authority)
+        return {**tactics, "delta_book": book, "packages": cache[key]}
 
     def _delta_assignment(self, side, defense=False):
         from .delta_schemes import family_for
@@ -10759,6 +10763,17 @@ class ViperballEngine:
             spot, pin = PUNT.expected_opponent_spot(fp, prof, kind)
             values[PlayType.PUNT] = (-PUNT.drive_value(spot) + pin
                                      + PUNT.punt_bias(phil))
+            # Territory Exit contributes a bounded recommendation to the
+            # existing value comparison. It cannot bypass a no-punt policy
+            # or manufacture a scoring/possession outcome.
+            plan = getattr(self, "_active_offensive_plan", None) or {}
+            if (plan.get("package_id") == "pko_territory_exit"
+                    and score_diff >= 0
+                    and getattr(self, "_delta_playbook_context", {}).get("delta_bucket") == "penalty_kill"):
+                exit_lean = .75 * max(0.0, min(1.0, plan.get("familiarity", 0.0)))
+                values[PlayType.PUNT] += exit_lean
+                if getattr(self, "_offensive_plan_event", None) is not None:
+                    self._offensive_plan_event["territory_exit_value"] = round(exit_lean, 3)
         gm = getattr(self, "_gm", None)
         if gm is not None and alternatives is not None:
             choice = gm.sixth_down(values, {
@@ -18848,12 +18863,14 @@ class ViperballEngine:
         kicking_team = self.state.possession
         self._begin_st_event("drop_kick", kicker)
         if getattr(self, "_delta_playbook_context", {}).get("delta_bucket") in ("power_play", "penalty_kill"):
-            from .delta_playbook import DEFENSE as DELTA_DEFENSE
             unit = (getattr(self.get_defensive_team(), "installation", None) or {}).get("defense", {})
             defense_side = "away" if self.state.possession == "home" else "home"
             book, delta_family, _ = self._delta_assignment(defense_side, defense=True)
+            bucket = self._delta_playbook_context["delta_bucket"]
+            from .delta_playbook import PK, PPD
+            applicable = PK if bucket == "power_play" else PPD
             if not self._active_dc_call() and ((book and delta_family)
-                    or any(p.get("package_id") in DELTA_DEFENSE for p in unit.get("packages", ()))):
+                    or any(p.get("package_id") in applicable for p in unit.get("packages", ()))):
                 self._begin_defensive_call("tight")
 
         # ── Blocked drop kick check ──
@@ -21377,7 +21394,8 @@ class ViperballEngine:
             "defensive_reads": self._defense_read_counts,
             "defensive_rush": {side: self._rush_summary(side) for side in ("home", "away")},
             "special_teams_tactics": {side: {"profile": self._st_tactics[side], "calls": self._st_calls[side],
-                                             "delta_schemes": getattr(self, "_delta_books", {}).get(side)}
+                                             **({"delta_schemes": self._delta_books[side]}
+                                                if side in getattr(self, "_delta_books", {}) else {})}
                                       for side in ("home", "away")},
             "coin_toss": getattr(self, "coin_toss", None),
             "weather": self.game_weather.label(1),

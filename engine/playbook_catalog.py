@@ -315,12 +315,15 @@ def get_package(package_id: str) -> dict:
 
 def list_compatible_packages(side: str, scheme_id: str) -> List[dict]:
     """Packages a team running this family can install, sorted by ID.
-    Includes packages borrowed from other families."""
+    Includes packages borrowed from other families. STC-only Delta packages
+    are available through delta_schemes, not ordinary OC/DC installation."""
     if side not in SIDES:
         raise KeyError(f"side must be offense or defense, not {side!r}")
+    from .delta_playbook import NEW as stc_packages
     pk = _catalog()["packages"]
     return [copy.deepcopy(p) for pid, p in sorted(pk.items())
-            if p["side"] == side and scheme_id in p["compatible_families"]]
+            if p["side"] == side and scheme_id in p["compatible_families"]
+            and pid not in stc_packages]
 
 
 def same_look_formations(first: dict, second: dict) -> List[str]:

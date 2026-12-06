@@ -50,3 +50,5 @@ The current simulator has no full individual spatial assignment system. Boundary
 ## Verification
 
 Run `python -m engine.playbook_catalog` and `pytest -q tests/test_delta_playbook.py tests/test_delta_schemes.py tests/test_team_installation.py tests/test_defensive_package_preferences.py tests/test_offensive_concepts.py`, then the full suite and matched seeded simulations. Compare scheme calls and outcomes conditional on original Delta bucket and start, score and time. Measure PPO points/drive and kick/TD rates, PPD first downs and net exits, PKO escape/first down/safety/punt exit and PKD scoring and turnover rates. The `delta_schemes_enabled` configuration is a matched-control switch. No simulation calibration is claimed.
+
+The ordinary OC/DC compatibility browser excludes the 14 new STC-only packages; the full catalog still resolves them by stable ID. Territory Exit now adds at most 0.75 points (scaled by installed proficiency and authority) to the existing sixth-down punt value only when not trailing. It never bypasses the head coach's no-punt policy.

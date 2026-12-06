@@ -88,3 +88,53 @@ def test_tactical_concessions_are_explicit():
     assert dp.KICK["ppd_contest_exits"]["quick_kick"] < 0
     assert dp.KICK["ppd_contest_exits"]["bomb"] > 0
     assert dp.RUN["pkd_deny_nine"]["power"] < 0
+
+
+def test_four_assignments_reach_real_engine_callers():
+    from pathlib import Path
+    from engine.game_engine import ViperballEngine, load_team_from_json
+    from engine.coaching import CoachCard
+    from engine.team_installation import new_installation
+
+    paths = sorted((Path(__file__).resolve().parents[1] / "data" / "teams").glob("*.json"))
+    a, b = [load_team_from_json(str(p), fresh=False) for p in paths[:2]]
+
+    def staff(side):
+        return {role: CoachCard(coach_id=side+"-"+role, first_name="Delta",
+                last_name=role, age=47, gender="female", role=role,
+                classification="scheme_master", instincts=76, leadership=72,
+                composure=70, rotations=65, development=65, recruiting=65)
+                for role in ("oc", "dc", "stc")}
+
+    hs, aws = staff("home"), staff("away")
+    for team, coaches in ((a, hs), (b, aws)):
+        team.defense_style = "fortress"
+        team.installation = new_installation(team.name, coaches, "ground_control", "fortress", 2026)
+        book = team.installation["delta_schemes"]
+        for family, sid in {"ppo": "ppo_five_nine", "ppd": "ppd_territorial_lock",
+                            "pko": "pko_escape", "pkd": "pkd_range_denial"}.items():
+            ds.set_scheme(book, family, sid)
+            book["proficiency"][family] = 100
+
+    game = ViperballEngine(a, b, seed=20261206, home_coaching=hs,
+        away_coaching=aws, style_overrides={a.name:"ground_control",b.name:"ground_control"},
+        weather="clear", neutral_site=True)
+    assert set(game._delta_books) == {"home", "away"}
+    game.state.possession = "home"
+    for bucket, off_family, def_family, field in (
+        ("power_play", "ppo", "pkd", 65), ("penalty_kill", "pko", "ppd", 8)
+    ):
+        game._delta_playbook_context = {"delta_bucket": bucket, "delta_cost": -10 if bucket == "power_play" else 12}
+        game.state.field_position = field
+        context = ctx(delta_bucket=bucket, field_position=field, down=4,
+                      delta_drop_success=.4, score_diff=-2 if bucket == "power_play" else 4)
+        tactics = game._current_oc_tactics()
+        selected, eligible, _ = choose_offensive_package(tactics, context, random.Random(1))
+        assert eligible
+        assert selected and selected["delta_scheme_id"].startswith(off_family+"_")
+        game._defensive_package_rng["away"] = random.Random(1)
+        selected = game._choose_defensive_package("away", game.away_dc_tactics,
+                                                    set(), context)
+        assert selected and selected["delta_scheme_id"].startswith(def_family+"_")
+    game._delta_playbook_context = {"delta_bucket":"neutral", "delta_cost":0}
+    assert "delta_book" not in game._current_oc_tactics()
