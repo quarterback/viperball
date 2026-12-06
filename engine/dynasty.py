@@ -1990,7 +1990,7 @@ class Dynasty:
                 self, boards, all_nil, pool, year, _recruit_world),
         )
         nil_economy.record_signings(self, recruit_result["signed"],
-                                    recruit_result["nil_offers"], year, recruit_result["aid_offers"])
+                                    recruit_result["nil_offers"], year)
 
         # Store signed recruits for roster maintenance in advance_season()
         self._pending_signed_recruits = recruit_result["signed"]
