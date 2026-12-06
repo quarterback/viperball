@@ -3203,6 +3203,7 @@ def class_record(pool, signed_by_team=None) -> list:
                      "ovr": int(getattr(r, "true_overall", 0) or 0),
                      "pot": int(getattr(r, "true_potential", 0) or 0),
                      "home": getattr(r, "hometown", ""), "hs": getattr(r, "high_school", ""),
+                     "region": r.region, "country": recruit_country(r.region, r.hometown),
                      "to": team, "walkon": bool(getattr(r, "is_walkon", False))})
     rows.sort(key=lambda x: (-x["stars"], -x["ovr"], x["name"]))
     for i, row in enumerate(rows, 1):
