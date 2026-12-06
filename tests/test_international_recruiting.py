@@ -85,16 +85,16 @@ def test_offer_reservations_and_withdrawal():
     d = dynasty()
     r, s = recruit("INTL-2027-00001"), recruit("INTL-2027-00002")
     market.open_market(d, 2027, "B", r.region)
-    market.set_offer(d, 2027, "B", r, .5, 20_000, 3)
-    assert market.reserved(market.plan_for(d, 2027, "B")) == 35_000
+    market.set_offer(d, 2027, "B", r, 20_000, 3)
+    assert market.reserved(market.plan_for(d, 2027, "B")) == 20_000
     with pytest.raises(ValueError, match="unreserved"):
-        market.set_offer(d, 2027, "B", s, .25, 0, 3)
+        market.set_offer(d, 2027, "B", s, 25_000, 3)
     with pytest.raises(ValueError, match="per-player"):
-        market.set_offer(d, 2027, "B", r, 0, 40_001, 3)
-    with pytest.raises(ValueError, match="quarter"):
-        market.set_offer(d, 2027, "B", r, .3, 0, 3)
-    market.set_offer(d, 2027, "B", r, .25, 10_000, 3)
-    assert market.reserved(market.plan_for(d, 2027, "B")) == 17_500
+        market.set_offer(d, 2027, "B", r, 40_001, 3)
+    with pytest.raises(ValueError, match="nonnegative whole amount"):
+        market.set_offer(d, 2027, "B", r, .3, 3)
+    market.set_offer(d, 2027, "B", r, 10_000, 3)
+    assert market.reserved(market.plan_for(d, 2027, "B")) == 10_000
     market.withdraw(d, 2027, "B", r.recruit_id)
     assert market.reserved(market.plan_for(d, 2027, "B")) == 0
     assert market.reserved(market.plan_for(d, 2027, "A")) == 0
@@ -107,44 +107,58 @@ def test_manual_and_automatic_offers_share_funds_and_compete():
     boards["A"].offer(r)
     boards["B"].offer(s)
     market.open_market(d, 2027, "B", r.region)
-    market.set_offer(d, 2027, "B", r, .5, 20_000, 1)
-    cash, aid = market.merge_funding(d, 2027, [r,s], boards,
+    market.set_offer(d, 2027, "B", r, 20_000, 1)
+    cash = market.merge_funding(d, 2027, [r,s], boards,
         {"A": {r.recruit_id: 50_000}, "B": {s.recruit_id: 30_000}}, {"A":60_000, "B":40_000})
     for t in boards:
-        assert sum(cash[t].values()) + sum(market.aid_cost(f) for f in aid[t].values()) <= d._nil_programs[t].recruiting_pool
+        assert sum(cash[t].values()) <= d._nil_programs[t].recruiting_pool
     assert cash["B"][r.recruit_id] == 20_000
-    assert aid["B"][r.recruit_id] == .5
     assert r.offers.count("A") == r.offers.count("B") == 1
-    decision = market.decision_offers(cash, aid)
-    assert decision["B"][r.recruit_id] == 35_000
     result = simulate_phased_signing([r,s], boards, {"A":50,"B":50},
-        {"A":"midwest","B":"northeast"}, decision, rng=random.Random(42))
+        {"A":"midwest","B":"northeast"}, cash, rng=random.Random(42))
     signed = result["signed_by_team"]
     ids = [p.recruit_id for rows in signed.values() for p in rows]
     assert len(ids) == len(set(ids))
     assert all(len(rows) <= 1 for rows in signed.values())
-    nil_economy.record_signings(d, signed, cash, 2027, aid)
+    nil_economy.record_signings(d, signed, cash, 2027)
     pending = d.nil_state["pending"]["2027"]
     for team, rows in signed.items():
         for p in rows:
             entry = pending.get(team, {}).get(p.recruit_id+"|"+p.full_name, {})
-            assert entry.get("aid",0) == market.aid_cost(aid[team].get(p.recruit_id,0))
+            assert "aid" not in entry
+            if cash[team].get(p.recruit_id, 0) > 0:
+                assert entry.get("kind") == "recruit"
 
 
-def test_entry_aid_is_booked_once_not_counted_as_nil():
+def test_overseas_signings_use_ordinary_nil_payroll():
     d = dynasty()
     r = recruit("INTL-2027-00001")
-    nil_economy.record_signings(d, {"A":[r]}, {"A":{r.recruit_id: 10_000}},
-                                 2027, {"A":{r.recruit_id:.5}})
+    nil_economy.record_signings(d, {"A":[r]}, {"A":{r.recruit_id: 10_000}}, 2027)
     card = r.to_player_card("A")
     key = nil_economy.pkey(card)
     c = d.nil_state["pending"]["2027"]["A"]
-    assert c[key]["aid"] == 15_000
+    assert c[key]["kind"] == "recruit"
+    assert "aid" not in c[key]
     b = nil_economy.build_sheet("A", [card], {id(card):.5}, 300_000, {},
                                 2027, c, "test")
-    assert b["scholarship_aid"] == 15_000
-    assert b["pay"][key]["aid"] == 15_000
-    assert b["spent"] == b["pay"][key]["amount"] + 15_000
+    assert b["pay"][key]["kind"] == "recruit"
+    assert b["spent"] == b["pay"][key]["amount"]
+    assert "scholarship_aid" not in b
+    assert market.networks(d, "A")[r.region] == 1
+
+
+def test_overseas_signing_without_nil_offer_enters_normal_pay_sheet():
+    d = dynasty()
+    r = recruit("INTL-2027-00002")
+    nil_economy.record_signings(d, {"A":[r]}, {"A":{}}, 2027)
+    card = r.to_player_card("A")
+    key = nil_economy.pkey(card)
+    c = d.nil_state["pending"]["2027"].get("A", {})
+    assert key not in c
+    b = nil_economy.build_sheet("A", [card], {id(card):.5}, 300_000, {},
+                                2027, c, "test")
+    assert key in b["pay"]
+    assert b["spent"] == b["pay"][key]["amount"]
     assert market.networks(d, "A")[r.region] == 1
 
 
@@ -175,12 +189,12 @@ def test_commissioner_api_school_switch(monkeypatch):
     try:
         assert c.get(url, params={"team":"invalid"}).status_code == 404
         assert c.get(url, params={"team":"B"}).json()["team"] == "B"
-        assert c.post(url, json={"team":"B","action":"offer","recruit_id":r.recruit_id,"aid":.5,"nil":1000}).status_code == 400
+        assert c.post(url, json={"team":"B","action":"offer","recruit_id":r.recruit_id,"nil":1000}).status_code == 400
         assert c.post(url, json={"team":"B","action":"territory","region":r.region}).status_code == 200
-        assert c.post(url, json={"team":"B","action":"offer","recruit_id":r.recruit_id,"aid":.5,"nil":1000}).status_code == 200
+        assert c.post(url, json={"team":"B","action":"offer","recruit_id":r.recruit_id,"nil":1000}).status_code == 200
         b = c.get(url, params={"team":"B"}).json()
         a = c.get(url, params={"team":"A"}).json()
-        assert b["reserved"] == 16_000 and a["reserved"] == 0
+        assert b["reserved"] == 1_000 and a["reserved"] == 0
         assert d.coach.team_name == "A"
         main.sessions[sid]["offseason"]["phase"] = "ready"
         assert c.post(url, json={"team":"B","action":"withdraw","recruit_id":r.recruit_id}).status_code == 409
