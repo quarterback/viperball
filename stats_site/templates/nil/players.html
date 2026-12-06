@@ -48,7 +48,7 @@
         {{ m.sth('total', 'Total', 'num') }}
         {{ m.sth('share', 'Share of payroll', 'num') }}
         {{ m.sth('vs_peer', 'Against peers', 'num') }}
-        {% if has_wpa %}{{ m.sth('wpa', 'WPA', 'num') }}{% endif %}
+        {% if has_wpa %}{{ m.sth('wpa', 'Series plays', 'num') }}{% endif %}
         <th scope="col">Deal</th>
       </tr></thead>
       <tbody>
@@ -65,7 +65,7 @@
         <td class="num" data-sort="{{ p.total }}">{{ p.total|bucks }}</td>
         <td class="num" data-sort="{{ p.share or 0 }}">{{ p.share|pct }}</td>
         <td class="num" data-sort="{{ p.vs_peer or 0 }}" title="{% if p.peer %}Median for a {{ p.pos }} within two overall points: {{ p.peer|bucks }}{% endif %}">{% if p.vs_peer %}{{ '%.1f'|format(p.vs_peer) }}x{% else %}n/a{% endif %}</td>
-        {% if has_wpa %}<td class="num" data-sort="{{ p.wpa if p.wpa is not none else -99 }}">{% if p.wpa is not none %}{{ '%.2f'|format(p.wpa) }}{% endif %}</td>{% endif %}
+        {% if has_wpa %}<td class="num" data-sort="{{ p.wpa if p.wpa is not none else -99 }}">{% if p.wpa is not none %}{{ '%d'|format(p.wpa) }}{% endif %}</td>{% endif %}
         <td>{{ p.deal }}{% if p.franchise %} <span class="sub">franchise</span>{% endif %}</td>
       </tr>
       {% endfor %}
@@ -73,7 +73,7 @@
     </table>
     </div>
     {{ m.pager('players') }}
-    <p class="fin-note">Program NIL is paid from the budget; booster money is paid outside it. Share of payroll is her program NIL over everything her program spent. Against peers is her pay over the median for her position within two overall points, nationally. WPA is win probability added this season.</p>
+    <p class="fin-note">Program NIL is paid from the budget; booster money is paid outside it. Share of payroll is her program NIL over everything her program spent. Against peers is her pay over the median for her position within two overall points, nationally. Series plays are her conversions (touches that gained the 20 yards or scored) plus stops (plays that ended the other team's set and won the ball) this season.</p>
     {% else %}
     <p class="fin-empty">No paid players match these filters.</p>
     {% endif %}
@@ -112,11 +112,11 @@
     {% if rows %}
     <div class="fin-scroll short">
     <table class="fin-table" aria-labelledby="{{ hid }}">
-      <thead><tr><th scope="col" class="c-id">Player</th><th scope="col">Program</th><th scope="col">Pos</th><th scope="col" class="num">OVR</th><th scope="col" class="num">Program NIL</th>{% if col == 'peer' %}<th scope="col" class="num">Peer median</th><th scope="col" class="num">Against peers</th>{% else %}<th scope="col" class="num">WPA</th><th scope="col" class="num">Pay per WPA</th>{% endif %}</tr></thead>
+      <thead><tr><th scope="col" class="c-id">Player</th><th scope="col">Program</th><th scope="col">Pos</th><th scope="col" class="num">OVR</th><th scope="col" class="num">Program NIL</th>{% if col == 'peer' %}<th scope="col" class="num">Peer median</th><th scope="col" class="num">Against peers</th>{% else %}<th scope="col" class="num">Series plays</th><th scope="col" class="num">Pay per series play</th>{% endif %}</tr></thead>
       <tbody>
       {% for p in rows %}
       <tr{% if p.team == my_team %} class="mine"{% endif %}><th scope="row" class="c-id">{{ pname(p) }}</th><td>{{ tlink(p.team) }}</td><td>{{ p.pos }}</td><td class="num">{{ p.ovr }}</td><td class="num" data-sort="{{ p.amount }}">{{ p.amount|bucks }}</td>
-      {% if col == 'peer' %}<td class="num" data-sort="{{ p.peer }}">{{ p.peer|bucks }}</td><td class="num" data-sort="{{ p.vs_peer }}">{{ '%.2f'|format(p.vs_peer) }}x</td>{% else %}<td class="num">{{ '%.2f'|format(p.wpa) }}</td><td class="num" data-sort="{{ p.per_wpa }}">{{ p.per_wpa|bucks }}</td>{% endif %}</tr>
+      {% if col == 'peer' %}<td class="num" data-sort="{{ p.peer }}">{{ p.peer|bucks }}</td><td class="num" data-sort="{{ p.vs_peer }}">{{ '%.2f'|format(p.vs_peer) }}x</td>{% else %}<td class="num">{{ '%d'|format(p.wpa) }}</td><td class="num" data-sort="{{ p.per_wpa }}">{{ p.per_wpa|bucks }}</td>{% endif %}</tr>
       {% endfor %}
       </tbody>
     </table>
@@ -129,10 +129,10 @@
   <div class="fin-grid">
     {{ vtable(value.over, 'Paid most above her peers', 'vo-h', 'peer') }}
     {{ vtable(value.under, 'Paid most below her peers, overall 70 or more', 'vu-h', 'peer') }}
-    {{ vtable(value.per_wpa_hi, 'Most pay per win probability added', 'wh-h', 'wpa') }}
-    {{ vtable(value.per_wpa_lo, 'Least pay per win probability added', 'wl-h', 'wpa') }}
+    {{ vtable(value.per_wpa_hi, 'Most pay per series play', 'wh-h', 'wpa') }}
+    {{ vtable(value.per_wpa_lo, 'Least pay per series play', 'wl-h', 'wpa') }}
   </div>
-  <p class="fin-note">Peers are players at the same position within two overall points, across the nation; at least three are needed. Production is win probability added over the season being played; players under 0.05 are left out.</p>
+  <p class="fin-note">Peers are players at the same position within two overall points, across the nation; at least three are needed. Production is series plays (conversions plus stops) over the season being played; players with none are left out.</p>
   {% endif %}
 </div>
 <script src="/stats/static/finance.js" defer></script>

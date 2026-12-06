@@ -363,7 +363,7 @@ _AGG_COUNTING_STATS = [
 def _init_player_stats(p: dict) -> dict:
     d = {s: 0 for s in _AGG_COUNTING_STATS}
     d.update({
-        "games": 0, "wpa": 0.0,
+        "games": 0, "wpa": 0.0, "conversions": 0, "stops": 0,
         "tag": p.get("tag", ""),
         "position": p.get("position", ""),
     })
@@ -381,12 +381,14 @@ def _accumulate_player_stats(a: dict, p: dict):
     for stat in _AGG_COUNTING_STATS:
         a[stat] += p.get(stat, 0)
     a["wpa"] += p.get("wpa", 0.0)
+    a["conversions"] = a.get("conversions", 0) + (p.get("conversions", 0) or 0)
+    a["stops"] = a.get("stops", 0) + (p.get("stops", 0) or 0)
 
 
 def _stat_score_for_group(stats: dict, group: str, team_perf_mult: float = 1.0) -> float:
     """Score a player for All-League selection using season statistics.
 
-    Pure stats — WPA is NOT included. WPA is used as a tiebreaker
+    Pure stats. Series plays (conversions plus stops) break ties
     externally when two candidates score within 5% of each other.
     """
     games = max(1, stats.get("games", 1))
@@ -523,9 +525,10 @@ def _format_stat_line(stats: dict, group: str) -> str:
         tds = stats.get("tds", 0)
         parts.append(f"{yds} yds, {tds} TD")
 
-    wpa = stats.get("wpa", 0.0)
-    if wpa:
-        parts.append(f"{wpa:+.1f} WPA")
+    if stats.get("conversions"):
+        parts.append(f"{stats['conversions']} conversions")
+    if stats.get("stops"):
+        parts.append(f"{stats['stops']} stops")
 
     return " | ".join(parts)
 
@@ -587,9 +590,10 @@ def _build_season_stats_dict(stats: dict, group: str) -> dict:
     else:
         d["yards"] = int(round(stats.get("yards", 0)))
         d["tds"] = stats.get("tds", 0)
-    wpa = stats.get("wpa", 0.0)
-    if wpa:
-        d["wpa"] = round(wpa, 1)
+    if stats.get("conversions"):
+        d["conversions"] = stats["conversions"]
+    if stats.get("stops"):
+        d["stops"] = stats["stops"]
     return d
 
 
@@ -734,7 +738,12 @@ _MIN_WIN_PCT_POSITIONAL = 0.500    # Best Zeroback, Best Viper, etc.
 # WPA TIEBREAKER
 # ──────────────────────────────────────────────
 
-_WPA_TIEBREAK_THRESHOLD = 0.05  # 5% — WPA breaks ties within this margin
+_WPA_TIEBREAK_THRESHOLD = 0.05  # 5%: series plays break ties within this margin
+
+
+def _series_plays(pstats: dict) -> float:
+    """Conversions plus stops: the tiebreaker that replaced WPA."""
+    return float((pstats.get("conversions", 0) or 0) + (pstats.get("stops", 0) or 0))
 
 
 def _wpa_tiebreak(
@@ -746,7 +755,7 @@ def _wpa_tiebreak(
     """Return True if the candidate should beat the current best.
 
     If candidate has a clearly higher stat score (>5% gap), it wins outright.
-    If scores are within 5%, WPA breaks the tie.
+    If scores are within 5%, series plays (conversions plus stops) break the tie.
     """
     if best_score <= 0:
         return True
@@ -757,7 +766,7 @@ def _wpa_tiebreak(
     if gap < -_WPA_TIEBREAK_THRESHOLD:
         # Current best clearly better on stats alone
         return False
-    # Within 5% — WPA breaks the tie
+    # Within 5%: series plays break the tie
     return candidate_wpa > best_wpa
 
 
@@ -849,7 +858,7 @@ def _best_in_position(
                 if not _passes_volume_gate(pstats, group_filter, standings, team_name):
                     continue
                 score = _stat_score_for_group(pstats, group_filter, mult)
-                wpa = pstats.get("wpa", 0.0)
+                wpa = _series_plays(pstats)
             else:
                 score = score_fn(player, mult)
                 wpa = 0.0
@@ -1046,7 +1055,7 @@ def _select_individual_awards(
 
     def _scan_best(position_groups, stat_score_fn, min_win_pct=0.0):
         """Scan all players in given position groups using stat_score_fn.
-        Applies WPA tiebreaker and minimum team record threshold.
+        Applies the series plays tiebreaker and minimum team record threshold.
         Returns (player, team_name) or None."""
         best = None
         best_score = -1.0
@@ -1066,7 +1075,7 @@ def _select_individual_awards(
                 if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
                     continue
                 s = stat_score_fn(pstats, mult)
-                wpa = pstats.get("wpa", 0.0)
+                wpa = _series_plays(pstats)
                 if _wpa_tiebreak(s, wpa, best_score, best_wpa):
                     best_score = s
                     best_wpa = wpa
@@ -1093,7 +1102,7 @@ def _select_individual_awards(
                 s = _stat_score_defense(pstats, mult)
             else:
                 s = _stat_score_any_offense(pstats, mult)
-            wpa = pstats.get("wpa", 0.0)
+            wpa = _series_plays(pstats)
             if _wpa_tiebreak(s, wpa, best_poy_score, best_poy_wpa):
                 best_poy_score = s
                 best_poy_wpa = wpa
@@ -1162,7 +1171,7 @@ def _select_individual_awards(
                 if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
                     continue
                 s = _stat_score_defense(pstats, mult)
-                wpa = pstats.get("wpa", 0.0)
+                wpa = _series_plays(pstats)
                 if _wpa_tiebreak(s, wpa, best_minerva_score, best_minerva_wpa):
                     best_minerva_score = s
                     best_minerva_wpa = wpa
@@ -1190,7 +1199,7 @@ def _select_individual_awards(
             if pstats.get("kick_att", 0) == 0:
                 continue
             s = _stat_score_kicker(pstats, mult)
-            wpa = pstats.get("wpa", 0.0)
+            wpa = _series_plays(pstats)
             if _wpa_tiebreak(s, wpa, best_k_score, best_k_wpa):
                 best_k_score = s
                 best_k_wpa = wpa
@@ -1256,7 +1265,7 @@ def _select_individual_awards(
             if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
                 continue
             s = _stat_score_for_group(pstats, group, mult)
-            wpa = pstats.get("wpa", 0.0)
+            wpa = _series_plays(pstats)
             if _wpa_tiebreak(s, wpa, best_off_score, best_off_wpa):
                 best_off_score = s
                 best_off_wpa = wpa
@@ -1286,7 +1295,7 @@ def _select_individual_awards(
             if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
                 continue
             s = _stat_score_for_group(pstats, group, mult)
-            wpa = pstats.get("wpa", 0.0)
+            wpa = _series_plays(pstats)
             if _wpa_tiebreak(s, wpa, best_def_score, best_def_wpa):
                 best_def_score = s
                 best_def_wpa = wpa
@@ -1403,7 +1412,7 @@ def _select_conference_individual_awards(
                 s = _stat_score_defense(pstats, mult)
             else:
                 s = _stat_score_any_offense(pstats, mult)
-            wpa = pstats.get("wpa", 0.0)
+            wpa = _series_plays(pstats)
             if _wpa_tiebreak(s, wpa, best_poy_score, best_poy_wpa):
                 best_poy_score = s
                 best_poy_wpa = wpa
@@ -1430,7 +1439,7 @@ def _select_conference_individual_awards(
             if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
                 continue
             s = _stat_score_for_group(pstats, group, mult)
-            wpa = pstats.get("wpa", 0.0)
+            wpa = _series_plays(pstats)
             if _wpa_tiebreak(s, wpa, best_off_score, best_off_wpa):
                 best_off_score = s
                 best_off_wpa = wpa
@@ -1457,7 +1466,7 @@ def _select_conference_individual_awards(
             if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
                 continue
             s = _stat_score_for_group(pstats, group, mult)
-            wpa = pstats.get("wpa", 0.0)
+            wpa = _series_plays(pstats)
             if _wpa_tiebreak(s, wpa, best_def_score, best_def_wpa):
                 best_def_score = s
                 best_def_wpa = wpa
@@ -1510,7 +1519,7 @@ def _select_conference_individual_awards(
             if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
                 continue
             s = _stat_score_for_group(pstats, group, mult)
-            wpa = pstats.get("wpa", 0.0)
+            wpa = _series_plays(pstats)
             if _wpa_tiebreak(s, wpa, best_fresh_score, best_fresh_wpa):
                 best_fresh_score = s
                 best_fresh_wpa = wpa

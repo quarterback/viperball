@@ -193,7 +193,6 @@ def analyze_game_data(game_data: dict) -> str:
     for side, label in [('home', home['team']), ('away', away['team'])]:
         stats = game_data['stats'][side]
         metrics = calculate_viperball_metrics(game_data, side)
-        wpa = calculate_game_epa(plays, side)
 
         ppd = metrics['ppd']
         conv = metrics['conversion_pct']
@@ -208,8 +207,11 @@ def analyze_game_data(game_data: dict) -> str:
         lines.append(f"    TO Margin:        {to_margin:+d}")
         lines.append(f"    Total Yards:      {round(stats.get('total_yards', 0))}")
         lines.append(f"    Yards/Play:       {_fmt(stats.get('yards_per_play', 0), 2)}")
-        lines.append(f"    WPA (total):      {_fmt(wpa.get('wpa', 0), 2)}")
-        lines.append(f"    Success Rate:     {_fmt(wpa.get('success_rate', 0))}%")
+        nat = stats.get('native') or {}
+        if nat:
+            lines.append(f"    Series converted: {nat.get('series_converted', 0)}/{nat.get('series', 0)}"
+                         f" ({_fmt(nat.get('conversion_rate', 0))}%)")
+            lines.append(f"    Downs per conv.:  {_fmt(nat.get('downs_per_conversion', 0), 2)}")
 
         # Kicking aggression
         dk_att = stats.get('drop_kicks_attempted', 0)

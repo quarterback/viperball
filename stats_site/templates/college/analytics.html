@@ -38,7 +38,7 @@
 {# ── Sort Controls ── #}
 <div style="margin-bottom:6px;font-size:12px;">
   <strong style="color:var(--fg-dim)">Sort:</strong>
-  {% set sorts = [('war', 'WAR'), ('zbr', 'ZBR'), ('vpr', 'VPR'), ('wpa', 'WPA'), ('wpa_per_play', 'WPA/Play'), ('yards', 'Yards'), ('ypc', 'Y/T'), ('tds', 'TDs')] %}
+  {% set sorts = [('war', 'WAR'), ('zbr', 'ZBR'), ('vpr', 'VPR'), ('conversions', 'Conversions'), ('stops', 'Stops'), ('yards', 'Yards'), ('ypc', 'Y/T'), ('tds', 'TDs')] %}
   {% for key, label in sorts %}{% if not loop.first %} &middot; {% endif %}<a href="/stats/college/{{ session_id }}/analytics?sort={{ key }}{% if conference %}&conference={{ conference }}{% endif %}" {% if sort == key %}style="color:var(--accent);font-weight:bold"{% endif %}>{{ label }}</a>{% endfor %}
 </div>
 
@@ -64,8 +64,8 @@
       <th class="num" {% if sort == 'war' %}style="color:var(--accent)"{% endif %}>WAR</th>
       <th class="num" {% if sort == 'zbr' %}style="color:var(--accent)"{% endif %}>ZBR</th>
       <th class="num" {% if sort == 'vpr' %}style="color:var(--accent)"{% endif %}>VPR</th>
-      <th class="num" {% if sort == 'wpa' %}style="color:var(--accent)"{% endif %}>WPA</th>
-      <th class="num" {% if sort == 'wpa_per_play' %}style="color:var(--accent)"{% endif %}>WPA/P</th>
+      <th class="num" {% if sort == 'conversions' %}style="color:var(--accent)"{% endif %}>CNV</th>
+      <th class="num" {% if sort == 'stops' %}style="color:var(--accent)"{% endif %}>STP</th>
       <th class="num" {% if sort == 'yards' %}style="color:var(--accent)"{% endif %}>YDS</th>
       <th class="num" {% if sort == 'ypc' %}style="color:var(--accent)"{% endif %}>Y/T</th>
       <th class="num" {% if sort == 'tds' %}style="color:var(--accent)"{% endif %}>TD</th>
@@ -89,8 +89,8 @@
     <td class="num {% if p.vpr >= 100 %}stat-elite{% elif p.vpr >= 85 %}stat-good{% elif p.vpr > 0 and p.vpr < 40 %}stat-bad{% endif %}">
       {% if p.vpr > 0 %}{{ p.vpr }}{% else %}&mdash;{% endif %}
     </td>
-    <td class="num {% if p.wpa >= 2 %}stat-elite{% elif p.wpa >= 0.5 %}stat-good{% elif p.wpa < -1 %}stat-bad{% endif %}">{{ p.wpa }}</td>
-    <td class="num {% if p.wpa_per_play >= 0.15 %}stat-elite{% elif p.wpa_per_play >= 0.05 %}stat-good{% elif p.wpa_per_play < -0.05 %}stat-bad{% endif %}">{{ p.wpa_per_play }}</td>
+    <td class="num">{{ p.conversions or 0 }}</td>
+    <td class="num">{{ p.stops or 0 }}</td>
     <td class="num">{{ p.yards }}</td>
     <td class="num">{{ p.yards_per_touch }}</td>
     <td class="num">{{ p.tds }}</td>
@@ -166,19 +166,12 @@ d) All-Purpose Efficiency (total yards per touch across all phases)
 </div>
 
 <div style="border:1px solid var(--border);padding:12px;">
-<h3 style="color:var(--fg-bright);font-size:14px;margin:0 0 6px;">WPA &mdash; Win Probability Added</h3>
+<h3 style="color:var(--fg-bright);font-size:14px;margin:0 0 6px;">Conversions and stops</h3>
 <p style="font-size:12px;line-height:1.5;margin:0 0 6px;">
-Measures how much each player's involvement shifted the team's probability of
-winning. Computed from Expected Points (EP) changes on each play, attributed
-to participants.
+A team gets six downs to gain 20 yards. A conversion is the touch that gains the 20 yards or scores a touchdown and ends the set: it goes to the player who had the ball on that play.
 </p>
-<p style="font-size:12px;color:var(--fg-dim);margin:0 0 4px;">
-<strong>Formula:</strong> WPA = EP(after play) &minus; EP(before play)<br>
-EP is calculated from field position + down via lookup table.<br>
-Distributed among players involved in each play.
-</p>
-<p style="font-size:12px;color:var(--fg-dim);margin:0;">
-<strong>WPA/P</strong> (per play) normalizes for volume &mdash; shows efficiency independent of usage.
+<p style="font-size:12px;line-height:1.5;margin:0;">
+A stop is the play that ends the other team's set with the ball changing hands: the tackle on a turnover on downs, or a takeaway. It goes to the defender who made the play. Both are counts of things that happened, not estimates.
 </p>
 </div>
 

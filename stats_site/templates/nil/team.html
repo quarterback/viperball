@@ -72,10 +72,10 @@
       {% if prod %}
       <h3 style="margin-top:10px">Best paid players and their production</h3>
       <table class="fin-table" aria-label="Best paid players and their production">
-        <thead><tr><th scope="col" class="c-id">Player</th><th scope="col">Pos</th><th scope="col" class="num">OVR</th><th scope="col" class="num">Program NIL</th><th scope="col" class="num">WPA</th><th scope="col" class="num">Pay per WPA</th></tr></thead>
+        <thead><tr><th scope="col" class="c-id">Player</th><th scope="col">Pos</th><th scope="col" class="num">OVR</th><th scope="col" class="num">Program NIL</th><th scope="col" class="num">Series plays</th><th scope="col" class="num">Pay per series play</th></tr></thead>
         <tbody>
         {% for p in prod %}
-        <tr><th scope="row" class="c-id"><a href="/stats/college/{{ session_id }}/player/{{ team_name|urlencode }}/{{ p.name|urlencode }}">{{ p.name }}</a></th><td>{{ p.pos }}</td><td class="num">{{ p.ovr }}</td><td class="num" data-sort="{{ p.amount }}">{{ p.amount|bucks }}</td><td class="num" data-sort="{{ p.wpa if p.wpa is not none else -99 }}">{% if p.wpa is not none %}{{ '%.2f'|format(p.wpa) }}{% endif %}</td><td class="num" data-sort="{{ p.per_wpa or 0 }}">{% if p.per_wpa %}{{ p.per_wpa|bucks }}{% endif %}</td></tr>
+        <tr><th scope="row" class="c-id"><a href="/stats/college/{{ session_id }}/player/{{ team_name|urlencode }}/{{ p.name|urlencode }}">{{ p.name }}</a></th><td>{{ p.pos }}</td><td class="num">{{ p.ovr }}</td><td class="num" data-sort="{{ p.amount }}">{{ p.amount|bucks }}</td><td class="num" data-sort="{{ p.wpa if p.wpa is not none else -99 }}">{% if p.wpa is not none %}{{ '%d'|format(p.wpa) }}{% endif %}</td><td class="num" data-sort="{{ p.per_wpa or 0 }}">{% if p.per_wpa %}{{ p.per_wpa|bucks }}{% endif %}</td></tr>
         {% endfor %}
         </tbody>
       </table>

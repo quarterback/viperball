@@ -197,6 +197,15 @@ class TeamRecord:
     total_avg_start: float = 0.0     # Avg starting field position
     games_played: int = 0
 
+    # Series (engine/native_stats.py): sets of six downs, how many gained
+    # the 20 yards or scored, and the downs it took. Old saves start at 0.
+    total_series: int = 0
+    total_series_converted: int = 0
+    total_conversion_downs: int = 0
+    total_sixth_down_plays: int = 0
+    total_sixth_down_went: int = 0
+    total_sixth_down_converted: int = 0
+
     # Defensive impact season accumulators
     total_bonus_possessions: int = 0
     total_bonus_scores: int = 0
@@ -461,6 +470,16 @@ class TeamRecord:
         # ── KenPom-style raw stat accumulation ──
         gs = game_stats or {}
         ogs = opp_game_stats or {}
+        nat = gs.get("native") or {}
+        if nat:
+            self.total_series = getattr(self, "total_series", 0) + nat.get("series", 0)
+            self.total_series_converted = getattr(self, "total_series_converted", 0) + nat.get("series_converted", 0)
+            self.total_conversion_downs = getattr(self, "total_conversion_downs", 0) + round(
+                nat.get("downs_per_conversion", 0) * nat.get("series_converted", 0))
+            six = nat.get("sixth_down") or {}
+            self.total_sixth_down_plays = getattr(self, "total_sixth_down_plays", 0) + six.get("plays", 0)
+            self.total_sixth_down_went = getattr(self, "total_sixth_down_went", 0) + six.get("went_for_it", 0)
+            self.total_sixth_down_converted = getattr(self, "total_sixth_down_converted", 0) + six.get("converted", 0)
         self.kp_total_plays += gs.get("total_plays", 0)
         self.kp_rushing_yards += gs.get("rushing_yards", 0)
         self.kp_rushing_carries += gs.get("rushing_carries", 0)
@@ -611,6 +630,18 @@ class TeamRecord:
                 zone[f"d{down}_pct"] = pct
             zones[zone_key] = zone
         return zones
+
+    @property
+    def season_series_pct(self) -> float:
+        """Share of sets of six downs that gained the 20 yards or scored."""
+        n = getattr(self, "total_series", 0)
+        return round(100.0 * getattr(self, "total_series_converted", 0) / n, 1) if n else 0.0
+
+    @property
+    def season_downs_per_conversion(self) -> float:
+        """The average down a converted set was gained on."""
+        c = getattr(self, "total_series_converted", 0)
+        return round(getattr(self, "total_conversion_downs", 0) / c, 2) if c else 0.0
 
     @property
     def season_5d_pct(self) -> float:
@@ -2376,11 +2407,15 @@ class Season:
                     tackles = p.get("tackles", 0)
                     sacks = p.get("sacks", 0)
                     tfl = p.get("tfl", 0)
-                    wpa = p.get("wpa", 0.0)
+                    # Series plays replaced WPA: conversions (touches that
+                    # gained the 20 yards or scored) and stops (plays that
+                    # ended the other team's set and won the ball).
+                    conv = p.get("conversions", 0) or 0
+                    stops = p.get("stops", 0) or 0
                     # Offensive score
-                    off_score = yards * 0.3 + tds * 25 + kp_yds * 0.25 + kp_tds * 20 + wpa * 15
+                    off_score = yards * 0.3 + tds * 25 + kp_yds * 0.25 + kp_tds * 20 + conv * 12
                     # Defensive score
-                    def_score = tackles * 3 + sacks * 15 + tfl * 8 + wpa * 15
+                    def_score = tackles * 3 + sacks * 15 + tfl * 8 + stops * 20
                     # Use whichever is higher (position-agnostic)
                     if any(k in pos_lower for k in ["line", "safety", "keeper", "wedge"]):
                         score = def_score
@@ -3276,8 +3311,10 @@ class Season:
                 kp_tds = kp["kick_pass_tds"]
                 tackles = p.get("tackles", 0)
                 sacks = p.get("sacks", 0)
-                wpa = p.get("wpa", 0.0)
-                score = yards * 0.3 + tds * 25 + kp_yds * 0.25 + kp_tds * 20 + tackles * 3 + sacks * 15 + wpa * 15
+                conv = p.get("conversions", 0) or 0
+                stops = p.get("stops", 0) or 0
+                score = (yards * 0.3 + tds * 25 + kp_yds * 0.25 + kp_tds * 20 + tackles * 3 + sacks * 15
+                         + conv * 12 + stops * 20)
                 if score > best_score:
                     best_score = score
                     parts = []

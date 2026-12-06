@@ -34,7 +34,7 @@
   'kr_yds': 'special', 'pr_yds': 'special', 'st_tackles': 'special',
   'bells': 'keeper', 'deflections': 'keeper',
   'blocks': 'line', 'pancakes': 'line',
-  'wpa': 'impact', 'war': 'impact', 'zbr': 'impact', 'vpr': 'impact',
+  'conversions': 'impact', 'stops': 'impact', 'wpa': 'impact', 'war': 'impact', 'zbr': 'impact', 'vpr': 'impact',
 } %}
 {% set active_cat = cat or cat_map.get(sort, 'offense') %}
 
@@ -47,7 +47,7 @@
   'special': [('kr_yds', 'KR Yards'), ('pr_yds', 'PR Yards'), ('st_tackles', 'ST Tackles')],
   'keeper': [('bells', 'Bells'), ('deflections', 'Deflections')],
   'line': [('blocks', 'Blocks'), ('pancakes', 'Pancakes')],
-  'impact': [('wpa', 'WPA'), ('war', 'WAR'), ('zbr', 'ZBR'), ('vpr', 'VPR')],
+  'impact': [('conversions', 'Conversions'), ('stops', 'Stops'), ('war', 'WAR'), ('zbr', 'ZBR'), ('vpr', 'VPR')],
 } %}
 
 <form method="get" action="/stats/college/{{ session_id }}/players" class="sk-tools">
@@ -313,14 +313,14 @@
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
     <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
-    {{ pg.th('WPA', 'wpa', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('WPA/P', 'wpa_per_play', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('WAR', 'war', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('ZBR', 'zbr', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('VPR', 'vpr', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Plays', 'plays_involved', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('YDS', 'yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('TD', 'tds', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('CNV', 'conversions', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('STP', 'stops', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('WAR', 'war', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('ZBR', 'zbr', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('VPR', 'vpr', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Plays', 'plays_involved', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('YDS', 'yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('TD', 'tds', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
   <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, pager.offset + loop.index) }}
-    <td class="num {% if p.wpa >= 2 %}stat-elite{% elif p.wpa >= 0.5 %}stat-good{% elif p.wpa < -1 %}stat-bad{% endif %}">{{ p.wpa }}</td>
-    <td class="num">{{ p.wpa_per_play }}</td>
+    <td class="num">{{ p.conversions or 0 }}</td>
+    <td class="num">{{ p.stops or 0 }}</td>
     <td class="num {% if p.war >= 3 %}stat-elite{% elif p.war >= 1.5 %}stat-good{% endif %}">{{ p.war }}</td>
     <td class="num {% if p.zbr >= 3 %}stat-elite{% elif p.zbr >= 1.5 %}stat-good{% endif %}">{{ p.zbr }}</td>
     <td class="num {% if p.vpr >= 3 %}stat-elite{% elif p.vpr >= 1.5 %}stat-good{% endif %}">{{ p.vpr }}</td>

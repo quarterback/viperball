@@ -21048,6 +21048,24 @@ class ViperballEngine:
         home_stats["epa"] = home_epa
         away_stats["epa"] = away_epa
 
+        # Stats built from Viperball's own rules (engine/native_stats.py):
+        # series and conversions, 6th down, snap kicks, lateral chains and
+        # punts for each team; conversions and stops for each player.
+        from .native_stats import team_native_stats, player_credits
+        home_stats["native"] = team_native_stats(play_dicts, "home")
+        away_stats["native"] = team_native_stats(play_dicts, "away")
+        _native_credit = player_credits(play_dicts)
+        # A tag can change during a game when a player moves position, so
+        # credits are totalled by name.
+        _native_by_name = {}
+        for (_s, _lbl), _v in _native_credit.items():
+            _key = (_s, _lbl.split(" ", 1)[-1])
+            _prev = _native_by_name.get(_key, {"conversions": 0, "stops": 0})
+            _native_by_name[_key] = {k: _prev[k] + _v[k] for k in _prev}
+
+        def _credit(side, player):
+            return _native_by_name.get((side, player.name)) or {}
+
         # -- Per-player WPA attribution ----------------------------------------
         # Build lookup from (side, player_label) -> Player object.
         # Keyed by side to avoid collisions when teams share player labels.
@@ -21122,6 +21140,7 @@ class ViperballEngine:
 
         def collect_player_stats(team):
             stats = []
+            _side = "home" if team is self.home_team else "away"
             for p in team.players:
                 has_activity = (p.game_touches > 0 or p.game_kick_attempts > 0 or
                                p.game_kick_deflections > 0 or p.game_coverage_snaps > 0 or
@@ -21226,6 +21245,8 @@ class ViperballEngine:
                         "free_kicks_attempted": p.game_free_kick_attempts,
                         "free_kicks_made": p.game_free_kick_makes,
                         "wpa": round(p.game_wpa, 2),
+                        "conversions": _credit(_side, p).get("conversions", 0),
+                        "stops": _credit(_side, p).get("stops", 0),
                         "plays_involved": p.game_plays_involved,
                         "wpa_per_play": round(p.game_wpa / max(1, p.game_plays_involved), 3),
                         "vpa": round(p.game_vpa, 2),  # legacy alias
