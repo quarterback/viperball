@@ -206,7 +206,7 @@
     {% set tied = g.team_score == g.opp_score %}
     {% set gi = game_index.get((g.week, team_name, g.opponent) if g.is_home else (g.week, g.opponent, team_name)) %}
     <tr>
-      <th scope="row">{% if gi is not none %}<a href="/stats/college/{{ session_id }}/game/{{ g.week }}/{{ gi }}">Week {{ g.week }} {{ 'vs' if g.is_home else 'at' }} {{ g.opponent }}</a>{% else %}Week {{ g.week }} {{ 'vs' if g.is_home else 'at' }} <a href="/stats/college/{{ session_id }}/team/{{ g.opponent }}">{{ g.opponent }}</a>{% endif %}<br><span class="vb-meta">{{ 'Won' if g.won else ('Tied' if tied else 'Lost') }} {{ '%g'|format(g.team_score or 0) }} to {{ '%g'|format(g.opp_score or 0) }}</span></th>
+      <th scope="row">{% if gi is not none %}<a href="/stats/college/{{ session_id }}/game/{{ g.week }}/{{ gi }}">Week {{ g.week }} {{ 'vs' if g.is_home else 'at' }} {{ g.opponent }}</a>{% else %}Week {{ g.week }} {{ 'vs' if g.is_home else 'at' }} <a href="/stats/college/{{ session_id }}/team/{{ g.opponent }}">{{ g.opponent }}</a>{% endif %}<br><span class="vb-meta">{{ 'W' if g.won else ('T' if tied else 'L') }} {{ '%g'|format([g.team_score or 0, g.opp_score or 0]|max) }}-{{ '%g'|format([g.team_score or 0, g.opp_score or 0]|min) }}</span></th>
       <td class="num">{{ g.get('touches', 0) }}</td>
       <td class="num">{{ g.get('rush_carries', 0) }}</td>
       <td class="num">{{ g.get('yards', 0)|round(0)|int }}</td>

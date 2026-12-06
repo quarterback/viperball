@@ -4245,7 +4245,7 @@ def college_game_preview(request: Request, session_id: str, week: int, game_idx:
         if rec is None or not getattr(rec, "games_played", 0):
             return ""
         w, l, t = rec.wins, rec.losses, getattr(rec, "ties", 0)
-        return f"{w} and {l}" + (f" and {t}" if t else "")
+        return f"{w}-{l}" + (f"-{t}" if t else "")
 
     coaches = []
     for side, name in (("home", game.home_team), ("away", game.away_team)):
@@ -4260,7 +4260,7 @@ def college_game_preview(request: Request, session_id: str, week: int, game_idx:
             "philosophy": game_day.plain(getattr(card, "philosophy", "")),
             "background": game_day.plain(getattr(card, "background", "")),
             "years": years,
-            "record": f"{getattr(card, 'career_wins', 0)} and {getattr(card, 'career_losses', 0)}",
+            "record": f"{getattr(card, 'career_wins', 0)}-{getattr(card, 'career_losses', 0)}",
         })
 
     fm = _face_map(season)
