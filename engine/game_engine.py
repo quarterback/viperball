@@ -72,13 +72,15 @@ V2_ENGINE_CONFIG = {
     # CCH-03: independent defensive-coordinator decisions and ablation.
     "defensive_coach_tactics_enabled": True,
     # Delta execution: on power play and penalty kill drives, the special
-    # teams coordinators' Power play and Penalty kill ratings tilt run yards
-    # and kick pass completion (engine/delta_schemes.py edge). The net edge
-    # runs from -0.7 to 0.7, so runs move at most 7 percent and kick passes
-    # at most 3.5 points of completion.
+    # teams coordinators' Power play and Penalty kill ratings tilt run and
+    # lateral yards, kick pass completion and snap kick pressure
+    # (engine/delta_schemes.py edge). The net edge runs from -0.7 to 0.7, so
+    # runs and laterals move at most 11 percent, kick passes at most 5.6
+    # points of completion, and snap kick pressure at most 35 percent.
     "delta_execution_enabled": True,
-    "delta_execution_run": 0.10,
-    "delta_execution_kick": 0.05,
+    "delta_execution_run": 0.16,
+    "delta_execution_kick": 0.08,
+    "delta_execution_pressure": 0.5,
     # CCH-04: team familiarity and installed package decisions.
     "team_installation_enabled": True,
     "offensive_packages_enabled": True,
@@ -15475,7 +15477,7 @@ class ViperballEngine:
         # teams coordinators' ratings decide how cleanly each unit runs.
         _dnet = self._delta_execution_net()
         if _dnet:
-            center *= 1.0 + V2_ENGINE_CONFIG.get("delta_execution_run", 0.10) * _dnet
+            center *= 1.0 + V2_ENGINE_CONFIG.get("delta_execution_run", 0.16) * _dnet
 
         # ── Game rhythm — all coaching rhythm effects flow through here ──
         rhythm = self.home_game_rhythm if self.state.possession == "home" else self.away_game_rhythm
@@ -17327,6 +17329,10 @@ class ViperballEngine:
         # gives up fewer intercepts and holds the edge better.
         if yards_gained > 0:
             yards_gained = max(0, round(yards_gained * self._lateral_edge_room()))
+        # Delta execution on power play and penalty kill drives.
+        _dnet = self._delta_execution_net()
+        if _dnet and yards_gained > 0:
+            yards_gained = max(0, round(yards_gained * (1.0 + V2_ENGINE_CONFIG.get("delta_execution_run", 0.16) * _dnet)))
 
         # Line break. Rugby's passing moves are how attacks get outside the
         # last defender: each pass draws a tackler and the overlap opens on
@@ -17632,7 +17638,7 @@ class ViperballEngine:
         _dnet = self._delta_execution_net()
         if _dnet:
             completion_prob = max(0.08, min(0.92, completion_prob
-                                            + V2_ENGINE_CONFIG.get("delta_execution_kick", 0.05) * _dnet))
+                                            + V2_ENGINE_CONFIG.get("delta_execution_kick", 0.08) * _dnet))
         # Coordinator's extra defender on a dominant receiver (_note_offense_result).
         _focus_yac_mult = 1.0
         _fdef = "away" if self.state.possession == "home" else "home"
@@ -19182,6 +19188,11 @@ class ViperballEngine:
         kick_arch_bonus = arch_info.get("kick_accuracy_bonus", 0.0)
         execution = max(0.04, min(0.97, execution * (1.0 + kick_acc + kick_arch_bonus)))
         factors = self._snap_kick_miss_factors(distance)
+        # Delta execution: the better run unit protects or rushes the kick.
+        _dnet = self._delta_execution_net()
+        if _dnet:
+            factors["pressure"] = max(0.0, factors["pressure"]
+                                      * (1.0 - V2_ENGINE_CONFIG.get("delta_execution_pressure", 0.5) * _dnet))
         miss_causes = []
         if random.random() >= execution:
             miss_causes.append("execution")
