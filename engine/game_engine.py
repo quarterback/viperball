@@ -74,23 +74,24 @@ V2_ENGINE_CONFIG = {
     # Delta execution: on power play and penalty kill drives, the special
     # teams coordinators' Power play and Penalty kill ratings tilt run and
     # lateral yards, kick pass completion and snap kick pressure
-    # (engine/delta_schemes.py edge). The net edge runs from -0.7 to 0.7, so
-    # runs and laterals move at most 11 percent, kick passes at most 5.6
-    # points of completion, and snap kick pressure at most 35 percent.
+    # (engine/delta_schemes.py edge). Each edge runs from -0.5 to 0.5 (70 is
+    # even), so a 90 coordinator against an average one moves runs and
+    # laterals 12 percent, kick passes 6 points and snap kick pressure 32
+    # percent.
     "delta_execution_enabled": True,
-    "delta_execution_run": 0.16,
-    "delta_execution_kick": 0.08,
-    "delta_execution_pressure": 0.5,
+    "delta_execution_run": 0.30,
+    "delta_execution_kick": 0.15,
+    "delta_execution_pressure": 0.8,
     # On a penalty kill snap (the opponent on the power play) the defense
     # reaches for its Delta package this many times as often, up to 95%.
     "delta_pk_call_boost": 1.6,
     # The Delta defense's read: once the offense has run a kind of play
     # twice on this Delta drive, a defense in a Delta package takes away
     # (or, under a weak coordinator, gives up) this share of it per unit of
-    # edge. At the 0.35 edge cap: 8.75% of run and lateral yards and 3.5
-    # points of kick pass completion.
-    "delta_defense_read": 0.25,
-    "delta_defense_read_kick": 0.10,
+    # edge. Under a 90 coordinator (edge 0.4): 20% of run and lateral yards
+    # and 8 points of kick pass completion.
+    "delta_defense_read": 0.5,
+    "delta_defense_read_kick": 0.2,
     # CCH-04: team familiarity and installed package decisions.
     "team_installation_enabled": True,
     "offensive_packages_enabled": True,
@@ -6824,8 +6825,8 @@ class ViperballEngine:
         if freq.get(dc_type, 0) < 2:
             return neutral
         if kick:
-            return -V2_ENGINE_CONFIG.get("delta_defense_read_kick", 0.10) * e
-        return 1.0 - V2_ENGINE_CONFIG.get("delta_defense_read", 0.25) * e
+            return -V2_ENGINE_CONFIG.get("delta_defense_read_kick", 0.2) * e
+        return 1.0 - V2_ENGINE_CONFIG.get("delta_defense_read", 0.5) * e
 
     def _coaching_mods(self) -> Dict:
         """Return coaching modifiers for the team currently on offense."""
@@ -15514,7 +15515,7 @@ class ViperballEngine:
         # teams coordinators' ratings decide how cleanly each unit runs.
         _dnet = self._delta_execution_net()
         if _dnet:
-            center *= 1.0 + V2_ENGINE_CONFIG.get("delta_execution_run", 0.16) * _dnet
+            center *= 1.0 + V2_ENGINE_CONFIG.get("delta_execution_run", 0.30) * _dnet
         if play_family is not None:
             center *= self._delta_defense_read(play_family)
 
@@ -17371,7 +17372,7 @@ class ViperballEngine:
         # Delta execution on power play and penalty kill drives.
         _dnet = self._delta_execution_net()
         if _dnet and yards_gained > 0:
-            yards_gained = max(0, round(yards_gained * (1.0 + V2_ENGINE_CONFIG.get("delta_execution_run", 0.16) * _dnet)))
+            yards_gained = max(0, round(yards_gained * (1.0 + V2_ENGINE_CONFIG.get("delta_execution_run", 0.30) * _dnet)))
         if yards_gained > 0:
             yards_gained = max(0, round(yards_gained * self._delta_defense_read(family)))
 
@@ -17679,7 +17680,7 @@ class ViperballEngine:
         _dnet = self._delta_execution_net()
         if _dnet:
             completion_prob = max(0.08, min(0.92, completion_prob
-                                            + V2_ENGINE_CONFIG.get("delta_execution_kick", 0.08) * _dnet))
+                                            + V2_ENGINE_CONFIG.get("delta_execution_kick", 0.15) * _dnet))
         _dread = self._delta_defense_read(family, kick=True)
         if _dread:
             completion_prob = max(0.08, min(0.92, completion_prob + _dread))
@@ -19236,7 +19237,7 @@ class ViperballEngine:
         _dnet = self._delta_execution_net()
         if _dnet:
             factors["pressure"] = max(0.0, factors["pressure"]
-                                      * (1.0 - V2_ENGINE_CONFIG.get("delta_execution_pressure", 0.5) * _dnet))
+                                      * (1.0 - V2_ENGINE_CONFIG.get("delta_execution_pressure", 0.8) * _dnet))
         miss_causes = []
         if random.random() >= execution:
             miss_causes.append("execution")

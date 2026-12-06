@@ -170,17 +170,22 @@ def execution(book, family):
     return round(0.7 + 0.45 * (max(25, min(95, r)) - 25) / 70, 3)
 
 
-# How far a coordinator can tilt a scheme's trade in her favor.
-MAX_EDGE = 0.35
+# How far a coordinator can tilt a scheme's trade in her favor, and where
+# she is even. EDGE_EVEN is about the league's average special teams
+# coordinator, so an average unit plays its schemes as written; EDGE_SPAN
+# is how far above or below that reaches the cap (45 and 95).
+MAX_EDGE = 0.5
+EDGE_EVEN = 70
+EDGE_SPAN = 25
 
 
 def edge(book, family):
-    """The coordinator's net edge in a unit, from -0.35 to 0.35. A scheme
+    """The coordinator's net edge in a unit, from -0.5 to 0.5. A scheme
     is a trade: it takes something away and gives something up. A strong
     coordinator gets more of the first and gives up less of the second; a
-    weak one the reverse. 60 is even."""
-    r = (book or {}).get("ratings", {}).get(RATING.get(family, "power_play"), 60)
-    return round(max(-MAX_EDGE, min(MAX_EDGE, MAX_EDGE * (r - 60) / 35)), 3)
+    weak one the reverse. 70, about the league average, is even."""
+    r = (book or {}).get("ratings", {}).get(RATING.get(family, "power_play"), EDGE_EVEN)
+    return round(max(-MAX_EDGE, min(MAX_EDGE, MAX_EDGE * (r - EDGE_EVEN) / EDGE_SPAN)), 3)
 
 
 def tilt(value, e, good_when_negative=True):

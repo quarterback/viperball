@@ -53,6 +53,35 @@ The same paired probe, 600 games, with everything in:
 
 The penalty kill gap grew from 0.7 to 2.4 points of drives held scoreless, and from 0.16 to 0.25 points allowed per drive. The power play gap in points per drive held at about 0.28. Its gap in drives scored came in smaller this run (1.9 points), within the swing seen between earlier runs.
 
+## Follow up: real separation
+
+Ron wanted a good power play and penalty kill team to clearly separate from average and poor ones, above all in close games, given how much Delta Yards shapes the sport.
+
+- The edge is now even at 70, about the league's average coordinator (ratings run about 50 to 90 for most coordinators), and reaches its cap at 45 and 95. The cap rose from 0.35 to 0.5. Before, an average coordinator already had a small edge and the gap between good and poor ones was narrow.
+- Weights rose: `delta_execution_run` 0.30, `delta_execution_kick` 0.15, `delta_execution_pressure` 0.8, `delta_defense_read` 0.5, `delta_defense_read_kick` 0.2.
+
+300 paired games, home coordinator at 90, 70 or 50, away coordinator at 70. Close means within 9 points entering the fourth quarter.
+
+| Home coordinator | Win rate | Margin per game | Close games won | PP points per drive | Opponent PP points per drive | PK held scoreless |
+|---|---|---|---|---|---|---|
+| 90 | 67.5% | +8.3 | 63% of 85 | 2.88 | 2.02 | 63.1% |
+| 70 | 61.7% | +5.2 | 61% of 90 | 2.70 | 2.25 | 60.9% |
+| 50 | 58.5% | +4.2 | 51% of 97 | 2.27 | 2.45 | 58.6% |
+
+The home side wins about 62 percent of these pairings with even coordinators. A good coordinator adds about 6 points of win rate and 3 points of margin a game over an average one; a poor one costs about 3 points of win rate. The close game counts are small, so their rates move by about 5 points from chance.
+
+## Separate test: a floor on the leader's restart
+
+Ron asked what would happen if a leading team's Delta restart couldn't go behind its own 15 or 20, since today it can reach the 1 while a trailing team stops at the opponent's 20. Nothing was changed in the game. The test ran 300 games three times with the same seeds and patched only the restart spot.
+
+| Leader's floor | Points per game | Average margin | Final within 9 | Blowouts (27 or more) | Trailing after 3 quarters and won | Trailing at half and won | Lead changes per game | Penalty kill drives per game | Avg PK start | PK points per drive | Drives starting inside own 10 per game |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 (today) | 65.2 | 18.3 | 30% | 27% | 11.1% | 16.0% | 1.15 | 3.2 | own 9 | 2.32 | 2.2 |
+| 15 | 65.2 | 18.4 | 28% | 24% | 12.1% | 16.2% | 1.09 | 3.4 | own 15 | 2.44 | 0.55 |
+| 20 | 65.4 | 19.1 | 26% | 27% | 10.0% | 14.4% | 1.06 | 0 | none | none | 0.57 |
+
+A floor at 15 changes little beyond removing most starts inside the 10. A floor at 20 removes the penalty kill entirely, since a leader then always starts at the baseline, which leaves the penalty kill units and ratings with nothing to do. Neither made comebacks or close games more common in this sample; the differences are within chance.
+
 ## Checks
 
 - `tests/test_delta_coaching.py` (new, 8 tests) and the updated Delta scheme and playbook tests.
