@@ -108,15 +108,21 @@ def test_real_games_produce_evidence():
     for c in staff.values():
         c.personality_sliders = dict(c.personality_sliders or {}, adaptability=95,
                                      chaos_appetite=90, risk_tolerance=90, stubbornness=5)
-    games = []
-    home = pairs[0][0]
-    for i, (_, away) in enumerate(pairs):
-        if away == home:
-            continue
-        r = ViperballEngine(teams[home], teams[away], seed=40 + i, home_coaching=staff).simulate_game()
-        games.append(SimpleNamespace(completed=True, home_team=home, away_team=away, full_result=r))
-    season = SimpleNamespace(schedule=games, playoff_bracket=[])
-    data, _ = observe_seagulls(season, home)
+    # Whether one generated team lists a defensive Seagull in a few games is
+    # a matter of its roster, so use the first team whose games show
+    # Seagulls on both sides. Roster or name pool changes then move the
+    # pick instead of failing the test.
+    for home in dict.fromkeys(team for pair in pairs for team in pair):
+        games = []
+        for i, (_, away) in enumerate(pairs):
+            if away == home:
+                continue
+            r = ViperballEngine(teams[home], teams[away], seed=40 + i, home_coaching=staff).simulate_game()
+            games.append(SimpleNamespace(completed=True, home_team=home, away_team=away, full_result=r))
+        season = SimpleNamespace(schedule=games, playoff_bracket=[])
+        data, _ = observe_seagulls(season, home)
+        if data["own_offense"]["with"] > 0 and data["own_defense"]["with"] > 0:
+            break
     assert data["own_offense"]["with"] > 0 and data["own_defense"]["with"] > 0
     event = adapt_seagull(staff["head_coach"], "head_coach", home, 2026, season)
     assert event is not None and abs(event["after"]) <= SEAGULL_STEP

@@ -68,6 +68,8 @@ def add_play(bucket, play):
         bucket["completions"] += int(r["completed"])
         bucket["rushers"] += r["rusher_count"]
 
+from engine.thirteen import PLAYERS_PER_SIDE
+
 def measure_game(game, year, groups, packages, teams, changes, fatigue, records):
     fr = game.full_result
     if not fr or "defensive_rush" not in fr:
@@ -87,11 +89,11 @@ def measure_game(game, year, groups, packages, teams, changes, fatigue, records)
                 continue
             for unit in ("offense","defense"):
                 people = lineup[unit]
-                if len(people) != len(set(people)) or len(people)>11:
+                if len(people) != len(set(people)) or len(people)>PLAYERS_PER_SIDE:
                     raise RuntimeError("Invalid snap lineup")
                 groups["participation:"+unit]["snaps"] += 1
                 groups["participation:"+unit]["players"] += len(people)
-                groups["participation:"+unit]["short"] += int(len(people)<11)
+                groups["participation:"+unit]["short"] += int(len(people)<PLAYERS_PER_SIDE)
             rush = play.get("rush_event") or {}
             if rush and set(rush["defenders_on_field"]) != set(lineup["defense"]):
                 raise RuntimeError("Rush personnel differ from credited defenders")
@@ -260,7 +262,10 @@ def run(seasons, nteams, seed, out, *, national=False, longitudinal=False, analy
         expected_rosters=None
         for index in range(seasons):
             year=2026+index
-            setup=post(base+"/dynasty/start-season",{"ai_seed":seed+year,"offense_style":"balanced","defense_style":"swarm"})
+            # The benchmark reads every game's full play by play, which a
+            # season keeps only for human teams unless asked (engine/play_log.py).
+            setup=post(base+"/dynasty/start-season",{"ai_seed":seed+year,"offense_style":"balanced","defense_style":"swarm",
+                                                     "keep_play_by_play":True})
             sess=api.sessions[sid]
             dyn, season=sess["dynasty"],sess["season"]
             if dyn.current_year != year:
