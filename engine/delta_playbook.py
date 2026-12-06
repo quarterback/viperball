@@ -10,8 +10,16 @@ PKO = frozenset(("pko_escape", "pko_secure_twenty", "pko_territory_exit", "pko_c
 PK = frozenset(("pk_compact_box", "pk_kicker_diamond", "pk_side_lock",
     "pk_rotating_shell", "pk_range_denial", "pk_goal_line_wall",
     "pk_late_down_surge", "pk_takeaway_trap"))
+NEW_PKO = frozenset(("pko_short_circuit_kicks", "pko_breakout_edge", "pko_fortress_protect", "pko_reversal_counter"))
+NEW_PKD = frozenset(("pkd_kicker_shadow", "pkd_interior_funnel", "pkd_deny_nine"))
+PPD = frozenset(("ppd_collapse_interior", "ppd_contest_exits", "ppd_sideline_force",
+    "ppd_strip_exchange", "ppd_deny_twenty", "ppd_show_and_drop", "ppd_concede_and_tackle"))
+NEW = NEW_PKO | NEW_PKD | PPD
+PKO = PKO | NEW_PKO
+PK = PK | NEW_PKD
+DEFENSE = PK | PPD
 OFFENSE = PP | PKO
-ALL = OFFENSE | PK
+ALL = OFFENSE | DEFENSE
 
 
 def possession_context(origin, pending_cost, spot, prior=None):
@@ -33,7 +41,7 @@ def retained_miss(play, snap_side, end_side, next_down, snap_down):
 def weight(pid, c):
     if pid not in ALL:
         return 1.0
-    if c.get("delta_bucket") != ("penalty_kill" if pid in PKO else "power_play"):
+    if c.get("delta_bucket") != ("penalty_kill" if pid in (PKO | PPD) else "power_play"):
         return 0.0
     fp, d, y = c.get("field_position", 20), c.get("down", 1), c.get("yards_to_go", 20)
     q, tr, diff = c.get("quarter", 1), c.get("time_remaining", 600), c.get("score_diff", 0)
@@ -42,7 +50,25 @@ def weight(pid, c):
     peri = c.get("recent_perimeter_rate", 0)
     passes = c.get("recent_kick_rate", 0)
     urgent = q == 4 and tr <= 180 and diff < 0
+    from .delta_schemes import HUNT_MARGIN_GATE, kick_acceptance
+    hunting = 0 <= diff <= HUNT_MARGIN_GATE
     fits = {
+        "pko_short_circuit_kicks": fp <= 50 and d <= 5,
+        "pko_breakout_edge": fp <= 45 and d <= 4 and c.get("delta_perimeter_speed", False),
+        "pko_fortress_protect": fp <= 50 and d <= 5,
+        "pko_reversal_counter": fp <= 50 and d <= 5 and (
+            c.get("delta_opponent_scheme") in ("ppd_full_press", "ppd_boundary_trap", "ppd_safety_hunt")
+            or c.get("delta_defense_school") in ("blitz_pack", "keeper_hunt", "predator")),
+        "ppd_collapse_interior": hunting and fp <= 10,
+        "ppd_contest_exits": fp <= 50 and d <= 5,
+        "ppd_sideline_force": fp <= 60,
+        "ppd_strip_exchange": hunting and fp <= 60,
+        "ppd_deny_twenty": d >= 2 or fp <= 35,
+        "ppd_show_and_drop": fp <= 60 and d <= 5,
+        "ppd_concede_and_tackle": diff > 0 and q == 4 and tr <= 300,
+        "pkd_kicker_shadow": bool(c.get("delta_rover")) and kick >= .35 and fp < 95,
+        "pkd_interior_funnel": 35 <= fp < 95,
+        "pkd_deny_nine": kick_acceptance(c) and fp >= 60,
         "pp_advantage_entry": fp < 50 and d <= 4,
         "pp_umbrella": 55 <= fp < 95 and d >= 3 and kick >= .40,
         "pp_overload": 20 <= fp < 85 and d <= 4,
@@ -54,7 +80,9 @@ def weight(pid, c):
         "pko_escape": fp <= 10 and d <= 4,
         "pko_secure_twenty": 10 < fp <= 50 and d <= 5,
         "pko_territory_exit": d >= 5 and y >= 5 and diff >= 0,
-        "pko_counterpunch": fp <= 35 and c.get("delta_defense_school") in ("blitz_pack", "keeper_hunt", "predator"),
+        "pko_counterpunch": fp <= 35 and (
+            c.get("delta_defense_school") in ("blitz_pack", "keeper_hunt", "predator")
+            or c.get("delta_opponent_scheme") in ("ppd_full_press", "ppd_safety_hunt", "ppd_bell_hunt")),
         "pk_compact_box": fp >= 75,
         "pk_kicker_diamond": kick >= .40 and fp < 95,
         "pk_side_lock": max(lat, peri) >= .20,
@@ -91,6 +119,12 @@ def weight(pid, c):
 def read(pid, alignment):
     if pid not in OFFENSE:
         return None, {}
+    if pid == "pko_short_circuit_kicks" and alignment == "aggressive":
+        return "quick_release", {"kick_pass": .16, "dive_option": .08, "lateral_spread": -.12}
+    if pid == "pko_fortress_protect":
+        return "protected_carry", {"power": .12, "dive_option": .12, "lateral_spread": -.14}
+    if pid == "pko_reversal_counter" and alignment == "aggressive":
+        return "against_pursuit", {"counter": .16, "draw": .12, "power": -.10}
     if alignment == "stacked":
         if pid in ("pp_overload", "pp_umbrella", "pp_double_threat", "pp_compression"):
             return "outside_box", {"kick_pass": .10, "sweep_option": .10, "power": -.08}
@@ -133,6 +167,44 @@ KICK = {
     "pk_late_down_surge": {"quick_kick": .12, "bomb": .14},
     "pk_takeaway_trap": {"kick_lateral": -.12, "bomb": .15},
 }
+
+# New Delta defensive assignments use the same bounded contest surfaces.
+POSTURES.update({
+    "ppd_collapse_interior": ("stacked", 0.1, ["power","dive_option"]),
+    "ppd_contest_exits": ("aggressive", 0.15, ["kick_pass","speed_option"]),
+    "ppd_sideline_force": ("spread", -0.03, ["sweep_option","speed_option","viper_jet"]),
+    "ppd_strip_exchange": ("aggressive", 0.04, ["lateral_spread","kick_pass"]),
+    "ppd_deny_twenty": ("balanced", -0.02, ["power","dive_option","speed_option"]),
+    "ppd_show_and_drop": ("spread", -0.11, ["kick_pass"]),
+    "ppd_concede_and_tackle": ("spread", -0.12, ["speed_option","viper_jet","kick_pass"]),
+    "pkd_kicker_shadow": ("aggressive", 0.08, ["kick_pass"]),
+    "pkd_interior_funnel": ("stacked", -0.05, ["power","dive_option"]),
+    "pkd_deny_nine": ("stacked", -0.08, ["power","dive_option","speed_option"]),
+})
+RUN.update({
+    "ppd_collapse_interior": {"power":-0.34,"dive_option":-0.32,"sweep_option":0.28,"speed_option":0.22},
+    "ppd_contest_exits": {"speed_option":-0.2,"draw":0.28,"counter":0.25},
+    "ppd_sideline_force": {"sweep_option":-0.32,"speed_option":-0.25,"viper_jet":-0.23,"power":0.27,"dive_option":0.22},
+    "ppd_strip_exchange": {"lateral_spread":-0.18,"power":0.22,"dive_option":0.2},
+    "ppd_deny_twenty": {"power":-0.18,"dive_option":-0.18,"speed_option":-0.22,"sweep_option":0.13},
+    "ppd_show_and_drop": {"power":0.26,"dive_option":0.22,"counter":0.1},
+    "ppd_concede_and_tackle": {"speed_option":-0.24,"viper_jet":-0.27,"power":0.18,"dive_option":0.16},
+    "pkd_kicker_shadow": {"power":0.22,"draw":0.24},
+    "pkd_interior_funnel": {"power":-0.3,"dive_option":-0.28,"sweep_option":0.2,"speed_option":0.16},
+    "pkd_deny_nine": {"power":-0.27,"dive_option":-0.25,"speed_option":-0.18,"sweep_option":0.12},
+})
+KICK.update({
+    "ppd_collapse_interior": {"quick_kick":0.09,"territory":0.12},
+    "ppd_contest_exits": {"quick_kick":-0.14,"territory":0.04,"bomb":0.16},
+    "ppd_sideline_force": {"quick_kick":-0.07,"territory":0.1},
+    "ppd_strip_exchange": {"kick_lateral":-0.13,"bomb":0.14},
+    "ppd_deny_twenty": {"territory":-0.1,"quick_kick":0.07},
+    "ppd_show_and_drop": {"quick_kick":-0.13,"territory":-0.1,"bomb":-0.06},
+    "ppd_concede_and_tackle": {"bomb":-0.18,"territory":-0.08,"quick_kick":0.12},
+    "pkd_kicker_shadow": {"quick_kick":-0.08,"territory":-0.1,"bomb":0.12},
+    "pkd_interior_funnel": {"territory":0.08,"bomb":0.15},
+    "pkd_deny_nine": {"quick_kick":0.12,"territory":-0.05,"bomb":-0.12},
+})
 
 
 def finish_shift(pid, familiarity, authority, c, kicker_archetype):

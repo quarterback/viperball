@@ -4708,6 +4708,21 @@ class ViperballEngine:
             if V2_ENGINE_CONFIG.get("special_teams_tactics_enabled", True) else {}
             for side, staff in (("home", home_coaching), ("away", away_coaching))
         }
+        from .delta_schemes import new_book
+        self._delta_books = {}
+        if (V2_ENGINE_CONFIG.get("delta_schemes_enabled", True)
+                and V2_ENGINE_CONFIG.get("team_installation_enabled", True)
+                and V2_ENGINE_CONFIG.get("special_teams_tactics_enabled", True)):
+            from .coach_tactics import ensure_coach_tactical_profile
+            for side, team, staff in (("home", self.home_team, home_coaching),
+                                      ("away", self.away_team, away_coaching)):
+                coach = (staff or {}).get("stc")
+                profile = self._st_tactics[side]
+                if coach is None or profile.get("coach_id") != coach.coach_id:
+                    continue
+                saved = (getattr(team, "installation", None) or {}).get("delta_schemes")
+                prefs = ensure_coach_tactical_profile(coach).get("special_teams", {}).get("delta_schemes")
+                self._delta_books[side] = saved if saved and saved.get("coach_id") == coach.coach_id else new_book(coach.coach_id, prefs)
         self._st_calls = {"home": {}, "away": {}}
         self._st_event = None
 
@@ -5037,9 +5052,21 @@ class ViperballEngine:
 
     def _current_oc_tactics(self) -> Dict:
         """Only the attacking coordinator's saved signature shapes this call."""
-        if self.state.possession == "home":
-            return getattr(self, "home_oc_tactics", {})
-        return getattr(self, "away_oc_tactics", {})
+        side = self.state.possession
+        tactics = getattr(self, "home_oc_tactics" if side == "home" else "away_oc_tactics", {})
+        book, family, authority = self._delta_assignment(side, defense=False)
+        if not book or not family or not tactics:
+            return tactics
+        from .delta_schemes import overlay_packages
+        return {**tactics, "delta_book": book,
+                "packages": overlay_packages(tactics.get("packages"), book, family, authority)}
+
+    def _delta_assignment(self, side, defense=False):
+        from .delta_schemes import family_for
+        book = getattr(self, "_delta_books", {}).get(side)
+        family = family_for(getattr(self, "_delta_playbook_context", {}).get("delta_bucket"), defense)
+        authority = getattr(self, "_st_tactics", {}).get(side, {}).get("authority", 0.0)
+        return book, family, authority
 
     def _begin_offensive_plan(self, action=None):
         """Select one installed package before formation and play selection."""
@@ -5103,6 +5130,10 @@ class ViperballEngine:
             self._offensive_plan_event["delta_cost"] = context.get("delta_cost")
         if picked:
             self._offensive_plan_event["familiarity"] = picked.get("familiarity", 0.0)
+            if picked.get("delta_scheme_id"):
+                self._offensive_plan_event["delta_scheme_id"] = picked["delta_scheme_id"]
+                self._offensive_plan_event["delta_unit"] = picked["delta_scheme_id"].split("_", 1)[0]
+                self._offensive_plan_event["delta_stc_id"] = tactics["delta_book"]["coach_id"]
             self._prepare_offensive_concept(picked)
             if pairs and not reason and not followup:
                 from .coach_drive import pair_for
@@ -6168,6 +6199,15 @@ class ViperballEngine:
             delta["delta_drop_success"] = self._drop_kick_success(110-st.field_position, self._kick_skill(kicker.kicking)) if kicker else 0.0
             delta["delta_retained_miss"] = getattr(self, "_delta_retained_miss", False)
             delta["delta_defense_school"] = self._current_defense_name()
+            delta["delta_live_kickers"] = sum(self._kick_skill(p.kicking) >= 70 for p in offense_on
+                                             if p.position != "Offensive Line")
+            delta["delta_perimeter_speed"] = any(_old(p.speed) >= 82 for p in offense_on
+                                                if p.position in ("Viper", "Wingback", "Slotback", "Halfback"))
+            delta["delta_rover"] = any(p.position == XIII.ROVER or _plays_as(p) == XIII.ROVER for p in on_field)
+            from .delta_schemes import family_for, scheme_for
+            opponent_book = getattr(self, "_delta_books", {}).get(side)
+            opposing = scheme_for(opponent_book, family_for(delta.get("delta_bucket"), True))
+            delta["delta_opponent_scheme"] = opposing.sid if opposing else None
         off = st.possession
         predicted, confidence, _samples = _XC.predict_next(
             self.__dict__.setdefault("_family_transitions", {"home": {}, "away": {}})[off],
@@ -6314,9 +6354,14 @@ class ViperballEngine:
             call["tactical_context"] = context
         if package:
             call["package_id"] = package["package_id"]
-            if package["package_id"].startswith("pk_"):
+            from .delta_playbook import DEFENSE as DELTA_DEFENSE
+            if package["package_id"] in DELTA_DEFENSE:
                 call["delta_bucket"] = context.get("delta_bucket")
                 call["delta_cost"] = context.get("delta_cost")
+            if package.get("delta_scheme_id"):
+                call["delta_scheme_id"] = package["delta_scheme_id"]
+                call["delta_unit"] = package["delta_scheme_id"].split("_", 1)[0]
+                call["delta_stc_id"] = self._delta_books[def_side]["coach_id"]
             call["package_strength"] = package["strength"]
             call["package_eligibility"] = package["eligibility"]
             if package["package_id"] == _DP.TRIANGLE_TWO:
@@ -6461,7 +6506,10 @@ class ViperballEngine:
             return None
         team = self.home_team if side == "home" else self.away_team
         unit = (getattr(team, "installation", None) or {}).get("defense", {})
-        if unit.get("coach_id") != tactics.get("coach_id") or unit.get("family") != team.defense_style:
+        book, delta_family, st_authority = self._delta_assignment(side, defense=True)
+        delta_installed = bool(book and delta_family and st_authority > 0)
+        ordinary_installed = unit.get("coach_id") == tactics.get("coach_id") and unit.get("family") == team.defense_style
+        if not ordinary_installed and not delta_installed:
             return None
         from .team_installation import active_situations
         from .playbook_catalog import get_package
@@ -6477,22 +6525,31 @@ class ViperballEngine:
         from .defensive_commitments import eligibility, execution_strength, PRESS_PACKAGES, COVER_PACKAGES, WALL_PACKAGES
         # Existing alignments have real run-direction costs. The focus is a
         # finite read allocation, not a universal defense multiplier.
-        from .delta_playbook import POSTURES, PK, weight as delta_weight
+        from .delta_playbook import POSTURES, DEFENSE as DELTA_DEFENSE, weight as delta_weight
+        from .delta_schemes import overlay_packages, package_multiplier
         effects = {**self._DEFENSIVE_PACKAGE_POSTURES, **POSTURES, **_XC.POSTURES, **_DP.POSTURES,
                    **_TW.POSTURES}
         # Drive-specific packages have primary and lower-frequency secondary triggers.
         choices = []
         counts = self._defensive_package_usage[side]
-        for installed in sorted(unit.get("packages", []), key=lambda p: p.get("package_id", "")):
+        installed_rows = unit.get("packages", []) if ordinary_installed else []
+        if delta_installed:
+            installed_rows = overlay_packages(installed_rows, book, delta_family, st_authority)
+        for installed in sorted(installed_rows, key=lambda p: p.get("package_id", "")):
             pid = installed.get("package_id")
             if pid not in effects:
                 continue
             pkg = get_package(pid)
             tier = eligibility(pid, situations, context, pkg["situation_tags"])
-            if not tier or team.defense_style not in pkg["compatible_families"]:
+            st_package = installed.get("delta_scheme_id")
+            if not tier or (not st_package and team.defense_style not in pkg["compatible_families"]):
                 continue
             familiarity = max(0.0, min(1.0, float(installed.get("familiarity", 0.0))))
-            familiarity *= tactics.get("installation_execution_factor", 1.0)
+            if not st_package:
+                familiarity *= tactics.get("installation_execution_factor", 1.0)
+            scheme_multiplier = package_multiplier(book, delta_family, pid, context) if st_package else 1.0
+            if not scheme_multiplier:
+                continue
             if familiarity <= 0:
                 continue
             counts["eligible"][pid] = counts["eligible"].get(pid, 0) + 1
@@ -6506,10 +6563,11 @@ class ViperballEngine:
                 # Runs keep gaining: the coordinator reaches for a box package.
                 preference *= 1 + (V2_ENGINE_CONFIG.get("dc_run_counter_package_weight", 0.0)
                                    * float(context.get("front_adjust", 0.0) or 0.0))
-            if pid in PK:
+            if pid in DELTA_DEFENSE:
                 preference *= delta_weight(pid, context)
             choices.append({"package_id": pid, "familiarity": familiarity, "strength": strength,
-                            "eligibility": tier, "weight": familiarity*tier*max(.5, preference),
+                            "delta_scheme_id": st_package,
+                            "eligibility": tier, "weight": familiarity*tier*max(.5, preference)*scheme_multiplier,
                             "alignment": alignment, "blitz_shift": shift, "focus": focus,
                             "predicted": context.get("set_breaker_predicted") if pid == _XC.D_SET_BREAKER else None})
         if not choices:
@@ -8174,6 +8232,20 @@ class ViperballEngine:
         if sbs:
             return sbs
         return self._offense_skill(team)
+
+    def _delta_crossfire_kicker(self, team, default):
+        plan = getattr(self, "_active_offensive_plan", None) or {}
+        if plan.get("delta_scheme_id") != "ppo_crossfire" or plan.get("package_id") != "pp_double_threat":
+            return default
+        lineup = self._lineup(team, self._unavailable_in_game(team), "offense")
+        threats = sorted((p for p, role in lineup if role not in ("Offensive Line", XIII.CONCIERGE)
+                          and self._kick_skill(p.kicking) >= 70),
+                         key=lambda p: (-self._kick_skill(p.kicking), p.name))
+        if len(threats) < 2:
+            return default
+        # Alternate credible kickers on successive series snaps. No invented
+        # left/right coordinate or extra player; the physical kick is unchanged.
+        return threats[getattr(self, "_possession_snap_count", 0) % 2]
 
     def _live_kicker_candidates(self, team):
         """Kickers for kicks in live play (kick passes and snap kicks).
@@ -10137,7 +10209,7 @@ class ViperballEngine:
             call = self._active_dc_call()
             if call.get("blitz"):
                 pressure += 0.03
-            if call.get("package_id") in ("pk_kicker_diamond", "pk_late_down_surge"):
+            if call.get("package_id") in ("pk_kicker_diamond", "pk_late_down_surge", "pkd_kicker_shadow", "ppd_contest_exits"):
                 pressure += 0.04 * call.get("package_strength", 0.0)
             pressure += 0.01 * max(0, call.get("intended_rushers", 2) - 2)
             def_sk = "away" if side == "home" else "home"
@@ -16523,6 +16595,9 @@ class ViperballEngine:
         # Fumble check — trick plays involve extra ball handling
         fumble_rate = variant["fumble_rate"]
         fumble_rate *= self._ball_handling("fumble_mult")
+        delta_call = self._active_dc_call()
+        if delta_call.get("package_id") == "ppd_strip_exchange":
+            fumble_rate *= 1 + .20 * delta_call.get("package_strength", 0.0)
         if defense_read:
             fumble_rate *= 1.5  # more likely to fumble when defense reads it
 
@@ -16898,6 +16973,9 @@ class ViperballEngine:
             from .clinic_playbook import compound_fumble_probability
             fumble_prob = compound_fumble_probability(chain_length, base_lateral_fumble)
         fumble_prob *= self._ball_handling("lateral_fumble_mult")
+        delta_call = self._active_dc_call()
+        if delta_call.get("package_id") == "ppd_strip_exchange":
+            fumble_prob *= 1 + .15 * delta_call.get("package_strength", 0.0)
 
         lateral_success_bonus = style.get("lateral_success_bonus", 0.0)
         fumble_prob *= (1 - lateral_success_bonus)
@@ -17158,7 +17236,7 @@ class ViperballEngine:
         style = self._current_style()
 
         kicker_pool = self._live_kicker_candidates(team)
-        kicker = max(kicker_pool, key=lambda p: p.kick_accuracy)
+        kicker = self._delta_crossfire_kicker(team, max(kicker_pool, key=lambda p: p.kick_accuracy))
         skill = self._offense_skill(team)
         # A cross code call can move the kick to another distributor (the
         # Halfback who took the snap on a Twin Trigger) and name the
@@ -18762,17 +18840,20 @@ class ViperballEngine:
 
     def simulate_drop_kick(self, family: PlayFamily = PlayFamily.SNAP_KICK) -> Play:
         team = self.get_offensive_team()
-        kicker = max(self._live_kicker_candidates(team), key=lambda p: p.kicking)
+        kicker = self._delta_crossfire_kicker(team, max(self._live_kicker_candidates(team), key=lambda p: p.kicking))
         if getattr(self, "_snap_lineup", None) is None:
             self._credit_snap_counts()
         self._record_snap_recipient(kicker)
         ptag = player_tag(kicker)
         kicking_team = self.state.possession
         self._begin_st_event("drop_kick", kicker)
-        if getattr(self, "_delta_playbook_context", {}).get("delta_bucket") == "power_play":
-            from .delta_playbook import PK
+        if getattr(self, "_delta_playbook_context", {}).get("delta_bucket") in ("power_play", "penalty_kill"):
+            from .delta_playbook import DEFENSE as DELTA_DEFENSE
             unit = (getattr(self.get_defensive_team(), "installation", None) or {}).get("defense", {})
-            if not self._active_dc_call() and any(p.get("package_id") in PK for p in unit.get("packages", ())):
+            defense_side = "away" if self.state.possession == "home" else "home"
+            book, delta_family, _ = self._delta_assignment(defense_side, defense=True)
+            if not self._active_dc_call() and ((book and delta_family)
+                    or any(p.get("package_id") in DELTA_DEFENSE for p in unit.get("packages", ()))):
                 self._begin_defensive_call("tight")
 
         # ── Blocked drop kick check ──
@@ -21295,7 +21376,9 @@ class ViperballEngine:
             },
             "defensive_reads": self._defense_read_counts,
             "defensive_rush": {side: self._rush_summary(side) for side in ("home", "away")},
-            "special_teams_tactics": {side: {"profile": self._st_tactics[side], "calls": self._st_calls[side]} for side in ("home", "away")},
+            "special_teams_tactics": {side: {"profile": self._st_tactics[side], "calls": self._st_calls[side],
+                                             "delta_schemes": getattr(self, "_delta_books", {}).get(side)}
+                                      for side in ("home", "away")},
             "coin_toss": getattr(self, "coin_toss", None),
             "weather": self.game_weather.label(1),
             "weather_label": self.game_weather.describe(1),
