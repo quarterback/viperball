@@ -2371,10 +2371,9 @@ def run_full_recruiting_cycle(
             boards[team] = board
             all_nil[team] = nil
 
-    aid_offers = {}
     if dynasty is not None:
-        from engine.commissioner_recruiting import merge_funding, decision_offers
-        all_nil, aid_offers = merge_funding(dynasty, year, pool, boards, all_nil, nil_budgets)
+        from engine.commissioner_recruiting import merge_funding
+        all_nil = merge_funding(dynasty, year, pool, boards, all_nil, nil_budgets)
 
     # A last look at the offers before anyone signs: boosters raising one
     # offer for a franchise player (engine/nil_economy.py).
@@ -2387,7 +2386,7 @@ def run_full_recruiting_cycle(
         team_boards=boards,
         team_prestige=team_prestige,
         team_regions=team_regions,
-        nil_offers=decision_offers(all_nil, aid_offers) if dynasty is not None else all_nil,
+        nil_offers=all_nil,
         rng=rng,
         team_coaching_scores=team_coaching_scores,
         coaching_prestige_bonus=coaching_prestige_bonus,
@@ -2435,7 +2434,6 @@ def run_full_recruiting_cycle(
         "signed": signed,
         "boards": boards,
         "nil_offers": all_nil,
-        "aid_offers": aid_offers,
         "class_rankings": rankings,
         "signing_log": phased_result["signing_log"],
         "phase_summary": phased_result["phase_summary"],
