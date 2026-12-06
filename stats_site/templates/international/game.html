@@ -96,6 +96,8 @@
   {{ stat_row('Touchdowns', 'touchdowns') }}
   {{ stat_row('Viper efficiency', 'viper_efficiency', 'f2') }}
 
+  {% include "_series_box.html" %}
+
   {% if as_.get('rushing_carries') is not none or hs.get('rushing_carries') is not none %}
   {{ section_header('Rushing') }}
   {{ stat_row('Carries', 'rushing_carries') }}
@@ -211,7 +213,7 @@
 <h2>{{ team_label }}: offense</h2>
 <div class="table-scroll">
 <table class="lg-table lg-norank">
-  <thead><tr><th>Tag</th><th>Name</th><th class="num">Tch</th><th class="num">Yds</th><th class="num">Rush</th><th class="num">KP</th><th class="num">TD</th><th class="num">Fum</th><th class="num">Lat</th><th class="num">Wpa</th></tr></thead>
+  <thead><tr><th>Tag</th><th>Name</th><th class="num">Tch</th><th class="num">Yds</th><th class="num">Rush</th><th class="num">KP</th><th class="num">TD</th><th class="num">Fum</th><th class="num">Lat</th><th class="num"><abbr title="Conversions: touches that gained the 20 yards or scored">CNV</abbr></th></tr></thead>
   <tbody>
   {% for p in off_players|sort(attribute='yards', reverse=true) %}
   <tr>
@@ -224,7 +226,7 @@
     <td class="num {% if p.get('tds', 0) > 0 %}stat-elite{% endif %}">{{ p.get('tds', 0) }}</td>
     <td class="num {% if p.get('fumbles', 0) > 0 %}stat-bad{% endif %}">{{ p.get('fumbles', 0) }}</td>
     <td class="num">{{ p.get('laterals_thrown', 0) }}</td>
-    <td class="num {% if p.get('wpa', 0) > 3 %}stat-good{% elif p.get('wpa', 0) < -3 %}stat-bad{% endif %}">{{ '%.1f'|format(p.get('wpa', 0)) }}</td>
+    <td class="num">{{ p.get('conversions', 0) or 0 }}</td>
   </tr>
   {% endfor %}
   </tbody>
@@ -240,7 +242,7 @@
 <h3>{{ team_label }}: defense</h3>
 <div class="table-scroll">
 <table class="lg-table lg-norank">
-  <thead><tr><th>Tag</th><th>Name</th><th class="num">Tkl</th><th class="num">TFL</th><th class="num">Sck</th><th class="num">Hur</th><th class="num">INT</th><th class="num">Wpa</th></tr></thead>
+  <thead><tr><th>Tag</th><th>Name</th><th class="num">Tkl</th><th class="num">TFL</th><th class="num">Sck</th><th class="num">Hur</th><th class="num">INT</th><th class="num"><abbr title="Stops: plays that ended the other team's set and won the ball">STP</abbr></th></tr></thead>
   <tbody>
   {% for p in def_players|sort(attribute='tackles', reverse=true) %}
   <tr>
@@ -251,7 +253,7 @@
     <td class="num {% if p.get('sacks', 0) > 0 %}stat-elite{% endif %}">{{ p.get('sacks', 0) }}</td>
     <td class="num">{{ p.get('hurries', 0) }}</td>
     <td class="num {% if p.get('kick_pass_ints', 0) > 0 %}stat-elite{% endif %}">{{ p.get('kick_pass_ints', 0) }}</td>
-    <td class="num {% if p.get('wpa', 0) > 3 %}stat-good{% elif p.get('wpa', 0) < -3 %}stat-bad{% endif %}">{{ '%.1f'|format(p.get('wpa', 0)) }}</td>
+    <td class="num">{{ p.get('stops', 0) or 0 }}</td>
   </tr>
   {% endfor %}
   </tbody>

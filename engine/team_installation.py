@@ -208,7 +208,7 @@ def new_installation(team_name: str, staff: Optional[dict], offense_family: str,
     """A program whose current staff is already in place: well installed."""
     staff = staff or {}
     from engine.coach_career import caller
-    return {
+    record = {
         "version": INSTALLATION_VERSION,
         "team": team_name,
         "offense": _new_unit("offense", offense_family, caller(staff,"oc"), ESTABLISHED_FAMILIARITY, year),
@@ -216,6 +216,9 @@ def new_installation(team_name: str, staff: Optional[dict], offense_family: str,
         "staff_ids": sorted(_coach_id(c) for c in staff.values() if _coach_id(c)),
         "history": [{"year": year, "event": "tracking_started"}],
     }
+    from .delta_schemes import sync_book
+    sync_book(record, staff)
+    return record
 
 
 def ensure_installation(record: Optional[dict], team_name: str = "") -> Optional[Dict[str, Any]]:
@@ -376,7 +379,9 @@ def _choose_packages(side: str, unit: dict, card: Any, team_stats: dict,
     # Only packages the engine can actually call: at least one of their
     # situations must be one the engine can evaluate today.
     callable_now = evaluable_situations()
-    fits = {pid: r for pid, r in fits.items() if set(r["situation_tags"]) & callable_now}
+    from .delta_playbook import NEW as stc_packages
+    fits = {pid: r for pid, r in fits.items() if set(r["situation_tags"]) & callable_now
+            and pid not in stc_packages}
     kept = [p for p in unit.get("packages", []) if p.get("package_id") in fits]
     have = {p["package_id"] for p in kept}
     coach_id = _coach_id(card)
@@ -558,6 +563,8 @@ def sync_installation(installations: Dict[str, dict], team_name: str, staff: Opt
     if current_fit is not None:
         rec["roster_fit_tags"] = current_fit
     rec["staff_ids"] = sorted(_coach_id(c) for c in staff.values() if _coach_id(c))
+    from .delta_schemes import sync_book
+    sync_book(rec, staff)
     return rec
 
 
@@ -589,6 +596,8 @@ def record_game(rec: Optional[dict]) -> None:
     """In season learning: one more game with this staff."""
     if not rec:
         return
+    from .delta_schemes import learn
+    learn(rec, .5)
     for side in ("offense", "defense"):
         u = rec[side]
         u["games_together"] = u.get("games_together", 0) + 1
@@ -608,6 +617,8 @@ def advance_offseason(rec: Optional[dict], year: Optional[int] = None, staff: Op
     if not rec:
         return
     from engine.position_staff import installation_growth
+    from .delta_schemes import learn
+    learn(rec, 5.0)
     for side in ("offense", "defense"):
         u = rec[side]
         teaching = installation_growth(staff,side,year)
@@ -828,6 +839,10 @@ def choose_offensive_package(tactics: dict, context: dict, rng, *, followup=None
             from .twist_hitop import weight as twist_weight
             preference = (concept_weight(pkg["package_id"], context) * delta_weight(pkg["package_id"], context)
                           * twist_weight(pkg["package_id"], context))
+            if pkg.get("delta_scheme_id"):
+                from .delta_schemes import package_multiplier, family_for
+                preference *= package_multiplier(tactics.get("delta_book"),
+                    family_for(context.get("delta_bucket")), pkg["package_id"], context)
             if preference > 0:
                 candidates.append((pkg, familiarity, preference))
     eligible = [pkg["package_id"] for pkg, _, _ in candidates]
@@ -908,6 +923,8 @@ def summarize(rec: Optional[dict]) -> Dict[str, Any]:
             return pid
 
     out = {"team": rec.get("team")}
+    if rec.get("delta_schemes"):
+        out["delta_schemes"] = deepcopy(rec["delta_schemes"])
     for side in ("offense", "defense"):
         u = rec[side]
         out[side] = {

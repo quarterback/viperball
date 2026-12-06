@@ -302,6 +302,8 @@
   {{ stat_row('Avg fatigue', 'avg_fatigue', 'f1') }}
   {% endif %}
 
+  {% include "_series_box.html" %}
+
   {# ── Rushing ── #}
   {% if as_.get('rushing_carries') is not none or hs.get('rushing_carries') is not none %}
   {{ section_header('Rushing') }}
@@ -619,7 +621,7 @@
       <th class="num">Rush</th><th class="num">Kpr</th>
       <th class="num">TD</th><th class="num">Fum</th>
       <th class="num">Lat</th><th class="num">L-Rec</th>
-      <th class="num">Wpa</th>
+      <th class="num"><abbr title="Conversions: touches that gained the 20 yards or scored">CNV</abbr></th>
     </tr>
   </thead>
   <tbody>
@@ -636,7 +638,7 @@
     <td class="num {% if p.get('fumbles', 0) > 0 %}stat-bad{% endif %}">{{ p.get('fumbles', 0) }}</td>
     <td class="num">{{ p.get('laterals_thrown', 0) }}</td>
     <td class="num">{{ p.get('lateral_receptions', 0) }}</td>
-    <td class="num {% if p.get('wpa', 0) > 3 %}stat-good{% elif p.get('wpa', 0) < -3 %}stat-bad{% endif %}">{{ '%.1f'|format(p.get('wpa', 0)) }}</td>
+    <td class="num">{{ p.get('conversions', 0) or 0 }}</td>
   </tr>
   {% endfor %}
   </tbody>
@@ -711,7 +713,7 @@
       <th class="num">Tkl</th><th class="num">TFL</th><th class="num">Sck</th>
       <th class="num">Hur</th><th class="num">INT</th><th class="num" title="Discounts: interceptions returned for a touchdown, 6 points">DTD</th><th class="num" title="Interception marks claimed">MK</th><th class="num" title="Interception free kicks made and attempted">FK</th>
       <th class="num">Defl</th><th class="num">Bells</th><th class="num">K-Tkl</th>
-      <th class="num">Blk</th><th class="num">Wpa</th>
+      <th class="num">Blk</th><th class="num"><abbr title="Stops: plays that ended the other team's set and won the ball">STP</abbr></th>
     </tr>
   </thead>
   <tbody>
@@ -732,7 +734,7 @@
     <td class="num">{{ p.get('keeper_bells', 0) }}</td>
     <td class="num">{{ p.get('keeper_tackles', 0) }}</td>
     <td class="num">{{ p.get('blocks', 0) }}</td>
-    <td class="num {% if p.get('wpa', 0) > 3 %}stat-good{% elif p.get('wpa', 0) < -3 %}stat-bad{% endif %}">{{ '%.1f'|format(p.get('wpa', 0)) }}</td>
+    <td class="num">{{ p.get('stops', 0) or 0 }}</td>
   </tr>
   {% endfor %}
   </tbody>

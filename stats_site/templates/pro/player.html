@@ -215,7 +215,7 @@
     <tr>
       <td class="num">{{ g.week }}</td>
       <td>{{ 'vs' if g.is_home else 'at' }} <a href="/stats/pro/{{ league }}/{{ session_id }}/team/{{ g.get('opponent_key', g.opponent) }}">{{ g.opponent }}</a></td>
-      <td><span class="lg-res {% if g.won %}w{% elif tied %}t{% else %}l{% endif %}">{{ 'Won' if g.won else ('Tied' if tied else 'Lost') }}</span> {{ g.team_score|stat }} to {{ g.opp_score|stat }}</td>
+      <td><span class="lg-res {% if g.won %}w{% elif tied %}t{% else %}l{% endif %}">{{ 'W' if g.won else ('T' if tied else 'L') }}</span> {{ [g.team_score or 0, g.opp_score or 0]|max|stat }}-{{ [g.team_score or 0, g.opp_score or 0]|min|stat }}</td>
       <td class="num">{{ g.get('touches', 0) }}</td>
       <td class="num {% if g.get('rushing_yards', 0) >= 100 %}stat-elite{% elif g.get('rushing_yards', 0) >= 50 %}stat-good{% endif %}">{{ g.get('rushing_yards', 0)|int }}</td>
       <td class="num {% if g.get('yards', 0) >= 100 %}stat-elite{% elif g.get('yards', 0) >= 50 %}stat-good{% endif %}">{{ g.get('yards', 0)|stat }}</td>

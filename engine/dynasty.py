@@ -298,6 +298,10 @@ class Dynasty:
     # coaches, budgets and pay sheets. Plain JSON; old saves start empty.
     nil_state: Dict[str, object] = field(default_factory=dict)
 
+    # Programs taken out of the league (by the player, or Coast Guard to keep
+    # an even count). Older saves may lack it; read it with getattr.
+    retired_programs: List[str] = field(default_factory=list)
+
     # Team prestige ratings (updated each offseason)
     team_prestige: Dict[str, int] = field(default_factory=dict)
 

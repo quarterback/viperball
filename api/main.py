@@ -3179,7 +3179,7 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
         from engine.custom_playbooks import assign_computer_books
 
         # Programs that already run a book keep it.
-        excluded = ({dynasty.coach.team_name} | set(dynasty.retired_programs)
+        excluded = ({dynasty.coach.team_name} | set(getattr(dynasty, "retired_programs", None) or [])
                     | {t for t, books in dynasty.playbook_assignments.items() if books})
         computer_books = assign_computer_books(
             pending_books, teams, style_configs, excluded, seed,

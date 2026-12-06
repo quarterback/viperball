@@ -1152,6 +1152,8 @@ def _play_match(
                 ):
                     cs[stat_key] = cs.get(stat_key, 0) + ps.get(stat_key, 0)
                 cs["wpa"] = round(cs.get("wpa", 0.0) + ps.get("wpa", 0.0), 2)
+                cs["conversions"] = cs.get("conversions", 0) + (ps.get("conversions", 0) or 0)
+                cs["stops"] = cs.get("stops", 0) + (ps.get("stops", 0) or 0)
                 cs["games"] = cs.get("games", 0) + 1
 
     # Update rankings
@@ -1834,7 +1836,7 @@ def compute_tournament_stat_leaders(results: List[MatchResult]) -> dict:
                         # Scoring
                         "total_tds": 0, "fumbles": 0,
                         # Advanced
-                        "wpa": 0.0,
+                        "wpa": 0.0, "conversions": 0, "stops": 0,
                     }
                 a = accum[key]
                 a["games"] += 1
@@ -1855,6 +1857,8 @@ def compute_tournament_stat_leaders(results: List[MatchResult]) -> dict:
                 ):
                     a[stat_key] += stats.get(stat_key, 0)
                 a["wpa"] += stats.get("wpa", stats.get("vpa", 0))
+                a["conversions"] += stats.get("conversions", 0) or 0
+                a["stops"] += stats.get("stops", 0) or 0
                 a["long_rush"] = max(a["long_rush"], stats.get("long_rush", 0))
                 a["total_tds"] = (
                     a["rushing_tds"] + a["lateral_tds"] + a["kick_pass_tds"]
@@ -1929,7 +1933,8 @@ def _compute_golden_boot(results: List[MatchResult]) -> Optional[dict]:
 
 
 def _compute_mvp(results: List[MatchResult]) -> Optional[dict]:
-    """Find the MVP (highest cumulative WPA/VPA across tournament)."""
+    """Find the MVP: the most series plays (conversions plus stops) across
+    the tournament. The "vpa" key is kept for older saves that read it."""
     player_vpa: Dict[str, Dict[str, Any]] = {}
     for r in results:
         if not r.game_result or "player_stats" not in r.game_result:
@@ -1940,7 +1945,7 @@ def _compute_mvp(results: List[MatchResult]) -> Optional[dict]:
             if isinstance(ps, list):
                 for stats in ps:
                     pname = stats.get("name", "Unknown")
-                    vpa = stats.get("wpa", stats.get("vpa", 0))
+                    vpa = (stats.get("conversions", 0) or 0) + (stats.get("stops", 0) or 0)
                     if pname not in player_vpa:
                         player_vpa[pname] = {"name": pname, "nation": nation_code, "vpa": 0.0}
                     player_vpa[pname]["vpa"] += vpa
