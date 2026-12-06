@@ -2165,6 +2165,7 @@ def auto_recruit_team(
     style_config: Optional[Dict[str, str]] = None,
     position_staff: Optional[Dict] = None,
     world=None,
+    recruiting_network=None,
 ) -> Tuple[RecruitingBoard, Dict[str, float]]:
     """
     Auto-recruit for a CPU team. Returns the board and NIL offers dict.
@@ -2237,6 +2238,10 @@ def auto_recruit_team(
             geo = 1.0 if d is None else (1.5 if d <= 150 else 1.3 if d <= 500 else 1.1 if d <= 900 else 1.0)
             geo = 1.0 + (geo - 1.0) * (1.0 - 0.8 * local_reach)
 
+        # Overseas relationships improve targeting, not ability.
+        if recruiting_network and recruit.region not in _REGIONS:
+            geo *= 1.0 + .03 * min(5, max(0, recruiting_network.get(recruit.region, 0)))
+
         # Position need: deprioritise positions we're already stacked at
         depth = pos_depth.get(recruit.position, 0)
         if depth >= 5:
@@ -2308,6 +2313,7 @@ def run_full_recruiting_cycle(
     team_position_staffs: Optional[Dict[str, Dict]] = None,
     world=None,
     before_signing=None,
+    dynasty=None,
 ) -> Dict[str, object]:
     """
     Run a complete recruiting cycle with phased signing.
@@ -2360,9 +2366,15 @@ def run_full_recruiting_cycle(
                 style_config=(team_style_configs or {}).get(team),
                 position_staff=(team_position_staffs or {}).get(team),
                 world=world,
+                recruiting_network=(getattr(dynasty, 'nil_state', {}) or {}).get('recruiting_networks', {}).get(team, {}),
             )
             boards[team] = board
             all_nil[team] = nil
+
+    aid_offers = {}
+    if dynasty is not None:
+        from engine.commissioner_recruiting import merge_funding, decision_offers
+        all_nil, aid_offers = merge_funding(dynasty, year, pool, boards, all_nil, nil_budgets)
 
     # A last look at the offers before anyone signs: boosters raising one
     # offer for a franchise player (engine/nil_economy.py).
@@ -2375,7 +2387,7 @@ def run_full_recruiting_cycle(
         team_boards=boards,
         team_prestige=team_prestige,
         team_regions=team_regions,
-        nil_offers=all_nil,
+        nil_offers=decision_offers(all_nil, aid_offers) if dynasty is not None else all_nil,
         rng=rng,
         team_coaching_scores=team_coaching_scores,
         coaching_prestige_bonus=coaching_prestige_bonus,
@@ -2422,6 +2434,8 @@ def run_full_recruiting_cycle(
         "pool": pool,
         "signed": signed,
         "boards": boards,
+        "nil_offers": all_nil,
+        "aid_offers": aid_offers,
         "class_rankings": rankings,
         "signing_log": phased_result["signing_log"],
         "phase_summary": phased_result["phase_summary"],
