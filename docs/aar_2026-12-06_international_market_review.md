@@ -29,4 +29,4 @@ The pull request had no rules entry or after action record. The README gained Pl
 
 ## Next
 
-The session step is numbered 47, after the steps in open pull requests #462 (45) and #465 (46). Whichever of them merges later will need its step line placed after the others.
+This run is step 49 in the session record. An earlier merge of main into this branch dropped main's steps 45 to 48; they are restored.

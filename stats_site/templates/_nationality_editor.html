@@ -1,0 +1,75 @@
+{# The nations editor: where each recruiting class comes from. One row per
+   nation, grouped by continent, each with a checkbox, its flag and its
+   percent of the whole class. The United States row is the domestic share
+   and stays on. Used by the editor reached from the main menu (the mix the
+   next new dynasty starts with) and by the commissioner editor in a dynasty
+   (that dynasty's future classes). `v` is the API's mix view. The form
+   works without scripts; static/nationality_editor.js adds the live totals,
+   Round to 100 and Reset to defaults. #}
+{% macro nationality_editor(v, action, note) %}
+<form class="ne" method="post" action="{{ action }}" data-ne data-domestic="{{ v.domestic_per_class }}" data-min="{{ v.min_domestic }}">
+  <div class="ne-list">
+    {% set ns = namespace(group=None) %}
+    {% for n in v.nations %}
+      {% if n.group != ns.group %}
+        {% if ns.group is not none %}</div>{% endif %}
+        {% set ns.group = n.group %}
+        <h3 class="ne-grp">{{ n.group }}</h3>
+        <div class="ne-grid">
+      {% endif %}
+      <label class="ne-row{% if n.percent > 0 or n.key == 'domestic' %} on{% endif %}">
+        {% if n.key == 'domestic' %}
+        <input type="checkbox" checked disabled aria-label="{{ n.name }} is always in">
+        <input type="hidden" name="on__{{ n.key }}" value="1">
+        {% else %}
+        <input type="checkbox" name="on__{{ n.key }}" value="1"{% if n.percent > 0 %} checked{% endif %} aria-label="Include {{ n.name }}">
+        {% endif %}
+        <img class="ne-flag" src="/stats/static/flags/{{ n.flag }}.svg" alt="" width="28" height="28" loading="lazy">
+        <span class="ne-name">{{ n.name }}<small class="ne-count" data-count="{{ n.key }}">{{ '{:,}'.format(n.per_class) }} a class</small></span>
+        <input class="ne-pct" type="number" name="pct__{{ n.key }}" min="0" max="100" step="0.01"
+               value="{{ '%.2f'|format(n.percent) }}" data-default="{{ '%.2f'|format(n.default) }}" aria-label="{{ n.name }} percent">
+      </label>
+    {% endfor %}
+    {% if ns.group is not none %}</div>{% endif %}
+  </div>
+  <aside class="ne-side" aria-label="Summary">
+    <dl class="ne-sum">
+      <div><dt>Total</dt><dd data-total>100.00%</dd></div>
+      <div><dt>Overseas share</dt><dd data-share>{{ '%.1f'|format(v.overseas_share) }}%</dd></div>
+      <div><dt>Overseas players a class</dt><dd data-overseas>{{ '{:,}'.format(v.overseas_per_class) }}</dd></div>
+      <div><dt>Domestic players a class</dt><dd>{{ '{:,}'.format(v.domestic_per_class) }}</dd></div>
+    </dl>
+    <p class="ne-warn" data-warn hidden></p>
+    <p class="vb-meta">{{ note }}</p>
+    <p class="vb-meta">The United States needs at least {{ v.min_domestic|int }} percent.</p>
+    <div class="ne-actions">
+      <button class="vb-btn vb-btn-primary" type="submit">Save changes</button>
+      <button class="vb-btn" type="button" data-round>Round to 100</button>
+      <button class="vb-btn" type="button" data-reset>Reset to defaults</button>
+    </div>
+  </aside>
+</form>
+<style>
+.ne{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start}
+.ne-grp{margin:18px 0 8px;font-size:15px}
+.ne-list>.ne-grp:first-child{margin-top:0}
+.ne-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
+.ne-row{display:grid;grid-template-columns:18px 28px minmax(0,1fr) 84px;gap:10px;align-items:center;padding:6px 10px;border:1px solid var(--border);border-radius:var(--control-radius,4px);cursor:pointer}
+.ne-row.on{background:var(--bg-alt)}
+.ne-row:not(.on) .ne-flag,.ne-row:not(.on) .ne-name{opacity:.5}
+.ne-flag{width:28px;height:28px;display:block}
+.ne-name{color:var(--fg-bright);line-height:1.25;min-width:0}
+.ne-count{display:block;color:var(--fg-dim);font-size:12px}
+.ne-pct{width:84px;text-align:right;font-family:var(--font-num,inherit)}
+.ne-side{position:sticky;top:12px;border:1px solid var(--border);padding:14px;border-radius:var(--control-radius,4px)}
+.ne-sum{margin:0 0 10px;display:grid;gap:8px}
+.ne-sum div{display:flex;justify-content:space-between;gap:12px}
+.ne-sum dt{color:var(--fg-dim)}
+.ne-sum dd{margin:0;color:var(--fg-bright);font-family:var(--font-num,inherit)}
+.ne-warn{color:var(--yellow)}
+.ne-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+@media (max-width:760px){.ne{grid-template-columns:1fr}.ne-side{position:static;order:-1}}
+</style>
+<script src="{{ asset('nationality_editor.js') }}" defer></script>
+{% endmacro %}
+

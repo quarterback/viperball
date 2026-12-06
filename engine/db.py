@@ -1463,6 +1463,7 @@ def serialize_dynasty(dynasty) -> dict:
     data["pending_retired_dispersal"] = list(dynasty._pending_retired_dispersal)
     # A conference map saved in the offseason, applied when the next season starts.
     data["pending_alignment"] = getattr(dynasty, "pending_alignment", None)
+    data["nationality_mix"] = getattr(dynasty, "nationality_mix", None)
 
     # Career tracker (alumni / hall-of-fame data)
     tracker = getattr(dynasty, 'career_tracker', None)
@@ -1579,6 +1580,7 @@ def deserialize_dynasty(data: dict):
     dynasty.retired_programs = list(data.get("retired_programs", []) or [])
     dynasty._pending_retired_dispersal = list(data.get("pending_retired_dispersal", []) or [])
     dynasty.pending_alignment = data.get("pending_alignment") or None
+    dynasty.nationality_mix = data.get("nationality_mix") or None
 
     # Career tracker (alumni / hall-of-fame data)
     if data.get("career_tracker"):
