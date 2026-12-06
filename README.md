@@ -248,11 +248,14 @@ If a team fails to gain 20 yards in six downs, the opposing team takes possessio
 A snap kick is legal on any down. It is a shot at goal from open play, in the spirit of Australian rules and Gaelic football. Because a missed snap kick on downs 1 through 5 keeps the ball (see [Missed Snap Kicks](#missed-snap-kicks)), coaches follow a simple logic:
 
 - **Downs 1 through 3:** advance the ball and chase the 9-point touchdown. The exception is late in a half: in the last two minutes, a team in range takes the shot on any down when the points matter.
-- **4th down:** kick only when the drive has stalled, the first down is far away, and the kicker is in range.
-- **5th down:** the natural kicking down. A miss still leaves 6th down for a second try.
+- **4th down:** snap kick only when the drive has stalled, the first down is far away, and the kicker is in range.
+- **5th down:** the natural snap kicking down. A miss still leaves 6th down for a second try.
+- **Field goals wait for 6th down.** Before 6th down a team keeps driving and saves the tee for the last down. The exception is late in a half: in the last three minutes before halftime, the last five minutes of the game and overtime, a stalled team in range can take the field goal on 4th or 5th down.
 - **6th down:** the last chance. A miss here is a turnover, so a team kicks, punts, or goes for it. The coach weighs the snap kick and the field goal each on its own, by the points each is worth after the make chance and what the other team does with the ball next, against the punt and going for it. Most teams take the surer field goal over a snap kick. Late in a game the head coach also weighs each option by what it does to the chance to win, so a trailing team almost never punts once the clock is short (see Game day management).
 
-A field goal is the answer when a drive stalls outside snap kick range. Off a tee the ball carries farther than a drop kick, so a team that cannot get close enough for its snap kicker still puts 3 points on the board on 4th, 5th or 6th down.
+A field goal is the answer when a drive stalls outside snap kick range. Off a tee the ball carries farther than a drop kick, so a team that cannot get close enough for its snap kicker still puts 3 points on the board on 6th down, or on 4th or 5th down late in a half.
+
+**Stalled drives.** Defenses tighten as a series wears on. On 4th, 5th and 6th down the defense has a growing chance to stop a play short, and a better defense against a weaker offense stops more. A series that stalls ends on 6th down in a kick, a punt or a try that fails. On 6th down a coach goes by how often a try really converts: a little under half the time from 1 yard, about a third from 2 to 7 yards, about a quarter from 8 to 12 yards, under one in five from 13 to 19 yards and one in ten from farther. Inside its own 30, a team punts on 6th down far more often than it goes for it.
 
 Near the goal line, teams keep driving for the touchdown. Late in a game, a team does not take a kick that cannot tie or win when no possession would be left for the rest of the points.
 
@@ -274,7 +277,7 @@ Option plays are read live. On a dive option the Zeroback reads one defender: if
 
 A player may throw, toss, or hand the ball to a teammate who is **beside or behind** them. There is no limit to the number of lateral passes on a single play. A lateral that travels forward, even slightly, is an **Illegal Forward Lateral** (5 yards, loss of down).
 
-Lateral passing is the primary method of distributing the ball to playmakers in space. Some offenses build their entire identity around multi-player lateral chains — sequences of 3, 4, or even 5 consecutive laterals on a single play. These chains are high-reward but carry genuine risk: every exchange is a potential fumble, and the risk compounds with each additional lateral.
+Lateral passing is the primary method of distributing the ball to playmakers in space. Some offenses build their entire identity around lateral chains of 3, 4 or even 5 passes on a single play. Laterals are passed the way rugby union and league pass: one pass in good hands is safe, and the risk builds a little with each exchange in the chain.
 
 A lateral that is dropped or not caught is a **live ball** — either team may recover it.
 
@@ -608,13 +611,17 @@ A typical chain works like this:
 3. The Wingback reverses field and laterals to the Viper cutting left
 4. The Viper turns upfield and is tackled — or laterals again
 
-Each lateral in the chain carries risk. A bobbled exchange, a pass that drifts forward, or a defender reading the chain and jumping the lateral can all produce turnovers. The risk increases with each additional lateral in the chain — a 4-lateral chain is significantly more dangerous than a 2-lateral chain.
+**How chains are played (rugby passing model, December 2026).** Rugby teams pass the ball well over a hundred times a match and lose only a handful of those passes, so Viperball laterals work the same way.
 
-Teams that build their offense around lateral chains (the **Chain Gang** and **Lateral Spread** schemes) accept higher turnover rates in exchange for explosive, multi-directional plays that are nearly impossible to defend consistently.
+* **Handling errors.** Each exchange has a small chance of going to ground, set by the passer's lateral skill and the catcher's hands. A chain's risk is the sum of its exchanges, so a 5 pass chain is riskier than a 2 pass chain but no single pass is a gamble. Errors climb in rain, snow and sleet and as the attacking side tires. When a chain is dropped, the catcher on the exchange that failed is charged with it.
+* **Intercepts.** A defender has to read a flat pass and step into it, so intercepts are rare. The first pass off the snap is the hardest to read. Each later pass is wider and flatter and gives the defense longer to read it, so the last passes of a long chain are picked off most. A rush defense that comes up fast jumps more passes than a drift defense.
+* **Line breaks.** Passing moves are how rugby attacks get outside the last defender. Each pass draws a tackler, and the overlap opens on the edge. A chain that keeps the ball can break the line for a big gain, more often with more passes, a quick final carrier and room on the wide side, and less often against good pursuit. A rush defense that comes up to jump the pass leaves the edge open when it misses, and a drift defense holds it.
+
+With these settings, a lateral chain is lost about once in 13 tries (intercepts about once in 30), gains about as much as a run on average, and breaks the line about once in 15 tries for roughly a quarter of its yards. Teams that build their offense around lateral chains (the **Chain Gang** and **Lateral Spread** schemes) accept more turnovers than a running team in exchange for the bigger plays.
 
 ### Fumbles on Laterals
 
-A dropped lateral is a **live ball**. Either team may recover it. The recovering team earns a bell (0.5 points). Lateral fumbles are the primary source of turnovers in Viperball — they occur more frequently than kick pass interceptions and are often more impactful because they happen in open space with players scattered.
+A dropped lateral is a **live ball**. Either team may recover it. The recovering team earns a bell (0.5 points). If the offense falls on it, the play is dead there and the down is used.
 
 ---
 
