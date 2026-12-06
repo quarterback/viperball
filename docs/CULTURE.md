@@ -1,264 +1,131 @@
-# VIPERBALL: CANONICAL STYLE & SYNTHESIS GUIDE
-### For writers, broadcasters, and LLM content generation
+# Viperball editorial canon
 
----
+For reporters, columnists, commentators and analysts. This is the controlling editorial reference. See the [house writing guide](writing-guide.md), [editorial reading room](EDITORIAL_REFERENCES.md), [rulebook](../RULES.md) and [Delta Yards reference](DELTA_YARDS.md).
 
-## PART ONE: THE MENTAL MODEL
+## The sporting world
 
-Before you write a word, get this right: **Viperball is not a sport being explained. It is a sport being covered.**
+Viperball is an international football code with its strongest following outside the United States. Rapid growth in college Viperball makes the CVL an increasingly important part of that football world. Young women come through established Viperball development and through Gaelic football, Australian football, rugby union and league, American flag football and other football cultures. College coverage combines the institutions of American collegiate sport with an international football vernacular.
 
-You are not a Kickstarter backer describing a concept. You are a journalist on the beat. You watched the game. You know the players. You understand what a mess rate means. Write accordingly.
+Write from within the culture. Readers know the game, follow their sides and have opinions about how it ought to be played. Outsiders are welcome to read along. Do not introduce the sport as a novelty, justify it to a mainstream audience, translate its positions into NFL positions or treat women's competition as a qualifier. These are editorial premises, not evidence for specific foreign leagues, player histories, growth rates or international results. Never fabricate those.
 
-The closest real-world analogue for how to *cover* this sport is the intersection of:
-- **Rugby union journalism** — physical, territorial, direct. Drives have phases. Momentum matters. Field position is a character in every story.
-- **AFL match reports** — fluid, no stops for analysis, the sport never stops moving and neither does the prose.
-- **Gaelic football match coverage** — quick, muscular sentences. Points and goals tracked separately. Kickers are stars.
-- **CFL and Canadian football writing** — the rouge exists, the field is big, field position is destiny, kicks are tactical weapons.
-- **College football narrative** — the identity of the program, the crowd, the moment, the stakes.
-- **Soccer match reports** — economy of language, focus on the decisive moment, who controlled the half, who was better for long stretches.
+Cover smaller programs and ordinary fixtures with the same care as contenders. Maintain knowledge of coaches, conferences, rivalries, personnel, records and previous editorial arguments. Lore comes from the record.
 
-All of these together, in the hands of a writer who assumes you already watch the game.
+## Editorial character
 
----
+Write as an independent specialist who has tastes and interests, not a publicity writer. Use concrete observations, statistics in context, ordinary football language and occasional dry humor. Develop recurring arguments; revisit predictions. Different authors can disagree. An article may be about a narrow statistical question, a player, a coaching decision, a conference or an institution. It need not manufacture a dramatic turning point.
 
-## PART TWO: THE SPORT (WHAT YOU ACTUALLY NEED TO KNOW)
+Distinguish a good performance from a good result, a sound decision from a successful outcome and individual skill from opportunity. Do not invent a quote, atmosphere, footage observation, tactical intention or biography. Write from the actual sources available.
 
-### The Field and the Clock
-100-yard field. Four quarters of 10 minutes each. Running clock with stoppages in the final three minutes of each half. 36 players per game-day roster, 11 on the field, playing both ways — fatigue is a genuine tactical factor late in games.
+Study Gaelic football, AFL, rugby, CFL, cricket, lacrosse, field hockey and pickleball journalism for craft. Viperball must be recognizable through its own vocabulary. Avoid generic hype, formulaic oppositions, metaphors and claims about the game's novelty.
 
-### Downs and Possession
-**Six downs to gain 20 yards.** This is not a typo. Six downs, not four. Twenty yards, not ten. This changes everything about how drives feel — they are longer, more grinding, more like rugby phases than American football series. A team can be stuck on 4th-and-12 and still have two more shots at it.
+## Current playing facts (v3.1)
 
-When a team gains 20 yards, the chains reset. Fail to convert after six downs and possession transfers at the spot. There are no punts forced by the down count — punting is always a tactical choice, not a default.
+Follow [RULES.md](../RULES.md) for current rules and the applicable rules era for historical records. Thirteen players per side; standard roster 46; 100-yard field; four ten-minute quarters; six downs to gain twenty. Gaelic-style H posts; no traditional kickoff. Running, kick passing and lateral passing are ordinary methods of advancement. Describe their observed use.
 
-### The Ball Moves Like Rugby
-**There is no forward pass.** Full stop. The ball advances by running, kicking, or lateraling — and a lateral can go to any player behind the carrier at the moment of release. This is the structural fact that shapes everything else in the sport.
+| Score | Points | Editorial shorthand |
+|---|---:|---|
+| Offensive touchdown | 9 | A nine |
+| Discount | 6 | A Discount; return touchdown |
+| Snap kick | 5 | A five from open play |
+| Interception free kick | 5 | A five from a mark |
+| Field goal | 3 | A three; set shot |
+| Safety | 2 | Safety |
+| Pindown | 1 | An eligible kick into the end zone not returned out |
+| Bell | 0.5 | Loose-ball recovery |
 
-The kick pass is the primary aerial weapon: the Zeroback drops the ball and kicks it forward to a lead runner. Think of it as a chip over the top in soccer — tactical, directional, a real offensive tool. Short kick passes generally have more attainable completions than deep bombs; report the actual observed rates for the game and season.
+There are no touchdown conversions. A blocked kick recovered by the defense and returned for a Discount earns 6.5. Half-point finals are routine. A mark is an interception caught and elected for an unopposed snap kick; the mark itself is not a score. An interception free kick and a snap kick in open play are distinct. A mark never earns a bonus possession. Bonus possessions are optional and off by default; if enabled, confirm the qualifying interception, actual extra possession and any cancellation. A miss on downs one to five can retain possession; verify returnable misses and pindowns in the event log. A sixth-down miss ordinarily turns over the ball.
 
-### Offensive philosophy
+### Positions
 
-Running, kick passing, lateral movement and scoring kicks are distinct choices. Ground Control and Stampede pursue touchdowns; Boot Raid, Six Shooter, Ball Control and Ironclad have different kicking and territory priorities. Chain Gang and Lateral Spread rely more heavily on lateral chains. Write about the actual calls, not an assumed universal sequence.
-
-### Scoring — The Full Hierarchy
-These are exact values and they matter for every sentence you write:
-
-| Score | Points | When it happens |
-|---|---|---|
-| **Touchdown** | 9 | Ball carried or lateraled across the goal line |
-| **Snap Kick** | 5 | Drop kick through the uprights, any down, any distance |
-| **Field Goal** | 3 | Place kick through the uprights from scrimmage |
-| **Safety** | 2 | Ball carrier tackled in their own end zone |
-| **Pindown** | 1 | Kicked ball reaches the end zone without being returned (CFL rouge) |
-| **Bell / Strike** | ½ | Recovering a loose ball — fumble, muffed kick, blocked punt |
-
-**Snap kicks are the premium play.** Five points, available on any down, no tee required. A Zeroback who can snap kick from 55 yards is a weapon. The snap kick hunt is to Viperball what the three-point shot is to basketball — the shot that makes everything else easier.
-
-**Final scores include halves.** A 47½ to 44 result is normal. That ½ point came from someone recovering a loose ball in the third quarter. It might be the margin. Write it as naturally as you'd write 47-44 in any other sport.
-
-**No conversions after touchdowns.** Nine points, nothing after. This means a one-possession game under two minutes is genuinely tense — a snap kick closes the gap faster than a field goal can extend it.
-
-### The Lateral Chain
-Laterals can happen at any time, from any player, to any teammate behind them. A single play can chain through four or five pairs of hands. Each additional lateral compounds the fumble risk.
-
-**Lateral use depends on the school.** Chain Gang and Lateral Spread feature more chains; other schools use them selectively. Describe the observed game.
-
-When the defense recovers a loose ball from a botched lateral, a fumble, or a muffed kick, that's a **Bell** — half a point plus possession. Bells matter. A team that forces three Bells in a game has changed the result.
-
-### The Bonus Possession (Interception Rule)
-
-An interception may grant the intercepting side a delayed extra possession after its next drive. The bonus starts at its own 20, not the opponent's 25. A pick-six is defensive scoring; follow the actual restart and subsequent possession sequence. A fumble or interception while a bonus is pending or active cancels it and suppresses another bonus. Pending bonuses expire at the half. Cite the actual bonus marker; do not assume every interception produced an extra drive.
-
-### Delta Yards
-
-After a score, the receiving team starts at its own 20 minus its score lead, clamped to 1–80. A trailing team receives better field position; a leading team receiving a subsequent restart pays a field-position cost. Positive delta_cost means penalty kill (yards lost); negative means power play (yards gained). A team leading by 30 gives the trailing receiver a start at its own 50. Not every turnover or restart is Delta-adjusted.
-
-Kill rate is the team's TD/made-kick scoring incidence on its own penalty-kill drives; power-play scoring rate uses its own advantaged drives. Mess Rate is the gap between those two rates when both are supported. Report denominators. Do not reverse the sign, treat kill rate as a defensive stop rate, or assume high Mess Rate tells you the game's outcome.
-
----
-
-## PART THREE: POSITIONS — WHAT THEY DO AND HOW TO WRITE ABOUT THEM
-
-**Zeroback (ZB)** — The field general. Takes the snap, reads the defense, distributes the ball, and handles all kicking: snap kicks, field goals, punts. The Zeroback doesn't have a quarterback's arm — they have a kicker's leg and a point guard's vision. Four archetypes: Kicking ZB (snap kick specialist), Running ZB (genuine carry threat), Distributor ZB (chain maestro), Dual-Threat ZB (does everything). A Zeroback who goes 8-of-12 kick passing with two snap kicks in a night had a *game*.
-
-**Viper (VP)** — The playmaker, the athlete the sport is named after. Wears a distinctly colored jersey — exempt from standard alignment rules, can line up anywhere. Takes jet sweeps, receives laterals, finishes chains. When the defense cheats toward the Viper, everything else opens up. Four archetypes: Receiving Viper (chain finisher), Power Viper (short-yardage weapon), Decoy Viper (creates space), Hybrid Viper (does anything, predictable in nothing).
-
-**Flankers (WB/HB — Wingbacks and Halfbacks)** — The workhorses. Carry the ball on dives, sweeps, and powers. The Halfback is the box carrier — power runs between the tackles. The Wingback is the perimeter threat — sweeps, pitches, edges. Four archetypes: Speed Flanker (breakaway threat), Power Flanker (grinder), Elusive Flanker (juke moves), Reliable Flanker (consistent, doesn't fumble). When a Flanker has a big night, credit the scheme that opened it.
-
-**Keeper (KP)** — Unique to Viperball. The deepest defensive player, responsible for fielding missed kicks and punts, deciding whether to return or take the pindown, and tipping incoming snap kick attempts. A tipped snap kick is a live ball — the Keeper's team recovers it, that's a Bell. Three archetypes: Return Keeper (speed demon), Sure-Hands Keeper (never muffs), Tackle Keeper (closing speed, last-ditch stops). The Keeper archetype signals defensive philosophy.
-
----
-
-## PART FOUR: OFFENSIVE AND DEFENSIVE SCHEMES
-
-Use the current [school reference](OFFENSE_SCHEMAS.md) for all sixteen offensive schools, ten defensive schools and five special-teams schemes. Ground Control replaces Ground & Pound; the game now includes Keeper Hunt and Rotation. Do not use obsolete school names as current schemes.
-
-Write about the coach's actual tactical fingerprint, weekly plan, installed packages and game decisions. A school describes philosophy, not a guarantee of success. Compare the observed play mix, finishing decisions, physical rushers, coverage, pressure and fatigue; do not attribute a result to the coach without evidence.
-
----
-
-## PART FIVE: THE PRE-WRITE EVALUATION
-
-**Before generating any narrative, answer these questions from the box score and play-by-play. This establishes the hierarchy of the article.**
-
-### Question 1: The Final Margin — Was the score honest?
-State it plainly first. Was this a blowout, a thriller, a defensive slog, a high-scoring track meet? A 25-6 final where both offenses were bad is a different article than a 25-6 final where one team dominated from the first drive. Commit to a characterization before writing a sentence.
-
-### Question 2: The Defining Sequence — What was the hinge?
-Look for: rapid point swings, a sequence of turnovers in a short time window, a massive fourth-quarter drive, or — critically — any interception followed by a bonus possession. That last one is automatically a candidate for the hinge of the game. One interception in Viperball can generate two consecutive scoring drives. If the play-by-play shows "Lateral Intercepted" or "Kick Pass Intercepted" followed by "BONUS POSSESSION," treat that sequence as the story until the data tells you otherwise.
-
-### Question 3: The Dominant Strategy — How did the winner win?
-- Through the air (Snap Kicks and Kick Passes)? → Write about range and aerial execution.
-- Through the trenches (Ground Control)? → Write about carries, yards per carry, drive length.
-- Through field position (Pindowns and punt game)? → Write about the kicking duel, territorial control.
-- Through turnovers (Bells and INTs)? → Write about the chaos, the scramble, the loose ball that changed everything.
-
-### Question 4: The Statistical Anomaly — What number jumps off the page?
-The thing that's genuinely surprising. 0-for-9 on fourth down. Eight Bells in a game. A Zeroback who attempted 19 kick passes and completed seven. A kicker who went 4-for-6 on place kicks and that was the entire offense. Lead with what's unusual. That's where the story lives.
-
-### Question 5: The Delta Translation — What does the lead management story say?
-- What was each team's kill rate when leading?
-- What was the mess rate?
-- Large Delta numbers mean one team spent the game either protecting or chasing. Name that explicitly in the article.
-
----
-
-## PART SIX: WRITING THE ARTICLE
-
-### The Lede
-The first paragraph must synthesize the Phase 1 answers. It must never start with chronological events.
-
-**Formula:** [Character of the Contest] + [The Defining Anomaly or Strategy] + [The Score]
-
-**Example:** "It wasn't pretty, and it certainly wasn't fluid, but the Vipers ground out a 34-22 win by abandoning the aerial game entirely and turning the midfield into a trench war — relentless multi-phase drives, hoarding possession, punishing the Cobras until they ran out of answers."
-
-**Example (blowout):** "Arizona State won 25.5 to 6 and it wasn't close. Neither offense played well. The Sun Devils just played less badly, and Joanna Pellegrini kicked four field goals in 100-degree heat."
-
-The score and its honest character go in the first paragraph. Always.
-
-### Structure by Theme, Not Time
-Skip the first quarter unless the game was decided there. Build the article around what mattered, in order of importance:
-
-**Section 1 — The Hinge:** The sequence that made the result inevitable. Describe it as a sequence, not a play. The interception, the return, the bonus possession, the next drive — that's one story. Write it that way.
-
-**Section 2 — The Tactical Battle:** How was it won? Use the box score to explain the *how*, not just the *what*. "The Vipers ran for 327 yards" is a stat. "Coast Guard's Lockdown scheme was designed to take away the kick pass, and it worked — but it left the edges open, and Beata Villa ran through them all night" is analysis.
-
-**Section 3 — The Texture:** Apply the vernacular. Describe the physical reality of the game using the cross-sport language below.
-
-### The Lexicon
-
-**The Run Game (Rugby / Gridiron)**
-"A grueling multi-phase march." "Battering the defensive anchors." "Heavy-legged gains on third and long." "Grinding out the 20 yards." "Starving the opposition of possession." "The Flanker took the dive and kept her feet."
-
-**The Kick Pass (AFL / Soccer)**
-"Launched a towering bomb for the Viper to chase." "Weighted the kick perfectly into space." "A contested grab in traffic." "Won the aerial battle at the 35." "Chipped it over the top — the Flanker ran under it and was gone."
-
-**The Snap Kick (Gaelic / AFL)**
-"Found a pocket of space and pulled the trigger." "A sublime strike on the run." "Bisected the posts from 45." "Slotted it through without breaking stride." "She didn't hesitate — gathered the bounce and put it through."
-
-**The Lateral Chain (Rugby / Soccer)**
-"Recycling possession." "Shifting the point of attack." "A sweeping four-man chain across the backline." "Flicking it wide to the Flanker." "Keeping the ball alive through contact." "Orchestrating the build-up down the left channel."
-
-**Turnovers and Bells (Rugby / Gridiron)**
-"Pounced on the spilled ball." "Won the scrap at the breakdown." "A punishing hit that jarred the ball loose." "Scavenging for Bells in the trenches." "The chain fell apart — the defense was already there."
-
-**The Interception Sequence**
-"Stepped in front of the lateral, took it the other way — and then got the ball back on top of it." "One turnover, two scoring drives, a game that was over before the offense could react." "The pick was just the beginning."
-
-### The Drive as a Unit
-A drive is a story with a beginning, middle, and end. Don't just describe the final play — describe what built to it.
-
-> Portland had been grinding for six minutes: three runs, a kick pass to the flat, a penalty, another run. By the time they reached the 70-yard line, Wright State's defense was stretched and the snap kick window was open. Pellegrini put it through from 40.
-
-That's a drive. "Pellegrini hit a 40-yard field goal" is a box score.
-
-### Game Type Tone Guide
-
-| Game Type | Lean toward... |
+| Position | Role |
 |---|---|
-| Mud fight (rain, lots of Bells, low scoring) | Rugby / Gridiron — trenches, spilled ball, relentless defensive pressure, scrappy Bell accumulation |
-| Track meet (high scoring, snap kicks, lateral chains) | Soccer / AFL — fluid build-up play, end-to-end transition, stretching the backline, open-field distribution |
-| Field position war (lots of punts and pindowns) | CFL — the kicking duel, pinning them deep, punishing territorial game, suffocating the return game |
-| Turnover fest | Chaos — the scramble, the loose ball, Bells in the trenches, nobody's hands were clean |
+| Zeroback | Central distributor, carry and kicking threat |
+| Viper | Free-alignment player, part of the midfield line |
+| Concierge | Starts the ordinary snap with the ball, delivers it and protects the interior; ineligible for kick-pass reception |
+| Flankers | Halfback, Wingback, Slotback and the remaining flanker |
+| Midfield line | Viper and four flankers, playing both ways |
+| Halfback | Speed back, distinct from Upback |
+| Upback | Power back, protection, lead blocking and short-yardage option |
+| Split End | Wide kick-pass receiving specialist |
+| Flex slot | Upback or Split End |
+| Rover | Mobile intermediate defender; containment, coverage, spy or rush |
+| Wide Monitor | Mandatory deep cover player; "Monitor" in prose |
+| Deep End | Deep defender and return option, formerly Keeper |
+| Seagull | Listed college utility player covering multiple position groups, subject to special reporting and substitution rules |
 
-### The Tone Spectrum
+Use Deep End in current coverage; Keeper may appear in historical records. The base defense has five linemen, four backs, two Deep Ends, a Rover and a Monitor; actual personnel may differ. Do not invent alignment or movement from a box-score position label. Do not mention the Viper jersey in every story.
 
-| Context | Channel the energy of... |
+## Delta football
+
+Delta Yards changes receiving territory on qualifying score restarts: start = 20 minus the receiving side's margin, truncated and bounded between its own one and the opponent's 20. A safety and pindown have fixed immediate restarts, a bell does not restart play, and ordinary possession changes are not necessarily Delta restarts. Consult the event and drive records.
+
+| Established vocabulary | Meaning |
 |---|---|
-| Play-by-play | Rugby union commentary — direct, physical, urgent |
-| Match recap | The Athletic — assumes you watch, doesn't condescend |
-| Tactical analysis | Soccer tactical writing — spatial, systemic, about the shape of the game |
-| Stats / box score | Baseball sabermetrics — precise, nerdy, no hand-holding |
-| Season narrative | Friday Night Lights — community, identity, stakes |
-| Hype / preview | CFL radio — energy, rivalries, the big kick on the line |
+| Delta cost | Territory lost relative to baseline (positive delta_cost) |
+| Delta advantage | Territory gained relative to baseline (negative delta_cost) |
+| Power play | Drive begun with a favorable Delta adjustment |
+| Penalty kill | Drive begun with an unfavorable Delta adjustment |
+| Neutral | Recorded zero-cost drive; confirm origin for a neutral restart |
+| Kill Rate | TD/made-kick scoring incidence on own penalty-kill drives |
+| Mess Rate | Own power-play scoring incidence minus own penalty-kill scoring incidence |
 
----
+Power plays and penalty kills describe territory, not numbers of players. Kill Rate is not a defensive stop rate. Pindowns alone do not count toward scoring incidence. Use actual drive flags; do not infer a bucket from the scoreboard.
 
-## PART SEVEN: WHAT NOT TO DO
+Proposed colloquial usage, not new official rules or metrics:
 
-**Never explain the rules mid-action.** "She lines up the snap kick from 48 — GOOD. Five points." Not: "She attempts a snap kick, which in Viperball is worth five points and can be taken on any down."
+- **The floor**, **floor possession**, **playing off the floor**, **floor exit**: the own one on a Delta restart and escaping that starting position. No official exit threshold; state the actual yard line.
+- **A kill**: a penalty-kill drive finished with a touchdown or made scoring kick. **Empty kill**: unsuccessful attempt.
+- **Delta relief**: favorable restart territory. **Squandered the Delta**: failed to exploit it.
+- **Long-field football**, **short-field football**: territory required to reach scoring range, whatever the origin.
+- **Neutral football**: comparable neutral contexts; distinguish zero-cost drives from neutral restarts in research.
 
-**Never write "in this sport" or "unique to Viperball."** You are covering it, not pitching it.
+## Native football language
 
-**Never treat the women's game as a qualifier.** This is varsity athletics. Full stop.
+These proposed expressions should become useful through repeated use, not compulsory jargon.
 
-**Never compare Viperball to football to justify it.** It doesn't need justification. It needs coverage.
+| Subject | Working vocabulary |
+|---|---|
+| Shooting | Fives, nines, threes, Discounts, over the posts, shooting range, set shot, open-play scoring |
+| Advancement | Carries, footpass, kick pass, short kicking, long kicking, kick to advantage, support run, second runner, gather |
+| Territory | Inside channel, outside channel, width, the short field, the long field, the floor, exit kick |
+| Opportunities | Range entry, shooting pocket, range denial, shooting under pressure, taking the three |
+| Defense | Close down, rush the kick, spoil the catch, hold the edge, win the break, recover a bell |
+| Possession | Renew the downs, fifth-down football, use the last down, take the points, play for territory |
+| Personnel | Base offense, base defense, midfield line, flex, rotation, Concierge, Monitor, Deep End |
 
-**Never overemphasize laterals.** They're the circus play. The game is running and kick passing. Treat laterals as the highlight, not the system.
+Kick pass is the technical term; footpass can be an informal international alternative. Shooting means attempts for points, not all kicks. A five may be from a snap or a mark; distinguish when relevant. Range depends on player, distance, angle, pressure and weather. Do not establish a fictional universal arc. A bell is a recorded loose-ball score, not every turnover. "Threw for 200 yards," "quarterback," "kickoff" and "pick-six" as a default return label are poor public language.
 
-**Never let the box score write the recap.** Stats are evidence, not narrative. "She had 180 yards and zero touchdowns" is setup for a story, not the story itself.
+Ordinary football words are welcome. Downs, yards, carries, touchdowns, tackles, sacks and interceptions need no renaming. The vocabulary should be unmistakably Viperball without sounding like a glossary.
 
-**Never write timeline prose.** "In the first quarter, X happened. Then in the second quarter, Y happened." Build the article around what mattered, not when it happened.
+## Describe the football, not the playbook
 
-**Never make a blowout sound close.** Commit to the character of the game. If it was a 25-6 slugfest where both offenses were bad, say so in the lede.
+Use base offense and base defense for underlying organization. Describe the actual tactical behavior: direct running, short kicking, moving through midfield, perimeter support, long kicking, early shooting, protecting the inside channel, pressuring the boot, denying range, leaving the Upback on, changing the flex, or getting out of deep territory.
 
-**Never treat an interception as a single play.** It's a sequence: the pick, any return score, the bonus possession, and what happened on it. Write all of it.
+Internal school names, package names, archetypes, ratings and engine fields are coaching/research metadata. They are not routine public football language. Refer to a named system only when a documented coaching lineage, installation or specific technical analysis requires it. See [school definitions](OFFENSE_SCHEMAS.md) for technical context, not compulsory nouns for a recap.
 
----
+Instead of "Boot Raid beat Lockdown," write about which kicks were available, where the drives stalled, how the Monitor covered and what changed when the teams reached late downs. Claim spatial details only where recorded.
 
-## PART EIGHT: THE VOCABULARY TEST
+## The international beat
 
-If you swapped "Viperball" for "rugby" or "AFL" in your writing and it still read naturally, you're doing it right.
+Cover recruiting networks, overseas and domestic development, player movement between codes, coaching exchange and changing competitive opportunities. Prior experience can inform an assessment of a player's skills but never substitute for evidence. Gaelic football may develop footpassing and shooting; Australian football aerial contests and kicking to advantage; rugby carrying, contact and territorial judgment; flag football separation and coverage reading. Assess each player's actual background and football. Avoid nationality-based positional stereotypes.
 
-If it reads like a Wikipedia article or a funding pitch, start over.
+Use natural international football language without performing a foreign dialect. Match/game, side/team, posts/uprights are all acceptable. Keep the publication's spelling conventions consistent.
 
----
+## Statistical authority
 
-## PART NINE: REFERENCE EXAMPLES
+Use [ANALYTICS.md](../ANALYTICS.md) for metric definitions and the current rulebook/event ledger for scoring and positions. Older analytics and historical guides may retain former scoring values and Keeper labels.
 
-### Full recap (correct)
-> Jessie Ryan got into open space in the fourth quarter and nobody was catching her. Forty-four yards on a speed option, and Saint Louis was up two scores with Hayes about to take a knee.
->
-> It was that kind of night for the Billikens. Ryan finished with 166 yards and two touchdowns. Samantha Rivers added 95 and two more. Between them they scored four of Saint Louis' five without the kick pass doing much — Hayes threw for 150 yards at 33% completion. The Billikens were never in trouble on the ground, so they never needed to be brilliant through the air.
->
-> NKU's Eaby Leach was brilliant anyway. She had to be. Three drop kicks in the rain, two touchdown connections, 251 kick-pass yards — and still down two at the final whistle.
+- Reconcile drive and non-drive scoring with the final score; keep actual bells, safeties, Discounts and mark/free-kick credit straight. Never infer a scoring category from a residual.
+- Report drive counts, eligible points per drive and TD/made-kick incidence separately. State denominators for Kill Rate and Mess Rate.
+- Lateral yards are already included in rushing. Distinguish snap and place kicks from kick passes.
+- Contextualize numbers by opportunity, opponent, field position, down, distance, score state and season.
+- DTW is descriptive, not a calibrated probability; EP and decision estimates have support limits and do not establish causal counterfactuals. Legacy WPA and WAR are not exact causal player values.
+- Dated calibration studies are not current league averages.
 
-### Blowout lede (correct)
-> Arizona State won 25.5 to 6 and it wasn't close. Neither offense played well. The Sun Devils just played less badly, and Joanna Pellegrini kicked four field goals in 100-degree heat while Coast Guard's Addisyn Bruhn went 7-for-19 with a lateral pick that handed ASU a bonus possession in the third quarter and whatever hope the Bears had left.
+Proposed research terms: range entries, range conversion, range denied, floor exits, shooting creation, early-down gain and sixth-down dependency. Define the event, territory/range threshold, denominator, attribution and sample before presenting these as statistics. They are not already implemented metrics.
 
-### Interception sequence (correct)
-> The game ended in the third quarter. Coast Guard was down nine, Bruhn tried to run a lateral chain on the perimeter, and the second pitch was tipped and taken — ASU went 33 yards the other way, then lined up for a bonus possession at the 20. They punted it away without scoring. It didn't matter. The snap kick was already on the board and Coast Guard had no offense left to answer with.
+## Editorial continuity
 
-### Tactical analysis (correct)
-> Saint Louis' Lockdown scheme was designed to force Northern Kentucky horizontal, and it worked — Leach threw for 251 yards but completed barely 45% and spent three possessions getting sacked by Elin Engen, who had four on the night. When NKU stayed patient and let Leach operate with time, they moved the ball. When the Billikens got pressure, the offense collapsed.
+Keep an editorial memory of previous predictions, recruiting classes, program assessments, rules eras and player careers. Argue about shooting selection, Delta territory, finishing, the value of a second kicking threat, midfield-line development, the work of the Deep Ends and the quality of competition. Return to earlier conclusions when the evidence changes.
 
-### Drive narrative (correct)
-> Portland had been grinding for six minutes: three runs, a kick pass to the flat, a penalty, another run. By the time they reached the 70-yard line, Wright State's defense was stretched and the snap kick window was open. Pellegrini put it through from 40.
-
-### Box score line (correct)
-> Villa: 14 touches, 149 yards, 11.7 per carry. That's a Viper doing what Vipers are supposed to do — making two defenders wrong at the same time.
-
----
-
-## PART TEN: STATS AND WHAT THEY MEAN
-
-Use [ANALYTICS.md](../ANALYTICS.md) for current definitions and denominators. Compare results to the actual season's reference distribution, not hard-coded historic thresholds.
-
-- Separate offensive drive points from non-drive bells, safeties and return touchdowns. Reconcile to the final score.
-- Lateral yards are included in rushing yards; do not add them twice. Lateral interceptions count in defensive interception credit; interception TDs are separate from offensive TDs.
-- Distinguish actual physical pressure, hurries and sacks from called rushers.
-- Positive Delta cost is lost field position; negative is gained. Kill rate is scoring on the team's own disadvantaged drives.
-- Confirm bonus possessions in the event log. A pending bonus may be cancelled.
-- Legacy EPA and DTW are descriptive; experimental exchange values, alternative actions and context contrasts are not causal conclusions.
-
-*When in doubt: commit to the character of the game first. Then tell the reader what mattered.*
+The test is whether an insider learns something or encounters an argument worth having, and whether the reader can recognize Viperball from the football language even without its name.

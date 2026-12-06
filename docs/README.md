@@ -12,7 +12,7 @@ This index identifies the current references after the November 25, 2026 integra
 | Tactical identities | [Offensive, defensive and special-teams schools](OFFENSE_SCHEMAS.md) |
 | App, storage and recruiting | [Architecture](../ARCHITECTURE_STATS_SITE_AND_RECRUITING.md), [stats site](stats-site.md) |
 | Statistical definitions | [Analytics](../ANALYTICS.md), [ranking systems](RANKING_SYSTEMS.md), [efficiency glossary](kenpom_glossary.md) |
-| Writers and analysts | [Culture](CULTURE.md), [writing guide](writing-guide.md) |
+| Writers and analysts | [Editorial canon](CULTURE.md), [writing guide](writing-guide.md), [editorial reading room](EDITORIAL_REFERENCES.md) |
 | Current tasks and release gates | [Development plan](DEVELOPMENT_PLAN.md) |
 
 ## Historical material
