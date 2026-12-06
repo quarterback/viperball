@@ -388,7 +388,9 @@ def build_sheet(team: str, players: list, q_of: Dict[int, float], budget: int, g
     rng = fo.srng("sheet", seed, team, year)
     bu = fo.unit(gm.get("budgeting", 50))
     rate = _clamp(SPEND_PLAN + rng.gauss(0.0, 0.015 + 0.07 * (1 - bu)), 0.80, 1.12)
-    payroll = budget * rate
+    # Entry aid is part of the same annual program budget, not player NIL.
+    aid_total = sum(int((commitments.get(pkey(p)) or {}).get("aid", 0)) for p in players)
+    payroll = max(0.0, budget * rate - aid_total)
     k = fo.gm_persona(gm)["k"]
     pay: Dict[str, dict] = {}
     committed = 0.0
@@ -400,6 +402,8 @@ def build_sheet(team: str, players: list, q_of: Dict[int, float], budget: int, g
         c = commitments.get(key)
         if c:
             pay[key] = {"amount": _round_pay(c["amount"]), "kind": c.get("kind", "kept")}
+            if c.get("aid"):
+                pay[key].update({"aid": int(c["aid"]), "aid_fraction": c.get("aid_fraction", 0)})
             committed += c["amount"]
         else:
             rest[key] = (PAY_FLOOR_W + q_of.get(id(p), 0.5) ** k) * position_value(getattr(p, "position", ""), team, year, pos_view)
@@ -415,8 +419,9 @@ def build_sheet(team: str, players: list, q_of: Dict[int, float], budget: int, g
         if key in pay and deal.get("booster", 0) > 0:
             pay[key].update({"franchise": True, "booster": _round_pay(deal["booster"]),
                              "since": deal.get("since")})
-    spent = sum(r["amount"] for r in pay.values())
+    spent = sum(r["amount"] for r in pay.values()) + aid_total
     return {"budget": int(budget), "spent": int(spent), "pay": pay, "gm": gm.get("id"),
+            "scholarship_aid": aid_total,
             "rate": round(rate, 4),
             "booster": int(sum(r.get("booster", 0) for r in pay.values()))}
 
@@ -514,7 +519,8 @@ def _prune(st: dict, year: int, keep: int = 4) -> None:
 def summary_row(b: dict) -> dict:
     pay = b.get("pay") or {}
     top = max(pay.values(), key=lambda r: r["amount"]) if pay else (b.get("top") or [None])[0]
-    return {"budget": b.get("budget", 0), "spent": b.get("spent", 0), "gm": b.get("gm_name", ""),
+    return {"budget": b.get("budget", 0), "spent": b.get("spent", 0),
+            "scholarship_aid": b.get("scholarship_aid", 0), "gm": b.get("gm_name", ""),
             "market": b.get("market", ""), "players": len(pay),
             "top_player": (top or {}).get("name"), "top_amount": (top or {}).get("amount", 0)}
 
@@ -1350,7 +1356,8 @@ def record_portal(dynasty, portal, year: int, world=None) -> None:
 
 
 def record_signings(dynasty, signed: Dict[str, list], nil_offers: Dict[str, Dict[str, float]],
-                    year: int) -> None:
+                    year: int, aid_offers=None) -> None:
+    from engine.commissioner_recruiting import aid_cost, is_international
     st = state(dynasty)
     pending = st["pending"].setdefault(str(year), {})
     bids = (st["open"].get(str(year)) or {}).get("franchise_bids") or {}
@@ -1366,8 +1373,16 @@ def record_signings(dynasty, signed: Dict[str, list], nil_offers: Dict[str, Dict
                 _franchise_use(st, year, team, key, how="recruit", player=f"{r.first_name} {r.last_name}",
                                pos=r.position, ovr=int(r.true_overall), stars=int(r.stars),
                                price=int(bid["price"]), gm=int(bid["gm"]), booster=int(bid["booster"]))
-            if amt > 0:
-                pending.setdefault(team, {})[key] = {"amount": amt * close_factor(gm), "kind": "recruit"}
+            fraction = (aid_offers or {}).get(team, {}).get(r.recruit_id, 0.)
+            aid = aid_cost(fraction)
+            if amt > 0 or aid:
+                entry = {"amount": amt * close_factor(gm), "kind": "recruit"}
+                if aid:
+                    entry.update({"aid": aid, "aid_fraction": fraction})
+                pending.setdefault(team, {})[key] = entry
+            if is_international(r):
+                network = st.setdefault("recruiting_networks", {}).setdefault(team, {})
+                network[r.region] = min(5, network.get(r.region, 0) + 1)
 
 
 # --- the franchise player ---------------------------------------------------------
