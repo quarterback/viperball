@@ -52,7 +52,7 @@
   <a href="{{ home }}?legacy_recruiting=1" class="vb-btn vb-btn-sm">Commissioner editor / direct assignment</a>
   {{ action('/sessions/' ~ session_id ~ '/offseason/recruiting/resolve', 'Resolve signing day', home, cls='vb-btn vb-btn-primary') }}
 </div>
-<p class="vb-meta">Automatic offers use unreserved funds unless switched off. Full entry aid costs ₳{{ "{:,}".format(m.aid_unit) }} for the first season; NIL is separate, but both use this allocation. No offer guarantees a signing. A direct assignment is an explicit unfunded commissioner override.</p>
+<p class="vb-meta">Automatic offers use unreserved recruiting funds unless switched off. An offer reserves existing NIL funds, not a separate scholarship payment. Once signed, every recruit enters the ordinary NIL system. No offer guarantees a signing. A direct assignment is an explicit commissioner override.</p>
 <details {% if m.region not in ['all','international','domestic'] %}open{% endif %}>
 <summary>Scouting territories</summary>
 <div class="table-scroll"><table class="vb-table">
@@ -86,12 +86,11 @@
 <form class="market-offer" method="post" action="/stats/do">
 <input type="hidden" name="_path" value="{{ endpoint }}"><input type="hidden" name="_back" value="{{ back }}">
 <input type="hidden" name="team" value="{{ m.team }}"><input type="hidden" name="action" value="offer"><input type="hidden" name="recruit_id" value="{{ r.id }}">
-<label>Aid<select name="aid:float">{% for frac,label in [(0,'None'),(0.25,'¼'),(0.5,'½'),(0.75,'¾'),(1,'Full')] %}<option value="{{ frac }}" {% if (r.offer and r.offer.aid == frac) or (not r.offer and frac == 0.5) %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <label>NIL (₳)<input type="number" min="0" max="{{ m.nil_limit }}" step="1" name="nil:float" value="{{ r.offer.nil if r.offer else 0 }}" required></label>
 <button type="submit" class="vb-btn vb-btn-xs vb-btn-ink">{{ 'Update' if r.offer else 'Offer' }}</button>
 </form>
 {% elif not r.accessible %}<span class="vb-meta">Scout territory first</span>{% else %}<span class="vb-meta">No roster vacancies</span>{% endif %}
-{% if r.offer %}<div class="vb-meta">Reserved ₳{{ "{:,.0f}".format(r.offer.nil + r.offer.aid * m.aid_unit) }}</div>{{ action(endpoint, 'Withdraw', back, hidden={'team':m.team,'action':'withdraw','recruit_id':r.id}, cls='vb-btn vb-btn-xs') }}{% endif %}</td>
+{% if r.offer %}<div class="vb-meta">Reserved ₳{{ "{:,.0f}".format(r.offer.nil) }}</div>{{ action(endpoint, 'Withdraw', back, hidden={'team':m.team,'action':'withdraw','recruit_id':r.id}, cls='vb-btn vb-btn-xs') }}{% endif %}</td>
 </tr>
 {% else %}<tr><td colspan="5">No prospects match these filters.</td></tr>{% endfor %}
 </tbody></table></div>
