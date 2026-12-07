@@ -7,7 +7,7 @@ The college season's **Analytics** tab opens the Viperball analytics portal. Thi
 | View | What to inspect |
 |---|---|
 | Overview | Completed-game coverage and team leaders |
-| Players | WAR, ZBR, VPR, legacy WPA, yards, touchdowns, kicking and defensive statistics |
+| Players | WAR, ZBR, VPR, conversions, stops, yards, touchdowns, kicking and defensive statistics |
 | Teams | Points for/against, drive efficiency, turnovers and kicking |
 | Scoring | Six scoring channels, return TD splits, drive/non-drive totals, unaudited points |
 | Expected points | Experimental exchange EP/EPA, matched realized net points and down/field-zone heatmap |
@@ -49,7 +49,7 @@ A blocked kick returned for a touchdown may also carry a bell, for 9.5 points. S
 | Defensive interceptions | Kick-pass plus lateral interceptions. Interception return TDs are separate from offensive touchdowns. |
 | Workload | Snap participation, shifts, carries, touches and fatigue; do not treat these as interchangeable. |
 
-The existing player WAR is a yards-above-positional-replacement heuristic with volume scaling. ZBR and VPR are position-specific composites; see the player aggregation and glossary for their calculation. Legacy player WPA is a play-value allocation, not a calibrated win-probability statistic. Defender WPA uses the negative offensive play value divided among credited defenders (PR #386). Keepers and Wide Monitors, the deep cover players, carry no WPA, the way pitcher FIP leaves out what a pitcher does not control: a play's defensive share is split among the other credited defenders. Keepers are judged on KPR and PAC (points allowed in coverage per 9 coverage snaps), Wide Monitors on tackles, interceptions and marks. Player WAR leaves thrown kick passes out of carrying touches and values passing by yards per kick pass against a 5.0 replacement. Do not describe any of these as a fitted replacement-value or causal player-impact model.
+Player WAR is wins above a replacement at the same position, with the ball in the player's hands (rebalanced December 7, 2026; record in docs/aar_2026-12-07_war_rebalance.md). Yards count beyond what a replacement gets on the same touches, and a replacement gets 80 percent of the league average at the position. Each completed kick pass is split: half of its yards go to the receiver and half to the passer, who is measured against 80 percent of the league's yards per kick pass. Thrown interceptions and lost fumbles beyond the league rate cost two average drives of points each. Yards become points at the league's points per yard, and points become wins at 4 times points per team game divided by 2.7, which a fit of 160 simulated team seasons supports (about 44 points a win). The league values are measured from the season on the page; a single game or an old export uses the sample's values. WAR does not see blocking, coverage or tackling. ZBR and VPR are position-specific composites; see the player aggregation and glossary for their calculation. Player WPA was removed in favor of series stats, conversions and stops (docs/aar_2026-12-06_series_stats.md). Keepers are judged on KPR and PAC (points allowed in coverage per 9 coverage snaps), Wide Monitors on tackles, interceptions and marks. Do not describe WAR as a causal player-impact model.
 
 ## Delta Yards and bonus possessions
 

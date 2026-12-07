@@ -186,7 +186,7 @@ def _analytics(games, filters, conferences, training, player_agg) -> str:
     players = [p for p in (player_agg or []) if (_num(p.get("games_played")) or 0) >= 3]
     if players:
         cols = ["name", "team", "tag", "games_played", "war", "conversions", "stops", "yards", "tds", "tackles"]
-        parts += ["### Players: WAR heuristic leaders", "",
+        parts += ["### Players: WAR leaders", "",
                   _table(cols, ([p.get(c) for c in cols] for p in _top(players, "war", 10)))]
         by_pos = defaultdict(list)
         for p in players:
@@ -198,7 +198,7 @@ def _analytics(games, filters, conferences, training, player_agg) -> str:
                 b = best[0]
                 rows.append((pos, None, None, None, len(by_pos[pos])) if pos in ("Concierge", "Wide Monitor") else (pos, b.get("name"), b.get("team"), b.get("war"), len(by_pos[pos])))
         parts += ["### Best WAR at each position", "",
-                  "WAR is a yardage-based heuristic, not calibrated wins. It does not measure blocking or coverage; Concierge and Wide Monitor values are not available.", "",
+                  "WAR is wins above a replacement at the position, scaled by the league's own points per win. It counts yards, half of each completed kick pass to the passer and half to the receiver, and turnovers. It does not measure blocking or coverage; Concierge and Wide Monitor values are not available.", "",
                   _table(["position", "player", "team", "war", "players"], rows)]
     return "\n".join(parts) + "\n"
 

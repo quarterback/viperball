@@ -116,16 +116,17 @@
 <div style="border:1px solid var(--border);padding:12px;">
 <h3 style="color:var(--fg-bright);font-size:14px;margin:0 0 6px;">WAR &mdash; Wins Above Replacement</h3>
 <p style="font-size:12px;line-height:1.5;margin:0 0 6px;">
-Borrowed from baseball. Measures a player's total value in wins compared to a
-replacement-level player at the same position.
+Borrowed from baseball. The wins a player adds over a replacement at the same
+position, with the ball in her hands. It does not see blocking or coverage.
 </p>
 <p style="font-size:12px;color:var(--fg-dim);margin:0 0 4px;">
-<strong>Formula:</strong> WAR = (YAR &times; 0.08 pts/yd) &div; 6 pts/win<br>
-YAR = (Y/T &minus; replacement level) &times; volume factor &times; touches<br>
-Volume factor uses log scaling to prevent high-volume domination.
+<strong>Yards:</strong> yards beyond a replacement on the same touches. A replacement gets 80 percent of the league average at the position.<br>
+<strong>Kick passes:</strong> each completion is split, half to the passer and half to the receiver. The passer is measured against 80 percent of the league's yards per kick pass.<br>
+<strong>Turnovers:</strong> interceptions and lost fumbles beyond the league rate cost two average drives each.<br>
+<strong>Wins:</strong> yards become points at the league's points per yard, and points become wins at 4 &times; points per team game &divide; 2.7, about 44 points a win in a 30 point league.
 </p>
 <p style="font-size:12px;color:var(--fg-dim);margin:0;">
-<strong>Replacement levels:</strong> ZB 3.8, Viper 4.2, HB 3.5, WB 3.6, SB 3.4, Keeper 2.0
+A top runner or receiver is worth one to two wins over a 12 game season. A top Zeroback is worth two to four, since she runs, throws and protects the ball.
 </p>
 </div>
 
