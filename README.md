@@ -952,7 +952,7 @@ Every team picks an offense, a defense and a special teams unit. Each keeps its 
 
 Viperball's own stats come from its rules and count things that happened; none of them are estimates or split one play's value among players. WPA (labeled win probability added, but really a points estimate from a hand made table) was retired from every page and from awards in December 2026.
 
-**Series.** A team gets six downs to gain 20 yards; each set of six downs is a series. *Series converted* is the share of series that gained the 20 yards or scored a touchdown. *Downs per conversion* is the average down a converted series was gained on; fewer means the offense moves faster.
+**Series.** A team gets six downs to gain 20 yards; each set of six downs is a series. *Series efficiency* is the series that gained the 20 yards or scored a touchdown, of all series. *Downs per conversion* is the average down a converted series was gained on; fewer means the offense moves faster. A game's box score prints counts the way box scores do, made first and then attempts with a hyphen and no percentage: series efficiency 6-15, 6th down efficiency 2-3, snap kicks (Made-Att) 1-3, comp/att 25/34. Season pages add the percentage.
 
 **6th down.** What the offense did on the last down of a series: went for it (and how many made it), snap kicked or place kicked (and how many were good), or punted.
 

@@ -517,7 +517,7 @@
     <div><dt>Delta yards</dt><dd class="{% if team_stats.delta_yards > 0 %}stat-good{% elif team_stats.delta_yards < 0 %}stat-bad{% endif %}">{{ team_stats.delta_yards|round(0)|int }}</dd></div>
     <div><dt>Adjusted yards</dt><dd>{{ "%.0f"|format(team_stats.adjusted_yards) }}</dd></div>
     <div><dt>Delta drives</dt><dd>{{ team_stats.delta_drives }}</dd></div>
-    {% if team_stats.kill_rate is not none %}<div><dt>Kill rate, {{ team_stats.delta_scores }} of {{ team_stats.delta_drives }}</dt><dd>{{ team_stats.kill_rate }}%</dd></div>{% endif %}
+    {% if team_stats.kill_rate is not none %}<div><dt>Penalty kill drives (Scored-Att)</dt><dd>{{ team_stats.delta_scores }}-{{ team_stats.delta_drives }}</dd></div>{% endif %}
   </dl>
 
   <h3>Bonus possessions</h3>

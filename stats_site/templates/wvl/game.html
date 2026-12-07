@@ -273,11 +273,11 @@
 {% if as_.get(key) is not none or hs.get(key) is not none %}
 <tr>
   <td class="num">
-    {% if made_key and as_.get(made_key) is not none %}{{ as_.get(made_key, 0) }}/{{ as_.get(key, 0) }}{% elif fmt == 'f1' %}{{ '%.1f'|format(as_.get(key, 0)) }}{{ suffix }}{% elif fmt == 'f2' %}{{ '%.2f'|format(as_.get(key, 0)) }}{{ suffix }}{% else %}{{ as_.get(key, 0)|round(0)|int }}{{ suffix }}{% endif %}
+    {% if made_key and as_.get(made_key) is not none %}{{ as_.get(made_key, 0) }}-{{ as_.get(key, 0) }}{% elif fmt == 'f1' %}{{ '%.1f'|format(as_.get(key, 0)) }}{{ suffix }}{% elif fmt == 'f2' %}{{ '%.2f'|format(as_.get(key, 0)) }}{{ suffix }}{% else %}{{ as_.get(key, 0)|round(0)|int }}{{ suffix }}{% endif %}
   </td>
   <td>{{ label }}</td>
   <td class="num">
-    {% if made_key and hs.get(made_key) is not none %}{{ hs.get(made_key, 0) }}/{{ hs.get(key, 0) }}{% elif fmt == 'f1' %}{{ '%.1f'|format(hs.get(key, 0)) }}{{ suffix }}{% elif fmt == 'f2' %}{{ '%.2f'|format(hs.get(key, 0)) }}{{ suffix }}{% else %}{{ hs.get(key, 0)|round(0)|int }}{{ suffix }}{% endif %}
+    {% if made_key and hs.get(made_key) is not none %}{{ hs.get(made_key, 0) }}-{{ hs.get(key, 0) }}{% elif fmt == 'f1' %}{{ '%.1f'|format(hs.get(key, 0)) }}{{ suffix }}{% elif fmt == 'f2' %}{{ '%.2f'|format(hs.get(key, 0)) }}{{ suffix }}{% else %}{{ hs.get(key, 0)|round(0)|int }}{{ suffix }}{% endif %}
   </td>
 </tr>
 {% endif %}
@@ -351,16 +351,16 @@
   {{ section_header('KICKING') }}
   {% if as_.get('drop_kicks_attempted') or hs.get('drop_kicks_attempted') %}
   <tr>
-    <td class="num {% if as_.get('drop_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ as_.get('drop_kicks_made', 0) }}/{{ as_.get('drop_kicks_attempted', 0) }}</td>
-    <td>Drop Kicks (Made/Att)</td>
-    <td class="num {% if hs.get('drop_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ hs.get('drop_kicks_made', 0) }}/{{ hs.get('drop_kicks_attempted', 0) }}</td>
+    <td class="num {% if as_.get('drop_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ as_.get('drop_kicks_made', 0) }}-{{ as_.get('drop_kicks_attempted', 0) }}</td>
+    <td>Snap kicks (Made-Att)</td>
+    <td class="num {% if hs.get('drop_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ hs.get('drop_kicks_made', 0) }}-{{ hs.get('drop_kicks_attempted', 0) }}</td>
   </tr>
   {% endif %}
   {% if as_.get('place_kicks_attempted') or hs.get('place_kicks_attempted') %}
   <tr>
-    <td class="num {% if as_.get('place_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ as_.get('place_kicks_made', 0) }}/{{ as_.get('place_kicks_attempted', 0) }}</td>
-    <td>Place Kicks (Made/Att)</td>
-    <td class="num {% if hs.get('place_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ hs.get('place_kicks_made', 0) }}/{{ hs.get('place_kicks_attempted', 0) }}</td>
+    <td class="num {% if as_.get('place_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ as_.get('place_kicks_made', 0) }}-{{ as_.get('place_kicks_attempted', 0) }}</td>
+    <td>Field goals (Made-Att)</td>
+    <td class="num {% if hs.get('place_kicks_made', 0) > 0 %}stat-good{% endif %}">{{ hs.get('place_kicks_made', 0) }}-{{ hs.get('place_kicks_attempted', 0) }}</td>
   </tr>
   {% endif %}
   {{ stat_row('Punts', 'punts') }}
@@ -449,14 +449,14 @@
 
   {{ section_header('EFFICIENCY') }}
   {% if as_.get('down_conversions') or hs.get('down_conversions') %}
-  {% for d in [4, 5, 6] %}
+  {% for d in ([4, 5] if (as_.get('native') or hs.get('native')) else [4, 5, 6]) %}
   {% set adc = as_.get('down_conversions', {}).get(d, as_.get('down_conversions', {}).get(d|string, {})) %}
   {% set hdc = hs.get('down_conversions', {}).get(d, hs.get('down_conversions', {}).get(d|string, {})) %}
   {% if adc.get('attempts', 0) > 0 or hdc.get('attempts', 0) > 0 %}
   <tr>
-    <td class="num {% if adc.get('rate', 0) >= 60 %}stat-good{% elif adc.get('rate', 0) <= 30 and adc.get('attempts', 0) > 0 %}stat-bad{% endif %}">{{ adc.get('converted', 0) }}/{{ adc.get('attempts', 0) }} <span style="color:var(--fg-dim);font-size:10px;">({{ '%.0f'|format(adc.get('rate', 0)) }}%)</span></td>
-    <td>{{ d }}th Down Conv.</td>
-    <td class="num {% if hdc.get('rate', 0) >= 60 %}stat-good{% elif hdc.get('rate', 0) <= 30 and hdc.get('attempts', 0) > 0 %}stat-bad{% endif %}">{{ hdc.get('converted', 0) }}/{{ hdc.get('attempts', 0) }} <span style="color:var(--fg-dim);font-size:10px;">({{ '%.0f'|format(hdc.get('rate', 0)) }}%)</span></td>
+    <td class="num {% if adc.get('rate', 0) >= 60 %}stat-good{% elif adc.get('rate', 0) <= 30 and adc.get('attempts', 0) > 0 %}stat-bad{% endif %}">{{ adc.get('converted', 0) }}-{{ adc.get('attempts', 0) }}</td>
+    <td>{{ d }}th down efficiency</td>
+    <td class="num {% if hdc.get('rate', 0) >= 60 %}stat-good{% elif hdc.get('rate', 0) <= 30 and hdc.get('attempts', 0) > 0 %}stat-bad{% endif %}">{{ hdc.get('converted', 0) }}-{{ hdc.get('attempts', 0) }}</td>
   </tr>
   {% endif %}
   {% endfor %}
@@ -482,9 +482,9 @@
   {{ stat_row('Adjusted Yards', 'adjusted_yards') }}
   {% if as_.get('delta_drives', 0) > 0 or hs.get('delta_drives', 0) > 0 %}
   <tr>
-    <td class="num">{{ as_.get('delta_scores', 0) }}/{{ as_.get('delta_drives', 0) }}{% if as_.get('kill_rate') is not none %} <span style="color:var(--fg-dim);font-size:10px;">({{ as_.kill_rate }}%)</span>{% endif %}</td>
-    <td>Delta Scores / Drives (Kill Rate)</td>
-    <td class="num">{{ hs.get('delta_scores', 0) }}/{{ hs.get('delta_drives', 0) }}{% if hs.get('kill_rate') is not none %} <span style="color:var(--fg-dim);font-size:10px;">({{ hs.kill_rate }}%)</span>{% endif %}</td>
+    <td class="num">{{ as_.get('delta_scores', 0) }}-{{ as_.get('delta_drives', 0) }}</td>
+    <td>Penalty kill drives (Scored-Att)</td>
+    <td class="num">{{ hs.get('delta_scores', 0) }}-{{ hs.get('delta_drives', 0) }}</td>
   </tr>
   {% endif %}
   {% endif %}

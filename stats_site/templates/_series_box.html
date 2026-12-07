@@ -5,11 +5,21 @@
 {% set an = as_.get('native') or {} %}{% set hn = hs.get('native') or {} %}
 {% if an or hn %}
 {% macro both(key, fmt='%s', suffix='') %}<td class="num">{% if an.get(key) is not none %}{{ fmt|format(an.get(key)) }}{{ suffix }}{% endif %}</td>{{ caller() }}<td class="num">{% if hn.get(key) is not none %}{{ fmt|format(hn.get(key)) }}{{ suffix }}{% endif %}</td>{% endmacro %}
-{% macro sixth(n) %}{% set s = n.get('sixth_down') or {} %}{% if s.get('plays') %}{% set bits = [] %}{% if s.went_for_it %}{% set _ = bits.append('went for it ' ~ s.went_for_it ~ ' (' ~ s.converted ~ ' made it)') %}{% endif %}{% if s.snap_kick %}{% set _ = bits.append('snap kicked ' ~ s.snap_kick ~ ' (' ~ s.snap_kick_made ~ ' good)') %}{% endif %}{% if s.place_kick %}{% set _ = bits.append('place kicked ' ~ s.place_kick ~ ' (' ~ s.place_kick_made ~ ' good)') %}{% endif %}{% if s.punt %}{% set _ = bits.append('punted ' ~ s.punt) %}{% endif %}{{ bits|join(', ') }}{% else %}None{% endif %}{% endmacro %}
+{% macro ma(n, made, att) %}{% set s = n.get('sixth_down') or {} %}{{ s.get(made, 0) }}-{{ s.get(att, 0) }}{% endmacro %}
 <tr style="border-top:2px solid var(--border)"><td colspan="3" style="color:var(--accent);font-weight:bold;font-size:12px;letter-spacing:0;padding-top:8px">SERIES</td></tr>
-<tr><td class="num">{{ an.get('series_converted', 0) }}/{{ an.get('series', 0) }} ({{ '%.0f'|format(an.get('conversion_rate', 0)) }}%)</td><td><abbr title="Sets of six downs that gained the 20 yards or scored a touchdown">Series converted</abbr></td><td class="num">{{ hn.get('series_converted', 0) }}/{{ hn.get('series', 0) }} ({{ '%.0f'|format(hn.get('conversion_rate', 0)) }}%)</td></tr>
+<tr><td class="num">{{ an.get('series_converted', 0) }}-{{ an.get('series', 0) }}</td><td><abbr title="Sets of six downs that gained the 20 yards or scored a touchdown, of all sets">Series efficiency</abbr></td><td class="num">{{ hn.get('series_converted', 0) }}-{{ hn.get('series', 0) }}</td></tr>
 <tr>{% call both('downs_per_conversion', '%.2f') %}<td><abbr title="The average down a converted set was gained on. Fewer means the offense moves faster.">Downs per conversion</abbr></td>{% endcall %}</tr>
-<tr><td class="num" style="white-space:normal">{{ sixth(an) }}</td><td><abbr title="What the offense did on 6th down, the last down of a set">On 6th down</abbr></td><td class="num" style="white-space:normal">{{ sixth(hn) }}</td></tr>
+<tr><td class="num">{{ ma(an, 'converted', 'went_for_it') }}</td><td><abbr title="Went for it on 6th down: made, of tries">6th down efficiency</abbr></td><td class="num">{{ ma(hn, 'converted', 'went_for_it') }}</td></tr>
+{% set a6 = an.get('sixth_down') or {} %}{% set h6 = hn.get('sixth_down') or {} %}
+{% if a6.get('snap_kick') or h6.get('snap_kick') %}
+<tr><td class="num">{{ ma(an, 'snap_kick_made', 'snap_kick') }}</td><td style="padding-left:1em"><abbr title="Snap kicks tried on 6th down: made, of tries">6th down snap kicks</abbr></td><td class="num">{{ ma(hn, 'snap_kick_made', 'snap_kick') }}</td></tr>
+{% endif %}
+{% if a6.get('place_kick') or h6.get('place_kick') %}
+<tr><td class="num">{{ ma(an, 'place_kick_made', 'place_kick') }}</td><td style="padding-left:1em"><abbr title="Field goals tried on 6th down: made, of tries">6th down field goals</abbr></td><td class="num">{{ ma(hn, 'place_kick_made', 'place_kick') }}</td></tr>
+{% endif %}
+{% if a6.get('punt') or h6.get('punt') %}
+<tr><td class="num">{{ a6.get('punt', 0) }}</td><td style="padding-left:1em">6th down punts</td><td class="num">{{ h6.get('punt', 0) }}</td></tr>
+{% endif %}
 {% if an.get('snap_kick_tries') or hn.get('snap_kick_tries') %}
 <tr>{% call both('snap_kick_points_per_try', '%.2f') %}<td><abbr title="Points scored per snap kick tried; a good snap kick is worth 5">Snap kick points per try</abbr></td>{% endcall %}</tr>
 {% endif %}
