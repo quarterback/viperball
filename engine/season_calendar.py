@@ -80,7 +80,17 @@ def _anchors(year: int) -> dict:
 
 
 def season_year(season, fallback: Optional[int] = None) -> int:
-    return int(getattr(season, "calendar_year", None) or fallback or DEFAULT_YEAR)
+    """The year a season starts in: the dynasty's year when it has one, else
+    a year at the front of the season's name ("1995 CVL Season"), else the
+    fallback, else 2026."""
+    year = getattr(season, "calendar_year", None)
+    if year:
+        return int(year)
+    import re
+    m = re.match(r"\s*(1[89]\d\d|20\d\d|21\d\d)\b", str(getattr(season, "name", "") or ""))
+    if m:
+        return int(m.group(1))
+    return int(fallback or DEFAULT_YEAR)
 
 
 def last_regular_week(season) -> int:

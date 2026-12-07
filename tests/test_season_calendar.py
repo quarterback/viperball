@@ -119,3 +119,13 @@ def test_pages_show_dates(tmp_path, monkeypatch):
     ref = next(c for c in season.referee_pool.cards.values() if c.game_log)
     page = client.get(stats + f"/referee/{ref.full_name}").text
     assert ">Date<" in page and ("Sat, " in page or "Fri, " in page or "Mon, " in page)
+
+
+def test_any_start_year():
+    from engine.season_calendar import season_year
+    old = _season(12, playoff_weeks=(998, 999, 1000), year=1985)
+    assert game_date(old, 12) == date(1985, 11, 30)
+    assert game_date(old, 1000) == date(1986, 1, 20)
+    named = NS(calendar_year=None, name="1995 CVL Season")
+    assert season_year(named) == 1995
+    assert season_year(NS(calendar_year=None, name="Spring league")) == 2026

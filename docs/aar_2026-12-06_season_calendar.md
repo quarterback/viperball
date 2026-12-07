@@ -42,3 +42,7 @@ Replacing it would break links and saved box scores in existing dynasties. So ea
 ## Not changed
 
 Pro, WVL and international schedules keep their week numbers. The date only labels each game; the officials' same week rule still uses week numbers, with the bowls grouped as one slate (pull request #474).
+
+## Follow up: seasons before 2026
+
+Ron asked what happens with a season or dynasty that starts before 2026. A dynasty already passed its year to the schedule, so its dates follow its own year: a dynasty started in 1985 plays Rivalry Week on November 30, 1985, and its title game on January 20, 1986. A single season had no year, so it always used 2026. It now takes its year from the front of its name ("1995 CVL Season"), or 2026 if the name has none. The calendar uses today's Thanksgiving rule, the fourth Thursday of November, for every year. `test_any_start_year` covers both cases.
