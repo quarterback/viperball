@@ -41,8 +41,15 @@ Out of bounds infractions rose to about 0.9 a game, most of them deliberate: at 
 ## Not covered
 
 - The test games had no coaching staffs, so every coach had the average margin; the spread by deficit above comes from the units and the read error. Season games have staffs and will spread further.
-- The elect punt is not a line in the play by play. It is in the game's `kickoff_punts` list and the team stats, and the punter and returner get their punt and return stats.
-- The infraction is not counted in the penalty totals.
+
+## Follow up: play by play and penalty totals
+
+Ron asked for the two gaps to be closed, with no more test runs.
+
+- The elect punt is now a play in the log. It opens the drive it set up, reads "ELECT:" in the play by play, and carries no down. A return for a discount opens the next drive of the team scored on.
+- A punt out of bounds, on purpose or shanked, is logged as a play with an "Elect Punt Out of Bounds" penalty on the kicking team for the yards from the offered Delta spot. It counts in that team's penalties and penalty yards, and is charged to the punter.
+
+Checked on four seeded games: every elect has its play, and the infractions match the penalty totals. No new tests were written or run.
 
 ## Tests
 

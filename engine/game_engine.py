@@ -9586,6 +9586,42 @@ class ViperballEngine:
                            - _CHART.MARGIN_AVERAGE)
         return cache[side]
 
+    def _elect_out_of_bounds(self, receiving, kicking, spot, delta_spot, penalty_spot, deliberate):
+        """An elect punt out of bounds: a 12 yard infraction on the kicking
+        team, logged as a play and counted in its penalties. The receiving
+        team starts at its Delta spot plus the yards."""
+        kick_team = self.home_team if kicking == "home" else self.away_team
+        try:
+            punter = self._punter(kick_team)[0]
+            ptag, plabel, pname = player_tag(punter), player_label(punter), punter.name
+        except Exception:
+            ptag, plabel, pname = "Punter", "", ""
+        analytics_before = self._analytics_state()
+        self.state.possession = receiving
+        self.state.field_position = penalty_spot
+        self.state.down, self.state.yards_to_go = 1, 20
+        yards = penalty_spot - delta_spot
+        flag = Penalty(name="Elect Punt Out of Bounds", yards=yards, on_team=kicking,
+                       player=plabel, phase="during_play", enforcement="succeeding_spot",
+                       player_name=pname)
+        how = "puts the elect punt out of bounds" if deliberate else "shanks the elect punt out of bounds"
+        stamina = self.state.home_stamina if receiving == "home" else self.state.away_stamina
+        play = Play(
+            play_number=self.state.play_number, quarter=self.state.quarter,
+            time=self.state.time_remaining, possession=receiving, field_position=spot,
+            down=0, yards_to_go=0, play_type="punt", play_family="territory_kick",
+            players_involved=[plabel] if plabel else [], yards_gained=0, result="penalty",
+            description=(f"ELECT: {ptag} {how}. INFRACTION, {yards} yards from the Delta spot: "
+                         f"ball at the {penalty_spot}"),
+            fatigue=round(stamina, 1))
+        play.penalty = flag
+        play.snap_possession = kicking
+        play.possession_origin = "elect"
+        play.analytics_before = analytics_before
+        play.analytics_resolution = self._analytics_state()
+        play.home_score_after, play.away_score_after = self.state.home_score, self.state.away_score
+        self.__dict__.setdefault("_elect_plays", []).append(play)
+
     def _kickoff_punt_election(self, receiving: str, delta_spot: int):
         """The receiving team's choice of a kickoff punt over its Delta spot,
         and the kicking team's answer. Returns None when the Delta spot
@@ -9651,15 +9687,13 @@ class ViperballEngine:
             # The kicking team takes the infraction: the receiving team
             # starts at its Delta spot plus the penalty.
             log.update(kick="out_of_bounds", start=penalty_spot, possession="receiving")
-            self.state.possession = receiving
-            self.state.field_position = penalty_spot
+            self._elect_out_of_bounds(receiving, kicking, spot, delta_spot, penalty_spot, True)
             return "out_of_bounds"
         # An accident: the punt is shanked or the wind takes it into touch.
         log["p_oob"] = round(p_oob, 3)
         if random.random() < p_oob:
             log.update(kick="out_of_bounds_accident", start=penalty_spot, possession="receiving")
-            self.state.possession = receiving
-            self.state.field_position = penalty_spot
+            self._elect_out_of_bounds(receiving, kicking, spot, delta_spot, penalty_spot, False)
             return "out_of_bounds"
         self.state.possession = kicking
         self.state.field_position = spot
@@ -9667,11 +9701,21 @@ class ViperballEngine:
         self._free_kick_punt = True
         self._in_kickoff_punt = True
         before = (self.state.home_score, self.state.away_score)
+        analytics_before = self._analytics_state()
         try:
             play = self.simulate_punt()
         finally:
             self._free_kick_punt = False
             self._in_kickoff_punt = False
+        # The elect punt is a play in the log: a free kick, no down.
+        play.down, play.yards_to_go, play.field_position = 0, 0, spot
+        play.snap_possession = kicking
+        play.possession_origin = "elect"
+        play.description = "ELECT: " + (play.description or "")
+        play.analytics_before = analytics_before
+        play.analytics_resolution = self._analytics_state()
+        play.home_score_after, play.away_score_after = self.state.home_score, self.state.away_score
+        self.__dict__.setdefault("_elect_plays", []).append(play)
         log.update(kick="in_play", result=play.result, start=self.state.field_position,
                    possession="receiving" if self.state.possession == receiving else "kicking")
         # The clock starts when the receiving team touches the ball: the
@@ -9736,6 +9780,10 @@ class ViperballEngine:
 
         drive_team = self.state.possession
         drive_play_log_start = len(self.play_log)
+        # An elect punt (or its infraction) opens the drive it set up.
+        if getattr(self, "_elect_plays", None):
+            self.play_log.extend(self._elect_plays)
+            self._elect_plays = []
         drive_start = self.state.field_position
         drive_quarter = self.state.quarter
         drive_delta = self._current_drive_delta
