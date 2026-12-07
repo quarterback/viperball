@@ -3346,7 +3346,24 @@ class Season:
 
     def simulate_playoff(self, num_teams: int = 4, verbose: bool = False):
         self._playoff_size = num_teams
-        playoff_teams = self.get_playoff_teams(num_teams)
+        kept = [n for n in (getattr(self, "_playoff_field", None) or []) if n in self.standings]
+        if len(kept) == num_teams:
+            playoff_teams = [self.standings[n] for n in kept]
+        else:
+            playoff_teams = self.get_playoff_teams(num_teams)
+        # Never a team that played a bowl.
+        bowl_teams = {n for bg in (getattr(self, "bowl_games", None) or [])
+                      for n in (bg.game.home_team, bg.game.away_team)}
+        if bowl_teams & {t.team_name for t in playoff_teams}:
+            ranked = [self.standings[n] for n, _pi, _qw in self.get_all_power_rankings()
+                      if n in self.standings and n not in bowl_teams]
+            keep = [t for t in playoff_teams if t.team_name not in bowl_teams]
+            for t in ranked:
+                if len(keep) >= num_teams:
+                    break
+                if t not in keep:
+                    keep.append(t)
+            playoff_teams = keep
         seeds = [t.team_name for t in playoff_teams]
         self.playoff_seeds = {name: i + 1 for i, name in enumerate(seeds)}
 
@@ -3482,7 +3499,13 @@ class Season:
         if bowl_count == 0:
             return
 
-        playoff_team_names = {t.team_name for t in standings[:playoff_size]}
+        # The playoff field is picked now, the same way the playoff picks it,
+        # and kept: a team in the playoff never plays a bowl, and a bowl win
+        # can't move a team into the field afterward. If too few teams are
+        # left for the bowls, fewer bowls are played.
+        field = self.get_playoff_teams(playoff_size) if playoff_size > 0 else []
+        self._playoff_field = [t.team_name for t in field]
+        playoff_team_names = set(self._playoff_field)
 
         non_playoff = [t for t in standings if t.team_name not in playoff_team_names]
 
