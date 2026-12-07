@@ -196,9 +196,9 @@ def _analytics(games, filters, conferences, training, player_agg) -> str:
             best = _top(by_pos[pos], "war", 1)
             if best:
                 b = best[0]
-                rows.append((pos, None, None, None, len(by_pos[pos])) if pos == "Concierge" else (pos, b.get("name"), b.get("team"), b.get("war"), len(by_pos[pos])))
+                rows.append((pos, b.get("name"), b.get("team"), b.get("war"), len(by_pos[pos])))
         parts += ["### Best WAR at each position", "",
-                  "WAR is wins above a replacement at the position, scaled by the league's own points per win. It adds oWAR (yards, half of each completed kick pass to the passer and half to the receiver, and turnovers) and dWAR (yards saved against an average defender at the position on every tackle, coverage snap and rush). It does not measure blocking, so Concierge values are not available.", "",
+                  "WAR is wins above a replacement at the position, scaled by the league's own points per win. It adds oWAR (yards, half of each completed kick pass to the passer and half to the receiver, and turnovers) and blocking, and dWAR (yards saved against an average defender at the position on every tackle, coverage snap, rush, option read and return covered).", "",
                   _table(["position", "player", "team", "war", "players"], rows)]
     return "\n".join(parts) + "\n"
 
@@ -268,7 +268,7 @@ def _roles(games, player_agg) -> str:
         lines += ["Per player game, everyone who played the role:", "",
                   _table(["role", "players", "yards", "TD", "blocks", "pancakes", "tackles",
                           "run stuffs", "INT", "marks"], rows),
-                  "Leader at each role, by what the role is for (WAR does not see blocking):", "",
+                  "Leader at each role, by what the role is for:", "",
                   _table(["role", "player", "team", "games", "line"], leaders)]
     return "\n".join(lines) + "\n"
 

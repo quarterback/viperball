@@ -5349,6 +5349,7 @@ def _cached_college_player_agg(season):
                         "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
                         "run_stuffs": 0, "disruption": 0.0, "pressures": 0,
                         "def_yards_saved": 0.0, "defensive_snaps": 0,
+                        "block_yards": 0.0, "offensive_snaps": 0,
                     }
                 agg = player_agg[key]
                 agg["games_played"] += 1
@@ -5387,6 +5388,8 @@ def _cached_college_player_agg(season):
                 agg["run_stuffs"] += p.get("run_stuffs", 0) or 0
                 agg["def_yards_saved"] += p.get("def_yards_saved", 0) or 0
                 agg["defensive_snaps"] += p.get("defensive_snaps", 0) or 0
+                agg["block_yards"] += p.get("block_yards", 0) or 0
+                agg["offensive_snaps"] += p.get("offensive_snaps", 0) or 0
                 agg["pressures"] += (p.get("sacks", 0) or 0) + (p.get("hurries", 0) or 0)
                 agg["disruption"] += _disruption_score(p)
 
@@ -5416,6 +5419,7 @@ def _cached_college_player_agg(season):
         r["zbr"] = calculate_zbr(r)
         r["vpr"] = calculate_vpr(r)
         r["def_yards_saved"] = round(r["def_yards_saved"], 1)
+        r["block_yards"] = round(r["block_yards"], 1)
     # WAR from the ball in hand and from defense (engine/defense_credit.py).
     apply_war(players, war_league)
 
@@ -5544,7 +5548,7 @@ _PLAYER_CATS = {
                             "yds_saved", "dtd", "marks", "fk"]),
     "special": ("kr_yds", ["kr_yds", "pr_yds", "st_tackles"]),
     "keeper": ("bells", ["bells", "deflections"]),
-    "line": ("blocks", ["blocks", "pancakes"]),
+    "line": ("blk_yds", ["blk_yds", "bwar", "blocks", "pancakes"]),
     "impact": ("conversions", ["conversions", "stops", "war", "owar", "dwar", "zbr", "vpr"]),
 }
 
@@ -5586,8 +5590,10 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         "st_tackles": "st_tackles",
         # Keeper
         "bells": "keeper_bells", "deflections": "kick_deflections",
-        # Line Play
+        # Line Play: yards won against an average blocker at the
+        # position, and the wins that blocking adds to oWAR.
         "blocks": "blocks", "pancakes": "pancakes",
+        "blk_yds": "block_yards_above_avg", "bwar": "bwar",
         # Series: conversions (touches that gained the 20 yards or scored)
         # and stops (plays that ended the other team's set and won the ball).
         # Old links that asked for WPA land on conversions.
@@ -5782,7 +5788,7 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
-    view = view or ("players" if sort in ("war","owar","dwar","def_yards_above_avg","zbr","vpr","conversions","stops","wpa","wpa_per_play","yards","ypc","tds") else "overview")
+    view = view or ("players" if sort in ("war","owar","dwar","def_yards_above_avg","block_yards_above_avg","zbr","vpr","conversions","stops","wpa","wpa_per_play","yards","ypc","tds") else "overview")
     if view not in VIEWS:
         raise HTTPException(400, "Unknown analytics view")
     if scope not in ("all","regular","postseason"):scope="all"
@@ -5815,6 +5821,7 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
         # to the separate event/team tools, not to this legacy aggregation.
         cols=[("name","Player"),("team","Team"),("tag","Pos"),("games_played","G"),("touches","Touches"),
               ("war","WAR"),("owar","oWAR"),("dwar","dWAR"),("def_yards_above_avg","Yds saved"),
+              ("block_yards_above_avg","Block yds"),
               ("zbr","ZBR"),("vpr","VPR"),("conversions","Conversions"),("stops","Stops"),
               ("yards","Yds"),("yards_per_touch","Y/T"),("tds","TD"),("tackles","Tkl"),("sacks","Sacks"),("kick_att","Kick att"),("kick_made","Kick made")]
         sort="yards_per_touch" if sort=="ypc" else "conversions" if sort in ("wpa","wpa_per_play") else sort or "war"

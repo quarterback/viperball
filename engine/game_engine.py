@@ -2009,6 +2009,7 @@ class Player:
     game_tfl: int = 0
     game_run_stuffs: int = 0           # runs stopped for no gain or a loss
     game_def_yards_saved: float = 0.0  # yards saved against an average defender (engine/defense_credit.py)
+    game_block_yards: float = 0.0      # yards won against an average blocker (engine/defense_credit.py)
     game_sacks: int = 0
     game_hurries: int = 0
     game_blocks: int = 0
@@ -14224,11 +14225,41 @@ class ViperballEngine:
         off, defense = self.get_offensive_team(), self.get_defensive_team()
         protection = self._players_in_roles(off, "offense", (XIII.CONCIERGE, XIII.UPBACK))
         rush = self._players_in_roles(defense, "defense", ("Defensive Line",))
+        self._kick_prot = None
         if not (protection and rush):
             return 1.0
-        blocker = max(_FR.pass_block_composite(p) * self.player_fatigue_modifier(p) for p in protection)
-        rusher = max(_FR.pass_rush_composite(p) * self.player_fatigue_modifier(p) for p in rush)
-        return (rusher + 40) / (blocker + 40)
+
+        def ratio(sw=None):
+            sw = sw or {}
+            blocker = max(_FR.pass_block_composite(sw.get(id(p), p)) * self.player_fatigue_modifier(p)
+                          for p in protection)
+            rusher = max(_FR.pass_rush_composite(sw.get(id(p), p)) * self.player_fatigue_modifier(p)
+                         for p in rush)
+            return (rusher + 40) / (blocker + 40)
+        r = ratio()
+        # Each player in the contest swapped for an average twin, kept for
+        # the block roll (defense_credit.py).
+        self._kick_prot = {"ratio": r, "alts": [
+            (p, side, ratio({id(p): _DC.average_twin(p, "offense" if side == "block" else "defense")}))
+            for side, group in (("block", protection), ("rush", rush)) for p in group]}
+        return r
+
+    def _credit_kick_protection(self, roll, prob, cap):
+        """Same block roll with each protector and rusher swapped for an
+        average twin; a blocked kick is worth a turnover."""
+        prot = getattr(self, "_kick_prot", None)
+        self._kick_prot = None
+        if not prot or prot["ratio"] <= 0:
+            return
+        blocked = roll < prob
+        for p, side, alt in prot["alts"]:
+            alt_prob = max(0.0, min(cap, prob * alt / prot["ratio"]))
+            if (roll < alt_prob) == blocked:
+                continue
+            if side == "rush":
+                _DC.credit(p, _DC.BLOCKED_KICK_YARDS if blocked else -_DC.BLOCKED_KICK_YARDS)
+            else:
+                _DC.credit_block(p, -_DC.BLOCKED_KICK_YARDS if blocked else _DC.BLOCKED_KICK_YARDS)
 
     def calculate_muff_probability(self, returner=None) -> float:
         """
@@ -14710,6 +14741,18 @@ class ViperballEngine:
             weights.append(max(1.0, w))
         return random.choices(eligible, weights=weights, k=1)[0]
 
+    def _coverage_contest(self, tackler, return_yards):
+        """The covering tackler against the returner. A better cover player
+        than the average at her position takes yards off the return, a worse
+        one gives some up, and she is credited the difference
+        (defense_credit.py)."""
+        if tackler is None or return_yards <= 0:
+            return return_yards
+        cut = _DC.coverage_cut(tackler)
+        new = max(0, int(round(return_yards * (1 - cut))))
+        _DC.credit(tackler, return_yards - new)
+        return new
+
     def _pick_coverage_tackler(self, team):
         """Coverage tackler — favors defensive rotation/depth players on ST duty.
 
@@ -15104,9 +15147,14 @@ class ViperballEngine:
         # take the rushers who come, one each, and the best blocker matters
         # most. Blockers left over help by their number (protection_factor
         # in compute_sack_probability), not by pulling the average down.
+        protection_avg = []
         if blockers:
             facing = [protection(p) for p in blockers[:max(1, len(rushers))]]
             protection_skill = 0.6 * max(facing) + 0.4 * sum(facing) / len(facing)
+            # Each blocker facing a rusher swapped in turn for an average one.
+            for i, p in enumerate(blockers[:len(facing)]):
+                alt = facing[:i] + [protection(_DC.average_twin(p, "offense"))] + facing[i + 1:]
+                protection_avg.append((p, 0.6 * max(alt) + 0.4 * sum(alt) / len(alt)))
         else:
             protection_skill = 30.0
         cross_rush = None
@@ -15127,6 +15175,7 @@ class ViperballEngine:
                            "cross_rush": ({"clean": cross_rush["clean"], "p": cross_rush["p"]}
                                           if cross_rush else None),
                            "protection_skill": protection_skill,
+                           "protection_skill_avg": protection_avg,
                            # Any committed rusher can win the individual
                            # contest. Stronger/fresher players are favored,
                            # but the highest-rated player is not guaranteed
@@ -15381,13 +15430,20 @@ class ViperballEngine:
     # use team halo instead of individual ratings.
     # ─────────────────────────────────────────────────────────────
 
-    def _front_run_skills(self, off_team, def_team, carrier, tackler):
+    def _front_run_skills(self, off_team, def_team, carrier, tackler, swap=None):
         """Run block against run stop for the backfield stop contest, on the
         engine's 60 to 100 scale. Offense: the blockers' run block composite
         (the best five on the field) with the runner. Defense: the front's run
-        stop composite (best five) with the player who meets the runner."""
+        stop composite (best five) with the player who meets the runner.
+
+        ``swap`` maps a player to her average twin, to measure what she
+        added (defense_credit.py). Without it the call records who took
+        part in ``self._front_parts``."""
+        sw = swap or {}
+
         def best(players, fn, n=5):
-            vals = sorted((fn(p) * self.player_fatigue_modifier(p) for p in players), reverse=True)[:n]
+            vals = sorted((fn(sw.get(id(p), p)) * self.player_fatigue_modifier(p) for p in players),
+                          reverse=True)[:n]
             return sum(vals) / len(vals) if vals else None
         lineup = self._lineup(off_team, self._unavailable_in_game(off_team), "offense") or []
         ol = [p for p, role in lineup if role == "Offensive Line"]
@@ -15408,7 +15464,12 @@ class ViperballEngine:
                 stop = (.8 * stop + .2 * rover) if stop is not None else rover
         runner = (carrier.canon_speed * 0.4 + getattr(carrier, "power", 35) * 0.3
                   + getattr(carrier, "agility", 35) * 0.3) * self.player_fatigue_modifier(carrier)
-        man = _FR.run_stop_composite(tackler) * self.player_fatigue_modifier(tackler)
+        man = _FR.run_stop_composite(sw.get(id(tackler), tackler)) * self.player_fatigue_modifier(tackler)
+        if swap is None:
+            rovers = (self._players_in_roles(def_team, "defense", (XIII.ROVER,))
+                      if self._off_personnel[self.state.possession] == XIII.UPBACK else [])
+            self._front_parts = {"block": list(ol) + list(point_blockers),
+                                 "stop": list({id(q): q for q in list(dl) + list(rovers) + [tackler]}.values())}
         off = 0.6 * block + 0.4 * runner if block is not None else runner
         de = 0.6 * stop + 0.4 * man if stop is not None else man
         return (scale_rating(off, "rescale_contest") * self._off_form(),
@@ -16469,9 +16530,18 @@ class ViperballEngine:
                                        "balanced": 0.70, "spread": 0.80}.get(align, 0.70)
         zb_aw = _old(getattr(zb, "awareness", 35))
         def_aw = _old(getattr(read_defender, "awareness", 35))
-        p_correct = 0.78 + (zb_aw - def_aw) / 120.0 + self._style_knob("option_read_bonus", 0.0)
+        read_bonus = self._style_knob("option_read_bonus", 0.0)
+        p_correct = 0.78 + (zb_aw - def_aw) / 120.0 + read_bonus
         p_correct = max(0.50, min(0.95, p_correct))
-        correct = random.random() < p_correct
+        read_roll = random.random()
+        correct = read_roll < p_correct
+        # Read credit: same roll against an average read defender
+        # (defense_credit.py). Fooling the Zeroback is worth what a right read
+        # gains over a wrong one.
+        twin_aw = _old(getattr(_DC.average_twin(read_defender), "awareness", 35))
+        p_avg = max(0.50, min(0.95, 0.78 + (zb_aw - twin_aw) / 120.0 + read_bonus))
+        if (read_roll < p_avg) != correct:
+            _DC.credit(read_defender, -_DC.OPTION_READ_YARDS if correct else _DC.OPTION_READ_YARDS)
         right, wrong = (branches[0], branches[1]) if takes_zb else (branches[1], branches[0])
         branch = right if correct else wrong
         if branch == "keep":
@@ -16721,13 +16791,33 @@ class ViperballEngine:
             # option read already removed the read defender from this contest.
             front = self._called_run_delta(family)
             lane = width.get("value", 0) if width["side"] in ("left", "right") else width.get("box_value", 0)
-            chance = penetration_probability(
-                off_skill, def_skill, front, lane or 0, family.value,
-                read=getattr(self, "_run_read_hit", False),
-                fit=scheme_run_fit(self._current_defense_name(), family.value),
-                edge_weight=V2_ENGINE_CONFIG.get("front_run_edge", 0.18),
-                base=V2_ENGINE_CONFIG.get("front_run_base", 0.075))
-            if random.random() < chance:
+            def _chance(o, d):
+                return penetration_probability(
+                    o, d, front, lane or 0, family.value,
+                    read=getattr(self, "_run_read_hit", False),
+                    fit=scheme_run_fit(self._current_defense_name(), family.value),
+                    edge_weight=V2_ENGINE_CONFIG.get("front_run_edge", 0.18),
+                    base=V2_ENGINE_CONFIG.get("front_run_base", 0.075))
+            chance = _chance(off_skill, def_skill)
+            pen_roll = random.random()
+            # Front and blocking credit: same roll, each player in the
+            # contest swapped in turn for an average twin (defense_credit.py).
+            parts = getattr(self, "_front_parts", None) or {}
+            pen = pen_roll < chance
+            value = max(0, yards_gained) + _DC.PENETRATION_LOSS_YARDS
+            for side, credit_fn in (("stop", _DC.credit), ("block", _DC.credit_block)):
+                twin_side = "defense" if side == "stop" else "offense"
+                for p in parts.get(side, ()):
+                    o2, d2 = self._front_run_skills(team, def_team_for_tackle, player, tackler,
+                                                    swap={id(p): _DC.average_twin(p, twin_side)})
+                    if (pen_roll < _chance(o2, d2)) == pen:
+                        continue
+                    # Defense gains when the play broke down because of her;
+                    # a blocker gains when it held up because of her.
+                    won = pen if side == "stop" else not pen
+                    credit_fn(p, value if won else -value)
+            self._front_parts = None
+            if pen:
                 yards_gained = penetration_loss(random, off_skill, def_skill)
         yards_gained = self._slide_and_replace(player, tackler, yards_gained, family)
         if self._planned_choice("lane") and family.value == self._planned_choice("family"):
@@ -18021,13 +18111,21 @@ class ViperballEngine:
             _k = V2_ENGINE_CONFIG.get("front_rush_exponent", 1.0)
             _cap = 0.27 + .035 * max(0, len(rush_plan["rushers"]) - 4)
             _sacked = rush_roll < sack_base_rate
-            for _p, _alt in zip(rush_plan["rushers"], rush_plan.get("rush_skill_avg", [])):
-                _alt_rate = max(0.02, min(_cap, _raw_sack_rate * (_alt / _rs) ** _k))
-                _alt_sack = rush_roll < rush_finish_thresholds(
+            _v = _DC.SACK_LOSS_YARDS + _DC.PASS_ATTEMPT_YARDS
+            _bs = max(20.0, rush_plan.get("protection_skill") or 30.0)
+
+            def _sack_with(mult):
+                _alt_rate = max(0.02, min(_cap, _raw_sack_rate * mult))
+                return rush_roll < rush_finish_thresholds(
                     _alt_rate, V2_ENGINE_CONFIG.get("sack_rate_scale", 1.0))[0]
-                if _alt_sack != _sacked:
-                    _v = _DC.SACK_LOSS_YARDS + _DC.PASS_ATTEMPT_YARDS
+            for _p, _alt in zip(rush_plan["rushers"], rush_plan.get("rush_skill_avg", [])):
+                if _sack_with((_alt / _rs) ** _k) != _sacked:
                     _DC.credit(_p, _v if _sacked else -_v)
+            # Pass protection: the sack rate runs against the protection
+            # skill, so an average blocker changes it by the inverse ratio.
+            for _p, _alt in rush_plan.get("protection_skill_avg", ()):
+                if _sack_with((_bs / max(20.0, _alt)) ** _k) != _sacked:
+                    _DC.credit_block(_p, -_v if _sacked else _v)
         for committed in rush_plan["rushers"]:
             self.drain_player_energy(committed, "lineman")
             if (self._active_dc_call().get("package_id") == "predator_exhaustion_press"):
@@ -18970,7 +19068,9 @@ class ViperballEngine:
         if self._bad_snap():
             # A bad snap gives the rush an extra beat on the punter.
             block_prob = min(0.6, block_prob * 3.0 + V2_ENGINE_CONFIG.get("bad_snap_punt_block_add", 0.08))
-        if random.random() < block_prob:
+        block_roll = random.random()
+        self._credit_kick_protection(block_roll, block_prob, 0.6)
+        if block_roll < block_prob:
             st_blocker = self._st_blocker(receiving_team)
             kicking_team = self.state.possession
             block_distance = random.randint(-8, -2)  # Negative = loss
@@ -19342,11 +19442,15 @@ class ViperballEngine:
 
         return_yards = 0
         returner_desc = ""
+        tackler = None
 
         if returner and landing_spot > 5:
             return_yards = self._calculate_punt_return_yards(
                 returner, returning_team, punt_coverage_team
             )
+            # The coverage player who gets there meets the returner.
+            tackler = coverage_runner or self._pick_coverage_tackler(punt_coverage_team)
+            return_yards = self._coverage_contest(tackler, return_yards)
             # Can't return past midfield+ without it being a TD (handled above)
             # Ensure we don't go past our own territory unrealistically
             return_yards = min(return_yards, 99 - landing_spot)
@@ -19361,7 +19465,8 @@ class ViperballEngine:
             final_position = max(1, landing_spot)
 
         # Coverage unit tackles the returner
-        tackler = coverage_runner or self._pick_coverage_tackler(punt_coverage_team)
+        if tackler is None:
+            tackler = coverage_runner or self._pick_coverage_tackler(punt_coverage_team)
         if tackler and return_yards > 0:
             self._st_event["coverage_tackler"] = player_label(tackler)
             tackler.game_st_tackles += 1
@@ -19469,7 +19574,9 @@ class ViperballEngine:
             self._st_event["delta_kick_pressure"] = call["package_id"]
         dk_block_prob = max(0.0, min(0.12, dk_block_prob))
 
-        if random.random() < dk_block_prob:
+        dk_block_roll = random.random()
+        self._credit_kick_protection(dk_block_roll, dk_block_prob, 0.12)
+        if dk_block_roll < dk_block_prob:
             kicker.game_kick_attempts += 1
             kicker.game_dk_attempts += 1
             blocker = dw_blocker if dw_blocker else self._st_blocker(def_team)
@@ -19663,6 +19770,10 @@ class ViperballEngine:
                     return_yards = self._calculate_punt_return_yards(
                         returner, def_team, self.get_offensive_team(),
                         landing_x=FW.MIDDLE + random.uniform(-9, 9))
+                    cover = self._pick_coverage_tackler(self.get_offensive_team())
+                    return_yards = self._coverage_contest(cover, return_yards)
+                    if cover is not None and return_yards > 0:
+                        cover.game_st_tackles += 1
                     returner.game_kick_returns += 1
                     returner.game_kick_return_yards += return_yards
                     new_fp = max(1, min(99, catch_spot_returner + return_yards))
@@ -21889,6 +22000,7 @@ class ViperballEngine:
                         "tfl": p.game_tfl,
                         "run_stuffs": p.game_run_stuffs,
                         "def_yards_saved": round(p.game_def_yards_saved, 1),
+                        "block_yards": round(p.game_block_yards, 1),
                         "sacks": p.game_sacks,
                         "hurries": p.game_hurries,
                         "blocks": p.game_blocks,
