@@ -1,0 +1,47 @@
+# After action record: kickoff punt election, full-game test
+
+Date: 2026-12-07
+
+## What was asked
+
+Ron proposed that a team due a Delta restart could elect instead to receive a punt from the scoring team, with a punt out of bounds an infraction worth 12 yards. Another agent ran a restart-level study ([kickoff_punt_election_report.md](kickoff_punt_election_report.md)); this run tested the rule in full games.
+
+## What changed
+
+The rule is in the engine behind an off switch, `kickoff_punt_election` (default False). No game plays differently unless it is turned on.
+
+- `kickoff_punt_spot`: the kicking team's own yard line (default 20).
+- `kickoff_punt_oob_penalty`: 12. The receiving team starts at its Delta spot plus 12, capped at the Delta ceiling.
+- `kickoff_punt_who`: "either" or "trailing".
+- Any Delta restart can be elected (after a score or an interception mark), never the opening possession, the second half or overtime.
+- The receiving team elects when the punt is worth at least 2 yards more than its Delta spot. The value counts muffs and return discounts: from the own 20, returns average the own 33 but the punt is worth the own 30.7; from the 25, 28.9 and 27.1; from the 30, 25.9 and 23.3 (750 forced kickoff punts).
+- The kicking team takes the infraction when Delta plus 12 is worth less to the receiver than the punt, and otherwise punts in play: the engine's normal punt, with no rush, block, bad snap or fake. A return for a discount restarts play for the team scored on.
+- There is no accidental out of bounds, and the punt is not a logged play: each restart's choice and result go in the game's `kickoff_punts` list.
+
+## Results
+
+400 games per version, same seeds and matchups.
+
+| | Now | Punt from 20 | Punt from 30 | From 20, trailing team only |
+|---|---|---|---|---|
+| Points per team per game | 32.0 | 33.8 | 33.7 | 32.6 |
+| Average winning margin | 14.5 | 15.8 | 15.6 | 15.2 |
+| Games decided by 8 or fewer | 35% | 30% | 28% | 32% |
+| Halftime leader loses | 21.7% | 20.1% | 19.0% | 17.3% |
+| Leader after three quarters loses | 17.5% | 12.9% | 12.6% | 14.0% |
+| Elections per game | none | 6.4 | 4.1 | 2.6 |
+| Infractions taken per game | none | 3.0 | 1.9 | 0 |
+| Kicked in play per game | none | 3.3 | 2.2 | 2.6 |
+| Electors who were leading | none | 51% | 85% | 0% |
+
+Electing teams started about 11 yards past their Delta spot. From the 20, kickoff punts were muffed and lost about once every eight games and returned for a discount about once every 13.
+
+With 400 games, each comeback share is good to about 2 points either way. The fall in comebacks after three quarters is about twice that; the halftime figures and the trailing-only column could be noise. Points per drive on Delta restarts is not shown: drives are classed as power play or penalty kill by where they start, and electing moves leaders past their 20.
+
+## Next
+
+No rule is adopted, and the README is unchanged. Turning the switch into a league setting waits on Ron's call.
+
+## Tests
+
+New `tests/test_kickoff_punt_election.py` (2 tests): off by default, and with it on, restarts record a choice and every election ends with the infraction or a punt.

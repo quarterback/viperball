@@ -138,6 +138,19 @@ V2_ENGINE_CONFIG = {
     # head coach spends them comes from her own traits (_flag_style).
     "seventh_down_flags": None,
     "delta_spot_ceiling": 80,
+    # Kickoff punt election (a rule under test, off by default). After a
+    # score the receiving team may take a punt from the scoring team instead
+    # of its Delta spot. The scoring team punts from its own
+    # ``kickoff_punt_spot``; no rush, no fake. Punting it out of bounds is an
+    # infraction: the receiving team starts at its Delta spot plus
+    # ``kickoff_punt_oob_penalty`` yards.
+    "kickoff_punt_election": False,
+    "kickoff_punt_spot": 20,
+    "kickoff_punt_oob_penalty": 12,
+    # Yards a coach wants a return to beat the Delta spot by before electing.
+    "kickoff_punt_margin": 2,
+    # Who may elect: "either" receiving team, or only a "trailing" one.
+    "kickoff_punt_who": "either",
     # DEF-08: explicit control for matched attribution study.
     "rush_credit_model": "weighted",
     # Independently switch the two missing defensive layers off for paired benchmarks.
@@ -9485,6 +9498,15 @@ class ViperballEngine:
 
         point_differential = their_score - opp_score  # positive = leading
         start_position = self._delta_spot(point_differential)
+        if (V2_ENGINE_CONFIG.get("kickoff_punt_election") and self.play_log
+                and not getattr(self, "_in_kickoff_punt", False)
+                and not getattr(self.state, "is_overtime", False) and self.state.quarter <= 4):
+            outcome = self._kickoff_punt_election(receiving_team, start_position)
+            if outcome == "rekicked":
+                return  # a return for a score restarted play already
+            if outcome is not None:
+                receiving_team = self.state.possession
+                start_position = self.state.field_position
 
         # Track delta yards — field position cost of the score-differential kickoff system
         # Leading teams start drives further back; delta yards = yards lost to this mechanic
@@ -9508,6 +9530,66 @@ class ViperballEngine:
         self.state.ball_x = FW.MIDDLE
         self.state.down = 1
         self.state.yards_to_go = 20
+
+    # What a kickoff punt from the kicking team's own 20, 25 or 30 is worth
+    # to the receiving team, as the start spot that would be worth the same
+    # (750 forced kickoff punts, December 7, 2026). Returns average 33.0,
+    # 28.9 and 25.9, but about 3.5 percent are muffed and lost and 2.5
+    # percent go back for a discount, and points per drive rise 0.042 a
+    # yard, so the risk takes about 2.5 yards off.
+    _KICKOFF_PUNT_EXPECT = {20: 30.7, 25: 27.1, 30: 23.3}
+
+    def _kickoff_punt_election(self, receiving: str, delta_spot: int):
+        """The receiving team's choice of a kickoff punt over its Delta spot,
+        and the kicking team's answer. Returns None when the Delta spot
+        stands, "rekicked" when a return score already restarted play, and
+        otherwise leaves possession and the spot in ``self.state``."""
+        cfg = V2_ENGINE_CONFIG
+        spot = int(cfg.get("kickoff_punt_spot", 20))
+        table = self._KICKOFF_PUNT_EXPECT
+        nearest = min(table, key=lambda k: abs(k - spot))
+        expect = table[nearest] - (spot - nearest) * 0.74
+        kicking = "away" if receiving == "home" else "home"
+        log = {"quarter": self.state.quarter, "receiving": receiving,
+               "lead": round((self.state.home_score - self.state.away_score)
+                             * (1 if receiving == "home" else -1), 1),
+               "delta_spot": delta_spot, "elected": False}
+        self.__dict__.setdefault("_kickoff_punts", []).append(log)
+        if expect - delta_spot <= cfg.get("kickoff_punt_margin", 2):
+            return None
+        if cfg.get("kickoff_punt_who", "either") == "trailing" and log["lead"] >= 0:
+            return None
+        log["elected"] = True
+        penalty_spot = min(cfg.get("delta_spot_ceiling", 80),
+                           delta_spot + cfg.get("kickoff_punt_oob_penalty", 12))
+        if penalty_spot < expect:
+            # The kicking team takes the infraction: the receiving team
+            # starts at its Delta spot plus the penalty.
+            log.update(kick="out_of_bounds", start=penalty_spot, possession="receiving")
+            self.state.possession = receiving
+            self.state.field_position = penalty_spot
+            return "out_of_bounds"
+        self.state.possession = kicking
+        self.state.field_position = spot
+        self.state.down, self.state.yards_to_go = 6, 20
+        self._free_kick_punt = True
+        self._in_kickoff_punt = True
+        before = (self.state.home_score, self.state.away_score)
+        try:
+            play = self.simulate_punt()
+        finally:
+            self._free_kick_punt = False
+            self._in_kickoff_punt = False
+        log.update(kick="in_play", result=play.result, start=self.state.field_position,
+                   possession="receiving" if self.state.possession == receiving else "kicking")
+        scored = (self.state.home_score, self.state.away_score) != before
+        if play.result == "punt_return_td" or (scored and self.state.possession == receiving
+                                               and play.result != "pindown"):
+            # A return for a discount: the team scored on receives.
+            self.kickoff(kicking)
+            return "rekicked"
+        self.state.down, self.state.yards_to_go = 1, 20
+        return "in_play"
 
     def simulate_drive(self, is_bonus_drive: bool = False):
         self._is_bonus_drive = is_bonus_drive
@@ -18965,6 +19047,8 @@ class ViperballEngine:
         if self.state.field_position < 35:
             fake_rate *= 0.6
         # Don't fake from your own end zone — too risky
+        if getattr(self, "_free_kick_punt", False):
+            fake_rate = 0.0  # a kickoff punt is a free kick: no fake
         if not corner and self.state.field_position > 15 and random.random() < fake_rate:
             # Fake punt — runner or passer from punt formation
             self._st_count(self.state.possession, "fake_calls")
@@ -19065,7 +19149,9 @@ class ViperballEngine:
         if getattr(self, "_snap_lineup", None) is None:
             self._credit_snap_counts(specialist=punter)
         block_prob = self.calculate_block_probability(kick_type="punt") * PUNT.BLOCK_MULT[punt_kind]
-        if self._bad_snap():
+        if getattr(self, "_free_kick_punt", False):
+            block_prob = 0.0  # no rush on a kickoff punt, and no snap
+        elif self._bad_snap():
             # A bad snap gives the rush an extra beat on the punter.
             block_prob = min(0.6, block_prob * 3.0 + V2_ENGINE_CONFIG.get("bad_snap_punt_block_add", 0.08))
         block_roll = random.random()
@@ -22113,6 +22199,7 @@ class ViperballEngine:
                 "away": away_player_stats,
             },
             "drive_summary": self.drive_log,
+            "kickoff_punts": list(getattr(self, "_kickoff_punts", [])),
             "play_by_play": play_dicts,
             "analytics_contract_version": 1,
             "analytics_restart_baseline": V2_ENGINE_CONFIG.get("starting_yard_line",20),
