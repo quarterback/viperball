@@ -234,10 +234,19 @@
         <p class="vb-label">{{ role_names.get(c.role, c.role_label) }}</p>
         <a href="/stats/college/{{ session_id }}/coach/{{ team_name }}/{{ c.role }}">{{ c.name }}</a>
         <p class="vb-meta">{{ c.classification_label }} · {{ '%.0f'|format(c.overall) }}{% if c.calls %} · Calls {{ c.calls|join(', ') }}{% endif %}</p>
+        {% if c.role == 'stc' and c.power_play %}<p class="vb-meta">Power play {{ c.power_play }} · Penalty kill {{ c.penalty_kill }}</p>{% endif %}
       </div>
     </div>
     {% endfor %}
   </div>
+  {% if delta_now %}
+  <div>
+    <h3 style="margin:0 0 6px">Delta units</h3>
+    <table class="sk-kv no-sort"><tbody>
+      {% for d in delta_now %}<tr><th scope="row">{{ d.unit }}</th><td>{{ d.scheme }}{% if d.by %} <span class="vb-meta">{{ d.by }}</span>{% endif %}</td><td class="num">{{ d.known }} known</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  {% endif %}
   <details>
     <summary class="vb-summary">Coaching Staff records, reputation and composure</summary>
     <div class="table-scroll">
@@ -508,7 +517,7 @@
     <div><dt>Delta yards</dt><dd class="{% if team_stats.delta_yards > 0 %}stat-good{% elif team_stats.delta_yards < 0 %}stat-bad{% endif %}">{{ team_stats.delta_yards|round(0)|int }}</dd></div>
     <div><dt>Adjusted yards</dt><dd>{{ "%.0f"|format(team_stats.adjusted_yards) }}</dd></div>
     <div><dt>Delta drives</dt><dd>{{ team_stats.delta_drives }}</dd></div>
-    {% if team_stats.kill_rate is not none %}<div><dt>Kill rate, {{ team_stats.delta_scores }} of {{ team_stats.delta_drives }}</dt><dd>{{ team_stats.kill_rate }}%</dd></div>{% endif %}
+    {% if team_stats.kill_rate is not none %}<div><dt>Penalty kill drives (Scored-Att)</dt><dd>{{ team_stats.delta_scores }}-{{ team_stats.delta_drives }}</dd></div>{% endif %}
   </dl>
 
   <h3>Bonus possessions</h3>

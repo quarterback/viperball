@@ -133,6 +133,33 @@
   </section>
 </div>
 
+<section class="st-books" aria-labelledby="st-books-h">
+  <h2 id="st-books-h">Special teams schemes</h2>
+  <p class="subtitle">Each program runs one scheme in each Delta unit. Pick them on the season setup page or the dynasty hub, or leave them to the staff. These books can't be edited here.</p>
+  {% for u in delta_units() %}
+  <details class="st-unit">
+    <summary>{{ u.label }} <span>{{ u.schemes|length }} schemes, run on the coordinator's {{ u.rating|lower }} rating</span></summary>
+    <dl>
+      {% for sc in u.schemes %}
+      <dt>{{ sc.label }}</dt>
+      <dd>{{ sc.text }} Leads with <b>{{ sc.lead }}</b>: {{ sc.lead_text }}{% if sc.also %} Also calls {{ sc.also|join(', ') }}.{% endif %}</dd>
+      {% endfor %}
+    </dl>
+  </details>
+  {% endfor %}
+</section>
+<style>
+.st-books { margin: 48px 0 0; }
+.st-unit { border-top: 1px solid var(--border); padding: 10px 0; }
+.st-unit summary { cursor: pointer; font-weight: 600; font-size: 16px; color: var(--fg-bright); }
+.st-unit summary span { font-weight: 400; font-size: 14px; color: var(--fg-dim); margin-left: 8px; }
+.st-unit dl { margin: 10px 0 0; display: grid; grid-template-columns: minmax(120px, 180px) 1fr; gap: 8px 16px; }
+.st-unit dt { font-weight: 600; color: var(--fg-bright); }
+.st-unit dd { margin: 0; color: var(--fg-mid); line-height: 1.45; }
+.st-unit dd b { color: var(--fg-bright); font-weight: 600; }
+@media (max-width: 640px) { .st-unit dl { grid-template-columns: 1fr; } .st-unit dd { margin-bottom: 8px; } }
+</style>
+
 <details class="book-import vb-card vb-card-tight" style="margin:48px 0 72px" {% if import_text %}open{% endif %}>
   <summary>Import a playbook</summary>
   <form method="post" action="/stats/playbooks/import">

@@ -16,7 +16,7 @@ Let:
 The current engine implements:
 
 ```text
-start = clamp(int(20 - margin), 1, 80)
+start = clamp(int(20 - margin), 10, 80)
 ```
 
 A positive margin means the receiving team leads and starts farther back. A negative margin means it trails and starts closer to the opponent's goal.
@@ -27,11 +27,10 @@ Examples:
 |---:|---:|
 | Tied | Own 20 |
 | Down 14 | Own 34 |
-| Up 10 | Own 10 |
+| Up 10 or more | Own 10 |
 | Down 60 or more | Opponent's 20 |
-| Up 19 or more | Own 1 |
 
-The lower bound is the receiving team's own 1-yard line. The upper bound is field position `80`, the opponent's 20-yard line.
+The lower bound is the receiving team's own 10-yard line (`delta_spot_floor`). The upper bound is field position `80`, the opponent's 20-yard line (`delta_spot_ceiling`). The floor was the 1 until December 2026; a leading team now loses at most 10 yards.
 
 ## Qualifying score restarts
 

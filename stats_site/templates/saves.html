@@ -42,7 +42,7 @@
   <section class="ck-sec" aria-labelledby="sv-h">
     <h2 id="sv-h">Your saves</h2>
     {% if storage and storage.free_mb is not none %}
-    <p class="vb-body sv-store{% if storage.low %} sv-low{% endif %}">Save storage: {{ '%.0f'|format(storage.used_mb) }} MB used of {{ '%.0f'|format(storage.total_mb) }} MB, {{ '%.0f'|format(storage.free_mb) }} MB free.{% if storage.low %} That is close to full, and a full disk stops every game from saving. Delete saves you no longer need; sort by size to find the biggest.{% endif %}</p>
+    <p class="vb-body sv-store{% if storage.low %} sv-low{% endif %}">Save storage: {{ '%.0f'|format(storage.used_mb) }} MB used of {{ '%.0f'|format(storage.total_mb) }} MB, {{ '%.0f'|format(storage.room_mb) }} MB free for new saves.{% if storage.low %} That is close to full, and a full disk stops every game from saving. Delete saves you no longer need; sort by size to find the biggest.{% endif %}</p>
     {% endif %}
     {% if saves %}
     <p class="vb-meta">Open a save's name to rename it, tag it or add notes.</p>

@@ -106,6 +106,72 @@ def _games(session: dict):
             yield g
 
 
+# What a past season's game keeps: the score and both team stat lines,
+# which the record and history pages total. Plays, drives and player lines
+# go once the season is over.
+_PAST_GAME_KEEP = frozenset({
+    "final_score", "stats", "is_postseason", "is_rivalry_game", "weather",
+    "home_style", "away_style", "home_defense_style", "away_defense_style",
+    "home_st_scheme", "away_st_scheme", "delta_yards",
+})
+
+
+def slim_past_seasons(session: dict) -> int:
+    """Cut a dynasty's finished seasons down to scores and team stat lines.
+    Every past season used to keep each game's full result in the save, so
+    the save grew by tens of megabytes a season. Returns games slimmed."""
+    from engine.season import StoredBoxScore
+    dynasty = session.get("dynasty")
+    current = session.get("season")
+    if dynasty is None:
+        return 0
+    n = 0
+    for season in (getattr(dynasty, "seasons", None) or {}).values():
+        if season is current or getattr(season, "_slimmed", False):
+            continue
+        games = list(getattr(season, "schedule", ()) or ()) + list(getattr(season, "playoff_bracket", ()) or ())
+        games += [bg.game for bg in getattr(season, "bowl_games", ()) or () if getattr(bg, "game", None) is not None]
+        for g in games:
+            fr = g.__dict__.get("full_result")
+            if isinstance(fr, StoredBoxScore):
+                # Its row is gone with the past season's box scores.
+                g.__dict__["full_result"] = None
+                n += 1
+            elif isinstance(fr, dict) and set(fr) - _PAST_GAME_KEEP:
+                g.__dict__["full_result"] = {k: v for k, v in fr.items() if k in _PAST_GAME_KEEP}
+                n += 1
+        try:
+            season._slimmed = True
+        except Exception:
+            pass
+    # Past recruiting years keep their class rankings and recruit lists;
+    # the signing day logs and walk-on details go.
+    year = getattr(dynasty, "current_year", None)
+    for y, rec in (getattr(dynasty, "recruiting_history", None) or {}).items():
+        try:
+            old = year is not None and int(y) < int(year)
+        except (TypeError, ValueError):
+            old = False
+        if old and isinstance(rec, dict):
+            for key in ("signing_log", "walkon_details", "phase_summary"):
+                rec.pop(key, None)
+    return n
+
+
+def prune_box_scores(session_id: str, session: dict) -> int:
+    """Keep box scores for the season in progress only. Past seasons'
+    box scores are deleted: nothing reads them, and they filled the
+    server's disk at about 375 KB a game. A dynasty between seasons keeps
+    none. Sessions without a season or dynasty are left alone."""
+    if session.get("season") is None and session.get("dynasty") is None:
+        return 0
+    try:
+        return vdb.keep_only_box_scores(session_id, {session_id + _suffix(g) for g in _games(session)})
+    except Exception:
+        _log.warning("box score cleanup failed for %s", session_id, exc_info=True)
+        return 0
+
+
 def _suffix(game) -> str:
     # Matches engine.db._box_key with the session id removed.
     return f"__w{game.week}__{game.away_team}_at_{game.home_team}"
@@ -240,6 +306,10 @@ def save(session_id: str, session: dict) -> bool:
         return False
     with _lock_for(session_id):
         try:
+            # Free past seasons' box scores first, so a full disk has room,
+            # and keep only scores and team stats for finished seasons.
+            prune_box_scores(session_id, session)
+            slim_past_seasons(session)
             packed = _pack(session_id, session)
             meta = summary(session)
             prev = vdb.load_blob(META_TYPE, session_id) or {}
@@ -282,7 +352,14 @@ def load(session_id: str) -> Optional[dict]:
         raise SaveError("This save is damaged.") from exc
     if not _verify(packed, row.get("sig")):
         raise SaveError("This save was written by a different server and can't be opened here.")
-    return _unpack(packed, session_id)
+    session = _unpack(packed, session_id)
+    # Opening a save clears box scores from earlier seasons before
+    # anything is written, which is what lets a save stuck on a full disk
+    # go through on Retry save.
+    if isinstance(session, dict):
+        prune_box_scores(session_id, session)
+        slim_past_seasons(session)
+    return session
 
 
 def list_all() -> list[dict]:

@@ -104,7 +104,7 @@
     <tbody>
     {% for p in top_seniors %}
     <tr>
-      <td><span class="lg-team"><small>{{ senior_pager.offset + loop.index }}</small>{% if p.tracked %}<a href="/stats/recruiting/recruit/{{ p.player_id|urlencode }}">{{ p.name }}</a>{% else %}<b>{{ p.name }}</b>{% endif %}</span></td>
+      <td><span class="lg-team"><small>{{ senior_pager.offset + loop.index }}</small><b>{{ p.name }}</b></span></td>
       <td><span class="lg-pos">{{ p.position }}</span></td>
       <td><a href="/stats/high-school/team/{{ (p.school ~ "_" ~ p.state)|urlencode }}">{{ p.school }}</a></td>
       <td><a href="/stats/high-school/state/{{ p.state }}">{{ p.state }}</a></td>
