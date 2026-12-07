@@ -82,6 +82,22 @@ Ron asked what would happen if a leading team's Delta restart couldn't go behind
 
 A floor at 15 changes little beyond removing most starts inside the 10. A floor at 20 removes the penalty kill entirely, since a leader then always starts at the baseline, which leaves the penalty kill units and ratings with nothing to do. Neither made comebacks or close games more common in this sample; the differences are within chance.
 
+## Decision: the leader's floor is the 10
+
+Ron set the leading team's floor at its own 10. `delta_spot_floor` (10) and `delta_spot_ceiling` (80) are now settings, and `_delta_spot` is the one place the spot is worked out: the 6th down kick value and the head coach's win chance model, which had their own copies of the old rule, now call it.
+
+## Test: capping the trailing team
+
+Ron expected that capping how far forward a trailing team can restart would change the sport for the worse, and asked for the numbers. 400 games, three times with the same seeds, all with the floor at the 10. The ceiling is the farthest a trailing team can restart.
+
+| Trailing team's ceiling | Points per game | Average margin | Final within 9 | Blowouts (27 or more) | Trailing after 3 quarters and won | Down 15 or more and won | Power play points per drive | Power play drives scored | Average power play head start |
+|---|---|---|---|---|---|---|---|---|---|
+| Opponent's 20 (today) | 65.8 | 18.4 | 29.0% | 25.2% | 14.1% | 8.4% | 2.61 | 42.5% | 15.1 yards |
+| Own 40 (20 yards at most) | 65.3 | 19.6 | 27.0% | 29.0% | 13.1% | 8.1% | 2.51 | 40.4% | 12.8 yards |
+| Own 30 (10 yards at most) | 63.2 | 20.9 | 26.0% | 33.2% | 11.8% | 7.4% | 2.38 | 37.2% | 8.4 yards |
+
+Every measure moves the same way as the cap tightens: wider margins, more blowouts, fewer comebacks and close finishes, and a weaker power play. A first test with ceilings at midfield and the opponent's 35 showed no change, because a team has to trail by 30 or more to reach midfield. No ceiling was set; the trailing team keeps the opponent's 20.
+
 ## Checks
 
 - `tests/test_delta_coaching.py` (new, 8 tests) and the updated Delta scheme and playbook tests.

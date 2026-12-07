@@ -126,6 +126,10 @@ V2_ENGINE_CONFIG = {
     "defensive_packages_enabled": True,
     # DEL-01: counterfactual neutral-field restarts for paired calibration.
     "delta_restarts_enabled": True,
+    # The deepest a leading team restarts (its own 10) and the farthest a
+    # trailing team restarts (field position 80, the opponent's 20).
+    "delta_spot_floor": 10,
+    "delta_spot_ceiling": 80,
     # DEF-08: explicit control for matched attribution study.
     "rush_credit_model": "weighted",
     # Independently switch the two missing defensive layers off for paired benchmarks.
@@ -9242,11 +9246,13 @@ class ViperballEngine:
     def _delta_spot(point_differential: float) -> int:
         """The Delta spot: the receiving team's own 20, back a yard for each
         point it leads by and forward a yard for each point it trails by.
-        Capped at its own 1 and the opponent's 20 (field position 80)."""
+        Capped at its own 10 and the opponent's 20 (field position 80)."""
         baseline = V2_ENGINE_CONFIG.get("starting_yard_line", 20)
+        lo = V2_ENGINE_CONFIG.get("delta_spot_floor", 10)
+        hi = V2_ENGINE_CONFIG.get("delta_spot_ceiling", 80)
         if not V2_ENGINE_CONFIG.get("delta_restarts_enabled", True):
-            return max(1, min(80, int(baseline)))
-        return max(1, min(80, int(baseline - point_differential)))
+            return max(lo, min(hi, int(baseline)))
+        return max(lo, min(hi, int(baseline - point_differential)))
 
     def kickoff(self, receiving_team: str):
         """Dynamic field position system — no traditional kickoff.
@@ -10848,7 +10854,7 @@ class ViperballEngine:
         after a make (from the delta restart spot) or a miss (from the 20)."""
         baseline = V2_ENGINE_CONFIG.get("starting_yard_line", 20)
         pts, p = (5.0, dk_success) if kick == PlayType.DROP_KICK else (3.0, pk_success)
-        restart = max(1, min(80, baseline + score_diff + pts))
+        restart = self._delta_spot(-(score_diff + pts))
         return p * (pts - PUNT.drive_value(restart)) - (1 - p) * PUNT.drive_value(20)
 
     def _sixth_down_value_choice(self, fp, ytg, best_kick, pk_success, dk_success,
