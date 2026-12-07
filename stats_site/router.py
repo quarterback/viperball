@@ -5348,6 +5348,7 @@ def _cached_college_player_agg(season):
                         "wpa": 0.0, "plays_involved": 0, "conversions": 0, "stops": 0,
                         "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
                         "run_stuffs": 0, "disruption": 0.0, "pressures": 0,
+                        "def_yards_saved": 0.0, "defensive_snaps": 0,
                     }
                 agg = player_agg[key]
                 agg["games_played"] += 1
@@ -5384,10 +5385,12 @@ def _cached_college_player_agg(season):
                 agg["conversions"] += p.get("conversions", 0) or 0
                 agg["stops"] += p.get("stops", 0) or 0
                 agg["run_stuffs"] += p.get("run_stuffs", 0) or 0
+                agg["def_yards_saved"] += p.get("def_yards_saved", 0) or 0
+                agg["defensive_snaps"] += p.get("defensive_snaps", 0) or 0
                 agg["pressures"] += (p.get("sacks", 0) or 0) + (p.get("hurries", 0) or 0)
                 agg["disruption"] += _disruption_score(p)
 
-    from engine.viperball_metrics import calculate_war, calculate_zbr, calculate_vpr, war_league_context
+    from engine.viperball_metrics import apply_war, calculate_zbr, calculate_vpr, war_league_context
 
     players = list(player_agg.values())
     war_league = war_league_context(players, team_lines)
@@ -5410,9 +5413,11 @@ def _cached_college_player_agg(season):
         r["disruption"] = round(r["disruption"], 1)
         r["disruption_per_game"] = round(r["disruption"] / max(1, r["games_played"]), 1)
         # Sabermetrics
-        r["war"] = calculate_war(r, r.get("position", ""), war_league)
         r["zbr"] = calculate_zbr(r)
         r["vpr"] = calculate_vpr(r)
+        r["def_yards_saved"] = round(r["def_yards_saved"], 1)
+    # WAR from the ball in hand and from defense (engine/defense_credit.py).
+    apply_war(players, war_league)
 
     fm = _face_map(season)
     for r in players:
@@ -5536,11 +5541,11 @@ _PLAYER_CATS = {
     "kickpass": ("kick_pass_yards", ["kick_pass_yards", "kp_tds", "kp_pct", "kp_ints", "kp_rec", "rec_yds", "rec_tds"]),
     "kicking": ("kick_pct", ["kick_pct"]),
     "defense": ("tackles", ["tackles", "tfl", "sacks", "hurries", "def_ints", "disruption", "pressures", "run_stuffs",
-                            "dtd", "marks", "fk"]),
+                            "yds_saved", "dtd", "marks", "fk"]),
     "special": ("kr_yds", ["kr_yds", "pr_yds", "st_tackles"]),
     "keeper": ("bells", ["bells", "deflections"]),
     "line": ("blocks", ["blocks", "pancakes"]),
-    "impact": ("conversions", ["conversions", "stops", "war", "zbr", "vpr"]),
+    "impact": ("conversions", ["conversions", "stops", "war", "owar", "dwar", "zbr", "vpr"]),
 }
 
 
@@ -5588,7 +5593,9 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         # Old links that asked for WPA land on conversions.
         "conversions": "conversions", "stops": "stops", "wpa": "conversions",
         # Analytics
-        "war": "war", "zbr": "zbr", "vpr": "vpr",
+        "war": "war", "owar": "owar", "dwar": "dwar", "zbr": "zbr", "vpr": "vpr",
+        # Yards saved against an average defender at the position.
+        "yds_saved": "def_yards_above_avg",
     }
     # The category picks the table; a sort from another category (or none)
     # falls back to that category's first stat.
@@ -5775,7 +5782,7 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
-    view = view or ("players" if sort in ("war","zbr","vpr","conversions","stops","wpa","wpa_per_play","yards","ypc","tds") else "overview")
+    view = view or ("players" if sort in ("war","owar","dwar","def_yards_above_avg","zbr","vpr","conversions","stops","wpa","wpa_per_play","yards","ypc","tds") else "overview")
     if view not in VIEWS:
         raise HTTPException(400, "Unknown analytics view")
     if scope not in ("all","regular","postseason"):scope="all"
@@ -5807,7 +5814,8 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
         # Player totals are for the whole current season; game filters apply
         # to the separate event/team tools, not to this legacy aggregation.
         cols=[("name","Player"),("team","Team"),("tag","Pos"),("games_played","G"),("touches","Touches"),
-              ("war","WAR"),("zbr","ZBR"),("vpr","VPR"),("conversions","Conversions"),("stops","Stops"),
+              ("war","WAR"),("owar","oWAR"),("dwar","dWAR"),("def_yards_above_avg","Yds saved"),
+              ("zbr","ZBR"),("vpr","VPR"),("conversions","Conversions"),("stops","Stops"),
               ("yards","Yds"),("yards_per_touch","Y/T"),("tds","TD"),("tackles","Tkl"),("sacks","Sacks"),("kick_att","Kick att"),("kick_made","Kick made")]
         sort="yards_per_touch" if sort=="ypc" else "conversions" if sort in ("wpa","wpa_per_play") else sort or "war"
     elif view=="glossary":

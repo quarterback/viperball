@@ -897,6 +897,56 @@ def calculate_war(player_stats: Dict, position: str = "",
     return round(points / war_points_per_win(ctx), 2)
 
 
+# ── Defensive WAR ──
+# Every defender earns yards saved against an average defender at her
+# position on every contest she takes part in (engine/defense_credit.py, the
+# engine's version of Outs Above Average). Those yards become points at the
+# league's points per yard. On top of that, a replacement defender is worse
+# than average, so each defensive snap carries the same small credit, sized
+# so that defense holds its share of the league's wins above replacement:
+# across 160 simulated team seasons, points allowed vary 42 percent as much
+# as points scored and allowed together (variance 24 against 33), the way
+# baseball's WAR splits its wins between hitters and pitchers.
+_WAR_DEFENSE_SHARE = 0.42
+
+
+def apply_war(players: List[Dict], league: Optional[Dict] = None) -> None:
+    """Set owar, dwar and war (their sum) on every season line.
+
+    ``owar`` is the ball-in-hand WAR from ``calculate_war``. ``dwar`` needs
+    ``def_yards_saved`` and ``defensive_snaps``; lines without them (games
+    played before December 7, 2026) get yards saved of zero.
+    """
+    ctx = league or _WAR_DEFAULTS
+    ppw = war_points_per_win(ctx)
+    for r in players:
+        r["owar"] = calculate_war(r, r.get("position", ""), ctx)
+    off_points = sum(r["owar"] for r in players) * ppw
+    snaps = sum(r.get("defensive_snaps", 0) or 0 for r in players)
+    per_snap = 0.0
+    if snaps and off_points > 0:
+        per_snap = off_points * _WAR_DEFENSE_SHARE / (1 - _WAR_DEFENSE_SHARE) / snaps
+    # The ball finds good defenders: a better run stopper is picked to make
+    # more tackles, so the players in contests are better than the snap
+    # weighted averages the engine compares them to, and the league's yards
+    # saved add up above zero. Measuring each player against the league's
+    # yards saved per snap at her position puts average back at zero, the
+    # way Outs Above Average sums to zero.
+    pos_saved: Dict[str, List[float]] = {}
+    for r in players:
+        acc = pos_saved.setdefault(r.get("position", ""), [0.0, 0.0])
+        acc[0] += r.get("def_yards_saved", 0) or 0
+        acc[1] += r.get("defensive_snaps", 0) or 0
+    for r in players:
+        snaps_r = r.get("defensive_snaps", 0) or 0
+        tot, pos_snaps = pos_saved.get(r.get("position", ""), (0.0, 0.0))
+        saved = (r.get("def_yards_saved", 0) or 0) - (tot / pos_snaps * snaps_r if pos_snaps else 0.0)
+        r["def_yards_above_avg"] = round(saved, 1)
+        points = saved * ctx["points_per_yard"] + per_snap * snaps_r
+        r["dwar"] = round(points / ppw, 2)
+        r["war"] = round(r["owar"] + r["dwar"], 2)
+
+
 def calculate_yar(player_stats: Dict, position: str = "") -> float:
     """Yards Above Replacement: the yards half of WAR, before turnovers."""
     w = _war_parts(player_stats)

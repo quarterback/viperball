@@ -23,6 +23,7 @@ from engine import cross_code as _XC
 from engine import twist_hitop as _TW
 from engine import defensive_personnel as _DP
 from engine import front_ratings as _FR
+from engine import defense_credit as _DC
 from engine import thirteen as XIII
 from engine.rating_scale import current_to_legacy as _old
 from engine.weather import GameWeather
@@ -2007,6 +2008,7 @@ class Player:
     game_tackles: int = 0
     game_tfl: int = 0
     game_run_stuffs: int = 0           # runs stopped for no gain or a loss
+    game_def_yards_saved: float = 0.0  # yards saved against an average defender (engine/defense_credit.py)
     game_sacks: int = 0
     game_hurries: int = 0
     game_blocks: int = 0
@@ -15090,6 +15092,14 @@ class ViperballEngine:
         # even when the others are ordinary.
         rush_skill = (0.6 * max(score(p) for p in rushers)
                       + 0.4 * sum(score(p) for p in rushers) / len(rushers)) if rushers else 0.0
+        # The rush with each rusher swapped in turn for an average player at
+        # her position (defense_credit.py).
+        _scores = [score(p) for p in rushers]
+        rush_skill_avg = []
+        for i, p in enumerate(rushers):
+            alt = _scores[:i] + [score(_DC.average_twin(p))] + _scores[i + 1:]
+            rush_skill_avg.append(0.6 * max(alt) + 0.4 * sum(alt) / len(alt))
+        _raw_rush_skill = rush_skill
         # Protection is judged the same way as the rush. The best blockers
         # take the rushers who come, one each, and the best blocker matters
         # most. Blockers left over help by their number (protection_factor
@@ -15108,7 +15118,9 @@ class ViperballEngine:
             rush_skill *= 0.92 if cross_rush["clean"] else 1.15
             self._cross_count(call["defending_side"], "defense", _XC.D_CROSS_RUSH,
                               "passed_off" if cross_rush["clean"] else "came_free")
+        _cross_mult = rush_skill / _raw_rush_skill if _raw_rush_skill else 1.0
         self._rush_plan = {"rushers": rushers, "coverage": cover, "blockers": blockers,
+                           "rush_skill_avg": [r * _cross_mult for r in rush_skill_avg],
                            "blitz": actual >= 3, "base_count": base_count, "intended_count": intended,
                            "on_field": all_on,
                            "rush_skill": rush_skill,
@@ -15502,6 +15514,26 @@ class ViperballEngine:
         This ensures talent gaps between teams are reflected in play outcomes.
         """
         return False
+
+    # Engine state a run contest writes to as it reads the defense. A
+    # counterfactual run puts it back, along with the random state.
+    _COUNTERFACTUAL_STATE = ("_defense_read_counts", "_run_read_hit", "_adaptation_log",
+                             "_away_solved_families", "_home_solved_families")
+
+    def _counterfactual(self, fn):
+        """Run fn and leave the game exactly as it was: same dice after,
+        and none of the reads or film study it recorded."""
+        saved = {k: deepcopy(self.__dict__[k]) for k in self._COUNTERFACTUAL_STATE if k in self.__dict__}
+        rng = random.getstate()
+        try:
+            return fn()
+        finally:
+            random.setstate(rng)
+            for k in self._COUNTERFACTUAL_STATE:
+                if k in saved:
+                    self.__dict__[k] = saved[k]
+                else:
+                    self.__dict__.pop(k, None)
 
     def _contest_run_yards(self, carrier, tackler, play_config,
                            play_family: "PlayFamily | None" = None) -> float:
@@ -15912,31 +15944,38 @@ class ViperballEngine:
         off_skill *= self.player_fatigue_modifier(kicker) * 0.5 + 0.5
 
         # ── Defensive skill (sub-family-specific) ──
-        if use_halo and roles.get(id(defender)) not in XIII.DEFENSE:
-            def_skill = def_team.halo_defense
-        elif subfamily == KickPassSubFamily.QUICK_KICK:
-            def_skill = (defender.speed * 0.50
-                         + getattr(defender, 'awareness', 70) * 0.30
-                         + defender.tackling * 0.20)
-        elif subfamily == KickPassSubFamily.TERRITORY:
-            def_skill = (getattr(defender, 'awareness', 70) * 0.45
-                         + defender.speed * 0.30
-                         + defender.tackling * 0.25)
-        elif subfamily == KickPassSubFamily.BOMB:
-            def_skill = (defender.speed * 0.60
-                         + getattr(defender, 'awareness', 70) * 0.25
-                         + getattr(defender, 'agility', 75) * 0.15)
-        else:
-            def_skill = (defender.speed * 0.50
-                         + getattr(defender, 'awareness', 70) * 0.30
-                         + defender.tackling * 0.20)
+        trailing = id(defender) in getattr(self, "_snap_trailing", ())
+        in_role = roles.get(id(defender)) in XIII.DEFENSE
 
-        if not use_halo or roles.get(id(defender)) in XIII.DEFENSE:
-            def_skill = scale_rating(def_skill, "rescale_contest") * self._def_form()
-        def_skill *= self.player_fatigue_modifier(defender) * 0.5 + 0.5
-        if id(defender) in getattr(self, "_snap_trailing", ()):
-            # He followed the wrong man on a cross and is chasing from behind.
-            def_skill *= 0.82
+        def dskill(d):
+            if use_halo and not in_role:
+                skill = def_team.halo_defense
+            elif subfamily == KickPassSubFamily.QUICK_KICK:
+                skill = (d.speed * 0.50
+                         + getattr(d, 'awareness', 70) * 0.30
+                         + d.tackling * 0.20)
+            elif subfamily == KickPassSubFamily.TERRITORY:
+                skill = (getattr(d, 'awareness', 70) * 0.45
+                         + d.speed * 0.30
+                         + d.tackling * 0.25)
+            elif subfamily == KickPassSubFamily.BOMB:
+                skill = (d.speed * 0.60
+                         + getattr(d, 'awareness', 70) * 0.25
+                         + getattr(d, 'agility', 75) * 0.15)
+            else:
+                skill = (d.speed * 0.50
+                         + getattr(d, 'awareness', 70) * 0.30
+                         + d.tackling * 0.20)
+            if not use_halo or in_role:
+                skill = scale_rating(skill, "rescale_contest") * self._def_form()
+            skill *= self.player_fatigue_modifier(d) * 0.5 + 0.5
+            if trailing:
+                # He followed the wrong man on a cross and is chasing from behind.
+                skill *= 0.82
+            return skill
+
+        def_skill = dskill(defender)
+        avg_def_skill = dskill(_DC.average_twin(defender))
 
         # ── Game rhythm ──
         rhythm = self.home_game_rhythm if self.state.possession == "home" else self.away_game_rhythm
@@ -15959,6 +15998,10 @@ class ViperballEngine:
         # The ratio shifts the base center.  At parity (ratio=1.0) we stay at center.
         # Dominant offense (ratio=1.3) pushes ~+15%, weak offense (ratio=0.7) pulls ~-15%.
         base_prob = min(0.92, max(0.08, center * ratio))
+        # What an average defender at her position would have allowed
+        # (defense_credit.py); the rest of the chance is shared.
+        avg_prob = min(0.92, max(0.08, center * off_eff / max(30.0, avg_def_skill)))
+        self._kp_cover = {"defender": defender, "shift": avg_prob - base_prob}
 
         # ── Late-down conversion urgency ──
         if self.state.down >= 4:
@@ -16055,11 +16098,16 @@ class ViperballEngine:
         if yards_gained <= 0:
             return 0.0
         tackle_skill = max(0.0, min(1.0, (_old(tackler.tackling) - 30) / 69))
-        reduction = random.uniform(0.56, 0.88) * tackle_skill
+        draw = random.uniform(0.56, 0.88)
+        reduction = draw * tackle_skill
+        twin = _DC.average_twin(tackler)
+        avg_reduction = draw * max(0.0, min(1.0, (_old(twin.tackling) - 30) / 69))
         # Kick pass floor-spacing: defense spread thin after a completion
         # Widened lanes → tacklers arrive late, weaker angles
         if getattr(self, '_spread_thin_active', False):
             reduction *= 0.55
+            avg_reduction *= 0.55
+        _DC.credit(tackler, max(0.0, reduction) - max(0.0, avg_reduction))
         # Floor at 0 — tackling can't add yards
         return max(0.0, round(reduction, 1))
 
@@ -16661,7 +16709,11 @@ class ViperballEngine:
                 self.drain_player_energy(assist_tackler, "tackler")
 
         self._run_read_hit = False
+        # Same dice, average tackler: the yards she saved (defense_credit.py).
+        _avg_yards = int(self._counterfactual(
+            lambda: self._contest_run_yards(player, _DC.average_twin(tackler), config, play_family=family)))
         yards_gained = int(self._contest_run_yards(player, tackler, config, play_family=family))
+        _DC.credit(tackler, _avg_yards - yards_gained)
         if V2_ENGINE_CONFIG.get("run_penetration_enabled", True):
             from .defensive_losses import penetration_probability, penetration_loss, scheme_run_fit
             off_skill, def_skill = self._front_run_skills(team, def_team_for_tackle, player, tackler)
@@ -17960,8 +18012,22 @@ class ViperballEngine:
         # it ends in a sack.  Unscaled, 12.5% of kick passes were sacks (about
         # twice the 6 to 7% of dropbacks in football) with pressure on 32%.
         from .defensive_losses import rush_finish_thresholds
+        _raw_sack_rate = sack_base_rate
         sack_base_rate, hurry_threshold = rush_finish_thresholds(
             sack_base_rate, V2_ENGINE_CONFIG.get("sack_rate_scale", 1.0))
+        # Rush credit: same roll, each rusher swapped for an average one.
+        _rs = rush_plan.get("rush_skill") or 0.0
+        if _rs > 0 and _raw_sack_rate > 0:
+            _k = V2_ENGINE_CONFIG.get("front_rush_exponent", 1.0)
+            _cap = 0.27 + .035 * max(0, len(rush_plan["rushers"]) - 4)
+            _sacked = rush_roll < sack_base_rate
+            for _p, _alt in zip(rush_plan["rushers"], rush_plan.get("rush_skill_avg", [])):
+                _alt_rate = max(0.02, min(_cap, _raw_sack_rate * (_alt / _rs) ** _k))
+                _alt_sack = rush_roll < rush_finish_thresholds(
+                    _alt_rate, V2_ENGINE_CONFIG.get("sack_rate_scale", 1.0))[0]
+                if _alt_sack != _sacked:
+                    _v = _DC.SACK_LOSS_YARDS + _DC.PASS_ATTEMPT_YARDS
+                    _DC.credit(_p, _v if _sacked else -_v)
         for committed in rush_plan["rushers"]:
             self.drain_player_energy(committed, "lineman")
             if (self._active_dc_call().get("package_id") == "predator_exhaustion_press"):
@@ -18058,6 +18124,14 @@ class ViperballEngine:
             blocker.game_blocks += 1
 
         roll = random.random()
+        # Coverage credit: same roll, average defender (defense_credit.py).
+        _cover = getattr(self, "_kp_cover", None) or {}
+        if matched_defender is not None and _cover.get("defender") is matched_defender:
+            _avg_made = roll < max(0.08, min(0.92, completion_prob + _cover["shift"]))
+            _made = roll < completion_prob
+            if _avg_made != _made:
+                _DC.credit(matched_defender, _DC.COMPLETION_YARDS if _avg_made else -_DC.COMPLETION_YARDS)
+        self._kp_cover = None
         if self._rush_event is not None:
             self._rush_event["completed"] = roll < completion_prob
         if roll < completion_prob:
@@ -18608,6 +18682,11 @@ class ViperballEngine:
             off_int_resist = kicker.kick_accuracy * 0.70 + getattr(kicker, 'kick_power', 70) * 0.30
         int_ratio = def_int_skill / max(30.0, off_int_resist)
         int_chance *= int_ratio
+        _twin = _DC.average_twin(matched_defender)
+        _avg_int_skill = (getattr(_twin, 'awareness', 70) * 0.40
+                          + getattr(_twin, 'hands', 70) * 0.30
+                          + _twin.speed * 0.30)
+        _int_skill_ratio = _avg_int_skill / max(1.0, def_int_skill)
 
         # Coaching/prestige modifiers
         _off_mods_kp = self._coaching_mods()
@@ -18624,9 +18703,13 @@ class ViperballEngine:
             # The hi-top layer contests the high ball (engine/twist_hitop.py).
             int_chance *= _TW.intercept_factor(_ht_call["package_id"], subfamily.value,
                                                _ht_call.get("package_strength", 0.0))
+        avg_int_chance = max(0.04, min(0.30, int_chance * _int_skill_ratio))
         int_chance = max(0.04, min(0.30, int_chance))
 
-        if random.random() < int_chance:
+        int_roll = random.random()
+        if (int_roll < int_chance) != (int_roll < avg_int_chance):
+            _DC.credit(matched_defender, _DC.TURNOVER_YARDS if int_roll < int_chance else -_DC.TURNOVER_YARDS)
+        if int_roll < int_chance:
             kicker.game_kick_pass_interceptions += 1
             int_spot = min(99, self.state.field_position + kick_distance)
             throwing_team = self.state.possession
@@ -21805,6 +21888,7 @@ class ViperballEngine:
                         "tackles": p.game_tackles,
                         "tfl": p.game_tfl,
                         "run_stuffs": p.game_run_stuffs,
+                        "def_yards_saved": round(p.game_def_yards_saved, 1),
                         "sacks": p.game_sacks,
                         "hurries": p.game_hurries,
                         "blocks": p.game_blocks,
