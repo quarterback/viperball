@@ -1,6 +1,5 @@
 <div class="tabs">
   <a href="/stats/high-school/"{% if tab == 'overview' %} class="active"{% endif %}>Overview</a>
   {% if state_tab %}<a href="/stats/high-school/state/{{ state_tab.code }}"{% if tab == 'state' %} class="active"{% endif %}>{{ state_tab.name }}</a>{% endif %}
-  <a href="/stats/recruiting/hs-rankings">High school rankings</a>
-  <a href="/stats/recruiting/">Recruiting</a>
+  {% if hs_sid %}<a href="/stats/nil/{{ hs_sid }}/recruits">Recruiting classes</a>{% endif %}
 </div>

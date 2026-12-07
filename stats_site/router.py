@@ -1289,7 +1289,8 @@ def saves_page(request: Request):
         ds = disk_status()
         if ds.get("free_mb") is not None and ds.get("total_mb"):
             used = ds["total_mb"] - ds["free_mb"]
-            storage = {**ds, "used_mb": used, "low": ds["free_mb"] < max(150.0, ds["total_mb"] * 0.1)}
+            room = ds["free_mb"] + (ds.get("reusable_mb") or 0)
+            storage = {**ds, "used_mb": used, "room_mb": room, "low": room < max(150.0, ds["total_mb"] * 0.1)}
     except Exception:
         storage = None
     page_rows, pager = _paginate(rows, request, per_page=25)
@@ -10132,7 +10133,7 @@ def high_school_index(request: Request):
     from engine.hs_league_data import STATES, REGIONS
     league, dynasty, sid = _get_hs_league()
     if league is None:
-        return templates.TemplateResponse("high_school/index.html", _ctx(request, section="high-school", league=None))
+        return templates.TemplateResponse("high_school/index.html", _ctx(request, section="high-school", league=None, hs_sid=sid))
     teams = list(league.teams.values())
     ranked = sorted(teams, key=lambda t: (-t.wins, t.losses, -(t.points_for - t.points_against)))
     nat_games = [g for g in league.schedule
@@ -10164,7 +10165,7 @@ def high_school_index(request: Request):
         row["state"] = p.state
         senior_rows.append(row)
     return templates.TemplateResponse("high_school/index.html", _ctx(
-        request, section="high-school", league=league,
+        request, section="high-school", league=league, hs_sid=sid,
         national_champion=league.national_champion,
         national_champion_key=league.national_champion_key,
         team_keys=_hs_team_keys(league),
@@ -10202,7 +10203,7 @@ def high_school_state(request: Request, code: str):
     playoff = [g for g in league.schedule if g.playoff_round in ("conf_final", "state_semi", "state_final")
                and (g.home_key in keys or g.away_key in keys)]
     return templates.TemplateResponse("high_school/state.html", _ctx(
-        request, section="high-school", league=league, code=code, state_name=STATES[code]["name"],
+        request, section="high-school", league=league, hs_sid=sid, code=code, state_name=STATES[code]["name"],
         champion=league.state_champions.get(code, ""), champion_key=league.state_champion_keys.get(code, ""), conferences=conf_rows,
         team_keys=_hs_team_keys(league, prefer_state=code),
         playoff_games=[{"round": _HS_ROUND_LABELS.get(g.playoff_round, g.playoff_round),
@@ -10232,7 +10233,7 @@ def high_school_team(request: Request, key: str):
                           "us": us, "them": them, "won": g.winner_key == key,
                           "round": _HS_ROUND_LABELS.get(g.playoff_round, "")})
     return templates.TemplateResponse("high_school/team.html", _ctx(
-        request, section="high-school", league=league, team=_hs_team_row(team),
+        request, section="high-school", league=league, hs_sid=sid, team=_hs_team_row(team),
         state_name=STATES.get(team.state, {}).get("name", team.state),
         players=[{**_hs_player_row(p), "tracked": p.player_id in tracked} for p in players], games=game_rows,
         team_keys=_hs_team_keys(league, prefer_state=team.state),
