@@ -151,8 +151,9 @@ def test_postseason_crews_are_the_best_rated_officials_not_yet_working_that_week
     second = pool.assign_crew(rng, is_playoff=True, week=901)
     assert first == ranked[:3]
     assert second == ranked[3:6]
-    # A new week starts from the top again.
-    assert pool.assign_crew(rng, is_playoff=True, week=902) == ranked[:3]
+    # One postseason game an official a season: the next week starts with
+    # the best officials who have not worked one yet.
+    assert pool.assign_crew(rng, is_playoff=True, week=902) == ranked[6:9]
     ratings = [c.rating for c in pool.ranked()]
     assert ratings == sorted(ratings, reverse=True)
     assert statistics.pstdev(ratings) > 0

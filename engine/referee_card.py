@@ -539,26 +539,64 @@ class RefereePool:
         return sorted(self.cards.values(),
                       key=lambda c: (c.rating, c.years_experience, c.full_name), reverse=True)
 
+    @staticmethod
+    def slate(week: Optional[int]):
+        """The set of games played at the same time. Bowls each carry their
+        own week number (1001 and up) but are one bowl slate, so an official
+        can't work two of them."""
+        if week is None:
+            return None
+        return "bowls" if week >= 1001 else week
+
+    # How many postseason games one official may work in a season: bowls
+    # and playoff rounds together. One, as with real postseason assignments.
+    POSTSEASON_CAP = 1
+
     def assign_crew(self, rng: random.Random, is_playoff: bool = False,
-                    week: Optional[int] = None) -> List[str]:
+                    week: Optional[int] = None, reserve: int = 0) -> List[str]:
         """Pick a crew for a game.
 
-        Regular season games get one of the standing crews.  Postseason games
-        get crews built from the best rated officials in the pool who have
-        not already worked a game that week, three at a time, so the last
-        game assigned in a week (the title game stands alone in its week)
-        gets the best officials still available.  Ratings come from the
+        Regular season games get one of the standing crews. Postseason games
+        get crews built from the best rated officials still eligible, three
+        at a time. An official works at most POSTSEASON_CAP postseason games
+        in a season and never two games in one week. ``reserve`` holds back
+        that many of the best eligible officials for the games still to come
+        in later rounds, so the title game gets the best crew and earlier
+        rounds and bowls work down the list. Ratings come from the
         scorecards; no hidden attribute is read."""
         if not self._crews:
             return []
-        if not is_playoff:
-            return rng.choice(self._crews)
         used = self.__dict__.setdefault("_used_by_week", {})
-        taken = used.setdefault(week, set()) if week is not None else set()
-        available = [c.full_name for c in self.ranked() if c.full_name not in taken]
-        if len(available) < 3:
-            available = [c.full_name for c in self.ranked()]
-        crew = available[:3]
+        slate = self.slate(week)
+        taken = used.setdefault(slate, set()) if slate is not None else set()
+        if not is_playoff:
+            # A standing crew works one game a week. If a week has more games
+            # than crews, the crews with the fewest games that week go again.
+            free = [c for c in self._crews if not taken.intersection(c)]
+            if free:
+                crew = rng.choice(free)
+            else:
+                load = self.__dict__.setdefault("_crew_load", {})
+                low = min(load.get((slate, tuple(c)), 0) for c in self._crews)
+                crew = rng.choice([c for c in self._crews if load.get((slate, tuple(c)), 0) == low])
+            load = self.__dict__.setdefault("_crew_load", {})
+            load[(slate, tuple(crew))] = load.get((slate, tuple(crew)), 0) + 1
+            taken.update(crew)
+            return list(crew)
+        counts = self.__dict__.setdefault("_postseason_games", {})
+        cap = getattr(self, "postseason_cap", self.POSTSEASON_CAP)
+        ranked = [c.full_name for c in self.ranked() if c.full_name not in taken]
+        eligible = [n for n in ranked if counts.get(n, 0) < cap]
+        if len(eligible) >= 3:
+            start = min(max(0, reserve), len(eligible) - 3)
+            crew = eligible[start:start + 3]
+        else:
+            # A pool too small for the postseason: use the officials with the
+            # fewest postseason games so far.
+            ranked.sort(key=lambda n: counts.get(n, 0))
+            crew = (ranked if len(ranked) >= 3 else [c.full_name for c in self.ranked()])[:3]
+        for n in crew:
+            counts[n] = counts.get(n, 0) + 1
         taken.update(crew)
         return crew
 
