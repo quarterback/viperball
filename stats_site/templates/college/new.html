@@ -3,6 +3,7 @@
 {% from "_realign.html" import realign_editor, realign_assets %}
 {% from "_school_grid.html" import school_grid, school_grid_assets %}
 {% from "_style_pick.html" import style_pick, style_pick_assets, book_card_assets %}
+{% from "_delta_pick.html" import delta_pick, delta_pick_assets %}
 {% block title %}New season · Viperball Stats{% endblock %}
 
 {% macro book_select(playbooks, prefix, side, label) %}
@@ -96,6 +97,7 @@
 {{ school_grid_assets(team_cards|selectattr("name", "in", teams)|list) }}
 {{ style_pick_assets() }}
 {{ book_card_assets() }}
+{{ delta_pick_assets() }}
 {{ realign_assets() }}
 {% endblock %}
 
@@ -133,6 +135,11 @@
         {{ style_pick('defense', styles.defense_styles, p ~ 'defense_style', 'Defense', 'swarm') }}
         {{ style_pick('st', styles.st_schemes, p ~ 'st_scheme', 'Special teams', 'aces') }}
       </div>
+      <details>
+        <summary class="vb-summary" style="font-size:15px">Delta units</summary>
+        <p class="vb-meta" style="font-size:15px;margin:10px 0">Power play and penalty kill schemes. Leave a unit on Staff's choice and the head coach picks, leaning on the special teams coordinator.</p>
+        {{ delta_pick(p ~ 'delta_') }}
+      </details>
       <details>
         <summary class="vb-summary" style="font-size:15px">Playbooks</summary>
         <div class="ns-books">
@@ -184,6 +191,10 @@
     <label class="vb-check">
       <input type="checkbox" name="bonus_possessions" value="1">
       <span><strong>Bonus possessions</strong><span>A team that makes an interception gets the ball for two drives in a row. Off means an interception is a normal change of possession.</span></span>
+    </label>
+    <label class="vb-check">
+      <input type="checkbox" name="seventh_down_flags" value="1">
+      <span><strong>7th down flags</strong><span>Each team gets two flags a game. When a 6th down play comes up short, a team can throw one and play the down again, and throw its second for an 8th down. Off means a failed 6th down hands over the ball.</span></span>
     </label>
     <label class="vb-check">
       <input type="checkbox" name="keep_play_by_play" value="1">

@@ -88,13 +88,15 @@ def test_playbook_library_team_setup_and_simulated_week(tmp_path, monkeypatch):
     # A package installed this week starts at low familiarity, so on a handful
     # of eligible snaps the coordinator may pick it zero times. Check that the
     # custom book reached the engine (its package was live) and that nothing
-    # outside the book was called.
+    # outside the book was called, apart from the Delta packages the special
+    # teams coordinator adds on power play and penalty kill drives.
+    from engine.delta_playbook import ALL as delta_packages
     offense_usage = game.full_result["coach_tactics"][side]["selected"]
     assert offense_usage["packages_eligible"]["rugby_first_phase_strike"] > 0
-    assert set(offense_usage.get("packages", {})) <= {"rugby_first_phase_strike"}
+    assert set(offense_usage.get("packages", {})) - delta_packages <= {"rugby_first_phase_strike"}
     defense_usage = game.full_result["defensive_coach_tactics"][side]["packages"]
     assert defense_usage["eligible"]["swarm_containment"] > 0
-    assert set(defense_usage["selected"]) <= {"swarm_containment"}
+    assert set(defense_usage["selected"]) - delta_packages <= {"swarm_containment"}
     page = client.get(f"/stats/college/{sid}/game/{number}/{games.index(game)}")
     assert page.status_code == 200
     assert "Custom playbook usage" in page.text and "Selected snaps" in page.text

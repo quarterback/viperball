@@ -10,6 +10,10 @@ def test_every_package_is_in_a_ready_made_book():
     with open("data/playbooks/packages.json", encoding="utf-8") as f:
         catalog = {p["package_id"] for p in json.load(f)["packages"]}
     covered = {pid for book in house_books() for pid in book["packages"]}
+    # Packages only the special teams coordinator calls live in her Delta
+    # scheme books (engine/delta_schemes.py), not in OC or DC books.
+    from engine.delta_schemes import SCHEMES
+    covered |= {pid for scheme in SCHEMES for pid in scheme.packages}
     assert covered == catalog
 
 

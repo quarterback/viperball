@@ -1345,6 +1345,8 @@ class Season:
 
     # Bonus possessions after an interception. Off by default.
     bonus_possessions: bool = False
+    # 7th down flags, two a game. Off by default.
+    seventh_down_flags: bool = False
 
     # Live prestige — updated after every game via adjust_prestige_postgame.
     # Set by Dynasty at season start; None means prestige tracking is off.
@@ -2127,6 +2129,9 @@ class Season:
                 team_stats=self._roster_profiles.get(_tname),
                 year=getattr(self, "dynasty_year", None),
                 books=self.playbook_assignments.get(_tname))
+            if _rec and any(k.startswith("delta_") for k in _cfg):
+                from engine.delta_schemes import apply_program_choices
+                apply_program_choices(_rec, _cfg)
             _tobj.installation = _rec
             _installs.append(_rec)
 
@@ -2152,7 +2157,8 @@ class Season:
         if self.referee_pool is not None:
             _ref_rng = random.Random(random.randint(0, 2**31))
             ref_crew_names = self.referee_pool.assign_crew(_ref_rng, is_playoff=is_postseason,
-                                                           week=game.week)
+                                                           week=game.week,
+                                                           reserve=self._ref_reserve(game.week))
             if ref_crew_names:
                 from engine.game_engine import RefereeCrew
                 avg_acc = self.referee_pool.get_crew_accuracy(ref_crew_names)
@@ -2183,6 +2189,7 @@ class Season:
             is_playoff=is_postseason,
             referee_crew=ref_crew_obj,
             bonus_possessions=bool(getattr(self, "bonus_possessions", False)),
+            seventh_down_flags="stack" if getattr(self, "seventh_down_flags", False) else "",
             **injury_kwargs,
             **dq_kwargs,
             **coaching_kwargs,
@@ -3344,6 +3351,21 @@ class Season:
                 game.mvp_reason = mvp[2]
         return games
 
+    def _ref_reserve(self, week: int) -> int:
+        """How many of the best eligible officials to hold back for the
+        playoff games still to come after this one's round: three per game.
+        Bowls come before the playoff, so they hold back the whole bracket."""
+        size = int(getattr(self, "_playoff_size", 0) or getattr(self, "_ref_playoff_size", 0) or 0)
+        if week < 900 or size < 2:
+            return 0
+        if week >= 1001:
+            later = size - 1
+        elif week >= 1000:
+            later = 0
+        else:
+            later = min(size - 1, 2 ** max(0, 1000 - week) - 1)
+        return 3 * later
+
     def simulate_playoff(self, num_teams: int = 4, verbose: bool = False):
         self._playoff_size = num_teams
         kept = [n for n in (getattr(self, "_playoff_field", None) or []) if n in self.standings]
@@ -3491,6 +3513,7 @@ class Season:
             bowl_names: Custom bowl names (optional, uses defaults if not provided)
             verbose: Whether to log verbose output
         """
+        self._ref_playoff_size = playoff_size
         standings = self.get_standings_sorted()
         league_size = len(standings)
 

@@ -185,3 +185,35 @@ def playbook_cards():
             if pid not in packages:
                 packages[pid] = _package_entry(pid, get_package, pers_plain)
     return {"books": books, "packages": {k: v for k, v in packages.items() if v}}
+
+
+def _plain(identity):
+    """'Deny the interior; concede perimeter.' -> two short sentences."""
+    parts = [p.strip().rstrip(".") for p in identity.split(";") if p.strip()]
+    out = []
+    for p in parts:
+        if p.lower().startswith("concede "):
+            p = "Gives up " + p[8:]
+        out.append(p[:1].upper() + p[1:] + ".")
+    return " ".join(out)
+
+
+def delta_units():
+    """The four Delta units and every scheme in each, for the setup screens
+    and the Playbooks page (engine/delta_schemes.py)."""
+    from engine import delta_schemes as ds
+    from engine.playbook_catalog import get_package
+    units = []
+    for f in ds.FAMILIES:
+        schemes = []
+        for s in ds.schemes_in(f):
+            lead = get_package(s.primary)
+            schemes.append({
+                "sid": s.sid, "label": s.label, "text": _plain(s.identity),
+                "lead": lead.get("name", s.primary), "lead_text": lead.get("summary", ""),
+                "also": [get_package(p).get("name", p) for p in s.supporting],
+            })
+        units.append({"key": f, "label": ds.UNIT_LABELS[f],
+                      "rating": "Power play" if ds.RATING[f] == "power_play" else "Penalty kill",
+                      "schemes": schemes})
+    return units

@@ -318,6 +318,8 @@ class Dynasty:
     # Bonus possessions after an interception, copied to every season.
     # Off by default.
     bonus_possessions: bool = False
+    # 7th down flags (two a game), copied to every season. Off by default.
+    seventh_down_flags: bool = False
 
     # Team NIL programs for current year (not serialised, rebuilt each offseason)
     _nil_programs: Dict[str, NILProgram] = field(default_factory=dict, repr=False)
@@ -2548,6 +2550,7 @@ class Dynasty:
             "playbook_assignments": self.playbook_assignments,
             "pending_computer_books": self.pending_computer_books,
             "bonus_possessions": bool(getattr(self, "bonus_possessions", False)),
+            "seventh_down_flags": bool(getattr(self, "seventh_down_flags", False)),
             "dev_stock_ledger": self.dev_ledger(),
             "nil_state": getattr(self, "nil_state", None) or {},
         }
@@ -2607,6 +2610,7 @@ class Dynasty:
         dynasty.playbook_assignments = data.get("playbook_assignments") or {}
         dynasty.pending_computer_books = data.get("pending_computer_books") or []
         dynasty.bonus_possessions = bool(data.get("bonus_possessions", False))
+        dynasty.seventh_down_flags = bool(data.get("seventh_down_flags", False))
         dynasty.dev_stock_ledger = data.get("dev_stock_ledger") or {}
         dynasty.nil_state = data.get("nil_state") or {}
         dynasty._team_installations = {

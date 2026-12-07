@@ -59,7 +59,7 @@
     {% for p in players %}
     <tr>
       <td class="hs-no">{{ p.number }}</td>
-      <td>{% if p.tracked %}<a class="vb-name" href="/stats/recruiting/recruit/{{ p.player_id|urlencode }}">{{ p.name }}</a>{% else %}<span class="vb-name">{{ p.name }}</span>{% endif %}</td>
+      <td><span class="vb-name">{{ p.name }}</span></td>
       <td><span class="lg-pos">{{ p.position }}</span></td>
       <td>{{ p.year }}</td>
       <td class="hs-ovr" data-sort="{{ p.overall }}">{{ meter(p.overall) }}</td>

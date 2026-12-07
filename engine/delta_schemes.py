@@ -69,17 +69,25 @@ SCHEMES = (
 )
 REGISTRY = {s.sid: s for s in SCHEMES}
 
+# How much each scheme leans into risk: 1 aggressive, 0 balanced, -1
+# cautious. A coach's risk tolerance and aggression tilt her toward one end.
 # These are preferences, not extra roster slots or scoring modifiers.
-PHILOSOPHIES = (
-    ("ppo_squeeze", "ppd_territorial_lock", "pko_territory_exit", "pkd_range_denial"),
-    ("ppo_quick_strike", "ppd_full_press", "pko_counterpunch", "pkd_takeaway_trap"),
-    ("ppo_crossfire", "ppd_false_pressure", "pko_short_circuit", "pkd_kicker_diamond"),
-    ("ppo_compression", "ppd_safety_hunt", "pko_fortress", "pkd_compact_box"),
-    ("ppo_second_wave", "ppd_clock_drain", "pko_secure_twenty", "pkd_rotating_shell"),
-    ("ppo_overload", "ppd_boundary_trap", "pko_reversal", "pkd_shadow"),
-    ("ppo_umbrella", "ppd_bell_hunt", "pko_breakout", "pkd_late_surge"),
-    ("ppo_five_nine", "ppd_territorial_lock", "pko_escape", "pkd_goal_line_wall"),
-)
+LEAN = {
+    "ppo_umbrella": -1, "ppo_overload": 1, "ppo_five_nine": 0, "ppo_compression": 0,
+    "ppo_crossfire": 1, "ppo_second_wave": 0, "ppo_quick_strike": 1, "ppo_squeeze": -1,
+    "ppd_safety_hunt": 1, "ppd_full_press": 1, "ppd_boundary_trap": 0, "ppd_bell_hunt": 1,
+    "ppd_territorial_lock": -1, "ppd_false_pressure": 0, "ppd_clock_drain": -1,
+    "pko_escape": -1, "pko_secure_twenty": -1, "pko_territory_exit": -1, "pko_counterpunch": 1,
+    "pko_short_circuit": 0, "pko_breakout": 1, "pko_fortress": -1, "pko_reversal": 0,
+    "pkd_compact_box": -1, "pkd_kicker_diamond": 1, "pkd_side_lock": 0, "pkd_rotating_shell": 0,
+    "pkd_range_denial": -1, "pkd_goal_line_wall": -1, "pkd_late_surge": 0,
+    "pkd_takeaway_trap": 1, "pkd_shadow": 1, "pkd_funnel": 0, "pkd_kick_acceptance": -1,
+}
+# Which Delta rating runs each unit. Power play covers the units with the
+# advantage, penalty kill the units at a disadvantage.
+RATING = {PPO: "power_play", PPD: "power_play", PKO: "penalty_kill", PKD: "penalty_kill"}
+UNIT_LABELS = {PPO: "Power play offense", PPD: "Power play defense",
+               PKO: "Penalty kill offense", PKD: "Penalty kill defense"}
 
 
 def family_for(bucket, defense=False):
@@ -91,38 +99,187 @@ def _valid(family, sid):
     return isinstance(sid, str) and sid in REGISTRY and REGISTRY[sid].family == family
 
 
+def schemes_in(family):
+    return [s for s in SCHEMES if s.family == family]
+
+
+def _id(coach):
+    return getattr(coach, "coach_id", None) if coach is not None else None
+
+
+def _risk(coach):
+    sliders = getattr(coach, "personality_sliders", {}) or {}
+    vals = [float(sliders.get(k, 50)) / 100 for k in ("risk_tolerance", "aggression")]
+    return max(0.0, min(1.0, sum(vals) / len(vals)))
+
+
+def preferred(coach, family):
+    """The scheme a coach wants for one unit. A saved preference on her
+    tactical profile wins; otherwise a stable pick over every scheme in the
+    unit, tilted by her appetite for risk."""
+    if coach is None:
+        return DEFAULTS[family]
+    try:
+        from .coach_tactics import ensure_coach_tactical_profile
+        saved = (ensure_coach_tactical_profile(coach).get("special_teams", {})
+                 .get("delta_schemes") or {}).get(family)
+    except Exception:
+        saved = None
+    if _valid(family, saved):
+        return saved
+    tilt = (_risk(coach) - 0.5) * 2
+    options = schemes_in(family)
+    weights = [max(0.15, 1 + 1.2 * tilt * LEAN[o.sid]) for o in options]
+    roll = stable_hash(f"delta-pref-v2:{_id(coach)}:{family}") % 10000 / 10000 * sum(weights)
+    for option, weight in zip(options, weights):
+        roll -= weight
+        if roll < 0:
+            return option.sid
+    return options[-1].sid
+
+
+def delegation(head_coach):
+    """How much the head coach leaves Delta choices to her coordinator."""
+    if head_coach is None:
+        return 1.0
+    try:
+        from .coach_tactics import ensure_coach_tactical_profile
+        d = ensure_coach_tactical_profile(head_coach).get("head_coach", {}).get("delegation", .55)
+    except Exception:
+        d = .55
+    return max(0.0, min(1.0, float(d)))
+
+
+def rating(coach, family):
+    if coach is None:
+        return 50
+    return int(getattr(coach, RATING[family], 0) or 50)
+
+
+def start_proficiency(stc, family, own):
+    """How well a team knows a newly installed scheme: more under a strong
+    coordinator, and more again when it is her own scheme."""
+    return round(30 + 0.25 * (rating(stc, family) - 25) + (10 if own else 0), 1)
+
+
+def execution(book, family):
+    """The coordinator's hand in running a unit: scales package familiarity,
+    which sets both how reliably the package is called and how strongly it
+    plays. An average coordinator is near 1.0."""
+    r = (book or {}).get("ratings", {}).get(RATING[family], 69)
+    return round(0.7 + 0.45 * (max(25, min(95, r)) - 25) / 70, 3)
+
+
+# How far a coordinator can tilt a scheme's trade in her favor, and where
+# she is even. EDGE_EVEN is about the league's average special teams
+# coordinator, so an average unit plays its schemes as written; EDGE_SPAN
+# is how far above or below that reaches the cap (45 and 95).
+MAX_EDGE = 0.5
+EDGE_EVEN = 70
+EDGE_SPAN = 25
+
+
+def edge(book, family):
+    """The coordinator's net edge in a unit, from -0.5 to 0.5. A scheme
+    is a trade: it takes something away and gives something up. A strong
+    coordinator gets more of the first and gives up less of the second; a
+    weak one the reverse. 70, about the league average, is even."""
+    r = (book or {}).get("ratings", {}).get(RATING.get(family, "power_play"), EDGE_EVEN)
+    return round(max(-MAX_EDGE, min(MAX_EDGE, MAX_EDGE * (r - EDGE_EVEN) / EDGE_SPAN)), 3)
+
+
+def tilt(value, e, good_when_negative=True):
+    """Lean one trade value by the edge: the side that helps the unit
+    grows, the side that costs it shrinks."""
+    helps = value < 0 if good_when_negative else value > 0
+    return value * (1 + e) if helps else value * (1 - e)
+
+
 def new_book(coach_id, preferred=None):
-    choices = PHILOSOPHIES[stable_hash("delta-stc-v1:" + str(coach_id)) % len(PHILOSOPHIES)]
+    """A book for one coordinator alone, used where there is no staff."""
     preferred = preferred if isinstance(preferred, dict) else {}
-    return {"version": 1, "coach_id": coach_id,
-            **{f: preferred[f] if _valid(f, preferred.get(f)) else s
-               for f, s in zip(FAMILIES, choices)},
-            "proficiency": {f: 50.0 for f in FAMILIES}}
+    picks = {}
+    for f in FAMILIES:
+        if _valid(f, preferred.get(f)):
+            picks[f] = preferred[f]
+        else:
+            options = schemes_in(f)
+            picks[f] = options[stable_hash(f"delta-pref-v2:{coach_id}:{f}") % len(options)].sid
+    return {"version": 2, "coach_id": coach_id, "head_coach_id": None, **picks,
+            "chosen_by": {f: "stc" for f in FAMILIES}, "locked": {},
+            "proficiency": {f: 50.0 for f in FAMILIES}, "ratings": {}}
+
+
+def choose_book(staff):
+    """The four schemes a staff runs. The head coach picks each unit; the
+    more she delegates, the more often her coordinator's recommendation
+    wins. Stable for a given pair of coaches."""
+    staff = staff or {}
+    hc, stc = staff.get("head_coach"), staff.get("stc")
+    share = delegation(hc) if hc is not None and hc is not stc else 1.0
+    book = {"version": 2, "coach_id": _id(stc), "head_coach_id": _id(hc),
+            "chosen_by": {}, "locked": {}, "proficiency": {},
+            "ratings": {"power_play": rating(stc, PPO), "penalty_kill": rating(stc, PKO)}}
+    for f in FAMILIES:
+        stc_pick = preferred(stc, f) if stc is not None else DEFAULTS[f]
+        roll = stable_hash(f"delta-blend-v1:{_id(hc)}:{_id(stc)}:{f}") % 1000 / 1000
+        if hc is None or hc is stc or roll < share:
+            book[f], book["chosen_by"][f] = stc_pick, "stc"
+        else:
+            book[f], book["chosen_by"][f] = preferred(hc, f), "head_coach"
+        book["proficiency"][f] = start_proficiency(stc, f, own=book[f] == stc_pick)
+    return book
 
 
 def set_scheme(book, family, sid):
-    """Explicit program choice, retained until a different STC installs."""
+    """Explicit program choice. It stays until the program changes it."""
     if not _valid(family, sid):
         raise ValueError("invalid Delta scheme for " + str(family))
+    book.setdefault("locked", {})[family] = True
+    book.setdefault("chosen_by", {})[family] = "program"
     if book.get(family) != sid:
         book[family] = sid
         book.setdefault("proficiency", {})[family] = 35.0
 
 
+def apply_program_choices(record, config):
+    """Install the schemes a program picked on its setup screen. `config`
+    is the team's style config; it carries one key per unit, delta_ppo,
+    delta_ppd, delta_pko and delta_pkd. Missing or unknown keys change
+    nothing."""
+    book = (record or {}).get("delta_schemes")
+    if not book or not config:
+        return
+    for f in FAMILIES:
+        sid = config.get("delta_" + f)
+        if _valid(f, sid) and (book.get(f) != sid or not (book.get("locked") or {}).get(f)):
+            set_scheme(book, f, sid)
+
+
 def sync_book(record, staff):
-    from .coach_tactics import ensure_coach_tactical_profile
-    coach = (staff or {}).get("stc")
-    if coach is None:
+    """Keep a program's Delta book in step with its head coach and special
+    teams coordinator. A new pair of coaches picks again; schemes the
+    program chose itself stay, and a scheme that carries over keeps what
+    the team already knows."""
+    staff = staff or {}
+    stc = staff.get("stc")
+    if stc is None:
         return
     previous = record.get("delta_schemes")
-    if previous and previous.get("coach_id") == coach.coach_id:
+    key = (_id(staff.get("head_coach")), _id(stc))
+    if previous and (previous.get("head_coach_id"), previous.get("coach_id")) == key:
+        previous["ratings"] = {"power_play": rating(stc, PPO), "penalty_kill": rating(stc, PKO)}
         return
-    preferred = ensure_coach_tactical_profile(coach).get("special_teams", {}).get("delta_schemes")
-    record["delta_schemes"] = new_book(coach.coach_id, preferred)
+    book = choose_book(staff)
     if previous:
         for f in FAMILIES:
-            if previous.get(f) == record["delta_schemes"][f]:
-                record["delta_schemes"]["proficiency"][f] = max(50.0, proficiency(previous, f))
+            if (previous.get("locked") or {}).get(f) and _valid(f, previous.get(f)):
+                book[f] = previous[f]
+                book["locked"][f] = True
+                book["chosen_by"][f] = "program"
+            if previous.get(f) == book[f]:
+                book["proficiency"][f] = max(book["proficiency"][f], proficiency(previous, f))
+    record["delta_schemes"] = book
 
 
 def proficiency(book, family):
@@ -130,10 +287,14 @@ def proficiency(book, family):
 
 
 def learn(record, amount):
+    """Units learn their schemes faster under a coordinator rated higher for
+    that side of Delta play: from 0.4 to 1.5 times the base amount."""
     book = record.get("delta_schemes")
     if book and book.get("coach_id") in record.get("staff_ids", ()):
         for f in FAMILIES:
-            book.setdefault("proficiency", {})[f] = min(100.0, proficiency(book, f) + amount)
+            r = book.get("ratings", {}).get(RATING[f], 60)
+            pace = 0.4 + 1.1 * (max(25, min(95, r)) - 25) / 70
+            book.setdefault("proficiency", {})[f] = min(100.0, proficiency(book, f) + amount * pace)
 
 
 def scheme_for(book, family):
@@ -189,7 +350,8 @@ def installed_packages(book, family, authority):
     scheme = scheme_for(book, family)
     if not scheme or authority <= 0:
         return []
-    familiarity = proficiency(book, family) / 100 * max(0.0, min(1.0, authority))
+    familiarity = min(1.0, proficiency(book, family) / 100 * max(0.0, min(1.0, authority))
+                      * execution(book, family))
     return [dict(get_package(pid), familiarity=familiarity,
                  delta_scheme_id=scheme.sid, delta_primary=pid == scheme.primary)
             for pid in scheme.packages]
@@ -205,9 +367,11 @@ def overlay_packages(existing, book, family, authority):
 
 
 def validate():
-    from .delta_playbook import PP, PPD, PKO as PKO_IDS, PK
+    from . import delta_playbook as dp
     from .playbook_catalog import get_package
-    sets = dict(zip(FAMILIES, (PP, PPD, PKO_IDS, PK)))
+    # Package ID sets per family. Kept under the module name: importing
+    # them bare would shadow this module's PPD family constant.
+    sets = dict(zip(FAMILIES, (dp.PP, dp.PPD, dp.PKO, dp.PK)))
     counts = {f: 0 for f in FAMILIES}
     for scheme in SCHEMES:
         assert scheme.primary in sets[scheme.family], scheme.sid
