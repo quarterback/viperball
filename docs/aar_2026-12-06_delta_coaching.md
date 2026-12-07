@@ -108,7 +108,7 @@ Ron asked what happens if a trailing team could restart as close as the opponent
 | 1.5 | 66.7 | 16.8 | 33.0% | 32.0% | 21.2% | 1.33 | 11.1% | 5.3% | 2.96 | 21.1 yards |
 | 2 | 70.5 | 15.4 | 31.5% | 34.2% | 13.2% | 1.50 | 12.2% | 5.7% | 3.21 | 27.0 yards |
 
-A steeper slope keeps games closer, with fewer blowouts and more lead changes, but fewer trailing teams finish ahead: the leader also gets the ball back near midfield after the trailing team scores, so the lead trades back and forth instead of flipping for good. At 2 yards a point scoring rises about 5 points a game.
+A steeper slope keeps games closer, with fewer blowouts and more lead changes, but fewer trailing teams finish ahead: once the trailing team goes ahead, the other side gets the same big head start, so the lead trades back and forth instead of flipping for good. At 2 yards a point scoring rises about 5 points a game.
 
 ## Checks
 
