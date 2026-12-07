@@ -98,6 +98,18 @@ Ron expected that capping how far forward a trailing team can restart would chan
 
 Every measure moves the same way as the cap tightens: wider margins, more blowouts, fewer comebacks and close finishes, and a weaker power play. A first test with ceilings at midfield and the opponent's 35 showed no change, because a team has to trail by 30 or more to reach midfield. No ceiling was set; the trailing team keeps the opponent's 20.
 
+## Test: letting the trailing team get closer
+
+Ron asked what happens if a trailing team could restart as close as the opponent's 15 or 10. Moving the limit there changed nothing in 400 games: a team must trail by 60 to reach the opponent's 20, so no restart reached the limit. The yards per point decide how close a trailing team gets. A second test kept the leader's rule (a yard back per point, floor at the 10) and gave the trailing team 1.5 or 2 yards forward per point, up to the opponent's 10. Nothing was changed in the game.
+
+| Trailing team's yards per point | Points per game | Average margin | Final within 9 | Within 9 entering the 4th | Blowouts (27 or more) | Lead changes per game | Trailing after 3 quarters and won | Down 15 or more and won | Power play points per drive | Average power play head start |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 (today) | 65.8 | 18.4 | 29.0% | 26.8% | 25.2% | 1.16 | 14.1% | 8.4% | 2.61 | 15.1 yards |
+| 1.5 | 66.7 | 16.8 | 33.0% | 32.0% | 21.2% | 1.33 | 11.1% | 5.3% | 2.96 | 21.1 yards |
+| 2 | 70.5 | 15.4 | 31.5% | 34.2% | 13.2% | 1.50 | 12.2% | 5.7% | 3.21 | 27.0 yards |
+
+A steeper slope keeps games closer, with fewer blowouts and more lead changes, but fewer trailing teams finish ahead: the leader also gets the ball back near midfield after the trailing team scores, so the lead trades back and forth instead of flipping for good. At 2 yards a point scoring rises about 5 points a game.
+
 ## Checks
 
 - `tests/test_delta_coaching.py` (new, 8 tests) and the updated Delta scheme and playbook tests.
