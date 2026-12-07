@@ -26,6 +26,6 @@ def test_elections_end_in_the_infraction_or_a_punt(monkeypatch):
     for k in kicks:
         if not k["elected"]:
             continue
-        assert k["kick"] in ("out_of_bounds", "in_play")
-        if k["kick"] == "out_of_bounds":
+        assert k["kick"] in ("out_of_bounds", "out_of_bounds_accident", "in_play")
+        if k["kick"].startswith("out_of_bounds"):
             assert k["start"] == min(80, k["delta_spot"] + 12)

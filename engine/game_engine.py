@@ -149,6 +149,10 @@ V2_ENGINE_CONFIG = {
     "kickoff_punt_oob_penalty": 12,
     # Yards a coach wants a return to beat the Delta spot by before electing.
     "kickoff_punt_margin": 2,
+    # Kickoff punts that go out of bounds by accident: a shanked kick or one
+    # the wind carries into touch. About this share for an average punter
+    # in calm, dry weather; worse with poor placement, wind and rain.
+    "kickoff_punt_oob_accident": 0.045,
     # Who may elect: "either" receiving team, only a "trailing" one, or a
     # team that is "trailing_or_tied".
     "kickoff_punt_who": "either",
@@ -9568,6 +9572,24 @@ class ViperballEngine:
             # The kicking team takes the infraction: the receiving team
             # starts at its Delta spot plus the penalty.
             log.update(kick="out_of_bounds", start=penalty_spot, possession="receiving")
+            self.state.possession = receiving
+            self.state.field_position = penalty_spot
+            return "out_of_bounds"
+        # An accident: the punt is shanked or the wind takes it into touch.
+        kick_team = self.home_team if kicking == "home" else self.away_team
+        try:
+            _, profile = self._punter(kick_team)
+            placement = profile.placement
+        except Exception:
+            placement = 70
+        wind = self.weather_info.get("wind_mph", 0.0)
+        wet = max(0.0, -self.weather_info.get("kick_accuracy_modifier", 0.0))
+        p_oob = (cfg.get("kickoff_punt_oob_accident", 0.045)
+                 * max(0.4, min(2.0, 1 + (70 - placement) / 40))
+                 * (1 + max(0.0, wind - 8) / 15) * (1 + 5 * wet))
+        log["p_oob"] = round(p_oob, 3)
+        if random.random() < min(0.35, p_oob):
+            log.update(kick="out_of_bounds_accident", start=penalty_spot, possession="receiving")
             self.state.possession = receiving
             self.state.field_position = penalty_spot
             return "out_of_bounds"

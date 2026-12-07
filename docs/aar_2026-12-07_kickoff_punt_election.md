@@ -16,7 +16,7 @@ The rule is in the engine behind an off switch, `kickoff_punt_election` (default
 - Any Delta restart can be elected (after a score or an interception mark), never the opening possession, the second half or overtime.
 - The receiving team elects when the punt is worth at least 2 yards more than its Delta spot. The value counts muffs and return discounts: from the own 20, returns average the own 33 but the punt is worth the own 30.7; from the 25, 28.9 and 27.1; from the 30, 25.9 and 23.3 (750 forced kickoff punts).
 - The kicking team takes the infraction when Delta plus 12 is worth less to the receiver than the punt, and otherwise punts in play: the engine's normal punt, with no rush, block, bad snap or fake. A return for a discount restarts play for the team scored on.
-- There is no accidental out of bounds, and the punt is not a logged play: each restart's choice and result go in the game's `kickoff_punts` list.
+- A kick can go out of bounds by accident (`kickoff_punt_oob_accident`, 4.5 percent for an average punter in calm, dry weather, more with poor placement, wind over 8 mph and rain; it averaged 4.5 to 4.6 percent). An accident is the same 12 yard infraction. The punt is not a logged play: each restart's choice and result go in the game's `kickoff_punts` list.
 
 ## Results
 
@@ -54,6 +54,22 @@ Ron asked about limiting the election to a team that trails or is tied. Same 400
 | Muffs lost per game | none | 0.09 | 0.13 |
 
 The kicking team never takes the infraction: a team that trails or is tied starts at its own 20 or better, so its Delta spot plus 12 (the own 32 or better) is always worth more than the punt (the own 30.7). The penalty would have to be under about 11 yards, less the deficit, before kicking out became a choice. Comebacks did not rise.
+
+## With accidental out of bounds
+
+Ron pointed out that the first runs had no accidents: no shanked punts, no wind carrying a kick into touch, so the infraction could only come from a deliberate choice. Same 400 games:
+
+| | Now | Trailing or tied, before | Trailing or tied, with accidents | Either team from the 30, before | Either team from the 30, with accidents |
+|---|---|---|---|---|---|
+| Points per team per game | 32.0 | 32.8 | 33.4 | 33.7 | 33.2 |
+| Games decided by 8 or fewer | 35% | 35% | 38% | 28% | 33% |
+| Halftime leader loses | 21.7% | 19.1% | 21.2% | 19.0% | 17.5% |
+| Leader after three quarters loses | 17.5% | 14.0% | 16.2% | 12.6% | 13.6% |
+| Elections per game | none | 3.1 | 3.1 | 4.1 | 4.0 |
+| Deliberate infractions per game | none | 0 | 0 | 1.88 | 1.83 |
+| Accidental infractions per game | none | 0 | 0.15 | 0 | 0.10 |
+
+With accidents, trailing or tied comes out level with the current game on comebacks and close games, within the 2 point noise of 400 games, at about 1.4 more points a team. Either team from the 30 still loses comebacks.
 
 ## Next
 
