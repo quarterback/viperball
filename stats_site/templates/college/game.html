@@ -273,7 +273,7 @@ button.tp-cell:hover { filter: brightness(.95); }
 <div class="vb-page gm-page">
 {% set ac = (team_colors.away[0] if team_colors and team_colors.away else '#3a3f48') %}{% set hc = (team_colors.home[0] if team_colors and team_colors.home else '#c74400') %}
 <section class="gm-band" style="--away:{{ ac }};--home:{{ hc }}" aria-label="Final score">
-  <p class="gm-band-meta">{% if oneoff %}One off game{% elif bowl_name %}{{ bowl_name }}{% elif is_playoff %}Playoff{% else %}Week {{ week }}{% endif %}{% if game.is_conference_game %} · Conference game{% endif %}{% if tp.weather %} · {{ tp.weather }}{% endif %}</p>
+  <p class="gm-band-meta">{% if not oneoff and when and when.long %}{{ when.long }} · {% endif %}{% if oneoff %}One off game{% elif bowl_name %}{{ bowl_name }}{% elif is_playoff %}{{ (when.phase if when and when.phase else 'Playoff') }}{% else %}Week {{ week }}{% if when and when.phase %}, {{ when.phase }}{% endif %}{% endif %}{% if game.is_conference_game %} · Conference game{% endif %}{% if tp.weather %} · {{ tp.weather }}{% endif %}</p>
   <div class="gm-band-row">
     <div class="gm-band-team{% if done and home_won %} lost{% endif %}"><span class="gm-band-name">{{ game.away_team }}{% if records and records.away %}<span class="gm-band-rec vb-num">{{ records.away }}</span>{% endif %}</span><span class="gm-band-score vb-state">{% if done %}{{ sc(game.away_score) }}{% endif %}</span></div>
     <span class="gm-band-ft">{% if done %}FT{% else %}vs{% endif %}</span>

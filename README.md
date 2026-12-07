@@ -911,6 +911,8 @@ There is no automatic home field bonus. The home team's edge comes from the visi
 
 **Conferences.** Every conference has 8 to 20 programs. A single season or a new dynasty can be realigned on its setup page, on a board that shows every conference as a column: select schools in any column and move them into another conference, swap two schools, rename a conference or start a new one. A setup with a conference outside 8 to 20 is refused. In a dynasty the Conferences tab saves a new map that takes effect when the next season starts; the season in progress keeps its conferences.
 
+**The calendar.** Every game has a date. Rivalry Week is the Saturday after Thanksgiving, and the last week of the regular season is played on it; each earlier week is the Saturday before, so a shorter season starts later. The bowls run from the third Saturday of December to New Year's Day, several on some days: the top bowls on January 1, the next on December 31 and the rest across the days before, smaller bowls first. The playoff's first round is that third Saturday of December; a 24 or 32 team bracket plays its opening round then and its second round the Saturday after. The quarterfinals are on New Year's Day, the semifinals on the Friday ten days before the title game, and the title game on the third Monday of January. Schedules, scores, game pages and officials' logs show the dates; underneath, each game keeps its week number.
+
 **Bowls.** Bowl games are on or off. On means 16 bowls for teams that miss the playoff; off means none.
 
 ---

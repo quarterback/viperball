@@ -123,7 +123,7 @@
 <table>
   <thead>
     <tr>
-      <th>Wk</th>
+      <th>Date</th>
       <th>Matchup</th>
       <th class="num">Score</th>
       <th class="num">Pen</th>
@@ -143,7 +143,7 @@
   <tbody>
     {% for g in ref.game_log|reverse %}
     <tr>
-      <td>{% if g.is_playoff %}<span class="tag">PO</span>{% else %}{{ g.week }}{% endif %}</td>
+      <td style="white-space:nowrap">{% if g.date_label %}{{ g.date_label }}{% if g.is_playoff %} <span class="tag">PO</span>{% endif %}{% elif g.is_playoff %}<span class="tag">PO</span>{% else %}{{ g.week }}{% endif %}</td>
       <td class="sk-wrap">{{ g.away_team }} at {{ g.home_team }}</td>
       <td class="num">{{ g.away_score|int }}-{{ g.home_score|int }}</td>
       <td class="num">{{ g.penalties_called }}</td>

@@ -1353,6 +1353,8 @@ class Season:
     # Referee pool — manages named refs with cards and game logs.
     # Created lazily on first game simulation.
     referee_pool: Optional[object] = None
+    # The calendar year the season starts in (engine/season_calendar.py).
+    calendar_year: Optional[int] = None
 
     def __post_init__(self):
         for team_name, team in self.teams.items():
@@ -1389,6 +1391,8 @@ class Season:
             dynasty_year: If set, home/away for recurring matchups flips deterministically
                          each year so opponents alternate venues.
         """
+        if dynasty_year:
+            self.calendar_year = int(dynasty_year)
         team_names = list(self.teams.keys())
         num_teams = len(team_names)
 

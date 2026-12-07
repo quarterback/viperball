@@ -7,6 +7,7 @@ All data comes from the in-memory sessions/pro_sessions/FIV state — no extra H
 
 import re
 import json
+from datetime import date as _date
 import logging
 import os
 import sqlite3
@@ -2413,6 +2414,20 @@ def _join_names(names: list) -> str:
 BOWL_WEEK = 1001  # the engine gives each bowl its own week, 1001 and up
 
 
+def _calendar(sess, season, week):
+    """A game's date and slot name from the season calendar
+    (engine/season_calendar.py): {"date", "short", "long", "phase"}."""
+    from engine.season_calendar import game_date, game_phase, short_date, long_date
+    dyn = (sess or {}).get("dynasty") if isinstance(sess, dict) else None
+    fallback = getattr(dyn, "current_year", None)
+    try:
+        d = game_date(season, week, fallback)
+        return {"date": d, "short": short_date(d), "long": long_date(d),
+                "phase": game_phase(season, week)}
+    except Exception:
+        return {"date": None, "short": "", "long": "", "phase": None}
+
+
 def _page_week(week):
     """The scores page a week belongs to: every bowl shares one page."""
     return BOWL_WEEK if week and week >= BOWL_WEEK else week
@@ -2805,6 +2820,20 @@ def college_week(request: Request, session_id: str, week: int):
     if report is None:
         raise HTTPException(404, "No games that week")
     week = report["week"]
+    # Dates from the season calendar: one day for a week, the run of days
+    # for the bowls, each bowl's own day on its row.
+    for r in report["rows"]:
+        r["when"] = _calendar(sess, season, r["wk"])
+    if week >= BOWL_WEEK:
+        report["rows"].sort(key=lambda r: (r["when"]["date"] or _date.max, r["wk"]))
+        days = [r["when"]["date"] for r in report["rows"] if r["when"]["date"]]
+        if days:
+            first, last = min(days), max(days)
+            report["when_text"] = (f"{first:%B} {first.day} to {last:%B} {last.day}, {last.year}"
+                                   if first != last else f"{first:%A}, {first:%B} {first.day}, {first.year}")
+    else:
+        when = _calendar(sess, season, week)
+        report["when_text"] = ", ".join(x for x in (when["long"], when["phase"]) if x)
     played_weeks = sorted({_page_week(g.week) for g in _all_college_games(season) if g.completed})
     weeks = [{"week": w, "label": _scoreboard_games(season, w)[1]} for w in played_weeks]
     pos = played_weeks.index(week) if week in played_weeks else None
@@ -2992,7 +3021,9 @@ def college_schedule(request: Request, session_id: str, week: int = 0, conferenc
 
     # Combine all games
     all_games = games + playoff_games + [bg.game for bg in bowl_game_list]
-    weeks = sorted(set(g.week for g in all_games))
+    # Every bowl is one stop on the week list, the way the scores page shows
+    # them.
+    weeks = sorted(set(_page_week(g.week) for g in all_games))
 
     # Playoff round labels
     round_labels = {
@@ -3001,21 +3032,30 @@ def college_schedule(request: Request, session_id: str, week: int = 0, conferenc
     }
 
     if week > 0:
-        filtered = [g for g in all_games if g.week == week]
+        filtered = [g for g in all_games if _page_week(g.week) == _page_week(week)]
     else:
         filtered = all_games
+    # Calendar order: bowls fall in mid December, before the playoff's
+    # quarterfinals.
+    filtered = sorted(filtered, key=lambda g: (_calendar(sess, season, g.week)["date"] or _date.max, g.week))
 
     serialized = [api["serialize_game"](g) for g in filtered]
 
-    # Add per-week game index for box score links + postseason labels
-    week_counters = {}
+    # Add per-week game index for box score links + postseason labels. The
+    # index counts each week's games in the order the season lists them, the
+    # same way the game page finds them.
+    own_index = {}
+    for w in set(g.week for g in all_games):
+        same = [g for g in all_games if g.week == w]
+        for n, g in enumerate(same):
+            own_index[id(g)] = n
     for i, g in enumerate(serialized):
         w = g["week"]
-        idx = week_counters.get(w, 0)
-        g["week_game_idx"] = idx
-        week_counters[w] = idx + 1
-        # Add postseason metadata
         orig = filtered[i]
+        g["week_game_idx"] = own_index.get(id(orig), 0)
+        when = _calendar(sess, season, w)
+        g["date_label"] = when["short"]
+        g["phase"] = when["phase"]
         bowl_name = bowl_game_map.get(id(orig))
         if bowl_name:
             g["bowl_name"] = bowl_name
@@ -3029,12 +3069,13 @@ def college_schedule(request: Request, session_id: str, week: int = 0, conferenc
     # Build week labels for the filter
     week_labels = {}
     for w in weeks:
-        if w in round_labels:
-            week_labels[w] = round_labels[w]
-        elif any(id(bg.game) in bowl_game_map for bg in bowl_game_list if bg.game.week == w):
-            week_labels[w] = f"Bowls (Wk {w})"
+        when = _calendar(sess, season, w)
+        if w >= BOWL_WEEK:
+            week_labels[w] = "Bowl games"
+        elif w in round_labels:
+            week_labels[w] = f"{round_labels[w]}, {when['short']}" if when["short"] else round_labels[w]
         else:
-            week_labels[w] = str(w)
+            week_labels[w] = f"Week {w}, {when['short']}" if when["short"] else f"Week {w}"
 
     # Conference and team filters run after the box score indexes are set,
     # so every link still points at the right game. Then cut the page.
@@ -4250,7 +4291,7 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
         request, section="college", session_id=session_id,
         records=_records_through(season, game, week),
         game=game_data, week=week, game_idx=game_idx,
-        bowl_name=bowl_name, is_playoff=is_playoff,
+        bowl_name=bowl_name, is_playoff=is_playoff, when=_calendar(sess, season, week),
         analysis_text=analysis_text, tactics=tactics,
         stadium_url=_stadium_url_for(game_data.get("home_team", "") if isinstance(game_data, dict) else getattr(game_data, "home_team", "")),
         benchmarks=benchmarks, custom_book_report=_custom_book_report(fr),
@@ -5436,6 +5477,14 @@ def college_referee_profile(request: Request, session_id: str, referee_name: str
     ranked = pool.ranked()
     ref_data["rank"] = next((i + 1 for i, c in enumerate(ranked) if c.full_name == card.full_name), 0)
     ref_data["rank_of"] = len(ranked)
+    # Each game's date from the season calendar, in calendar order (bowls
+    # fall before the playoff's later rounds).
+    for g in ref_data.get("game_log") or []:
+        when = _calendar(sess, season, g.get("week") or 0)
+        g["date_label"] = when["short"]
+        g["_date"] = when["date"]
+    if ref_data.get("game_log"):
+        ref_data["game_log"].sort(key=lambda g: (g.get("_date") or _date.max, g.get("week") or 0))
 
     return templates.TemplateResponse("college/referee.html", _ctx(
         request, section="college", session_id=session_id,
