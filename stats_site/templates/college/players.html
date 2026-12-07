@@ -30,11 +30,11 @@
   'kick_pass_yards': 'kickpass', 'kp_tds': 'kickpass', 'kp_pct': 'kickpass', 'kp_ints': 'kickpass', 'kp_rec': 'kickpass', 'rec_yds': 'kickpass', 'rec_tds': 'kickpass',
   'kick_pct': 'kicking',
   'tackles': 'defense', 'tfl': 'defense', 'sacks': 'defense', 'hurries': 'defense', 'def_ints': 'defense',
-  'disruption': 'defense', 'pressures': 'defense', 'run_stuffs': 'defense',
+  'disruption': 'defense', 'pressures': 'defense', 'run_stuffs': 'defense', 'yds_saved': 'defense',
   'kr_yds': 'special', 'pr_yds': 'special', 'st_tackles': 'special',
   'bells': 'keeper', 'deflections': 'keeper',
-  'blocks': 'line', 'pancakes': 'line',
-  'conversions': 'impact', 'stops': 'impact', 'wpa': 'impact', 'war': 'impact', 'zbr': 'impact', 'vpr': 'impact',
+  'blocks': 'line', 'pancakes': 'line', 'blk_yds': 'line', 'bwar': 'line',
+  'conversions': 'impact', 'stops': 'impact', 'wpa': 'impact', 'war': 'impact', 'owar': 'impact', 'dwar': 'impact', 'zbr': 'impact', 'vpr': 'impact',
 } %}
 {% set active_cat = cat or cat_map.get(sort, 'offense') %}
 
@@ -43,11 +43,11 @@
   'lateral': [('laterals', 'Thrown'), ('lateral_rec', 'Receptions'), ('lateral_tds', 'TDs')],
   'kickpass': [('kick_pass_yards', 'KP Yards'), ('kp_tds', 'KP TDs'), ('kp_pct', 'KP%'), ('kp_ints', 'KP INTs'), ('kp_rec', 'KP Rec'), ('rec_yds', 'Rec Yards'), ('rec_tds', 'Rec TDs')],
   'kicking': [('kick_pct', 'Kick%')],
-  'defense': [('disruption', 'Disruption'), ('sacks', 'Sacks'), ('pressures', 'Pressures'), ('tfl', 'TFL'), ('run_stuffs', 'Stuffs'), ('tackles', 'Tackles'), ('hurries', 'Hurries'), ('def_ints', 'INTs')],
+  'defense': [('disruption', 'Disruption'), ('sacks', 'Sacks'), ('pressures', 'Pressures'), ('tfl', 'TFL'), ('run_stuffs', 'Stuffs'), ('tackles', 'Tackles'), ('hurries', 'Hurries'), ('def_ints', 'INTs'), ('yds_saved', 'Yards saved')],
   'special': [('kr_yds', 'KR Yards'), ('pr_yds', 'PR Yards'), ('st_tackles', 'ST Tackles')],
   'keeper': [('bells', 'Bells'), ('deflections', 'Deflections')],
-  'line': [('blocks', 'Blocks'), ('pancakes', 'Pancakes')],
-  'impact': [('conversions', 'Conversions'), ('stops', 'Stops'), ('war', 'WAR'), ('zbr', 'ZBR'), ('vpr', 'VPR')],
+  'line': [('blk_yds', 'Block yards'), ('bwar', 'Blocking WAR'), ('blocks', 'Blocks'), ('pancakes', 'Pancakes')],
+  'impact': [('conversions', 'Conversions'), ('stops', 'Stops'), ('war', 'WAR'), ('owar', 'oWAR'), ('dwar', 'dWAR'), ('zbr', 'ZBR'), ('vpr', 'VPR')],
 } %}
 
 <form method="get" action="/stats/college/{{ session_id }}/players" class="sk-tools">
@@ -207,12 +207,12 @@
 
 {# Defense #}
 {% if active_cat == 'defense' %}
-<p class="vb-meta">DIS is the season disruption score: 3 a sack, 2 a tackle for loss, 1 a run stopped for no gain, 0.75 a hurry, 4 an interception, 2 a fumble recovery, 1.5 a pass defended and 0.25 a tackle. PRS is pressures (sacks plus hurries); STF is runs stopped for no gain or a loss.</p>
+<p class="vb-meta">DIS is the season disruption score: 3 a sack, 2 a tackle for loss, 1 a run stopped for no gain, 0.75 a hurry, 4 an interception, 2 a fumble recovery, 1.5 a pass defended and 0.25 a tackle. PRS is pressures (sacks plus hurries); STF is runs stopped for no gain or a loss. SAVED is yards saved against an average defender at the same position, from every tackle, coverage snap, rush, option read and return she covered.</p>
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
     <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
-    {{ pg.th('DIS', 'disruption', sort, dir, keep={'cat': active_cat}, title='Disruption score: sacks, tackles for loss, stops, hurries, takeaways and passes defended') }}{{ pg.th('TKL', 'tackles', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('TFL', 'tfl', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('SCK', 'sacks', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PRS', 'pressures', sort, dir, keep={'cat': active_cat}, title='Sacks plus hurries') }}{{ pg.th('HUR', 'hurries', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('STF', 'run_stuffs', sort, dir, keep={'cat': active_cat}, title='Runs stopped for no gain or a loss') }}{{ pg.th('INT', 'def_ints', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('DIS', 'disruption', sort, dir, keep={'cat': active_cat}, title='Disruption score: sacks, tackles for loss, stops, hurries, takeaways and passes defended') }}{{ pg.th('TKL', 'tackles', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('TFL', 'tfl', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('SCK', 'sacks', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PRS', 'pressures', sort, dir, keep={'cat': active_cat}, title='Sacks plus hurries') }}{{ pg.th('HUR', 'hurries', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('STF', 'run_stuffs', sort, dir, keep={'cat': active_cat}, title='Runs stopped for no gain or a loss') }}{{ pg.th('INT', 'def_ints', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('SAVED', 'yds_saved', sort, dir, keep={'cat': active_cat}, title='Yards saved against an average defender at the same position') }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -226,6 +226,7 @@
     <td class="num">{{ p.hurries }}</td>
     <td class="num">{{ p.run_stuffs }}</td>
     <td class="num {% if p.kick_pass_ints >= 3 %}stat-elite{% endif %}">{{ p.kick_pass_ints }}</td>
+    <td class="num {% if (p.def_yards_above_avg or 0) >= 200 %}stat-elite{% elif (p.def_yards_above_avg or 0) >= 100 %}stat-good{% endif %}">{{ p.def_yards_above_avg or 0 }}</td>
   </tr>
   {% endfor %}
   </tbody>
@@ -288,16 +289,19 @@
 
 {# Line play #}
 {% if active_cat == 'line' %}
+<p class="vb-meta">BLK YDS is yards won against an average blocker at the same position, on every run she blocked for and every rush and kick she protected against. BWAR is the wins blocking adds to oWAR.</p>
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
     <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
-    {{ pg.th('Blocks', 'blocks', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Pancakes', 'pancakes', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('BLK YDS', 'blk_yds', sort, dir, keep={'cat': active_cat}, title='Yards won against an average blocker at the same position') }}{{ pg.th('BWAR', 'bwar', sort, dir, keep={'cat': active_cat}, title='Wins above replacement from blocking') }}{{ pg.th('Blocks', 'blocks', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Pancakes', 'pancakes', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
   <tr data-sk-row="{{ p.name }} {{ p.team }}">
     {{ player_row_start(p, pager.offset + loop.index) }}
+    <td class="num {% if (p.block_yards_above_avg or 0) >= 100 %}stat-elite{% elif (p.block_yards_above_avg or 0) >= 50 %}stat-good{% endif %}">{{ p.block_yards_above_avg or 0 }}</td>
+    <td class="num">{{ p.bwar or 0 }}</td>
     <td class="num">{{ p.blocks }}</td>
     <td class="num {% if p.pancakes >= 10 %}stat-elite{% endif %}">{{ p.pancakes }}</td>
   </tr>
@@ -313,7 +317,7 @@
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
     <th class="num">#</th>{{ pg.th('Name', 'name', sort, dir, keep={'cat': active_cat}, num=False, first='asc', cls='sk-team') }}{{ pg.th('Team', 'team', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('Pos', 'tag', sort, dir, keep={'cat': active_cat}, num=False, first='asc') }}{{ pg.th('GP', 'games_played', sort, dir, keep={'cat': active_cat}) }}
-    {{ pg.th('CNV', 'conversions', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('STP', 'stops', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('WAR', 'war', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('ZBR', 'zbr', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('VPR', 'vpr', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Plays', 'plays_involved', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('YDS', 'yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('TD', 'tds', sort, dir, keep={'cat': active_cat}) }}
+    {{ pg.th('CNV', 'conversions', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('STP', 'stops', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('WAR', 'war', sort, dir, keep={'cat': active_cat}, title='Wins above replacement: oWAR plus dWAR') }}{{ pg.th('oWAR', 'owar', sort, dir, keep={'cat': active_cat}, title='Wins above replacement with the ball') }}{{ pg.th('dWAR', 'dwar', sort, dir, keep={'cat': active_cat}, title='Wins above replacement on defense') }}{{ pg.th('ZBR', 'zbr', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('VPR', 'vpr', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('Plays', 'plays_involved', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('YDS', 'yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('TD', 'tds', sort, dir, keep={'cat': active_cat}) }}
   </tr></thead>
   <tbody>
   {% for p in players %}
@@ -321,7 +325,9 @@
     {{ player_row_start(p, pager.offset + loop.index) }}
     <td class="num">{{ p.conversions or 0 }}</td>
     <td class="num">{{ p.stops or 0 }}</td>
-    <td class="num {% if p.war >= 3 %}stat-elite{% elif p.war >= 1.5 %}stat-good{% endif %}">{{ p.war }}</td>
+    <td class="num {% if p.war >= 2 %}stat-elite{% elif p.war >= 1 %}stat-good{% endif %}">{{ p.war }}</td>
+    <td class="num">{{ p.owar }}</td>
+    <td class="num">{{ p.dwar }}</td>
     <td class="num {% if p.zbr >= 3 %}stat-elite{% elif p.zbr >= 1.5 %}stat-good{% endif %}">{{ p.zbr }}</td>
     <td class="num {% if p.vpr >= 3 %}stat-elite{% elif p.vpr >= 1.5 %}stat-good{% endif %}">{{ p.vpr }}</td>
     <td class="num">{{ p.plays_involved }}</td>
