@@ -129,10 +129,12 @@ V2_ENGINE_CONFIG = {
     # The deepest a leading team restarts (its own 10) and the farthest a
     # trailing team restarts (field position 80, the opponent's 20).
     "delta_spot_floor": 10,
-    # 7th down flags (rules test, off by default): "per_half" gives each
-    # team one flag a half, "stack" two to use whenever. A team holding a
-    # flag plays 6th down like 5th, and if the 6th down play falls short it
-    # declares the flag and gets the down again.
+    # 7th down flags (a league setting, off by default). When a 6th down
+    # play falls short, a team holding a flag may declare it and play the
+    # down again. "per_half": one a half, lost at halftime. "carryover":
+    # one a half, an unused first half flag carries into the second.
+    # "stack": two a game, any time, both allowed on one series. How each
+    # head coach spends them comes from her own traits (_flag_style).
     "seventh_down_flags": None,
     "delta_spot_ceiling": 80,
     # DEF-08: explicit control for matched attribution study.
@@ -4495,6 +4497,7 @@ class ViperballEngine:
                  referee_crew: Optional["RefereeCrew"] = None,
                  officiating_level: str = "college",
                  bonus_possessions: Optional[bool] = None,
+                 seventh_down_flags: Optional[str] = None,
                  # Strength and conditioning coach cards (front office dicts).
                  home_sc: Optional[Dict] = None,
                  away_sc: Optional[Dict] = None,
@@ -4586,6 +4589,12 @@ class ViperballEngine:
             V2_ENGINE_CONFIG.get("bonus_possessions", False)
             if bonus_possessions is None else bonus_possessions)
         self._bonus_drives_remaining = -1  # Countdown: -1 = inactive, 0 = trigger next, 1 = one drive left
+        # 7th down flags are a league setting (off by default): "per_half",
+        # "carryover" or "stack". None follows V2_ENGINE_CONFIG.
+        self.seventh_down_flags = (V2_ENGINE_CONFIG.get("seventh_down_flags")
+                                   if seventh_down_flags is None else (seventh_down_flags or None))
+        self._flags_used = {"home": [0, 0], "away": [0, 0]}
+        self._flag_log = []
 
         # V2.5: Film Study Escalation — offenses earn yard bonuses as the game
         # progresses, gated by dice roll, ball carrier ability, and play diversity.
@@ -6818,35 +6827,189 @@ class ViperballEngine:
     def _flag_half(self) -> int:
         return 0 if self.state.quarter <= 2 else 1
 
-    def _seventh_down_flag_available(self, side=None) -> bool:
-        mode = V2_ENGINE_CONFIG.get("seventh_down_flags")
+    def _flags_left(self, side=None) -> int:
+        mode = getattr(self, "seventh_down_flags", None)
         if not mode:
-            return False
+            return 0
         side = side or self.state.possession
-        used = getattr(self, "_flags_used", {}).get(side, [0, 0])
+        used = self._flags_used[side]
+        half = self._flag_half()
         if mode == "per_half":
-            return used[self._flag_half()] < 1
-        if mode == "stack_late" and self.state.quarter < 4:
-            return False  # a coach who saves both for the fourth quarter
-        return sum(used) < 2
+            return max(0, 1 - used[half])
+        if mode == "carryover":
+            return max(0, 1 - used[0]) if half == 0 else max(0, 2 - used[0] - used[1])
+        return max(0, 2 - sum(used))
+
+    def _seventh_down_flag_available(self, side=None) -> bool:
+        return self._flags_left(side) > 0
+
+    def _flag_style(self, side=None) -> str:
+        """How this head coach spends 7th down flags, read from traits she
+        already has. gambler: aggression, risk tolerance and late down
+        aggression; protector: turnover caution and low risk tolerance;
+        kicker: a lean to take points over chasing touchdowns; clock: her
+        clock management. The one furthest above the league norm wins."""
+        side = side or self.state.possession
+        cache = self.__dict__.setdefault("_flag_styles", {})
+        if side in cache:
+            return cache[side]
+        staff = getattr(self, f"_{side}_coaching_staff", None) or {}
+        hc = staff.get("head_coach") if isinstance(staff, dict) else None
+        sl = (getattr(hc, "personality_sliders", None) or {}) if hc is not None else {}
+        g = lambda k: float(sl.get(k, 50))
+        mods = self.home_coaching_mods if side == "home" else self.away_coaching_mods
+        scores = {
+            "gambler": (g("aggression") + g("risk_tolerance") + g("late_down_aggression")) / 3,
+            "protector": (g("turnover_caution") + 100 - g("risk_tolerance")) / 2,
+            "kicker": 100 - g("touchdown_finish"),
+            "clock": 100 * float((mods or {}).get("clock_management", 0.5)),
+        }
+        # Each score against the league's spread of head coaches, so every
+        # style is about as common as the others.
+        spread = {"gambler": (49.5, 8.6), "protector": (50.4, 10.2),
+                  "kicker": (51.0, 16.1), "clock": (57.7, 11.3)}
+        z = {k: (v - spread[k][0]) / spread[k][1] for k, v in scores.items()}
+        cache[side] = max(sorted(z), key=lambda k: z[k])
+        return cache[side]
+
+    def _flag_lead(self) -> float:
+        lead = self.state.home_score - self.state.away_score
+        return lead if self.state.possession == "home" else -lead
+
+    def _flag_plan_ahead(self) -> bool:
+        """Whether a coach holding a flag calls 6th down like 5th, knowing a
+        miss can be played again. Never in overtime."""
+        if self.state.quarter > 4 or not self._seventh_down_flag_available():
+            return False
+        style = self._flag_style()
+        fp, q, lead = self.state.field_position, self.state.quarter, self._flag_lead()
+        if q == 4 and fp >= 80 and abs(lead) <= 9:
+            return True  # red zone, late, one score game: every coach
+        if style == "gambler":
+            return fp >= 40
+        if style == "kicker":
+            return fp >= 50
+        if style == "clock":
+            return q == 4 and lead <= 0
+        return False  # protector: the flag is insurance, not a reason to go
+
+    _FLAG_THRESHOLD = {"gambler": 0.6, "kicker": 0.9, "protector": 1.2, "clock": 1.6}
+
+    def _flag_declare(self) -> bool:
+        """Whether the coach spends a flag on this failed 6th (or 7th) down.
+
+        She weighs what keeping the ball is worth against what the flag
+        would be worth later. Keeping the ball: the best of going again,
+        punting or a scoring kick from here, against handing the other
+        team the ball at this spot. Both are measured as the chance to win
+        with the game manager's model, so a blowout is not worth a flag.
+        The flag's later worth shrinks with the clock. Her style sets how
+        much more the ball must be worth now; an 8th down asks for more.
+        After time runs out in the fourth quarter there is no later, so
+        she throws it whenever one more snap could change the result."""
+        st = self.state
+        if st.quarter > 4:
+            return False
+        from . import punting as _P
+        from .game_management import win_chance, GM_CONFIG
+        fp, ytg, lead = st.field_position, max(1, st.yards_to_go), self._flag_lead()
+        team = self.get_offensive_team()
+        try:
+            kicker = max(self._kicker_candidates(team), key=lambda p: p.kicking)
+            skill = self._kick_skill(kicker.kicking)
+            dist = (100 - fp) + 10
+            p_dk = self._drop_kick_success(dist, skill) if dist <= 60 else 0.0
+            p_pk = self._place_kick_success(dist, skill) if dist <= 60 else 0.0
+        except Exception:
+            p_dk = p_pk = 0.0
+        p_go = max(0.03, min(0.9, _P.sixth_down_conversion(ytg)))
+        if st.quarter == 2 and st.time_remaining <= 0:
+            # End of the first half: points now against the flag's worth in
+            # the second half.
+            p_td = p_go if fp + ytg >= 100 else 0.04
+            now = max(9 * p_td, 5 * p_dk, 3 * p_pk)
+            return now >= 1.25 * self._FLAG_THRESHOLD[self._flag_style()]
+        if st.quarter == 4 and st.time_remaining <= 0:
+            W = lambda l: 1.0 if l > 0 else 0.5 if l == 0 else 0.0
+            p_td = p_go if fp + ytg >= 100 else 0.04
+            keep = max(p_td * W(lead + 9) + (1 - p_td) * W(lead),
+                       p_dk * W(lead + 5) + (1 - p_dk) * W(lead),
+                       p_pk * W(lead + 3) + (1 - p_pk) * W(lead))
+            return keep > W(lead) + 0.001
+        gm = getattr(self, "_gm", None)
+        qs = GM_CONFIG["quarter_seconds"]
+        secs = st.time_remaining + max(0, 4 - st.quarter) * qs
+        if gm is not None:
+            total = max(0.0, gm.possessions_left(st.possession) - 0.5)
+            own, opp = gm.split_possessions(total, True, st.possession)
+        else:
+            n = int(secs / 150); own, opp = n // 2, (n + 1) // 2
+        later_own, later_opp = [20] * own, [20] * max(0, opp - 1)
+        wc = lambda l, opp_start, keep_at=None: win_chance(
+            l, ([keep_at] if keep_at is not None else []) + later_own, [opp_start] + later_opp)
+        turn = wc(lead, max(1, 100 - fp))
+        keep_go = p_go * wc(lead, 20, keep_at=min(95, fp + ytg + 3)) + (1 - p_go) * turn
+        keep_punt = wc(lead, max(5, 100 - min(99, fp + 40)))
+        restart = lambda pts: self._delta_spot(-(lead + pts))
+        keep_dk = p_dk * wc(lead + 5, restart(5)) + (1 - p_dk) * wc(lead, 20)
+        keep_pk = p_pk * wc(lead + 3, restart(3)) + (1 - p_pk) * wc(lead, 20)
+        best = max(keep_go, keep_punt, keep_dk, keep_pk)
+        gain = best - turn
+        # What one flag is worth later: about 2.5 points of field position
+        # and possession over a full game, scaled to the clock and to how
+        # much a point moves this game.
+        lev = max(0.0, (wc(lead + 2, 25) - wc(lead - 2, 25)) / 4)
+        later = 2.5 * lev * secs / (4 * qs)
+        if self._flags_left() <= 1:
+            later *= 1.3  # a coach likes to keep her last one
+        style = self._flag_style()
+        need = self._FLAG_THRESHOLD[style]
+        if style == "kicker" and best in (keep_dk, keep_pk):
+            need *= 0.7
+        if style == "protector" and (fp < 40 or (st.quarter == 4 and lead > 0)):
+            need *= 0.6
+        if style == "clock" and st.quarter == 4:
+            need = 0.7
+        if getattr(self, "_flag_series_play", None) == self.state.play_number - 1:
+            # An 8th down: most coaches would rather keep the last flag,
+            # unless the game is in its last five minutes.
+            need *= 1.3 if (st.quarter == 4 and st.time_remaining <= 300) else 3.0
+        return gain > max(0.004, need * later)
 
     def _seventh_down_flag(self) -> bool:
         """The 6th down play fell short: declare a 7th down flag if the
-        offense holds one. The down goes back to 6 for one more snap."""
-        if not self._seventh_down_flag_available():
+        offense holds one and its coach spends it here. The down goes back
+        to 6 for one more snap."""
+        if (self.state.quarter > 4 or not self._seventh_down_flag_available()
+                or not self._flag_declare()):
             return False
         side = self.state.possession
-        if not hasattr(self, "_flags_used"):
-            self._flags_used = {"home": [0, 0], "away": [0, 0]}
-            self._flag_log = []
+        untimed = self.state.quarter in (2, 4) and self.state.time_remaining <= 0
+        eighth = getattr(self, "_flag_series_play", None) == self.state.play_number - 1
         self._flags_used[side][self._flag_half()] += 1
-        self._flag_log.append({"side": side, "quarter": self.state.quarter,
+        self._flag_log.append({"side": side, "style": self._flag_style(),
+                               "quarter": self.state.quarter,
                                "time": self.state.time_remaining,
                                "field_position": self.state.field_position,
                                "yards_to_go": self.state.yards_to_go,
+                               "home_score": self.state.home_score,
+                               "away_score": self.state.away_score,
+                               "drives_before": len(getattr(self, "drive_log", []) or []),
+                               "untimed": untimed, "down": 8 if eighth else 7,
                                "play": self.state.play_number})
         self.state.down = 6
+        self._flag_play = self.state.play_number
+        self._flag_series_play = self.state.play_number
         return True
+
+    def _untimed_snap_ready(self) -> bool:
+        """A flag thrown on the play that ran out the clock at the end of a
+        half buys exactly one more snap at 0:00. A first down on it does not
+        buy another."""
+        fp = getattr(self, "_flag_play", None)
+        return (fp is not None and fp == self.state.play_number
+                and self.state.quarter in (2, 4) and self.state.time_remaining <= 0
+                and fp not in self.__dict__.setdefault("_untimed_played", set()))
 
     def _delta_defense_read(self, play_family, kick=False) -> float:
         """The Delta defense adjusting during the drive. Once the offense has
@@ -9424,10 +9587,23 @@ class ViperballEngine:
         # Then evaluate new substitutions (skip players who just came off bench)
         self.evaluate_coaching_substitutions(just_returned)
 
-        while self.drive_play_count < max_plays and self.state.time_remaining > 0:
+        untimed_drive = False
+        while self.drive_play_count < max_plays and (self.state.time_remaining > 0
+                                                     or self._untimed_snap_ready()):
+            # A down bought with a 7th down flag is untimed: the clock
+            # freezes where it is, so a flag can't be used to run it out
+            # (README, 7th Down Flags). At 0:00 it is the snap after time.
+            flag_snap = getattr(self, "_flag_play", None) == self.state.play_number
+            flag_clock = self.state.time_remaining
+            if self.state.time_remaining <= 0:
+                self._untimed_played.add(self._flag_play)
+                untimed_drive = True
+                self.state.time_remaining = 0
             self.drive_play_count += 1
             analytics_before = self._analytics_state()
             play = self.simulate_play()
+            if flag_snap:
+                self.state.time_remaining = flag_clock
             play.analytics_before = analytics_before
             play.analytics_resolution = self._analytics_state()
             play.home_score_after = self.state.home_score
@@ -9746,6 +9922,11 @@ class ViperballEngine:
 
             prev_time = self.state.time_remaining
             self.state.time_remaining = max(0, self.state.time_remaining - time_elapsed)
+            if flag_snap:
+                # The flagged down took no time; the clock restarts at the
+                # next snap.
+                self.state.time_remaining = flag_clock
+                self._game_clock_stopped = True
             if pace:
                 pace["setup_seconds"] = final_time
 
@@ -10000,7 +10181,8 @@ class ViperballEngine:
         # Only at the end of a half (Q2, Q4). At the end of Q1 and Q3 the
         # possession, down and distance carry into the next quarter; forcing
         # a last second punt or kick there ended drives that should continue.
-        if drive_result == "stall" and drive_plays > 0 and self.state.quarter in (2, 4):
+        if (drive_result == "stall" and drive_plays > 0 and self.state.quarter in (2, 4)
+                and not untimed_drive):
             fp = self.state.field_position
             # Give the team one last play with 1 second on the clock
             self.state.time_remaining = 1
@@ -10560,8 +10742,9 @@ class ViperballEngine:
         fp = self.state.field_position
         down = self.state.down
         ytg = self.state.yards_to_go
-        if down == 6 and self._seventh_down_flag_available():
-            # Holding a 7th down flag: 6th down is not the last down yet.
+        if down == 6 and self._flag_plan_ahead():
+            # Holding a 7th down flag she means to use: 6th down is not
+            # the last down yet.
             down = 5
 
         fg_distance = (100 - fp) + 10  # Match simulate_drop_kick / simulate_place_kick
@@ -21349,6 +21532,7 @@ class ViperballEngine:
         for side, stats in [("home", home_stats), ("away", away_stats)]:
             bonus_drives = [d for d in self.drive_log if d.get("team") == side and d.get("bonus_drive")]
             stats["bonus_possessions"] = len(bonus_drives)
+            stats["seventh_down_flags"] = sum(1 for f in self._flag_log if f["side"] == side)
             stats["bonus_possession_yards"] = sum(d.get("yards", 0) for d in bonus_drives)
             bonus_scores = sum(1 for d in bonus_drives if d.get("result") in ("touchdown", "successful_kick"))
             stats["bonus_possession_scores"] = bonus_scores

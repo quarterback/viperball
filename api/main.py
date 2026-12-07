@@ -440,6 +440,8 @@ class CreateSeasonRequest(BaseModel):
     keep_play_by_play: bool = False
     # Bonus possession after an interception. Off by default.
     bonus_possessions: bool = False
+    # 7th down flags, two a game. Off by default.
+    seventh_down_flags: bool = False
     name: str = "2026 CVL Season"
     games_per_team: int = 12
     playoff_size: int = 8
@@ -479,6 +481,8 @@ class CreateDynastyRequest(BaseModel):
     bowl_count: int = 4
     # Bonus possession after an interception, for every season. Off by default.
     bonus_possessions: bool = False
+    # 7th down flags, two a game, for every season. Off by default.
+    seventh_down_flags: bool = False
 
 
 class SimulateWeekRequest(BaseModel):
@@ -1573,6 +1577,7 @@ def create_season_endpoint(session_id: str, req: CreateSeasonRequest):
     season.playbook_assignments = assignments
     season.keep_play_by_play = req.keep_play_by_play
     season.bonus_possessions = bool(req.bonus_possessions)
+    season.seventh_down_flags = bool(req.seventh_down_flags)
     season.custom_programs = custom_specs
 
     history_results = []
@@ -2886,6 +2891,7 @@ def create_dynasty_endpoint(session_id: str, req: CreateDynastyRequest):
         bowl_count=req.bowl_count,
     )
     dynasty.bonus_possessions = bool(req.bonus_possessions)
+    dynasty.seventh_down_flags = bool(req.seventh_down_flags)
     # The mix saved in the editor before setup, if any (engine/nationality_mix.py).
     try:
         from engine.nationality_mix import load_pregame
@@ -3214,6 +3220,7 @@ def dynasty_start_season(session_id: str, req: DynastyStartSeasonRequest):
     season.human_teams = list(session.get("human_teams", []))
     season.keep_play_by_play = req.keep_play_by_play
     season.bonus_possessions = bool(getattr(dynasty, "bonus_possessions", False))
+    season.seventh_down_flags = bool(getattr(dynasty, "seventh_down_flags", False))
     # Attach live prestige tracking so it updates after every game
     dynasty.attach_prestige_to_season(season)
     dynasty.attach_installations_to_season(season)

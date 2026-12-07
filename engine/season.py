@@ -1345,6 +1345,8 @@ class Season:
 
     # Bonus possessions after an interception. Off by default.
     bonus_possessions: bool = False
+    # 7th down flags, two a game. Off by default.
+    seventh_down_flags: bool = False
 
     # Live prestige — updated after every game via adjust_prestige_postgame.
     # Set by Dynasty at season start; None means prestige tracking is off.
@@ -2186,6 +2188,7 @@ class Season:
             is_playoff=is_postseason,
             referee_crew=ref_crew_obj,
             bonus_possessions=bool(getattr(self, "bonus_possessions", False)),
+            seventh_down_flags="stack" if getattr(self, "seventh_down_flags", False) else "",
             **injury_kwargs,
             **dq_kwargs,
             **coaching_kwargs,

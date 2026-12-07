@@ -243,6 +243,14 @@ The 6-down/20-yard structure gives offenses more plays to work with but demands 
 
 If a team fails to gain 20 yards in six downs, the opposing team takes possession at the spot of the ball and starts a fresh series: 1st and 20.
 
+### 7th Down Flags
+
+An optional rule, set when a season or dynasty is created and off by default. Each team gets two flags a game. When a 6th down play comes up short, a team holding a flag can throw it and play the down again, a 7th down, from the new spot with the yards still to go. If that falls short too, it can throw its second flag for an 8th down. A team that throws no flag hands over the ball as usual. Flags are not used in overtime.
+
+Every down bought with a flag is untimed: the clock freezes where it was when the 6th down play ended and restarts at the next snap, so a flag can never be used to run out the clock. A flag thrown on a play that runs out the clock at the end of a half buys one more snap at 0:00. A touchdown or a kick on that snap counts; a first down does not buy another snap, and a turnover ends the half or the game. If that 7th down fails, a team holding its second flag can throw it for an 8th down at 0:00.
+
+Head coaches spend flags the way they coach. Each weighs what keeping the ball is worth now, measured as her chance to win, against what the flag could be worth later in the game; in a blowout the flag is worth nothing and stays in her pocket, and at 0:00 she throws it whenever one more snap could change the result. Her own traits set how high the bar is. An aggressive, risk taking coach goes for it on 6th down in the other team's territory whenever she holds a flag. A cautious coach keeps 6th down as it was and saves her flags to stop the other team getting the ball in her half or to hold a lead late. A coach who leans toward kicking points spends hers to get one more snap toward snap kick range. A strong clock manager saves hers for the fourth quarter. Every coach plays 6th down like 5th in the red zone late in a one score game if she holds a flag, and most would rather keep their second flag than spend it on an 8th down. The box score counts the flags each team threw.
+
 ### When Teams Kick
 
 A snap kick is legal on any down. It is a shot at goal from open play, in the spirit of Australian rules and Gaelic football. Because a missed snap kick on downs 1 through 5 keeps the ball (see [Missed Snap Kicks](#missed-snap-kicks)), coaches follow a simple logic:
