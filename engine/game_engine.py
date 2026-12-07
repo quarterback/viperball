@@ -149,7 +149,8 @@ V2_ENGINE_CONFIG = {
     "kickoff_punt_oob_penalty": 12,
     # Yards a coach wants a return to beat the Delta spot by before electing.
     "kickoff_punt_margin": 2,
-    # Who may elect: "either" receiving team, or only a "trailing" one.
+    # Who may elect: "either" receiving team, only a "trailing" one, or a
+    # team that is "trailing_or_tied".
     "kickoff_punt_who": "either",
     # DEF-08: explicit control for matched attribution study.
     "rush_credit_model": "weighted",
@@ -9557,7 +9558,8 @@ class ViperballEngine:
         self.__dict__.setdefault("_kickoff_punts", []).append(log)
         if expect - delta_spot <= cfg.get("kickoff_punt_margin", 2):
             return None
-        if cfg.get("kickoff_punt_who", "either") == "trailing" and log["lead"] >= 0:
+        who = cfg.get("kickoff_punt_who", "either")
+        if (who == "trailing" and log["lead"] >= 0) or (who == "trailing_or_tied" and log["lead"] > 0):
             return None
         log["elected"] = True
         penalty_spot = min(cfg.get("delta_spot_ceiling", 80),

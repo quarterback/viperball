@@ -12,7 +12,7 @@ The rule is in the engine behind an off switch, `kickoff_punt_election` (default
 
 - `kickoff_punt_spot`: the kicking team's own yard line (default 20).
 - `kickoff_punt_oob_penalty`: 12. The receiving team starts at its Delta spot plus 12, capped at the Delta ceiling.
-- `kickoff_punt_who`: "either" or "trailing".
+- `kickoff_punt_who`: "either", "trailing" or "trailing_or_tied".
 - Any Delta restart can be elected (after a score or an interception mark), never the opening possession, the second half or overtime.
 - The receiving team elects when the punt is worth at least 2 yards more than its Delta spot. The value counts muffs and return discounts: from the own 20, returns average the own 33 but the punt is worth the own 30.7; from the 25, 28.9 and 27.1; from the 30, 25.9 and 23.3 (750 forced kickoff punts).
 - The kicking team takes the infraction when Delta plus 12 is worth less to the receiver than the punt, and otherwise punts in play: the engine's normal punt, with no rush, block, bad snap or fake. A return for a discount restarts play for the team scored on.
@@ -37,6 +37,23 @@ The rule is in the engine behind an off switch, `kickoff_punt_election` (default
 Electing teams started about 11 yards past their Delta spot. From the 20, kickoff punts were muffed and lost about once every eight games and returned for a discount about once every 13.
 
 With 400 games, each comeback share is good to about 2 points either way. The fall in comebacks after three quarters is about twice that; the halftime figures and the trailing-only column could be noise. Points per drive on Delta restarts is not shown: drives are classed as power play or penalty kill by where they start, and electing moves leaders past their 20.
+
+## Trailing or tied only
+
+Ron asked about limiting the election to a team that trails or is tied. Same 400 games, punt from the own 20:
+
+| | Now | Trailing only | Trailing or tied |
+|---|---|---|---|
+| Points per team per game | 32.0 | 32.6 | 32.8 |
+| Games decided by 8 or fewer | 35% | 32% | 35% |
+| Halftime leader loses | 21.7% | 17.3% | 19.1% |
+| Leader after three quarters loses | 17.5% | 14.0% | 14.0% |
+| Elections per game | none | 2.6 | 3.1 |
+| Infractions taken per game | none | 0 | 0 |
+| Yards past the Delta spot | none | 9.1 | 10.0 |
+| Muffs lost per game | none | 0.09 | 0.13 |
+
+The kicking team never takes the infraction: a team that trails or is tied starts at its own 20 or better, so its Delta spot plus 12 (the own 32 or better) is always worth more than the punt (the own 30.7). The penalty would have to be under about 11 yards, less the deficit, before kicking out became a choice. Comebacks did not rise.
 
 ## Next
 
