@@ -731,84 +731,182 @@ def calculate_viperball_metrics(game_result: Dict, team: str) -> Dict:
 # Like baseball WAR — how valuable is this player vs. a replacement?
 # Built from YAR (yards above replacement) scaled to wins.
 
-_REPLACEMENT_LEVEL = {
-    "Zeroback": 3.8,
-    "Viper": 4.2,
-    "Halfback": 3.5,
-    "Wingback": 3.6,
-    "Slotback": 3.4,
-    "Keeper": 2.0,
-    "Offensive Line": 0.0,
-    "Defensive Line": 0.0,
-    "Upback": 3.0,
-    "Split End": 3.4,
-    "Concierge": 0.0,
-    "Rover": 1.0,
-    "Wide Monitor": 2.0,
+# How this is set (December 7, 2026 rebalance, measured on 960 simulated
+# college games, 160 team seasons):
+#
+# * Points per win comes from the league's own scoring. Across team seasons,
+#   win percentage rises 0.0225 for every point a game of scoring margin,
+#   which is 4 x points per team game / 2.7. So a win costs about 44 points
+#   of season margin when teams score 30 a game. The old value was 6, which
+#   made every number about seven times too big.
+# * Points per yard is the league's points divided by its yards from
+#   scrimmage (0.093). A game by game fit of points on yards gives 0.096.
+# * A completed kick pass is one set of yards with two players behind it.
+#   The passer and the receiver each get half. Before, the passer got all of
+#   the passing yards and the receiver all of the receiving yards, so every
+#   completion counted twice and the Zeroback, who throws 300 to 400 a
+#   season, ran away with the leaderboard.
+# * Replacement is 80 percent of the league average at the position, for
+#   touches, and 80 percent of the league average per kick pass for passers.
+#   That sits near the 20th percentile of regulars at every position.
+# * Turnovers cost two average drives of points (2 x 2.9), measured against
+#   the league's turnover rate on the same touches and throws. A thrown
+#   interception is charged in full to the passer. A fumble is charged at
+#   the league's lost rate, since about half of fumbles are recovered.
+# * There is no volume multiplier. The old log factor doubled the value of a
+#   400 touch player on top of counting every touch, which is what made
+#   high usage players look like they won 40 games.
+#
+# WAR still only sees the ball: rushing, laterals, receiving, passing and
+# ball security. Blocking, coverage and tackling are not in it, so
+# linemen, Concierges, Keepers, Rovers and Wide Monitors sit near zero.
+
+_WAR_PYTHAG_EXP = 2.7
+_WAR_REPLACEMENT_SHARE = 0.80
+_WAR_RECEIVING_SHARE = 0.5
+_WAR_TURNOVER_DRIVES = 2.0
+_WAR_MIN_POSITION_TOUCHES = 300
+
+# League values from the 960 game sample, used when a page has no league
+# to measure (a single game, an old export).
+_WAR_DEFAULTS = {
+    "points_per_game": 30.05,
+    "points_per_yard": 0.093,
+    "points_per_drive": 2.9,
+    "fumble_lost_rate": 0.53,
+    "fumble_rate": 0.020,
+    "int_rate": 0.041,
+    "pass_avg": 7.54,
+    "touch_avg": {
+        "Halfback": 2.91, "Slotback": 2.99, "Wingback": 3.22, "Viper": 3.50,
+        "Split End": 3.86, "Upback": 3.37, "Zeroback": 2.00, "Keeper": 3.22,
+        "Rover": 3.58, "Defensive Line": 3.59, "Offensive Line": 3.60,
+        "Concierge": 0.0,
+    },
+    "touch_avg_all": 3.02,
 }
 
-# Yards per kick pass a replacement passer gets: about four fifths of the
-# league average (6.3) and the 25th percentile of passers (5.1).
-_PASSING_REPLACEMENT_YPA = 5.0
-
-# Points per yard (league average) — used to convert YAR to wins
-_POINTS_PER_YARD = 0.08  # ~8 points per 100 yards
-_POINTS_PER_WIN = 6.0    # ~6 marginal points = 1 marginal win
+# Kept for callers that import it: replacement yards per touch at the
+# default league values.
+_REPLACEMENT_LEVEL = {pos: round(v * _WAR_REPLACEMENT_SHARE, 2)
+                      for pos, v in _WAR_DEFAULTS["touch_avg"].items()}
+_PASSING_REPLACEMENT_YPA = round(_WAR_DEFAULTS["pass_avg"] * _WAR_REPLACEMENT_SHARE, 2)
 
 
-def calculate_war(player_stats: Dict, position: str = "") -> float:
+def _war_parts(player_stats: Dict) -> Dict[str, float]:
+    """Split one player's line into touches, credited yards, passing and turnovers."""
+    g = lambda k: player_stats.get(k, 0) or 0
+    thrown = g("kick_passes_thrown")
+    receptions = g("kick_pass_receptions")
+    receiving = g("kick_pass_receiving_yards")
+    # ``touches`` counts a touch for every kick pass thrown and every catch.
+    touches = max(0, g("touches") - thrown)
+    # ``yards`` already holds receiving yards; half of them belong to the passer.
+    credited = g("yards") - receiving + _WAR_RECEIVING_SHARE * receiving
+    passing = player_stats.get("kick_pass_passing_yards")
+    if passing is None:
+        passing = g("kick_pass_yards")
+    return {"touches": touches, "credited": credited, "receptions": receptions,
+            "thrown": thrown, "passing": passing,
+            "ints": g("kick_pass_interceptions_thrown"), "fumbles": g("fumbles")}
+
+
+def war_league_context(players: List[Dict], team_lines: List[Dict]) -> Dict:
+    """League values WAR measures against, from one season's numbers.
+
+    ``players`` are season lines (touches, yards, kick pass fields, position).
+    ``team_lines`` hold one entry per team per game with ``points``,
+    ``total_yards`` and ``fumbles_lost``.
+    """
+    ctx = dict(_WAR_DEFAULTS)
+    ctx["touch_avg"] = dict(_WAR_DEFAULTS["touch_avg"])
+    pts = sum(t.get("points", 0) or 0 for t in team_lines)
+    yds = sum(t.get("total_yards", 0) or 0 for t in team_lines)
+    if team_lines and pts > 0:
+        ctx["points_per_game"] = pts / len(team_lines)
+    if pts > 0 and yds > 0:
+        ctx["points_per_yard"] = pts / yds
+    by_pos: Dict[str, List[float]] = {}
+    all_t = all_c = thrown = passing = fumbles = ints = 0.0
+    for p in players:
+        w = _war_parts(p)
+        tc = by_pos.setdefault(p.get("position", ""), [0.0, 0.0])
+        tc[0] += w["touches"]; tc[1] += w["credited"]
+        all_t += w["touches"]; all_c += w["credited"]
+        thrown += w["thrown"]; passing += w["passing"]; fumbles += w["fumbles"]
+        ints += w["ints"]
+    if all_t >= _WAR_MIN_POSITION_TOUCHES:
+        ctx["touch_avg_all"] = all_c / all_t
+    for pos, (t, c) in by_pos.items():
+        if t >= _WAR_MIN_POSITION_TOUCHES:
+            ctx["touch_avg"][pos] = c / t
+    if thrown >= _WAR_MIN_POSITION_TOUCHES:
+        ctx["pass_avg"] = passing / thrown
+        # A season saved before passers' interceptions were added up has
+        # none at all; then nobody is credited or charged for them.
+        ctx["int_rate"] = ints / thrown
+    if all_t >= _WAR_MIN_POSITION_TOUCHES:
+        ctx["fumble_rate"] = fumbles / all_t
+    lost = sum(t.get("fumbles_lost", 0) or 0 for t in team_lines)
+    if fumbles >= 50 and lost:
+        ctx["fumble_lost_rate"] = min(1.0, lost / fumbles)
+    return ctx
+
+
+def war_points_per_win(ctx: Optional[Dict] = None) -> float:
+    ctx = ctx or _WAR_DEFAULTS
+    return 4 * ctx["points_per_game"] / _WAR_PYTHAG_EXP
+
+
+def calculate_war(player_stats: Dict, position: str = "",
+                  league: Optional[Dict] = None) -> float:
     """Wins Above Replacement (WAR).
 
-    A fan says: "Their Viper is worth 1.8 WAR this season."
-    Same concept as baseball WAR — total player value in wins.
-
-    WAR = (yards_above_replacement * points_per_yard) / points_per_win
-    Scaled by volume (touches) with diminishing returns.
-
-    Positive = above replacement, negative = below replacement.
+    Yards a player produced beyond what a replacement at her position would
+    produce on the same touches, plus her share of kick pass yards beyond a
+    replacement passer, less turnovers, turned into points and then wins.
+    ``league`` comes from ``war_league_context``; without it the 960 game
+    sample values are used. Positive is above replacement.
     """
-    # A kick pass thrown counts as a touch in the box score, but its yards
-    # are passing yards, not the passer's own. Carrying and receiving value
-    # comes from the other touches; passing value from yards per kick pass
-    # against a replacement passer. Before this, every Zeroback carried a
-    # touch for each throw with no yards and showed a large negative WAR.
-    thrown = player_stats.get("kick_passes_thrown", 0) or 0
-    touches = max(0, (player_stats.get("touches", 0) or 0) - thrown)
-    yards = player_stats.get("yards", 0) or 0
-    war = 0.0
-    if touches:
-        replacement = _REPLACEMENT_LEVEL.get(position, 3.5)
-        yar_per_touch = yards / touches - replacement
-        # Volume factor: log scale so high-volume players don't dominate
-        volume_factor = math.log(touches + 1) / math.log(20)
-        war += (yar_per_touch * volume_factor * touches * _POINTS_PER_YARD) / _POINTS_PER_WIN
-    if thrown:
-        passing = player_stats.get("kick_pass_passing_yards")
-        if passing is None:
-            passing = player_stats.get("kick_pass_yards", 0) or 0
-        yar_per_throw = passing / thrown - _PASSING_REPLACEMENT_YPA
-        volume_factor = math.log(thrown + 1) / math.log(20)
-        war += (yar_per_throw * volume_factor * thrown * _POINTS_PER_YARD) / _POINTS_PER_WIN
-    return round(war, 2)
+    ctx = league or _WAR_DEFAULTS
+    w = _war_parts(player_stats)
+    ppy = ctx["points_per_yard"]
+    yards_above = 0.0
+    if w["touches"]:
+        avg = ctx["touch_avg"].get(position, ctx["touch_avg_all"])
+        yards_above += w["credited"] - _WAR_REPLACEMENT_SHARE * avg * w["touches"]
+    elif w["credited"]:
+        yards_above += w["credited"]
+    if w["thrown"]:
+        repl = _WAR_REPLACEMENT_SHARE * ctx["pass_avg"]
+        yards_above += (1 - _WAR_RECEIVING_SHARE) * (w["passing"] - repl * w["thrown"])
+    points = yards_above * ppy
+    turnover_points = _WAR_TURNOVER_DRIVES * ctx["points_per_drive"]
+    # Turnovers count against what an average ball handler gives up on the
+    # same touches and throws, so a sure handed player gains and a careless
+    # one loses.
+    # A line with no interception count (an older box) is not credited
+    # for interceptions it may have thrown; the same for fumbles.
+    ints_above = 0.0
+    if "kick_pass_interceptions_thrown" in player_stats:
+        ints_above = w["ints"] - ctx["int_rate"] * w["thrown"]
+    fumbles_above = 0.0
+    if "fumbles" in player_stats:
+        fumbles_above = w["fumbles"] - ctx["fumble_rate"] * w["touches"]
+    points -= turnover_points * (ints_above + ctx["fumble_lost_rate"] * fumbles_above)
+    return round(points / war_points_per_win(ctx), 2)
 
 
 def calculate_yar(player_stats: Dict, position: str = "") -> float:
-    """Yards Above Replacement (YAR) — kept for backward compat.
-
-    Internal building block for WAR. Measures raw yard advantage
-    over a replacement-level player.
-    """
-    touches = player_stats.get("touches", 0)
-    yards = player_stats.get("yards", 0)
-    if touches == 0:
-        return 0.0
-
-    yards_per_touch = yards / touches
-    replacement = _REPLACEMENT_LEVEL.get(position, 3.5)
-    yar_per_touch = yards_per_touch - replacement
-
-    volume_factor = math.log(touches + 1) / math.log(20)
-    return round(yar_per_touch * volume_factor, 2)
+    """Yards Above Replacement: the yards half of WAR, before turnovers."""
+    w = _war_parts(player_stats)
+    yar = 0.0
+    if w["touches"]:
+        avg = _WAR_DEFAULTS["touch_avg"].get(position, _WAR_DEFAULTS["touch_avg_all"])
+        yar += w["credited"] - _WAR_REPLACEMENT_SHARE * avg * w["touches"]
+    if w["thrown"]:
+        yar += (1 - _WAR_RECEIVING_SHARE) * (w["passing"] - _PASSING_REPLACEMENT_YPA * w["thrown"])
+    return round(yar, 1)
 
 
 def calculate_team_yar(player_stats_list: list) -> float:

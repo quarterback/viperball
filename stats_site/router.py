@@ -5306,11 +5306,16 @@ def _cached_college_player_agg(season):
         return cached
 
     player_agg = {}
+    team_lines = []
     for game in _all_college_games(season):
         if not game.completed or not getattr(game, "full_result", None):
             continue
         fr = game.full_result
         ps = fr.get("player_stats", {})
+        for side, pts in (("home", game.home_score), ("away", game.away_score)):
+            ts = (fr.get("stats") or {}).get(side) or {}
+            team_lines.append({"points": pts or 0, "total_yards": ts.get("total_yards", 0) or 0,
+                               "fumbles_lost": ts.get("fumbles_lost", 0) or 0})
         for side, t_name in [("home", game.home_team), ("away", game.away_team)]:
             conf = season.team_conferences.get(t_name, "")
             for p in ps.get(side, []):
@@ -5335,7 +5340,7 @@ def _cached_college_player_agg(season):
                         "rush_carries": 0, "rushing_tds": 0,
                         "lateral_receptions": 0, "lateral_assists": 0, "lateral_tds": 0,
                         "kick_pass_interceptions": 0, "kick_pass_receptions": 0,
-                        "kick_pass_ints": 0,
+                        "kick_pass_ints": 0, "kick_pass_interceptions_thrown": 0,
                         "kick_returns": 0, "punt_returns": 0,
                         "muffs": 0, "st_tackles": 0,
                         "keeper_tackles": 0, "kick_deflections": 0,
@@ -5366,7 +5371,7 @@ def _cached_college_player_agg(season):
                     "rush_carries", "rushing_tds",
                     "lateral_receptions", "lateral_assists", "lateral_tds",
                     "kick_pass_interceptions", "kick_pass_receptions",
-                    "kick_pass_ints",
+                    "kick_pass_ints", "kick_pass_interceptions_thrown",
                     "kick_returns", "punt_returns",
                     "muffs", "st_tackles",
                     "keeper_tackles", "kick_deflections",
@@ -5382,9 +5387,10 @@ def _cached_college_player_agg(season):
                 agg["pressures"] += (p.get("sacks", 0) or 0) + (p.get("hurries", 0) or 0)
                 agg["disruption"] += _disruption_score(p)
 
-    from engine.viperball_metrics import calculate_war, calculate_zbr, calculate_vpr
+    from engine.viperball_metrics import calculate_war, calculate_zbr, calculate_vpr, war_league_context
 
     players = list(player_agg.values())
+    war_league = war_league_context(players, team_lines)
     for r in players:
         r["yards"] = int(round(r.get("yards", 0)))
         r["rushing_yards"] = int(round(r.get("rushing_yards", 0)))
@@ -5404,7 +5410,7 @@ def _cached_college_player_agg(season):
         r["disruption"] = round(r["disruption"], 1)
         r["disruption_per_game"] = round(r["disruption"] / max(1, r["games_played"]), 1)
         # Sabermetrics
-        r["war"] = calculate_war(r, r.get("position", ""))
+        r["war"] = calculate_war(r, r.get("position", ""), war_league)
         r["zbr"] = calculate_zbr(r)
         r["vpr"] = calculate_vpr(r)
 
