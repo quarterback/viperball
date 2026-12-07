@@ -129,6 +129,11 @@ V2_ENGINE_CONFIG = {
     # The deepest a leading team restarts (its own 10) and the farthest a
     # trailing team restarts (field position 80, the opponent's 20).
     "delta_spot_floor": 10,
+    # 7th down flags (rules test, off by default): "per_half" gives each
+    # team one flag a half, "stack" two to use whenever. A team holding a
+    # flag plays 6th down like 5th, and if the 6th down play falls short it
+    # declares the flag and gets the down again.
+    "seventh_down_flags": None,
     "delta_spot_ceiling": 80,
     # DEF-08: explicit control for matched attribution study.
     "rush_credit_model": "weighted",
@@ -6810,6 +6815,39 @@ class ViperballEngine:
         return (edge(books.get(off), family_for(bucket))
                 - edge(books.get(dfn), family_for(bucket, defense=True)))
 
+    def _flag_half(self) -> int:
+        return 0 if self.state.quarter <= 2 else 1
+
+    def _seventh_down_flag_available(self, side=None) -> bool:
+        mode = V2_ENGINE_CONFIG.get("seventh_down_flags")
+        if not mode:
+            return False
+        side = side or self.state.possession
+        used = getattr(self, "_flags_used", {}).get(side, [0, 0])
+        if mode == "per_half":
+            return used[self._flag_half()] < 1
+        if mode == "stack_late" and self.state.quarter < 4:
+            return False  # a coach who saves both for the fourth quarter
+        return sum(used) < 2
+
+    def _seventh_down_flag(self) -> bool:
+        """The 6th down play fell short: declare a 7th down flag if the
+        offense holds one. The down goes back to 6 for one more snap."""
+        if not self._seventh_down_flag_available():
+            return False
+        side = self.state.possession
+        if not hasattr(self, "_flags_used"):
+            self._flags_used = {"home": [0, 0], "away": [0, 0]}
+            self._flag_log = []
+        self._flags_used[side][self._flag_half()] += 1
+        self._flag_log.append({"side": side, "quarter": self.state.quarter,
+                               "time": self.state.time_remaining,
+                               "field_position": self.state.field_position,
+                               "yards_to_go": self.state.yards_to_go,
+                               "play": self.state.play_number})
+        self.state.down = 6
+        return True
+
     def _delta_defense_read(self, play_family, kick=False) -> float:
         """The Delta defense adjusting during the drive. Once the offense has
         run this kind of play twice on a power play or penalty kill drive, a
@@ -10522,6 +10560,9 @@ class ViperballEngine:
         fp = self.state.field_position
         down = self.state.down
         ytg = self.state.yards_to_go
+        if down == 6 and self._seventh_down_flag_available():
+            # Holding a 7th down flag: 6th down is not the last down yet.
+            down = 5
 
         fg_distance = (100 - fp) + 10  # Match simulate_drop_kick / simulate_place_kick
 
@@ -11998,7 +12039,7 @@ class ViperballEngine:
             self.state.yards_to_go = pre_ytg - gained
             self.state.kick_mode = getattr(self, "_pre_play_kick_mode", self.state.kick_mode)
             play.result = "gain"
-            if self.state.down > 6:
+            if self.state.down > 6 and not self._seventh_down_flag():
                 # A bad spot short of the line on the last down.
                 self.change_possession()
                 self.state.field_position = 100 - self.state.field_position
@@ -12342,7 +12383,7 @@ class ViperballEngine:
             self._enforce_against_offense(penalty, pre_fp, pre_down, pre_ytg)
             penalty.enforcement = "previous_spot"
             penalty.nullified = True
-            if self.state.down > 6:
+            if self.state.down > 6 and not self._seventh_down_flag():
                 # Loss of down on the last down hands the ball over.
                 self.change_possession()
                 self.state.field_position = 100 - self.state.field_position
@@ -12518,7 +12559,7 @@ class ViperballEngine:
 
         self.state.down += 1
         self.state.yards_to_go += yards_lost
-        if self.state.down > 6:
+        if self.state.down > 6 and not self._seventh_down_flag():
             # A kneel on 6th down hands the ball over like any failed 6th down.
             play.result = PlayResult.TURNOVER_ON_DOWNS.value
             play.description += " — TURNOVER ON DOWNS"
@@ -16553,7 +16594,7 @@ class ViperballEngine:
                 self.state.yards_to_go = max(1, self.state.yards_to_go - max(0, fumble_yards))
                 self.apply_stamina_drain(3)
                 stamina = self.state.home_stamina if self.state.possession == "home" else self.state.away_stamina
-                if self.state.down > 6:
+                if self.state.down > 6 and not self._seventh_down_flag():
                     self.change_possession()
                     self.state.field_position = 100 - self.state.field_position
                     self.state.down = 1
@@ -16675,7 +16716,7 @@ class ViperballEngine:
             player.game_yards += yards_gained
             player.game_rushing_yards += yards_gained
             description = f"{ptag} {action} → {yards_gained}{goal_line_note}{mech_tag}"
-            if self.state.down > 6:
+            if self.state.down > 6 and not self._seventh_down_flag():
                 result = PlayResult.TURNOVER_ON_DOWNS
                 self.change_possession()
                 self.state.field_position = 100 - self.state.field_position
@@ -16846,7 +16887,7 @@ class ViperballEngine:
                 self.state.yards_to_go = max(1, self.state.yards_to_go - max(0, fumble_yards))
                 self.apply_stamina_drain(3)
                 stamina = self.state.home_stamina if self.state.possession == "home" else self.state.away_stamina
-                if self.state.down > 6:
+                if self.state.down > 6 and not self._seventh_down_flag():
                     self.change_possession()
                     self.state.field_position = 100 - self.state.field_position
                     self.state.down = 1
@@ -16962,7 +17003,7 @@ class ViperballEngine:
             carrier.game_yards += yards_gained
             carrier.game_rushing_yards += yards_gained
             description = f"{ptag} {variant['action']} via {sec_tag} → {yards_gained}{mech_tag}"
-            if self.state.down > 6:
+            if self.state.down > 6 and not self._seventh_down_flag():
                 result = PlayResult.TURNOVER_ON_DOWNS
                 self.change_possession()
                 self.state.field_position = 100 - self.state.field_position
@@ -17259,7 +17300,7 @@ class ViperballEngine:
                 self.state.down += 1
                 self.state.yards_to_go = max(1, self.state.yards_to_go - max(0, recovery_yds))
 
-                if self.state.down > 6:
+                if self.state.down > 6 and not self._seventh_down_flag():
                     self.change_possession()
                     self.state.field_position = 100 - self.state.field_position
                     self.state.down = 1
@@ -17445,7 +17486,7 @@ class ViperballEngine:
             ball_carrier.game_rushing_yards += yards_gained
             description = f"{chain_tags} lateral → {yards_gained}"
 
-            if self.state.down > 6:
+            if self.state.down > 6 and not self._seventh_down_flag():
                 result = PlayResult.TURNOVER_ON_DOWNS
                 self.change_possession()
                 self.state.field_position = 100 - self.state.field_position
@@ -17803,7 +17844,7 @@ class ViperballEngine:
             self.state.yards_to_go += sack_loss
             sack_result = PlayResult.GAIN
             sack_desc = f"{kicker_tag} SACKED by {player_tag(sacker)} for -{sack_loss}"
-            if self.state.down > 6:
+            if self.state.down > 6 and not self._seventh_down_flag():
                 sack_result = PlayResult.TURNOVER_ON_DOWNS
                 self.change_possession()
                 self.state.field_position = 100 - self.state.field_position
@@ -18086,7 +18127,7 @@ class ViperballEngine:
                     self.state.down += 1
                     self.state.yards_to_go -= total_yards
                     description = f"{chain_desc} → {total_yards}"
-                    if self.state.down > 6:
+                    if self.state.down > 6 and not self._seventh_down_flag():
                         result = PlayResult.TURNOVER_ON_DOWNS
                         self.change_possession()
                         self.state.field_position = 100 - self.state.field_position
@@ -18206,7 +18247,7 @@ class ViperballEngine:
                     receiver.game_kick_pass_receiving_yards += kick_distance
                     receiver.game_yards += kick_distance
 
-                    if self.state.down > 6:
+                    if self.state.down > 6 and not self._seventh_down_flag():
                         self.change_possession()
                         self.state.field_position = 100 - self.state.field_position
                         self.state.down = 1
@@ -18312,7 +18353,7 @@ class ViperballEngine:
                 self.state.yards_to_go -= yards_gained
                 description = f"{kicker_tag} {sf_label} to {receiver_tag} → {yards_gained}"
 
-                if self.state.down > 6:
+                if self.state.down > 6 and not self._seventh_down_flag():
                     result = PlayResult.TURNOVER_ON_DOWNS
                     self.change_possession()
                     self.state.field_position = 100 - self.state.field_position
@@ -18495,7 +18536,7 @@ class ViperballEngine:
 
         description = f"{kicker_tag} {sf_label} intended for {receiver_tag} — INCOMPLETE"
 
-        if self.state.down > 6:
+        if self.state.down > 6 and not self._seventh_down_flag():
             result = PlayResult.TURNOVER_ON_DOWNS
             self.change_possession()
             self.state.field_position = 100 - self.state.field_position
@@ -18610,7 +18651,7 @@ class ViperballEngine:
                 else:
                     self.state.down += 1
                     self.state.yards_to_go -= fake_gain
-                    if self.state.down > 6:
+                    if self.state.down > 6 and not self._seventh_down_flag():
                         self.change_possession()
                         self.state.field_position = 100 - self.state.field_position
                         self.state.down = 1
@@ -18726,7 +18767,7 @@ class ViperballEngine:
                     self.state.field_position = max(1, min(99, self.state.field_position + block_distance))
                     self.state.yards_to_go -= block_distance
                     self.state.down += 1
-                    turnover = self.state.down > 6
+                    turnover = self.state.down > 6 and not self._seventh_down_flag()
                     if turnover:
                         self.change_possession()
                         self.state.field_position = 100 - self.state.field_position  # Flip field
@@ -19207,7 +19248,7 @@ class ViperballEngine:
                     )
             else:
                 self.state.down += 1
-                if self.state.down > 6:
+                if self.state.down > 6 and not self._seventh_down_flag():
                     self.change_possession()
                     self.state.field_position = 100 - self.state.field_position
                     self.state.down = 1
@@ -19576,7 +19617,7 @@ class ViperballEngine:
                 self.state.field_position = max(1, self.state.field_position - loss)
                 self.state.yards_to_go += loss
                 self.state.down += 1
-                turnover = self.state.down > 6
+                turnover = self.state.down > 6 and not self._seventh_down_flag()
                 if turnover:
                     self.change_possession()
                     self.state.field_position = 100 - self.state.field_position
