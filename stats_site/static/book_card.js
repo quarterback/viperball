@@ -41,9 +41,9 @@
       }
       var inn = node('div', 'bk-in');
       var head = node('div');
-      head.appendChild(node('span', 'bk-tag', fallback ? 'NO BOOK PICKED: THE SCHOOL BASE BOOK' : 'PLAYBOOK'));
       head.appendChild(node('p', 'bk-big', b.name));
-      var sub = 'Base school ' + (school.name || b.school) + (school.football ? ' (' + school.football + ')' : '');
+      var sub = (fallback ? 'No book picked, so this is the school base book. ' : '') +
+        'Base school ' + (school.name || b.school) + (school.football ? ' (' + school.football + ')' : '');
       if (side === 'offense' && lean) sub += '. Leans on ' + FORM[lean] + ' formation';
       if (side === 'defense' && school.look) sub += '. ' + school.look;
       head.appendChild(node('p', 'bk-sub', sub));
@@ -53,7 +53,7 @@
       pk.forEach(function (x) { x[1].needs.forEach(function (n) { if (!seen[n.tag]) { seen[n.tag] = 1; needs.push(n); } }); });
       if (needs.length) {
         var nd = node('div');
-        nd.appendChild(node('span', 'bk-tag', 'ROSTER IT NEEDS'));
+        nd.appendChild(node('span', 'bk-tag', 'Roster it needs'));
         var ul = node('ul', 'bk-needs');
         needs.forEach(function (n) { var li = node('li', null, n.tag); if (n.plain) li.title = n.plain; ul.appendChild(li); });
         nd.appendChild(ul);

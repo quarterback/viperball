@@ -5,6 +5,7 @@
 {% from "_realign.html" import realign_editor, realign_assets %}
 {% from "_nationality_editor.html" import nationality_editor %}
 {% from "_style_pick.html" import style_pick_assets, book_card_assets %}
+{% from "_delta_pick.html" import delta_pick, delta_pick_assets %}
 {% set here = '/stats/dynasty/' ~ session_id ~ '/' %}
 {% set c = status.coach %}
 {% set steps = [('nil', 'NIL budget'), ('portal', 'Transfer portal'), ('recruiting', 'Recruiting'), ('ready', 'Finalize')] %}
@@ -14,6 +15,7 @@
 {{ realign_assets() }}
 {{ style_pick_assets() }}
 {{ book_card_assets() }}
+{{ delta_pick_assets() }}
 <style>
 /* Dynasty hub as a career mode home: the program up top, this year's
    action next to it, then the steps and everything else under tabs. */
@@ -256,6 +258,11 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
         <fieldset>
           <legend class="vb-h4">{{ c.team }} style</legend>
           <div class="ck-selects">{{ style_selects(styles, '') }}</div>
+        </fieldset>
+        <fieldset>
+          <legend class="vb-h4">{{ c.team }} Delta units</legend>
+          <p class="vb-meta">Power play and penalty kill schemes. Pick one to make it the program's choice; it stays through staff changes. The coordinator's ratings decide how well each unit runs its scheme.</p>
+          {{ delta_pick('delta_schemes.', delta_book, delta_stc) }}
         </fieldset>
         <fieldset>
           <legend class="vb-h4">{{ c.team }} playbooks</legend>

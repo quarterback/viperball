@@ -117,8 +117,11 @@ def init_db():
 # A dynasty save is about 30 MB, and the live save already holds the whole
 # session, so copying every dynasty save into history filled the server's
 # disk within a few seasons. Dynasty saves keep no history.
+# The graduate bridge (high school pipeline and graduate pools) is rewritten
+# every offseason and only its newest copy is ever read.
 _NO_HISTORY_TYPES = frozenset({"box_score", "season_archive_meta",
-                               "college_live", "college_live_meta", "dynasty"})
+                               "college_live", "college_live_meta", "dynasty",
+                               "cvl_wvl_bridge"})
 
 
 def clear_heavy_history() -> int:
@@ -551,6 +554,13 @@ def save_graduating_pool(
         user_id=user_id,
     )
     _log.info(f"Bridge: published {len(player_cards)} graduates from {dynasty_name} Y{year}")
+    # Keep the two newest classes per dynasty. Older pools were never
+    # deleted and grew the saves file every season.
+    prefix = f"{dynasty_name}_graduates_"
+    for meta in list_saves(save_type=_BRIDGE_TYPE, user_id=user_id):
+        key = meta["save_key"]
+        if key.startswith(prefix) and key[len(prefix):].isdigit() and int(key[len(prefix):]) < year - 1:
+            delete_blob(_BRIDGE_TYPE, key, user_id=user_id)
     return save_key
 
 
@@ -1738,6 +1748,18 @@ def disk_status() -> dict:
         except OSError:
             pass
     out["db_mb"] = round(size / 1e6, 1)
+    # Space freed inside the database by deleted saves. The file keeps its
+    # size, but new saves reuse this space before the file grows.
+    try:
+        conn = sqlite3.connect(str(path))
+        try:
+            pages = conn.execute("PRAGMA freelist_count").fetchone()[0]
+            page = conn.execute("PRAGMA page_size").fetchone()[0]
+        finally:
+            conn.close()
+        out["reusable_mb"] = round(pages * page / 1e6, 1)
+    except sqlite3.Error:
+        out["reusable_mb"] = None
     try:
         du = shutil.disk_usage(str(path.parent))
         out["free_mb"] = round(du.free / 1e6, 1)
@@ -1900,6 +1922,35 @@ def copy_box_scores(src_session_id: str, dst_session_id: str, user_id: str = "de
              user_id, _BOX_SCORE_TYPE, f"{src_session_id}__%"),
         )
         conn.commit()
+    finally:
+        conn.close()
+
+
+def keep_only_box_scores(session_id: str, keep_keys, user_id: str = "default") -> int:
+    """Delete a session's box scores except the given keys (full save
+    keys). Box scores only matter for the season being played, so a save
+    keeps its current season's games and nothing older. Returns rows
+    deleted. After deleting, the write ahead log is truncated so the freed
+    space is usable even when the disk was full."""
+    keep = set(keep_keys)
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT save_key FROM saves WHERE user_id=? AND save_type=? AND save_key LIKE ?",
+            (user_id, _BOX_SCORE_TYPE, f"{session_id}__%"),
+        ).fetchall()
+        stale = [k for (k,) in rows if k not in keep]
+        if stale:
+            conn.executemany(
+                "DELETE FROM saves WHERE user_id=? AND save_type=? AND save_key=?",
+                [(user_id, _BOX_SCORE_TYPE, k) for k in stale],
+            )
+            conn.commit()
+            try:
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            except sqlite3.Error:
+                pass
+        return len(stale)
     finally:
         conn.close()
 
