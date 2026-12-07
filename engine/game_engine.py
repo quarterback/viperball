@@ -9542,7 +9542,58 @@ class ViperballEngine:
     # 28.9 and 25.9, but about 3.5 percent are muffed and lost and 2.5
     # percent go back for a discount, and points per drive rise 0.042 a
     # yard, so the risk takes about 2.5 yards off.
-    _KICKOFF_PUNT_EXPECT = {20: 30.7, 25: 27.1, 30: 23.3}
+    _KICKOFF_PUNT_EXPECT = {15: 35.5, 20: 30.7, 25: 27.1, 30: 23.3}
+    # Where a kept kickoff punt from the own 15 or 20 is fielded and returned
+    # to, by fifths (10th to 90th percentile), and the outcome shares: a
+    # return for a discount and a muff the kicking team recovers (about at
+    # the kicking team's own 70). Used late in a game, when the spread of
+    # returns matters as well as the average.
+    _KICKOFF_PUNT_RETURNS = {15: (21, 31, 38, 45, 55), 20: (18, 26, 33, 39, 49)}
+    _KICKOFF_PUNT_TD, _KICKOFF_PUNT_LOST, _KICKOFF_PUNT_LOST_FP = 0.027, 0.036, 70
+
+    def _kickoff_punt_oob_chance(self, kicking: str) -> float:
+        """Chance a kickoff punt goes out of bounds by accident: worse with a
+        poor placement punter, wind over 8 mph and rain."""
+        kick_team = self.home_team if kicking == "home" else self.away_team
+        try:
+            placement = self._punter(kick_team)[1].placement
+        except Exception:
+            placement = 70
+        wind = self.weather_info.get("wind_mph", 0.0)
+        wet = max(0.0, -self.weather_info.get("kick_accuracy_modifier", 0.0))
+        p = (V2_ENGINE_CONFIG.get("kickoff_punt_oob_accident", 0.045)
+             * max(0.4, min(2.0, 1 + (70 - placement) / 40))
+             * (1 + max(0.0, wind - 8) / 15) * (1 + 5 * wet))
+        return min(0.35, p)
+
+    def _elect_win_chances(self, receiving: str, delta_spot: int, penalty_spot: int,
+                           spot: int, p_oob: float):
+        """Late in a game: the receiving team's chance to win taking the Delta
+        spot, the 12 yard infraction, and a punt kept in play. None when the
+        game manager is not running."""
+        gm = getattr(self, "_gm", None)
+        if gm is None:
+            return None
+        from .game_management import win_chance
+        lead = (self.state.home_score - self.state.away_score) * (1 if receiving == "home" else -1)
+        own, opp = gm.split_possessions(gm.possessions_left(receiving), True, receiving)
+        later_own, later_opp = [20.0] * own, [20.0] * opp
+
+        def wc(new_lead, start=None, opp_first=None):
+            mine = ([start] if start is not None else []) + later_own
+            theirs = ([opp_first] if opp_first is not None else []) + later_opp
+            return win_chance(new_lead, mine, theirs)
+        returns = self._KICKOFF_PUNT_RETURNS.get(spot) or tuple(
+            r - 0.9 * (spot - 20) for r in self._KICKOFF_PUNT_RETURNS[20])
+        p_td, p_lost = self._KICKOFF_PUNT_TD, self._KICKOFF_PUNT_LOST
+        keep = (1 - p_td - p_lost) / len(returns)
+        kicker_restart = self._delta_spot(-(lead + 6))
+        in_play = (sum(keep * wc(lead, r) for r in returns)
+                   + p_td * wc(lead + 6, None, kicker_restart)
+                   + p_lost * wc(lead, None, self._KICKOFF_PUNT_LOST_FP))
+        penalty = wc(lead, penalty_spot)
+        in_play = (1 - p_oob) * in_play + p_oob * penalty
+        return wc(lead, delta_spot), penalty, in_play
 
     def _kickoff_punt_election(self, receiving: str, delta_spot: int):
         """The receiving team's choice of a kickoff punt over its Delta spot,
@@ -9560,15 +9611,30 @@ class ViperballEngine:
                              * (1 if receiving == "home" else -1), 1),
                "delta_spot": delta_spot, "elected": False}
         self.__dict__.setdefault("_kickoff_punts", []).append(log)
-        if expect - delta_spot <= cfg.get("kickoff_punt_margin", 2):
-            return None
         who = cfg.get("kickoff_punt_who", "either")
         if (who == "trailing" and log["lead"] >= 0) or (who == "trailing_or_tied" and log["lead"] > 0):
             return None
-        log["elected"] = True
         penalty_spot = min(cfg.get("delta_spot_ceiling", 80),
                            delta_spot + cfg.get("kickoff_punt_oob_penalty", 12))
-        if penalty_spot < expect:
+        p_oob = self._kickoff_punt_oob_chance(kicking)
+        gm = getattr(self, "_gm", None)
+        late = (gm is not None and self.state.quarter == 4 and gm.game_seconds_left() < 300)
+        chances = self._elect_win_chances(receiving, delta_spot, penalty_spot, spot, p_oob) if late else None
+        if chances is not None:
+            # Late: the chance to win decides, so a team that needs a big
+            # play can trust its return unit over a long field.
+            delta_wc, penalty_wc, play_wc = chances
+            log["win_chance"] = {"delta": round(delta_wc, 3), "penalty": round(penalty_wc, 3),
+                                 "in_play": round(play_wc, 3)}
+            if min(play_wc, penalty_wc) <= delta_wc + 0.002:
+                return None
+            kick_out = penalty_wc < play_wc
+        else:
+            if expect - delta_spot <= cfg.get("kickoff_punt_margin", 2):
+                return None
+            kick_out = penalty_spot < expect
+        log["elected"] = True
+        if kick_out:
             # The kicking team takes the infraction: the receiving team
             # starts at its Delta spot plus the penalty.
             log.update(kick="out_of_bounds", start=penalty_spot, possession="receiving")
@@ -9576,19 +9642,8 @@ class ViperballEngine:
             self.state.field_position = penalty_spot
             return "out_of_bounds"
         # An accident: the punt is shanked or the wind takes it into touch.
-        kick_team = self.home_team if kicking == "home" else self.away_team
-        try:
-            _, profile = self._punter(kick_team)
-            placement = profile.placement
-        except Exception:
-            placement = 70
-        wind = self.weather_info.get("wind_mph", 0.0)
-        wet = max(0.0, -self.weather_info.get("kick_accuracy_modifier", 0.0))
-        p_oob = (cfg.get("kickoff_punt_oob_accident", 0.045)
-                 * max(0.4, min(2.0, 1 + (70 - placement) / 40))
-                 * (1 + max(0.0, wind - 8) / 15) * (1 + 5 * wet))
         log["p_oob"] = round(p_oob, 3)
-        if random.random() < min(0.35, p_oob):
+        if random.random() < p_oob:
             log.update(kick="out_of_bounds_accident", start=penalty_spot, possession="receiving")
             self.state.possession = receiving
             self.state.field_position = penalty_spot
@@ -9606,6 +9661,13 @@ class ViperballEngine:
             self._in_kickoff_punt = False
         log.update(kick="in_play", result=play.result, start=self.state.field_position,
                    possession="receiving" if self.state.possession == receiving else "kicking")
+        # The clock starts when the receiving team touches the ball: the
+        # return runs time, a ball nobody touches (a pindown) does not.
+        if play.result != "pindown":
+            ret = (getattr(self, "_st_event", None) or {}).get("return_yards", 0) or 0
+            run = round(3 + max(0, ret) / 7)
+            self.state.time_remaining = max(0, self.state.time_remaining - run)
+            log["clock"] = run
         scored = (self.state.home_score, self.state.away_score) != before
         if play.result == "punt_return_td" or (scored and self.state.possession == receiving
                                                and play.result != "pindown"):

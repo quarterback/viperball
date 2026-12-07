@@ -12,7 +12,7 @@ The rule is in the engine behind an off switch, `kickoff_punt_election` (default
 
 - `kickoff_punt_spot`: the kicking team's own yard line (default 20).
 - `kickoff_punt_oob_penalty`: 12. The receiving team starts at its Delta spot plus 12, capped at the Delta ceiling.
-- `kickoff_punt_who`: "either", "trailing" or "trailing_or_tied".
+- `kickoff_punt_who`: "either", "trailing" or "trailing_or_tied" (the proposed rule).
 - Any Delta restart can be elected (after a score or an interception mark), never the opening possession, the second half or overtime.
 - The receiving team elects when the punt is worth at least 2 yards more than its Delta spot. The value counts muffs and return discounts: from the own 20, returns average the own 33 but the punt is worth the own 30.7; from the 25, 28.9 and 27.1; from the 30, 25.9 and 23.3 (750 forced kickoff punts).
 - The kicking team takes the infraction when Delta plus 12 is worth less to the receiver than the punt, and otherwise punts in play: the engine's normal punt, with no rush, block, bad snap or fake. A return for a discount restarts play for the team scored on.
@@ -70,6 +70,37 @@ Ron pointed out that the first runs had no accidents: no shanked punts, no wind 
 | Accidental infractions per game | none | 0 | 0.15 | 0 | 0.10 |
 
 With accidents, trailing or tied comes out level with the current game on comebacks and close games, within the 2 point noise of 400 games, at about 1.4 more points a team. Either team from the 30 still loses comebacks.
+
+## The other agent's proposal, in full games
+
+Another agent proposed the rule in full ([kickoff_punt_elect_five_version_report.md](kickoff_punt_elect_five_version_report.md)). Ron's ruling: a team may elect whenever it is receiving and is tied or trailing, with no limit by half or number. Added for this run: the return runs the clock from the receiving team's first touch (3 seconds plus a second for every 7 yards returned; a pindown nobody touches runs none), a value for the own 15 (worth the own 35.5; returns average the own 37.7), and a late game decision. In the last five minutes the receiving team compares its chance to win at the Delta spot, after the infraction and with the punt in play, using the head coach's win chance model with the spread of returns, discounts and lost muffs, so a team that needs a big play can trust its return unit. The kicking team answers the same way.
+
+400 games per version, same seeds and matchups:
+
+| | Now | A: own 20, trailing | B: own 20, tied or trailing | C: own 15, tied or trailing |
+|---|---|---|---|---|
+| Points per team per game | 32.0 | 33.3 | 33.2 | 32.9 |
+| Average margin | 14.5 | 14.2 | 14.2 | 15.4 |
+| Games decided by 8 or fewer | 35% | 36% | 37% | 33% |
+| Halftime leader loses | 21.7% | 22.4% | 22.1% | 17.9% |
+| Leader after three quarters loses | 17.5% | 18.0% | 18.9% | 11.8% |
+| Elects per game | none | 2.56 | 3.02 | 4.42 |
+| Live kicks per game | none | 2.46 | 2.90 | 2.85 |
+| Infractions per game, deliberate | none | 0 | 0 | 1.43 |
+| Infractions per game, accidental | none | 0.10 | 0.12 | 0.15 |
+| Yards past the Delta spot | none | +9.4 | +10.0 | +10.0 |
+| Return discounts per game | none | 0.095 | 0.098 | 0.075 |
+| Muffs lost per game | none | 0.045 | 0.075 | 0.107 |
+| Elects decided on win chance, per game | none | 0.31 | 0.31 | 0.35 |
+
+Share of eligible restarts elected:
+
+| | Tied | Down 0.5 to 5 | Down 5.5 to 9 | Down 9.5 to 15 | Down 15.5 or more |
+|---|---|---|---|---|---|
+| B: own 20 | 97% | 99% | 55% | 0% | 0% |
+| C: own 15 | 100% | 100% | 100% | 67% | 0% |
+
+B holds the current game's balance (every comeback and close game figure within the 2 point noise of 400 games) and gives about three live kicks a game. C gives more elects but in full games the leader after three quarters lost 11.8 percent, 2.5 times the noise below the current game, and its kicking team concedes the infraction on purpose 1.4 times a game. Elects are close to all or nothing by deficit because coaches decide on value alone outside the last five minutes; coach traits could spread them.
 
 ## Next
 
