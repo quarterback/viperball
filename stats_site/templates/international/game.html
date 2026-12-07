@@ -127,16 +127,16 @@
   {{ section_header('Kicking') }}
   {% if as_.get('drop_kicks_attempted') or hs.get('drop_kicks_attempted') %}
   <tr>
-    <td class="num">{{ as_.get('drop_kicks_made', 0) }}/{{ as_.get('drop_kicks_attempted', 0) }}</td>
-    <td>Drop kicks (made/att)</td>
-    <td class="num">{{ hs.get('drop_kicks_made', 0) }}/{{ hs.get('drop_kicks_attempted', 0) }}</td>
+    <td class="num">{{ as_.get('drop_kicks_made', 0) }}-{{ as_.get('drop_kicks_attempted', 0) }}</td>
+    <td>Snap kicks (Made-Att)</td>
+    <td class="num">{{ hs.get('drop_kicks_made', 0) }}-{{ hs.get('drop_kicks_attempted', 0) }}</td>
   </tr>
   {% endif %}
   {% if as_.get('place_kicks_attempted') or hs.get('place_kicks_attempted') %}
   <tr>
-    <td class="num">{{ as_.get('place_kicks_made', 0) }}/{{ as_.get('place_kicks_attempted', 0) }}</td>
-    <td>Place kicks (made/att)</td>
-    <td class="num">{{ hs.get('place_kicks_made', 0) }}/{{ hs.get('place_kicks_attempted', 0) }}</td>
+    <td class="num">{{ as_.get('place_kicks_made', 0) }}-{{ as_.get('place_kicks_attempted', 0) }}</td>
+    <td>Field goals (Made-Att)</td>
+    <td class="num">{{ hs.get('place_kicks_made', 0) }}-{{ hs.get('place_kicks_attempted', 0) }}</td>
   </tr>
   {% endif %}
   {% endif %}

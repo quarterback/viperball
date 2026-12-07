@@ -1096,7 +1096,8 @@ class GameManager:
             win = {None: go_wc}
             for kick, p in kicks.items():
                 pts = 5 if kick.value == "drop_kick" else 3
-                restart = max(1, min(80, base + lead + pts))
+                from .game_engine import ViperballEngine
+                restart = ViperballEngine._delta_spot(-(lead + pts))
                 win[kick] = p * wc(lead + pts, restart) + (1 - p) * wc(lead, 20)
             if "punt_spot" in ctx and ctx.get("punt_spot") is not None and None in values:
                 for k in values:

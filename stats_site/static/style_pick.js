@@ -57,7 +57,6 @@
       card.innerHTML = '';
       if (kind !== 'st') card.appendChild(field(kind, s));
       var inn = node('div', 'sp-in');
-      inn.appendChild(node('span', 'sp-tag', 'PLAYS LIKE'));
       inn.appendChild(node('p', 'sp-big', s.football || s.name));
       var sub = kind === 'offense'
         ? 'Lines up mostly ' + (FORM[s.formations[0]] || '') + (s.formations[1] ? ', then ' + (FORM[s.formations[1]] || '') : '')

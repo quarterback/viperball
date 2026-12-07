@@ -97,6 +97,12 @@ def _playbook_cards():
 templates.env.globals["playbook_cards"] = _playbook_cards
 
 
+def _delta_units():
+    from stats_site.style_scouting import delta_units
+    return delta_units()
+templates.env.globals["delta_units"] = _delta_units
+
+
 @__import__("functools").lru_cache(maxsize=None)
 def _asset_url(name):
     """/stats/static/<name>?v=<content hash>, so a phone that cached an older
@@ -1621,6 +1627,8 @@ async def college_new_submit(request: Request):
                 "offense_style": form.get(f"h{i}_offense_style") or "balanced",
                 "defense_style": form.get(f"h{i}_defense_style") or "swarm",
                 "st_scheme": form.get(f"h{i}_st_scheme") or "aces",
+                **{f"delta_{u}": form.get(f"h{i}_delta_{u}") for u in ("ppo", "ppd", "pko", "pkd")
+                   if form.get(f"h{i}_delta_{u}")},
             }
     confs = _form_conferences(form)
     from api.main import conference_size_problem
@@ -1643,6 +1651,7 @@ async def college_new_submit(request: Request):
         computer_playbooks=form.get("computer_playbooks") == "1",
         keep_play_by_play=form.get("keep_play_by_play") == "1",
         bonus_possessions=form.get("bonus_possessions") == "1",
+        seventh_down_flags=form.get("seventh_down_flags") == "1",
         conferences=confs,
         num_conferences=len(confs) if confs else 10,
         custom_programs=custom or None,
@@ -1872,6 +1881,7 @@ async def dynasty_new_submit(request: Request):
         "playbooks": _book_choices(form),
         "computer_playbooks": form.get("computer_playbooks") == "1",
         "bonus_possessions": form.get("bonus_possessions") == "1",
+        "seventh_down_flags": form.get("seventh_down_flags") == "1",
         "starting_year": _form_int(form, "starting_year", 2026),
         "program_archetype": form.get("program_archetype") or None,
         "history_years": _form_int(form, "history_years", 0),
@@ -2055,6 +2065,14 @@ async def dynasty_hub(request: Request, session_id: str):
     _dyn = sess.get("dynasty")
     _coach_team = getattr(getattr(_dyn, "coach", None), "team_name", None)
     ctx["current_books"] = (getattr(_dyn, "playbook_assignments", {}) or {}).get(_coach_team, {}) if _dyn else {}
+    # The program's Delta book and coordinator, for the special teams units.
+    _staff = ((getattr(_dyn, "_coaching_staffs", None) or {}).get(_coach_team) or {}) if _dyn else {}
+    ctx["delta_stc"] = _staff.get("stc")
+    _book = ((getattr(_dyn, "_team_installations", None) or {}).get(_coach_team) or {}).get("delta_schemes")
+    if not _book and _staff.get("stc") is not None:
+        from engine.delta_schemes import choose_book
+        _book = choose_book(_staff)
+    ctx["delta_book"] = _book
     ctx["view"] = request.query_params.get("view", "command")
     if ctx["view"] == "editor":
         code, mix_view = await _api_call("GET", f"/sessions/{session_id}/dynasty/nationality-mix")
@@ -3555,6 +3573,7 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
                 "salary": card.contract_salary,
                 "years_left": card.contract_years_remaining,
                 "face_src": _coach_face_url_for(card.coach_id, card.gender, team_name, card.age),
+                "power_play": card.power_play, "penalty_kill": card.penalty_kill,
             })
 
     # ── Postseason history ──
@@ -3758,8 +3777,19 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
     except Exception:
         team_chemistry = None
 
+    # The program's four Delta schemes and how well it knows each.
+    delta_now = []
+    _book = ((getattr(season, "team_installations", None) or {}).get(team_name) or {}).get("delta_schemes")
+    if _book:
+        from engine import delta_schemes as _ds
+        _by = {"stc": "coordinator's pick", "head_coach": "head coach's pick", "program": "program's pick"}
+        for _f in _ds.FAMILIES:
+            _sc = _ds.scheme_for(_book, _f)
+            delta_now.append({"unit": _ds.UNIT_LABELS[_f], "scheme": _sc.label,
+                              "by": _by.get((_book.get("chosen_by") or {}).get(_f), ""),
+                              "known": int(round(_ds.proficiency(_book, _f)))})
     return templates.TemplateResponse("college/team.html", _ctx(
-        request, section="college", session_id=session_id,
+        request, section="college", session_id=session_id, delta_now=delta_now,
         team=team, team_name=team_name, players=players,
         record=team_record, games=team_games, prestige=prestige,
         team_stats=team_season_stats,
@@ -6169,6 +6199,7 @@ _TEAM_INIT_FIELDS = {
     # Efficiency / Delta / Bonus
     "delta_yards": 0, "bonus_possessions": 0, "bonus_scores": 0,
     "bonus_yards": 0, "delta_drives": 0, "delta_scores": 0,
+    "pp_drives": 0, "pp_scores": 0, "opp_pp_drives": 0, "opp_pp_scores": 0,
     "epa": 0, "viper_eff_sum": 0, "team_rating_sum": 0,
     "viper_eff_n": 0, "team_rating_n": 0,
     "down_4_att": 0, "down_4_conv": 0,
@@ -6298,6 +6329,7 @@ def _cached_college_team_agg(season):
             a["delta_yards"] += s.get("delta_yards", 0)
             a["delta_drives"] += s.get("delta_drives", 0)
             a["delta_scores"] += s.get("delta_scores", 0)
+            _add_pp_pk(a, s, opp_s)
             a["bonus_possessions"] += s.get("bonus_possessions", 0)
             a["bonus_scores"] += s.get("bonus_possession_scores", 0)
             a["bonus_yards"] += s.get("bonus_possession_yards", 0)
@@ -6386,6 +6418,7 @@ def _cached_college_team_agg(season):
             conv = t[f"down_{d}_conv"]
             t[f"down_{d}_rate"] = round(conv / max(1, att) * 100, 1) if att > 0 else 0.0
         t["kill_rate"] = round(t["delta_scores"] / max(1, t["delta_drives"]) * 100, 1) if t["delta_drives"] > 0 else None
+        _pp_pk_rates(t)
         # W-L from standings
         rec = season.standings.get(t["team"])
         if rec:
@@ -7030,6 +7063,7 @@ def pro_team_stats(request: Request, league: str, session_id: str, sort: str = "
         "opp_penalties": 0, "opp_penalty_yards": 0,
         # Efficiency / Delta / Bonus
         "delta_yards": 0, "delta_drives": 0, "delta_scores": 0,
+        "pp_drives": 0, "pp_scores": 0, "opp_pp_drives": 0, "opp_pp_scores": 0,
         "bonus_possessions": 0, "bonus_scores": 0, "bonus_yards": 0,
         "epa": 0, "viper_eff_sum": 0, "team_rating_sum": 0,
         "viper_eff_n": 0, "team_rating_n": 0,
@@ -7127,6 +7161,7 @@ def pro_team_stats(request: Request, league: str, session_id: str, sort: str = "
                 a["delta_yards"] += s.get("delta_yards", 0)
                 a["delta_drives"] += s.get("delta_drives", 0)
                 a["delta_scores"] += s.get("delta_scores", 0)
+                _add_pp_pk(a, s, opp_s)
                 a["bonus_possessions"] += s.get("bonus_possessions", 0)
                 a["bonus_scores"] += s.get("bonus_possession_scores", 0)
                 a["bonus_yards"] += s.get("bonus_possession_yards", 0)
@@ -7210,6 +7245,7 @@ def pro_team_stats(request: Request, league: str, session_id: str, sort: str = "
             conv = t[f"down_{d}_conv"]
             t[f"down_{d}_rate"] = round(conv / max(1, att) * 100, 1) if att > 0 else 0.0
         t["kill_rate"] = round(t["delta_scores"] / max(1, t["delta_drives"]) * 100, 1) if t["delta_drives"] > 0 else None
+        _pp_pk_rates(t)
         rec = season.standings.get(t["team_key"])
         if rec:
             t["wins"] = rec.wins
@@ -8648,6 +8684,26 @@ def archive_awards(request: Request, archive_key: str):
         request, section="archives", archive=data, archive_key=archive_key,
         awards=data.get("awards"),
     ))
+
+
+def _add_pp_pk(a, s, opp_s):
+    """Power play and penalty kill counts, the hockey way: a team's own
+    power play drives and scores, and the opponent's power play drives it
+    faced and the scores it allowed on them."""
+    pp = ((s or {}).get("dye") or {}).get("power_play") or {}
+    opp_pp = ((opp_s or {}).get("dye") or {}).get("power_play") or {}
+    a["pp_drives"] = a.get("pp_drives", 0) + pp.get("count", 0)
+    a["pp_scores"] = a.get("pp_scores", 0) + pp.get("scores", 0)
+    a["opp_pp_drives"] = a.get("opp_pp_drives", 0) + opp_pp.get("count", 0)
+    a["opp_pp_scores"] = a.get("opp_pp_scores", 0) + opp_pp.get("scores", 0)
+
+
+def _pp_pk_rates(t):
+    """PP% is the share of a team's power play drives that score. PK% is
+    the share of opponent power play drives it held scoreless."""
+    t["pp_pct"] = round(t["pp_scores"] / t["pp_drives"] * 100, 1) if t.get("pp_drives") else None
+    t["pk_pct"] = (round((1 - t["opp_pp_scores"] / t["opp_pp_drives"]) * 100, 1)
+                   if t.get("opp_pp_drives") else None)
 
 
 def _aggregate_archive_team_stats(schedule: list, team_name: str) -> dict | None:

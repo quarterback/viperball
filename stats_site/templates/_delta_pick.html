@@ -1,0 +1,59 @@
+{# The four Delta units under special teams: power play offense and defense,
+   penalty kill offense and defense. Each is a plain select of that unit's
+   schemes (engine/delta_schemes.py). The first option leaves the pick to
+   the staff: the head coach, leaning on her special teams coordinator as
+   much as she delegates. A picked scheme is the program's choice and stays
+   through staff changes.
+
+   prefix: field name before the unit key ("h0_delta_" or "delta_schemes.").
+   book: the program's current Delta book, if it has one, to name what the
+   staff runs now and how well the team knows each scheme.
+   stc: the special teams coordinator, if known, for her two ratings.
+   static/delta_pick.js updates the line under each select. #}
+{% macro delta_pick(prefix, book=None, stc=None) %}
+{% set units = delta_units() %}
+<div class="dp" data-dp>
+  {% if stc %}
+  <div class="dp-coach">
+    <span>Coordinator {{ stc.full_name }}</span>
+    <span>Power play <b>{{ stc.power_play }}</b></span>
+    <span>Penalty kill <b>{{ stc.penalty_kill }}</b></span>
+  </div>
+  {% endif %}
+  {% for u in units %}
+  {% set current = book.get(u.key) if book else None %}
+  {% set locked = book and (book.get('locked') or {}).get(u.key) %}
+  {% set staff_pick = (u.schemes|selectattr('sid', 'equalto', current)|first) if current and not locked else None %}
+  <div class="dp-unit" data-unit="{{ u.key }}">
+    <label class="vb-field">{{ u.label }}
+      <select name="{{ prefix }}{{ u.key }}">
+        <option value="">Staff's choice{% if staff_pick %} ({{ staff_pick.label }}){% endif %}</option>
+        {% for s in u.schemes %}<option value="{{ s.sid }}"{% if locked and s.sid == current %} selected{% endif %}>{{ s.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <p class="dp-text" data-staff="{{ staff_pick.sid if staff_pick else '' }}"></p>
+    {% if book and book.get('proficiency') %}
+    {% set known = (book.proficiency.get(u.key, 0))|round|int %}
+    <div class="dp-known"><span>Team knows it</span><i><b style="width:{{ known }}%"></b></i><span>{{ known }}</span></div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro delta_pick_assets() %}
+<script id="dp-data" type="application/json">{{ delta_units()|tojson }}</script>
+<script src="{{ asset('delta_pick.js') }}" defer></script>
+<style>
+.dp { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dp-coach { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--fg-mid, #9aa1ab); }
+.dp-coach b { color: var(--fg-bright, #fff); font-family: var(--font-num, inherit); font-weight: 600; }
+.dp-unit select { width: 100%; }
+.dp-text { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--fg-mid, #9aa1ab); }
+.dp-text b { color: var(--fg-bright, #fff); font-weight: 600; }
+.dp-known { display: grid; grid-template-columns: 108px 1fr 30px; gap: 8px; align-items: center; margin-top: 6px; font-size: 13px; color: var(--fg-mid, #9aa1ab); }
+.dp-known i { display: block; height: 6px; border-radius: 3px; background: var(--border, #2a2f38); overflow: hidden; }
+.dp-known i b { display: block; height: 100%; background: var(--bar-brand, #ff7a2e); }
+.dp-known span:last-child { text-align: right; font-family: var(--font-num, inherit); color: var(--fg-bright, #fff); }
+</style>
+{% endmacro %}

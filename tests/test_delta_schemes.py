@@ -38,9 +38,12 @@ def test_books_are_independent_and_json_serializable():
     with pytest.raises(ValueError):
         ds.set_scheme(a, "ppd", "pko_escape")
     record = {"staff_ids": ["one"], "delta_schemes": a}
-    before = ds.proficiency(a, "ppd")
+    a["ratings"] = {"power_play": 95, "penalty_kill": 25}
+    before_pp, before_pk = ds.proficiency(a, "ppd"), ds.proficiency(a, "pkd")
     ds.learn(record, .5)
-    assert ds.proficiency(a, "ppd") == before + .5
+    # A power play specialist teaches her power play units faster.
+    assert ds.proficiency(a, "ppd") == pytest.approx(before_pp + .75)
+    assert ds.proficiency(a, "pkd") == pytest.approx(before_pk + .2)
     assert b["proficiency"]["ppd"] == 50
 
 
@@ -77,7 +80,11 @@ def test_primary_requirements_and_supporting_fallbacks():
     assert ds.package_multiplier(b, "ppo", "pp_overload", ctx(delta_live_kickers=1)) > 1
     p = ds.installed_packages(b, "ppo", .5)
     assert len(p) == len({x["package_id"] for x in p})
-    assert all(x["familiarity"] == .25 for x in p)
+    assert all(x["familiarity"] == pytest.approx(.25 * ds.execution(b, "ppo")) for x in p)
+    # The coordinator's rating for the unit scales how her packages run.
+    b["ratings"] = {"power_play": 95, "penalty_kill": 25}
+    assert ds.execution(b, "ppo") == pytest.approx(1.15)
+    assert ds.execution(b, "pko") == pytest.approx(.7)
     assert len(ds.overlay_packages([p[0]], b, "ppo", .5)) == len(p)
     assert not ds.installed_packages(b, "ppo", 0)
 

@@ -106,7 +106,12 @@ def test_pages_show_series_stats_and_no_wpa(tmp_path, monkeypatch):
     game_path = prefix + f"/game/{week}/{idx}"
     game = client.get(game_path)
     assert game.status_code == 200, game.text[:300]
-    assert "SERIES" in game.text and "Series converted" in game.text and ">CNV<" in game.text
+    assert "SERIES" in game.text and "Series efficiency" in game.text and ">CNV<" in game.text
+    # Box score style: made-att with a hyphen, never spelled out.
+    import re as _re
+    assert _re.search(r'class="num">\d+-\d+</td><td><abbr[^>]*>Series efficiency', game.text)
+    for spelled in ("made it)", " good)", "made of tried", "went for it "):
+        assert spelled not in game.text, spelled
     team = names[0]
     for path in (game_path, prefix + "/players?cat=impact", prefix + f"/team/{team}",
                  prefix + "/analytics?sort=conversions"):
