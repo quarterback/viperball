@@ -1653,6 +1653,7 @@ async def college_new_submit(request: Request):
         keep_play_by_play=form.get("keep_play_by_play") == "1",
         bonus_possessions=form.get("bonus_possessions") == "1",
         seventh_down_flags=form.get("seventh_down_flags") == "1",
+        elects=form.get("elects") == "1",
         conferences=confs,
         num_conferences=len(confs) if confs else 10,
         custom_programs=custom or None,
@@ -1808,6 +1809,41 @@ def _archive_rows():
         return []
 
 
+_CHARTS_CACHE = {}
+
+
+def _coach_charts():
+    """The elect chart and the 6th down chart, from the sums the engine's
+    coaches run (engine/decision_chart.py): a tied game, the league's
+    typical kicker and punter, calm weather."""
+    if not _CHARTS_CACHE:
+        from engine import decision_chart as DC, punting as PUNT
+        from engine.game_engine import ViperballEngine
+        eng = ViperballEngine.__new__(ViperballEngine)
+        eng.weather_info = {}
+        eng._kick_range_shift = lambda side=None: 0.0  # calm weather
+        ref = eng._kick_reference()
+        punter = PUNT.PuntProfile(74, 75, 74, "aussie")
+
+        def punt_spot(fp):
+            return PUNT.expected_opponent_spot(fp, punter, PUNT.choose_type(fp, punter, 0.0, 1.0))
+        _CHARTS_CACHE["sixth"] = DC.sixth_down_chart(
+            lambda d: eng._drop_kick_success_base(d, ref),
+            lambda d: eng._place_kick_success_base(d, ref), punt_spot)
+        _CHARTS_CACHE["elect"] = DC.elect_chart()
+        _CHARTS_CACHE["ytg"] = [label for label, _ in DC.SIXTH_YTG]
+        _CHARTS_CACHE["clocks"] = [label for label, _ in DC.ELECT_CLOCKS]
+    return _CHARTS_CACHE
+
+
+@router.get("/charts", response_class=HTMLResponse)
+def coach_charts(request: Request):
+    c = _coach_charts()
+    return templates.TemplateResponse("charts.html", _ctx(
+        request, section="tools", sixth=c["sixth"], elect=c["elect"],
+        ytg=c["ytg"], clocks=c["clocks"]))
+
+
 @router.get("/export", response_class=HTMLResponse)
 def export_page(request: Request):
     return templates.TemplateResponse("export.html", _ctx(
@@ -1883,6 +1919,7 @@ async def dynasty_new_submit(request: Request):
         "computer_playbooks": form.get("computer_playbooks") == "1",
         "bonus_possessions": form.get("bonus_possessions") == "1",
         "seventh_down_flags": form.get("seventh_down_flags") == "1",
+        "elects": form.get("elects") == "1",
         "starting_year": _form_int(form, "starting_year", 2026),
         "program_archetype": form.get("program_archetype") or None,
         "history_years": _form_int(form, "history_years", 0),

@@ -889,6 +889,13 @@ button.tp-cell:hover { filter: brightness(.95); }
   {{ stat_row('Flags Thrown', 'seventh_down_flags') }}
   {% endif %}
 
+  {% if as_.get('elects', 0) > 0 or hs.get('elects', 0) > 0 %}
+  {{ section_header('ELECTS') }}
+  {{ stat_row('Elects', 'elects') }}
+  {{ stat_row('Punts Returned', 'elect_returns') }}
+  {{ stat_row('Out of Bounds Infractions', 'elect_infractions') }}
+  {% endif %}
+
   {# ── Bonus Possessions ── #}
   {% if as_.get('bonus_possessions', 0) > 0 or hs.get('bonus_possessions', 0) > 0 %}
   {{ section_header('BONUS POSSESSIONS') }}

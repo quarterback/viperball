@@ -24,6 +24,7 @@ from engine import twist_hitop as _TW
 from engine import defensive_personnel as _DP
 from engine import front_ratings as _FR
 from engine import defense_credit as _DC
+from engine import decision_chart as _CHART
 from engine import thirteen as XIII
 from engine.rating_scale import current_to_legacy as _old
 from engine.weather import GameWeather
@@ -138,7 +139,7 @@ V2_ENGINE_CONFIG = {
     # head coach spends them comes from her own traits (_flag_style).
     "seventh_down_flags": None,
     "delta_spot_ceiling": 80,
-    # Kickoff punt election (a rule under test, off by default). After a
+    # Elects (a league setting, off by default; Season.elects). After a
     # score the receiving team may take a punt from the scoring team instead
     # of its Delta spot. The scoring team punts from its own
     # ``kickoff_punt_spot``; no rush, no fake. Punting it out of bounds is an
@@ -153,9 +154,9 @@ V2_ENGINE_CONFIG = {
     # the wind carries into touch. About this share for an average punter
     # in calm, dry weather; worse with poor placement, wind and rain.
     "kickoff_punt_oob_accident": 0.045,
-    # Who may elect: "either" receiving team, only a "trailing" one, or a
-    # team that is "trailing_or_tied".
-    "kickoff_punt_who": "either",
+    # Who may elect: a team that is "trailing_or_tied" (the rule), only a
+    # "trailing" one, or "either" receiving team (rule tests).
+    "kickoff_punt_who": "trailing_or_tied",
     # DEF-08: explicit control for matched attribution study.
     "rush_credit_model": "weighted",
     # Independently switch the two missing defensive layers off for paired benchmarks.
@@ -4519,6 +4520,7 @@ class ViperballEngine:
                  officiating_level: str = "college",
                  bonus_possessions: Optional[bool] = None,
                  seventh_down_flags: Optional[str] = None,
+                 elects: Optional[bool] = None,
                  # Strength and conditioning coach cards (front office dicts).
                  home_sc: Optional[Dict] = None,
                  away_sc: Optional[Dict] = None,
@@ -4614,6 +4616,12 @@ class ViperballEngine:
         # "carryover" or "stack". None follows V2_ENGINE_CONFIG.
         self.seventh_down_flags = (V2_ENGINE_CONFIG.get("seventh_down_flags")
                                    if seventh_down_flags is None else (seventh_down_flags or None))
+        # Elects are a league setting (off by default): a team due a Delta
+        # restart that is tied or trailing may take a punt from the scoring
+        # team's own 20. None follows V2_ENGINE_CONFIG, for rule tests.
+        self.elects = bool(V2_ENGINE_CONFIG.get("kickoff_punt_election")) if elects is None else bool(elects)
+        self._elect_who = (V2_ENGINE_CONFIG.get("kickoff_punt_who", "either") if elects is None
+                           else "trailing_or_tied")
         self._flags_used = {"home": [0, 0], "away": [0, 0]}
         self._flag_log = []
 
@@ -9503,7 +9511,7 @@ class ViperballEngine:
 
         point_differential = their_score - opp_score  # positive = leading
         start_position = self._delta_spot(point_differential)
-        if (V2_ENGINE_CONFIG.get("kickoff_punt_election") and self.play_log
+        if (self.elects and self.play_log
                 and not getattr(self, "_in_kickoff_punt", False)
                 and not getattr(self.state, "is_overtime", False) and self.state.quarter <= 4):
             outcome = self._kickoff_punt_election(receiving_team, start_position)
@@ -9536,21 +9544,6 @@ class ViperballEngine:
         self.state.down = 1
         self.state.yards_to_go = 20
 
-    # What a kickoff punt from the kicking team's own 20, 25 or 30 is worth
-    # to the receiving team, as the start spot that would be worth the same
-    # (750 forced kickoff punts, December 7, 2026). Returns average 33.0,
-    # 28.9 and 25.9, but about 3.5 percent are muffed and lost and 2.5
-    # percent go back for a discount, and points per drive rise 0.042 a
-    # yard, so the risk takes about 2.5 yards off.
-    _KICKOFF_PUNT_EXPECT = {15: 35.5, 20: 30.7, 25: 27.1, 30: 23.3}
-    # Where a kept kickoff punt from the own 15 or 20 is fielded and returned
-    # to, by fifths (10th to 90th percentile), and the outcome shares: a
-    # return for a discount and a muff the kicking team recovers (about at
-    # the kicking team's own 70). Used late in a game, when the spread of
-    # returns matters as well as the average.
-    _KICKOFF_PUNT_RETURNS = {15: (21, 31, 38, 45, 55), 20: (18, 26, 33, 39, 49)}
-    _KICKOFF_PUNT_TD, _KICKOFF_PUNT_LOST, _KICKOFF_PUNT_LOST_FP = 0.027, 0.036, 70
-
     def _kickoff_punt_oob_chance(self, kicking: str) -> float:
         """Chance a kickoff punt goes out of bounds by accident: worse with a
         poor placement punter, wind over 8 mph and rain."""
@@ -9566,34 +9559,32 @@ class ViperballEngine:
              * (1 + max(0.0, wind - 8) / 15) * (1 + 5 * wet))
         return min(0.35, p)
 
-    def _elect_win_chances(self, receiving: str, delta_spot: int, penalty_spot: int,
-                           spot: int, p_oob: float):
-        """Late in a game: the receiving team's chance to win taking the Delta
-        spot, the 12 yard infraction, and a punt kept in play. None when the
-        game manager is not running."""
-        gm = getattr(self, "_gm", None)
-        if gm is None:
-            return None
-        from .game_management import win_chance
-        lead = (self.state.home_score - self.state.away_score) * (1 if receiving == "home" else -1)
-        own, opp = gm.split_possessions(gm.possessions_left(receiving), True, receiving)
-        later_own, later_opp = [20.0] * own, [20.0] * opp
+    def _elect_units(self, receiving: str, kicking: str) -> float:
+        """Yards the two units on the field move an elect's value: this
+        returner against the league's, and this punter against the league's
+        (about 0.06 a point of returner speed and agility, 0.2 a point of
+        punter rating)."""
+        rec = self.home_team if receiving == "home" else self.away_team
+        kick = self.home_team if kicking == "home" else self.away_team
+        try:
+            r = self._pick_returner(rec)
+            ret = r.speed * 0.6 + getattr(r, "agility", 50) * 0.4
+            rating = self._punter(kick)[1].rating
+        except Exception:
+            return 0.0
+        return max(-5.0, min(5.0, 0.06 * (ret - 48) - 0.2 * (rating - 74)))
 
-        def wc(new_lead, start=None, opp_first=None):
-            mine = ([start] if start is not None else []) + later_own
-            theirs = ([opp_first] if opp_first is not None else []) + later_opp
-            return win_chance(new_lead, mine, theirs)
-        returns = self._KICKOFF_PUNT_RETURNS.get(spot) or tuple(
-            r - 0.9 * (spot - 20) for r in self._KICKOFF_PUNT_RETURNS[20])
-        p_td, p_lost = self._KICKOFF_PUNT_TD, self._KICKOFF_PUNT_LOST
-        keep = (1 - p_td - p_lost) / len(returns)
-        kicker_restart = self._delta_spot(-(lead + 6))
-        in_play = (sum(keep * wc(lead, r) for r in returns)
-                   + p_td * wc(lead + 6, None, kicker_restart)
-                   + p_lost * wc(lead, None, self._KICKOFF_PUNT_LOST_FP))
-        penalty = wc(lead, penalty_spot)
-        in_play = (1 - p_oob) * in_play + p_oob * penalty
-        return wc(lead, delta_spot), penalty, in_play
+    def _elect_margin(self, side: str) -> float:
+        """Yards over her Delta spot this head coach wants before she elects
+        (decision_chart.elect_margin), from her own traits."""
+        cache = self.__dict__.setdefault("_elect_margins", {})
+        if side not in cache:
+            staff = getattr(self, f"_{side}_coaching_staff", None) or {}
+            hc = staff.get("head_coach") if isinstance(staff, dict) else None
+            sliders = (getattr(hc, "personality_sliders", None) or {}) if hc is not None else {}
+            cache[side] = (_CHART.elect_margin(sliders) + V2_ENGINE_CONFIG.get("kickoff_punt_margin", 2)
+                           - _CHART.MARGIN_AVERAGE)
+        return cache[side]
 
     def _kickoff_punt_election(self, receiving: str, delta_spot: int):
         """The receiving team's choice of a kickoff punt over its Delta spot,
@@ -9602,35 +9593,57 @@ class ViperballEngine:
         otherwise leaves possession and the spot in ``self.state``."""
         cfg = V2_ENGINE_CONFIG
         spot = int(cfg.get("kickoff_punt_spot", 20))
-        table = self._KICKOFF_PUNT_EXPECT
-        nearest = min(table, key=lambda k: abs(k - spot))
-        expect = table[nearest] - (spot - nearest) * 0.74
         kicking = "away" if receiving == "home" else "home"
-        log = {"quarter": self.state.quarter, "receiving": receiving,
+        log = {"quarter": self.state.quarter, "time": self.state.time_remaining, "receiving": receiving,
                "lead": round((self.state.home_score - self.state.away_score)
                              * (1 if receiving == "home" else -1), 1),
                "delta_spot": delta_spot, "elected": False}
         self.__dict__.setdefault("_kickoff_punts", []).append(log)
-        who = cfg.get("kickoff_punt_who", "either")
+        who = self._elect_who
         if (who == "trailing" and log["lead"] >= 0) or (who == "trailing_or_tied" and log["lead"] > 0):
             return None
         penalty_spot = min(cfg.get("delta_spot_ceiling", 80),
                            delta_spot + cfg.get("kickoff_punt_oob_penalty", 12))
         p_oob = self._kickoff_punt_oob_chance(kicking)
+        margin = self._elect_margin(receiving)
+        expect = _CHART.elect_value(spot) + self._elect_units(receiving, kicking)
         gm = getattr(self, "_gm", None)
-        late = (gm is not None and self.state.quarter == 4 and gm.game_seconds_left() < 300)
-        chances = self._elect_win_chances(receiving, delta_spot, penalty_spot, spot, p_oob) if late else None
-        if chances is not None:
+        q, left = self.state.quarter, self.state.time_remaining
+        log["margin"] = round(margin, 1)
+        if gm is not None and q == 4 and gm.game_seconds_left() < 300:
             # Late: the chance to win decides, so a team that needs a big
-            # play can trust its return unit over a long field.
-            delta_wc, penalty_wc, play_wc = chances
+            # play can trust its return unit over a long field. A drive
+            # with little clock left is worth less than a full one.
+            own, opp = gm.split_possessions(gm.possessions_left(receiving), True, receiving)
+            scale = max(0.05, min(1.0, left / gm.possession_seconds()))
+            delta_wc, penalty_wc, play_wc = _CHART.elect_win_chances(
+                log["lead"], own, opp, scale, delta_spot, penalty_spot, spot, p_oob,
+                delta_restart=lambda lead: self._delta_spot(-lead))
             log["win_chance"] = {"delta": round(delta_wc, 3), "penalty": round(penalty_wc, 3),
                                  "in_play": round(play_wc, 3)}
-            if min(play_wc, penalty_wc) <= delta_wc + 0.002:
+            if min(play_wc, penalty_wc) <= delta_wc + max(0.0, 0.0025 * margin):
                 return None
             kick_out = penalty_wc < play_wc
+        elif q == 2 and left < 60:
+            # The half is running out: a drive from the Delta spot has
+            # little time to score, and a return for a discount needs none.
+            scale = max(0.05, left / 100.0)
+            dv = PUNT.drive_value
+            delta_pts = scale * dv(delta_spot)
+            returns = _CHART.elect_returns(spot)
+            keep = (1 - _CHART.ELECT_TD - _CHART.ELECT_LOST) / len(returns)
+            play_pts = (sum(keep * scale * dv(r) for r in returns) + _CHART.ELECT_TD * 6
+                        - _CHART.ELECT_LOST * scale * dv(_CHART.ELECT_LOST_FP))
+            log["half_points"] = {"delta": round(delta_pts, 2), "in_play": round(play_pts, 2)}
+            if play_pts - delta_pts <= 0.042 * max(0.0, margin):
+                return None
+            kick_out = scale * dv(penalty_spot) < play_pts
         else:
-            if expect - delta_spot <= cfg.get("kickoff_punt_margin", 2):
+            # Her read of the gain carries the error of her game management.
+            read = 0.0
+            if gm is not None:
+                read = gm.rng[receiving].gauss(0.0, 0.5 + 2.0 * (1.0 - gm.staff[receiving]["game_management"]))
+            if expect + read - delta_spot <= margin:
                 return None
             kick_out = penalty_spot < expect
         log["elected"] = True
@@ -21899,6 +21912,13 @@ class ViperballEngine:
             bonus_drives = [d for d in self.drive_log if d.get("team") == side and d.get("bonus_drive")]
             stats["bonus_possessions"] = len(bonus_drives)
             stats["seventh_down_flags"] = sum(1 for f in self._flag_log if f["side"] == side)
+            other = "away" if side == "home" else "home"
+            el = [k for k in getattr(self, "_kickoff_punts", []) if k.get("elected")]
+            stats["elects"] = sum(1 for k in el if k["receiving"] == side)
+            stats["elect_returns"] = sum(1 for k in el if k["receiving"] == side and k.get("kick") == "in_play")
+            # Punts out of bounds on an elect, charged to the kicking team.
+            stats["elect_infractions"] = sum(1 for k in el if k["receiving"] == other
+                                             and str(k.get("kick", "")).startswith("out_of_bounds"))
             stats["bonus_possession_yards"] = sum(d.get("yards", 0) for d in bonus_drives)
             bonus_scores = sum(1 for d in bonus_drives if d.get("result") in ("touchdown", "successful_kick"))
             stats["bonus_possession_scores"] = bonus_scores
