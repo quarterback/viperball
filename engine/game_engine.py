@@ -148,6 +148,12 @@ V2_ENGINE_CONFIG = {
     "kickoff_punt_election": False,
     "kickoff_punt_spot": 20,
     "kickoff_punt_oob_penalty": 12,
+    # After an elect punt goes out of bounds the receiving team chooses:
+    # its Delta spot plus the penalty, or a re-kick from the kicking team's
+    # ``kickoff_punt_rekick_spot``. A second out of bounds on the same
+    # restart doubles the yards.
+    "kickoff_punt_rekick": True,
+    "kickoff_punt_rekick_spot": 10,
     # Yards a coach wants a return to beat the Delta spot by before electing.
     "kickoff_punt_margin": 2,
     # Kickoff punts that go out of bounds by accident: a shanked kick or one
@@ -9586,10 +9592,12 @@ class ViperballEngine:
                            - _CHART.MARGIN_AVERAGE)
         return cache[side]
 
-    def _elect_out_of_bounds(self, receiving, kicking, spot, delta_spot, penalty_spot, deliberate):
-        """An elect punt out of bounds: a 12 yard infraction on the kicking
-        team, logged as a play and counted in its penalties. The receiving
-        team starts at its Delta spot plus the yards."""
+    def _elect_out_of_bounds(self, receiving, kicking, spot, delta_spot, yards, deliberate,
+                             rekick_spot=None, second=False):
+        """An elect punt out of bounds, logged as a play and counted in the
+        kicking team's penalties. With ``rekick_spot`` the receiving team has
+        asked for a re-kick, and the penalty is the yards the kick moves
+        back; otherwise it starts at its Delta spot plus ``yards``."""
         kick_team = self.home_team if kicking == "home" else self.away_team
         try:
             punter = self._punter(kick_team)[0]
@@ -9597,22 +9605,30 @@ class ViperballEngine:
         except Exception:
             ptag, plabel, pname = "Punter", "", ""
         analytics_before = self._analytics_state()
-        self.state.possession = receiving
-        self.state.field_position = penalty_spot
-        self.state.down, self.state.yards_to_go = 1, 20
-        yards = penalty_spot - delta_spot
-        flag = Penalty(name="Elect Punt Out of Bounds", yards=yards, on_team=kicking,
+        how = "puts the elect punt out of bounds" if deliberate else "shanks the elect punt out of bounds"
+        if second:
+            how = how.replace("the elect punt", "the re-kick")
+        if rekick_spot is not None:
+            pen_yards = spot - rekick_spot
+            outcome = f"Receiving team asks for a re-kick from the {rekick_spot}"
+        else:
+            pen_yards = yards
+            start = min(V2_ENGINE_CONFIG.get("delta_spot_ceiling", 80), delta_spot + yards)
+            self.state.possession = receiving
+            self.state.field_position = start
+            self.state.down, self.state.yards_to_go = 1, 20
+            outcome = (f"{'Second infraction, ' if second else ''}{yards} yards from the Delta spot: "
+                       f"ball at the {start}")
+        flag = Penalty(name="Elect Punt Out of Bounds", yards=pen_yards, on_team=kicking,
                        player=plabel, phase="during_play", enforcement="succeeding_spot",
                        player_name=pname)
-        how = "puts the elect punt out of bounds" if deliberate else "shanks the elect punt out of bounds"
         stamina = self.state.home_stamina if receiving == "home" else self.state.away_stamina
         play = Play(
             play_number=self.state.play_number, quarter=self.state.quarter,
             time=self.state.time_remaining, possession=receiving, field_position=spot,
             down=0, yards_to_go=0, play_type="punt", play_family="territory_kick",
             players_involved=[plabel] if plabel else [], yards_gained=0, result="penalty",
-            description=(f"ELECT: {ptag} {how}. INFRACTION, {yards} yards from the Delta spot: "
-                         f"ball at the {penalty_spot}"),
+            description=f"ELECT: {ptag} {how}. INFRACTION. {outcome}",
             fatigue=round(stamina, 1))
         play.penalty = flag
         play.snap_possession = kicking
@@ -9622,13 +9638,57 @@ class ViperballEngine:
         play.home_score_after, play.away_score_after = self.state.home_score, self.state.away_score
         self.__dict__.setdefault("_elect_plays", []).append(play)
 
+    def _elect_values(self, mode, receiving, kicking, delta_spot, lead, scale, own, opp):
+        """Value functions for the receiving team in the current situation:
+        ``spot(s)`` for a start at s, ``kick(sp)`` for a punt from the
+        kicking team's own sp kept in play. Yards early in a game, points at
+        the end of the first half, chance to win late in the fourth."""
+        units = self._elect_units(receiving, kicking)
+        if mode == "late":
+            def spot(s):
+                return _CHART.elect_win_chances(lead, own, opp, scale, delta_spot, s, 20, 0.0,
+                                                delta_restart=lambda l: self._delta_spot(-l))[1]
+
+            def kick(sp):
+                return _CHART.elect_win_chances(lead, own, opp, scale, delta_spot, delta_spot, sp, 0.0,
+                                                delta_restart=lambda l: self._delta_spot(-l))[2]
+        elif mode == "half":
+            dv = PUNT.drive_value
+
+            def spot(s):
+                return scale * dv(s)
+
+            def kick(sp):
+                returns = _CHART.elect_returns(sp)
+                keep = (1 - _CHART.ELECT_TD - _CHART.ELECT_LOST) / len(returns)
+                return (sum(keep * scale * dv(r + units) for r in returns) + _CHART.ELECT_TD * 6
+                        - _CHART.ELECT_LOST * scale * dv(_CHART.ELECT_LOST_FP))
+        else:
+            def spot(s):
+                return float(s)
+
+            def kick(sp):
+                return _CHART.elect_value(sp) + units
+        return spot, kick
+
     def _kickoff_punt_election(self, receiving: str, delta_spot: int):
         """The receiving team's choice of a kickoff punt over its Delta spot,
         and the kicking team's answer. Returns None when the Delta spot
         stands, "rekicked" when a return score already restarted play, and
-        otherwise leaves possession and the spot in ``self.state``."""
+        otherwise leaves possession and the spot in ``self.state``.
+
+        The choices form a small tree, each side picking its best branch:
+        the kicking team punts in play or out of bounds; after an out of
+        bounds the receiving team takes its Delta spot plus the penalty or a
+        re-kick from deeper; on a re-kick the kicking team punts in play or
+        out of bounds again, and a second out of bounds doubles the yards.
+        Accidents (a shank, the wind) send a kick out whatever was chosen."""
         cfg = V2_ENGINE_CONFIG
         spot = int(cfg.get("kickoff_punt_spot", 20))
+        rekick_spot = int(cfg.get("kickoff_punt_rekick_spot", 10))
+        rekick_on = bool(cfg.get("kickoff_punt_rekick", True))
+        yards = int(cfg.get("kickoff_punt_oob_penalty", 12))
+        ceiling = cfg.get("delta_spot_ceiling", 80)
         kicking = "away" if receiving == "home" else "home"
         log = {"quarter": self.state.quarter, "time": self.state.time_remaining, "receiving": receiving,
                "lead": round((self.state.home_score - self.state.away_score)
@@ -9638,63 +9698,76 @@ class ViperballEngine:
         who = self._elect_who
         if (who == "trailing" and log["lead"] >= 0) or (who == "trailing_or_tied" and log["lead"] > 0):
             return None
-        penalty_spot = min(cfg.get("delta_spot_ceiling", 80),
-                           delta_spot + cfg.get("kickoff_punt_oob_penalty", 12))
+        one = min(ceiling, delta_spot + yards)
+        two = min(ceiling, delta_spot + 2 * yards)
         p_oob = self._kickoff_punt_oob_chance(kicking)
         margin = self._elect_margin(receiving)
-        expect = _CHART.elect_value(spot) + self._elect_units(receiving, kicking)
         gm = getattr(self, "_gm", None)
         q, left = self.state.quarter, self.state.time_remaining
         log["margin"] = round(margin, 1)
+        mode, scale, own, opp = "early", 1.0, 0, 0
         if gm is not None and q == 4 and gm.game_seconds_left() < 300:
-            # Late: the chance to win decides, so a team that needs a big
-            # play can trust its return unit over a long field. A drive
-            # with little clock left is worth less than a full one.
+            mode = "late"
             own, opp = gm.split_possessions(gm.possessions_left(receiving), True, receiving)
             scale = max(0.05, min(1.0, left / gm.possession_seconds()))
-            delta_wc, penalty_wc, play_wc = _CHART.elect_win_chances(
-                log["lead"], own, opp, scale, delta_spot, penalty_spot, spot, p_oob,
-                delta_restart=lambda lead: self._delta_spot(-lead))
-            log["win_chance"] = {"delta": round(delta_wc, 3), "penalty": round(penalty_wc, 3),
-                                 "in_play": round(play_wc, 3)}
-            if min(play_wc, penalty_wc) <= delta_wc + max(0.0, 0.0025 * margin):
-                return None
-            kick_out = penalty_wc < play_wc
         elif q == 2 and left < 60:
-            # The half is running out: a drive from the Delta spot has
-            # little time to score, and a return for a discount needs none.
-            scale = max(0.05, left / 100.0)
-            dv = PUNT.drive_value
-            delta_pts = scale * dv(delta_spot)
-            returns = _CHART.elect_returns(spot)
-            keep = (1 - _CHART.ELECT_TD - _CHART.ELECT_LOST) / len(returns)
-            play_pts = (sum(keep * scale * dv(r) for r in returns) + _CHART.ELECT_TD * 6
-                        - _CHART.ELECT_LOST * scale * dv(_CHART.ELECT_LOST_FP))
-            log["half_points"] = {"delta": round(delta_pts, 2), "in_play": round(play_pts, 2)}
-            if play_pts - delta_pts <= 0.042 * max(0.0, margin):
+            mode, scale = "half", max(0.05, left / 100.0)
+        spot_v, kick_v = self._elect_values(mode, receiving, kicking, delta_spot, log["lead"],
+                                            scale, own, opp)
+        # Work back from the re-kick.
+        v_two = spot_v(two)
+        rekick_v = min((1 - p_oob) * kick_v(rekick_spot) + p_oob * v_two, v_two)
+        v_one = spot_v(one)
+        choose_rekick = rekick_on and rekick_v > v_one
+        after_oob = rekick_v if choose_rekick else v_one
+        in_play = (1 - p_oob) * kick_v(spot) + p_oob * after_oob
+        kick_out = after_oob < in_play
+        elect_v = min(in_play, after_oob)
+        delta_v = spot_v(delta_spot)
+        if mode == "late":
+            log["win_chance"] = {"delta": round(delta_v, 3), "elect": round(elect_v, 3)}
+            if elect_v <= delta_v + max(0.0, 0.0025 * margin):
                 return None
-            kick_out = scale * dv(penalty_spot) < play_pts
+        elif mode == "half":
+            log["half_points"] = {"delta": round(delta_v, 2), "elect": round(elect_v, 2)}
+            if elect_v - delta_v <= 0.042 * max(0.0, margin):
+                return None
         else:
             # Her read of the gain carries the error of her game management.
             read = 0.0
             if gm is not None:
                 read = gm.rng[receiving].gauss(0.0, 0.5 + 2.0 * (1.0 - gm.staff[receiving]["game_management"]))
-            if expect + read - delta_spot <= margin:
+            if elect_v + read - delta_v <= margin:
                 return None
-            kick_out = penalty_spot < expect
         log["elected"] = True
-        if kick_out:
-            # The kicking team takes the infraction: the receiving team
-            # starts at its Delta spot plus the penalty.
-            log.update(kick="out_of_bounds", start=penalty_spot, possession="receiving")
-            self._elect_out_of_bounds(receiving, kicking, spot, delta_spot, penalty_spot, True)
-            return "out_of_bounds"
-        # An accident: the punt is shanked or the wind takes it into touch.
         log["p_oob"] = round(p_oob, 3)
-        if random.random() < p_oob:
-            log.update(kick="out_of_bounds_accident", start=penalty_spot, possession="receiving")
-            self._elect_out_of_bounds(receiving, kicking, spot, delta_spot, penalty_spot, False)
+
+        # First kick.
+        accident = not kick_out and random.random() < p_oob
+        if not (kick_out or accident):
+            return self._elect_kick(receiving, kicking, spot, log)
+        log["kick"] = "out_of_bounds" if kick_out else "out_of_bounds_accident"
+        if not choose_rekick:
+            log.update(choice="yards", start=one, possession="receiving")
+            self._elect_out_of_bounds(receiving, kicking, spot, delta_spot, yards, kick_out)
             return "out_of_bounds"
+        log["choice"] = "rekick"
+        self._elect_out_of_bounds(receiving, kicking, spot, delta_spot, yards, kick_out,
+                                  rekick_spot=rekick_spot)
+        # The re-kick.
+        kick_out2 = v_two < kick_v(rekick_spot)
+        accident2 = not kick_out2 and random.random() < p_oob
+        if not (kick_out2 or accident2):
+            log["rekick"] = "in_play"
+            return self._elect_kick(receiving, kicking, rekick_spot, log)
+        log.update(rekick="out_of_bounds" if kick_out2 else "out_of_bounds_accident",
+                   start=two, possession="receiving")
+        self._elect_out_of_bounds(receiving, kicking, rekick_spot, delta_spot, 2 * yards,
+                                  kick_out2, second=True)
+        return "out_of_bounds"
+
+    def _elect_kick(self, receiving, kicking, spot, log):
+        """An elect punt kept in play from the kicking team's own ``spot``."""
         self.state.possession = kicking
         self.state.field_position = spot
         self.state.down, self.state.yards_to_go = 6, 20
@@ -9716,7 +9789,8 @@ class ViperballEngine:
         play.analytics_resolution = self._analytics_state()
         play.home_score_after, play.away_score_after = self.state.home_score, self.state.away_score
         self.__dict__.setdefault("_elect_plays", []).append(play)
-        log.update(kick="in_play", result=play.result, start=self.state.field_position,
+        log.setdefault("kick", "in_play")
+        log.update(result=play.result, start=self.state.field_position,
                    possession="receiving" if self.state.possession == receiving else "kicking")
         # The clock starts when the receiving team touches the ball: the
         # return runs time, a ball nobody touches (a pindown) does not.
@@ -21963,10 +22037,13 @@ class ViperballEngine:
             other = "away" if side == "home" else "home"
             el = [k for k in getattr(self, "_kickoff_punts", []) if k.get("elected")]
             stats["elects"] = sum(1 for k in el if k["receiving"] == side)
-            stats["elect_returns"] = sum(1 for k in el if k["receiving"] == side and k.get("kick") == "in_play")
+            stats["elect_returns"] = sum(1 for k in el if k["receiving"] == side
+                                         and (k.get("kick") == "in_play" or k.get("rekick") == "in_play"))
             # Punts out of bounds on an elect, charged to the kicking team.
-            stats["elect_infractions"] = sum(1 for k in el if k["receiving"] == other
-                                             and str(k.get("kick", "")).startswith("out_of_bounds"))
+            stats["elect_infractions"] = sum(
+                (str(k.get("kick", "")).startswith("out_of_bounds")
+                 + str(k.get("rekick", "")).startswith("out_of_bounds"))
+                for k in el if k["receiving"] == other)
             stats["bonus_possession_yards"] = sum(d.get("yards", 0) for d in bonus_drives)
             bonus_scores = sum(1 for d in bonus_drives if d.get("result") in ("touchdown", "successful_kick"))
             stats["bonus_possession_scores"] = bonus_scores
