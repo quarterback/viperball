@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Coach's charts · Viperball Stats{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide">
+  <a href="/stats/game-sim">Tools</a> / Coach's charts
+</div></div>
+{% endblock %}
+
+{% block head %}
+<style>
+  .chart-grid { border-collapse:separate; border-spacing:2px; width:100%; max-width:760px; }
+  .chart-grid th { font-size:12px; font-weight:600; padding:4px 6px; text-align:center; white-space:nowrap; }
+  .chart-grid th.row { text-align:left; }
+  .chart-grid td { text-align:center; padding:7px 4px; font-size:12px; font-weight:700; line-height:1.15; border-radius:3px; color:#111; }
+  .chart-grid td small { display:block; font-weight:500; font-size:10px; opacity:.8; }
+  .c-go, .c-elect { background:#7fd08a; }
+  .c-snap { background:#8fb8f5; }
+  .c-fg { background:#f3c969; }
+  .c-punt, .c-delta { background:#c9ccd1; }
+  .c-call { background:#f3c969; }
+  .c-close { background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.55) 0 4px, transparent 4px 8px); }
+  .c-none { background:transparent; }
+  .chart-key { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; margin:8px 0 12px; padding:0; list-style:none; }
+  .chart-key span { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:5px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container wide">
+<h1>COACH'S CHARTS</h1>
+<p class="vb-meta">What the numbers say to call. Both charts come from the same sums the coaches in the game run, for a typical kicker and punter in calm weather. A coach's own leanings, her players and the weather move her off the chart.</p>
+
+<h2>6th down</h2>
+<p class="vb-meta">A tied game. Read across from where the ball is to the yards needed. A striped cell is a close call: the next best choice is within a quarter of a point, and it is named under the call. The snap kick is in the sums and never comes out on top here: a miss on 6th down hands over the ball, so it is a 5th down call.</p>
+<ul class="chart-key">
+  <li><span class="c-go"></span>Go for it</li>
+  <li><span class="c-snap"></span>Snap kick (5)</li>
+  <li><span class="c-fg"></span>Field goal (3)</li>
+  <li><span class="c-punt"></span>Punt</li>
+</ul>
+<div class="table-scroll">
+<table class="chart-grid">
+  <thead><tr><th class="row">Ball on</th>{% for y in ytg %}<th>{{ y }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for r in sixth %}
+  <tr><th class="row">{{ r.label }}</th>
+    {% for c in r.cells %}
+    {% if c %}<td class="c-{{ c.call }}{% if c.close %} c-close{% endif %}">{{ c.label }}{% if c.close %}<small>or {{ c.next|lower }}</small>{% endif %}</td>
+    {% else %}<td class="c-none"></td>{% endif %}
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>Elects</h2>
+<p class="vb-meta">For leagues that play with elects. A team that is tied or trailing when it is due the ball can take a punt from the other team's own 20 instead of its Delta spot. Through three quarters the chart shows the yards an elect is worth over the Delta spot, counting lost muffs and returns for a discount. Late in the game it shows the change in the chance to win. A discount on the return is 6 points, so a return cannot win a game for a team down 7 or more.</p>
+<ul class="chart-key">
+  <li><span class="c-elect"></span>Elect</li>
+  <li><span class="c-call"></span>Coach's call: gamblers elect, careful coaches take the spot</li>
+  <li><span class="c-delta"></span>Take the Delta spot</li>
+</ul>
+<div class="table-scroll">
+<table class="chart-grid">
+  <thead><tr><th class="row">Score</th><th>Delta spot</th>{% for c in clocks %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for r in elect %}
+  <tr><th class="row">{{ r.label }}</th><th>Own {{ r.delta_spot }}</th>
+    {% for c in r.cells %}<td class="c-{{ c.call }}">{{ 'Elect' if c.call == 'elect' else "Coach's call" if c.call == 'call' else 'Delta' }}<small>{{ c.note }}</small></td>{% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="vb-meta">How many yards a head coach wants before she elects comes from her own traits: a careful coach who guards the ball wants more, a risk taker wants less. Her returner and the other team's punter move the value too, A punt out of bounds lets the receiving team choose its Delta spot plus 12 yards or a re-kick from the kicking team's own 10, so a kicking team rarely puts it out on purpose except when the half is nearly out.</p>
+</div>
+{% endblock %}
