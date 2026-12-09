@@ -84,3 +84,7 @@ Ron sent three writing guides: Material Design's UX writing best practices, Micr
 - The style guide's Words section gained Errors, Consequences and undo, and Persuasion copy, with live examples.
 
 Checks: smoke only, the Biscuit tests (the season test now checks the plain and nudging lines swap with the switch and that a confirmation shows once), the frozen NiceGUI check and the root redirect check, 15 passed.
+
+## Fantasy uses the game's own scoring
+
+Ron asked for fantasy to use Viperball's scoring: a touchdown is 9 and a discount, a different kind of touchdown, is 6. Fantasy had used football numbers (6 a touchdown, 3 a snap kick, 2 a place kick) and only counted interception returns as discounts. Now every scoring play gives the player who made it what it is worth on the scoreboard: 9 per touchdown, 6 per discount (an interception, punt, kick or blocked kick returned for a touchdown, from the box score's `discounts`), 5 per snap kick, 5 per free kick after a mark, 3 per field goal and 0.5 per bell. Yards, tackles, sacks, interceptions and the kick pass thrower's credit stay as they were. Safeties and pindowns aren't credited to a player in the box score, so they don't score in fantasy. A scoring version in the fantasy state makes an existing season relearn every player's average under the new values, so projections and salaries follow. Checks: the Biscuit tests (a new one checks each play's value), the frozen NiceGUI check and the root redirect check, 16 passed.

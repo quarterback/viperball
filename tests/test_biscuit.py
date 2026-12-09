@@ -362,3 +362,10 @@ def test_same_game_parlays_boosts_and_cash_out(tmp_path, monkeypatch, fresh_db):
     dq_service.cash_out(sid, sess, season, open_bet["id"])
     assert dq_account.balance() == before + value
     assert dq_account.bets(session_id=sid)[0]["status"] == "cashed"
+
+
+def test_fantasy_scores_each_play_at_its_game_value():
+    from engine.dq_fantasy import points
+    # Touchdown 9, discount 6, snap kick 5, free kick 5, field goal 3, bell 0.5.
+    assert points({"tds": 1}) == 9 and points({"discounts": 1}) == 6
+    assert points({"dk_made": 1, "free_kicks_made": 1, "pk_made": 1, "keeper_bells": 1}) == 13.5

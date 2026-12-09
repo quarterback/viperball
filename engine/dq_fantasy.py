@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Tuple
 from engine import dq_account
 
 CAP = 50_000
+SCORING_VERSION = 2   # 2: the game's own points for every scoring play
 SLOTS = (("ZB", "Zeroback", ("Zeroback",)),
          ("VP", "Viper", ("Viper",)),
          ("FL1", "Flanker", ("Halfback", "Wingback", "Slotback")),
@@ -36,20 +37,23 @@ RAKE = 0.12
 PAID_SHARE = 0.20
 PRIOR_GAMES = 3
 
-#: Points for each stat.
-SCORING = (("all_purpose_yards", 0.1, "per all purpose yard"),
-           ("kick_pass_passing_yards", 0.04, "per kick pass yard thrown"),
-           ("tds", 6, "per touchdown"),
+#: Points for each stat. Every scoring play is worth to the player who made
+#: it what it is worth on the scoreboard: a touchdown 9, a discount (any
+#: return for a touchdown) 6, a snap kick or free kick 5, a field goal 3 and
+#: a bell 0.5. Yards and defensive plays add on top.
+SCORING = (("tds", 9, "per touchdown"),
+           ("discounts", 6, "per discount (a return for a touchdown)"),
+           ("dk_made", 5, "per snap kick made"),
+           ("free_kicks_made", 5, "per free kick made"),
+           ("pk_made", 3, "per field goal made"),
+           ("keeper_bells", 0.5, "per bell (a loose ball the defense wins)"),
            ("kick_pass_tds", 4, "per touchdown kick pass thrown"),
-           ("dk_made", 3, "per snap kick made"),
-           ("pk_made", 2, "per place kick made"),
+           ("all_purpose_yards", 0.1, "per all purpose yard"),
+           ("kick_pass_passing_yards", 0.04, "per kick pass yard thrown"),
            ("tackles", 1, "per tackle"),
            ("tfl", 1, "per tackle for loss"),
            ("sacks", 2, "per sack"),
            ("def_ints", 4, "per interception"),
-           ("kick_pass_ints", 4, "per kick pass intercepted"),
-           ("int_return_tds", 6, "per interception returned for a touchdown"),
-           ("keeper_bells", 1, "per bell by a Keeper"),
            ("fumbles", -2, "per fumble"),
            ("kick_pass_interceptions_thrown", -2, "per kick pass thrown and intercepted"))
 
@@ -63,6 +67,9 @@ def state(sess: Dict) -> Dict:
     if not isinstance(st, dict) or "hist" not in st:
         st = {"hist": {}, "seen": [], "contests": {}, "draft": {}}
         sess["dq_fantasy"] = st
+    if st.get("scoring") != SCORING_VERSION:
+        # Scoring changed: relearn every player's average from the box scores.
+        st["hist"], st["seen"], st["scoring"] = {}, [], SCORING_VERSION
     return st
 
 
