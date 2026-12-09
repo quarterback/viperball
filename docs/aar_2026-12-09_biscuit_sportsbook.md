@@ -168,3 +168,26 @@ Checks: smoke only, 17 passed. Screenshots of the market list, a market page, fa
 - The floating slip pill is for phones and narrow windows. On a wide screen the slip is already pinned beside the board.
 
 Checks: smoke only. Screenshots of every view at desktop width and of the Sportsbook and Fantasy at phone width were looked at; no script errors, and the player table does not overflow its card.
+
+## Copy pass to betting app terms
+
+**Ask.** Ron asked for a copy audit: the text read like explanations, and he wanted the short terms real sportsbooks, fantasy apps, and prediction markets use, with no teaching paragraphs and the rules moved into info tooltips. This reverses the plain language voice of the earlier content pass, for Biscuit only. The README now records the exception.
+
+**What changed.**
+- A new info tooltip (a small i button) holds every rule that used to sit in body text: slip rules, wager limits, market rules, slippage, the desk, trading, fantasy salary, contest rules, the player pool columns, book sharpness, status, net, and both study settings. It opens on hover, focus, and tap.
+- Sportsbook: Odds Boosts with "Max Wager ₳25,000 • Singles Only • Locks at Kickoff"; columns Matchup, Spread, Total (O/U), Moneyline (O/U and ML on phones); "+26 Markets ›" with a tag; O and U on totals; Bet Slip with Wager, To Win, Payout, quick amounts (+₳10K, Max), and Place Bet; the phone pill reads "Bet Slip (1) • Est. Return".
+- Markets: "Season Futures • Contracts settle at ₳100"; "← All Markets"; "Implied Probability • 50% Midline"; Amount (₳), Max Payout, Buy Yes or Buy No, "Includes 1.5% fee • Dynamic AMM pricing"; AMM Slippage Tiers; Recent Activity; Vol, Unrealized, Settled.
+- Fantasy: pills for roster size, cap, and scoring; Player Pool columns Player, Pos, Matchup (ARK @ BAMA, player's team in bold), FPPG, Proj, Salary, Rost%; short positions and slots; Remaining and Avg Rem / Player; Rank, FPTS, DNP in results.
+- Tickets, Activity, the book report, and the account page use the same terms: Wager, Push, Cashed Out, At Risk, Season P&L, ROI, P&L by Market.
+- Team badges now use each school's own abbreviation from its team file. Initials alone gave three schools the same "AS".
+
+**Where the spec was changed to stay true.**
+- "Lineups lock at kickoff" became "Lineup locks on entry". An entry keeps the lineup as it was when entered.
+- "Live Box Scoring" became "Box Score Scoring". Lineups score when the week's games are played, not live.
+- "Est. Return" on the slip pill is the full return, wager included. The old line showed profit only under a different name.
+- The midline label says 50% only when the chart's range reaches 50. Otherwise it names the middle value.
+- The boost terms show whether persuasion patterns are on or off, since they are facts. With patterns off, each boost still shows its edge.
+
+**Not changed.** Error and confirmation messages from the engine keep full sentences, since an error must say what to do. Market names made by the engine (Total points, First score of the game) keep their case. The rest of the stats site keeps its plain language voice; this pass covered Biscuit only.
+
+Checks: smoke only, 17 passed, with the tests' expected strings updated. Screenshots of the Sportsbook, a market, Fantasy, the account page, and the phone board were looked at; no script errors.

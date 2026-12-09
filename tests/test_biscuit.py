@@ -136,7 +136,7 @@ def test_biscuit_in_a_season(tmp_path, monkeypatch, fresh_db):
     r = client.get(f"/stats/college/{sid}/draftyqueenz", follow_redirects=False)
     assert r.status_code == 301 and r.headers["location"].endswith("/biscuit")
     r = client.get(page)
-    assert r.status_code == 200 and "Bet slip" in r.text
+    assert r.status_code == 200 and "Bet Slip" in r.text
     picks = [p for p in re.findall(r'name="pick" value="([^"]+)"', r.text) if not p.startswith("BOOST")]
     assert picks
     # Two singles and a parlay of two different games' moneylines.
@@ -169,10 +169,10 @@ def test_biscuit_in_a_season(tmp_path, monkeypatch, fresh_db):
     assert "biscuit_events.csv" in client.get("/stats/biscuit/events.csv").headers["content-disposition"]
     # Persuasion patterns start on and can be switched off.
     hooked = client.get(page).text
-    assert "Quick stakes" in hooked and "Cash out anytime" in hooked and "To undo a bet" not in hooked
+    assert "Quick stakes" in hooked and "Cash Out Available" in hooked and "Below Fair Value" not in hooked
     client.post("/stats/biscuit/settings", data={"hooks": "0", "log": "1"})
     plain = client.get(page).text
-    assert "Quick stakes" not in plain and "Cash out anytime" not in plain and "To undo a bet" in plain
+    assert "Quick stakes" not in plain and "Cash Out Available" not in plain and "Below Fair Value" in plain
     assert 'src="/stats/static/biscuit/wordmark.webp"' in plain and 'alt="Biscuit"' in plain
     # A confirmation shows once, in Biscuit's own note, not again in the site banner.
     assert client.get(page + "?ok=Done%20here").text.count("Done here") == 1
@@ -258,13 +258,13 @@ def test_markets_trade_and_resolve(tmp_path, monkeypatch, fresh_db):
     client, sid, base = _season(tmp_path, monkeypatch)
     page = f"/stats/college/{sid}/biscuit"
     r = client.get(page + "?view=markets")
-    assert r.status_code == 200 and "Trade on how the season ends" in r.text
+    assert r.status_code == 200 and "Season Futures" in r.text
     ids = re.findall(r'market=([^"&]+)"', r.text)
     assert ids
     from urllib.parse import unquote
     cid = unquote(ids[0])
     detail = client.get(page + "?view=markets&market=" + ids[0])
-    assert detail.status_code == 200 and "Pays if right" in detail.text
+    assert detail.status_code == 200 and "Max Payout" in detail.text
     before = dq_account.balance()
     r = client.post(page + "/market", data={"market": cid, "side": "yes", "amount": "20000"},
                     follow_redirects=False)
@@ -279,7 +279,7 @@ def test_markets_trade_and_resolve(tmp_path, monkeypatch, fresh_db):
     assert before - 1000 < dq_account.balance() < before
     # Hold a position to the end of the season; it settles at 100 or 0 a share.
     client.post(page + "/market", data={"market": cid, "side": "no", "amount": "10000"})
-    assert "Market positions" in client.get(page + "?view=bets").text
+    assert "<h2>Positions</h2>" in client.get(page + "?view=bets").text
     for _ in range(6):
         if client.post(base + "/season/simulate-week", json={}).status_code != 200:
             break
@@ -293,7 +293,7 @@ def test_fantasy_lineup_entry_and_settlement(tmp_path, monkeypatch, fresh_db):
     client, sid, base = _season(tmp_path, monkeypatch)
     page = f"/stats/college/{sid}/biscuit"
     r = client.get(page + "?view=fantasy")
-    assert r.status_code == 200 and "salary cap" in r.text
+    assert r.status_code == 200 and "Player Roster" in r.text
     # Fill the lineup with the cheapest legal player for each open slot.
     from engine import dq_fantasy, dq_service
     import api.main as api
@@ -309,7 +309,7 @@ def test_fantasy_lineup_entry_and_settlement(tmp_path, monkeypatch, fresh_db):
         client.post(page + "/fantasy", data={"add": pick["pid"], "_back": page + "?view=fantasy"})
     draft = dq_fantasy.state(sess)["draft"][str(week)]
     assert len(draft) == len(dq_fantasy.SLOTS) and dq_fantasy.salary(draft) <= dq_fantasy.CAP
-    assert "Left under the cap" in client.get(page + "?view=fantasy").text
+    assert "Remaining" in client.get(page + "?view=fantasy").text
     before = dq_account.balance()
     r = client.post(page + "/fantasy", data={"enter": "main", "_back": page + "?view=fantasy"},
                     follow_redirects=False)
@@ -320,7 +320,7 @@ def test_fantasy_lineup_entry_and_settlement(tmp_path, monkeypatch, fresh_db):
     client.get(page + "?view=fantasy")
     done = dq_account.entries(sid)
     assert done and done[0]["status"] != "open" and done[0]["field"] == 50
-    assert "Your results" in client.get(page + "?view=fantasy").text
+    assert "<h2>Results</h2>" in client.get(page + "?view=fantasy").text
 
 
 def test_same_game_parlays_boosts_and_cash_out(tmp_path, monkeypatch, fresh_db):

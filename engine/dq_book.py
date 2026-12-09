@@ -32,8 +32,8 @@ from typing import Dict, List, Optional, Tuple
 VERSION = 1
 SEGMENT_WEEKS = 3
 
-FAMILY_LABEL = {"sides": "Moneyline and spread", "totals": "Totals", "scoring": "Scoring props",
-                "players": "Player props", "officiating": "Officiating props"}
+FAMILY_LABEL = {"sides": "Moneyline and Spread", "totals": "Totals", "scoring": "Scoring Props",
+                "players": "Player Props", "officiating": "Officiating Props"}
 #: The book's margin: the share by which a market's prices add up past 100
 #: percent.
 MARGIN = {"player_yards": 0.08, "player_td": 0.10, "player_kp": 0.08, "player_tackles": 0.08,
@@ -557,8 +557,8 @@ class Book:
                 elif m["kind"] == "total":
                     pools["total"].append((g, m, m["options"][0]))
         out = []
-        for i, (pool, title) in enumerate((("dog", "Upset special"), ("player", "Scorer boost"),
-                                           ("total", "Points boost"))):
+        for i, (pool, title) in enumerate((("dog", "Upset Special"), ("player", "Scorer Boost"),
+                                           ("total", "Points Boost"))):
             if not pools[pool] or len(out) >= BOOSTS_PER_WEEK:
                 continue
             g, m, o = rng.choice(pools[pool])

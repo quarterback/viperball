@@ -97,7 +97,7 @@
       <tr><th scope="row">Price</th><td><span style="font-family:'MidCenturySans-Regular';font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">−110 +245</span></td><td>Mid Century Sans, 15, 500, tabular</td></tr>
     </tbody>
   </table></div>
-  <p class="dim bk-small">Sentence case everywhere. No italics. Money is whole bucks with commas (₳1,240,500), never decimals. Weights are regular, 500 and 600 only.</p>
+  <p class="dim bk-small">Title Case for labels and headings. No italics. Money is whole bucks with commas (₳1,240,500), never decimals. Weights are regular, 500 and 600 only.</p>
 
   <h2 id="scales">Token scales</h2>
   <p>Every color, size, corner, and weight in Biscuit comes from a named token with one job. The names follow Material 3's roles (surface, on surface, primary, outline, error) so they read the same to anyone who knows that system. The look is Biscuit's own.</p>
@@ -121,7 +121,7 @@
   <ul>
     <li>Hover: the control moves up one surface step (<code>--bk-state-hover</code>). Nothing moves or grows.</li>
     <li>Focus: a 2 pixel primary ring, 2 pixels off the control (<code>--bk-focus-ring</code>).</li>
-    <li>Chosen: a price on the slip fills with primary and reads "On slip". A chosen chip or menu item sits on the highest surface with an outline.</li>
+    <li>Chosen: a price on the slip fills with primary and shows a check mark. A chosen chip or menu item sits on the highest surface with an outline.</li>
     <li>Disabled: the surface container, a faint outline, muted text, and no pointer.</li>
     <li>Error: an error outline on the field and a note that says what to do.</li>
   </ul>
@@ -214,31 +214,25 @@
   <p>Only color, background and border change, over 140 milliseconds on one curve, <code>cubic-bezier(0.22, 1, 0.36, 1)</code>, and only when the device allows motion. Nothing loops, pulses or flies in.</p>
 
   <h2 id="words">Words</h2>
-  <p>Biscuit follows the 18F content guide first, the federal plain language guidelines second, and AP style where neither speaks. The repo's own rules come before all three: no dashes in prose, and scores and records keep their hyphens.</p>
+  <p>Biscuit reads like a real betting app: short labels in the trade's own terms, and no teaching paragraphs. The repo's rules still apply: no dashes, and scores and records keep their hyphens (W 34-17, 7-3).</p>
   <ul>
-    <li>Talk to the reader as "you". Use contractions. Use the active voice and name who acts: "Biscuit refuses the slip", not "the slip is refused".</li>
-    <li>Say what the reader can do, not only what they can't. One idea a sentence, 25 words or fewer.</li>
-    <li>Sentence case everywhere, and no colon at the end of a heading. No trailing period on a short label.</li>
-    <li>In sentences, spell out one through nine and use numerals from 10 up. In headings, labels, and tables, always use numerals.</li>
-    <li>In sentences write "percent". In labels, headings, and tables use %.</li>
-    <li>Money is bucks (₳). Give exact amounts in full (₳250,000). In a sentence, a round amount of a million or more is a numeral and a word (₳2.5 million).</li>
-    <li>Use the serial comma: props, first score, and flags.</li>
-    <li>Use words, not symbols: "and" for an ampersand or plus sign, "times" for ×, a comma for a middle dot, "Won" and "Lost" for check marks. No slashes.</li>
-    <li>Spell words out: "against", "Over", "Under", "Postseason", "maximum". Explain a betting term the first time it shows: a parlay joins 2 or more picks, called legs.</li>
-    <li>Use verbs that fit any device: select a price, enter a stake, choose a contest.</li>
-    <li>Button labels say what happens: "Buy shares", "Enter for ₳25,000", "Cash out ₳9,120".</li>
-    <li>Dates are written out: December 9, 2026. Scores keep the hyphen: W 34-17.</li>
-    <li>No hype, no greetings. One exclamation mark exists, in "Winner!", and only as the studied persuasion pattern.</li>
+    <li>Labels, not sentences. Title Case for headings, buttons, and labels. Column headings are capitals.</li>
+    <li>Join short facts with a bullet: Max Wager ₳25,000 • Singles Only • Locks at Kickoff.</li>
+    <li>Use the terms bettors know: Wager, To Win, Payout, Moneyline, Spread, Total (O/U), Parlay, SGP, Push, Cash Out, Max Payout, Vol, Settled, FPPG, Proj, Rost%, Entry, GPP.</li>
+    <li>Positions are short: ZB, VPR, HB, WB, SB, UB, SE, WM, RV, K, DL. Lineup slots are ZB, VPR, FL, UB/SE, FLEX, DEF. A matchup reads ALA @ ARK, with the player's team in bold.</li>
+    <li>Rules never sit in body text. Put them in an info tooltip (the small i button) beside the heading they explain. Tooltips may use full sentences.</li>
+    <li>Every short form keeps its full meaning for screen readers, in hidden text or a title.</li>
+    <li>Money is bucks (₳) with commas. Quick buttons may shorten thousands (+₳10K).</li>
+    <li>Only say what is true of this app. The lineup locks on entry, not at kickoff, and scoring is from box scores, not live.</li>
+    <li>One exclamation mark exists, in "Winner!", and only as the studied persuasion pattern.</li>
   </ul>
   <h3>Errors</h3>
-  <p>Say what happened, why if it helps, and what to do next, in that order. Put the fix in the same sentence or the next one.</p>
+  <p>Errors are the one place for a full sentence: say what happened and what to do next.</p>
   <p class="bk-note err">This parlay would return more than ₳25,000,000, the most at your status. Lower the stake or remove a leg.</p>
-  <p class="bk-note err">Your lineup is $1,400 over the cap. Swap a player for a cheaper one.</p>
-  <h3>Consequences and undo</h3>
-  <p>Next to every action that moves bucks, say what happens to the balance and how to undo it, in neutral words. Don't warn or scare, and don't hide the cost of undoing.</p>
-  <p class="dim bk-small">The cost leaves your balance now. To undo, sell the shares back before the market resolves, at its price then, less the fee.</p>
+  <h3>Info tooltip</h3>
+  <p>Wager Limits{{ bk.info('sg-i', 'Rules go here, in plain sentences. The tooltip opens on hover, on focus, and on tap.', 'Sample rules') }}</p>
   <h3>Persuasion copy</h3>
-  <p>Real apps use microcopy that nudges: urgency ("Each boost ends at kickoff"), reassurance ("Cash out anytime"), goal progress ("₳420,000 more in winnings reaches Scholarship") and a win only banner. Biscuit shows these lines only with persuasion patterns switched on, and the research log records which setting was on. Every line must still be true. With the switch off, the same place shows the plain version: "To undo a bet, cash it out from Activity. You get the book's price for it, which is less than its fair value."</p>
+  <p>Nudging lines (Cash Out Available, bucks to the next status, quick amounts, the Winner banner) show only when persuasion patterns are on. When off, the slip says Cash Out in Activity • Pays Below Fair Value, and each boost shows its edge.</p>
 
   <h2 id="dodont">Do and don't</h2>
   <div class="sg-dd">
@@ -269,6 +263,7 @@
     <li>December 9, 2026: Tokens renamed to Material 3 style roles, with type, shape, and weight scales. No change to the look. The mascot badge joins the wordmark, and the full mascot sits on the account page.</li>
     <li>December 9, 2026: Patterns shared by real sportsbooks, prediction markets, and fantasy apps: market cards, a rules drawer, price by order size, a contest lobby, a salary bar, draft rates, Open and Settled tabs, a slip bar on phones.</li>
     <li>December 9, 2026: Visual refresh. Layered slate surfaces, emerald, rose, and amber accents, capital column headings, a wallet pill and status pill in the top bar, a segmented mode bar, team badges, tinted Yes and No buttons, a filled price chart, contest cards, a salary meter, dashed open slots, glowing boost cards, and a floating slip pill on phones.</li>
+    <li>December 9, 2026: Copy pass to betting app terms. Short Title Case labels, industry shorthand, facts joined with bullets, and every rule moved into an info tooltip. This replaces the plain language voice of the earlier content pass.</li>
     <li>December 9, 2026: Content pass against the 18F content guide, the plain language guidelines, and AP style. No eyebrow labels.</li>
     <li>December 9, 2026: Ron's gold and teal logo replaces the Heilo Champion wordmark and the green dot. Persuasion patterns start on.</li>
   </ol>

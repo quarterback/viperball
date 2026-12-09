@@ -2,7 +2,7 @@
 {% macro money(v) %}₳{{ '{:,.0f}'.format(v) }}{% endmacro %}
 {% macro signed(v) %}{% if v > 0 %}+{% elif v < 0 %}−{% endif %}₳{{ '{:,.0f}'.format(v|abs) }}{% endmacro %}
 
-{% macro badge(st) %}<a class="bk-tier" href="/stats/biscuit#status-h"><span><span class="sr-only">Status: </span>{{ st.tier }}</span><span class="dim">, level {{ st.level }} of {{ st.levels }}</span><span class="bk-xp" aria-hidden="true"><i style="width:{{ st.progress }}%"></i></span></a>{% endmacro %}
+{% macro badge(st) %}<a class="bk-tier" href="/stats/biscuit#status-h"><span><span class="sr-only">Status: </span>{{ st.tier }}</span><span class="dim"><span class="sr-only">, level {{ st.level }} of {{ st.levels }}</span><span aria-hidden="true">&nbsp;• Lvl {{ st.level }}/{{ st.levels }}</span></span><span class="bk-xp" aria-hidden="true"><i style="width:{{ st.progress }}%"></i></span></a>{% endmacro %}
 
 {% macro css() %}
 {# Licensed webfonts (YouWorkForThem). Their CSS files keep the license notes as sent. #}
@@ -113,8 +113,8 @@
 .bk-row + .bk-row { margin-top: 8px; }
 .bk-team { font-weight: var(--bk-weight-strong); display: flex; align-items: center; gap: 10px; min-width: 0; }
 .bk-team > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bk-mono { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--bk-shape-s);
-  border: 1px solid rgba(255,255,255,.16); font-size: 10px; font-weight: var(--bk-weight-strong); letter-spacing: .02em; line-height: 1; }
+.bk-mono { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 3px; border-radius: var(--bk-shape-s);
+  border: 1px solid rgba(255,255,255,.16); font-size: 9px; font-weight: var(--bk-weight-strong); letter-spacing: .02em; line-height: 1; }
 .bk-meta { margin-top: 8px; font-size: var(--bk-type-label-l); }
 .bk-meta a { color: var(--bk-on-surface-variant); }
 .bk-odd { position: relative; display: block; }
@@ -164,7 +164,7 @@
 .bk-callout b { font-size: var(--bk-type-title-l); font-weight: var(--bk-weight-strong); color: #6ee7b7; }
 /* Fantasy lineup */
 .bk-slots { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
-.bk-slot { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 48px; padding: 6px 8px 6px 12px;
+.bk-slot { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 48px; padding: 6px 8px 6px 12px;
   border-radius: var(--bk-shape-s); border: 1px solid var(--bk-outline-variant); background: var(--bk-surface); font-size: var(--bk-type-body-m); }
 .bk-slot.open { border-style: dashed; border-color: rgba(255,255,255,.16); background: transparent; color: var(--bk-on-surface-muted); }
 .bk-slot .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -196,12 +196,14 @@
 .bk h4 { color: var(--bk-on-surface); }
 .bk-panel .table-scroll { overflow-x: auto; }
 .bk-pooltab th, .bk-pooltab td { padding: 8px 10px; }
-.bk-pooltab tbody th { font-weight: var(--bk-weight-medium); min-width: 150px; }
+.bk-pooltab tbody th { font-weight: var(--bk-weight-medium); min-width: 130px; }
 .bk-pooltab tbody th small { display: block; color: var(--bk-on-surface-variant); font-size: var(--bk-type-label-s); font-weight: 400; margin-top: 2px; }
 .bk-pooltab td.sal { font-weight: var(--bk-weight-strong); }
 .bk-pooltab th:last-child, .bk-pooltab td:last-child { position: sticky; right: 0; background: var(--bk-surface-container); text-align: right; white-space: nowrap; }
 .bk-pooltab tbody tr:last-child th, .bk-pooltab tbody tr:last-child td { border-bottom: 0; }
 .bk-pooltab form { margin: 0; }
+.bk-mu b { color: var(--bk-on-surface); font-weight: var(--bk-weight-strong); }
+.bk abbr { text-decoration: none; }
 .bk-pos { display: inline-block; min-width: 28px; text-align: center; padding: 2px 6px; margin-right: 6px; border-radius: var(--bk-shape-xs); background: var(--bk-surface-container-highest);
   font-size: var(--bk-type-label-xs); font-weight: var(--bk-weight-strong); letter-spacing: .04em; color: var(--bk-on-surface); vertical-align: 1px; }
 .bk-add { min-height: 36px; padding: 0 12px; gap: 6px; border-radius: var(--bk-shape-full); }
@@ -209,6 +211,26 @@
 .bk-in { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border-radius: var(--bk-shape-full); background: var(--bk-primary-container);
   border: 1px solid var(--bk-primary-outline); color: #6ee7b7; font-size: var(--bk-type-label-s); font-weight: var(--bk-weight-medium); }
 .bk-in::before { content: ""; width: 10px; height: 10px; background: currentColor; -webkit-mask: var(--bk-ico-check) center / contain no-repeat; mask: var(--bk-ico-check) center / contain no-repeat; }
+/* Info tooltip: rules live here, not in body text */
+.bk-i { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; }
+.bk-i button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: var(--bk-shape-full);
+  border: 1px solid var(--bk-outline-variant); background: transparent; color: var(--bk-on-surface-variant); font: inherit; font-size: var(--bk-type-label-s); font-weight: var(--bk-weight-strong); line-height: 1; cursor: help; }
+.bk-i button:hover, .bk-i button:focus-visible { background: var(--bk-state-hover); color: var(--bk-on-surface); }
+.bk-i [role=tooltip] { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; width: max-content; max-width: min(300px, 80vw); padding: 10px 12px;
+  border-radius: var(--bk-shape-m); border: 1px solid var(--bk-outline-variant); background: var(--bk-surface-container-highest); color: var(--bk-on-surface); box-shadow: 0 12px 32px rgba(0,0,0,.6);
+  font-family: 'MITQuailav-Regular', var(--font-sans, system-ui), sans-serif; font-size: var(--bk-type-label-l); font-weight: 400; line-height: 1.45; letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; }
+.bk-i.r [role=tooltip] { left: auto; right: 0; }
+/* Inside the pinned side card the tooltip spans the card, so the card's scroll box cannot clip it */
+.bk-slip .bk-i { position: static; }
+.bk-slip .bk-i [role=tooltip] { left: 16px; right: 16px; top: auto; margin-top: 30px; width: auto; max-width: none; }
+.bk-i:hover [role=tooltip], .bk-i:focus-within [role=tooltip] { display: block; }
+.bk-meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 12px; color: var(--bk-on-surface-variant); font-size: var(--bk-type-label-l); }
+.bk-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 16px; }
+.bk-head .sm { display: none; }
+@media (max-width: 560px) { .bk-head .lg { display: none; } .bk-head .sm { display: inline; } }
+.bk-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bk-meta a { font-weight: var(--bk-weight-strong); text-decoration: none; color: var(--bk-on-surface) !important; }
+.bk-meta a:hover { text-decoration: underline; }
 /* Section heading with a tool at its end */
 .bk-sec { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bk .copy-table-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; min-height: 28px; height: 28px; padding: 0; margin: 0 0 4px;
@@ -320,7 +342,7 @@
 @media (max-width: 560px) {
   .bk { padding: 12px; border-radius: 0; margin-left: -12px; margin-right: -12px; }
   .bk-head, .bk-row { grid-template-columns: minmax(0, 1fr) repeat(3, 68px); }
-  .bk-mono { width: 26px; height: 26px; font-size: 9px; }
+  .bk-mono { min-width: 28px; height: 26px; font-size: 8px; }
   .bk-team { gap: 6px; }
   .bk-nav { display: flex; }
   .bk-nav a { flex: 1; justify-content: center; padding: 0 8px; }
@@ -335,26 +357,26 @@
 {% macro ticket(b, sid='') %}
 <article class="bk-ticket">
   <header>
-    <span>{% if b.legs|length > 1 %}{{ b.legs|length }} leg {% if b.legs|selectattr('sgp')|list %}parlay with a same game group{% else %}parlay{% endif %}{% else %}Single{% endif %} at {{ b.odds|american }}</span>
-    <span class="bk-tag {{ b.status }}">{{ {'open': 'Open', 'won': 'Won', 'lost': 'Lost', 'push': 'Tie, stake back', 'void': 'Void, stake back', 'cashed': 'Cashed out'}[b.status] }}</span>
+    <span>{% if b.legs|length > 1 %}{{ b.legs|length }}-Leg {% if b.legs|selectattr('sgp')|list %}SGP{% else %}Parlay{% endif %}{% else %}Single{% endif %} {{ b.odds|american }}</span>
+    <span class="bk-tag {{ b.status }}">{{ {'open': 'Open', 'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void', 'cashed': 'Cashed Out'}[b.status] }}</span>
   </header>
   <ul>
-    {% for leg in b.legs %}<li><strong>{{ leg.label }}</strong> <span class="dim">{{ leg.odds|american }}, {{ leg.matchup }}{% if leg.final %}, final {{ leg.final }}{% endif %}</span>{% if leg.result %} <span class="{{ 'up' if leg.result == 'won' else 'down' if leg.result == 'lost' else 'dim' }}">{{ {'won': 'Won', 'lost': 'Lost', 'push': 'Tie', 'void': 'Void'}.get(leg.result, leg.result|capitalize) }}</span>{% endif %}</li>
+    {% for leg in b.legs %}<li><strong>{{ leg.label }}</strong> <span class="dim">{{ leg.odds|american }} • {{ leg.matchup }}{% if leg.final %} • Final {{ leg.final }}{% endif %}</span>{% if leg.result %} <span class="{{ 'up' if leg.result == 'won' else 'down' if leg.result == 'lost' else 'dim' }}">{{ {'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void'}.get(leg.result, leg.result|capitalize) }}</span>{% endif %}</li>
     {% endfor %}
   </ul>
   <footer>
-    <span>Stake {{ money(b.stake) }}</span>
-    {% if b.status == 'open' %}<span>To win {{ money(b.to_win) }}</span><span>Total return {{ money(b.stake + b.to_win) }}</span>
+    <span>Wager {{ money(b.stake) }}</span>
+    {% if b.status == 'open' %}<span>To Win {{ money(b.to_win) }}</span><span>Payout {{ money(b.stake + b.to_win) }}</span>
     {% elif b.status == 'won' %}<span class="up">Paid {{ money(b.payout) }}</span>
     {% elif b.status == 'lost' %}<span class="down">Lost {{ money(b.stake) }}</span>
-    {% elif b.status == 'cashed' %}<span>Cashed out for {{ money(b.payout) }}</span>
-    {% else %}<span>Stake returned</span>{% endif %}
+    {% elif b.status == 'cashed' %}<span>Cashed {{ money(b.payout) }}</span>
+    {% else %}<span>Wager Returned</span>{% endif %}
   </footer>
   {% if sid and b.status == 'open' and b.cash %}
   <form method="post" action="/stats/college/{{ sid }}/biscuit/cashout" class="bk-cash">
     <input type="hidden" name="bet" value="{{ b.id }}">
-    <button class="bk-btn" type="submit">Cash out {{ money(b.cash) }}</button>
-    <span class="dim bk-small">The book's price to close this bet now, after its 6 percent cut. You can't undo a cash out.</span>
+    <button class="bk-btn" type="submit">Cash Out {{ money(b.cash) }}</button>
+    <span class="dim bk-small">6% Fee Included • Final</span>
   </form>
   {% endif %}
 </article>
@@ -386,4 +408,9 @@
     {% if account %}<a class="bk-btn" href="/stats/biscuit">Account</a>{% endif %}
   </div>
 </div>
+{%- endmacro %}
+
+{# A small (i) button whose tooltip holds a rule. Give each one its own id. #}
+{% macro info(id, text, label='More info', right=false) -%}
+<span class="bk-i{% if right %} r{% endif %}"><button type="button" aria-label="{{ label }}" aria-describedby="{{ id }}">i</button><span role="tooltip" id="{{ id }}">{{ text }}</span></span>
 {%- endmacro %}

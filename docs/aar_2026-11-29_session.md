@@ -220,3 +220,5 @@
 
 73. **Biscuit: visual refresh.** Layered slate surfaces with emerald, rose, and amber accents; a wallet pill, status pill, and segmented mode bar; team badges; restyled market cards, chart, and trade ticket; contest cards, a salary meter, and a pinned lineup; glowing boost cards and a floating slip pill on phones. Rules, routes, and wording are unchanged. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
 
+74. **Biscuit: copy pass to betting app terms.** Short Title Case labels and industry shorthand replace the explanatory text, and every rule moved into an info tooltip. Team badges use school abbreviations. The README records Biscuit as the exception to the site's plain language voice. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
+

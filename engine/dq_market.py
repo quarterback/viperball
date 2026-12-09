@@ -33,7 +33,7 @@ FEE = 0.015           # exchange fee on every trade
 LIQUIDITY = {"title": 25_000, "playoff": 18_000, "conf": 12_000}
 DESK_PULL = 0.6       # how far the Desk moves a price toward the model each week
 SIMS = 400
-TYPE_LABEL = {"title": "National title", "playoff": "Makes the playoff", "conf": "Conference title"}
+TYPE_LABEL = {"title": "National Title", "playoff": "Playoff Berth", "conf": "Conference Title"}
 
 
 # ── the market maker ─────────────────────────────────────────────────────────

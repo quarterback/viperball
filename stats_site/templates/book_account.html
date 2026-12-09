@@ -16,25 +16,25 @@
 {% block content %}
 <div class="page-header">
   <h1 class="sr-only">Your Biscuit account</h1>
-  <div class="subtitle">Your results from every season and dynasty. Biscuit counts in bucks (₳), the same money as the NIL world, and none of it goes back into a team.</div>
+  <div class="subtitle">Lifetime Account • All Seasons and Dynasties</div>
 </div>
 
 <div class="bk">
-  {{ bk.top(status, life.balance, deposit_step, '/stats/biscuit', note='Account opened ' ~ since_text, account=false) }}
+  {{ bk.top(status, life.balance, deposit_step, '/stats/biscuit', note='Since ' ~ since_text, account=false) }}
 
   {% if err %}<p class="bk-note err" role="alert">{{ err }}</p>{% endif %}
   {% if ok %}<p class="bk-note ok" role="status">{{ ok }}</p>{% endif %}
 
   <div class="bk-hero">
   <div>
-  <h2 id="status-h">Status</h2>
-  <p>You are <strong>{{ status.tier }}</strong>, level {{ status.level }} of {{ status.levels }}, with {{ bk.money(status.winnings) }} in lifetime winnings. Winnings are your profit on every bet, market position, and fantasy entry you've won. A loss never takes them back. Each level raises the most you can stake.</p>
+  <h2 id="status-h">Status{{ bk.info('i-status', 'Winnings are your profit on won bets, market positions, and fantasy entries. Losses never reduce them. Each level raises your wager limits.', 'How status works') }}</h2>
+  <p><strong>{{ status.tier }}</strong> • Lvl {{ status.level }}/{{ status.levels }} • {{ bk.money(status.winnings) }} Lifetime Winnings</p>
   {% if status.next %}
   <div class="bk-bar" role="img" aria-label="{{ status.progress }} percent of the way to {{ status.next }}"><span style="width: {{ status.progress }}%"></span></div>
-  <p class="dim bk-small">Win {{ bk.money(status.to_next) }} more to reach {{ status.next }}.</p>
+  <p class="dim bk-small">{{ bk.money(status.to_next) }} to {{ status.next }}</p>
   {% endif %}
   <ol class="bk-ladder">
-    {% for name, floor, mult in tiers %}<li{% if name == status.tier %} aria-current="true"{% endif %}><span><strong>{{ name }}</strong>{% if name == status.tier %} (you){% endif %}</span><span class="dim">from {{ bk.bucks(floor) }} won, limits {{ '%g'|format(mult) }} times</span></li>{% endfor %}
+    {% for name, floor, mult in tiers %}<li{% if name == status.tier %} aria-current="true"{% endif %}><span><strong>{{ name }}</strong>{% if name == status.tier %} <span class="bk-tag open">Current</span>{% endif %}</span><span class="dim">{{ bk.bucks(floor) }}+ • {{ '%g'|format(mult) }}x Limits</span></li>{% endfor %}
   </ol>
 
   </div>
@@ -43,15 +43,15 @@
 
   <h2>Lifetime</h2>
   <dl class="bk-figs">
-    <div><dt>Net</dt><dd class="{{ 'up' if life.net > 0 else 'down' if life.net < 0 }}">{{ bk.signed(life.net) }}</dd></div>
-    <div><dt>Betting profit</dt><dd class="{{ 'up' if life.profit > 0 else 'down' if life.profit < 0 }}">{{ bk.signed(life.profit) }}</dd></div>
+    <div><dt>Net{{ bk.info('i-net', 'Net is your balance plus everything in play, minus what you put in: the opening ' ~ bk.money(life.opening) ~ ' plus ' ~ bk.money(life.deposits) ~ ' in deposits.', 'How net is counted') }}</dt><dd class="{{ 'up' if life.net > 0 else 'down' if life.net < 0 }}">{{ bk.signed(life.net) }}</dd></div>
+    <div><dt>Betting P&amp;L</dt><dd class="{{ 'up' if life.profit > 0 else 'down' if life.profit < 0 }}">{{ bk.signed(life.profit) }}</dd></div>
     <div><dt>Record</dt><dd>{{ life.won }}-{{ life.lost }}</dd></div>
-    <div><dt>Return on stakes</dt><dd>{{ '%+.1f'|format(life.roi) }}%</dd></div>
+    <div><dt>ROI</dt><dd>{{ '%+.1f'|format(life.roi) }}%</dd></div>
   </dl>
-  <p class="dim bk-small">{{ bk.money(life.staked) }} staked on settled bets, {{ life.win_rate }} percent won. {{ life.open }} open for {{ bk.money(life.open_stake) }}.{% if life.in_play %} {{ bk.money(life.in_play) }} in open market positions and fantasy entries.{% endif %} Put in: {{ bk.money(life.put_in) }}, the opening {{ bk.money(life.opening) }} plus {{ bk.money(life.deposits) }} of deposits. Net is your balance plus everything still in play, minus what you put in.</p>
+  <p class="dim bk-small">{{ bk.money(life.staked) }} Wagered • {{ life.win_rate }}% Win Rate • {{ life.open }} Open ({{ bk.money(life.open_stake) }}){% if life.in_play %} • {{ bk.money(life.in_play) }} in Positions and Entries{% endif %} • {{ bk.money(life.put_in) }} Deposited</p>
 
   {% if curve_points %}
-  <h2>Balance over time</h2>
+  <h2>Balance History</h2>
   <figure class="bk-curve">
     <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Balance after each of {{ life.curve|length }} account entries, from {{ bk.money(life.curve[0].balance) }} to {{ bk.money(life.balance) }}">
       <polyline points="{{ curve_points }}" fill="none" stroke="#10b981" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
@@ -59,40 +59,37 @@
   </figure>
   {% endif %}
 
-  <h2>By season</h2>
+  <h2>By Season</h2>
   {% if life.seasons %}
   <div class="table-scroll"><table>
     <caption class="sr-only">Your results in each season</caption>
-    <thead><tr><th scope="col">Season</th><th scope="col">League</th><th scope="col" class="num">Bets</th><th scope="col" class="num">Staked</th><th scope="col" class="num">Profit</th></tr></thead>
+    <thead><tr><th scope="col">Season</th><th scope="col">League</th><th scope="col" class="num">Bets</th><th scope="col" class="num">Wagered</th><th scope="col" class="num">P&amp;L</th></tr></thead>
     <tbody>{% for s in life.seasons %}<tr>
       <th scope="row">{% if s.live %}<a href="/stats/college/{{ s.session_id }}/biscuit">{{ s.season }}</a>{% else %}{{ s.season }}{% endif %}</th>
       <td>{{ s.league|capitalize }}</td><td class="num">{{ s.bets }}</td><td class="num">{{ bk.money(s.staked) }}</td>
       <td class="num {{ 'up' if s.profit > 0 else 'down' if s.profit < 0 }}">{{ bk.signed(s.profit) }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  {% else %}<p>No bets yet. Open a college season and select Biscuit in its menu.</p>{% endif %}
+  {% else %}<p>No Bets Yet</p>{% endif %}
 
-  <h2>Recent bets</h2>
-  {% for b in recent %}{{ bk.ticket(b) }}{% else %}<p>No bets yet.</p>{% endfor %}
+  <h2>Recent Bets</h2>
+  {% for b in recent %}{{ bk.ticket(b) }}{% else %}<p>No Bets Yet</p>{% endfor %}
 
-  <h2 id="study-h">Study settings</h2>
-  <p>Biscuit is built to study how betting apps shape choices. These switches change the app, and the research log records which way they were set.</p>
+  <h2 id="study-h">Study Settings{{ bk.info('i-study', 'Biscuit is built to study how betting apps shape choices. These switches change the app, and the research log records how they were set.', 'About study settings') }}</h2>
   <form method="post" action="/stats/biscuit/settings" class="bk-settings">
     <fieldset>
-      <legend>Persuasion patterns</legend>
-      <p class="dim bk-small">When on, Biscuit uses tricks real books use: a "Winner!" banner that shows only wins, a stake filled in for you, quick buttons that raise the stake, and lines that nudge you to bet. When off, Biscuit shows settled bets as a plain net result, and you enter every stake.</p>
+      <legend>Persuasion Patterns{{ bk.info('i-hooks', 'On: a Winner banner that shows only wins, a wager filled in for you, quick amount buttons, and nudges on the slip. Off: settled bets show as a plain net result, you enter every wager, and boosts show their edge.', 'About persuasion patterns') }}</legend>
       <label><input type="radio" name="hooks" value="0"{% if not hooks %} checked{% endif %}> Off</label>
       <label><input type="radio" name="hooks" value="1"{% if hooks %} checked{% endif %}> On</label>
     </fieldset>
     <fieldset>
-      <legend>Research log</legend>
-      <p class="dim bk-small">The log notes what you view and do in Biscuit (pages, placed and refused slips, and settled results), with the time and the persuasion setting. It stays on this computer and holds no names. {{ event_count }} entries so far.</p>
-      <label><input type="radio" name="log" value="1"{% if logging_on %} checked{% endif %}> Keep the log</label>
-      <label><input type="radio" name="log" value="0"{% if not logging_on %} checked{% endif %}> Stop logging</label>
-      <label><input type="checkbox" name="clear_log" value="1"> Delete the log now</label>
+      <legend>Research Log • {{ event_count }} Entries{{ bk.info('i-log', 'Logs pages viewed, slips placed and rejected, and settled results, with the time and the persuasion setting. Stored on this computer only. No names.', 'About the research log') }}</legend>
+      <label><input type="radio" name="log" value="1"{% if logging_on %} checked{% endif %}> On</label>
+      <label><input type="radio" name="log" value="0"{% if not logging_on %} checked{% endif %}> Off</label>
+      <label><input type="checkbox" name="clear_log" value="1"> Clear Log</label>
     </fieldset>
-    <button class="bk-btn go" type="submit">Save settings</button>
-    <a class="bk-btn" href="/stats/biscuit/events.csv">Download the log as a spreadsheet (CSV)</a>
+    <button class="bk-btn go" type="submit">Save</button>
+    <a class="bk-btn" href="/stats/biscuit/events.csv">Export CSV</a>
   </form>
-  <p class="dim bk-small"><a href="/stats/biscuit/style">Biscuit style guide</a></p>
+  <p class="dim bk-small"><a href="/stats/biscuit/style">Style Guide</a></p>
 </div>
 {% endblock %}

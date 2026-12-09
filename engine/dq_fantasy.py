@@ -32,7 +32,7 @@ SLOTS = (("ZB", "Zeroback", ("Zeroback",)),
          ("D1", "Defender", ("Wide Monitor", "Rover", "Keeper", "Defensive Line")),
          ("D2", "Defender", ("Wide Monitor", "Rover", "Keeper", "Defensive Line")))
 SCORING_POSITIONS = tuple(sorted({p for _, _, ps in SLOTS for p in ps}))
-CONTESTS = (("main", "Main slate", 25_000, 50), ("high", "High roller", 250_000, 20))
+CONTESTS = (("main", "Main Slate", 25_000, 50), ("high", "High Roller", 250_000, 20))
 RAKE = 0.12
 PAID_SHARE = 0.20
 PRIOR_GAMES = 3

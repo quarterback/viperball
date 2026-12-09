@@ -7058,6 +7058,14 @@ def _book_markets(request, session_id, sess, season, acct):
             "types": dq_market.TYPE_LABEL, "fee": dq_market.FEE, "share": dq_market.SHARE}
 
 
+#: The short names fantasy apps use for positions and lineup slots.
+_BK_POS = {"Zeroback": "ZB", "Viper": "VPR", "Halfback": "HB", "Wingback": "WB", "Slotback": "SB",
+           "Upback": "UB", "Split End": "SE", "Wide Monitor": "WM", "Rover": "RV", "Keeper": "K",
+           "Defensive Line": "DL"}
+_BK_SLOT = {"ZB": "ZB", "VP": "VPR", "FL1": "FL", "FL2": "FL", "END": "UB/SE", "FLEX": "FLEX",
+            "D1": "DEF", "D2": "DEF"}
+
+
 def _book_fantasy(request, session_id, sess, season, acct, week):
     from engine import dq_fantasy, dq_service
     st = dq_fantasy.state(sess)
@@ -7081,6 +7089,10 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
             picked[pid] = picked.get(pid, 0) + 1
     for p in shown:
         p["drafted"] = round(100 * picked.get(p["pid"], 0) / max(1, len(field)))
+        _, home, away = p["game"].split("|", 2)
+        p["away_ab"], p["home_ab"] = _bk_mark(away)["mono"], _bk_mark(home)["mono"]
+        p["is_home"] = p["team"] == home
+        p["pos_ab"] = _BK_POS.get(p["pos"], p["pos"])
     open_slots = len(dq_fantasy.SLOTS) - len(draft)
     entered = {e["contest"] for e in acct.entries(session_id, week=fweek)}
     past = [e for e in acct.entries(session_id) if e["status"] == "settled"]
@@ -7090,7 +7102,7 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
         last_standings = (wk or {}).get("standings")
     return {"week": fweek, "slots": dq_fantasy.SLOTS, "draft": draft, "cap": dq_fantasy.CAP,
             "spent": dq_fantasy.salary(draft), "open_slots": open_slots, "pool": shown[:60], "pool_total": len(shown),
-            "positions": dq_fantasy.SCORING_POSITIONS, "pos": pos, "q": request.query_params.get("q") or "",
+            "positions": dq_fantasy.SCORING_POSITIONS, "pos": pos, "pos_ab": _BK_POS, "slot_ab": _BK_SLOT, "q": request.query_params.get("q") or "",
             "in_lineup": in_lineup, "contests": list(contests.values()), "entered": entered,
             "payouts": {c["key"]: dq_fantasy.payouts(c["fee"], c["size"]) for c in contests.values()},
             "scoring": dq_fantasy.SCORING, "past": past, "last_standings": last_standings}
@@ -7423,12 +7435,28 @@ BISCUIT_COLORS = [
 ]
 
 
+_bk_abbr_cache: dict = {}
+
+
 def _bk_mark(team: str) -> dict:
-    """A team's small badge in Biscuit: its first color and a short monogram."""
+    """A team's small badge in Biscuit: its first color and its abbreviation
+    (initials when the school has none on file)."""
     cols = _team_colors(team or "") or []
     bg = cols[0] if cols else "#252d40"
     words = [w for w in re.split(r"[\s\-]+", team or "") if w and w.lower() not in ("of", "the", "at", "and", "&")]
     mono = (words[0][:3] if len(words) == 1 else "".join(w[0] for w in words[:3])).upper() if words else ""
+    if team not in _bk_abbr_cache:
+        ab = ""
+        try:
+            path = _team_file_index().get(team)
+            if path:
+                import json as _json
+                with open(path) as f:
+                    ab = ((_json.load(f).get("team_info") or {}).get("abbreviation") or "").strip().upper()
+        except Exception:
+            ab = ""
+        _bk_abbr_cache[team] = ab
+    mono = _bk_abbr_cache[team] or mono
     return {"bg": bg, "fg": "#ffffff" if _bk_contrast(bg, "#ffffff") >= 4.5 else "#0b0e14", "mono": mono}
 
 
