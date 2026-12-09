@@ -42,7 +42,7 @@
 
 {% if composites %}
 
-<p class="sk-note">Each column is its own ranking system. Pick a column heading to sort by that system. The σ column measures disagreement: a high σ means the systems argue about that team.</p>
+<p class="sk-note">The mean, median and σ use all {{ composites[0].method_ranks|length }} active ranking systems, shown in the grid below. Pick a column heading to sort by that system. A high σ means the systems disagree about that team.</p>
 {{ kit.pills('Show', [
   ('/stats/college/' ~ session_id ~ '/ratings' ~ qs(request, top=25, page=None), 'Top 25', top == 25),
   ('/stats/college/' ~ session_id ~ '/ratings' ~ qs(request, top=50, page=None), 'Top 50', top == 50),
@@ -108,10 +108,14 @@
   "dye_index": "DYE", "comeback": "CBack", "margin_comp": "MComp",
   "billingsley": "Bills", "entropy": "Entrpy", "pagerank": "PgRnk",
   "cfqi": "CFQI", "sagarin_pred": "SagP", "sagarin_recent": "SagR",
-  "game_control": "GCtrl", "cvl_official": "CVL"
+  "game_control": "GCtrl", "cvl_official": "CVL",
+  "keener": "Keener", "od_rating": "O-D", "markov_walker": "Markov",
+  "least_violations": "LeastViol", "truncated_colley": "Colley4", "win_score": "WinScore",
+  "lrmc": "LRMC", "park_newman": "Park-Newman",
+  "anderson_hester": "A-H", "mjs": "MJS"
 } %}
 
-{% set categories = [
+{% set category_specs = [
   ("Core math", ["elo", "colley", "massey", "bt", "sor", "srs"]),
   ("Simple", ["win_pct", "point_diff", "pythag", "sos_win_pct"]),
   ("Elo variants", ["elo_recent", "round_robin"]),
@@ -121,7 +125,28 @@
   ("Opaque", ["billingsley", "entropy", "pagerank"]),
   ("Sagarin", ["sagarin_pred", "sagarin_recent"]),
   ("Meta", ["cfqi", "game_control", "cvl_official"]),
+  ("Eigenvector / graph", ["keener", "od_rating", "markov_walker"]),
+  ("Eclectic", ["least_violations", "truncated_colley", "win_score"]),
+  ("Published", ["lrmc", "park_newman", "anderson_hester", "mjs"]),
 ] %}
+
+{# The calculation is the source of truth: every active method contributing
+   to the composite must have one column in both grids. Omit inactive methods
+   and show any newly added methods even before they have a named category. #}
+{% set active_keys = composites[0].method_ranks.keys()|list %}
+{% set grid = namespace(categories=[], shown=[]) %}
+{% for cat_name, cat_keys in category_specs %}
+  {% set keys = cat_keys|select("in", active_keys)|list %}
+  {% if keys %}
+    {% set grid.categories = grid.categories + [(cat_name, keys)] %}
+    {% set grid.shown = grid.shown + keys %}
+  {% endif %}
+{% endfor %}
+{% set other_keys = active_keys|reject("in", grid.shown)|list %}
+{% if other_keys %}
+  {% set grid.categories = grid.categories + [("Other", other_keys)] %}
+{% endif %}
+{% set categories = grid.categories %}
 
 <div class="table-scroll">
 <table class="rt-grid"{% if pager.pages > 1 %} data-paged{% endif %}>
