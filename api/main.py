@@ -643,11 +643,37 @@ def _restore_session(session_id: str) -> Optional[dict]:
         return state
 
 
+def _announce_college_postseason(session: dict) -> None:
+    """Finish selection before advancing to either postseason simulation."""
+    season = session["season"]
+    config = session.get("config", {})
+    size = min(config.get("playoff_size", 8), len(season.teams))
+    # A save already past bowl week keeps its existing bowls, even if empty.
+    count = 0 if session.get("phase") == "playoffs_pending" else config.get("bowl_count", 4)
+    season.announce_postseason(size, count)
+    session["phase"] = ("bowls_pending" if any(not b.game.completed for b in season.bowl_games)
+                        else "playoffs_pending")
+
+
 def _get_session(session_id: str) -> dict:
     if session_id not in sessions and _restore_session(session_id) is None:
         raise HTTPException(status_code=404, detail="Session not found")
-    sessions[session_id]["last_accessed"] = time.time()
-    return sessions[session_id]
+    session = sessions[session_id]
+    session["last_accessed"] = time.time()
+    # Migrate a save from before selection-day scheduling. In particular,
+    # after bowls the legacy stored field must be used, not a fresh poll.
+    season = session.get("season")
+    if (isinstance(season, Season) and session.get("phase") in ("bowls_pending", "playoffs_pending")
+            and not getattr(season, "_postseason_announced", False)
+            and season.schedule and season.is_regular_season_complete()):
+        with _restore_guard:
+            lock = _restore_locks.setdefault(session_id, threading.Lock())
+        with lock:
+            if not getattr(season, "_postseason_announced", False):
+                _announce_college_postseason(session)
+                from engine import live_saves
+                live_saves.save(session_id, session)
+    return session
 
 
 def _require_season(session: dict) -> Season:
@@ -1671,16 +1697,22 @@ async def simulate_week(session_id: str, req: SimulateWeekRequest):
         lambda: season.simulate_week(week=week, dq_team_boosts=dq_boosts),
     )
 
+    if season.is_regular_season_complete():
+        _announce_college_postseason(session)
+
     if not games:
-        return {"week": week, "games": [], "message": "No games to simulate"}
+        if season.is_regular_season_complete():
+            from engine import live_saves
+            live_saves.save(session_id, session)
+        return {"week": week, "games": [], "message": "No games to simulate",
+                "phase": session["phase"], "season_complete": season.is_regular_season_complete()}
 
     actual_week = games[0].week
 
     _persist_box_scores(session_id, games)
-
     if season.is_regular_season_complete():
-        bowl_count = session["config"].get("bowl_count", 4)
-        session["phase"] = "bowls_pending" if bowl_count > 0 else "playoffs_pending"
+        from engine import live_saves
+        live_saves.save(session_id, session)
 
     return {
         "week": actual_week,
@@ -1706,11 +1738,12 @@ async def simulate_through(session_id: str, req: SimulateThroughRequest):
         lambda: season.simulate_through_week(req.target_week),
     )
 
-    _persist_box_scores(session_id, all_games)
-
     if season.is_regular_season_complete():
-        bowl_count = session["config"].get("bowl_count", 4)
-        session["phase"] = "bowls_pending" if bowl_count > 0 else "playoffs_pending"
+        _announce_college_postseason(session)
+    _persist_box_scores(session_id, all_games)
+    if season.is_regular_season_complete():
+        from engine import live_saves
+        live_saves.save(session_id, session)
 
     return {
         "games": [_serialize_game(g) for g in all_games],
@@ -1741,10 +1774,12 @@ async def simulate_rest(session_id: str, req: SimulateRestRequest = SimulateRest
     loop = asyncio.get_event_loop()
     games_simulated = await loop.run_in_executor(_sim_executor, _do_sim)
 
+    if season.is_regular_season_complete():
+        _announce_college_postseason(session)
     _persist_box_scores(session_id, season.schedule)
-
-    bowl_count = session["config"].get("bowl_count", 4)
-    session["phase"] = "bowls_pending" if bowl_count > 0 else "playoffs_pending"
+    if season.is_regular_season_complete():
+        from engine import live_saves
+        live_saves.save(session_id, session)
 
     return {
         "games_simulated": games_simulated,
@@ -1772,9 +1807,10 @@ async def run_bowls(session_id: str):
         lambda: season.simulate_bowls(bowl_count=bowl_count, playoff_size=playoff_size),
     )
 
-    _persist_box_scores(session_id, [bg.game for bg in season.bowl_games])
-
     session["phase"] = "playoffs_pending"
+    _persist_box_scores(session_id, [bg.game for bg in season.bowl_games])
+    from engine import live_saves
+    live_saves.save(session_id, session)
 
     bowl_results = []
     for bg in season.bowl_games:
@@ -1810,9 +1846,11 @@ async def run_playoffs(session_id: str):
         lambda: season.simulate_playoff(num_teams=effective_size),
     )
 
-    _persist_box_scores(session_id, season.playoff_bracket)
-
     session["phase"] = "complete"
+    _finalized_college_honors(session)
+    _persist_box_scores(session_id, season.playoff_bracket)
+    from engine import live_saves
+    live_saves.save(session_id, session)
 
     bracket = [_serialize_game(g) for g in season.playoff_bracket]
     return {
@@ -2554,11 +2592,18 @@ def playoff_bracket(session_id: str):
     session = _get_session(session_id)
     season = _require_season(session)
 
-    if not season.playoff_bracket:
-        return {"bracket": [], "champion": None, "message": "Playoffs have not been run yet"}
+    field = season.postseason_field()
+    if not season.playoff_bracket and not field:
+        return {"bracket": [], "field": [], "rounds": [], "champion": None,
+                "message": "The playoff field has not been announced yet"}
 
+    # Actual scheduled and played games retain the existing API contract.
+    # Later bracket slots are separate from game records.
+    seeds = [t["team_name"] for t in field]
     return {
         "bracket": [_serialize_game(g, include_full_result=True) for g in season.playoff_bracket],
+        "field": field,
+        "rounds": season._build_bracket_matchups(seeds, len(seeds)) if seeds else [],
         "champion": season.champion,
     }
 
@@ -2569,7 +2614,7 @@ def bowl_results(session_id: str):
     season = _require_season(session)
 
     if not season.bowl_games:
-        return {"bowl_results": [], "message": "Bowl games have not been run yet"}
+        return {"bowl_results": [], "message": "No bowl games have been announced"}
 
     results = []
     for bg in season.bowl_games:
@@ -2607,34 +2652,37 @@ def _apply_awards_to_players(season, honors) -> None:
                 player.career_awards.append(entry)
 
 
+def _finalized_college_honors(session: dict):
+    """One final package for APIs, pages, archives and dynasty history."""
+    from engine.awards import finalize_season_awards
+
+    season = _require_season(session)
+    if session.get("phase") != "complete":
+        return None
+    existing = getattr(season, "_final_season_honors", None)
+    if existing is not None:
+        return existing
+    dynasty = session.get("dynasty")
+    year = dynasty.current_year if dynasty else None
+    previous = dynasty.seasons.get(year - 1) if dynasty and year else None
+    prev_wins = {name: r.wins for name, r in previous.standings.items()} if previous else None
+    honors = finalize_season_awards(season, year=year, prev_season_wins=prev_wins)
+    if honors is not None:
+        _apply_awards_to_players(season, honors)
+    return honors
+
+
 @app.get("/sessions/{session_id}/season/awards")
 def season_awards(session_id: str):
-    from engine.awards import compute_season_awards
     session = _get_session(session_id)
     season = _require_season(session)
-
-    try:
-        conf_dict = season.conferences if hasattr(season, 'conferences') else None
-        season_honors = compute_season_awards(
-            season, year=2025,
-            conferences=conf_dict,
-        )
-        # Compute media awards (AP, UPI, The Lateral, TSN)
-        try:
-            from engine.media_awards import compute_media_awards
-            media = compute_media_awards(season=season, year=2025, conferences=conf_dict)
-            season_honors.media_awards = media
-        except Exception:
-            pass  # media awards are non-critical
-
-        # Append awards to Player objects so roster/player-card endpoints can
-        # display them (single-season mode has no dynasty card sync).
-        _apply_awards_to_players(season, season_honors)
-
-        result = season_honors.to_dict()
-        return result
-    except Exception as e:
-        return {"individual_awards": [], "coach_of_year": None, "most_improved": None, "error": str(e)}
+    honors = _finalized_college_honors(session)
+    if honors is None:
+        return {"status": "pending", "individual_awards": [],
+                "media_awards": [], "coach_of_year": None,
+                "most_improved": None, "weekly_awards": season.weekly_awards}
+    return {**honors.to_dict(), "status": "final",
+            "weekly_awards": season.weekly_awards}
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -2643,7 +2691,6 @@ def season_awards(session_id: str):
 
 def _build_college_archive(session: dict, session_id: str, include_full_result: bool = True) -> dict:
     """Build a self-contained archive snapshot of a college season."""
-    from engine.awards import compute_season_awards
     season = _require_season(session)
 
     standings = _serialize_standings(season)
@@ -2679,16 +2726,10 @@ def _build_college_archive(session: dict, session_id: str, include_full_result: 
     # Playoff bracket
     playoff = [_serialize_game(g, include_full_result=True) for g in season.playoff_bracket]
 
-    # Awards
-    awards = None
-    try:
-        season_honors = compute_season_awards(
-            season, year=2025,
-            conferences=season.conferences if hasattr(season, 'conferences') else None,
-        )
-        awards = season_honors.to_dict()
-    except Exception:
-        pass
+    # Autosaves are snapshots, not award elections. Only copy final honors.
+    season_honors = getattr(season, "_final_season_honors", None)
+    awards = (season_honors.to_dict()
+              if season_honors is not None and session.get("phase") == "complete" else None)
 
     # Team rosters (player snapshots)
     team_rosters = {}
@@ -2719,6 +2760,7 @@ def _build_college_archive(session: dict, session_id: str, include_full_result: 
         "bowl_games": bowl_games,
         "playoff_bracket": playoff,
         "awards": awards,
+        "weekly_awards": list(getattr(season, "weekly_awards", [])),
         "team_rosters": team_rosters,
         "is_dynasty": dynasty is not None,
         "dynasty_name": dynasty.dynasty_name if dynasty else None,

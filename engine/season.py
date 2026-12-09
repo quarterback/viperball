@@ -2362,214 +2362,20 @@ class Season:
                     loss_streak=a_loss_streak,
                 )
 
-    def _weekly_award_prior_wins(self, award_category: str):
-        """Count prior weekly award wins per recipient for diversification.
-
-        Returns a dict mapping (player_name, team_name) -> win_count.
-        ``award_category`` should be ``"Player"`` or ``"Coach"`` – it is
-        matched against the award name substring so national and conference
-        awards both contribute to the same history.
-        """
-        counts: Dict[str, int] = {}
-        for a in self.weekly_awards:
-            if award_category in a.get("award", ""):
-                key = (a["player_name"], a["team_name"])
-                counts[key] = counts.get(key, 0) + 1
-        return counts
-
-    @staticmethod
-    def _apply_repeat_penalty(raw_score: float, prior_wins: int) -> float:
-        """Discount a weekly-award score for prior winners to encourage diversity.
-
-        Each previous win applies a 10% cumulative penalty (compounding).
-        A one-time winner is scored at 90% of raw, two-time at 81%, etc.
-        This means a repeat candidate must be meaningfully better than
-        alternatives to win again, but a truly elite performance still can.
-        """
-        if prior_wins <= 0:
-            return raw_score
-        return raw_score * (0.90 ** prior_wins)
-
     def _compute_weekly_awards(self, week: int, week_games: List[Game]):
-        """Compute Player of the Week awards after a week's games."""
+        """Award the completed week's performances, not season projections."""
+        from engine.weekly_honors import weekly_honors
 
-        # Build prior-win counts for diversification (players & coaches)
-        player_prior = self._weekly_award_prior_wins("Player")
-        coach_prior = self._weekly_award_prior_wins("Coach")
-
-        # Collect all player performances this week
-        performances = []  # (player_name, team_name, position, score, stat_line)
-        for game in week_games:
-            if not game.completed or not getattr(game, "full_result", None):
-                continue
-            fr = game.full_result
-            ps = fr.get("player_stats", {})
-            for side, team_name in [("home", game.home_team), ("away", game.away_team)]:
-                for p in ps.get(side, []):
-                    name = p.get("name", "")
-                    if not name:
-                        continue
-                    pos = p.get("position", "")
-                    pos_lower = pos.lower()
-                    # Score based on actual game performance
-                    yards = p.get("yards", 0)
-                    tds = p.get("tds", 0)
-                    kp = split_kick_pass(p)
-                    kp_yds = kp["kick_pass_yards"]
-                    kp_tds = kp["kick_pass_tds"]
-                    tackles = p.get("tackles", 0)
-                    sacks = p.get("sacks", 0)
-                    tfl = p.get("tfl", 0)
-                    # Series plays replaced WPA: conversions (touches that
-                    # gained the 20 yards or scored) and stops (plays that
-                    # ended the other team's set and won the ball).
-                    conv = p.get("conversions", 0) or 0
-                    stops = p.get("stops", 0) or 0
-                    # Offensive score
-                    off_score = yards * 0.3 + tds * 25 + kp_yds * 0.25 + kp_tds * 20 + conv * 12
-                    # Defensive score
-                    def_score = tackles * 3 + sacks * 15 + tfl * 8 + stops * 20
-                    # Use whichever is higher (position-agnostic)
-                    if any(k in pos_lower for k in ["line", "safety", "keeper", "wedge"]):
-                        score = def_score
-                        stat_parts = [f"{tackles} TKL"]
-                        if sacks:
-                            stat_parts.append(f"{sacks} sacks")
-                        if tfl:
-                            stat_parts.append(f"{tfl} TFL")
-                    else:
-                        score = off_score
-                        stat_parts = [f"{int(round(yards))} yds"]
-                        if tds:
-                            stat_parts.append(f"{tds} TD")
-                        if kp_yds:
-                            stat_parts.append(f"{int(round(kp_yds))} KP yds")
-                        if kp_tds:
-                            stat_parts.append(f"{kp_tds} KP TD")
-                    stat_line = ", ".join(stat_parts)
-                    performances.append((name, team_name, pos, score, stat_line))
-
-        if not performances:
+        # A week played in multiple calls is finalized only when all its
+        # scheduled games are done. Recomputing the same week replaces it.
+        scheduled = [g for g in self.schedule if g.week == week]
+        games = scheduled or week_games
+        if not games or any(not g.completed for g in games):
             return
-
-        # National Player of the Week – apply repeat-winner penalty for ranking
-        performances.sort(
-            key=lambda x: self._apply_repeat_penalty(
-                x[3], player_prior.get((x[0], x[1]), 0)
-            ),
-            reverse=True,
-        )
-        best = performances[0]
-        self.weekly_awards.append({
-            "week": week,
-            "award": "National Player of the Week",
-            "player_name": best[0],
-            "team_name": best[1],
-            "position": best[2],
-            "stat_line": best[4],
-        })
-
-        # Conference Players of the Week – also penalise repeats
-        conf_best: Dict[str, tuple] = {}
-        for name, team_name, pos, score, stat_line in performances:
-            conf = self.team_conferences.get(team_name, "")
-            if not conf:
-                continue
-            adj = self._apply_repeat_penalty(
-                score, player_prior.get((name, team_name), 0)
-            )
-            if conf not in conf_best or adj > conf_best[conf][5]:
-                conf_best[conf] = (name, team_name, pos, score, stat_line, adj)
-
-        for conf, (name, team_name, pos, _, stat_line, _adj) in conf_best.items():
-            # Don't duplicate if same as national winner
-            if name == best[0] and team_name == best[1]:
-                continue
-            self.weekly_awards.append({
-                "week": week,
-                "award": f"{conf} Player of the Week",
-                "player_name": name,
-                "team_name": team_name,
-                "position": pos,
-                "stat_line": stat_line,
-            })
-
-        # ── Coach of the Week ──
-        # Score winning coaches by margin of victory + upset bonus
-        coach_performances = []  # (coach_display, team_name, score, stat_line)
-        for game in week_games:
-            if not game.completed:
-                continue
-            if game.home_score == game.away_score:
-                continue  # ties — no coach of the week for ties
-            if game.home_score > game.away_score:
-                win_team, lose_team = game.home_team, game.away_team
-                margin = game.home_score - game.away_score
-            else:
-                win_team, lose_team = game.away_team, game.home_team
-                margin = game.away_score - game.home_score
-            # Get prestige for upset bonus
-            win_prestige = getattr(self.teams.get(win_team), "prestige", 50) if win_team in self.teams else 50
-            lose_prestige = getattr(self.teams.get(lose_team), "prestige", 50) if lose_team in self.teams else 50
-            upset_bonus = max(0, (lose_prestige - win_prestige) * 0.5)
-            coach_score = margin + upset_bonus
-            # Look up head coach name
-            coach_display = win_team
-            staff = self.coaching_staffs.get(win_team, {})
-            hc = staff.get("head_coach")
-            if hc:
-                first = getattr(hc, "first_name", "") or ""
-                last = getattr(hc, "last_name", "") or ""
-                cname = f"{first} {last}".strip()
-                if cname:
-                    coach_display = f"{cname} ({win_team})"
-            # Build stat line
-            rec = self.standings.get(win_team)
-            rec_str = rec.record_str if rec else ""
-            stat_line = f"W by {margin:.1f}" if margin != int(margin) else f"W by {int(margin)}"
-            if rec_str:
-                stat_line += f", {rec_str}"
-            coach_performances.append((coach_display, win_team, coach_score, stat_line))
-
-        if coach_performances:
-            # Apply repeat-winner penalty for coach ranking
-            coach_performances.sort(
-                key=lambda x: self._apply_repeat_penalty(
-                    x[2], coach_prior.get((x[0], x[1]), 0)
-                ),
-                reverse=True,
-            )
-            best_coach = coach_performances[0]
-            self.weekly_awards.append({
-                "week": week,
-                "award": "National Coach of the Week",
-                "player_name": best_coach[0],
-                "team_name": best_coach[1],
-                "position": "Coach",
-                "stat_line": best_coach[3],
-            })
-            # Conference Coach of the Week – also penalise repeats
-            conf_best_coach: Dict[str, tuple] = {}
-            for coach_display, team_name, score, stat_line in coach_performances:
-                conf = self.team_conferences.get(team_name, "")
-                if not conf:
-                    continue
-                adj = self._apply_repeat_penalty(
-                    score, coach_prior.get((coach_display, team_name), 0)
-                )
-                if conf not in conf_best_coach or adj > conf_best_coach[conf][4]:
-                    conf_best_coach[conf] = (coach_display, team_name, score, stat_line, adj)
-            for conf, (coach_display, team_name, _, stat_line, _adj) in conf_best_coach.items():
-                if coach_display == best_coach[0] and team_name == best_coach[1]:
-                    continue
-                self.weekly_awards.append({
-                    "week": week,
-                    "award": f"{conf} Coach of the Week",
-                    "player_name": coach_display,
-                    "team_name": team_name,
-                    "position": "Coach",
-                    "stat_line": stat_line,
-                })
+        honors = weekly_honors(self, week, games)
+        self.weekly_awards[:] = [
+            award for award in self.weekly_awards if award.get("week") != week
+        ] + honors
 
     def simulate_week(self, week: Optional[int] = None, verbose: bool = False,
                       generate_polls: bool = True, rng=None,
@@ -3068,6 +2874,11 @@ class Season:
         At-large gate: teams with 3+ losses to opponents ranked outside the top 50
         are ineligible for at-large selection (too many bad losses).
         """
+        # The announced field is final; later poll requests and bowl results
+        # must not reseed it or change the bid types.
+        if getattr(self, "_postseason_announced", False):
+            return [self.standings[n] for n in self._playoff_field]
+
         champions = self.get_conference_champions()
         num_conferences = len(champions)
         rankings = self._get_current_rankings()
@@ -3222,10 +3033,10 @@ class Season:
             rounds.append({
                 "round_label": "Quarterfinals", "week": 998,
                 "matchups": [
-                    {"home_seed": 1, "home_team": seeds[0], "away_seed": None, "away_team": "Winner 5/12"},
-                    {"home_seed": 2, "home_team": seeds[1], "away_seed": None, "away_team": "Winner 6/11"},
-                    {"home_seed": 3, "home_team": seeds[2], "away_seed": None, "away_team": "Winner 7/10"},
-                    {"home_seed": 4, "home_team": seeds[3], "away_seed": None, "away_team": "Winner 8/9"},
+                    {"home_seed": 1, "home_team": seeds[0], "away_seed": None, "away_team": "Winner 8/9"},
+                    {"home_seed": 2, "home_team": seeds[1], "away_seed": None, "away_team": "Winner 7/10"},
+                    {"home_seed": 3, "home_team": seeds[2], "away_seed": None, "away_team": "Winner 6/11"},
+                    {"home_seed": 4, "home_team": seeds[3], "away_seed": None, "away_team": "Winner 5/12"},
                 ],
             })
             rounds.append({"round_label": "National Semifinals", "week": 999, "matchups": [
@@ -3344,11 +3155,17 @@ class Season:
 
     def _play_round(self, matchups: list, week: int, verbose: bool = False) -> list:
         games = []
+        existing = {(g.home_team, g.away_team): g
+                    for g in self.playoff_bracket if g.week == week}
         for home, away in matchups:
-            game = Game(week=week, home_team=home, away_team=away)
-            self.playoff_bracket.append(game)
+            game = existing.get((home, away))
+            if game is None:
+                game = Game(week=week, home_team=home, away_team=away)
+                self.playoff_bracket.append(game)
             games.append(game)
         for game in games:
+            if game.completed:
+                continue
             self.simulate_game(game, verbose=verbose)
             mvp = self._pick_game_mvp(game)
             if mvp:
@@ -3372,7 +3189,10 @@ class Season:
             later = min(size - 1, 2 ** max(0, 1000 - week) - 1)
         return 3 * later
 
-    def simulate_playoff(self, num_teams: int = 4, verbose: bool = False):
+    def _lock_playoff_field(self, num_teams: int) -> list:
+        """Select and retain the playoff teams, including for old saves."""
+        if getattr(self, "_postseason_announced", False):
+            return list(self._playoff_field)
         self._playoff_size = num_teams
         kept = [n for n in (getattr(self, "_playoff_field", None) or []) if n in self.standings]
         if len(kept) == num_teams:
@@ -3393,7 +3213,63 @@ class Season:
                     keep.append(t)
             playoff_teams = keep
         seeds = [t.team_name for t in playoff_teams]
+        self._playoff_field = seeds
         self.playoff_seeds = {name: i + 1 for i, name in enumerate(seeds)}
+        return seeds
+
+    def announce_postseason(self, playoff_size: int, bowl_count: int,
+                            bowl_names: Optional[List[str]] = None):
+        """Publish the field and fixtures without playing any games.
+
+        Zero bowls here means none (the API's bowls-off setting). Selection
+        is idempotent so reopening a save or playing a bowl cannot change it.
+        """
+        if getattr(self, "_postseason_announced", False):
+            return
+        seeds = self._lock_playoff_field(playoff_size)
+        self._ref_playoff_size = playoff_size
+        self._postseason_field = [
+            {"seed": i + 1, "team_name": name,
+             "record": self.standings[name].record_str,
+             "conference": self.team_conferences.get(name, ""),
+             "bid_type": self.get_playoff_bid_type(name)}
+            for i, name in enumerate(seeds)
+        ]
+        # Publish actual opening-round fixtures. Future rounds depend on
+        # results and are shown as bracket slots, not fictitious games.
+        if not self.playoff_bracket and len(seeds) in (4, 8, 12, 16, 24, 32):
+            opening = self._build_bracket_matchups(seeds, len(seeds))[0]
+            for m in opening["matchups"]:
+                self.playoff_bracket.append(Game(
+                    week=opening["week"], home_team=m["home_team"],
+                    away_team=m["away_team"]))
+        if bowl_count > 0 and not self.bowl_games:
+            self._schedule_bowls(bowl_count, playoff_size, bowl_names)
+        # Mark the final poll only, leaving historical weekly polls intact.
+        if self.weekly_polls:
+            for row in self.weekly_polls[-1].rankings:
+                row.bid_type = self.get_playoff_bid_type(row.team_name)
+        self._postseason_announced = True
+
+    def postseason_field(self) -> list:
+        """Selection-day seeds and records; old completed saves retain seeds."""
+        field = getattr(self, "_postseason_field", None)
+        if field is not None:
+            return field
+        return [
+            {"seed": seed, "team_name": name, "record": "",
+             "conference": self.team_conferences.get(name, ""),
+             "bid_type": self.get_playoff_bid_type(name)}
+            for name, seed in sorted((getattr(self, "playoff_seeds", {}) or {}).items(),
+                                     key=lambda item: item[1])
+        ]
+
+    def simulate_playoff(self, num_teams: int = 4, verbose: bool = False):
+        seeds = self._lock_playoff_field(num_teams)
+        num_teams = len(seeds)
+        if num_teams not in (4, 8, 12, 16, 24, 32):
+            raise ValueError("Not enough eligible teams for a supported playoff field")
+        self._playoff_size = num_teams
 
         if num_teams == 4:
             semis = self._play_round(
@@ -3508,32 +3384,23 @@ class Season:
 
     def simulate_bowls(self, bowl_count: int = 0, playoff_size: int = 4,
                        bowl_names: Optional[List[str]] = None, verbose: bool = False):
-        """Simulate bowl games for non-playoff-bound teams.
+        """Play the announced bowls, retaining the legacy direct-call auto count."""
+        if not getattr(self, "_postseason_announced", False):
+            if bowl_count <= 0:
+                bowl_count = get_recommended_bowl_count(len(self.standings), playoff_size)
+            self.announce_postseason(playoff_size, bowl_count, bowl_names)
+        for bowl in self.bowl_games:
+            if bowl.game.completed:
+                continue
+            self.simulate_game(bowl.game, verbose=verbose)
+            mvp = self._pick_game_mvp(bowl.game)
+            if mvp:
+                bowl.mvp_name, bowl.mvp_team, bowl.mvp_reason = mvp
 
-        Bowl games run before playoffs. The top ``playoff_size`` teams are
-        excluded from bowl eligibility since they will compete in the playoff.
-
-        Args:
-            bowl_count: Number of bowls (0 = auto-recommend based on league/playoff size)
-            playoff_size: Number of teams headed to the playoff (excluded from bowls)
-            bowl_names: Custom bowl names (optional, uses defaults if not provided)
-            verbose: Whether to log verbose output
-        """
-        self._ref_playoff_size = playoff_size
+    def _schedule_bowls(self, bowl_count: int, playoff_size: int,
+                        bowl_names: Optional[List[str]] = None):
+        """Assign bowls to non-playoff teams without simulating them."""
         standings = self.get_standings_sorted()
-        league_size = len(standings)
-
-        if bowl_count <= 0:
-            bowl_count = get_recommended_bowl_count(league_size, playoff_size)
-        if bowl_count == 0:
-            return
-
-        # The playoff field is picked now, the same way the playoff picks it,
-        # and kept: a team in the playoff never plays a bowl, and a bowl win
-        # can't move a team into the field afterward. If too few teams are
-        # left for the bowls, fewer bowls are played.
-        field = self.get_playoff_teams(playoff_size) if playoff_size > 0 else []
-        self._playoff_field = [t.team_name for t in field]
         playoff_team_names = set(self._playoff_field)
 
         non_playoff = [t for t in standings if t.team_name not in playoff_team_names]
@@ -3602,12 +3469,9 @@ class Season:
                 home_team=team_a.team_name,
                 away_team=team_b.team_name,
             )
-            self.simulate_game(game, verbose=verbose)
-
             a_seed = next((idx + 1 for idx, t in enumerate(standings) if t.team_name == team_a.team_name), 0)
             b_seed = next((idx + 1 for idx, t in enumerate(standings) if t.team_name == team_b.team_name), 0)
 
-            mvp = self._pick_game_mvp(game)
             bowl = BowlGame(
                 name=names[i],
                 tier=tier,
@@ -3617,10 +3481,6 @@ class Season:
                 team_1_record=team_a.record_str,
                 team_2_record=team_b.record_str,
             )
-            if mvp:
-                bowl.mvp_name = mvp[0]
-                bowl.mvp_team = mvp[1]
-                bowl.mvp_reason = mvp[2]
             self.bowl_games.append(bowl)
 
 
