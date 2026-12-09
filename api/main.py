@@ -1841,6 +1841,7 @@ async def run_playoffs(session_id: str):
     )
 
     session["phase"] = "complete"
+    _finalized_college_honors(session)
     _persist_box_scores(session_id, season.playoff_bracket)
     from engine import live_saves
     live_saves.save(session_id, session)
@@ -2645,34 +2646,37 @@ def _apply_awards_to_players(season, honors) -> None:
                 player.career_awards.append(entry)
 
 
+def _finalized_college_honors(session: dict):
+    """One final package for APIs, pages, archives and dynasty history."""
+    from engine.awards import finalize_season_awards
+
+    season = _require_season(session)
+    if session.get("phase") != "complete":
+        return None
+    existing = getattr(season, "_final_season_honors", None)
+    if existing is not None:
+        return existing
+    dynasty = session.get("dynasty")
+    year = dynasty.current_year if dynasty else None
+    previous = dynasty.seasons.get(year - 1) if dynasty and year else None
+    prev_wins = {name: r.wins for name, r in previous.standings.items()} if previous else None
+    honors = finalize_season_awards(season, year=year, prev_season_wins=prev_wins)
+    if honors is not None:
+        _apply_awards_to_players(season, honors)
+    return honors
+
+
 @app.get("/sessions/{session_id}/season/awards")
 def season_awards(session_id: str):
-    from engine.awards import compute_season_awards
     session = _get_session(session_id)
     season = _require_season(session)
-
-    try:
-        conf_dict = season.conferences if hasattr(season, 'conferences') else None
-        season_honors = compute_season_awards(
-            season, year=2025,
-            conferences=conf_dict,
-        )
-        # Compute media awards (AP, UPI, The Lateral, TSN)
-        try:
-            from engine.media_awards import compute_media_awards
-            media = compute_media_awards(season=season, year=2025, conferences=conf_dict)
-            season_honors.media_awards = media
-        except Exception:
-            pass  # media awards are non-critical
-
-        # Append awards to Player objects so roster/player-card endpoints can
-        # display them (single-season mode has no dynasty card sync).
-        _apply_awards_to_players(season, season_honors)
-
-        result = season_honors.to_dict()
-        return result
-    except Exception as e:
-        return {"individual_awards": [], "coach_of_year": None, "most_improved": None, "error": str(e)}
+    honors = _finalized_college_honors(session)
+    if honors is None:
+        return {"status": "pending", "individual_awards": [],
+                "media_awards": [], "coach_of_year": None,
+                "most_improved": None, "weekly_awards": season.weekly_awards}
+    return {**honors.to_dict(), "status": "final",
+            "weekly_awards": season.weekly_awards}
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -2681,7 +2685,6 @@ def season_awards(session_id: str):
 
 def _build_college_archive(session: dict, session_id: str, include_full_result: bool = True) -> dict:
     """Build a self-contained archive snapshot of a college season."""
-    from engine.awards import compute_season_awards
     season = _require_season(session)
 
     standings = _serialize_standings(season)
@@ -2717,16 +2720,10 @@ def _build_college_archive(session: dict, session_id: str, include_full_result: 
     # Playoff bracket
     playoff = [_serialize_game(g, include_full_result=True) for g in season.playoff_bracket]
 
-    # Awards
-    awards = None
-    try:
-        season_honors = compute_season_awards(
-            season, year=2025,
-            conferences=season.conferences if hasattr(season, 'conferences') else None,
-        )
-        awards = season_honors.to_dict()
-    except Exception:
-        pass
+    # Autosaves are snapshots, not award elections. Only copy final honors.
+    season_honors = getattr(season, "_final_season_honors", None)
+    awards = (season_honors.to_dict()
+              if season_honors is not None and session.get("phase") == "complete" else None)
 
     # Team rosters (player snapshots)
     team_rosters = {}
@@ -2757,6 +2754,7 @@ def _build_college_archive(session: dict, session_id: str, include_full_result: 
         "bowl_games": bowl_games,
         "playoff_bracket": playoff,
         "awards": awards,
+        "weekly_awards": list(getattr(season, "weekly_awards", [])),
         "team_rosters": team_rosters,
         "is_dynasty": dynasty is not None,
         "dynasty_name": dynasty.dynasty_name if dynasty else None,

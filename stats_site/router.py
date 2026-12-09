@@ -836,18 +836,10 @@ def _sort_rows(rows, key, desc: bool = True):
     return sorted(rows, key=k)
 
 
-def _cached_season_awards(season):
-    """Return cached compute_season_awards result, computing once per season state."""
-    cached = _cache_get(season, "awards")
-    if cached is not None:
-        return cached
-    from engine.awards import compute_season_awards
-    honors = compute_season_awards(
-        season, year=2025,
-        conferences=season.conferences if hasattr(season, 'conferences') else None,
-    )
-    _cache_set(season, "awards", honors)
-    return honors
+def _cached_season_awards(session):
+    """Read the final honors package, never a midseason prediction."""
+    from api.main import _finalized_college_honors
+    return _finalized_college_honors(session)
 
 
 def _compute_benchmarks(teams, keys):
@@ -3578,10 +3570,9 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
                 "award": wa["award"], "player": wa["player_name"],
                 "position": wa.get("position", ""), "level": f"Week {wa['week']}",
             })
-    regular_season_done = season.is_regular_season_complete() if hasattr(season, 'is_regular_season_complete') else all(g.completed for g in season.schedule)
-    if regular_season_done:
+    if sess.get("phase") == "complete":
         try:
-            honors = _cached_season_awards(season)
+            honors = _cached_season_awards(sess)
             # Individual national awards
             for a in honors.individual_awards:
                 if a.team_name == team_name:
@@ -3990,10 +3981,9 @@ def college_coach(request: Request, session_id: str, team_name: str, coach_role:
                 "stat_line": wa.get("stat_line", ""),
             })
     # End-of-season awards
-    regular_season_done = season.is_regular_season_complete() if hasattr(season, 'is_regular_season_complete') else all(g.completed for g in season.schedule)
-    if regular_season_done:
+    if sess.get("phase") == "complete":
         try:
-            honors = _cached_season_awards(season)
+            honors = _cached_season_awards(sess)
             # National Coach of the Year
             if honors.coach_of_year and (team_name in honors.coach_of_year):
                 coach_awards.append({"award": "National Coach of the Year", "detail": "Season", "stat_line": season_record})
@@ -5177,11 +5167,10 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
                 "level": "weekly",
             })
 
-    # End-of-season awards (only if regular season complete)
-    regular_season_done = season.is_regular_season_complete() if hasattr(season, 'is_regular_season_complete') else all(g.completed for g in season.schedule)
-    if regular_season_done:
+    # Final honors are not available until the postseason is complete.
+    if sess.get("phase") == "complete":
         try:
-            honors = _cached_season_awards(season)
+            honors = _cached_season_awards(sess)
             for a in honors.individual_awards:
                 if a.player_name == player_name and a.team_name == team_name:
                     player_awards.append({"award": a.award_name, "detail": "Season", "stat_line": "", "level": "national"})
@@ -6823,27 +6812,8 @@ def college_awards(request: Request, session_id: str):
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
 
-    try:
-        from engine.awards import compute_season_awards
-        honors = compute_season_awards(
-            season, year=2025,
-            conferences=season.conferences if hasattr(season, 'conferences') else None,
-        )
-        # Compute media awards (postseason)
-        try:
-            from engine.media_awards import compute_media_awards
-            media = compute_media_awards(
-                season, year=2025,
-                conferences=season.conferences if hasattr(season, 'conferences') else None,
-            )
-            honors.media_awards = media
-        except Exception:
-            pass
-        awards = honors.to_dict()
-    except Exception as exc:
-        import traceback
-        traceback.print_exc()
-        awards = {}
+    honors = _cached_season_awards(sess)
+    awards = honors.to_dict() if honors is not None else {}
 
     # Weekly awards (player/coach of the week)
     weekly_awards = getattr(season, 'weekly_awards', []) or []

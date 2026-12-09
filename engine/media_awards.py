@@ -52,27 +52,15 @@ from engine.season import Season
 # HELPERS
 # ──────────────────────────────────────────────
 
-def _pos_group(position: str) -> str:
-    pos = position.lower()
-    if "zeroback" in pos or "zero" in pos:
-        return "zeroback"
-    if "viper" in pos:
-        return "viper"
-    if any(p in pos for p in ["halfback", "wingback", "shiftback", "flanker", "slotback"]):
-        return "back"
-    if "lineman" in pos or "line" in pos or "wedge" in pos:
-        return "lineman"
-    if "safety" in pos or "keeper" in pos:
-        return "safety"
-    return "other"
+from engine.awards import _pos_group, DEFENSIVE_GROUPS, _program_prestige
 
 
 def _is_offensive(group: str) -> bool:
-    return group in ("zeroback", "viper", "back")
+    return group in ("zeroback", "viper", "back", "upback", "split_end", "concierge", "off_line")
 
 
 def _is_defensive(group: str) -> bool:
-    return group in ("lineman", "safety")
+    return group in DEFENSIVE_GROUPS
 
 
 _AGG_COUNTING_STATS = [
@@ -87,7 +75,8 @@ _AGG_COUNTING_STATS = [
     "tackles", "tfl", "sacks", "hurries",
     "keeper_bells", "kick_deflections",
     "kick_return_yards", "punt_return_yards",
-    "plays_involved",
+    "plays_involved", "def_ints", "marks", "run_stuffs", "blocks", "pancakes",
+    "kick_pass_interceptions_thrown", "conversions", "stops",
 ]
 
 
@@ -105,13 +94,15 @@ def _init_player_stats(p: dict) -> dict:
 def _accumulate(a: dict, p: dict):
     from engine.kick_pass_stats import with_split
     p = with_split(p)
+    if "def_ints" not in p:
+        p["def_ints"] = (p.get("kick_pass_ints", 0) or 0) + (p.get("lateral_ints", 0) or 0)
     a["games"] += 1
     if not a["tag"]:
         a["tag"] = p.get("tag", "")
     if not a.get("position"):
         a["position"] = p.get("position", "")
     for stat in _AGG_COUNTING_STATS:
-        a[stat] += p.get(stat, 0)
+        a[stat] += p.get(stat, 0) or 0
 
 
 # ──────────────────────────────────────────────
@@ -146,7 +137,7 @@ def _aggregate_stats(season, include_postseason: bool = True):
         ps = fr.get("player_stats", {})
         for side, team_name in [("home", game.home_team), ("away", game.away_team)]:
             opp = game.away_team if side == "home" else game.home_team
-            if opponent_filter and opp not in opponent_filter:
+            if opponent_filter is not None and opp not in opponent_filter:
                 continue
             if team_name not in target:
                 target[team_name] = {}
@@ -165,7 +156,8 @@ def _aggregate_stats(season, include_postseason: bool = True):
 
     # Postseason
     if include_postseason:
-        for game in getattr(season, 'playoff_bracket', []):
+        for game in list(getattr(season, 'playoff_bracket', [])) + [
+                b.game for b in getattr(season, 'bowl_games', [])]:
             _process_game(game, full_agg)
             _process_game(game, postseason_agg)
             _process_game(game, vs_winning, opponent_filter=winning_teams)
@@ -258,11 +250,11 @@ def _ap_score(stats: dict, group: str, team_wp: float) -> float:
         raw = ((yds + kr_yds + pr_yds) * 0.35 + lat_yds * 0.2 + tds * 22) / games
         # Position bias: Vipers also get AP attention
         raw *= 1.05
-    elif group == "back":
-        rush_yds = stats.get("rushing_yards", 0)
+    elif group in ("back", "upback", "split_end"):
+        rush_yds = stats.get("rushing_yards", 0) + stats.get("kick_pass_receiving_yards", 0)
         tds = stats.get("tds", 0)
         carries = max(1, stats.get("rush_carries", 1))
-        ypc = rush_yds / carries
+        ypc = stats.get("rushing_yards", 0) / carries
         raw = (rush_yds * 0.4 + ypc * 10 + tds * 22) / games
     else:
         # Defensive players rarely win AP, but possible
@@ -300,11 +292,11 @@ def _upi_player_score(stats: dict, group: str, team_wp: float) -> float:
         tds = stats.get("tds", 0)
         lat_yds = stats.get("lateral_yards", 0)
         raw = (yds * 0.35 + lat_yds * 0.25 + tds * 20) / games
-    elif group == "back":
-        rush_yds = stats.get("rushing_yards", 0)
+    elif group in ("back", "upback", "split_end"):
+        rush_yds = stats.get("rushing_yards", 0) + stats.get("kick_pass_receiving_yards", 0)
         tds = stats.get("tds", 0)
         carries = max(1, stats.get("rush_carries", 1))
-        ypc = rush_yds / carries
+        ypc = stats.get("rushing_yards", 0) / carries
         raw = (rush_yds * 0.4 + ypc * 8 + tds * 20) / games
     else:
         # UPI more willing to reward defensive players
@@ -333,7 +325,8 @@ def _upi_defense_score(stats: dict, team_wp: float) -> float:
     bells = stats.get("keeper_bells", 0)
     deflections = stats.get("kick_deflections", 0)
     raw = (tackles * 2.5 + sacks * 14 + tfl * 7 + hurries * 4
-           + bells * 5 + deflections * 6) / games
+           + bells * 5 + deflections * 6 + stats.get("def_ints", 0) * 15
+           + stats.get("run_stuffs", 0) * 3 + stats.get("marks", 0) * 5) / games
 
     # UPI DPOY has minimal team record weight
     team_mult = 0.75 + team_wp * 0.30
@@ -357,8 +350,8 @@ def _lateral_freshman_score(stats: dict, group: str, team_wp: float,
         yds = stats.get("yards", 0)
         tds = stats.get("tds", 0)
         raw = (yds * 0.35 + tds * 20) / games
-    elif group == "back":
-        rush_yds = stats.get("rushing_yards", 0)
+    elif group in ("back", "upback", "split_end"):
+        rush_yds = stats.get("rushing_yards", 0) + stats.get("kick_pass_receiving_yards", 0)
         tds = stats.get("tds", 0)
         raw = (rush_yds * 0.4 + tds * 20) / games
     else:
@@ -406,8 +399,8 @@ def _tsn_player_score(stats: dict, group: str,
         tds = stats.get("tds", 0)
         lat_yds = stats.get("lateral_yards", 0)
         raw = (yds * 0.35 + lat_yds * 0.2 + tds * 20) / games
-    elif group == "back":
-        rush_yds = stats.get("rushing_yards", 0)
+    elif group in ("back", "upback", "split_end"):
+        rush_yds = stats.get("rushing_yards", 0) + stats.get("kick_pass_receiving_yards", 0)
         tds = stats.get("tds", 0)
         raw = (rush_yds * 0.4 + tds * 22) / games
     else:
@@ -426,7 +419,7 @@ def _tsn_player_score(stats: dict, group: str,
         elif group == "viper":
             ps_raw = (postseason_stats.get("yards", 0) * 0.35
                       + postseason_stats.get("tds", 0) * 20) / ps_games
-        elif group == "back":
+        elif group in ("back", "upback", "split_end"):
             ps_raw = (postseason_stats.get("rushing_yards", 0) * 0.4
                       + postseason_stats.get("tds", 0) * 22) / ps_games
         else:
@@ -436,10 +429,7 @@ def _tsn_player_score(stats: dict, group: str,
         total_games = games + ps_games
         raw = (raw * (games - ps_games) + ps_raw * 2 * ps_games) / total_games
 
-    # No playoff = no TSN Player of the Year
-    if not made_playoffs:
-        raw *= 0.0  # TSN requires playoffs or conference championship
-
+    # The caller enforces playoff OR conference-title eligibility.
     return round(raw, 2)
 
 
@@ -459,7 +449,9 @@ def _tsn_defense_score(stats: dict, vs_winning_stats: Optional[dict],
     bells = stats.get("keeper_bells", 0)
 
     # TSN biases toward impact defenders: sacks and TFL weighted heavily
-    raw = (tackles * 1.5 + sacks * 16 + tfl * 8 + hurries * 4 + bells * 5) / games
+    raw = (tackles * 1.5 + sacks * 16 + tfl * 8 + hurries * 4 + bells * 5
+           + stats.get("def_ints", 0) * 15 + stats.get("run_stuffs", 0) * 3
+           + stats.get("marks", 0) * 5) / games
 
     # Performance against winning teams bonus
     if vs_winning_stats and vs_winning_stats.get("games", 0) > 0:
@@ -503,7 +495,7 @@ def _build_stat_line(stats: dict, group: str) -> str:
         parts.append(f"{stats.get('yards', 0)} yds")
         parts.append(f"{stats.get('lateral_yards', 0)} lat yds")
         parts.append(f"{stats.get('tds', 0)} TD")
-    elif group == "back":
+    elif group in ("back", "upback", "split_end"):
         parts.append(f"{stats.get('rushing_yards', 0)} rush yds")
         parts.append(f"{stats.get('rush_carries', 0)} car")
         parts.append(f"{stats.get('tds', 0)} TD")
@@ -527,7 +519,7 @@ def _build_stats_dict(stats: dict, group: str) -> dict:
         d["yards"] = stats.get("yards", 0)
         d["lateral_yards"] = stats.get("lateral_yards", 0)
         d["tds"] = stats.get("tds", 0)
-    elif group == "back":
+    elif group in ("back", "upback", "split_end"):
         d["rushing_yards"] = stats.get("rushing_yards", 0)
         d["rush_carries"] = stats.get("rush_carries", 0)
         d["tds"] = stats.get("tds", 0)
@@ -577,7 +569,7 @@ def compute_media_awards(
     reg_agg, _, _ = _aggregate_stats(season, include_postseason=False)
 
     results: List[dict] = []
-    seen: set = set()  # track winners to encourage divergence
+
 
     def _make_award(award_name: str, outlet: str, player, team_name: str,
                     stats: dict, group: str, reason: str = "") -> dict:
@@ -619,7 +611,8 @@ def compute_media_awards(
                 vw_yds = vw_stats.get("yards", 0) + vw_stats.get("kick_pass_yards", 0)
                 vw_tds = vw_stats.get("tds", 0)
                 s += (vw_yds * 0.05 + vw_tds * 3) / vw_games
-            if s > best_ap_score:
+            s *= 0.985 + _program_prestige(team) * 0.0003
+            if s > 0 and s > best_ap_score:
                 best_ap_score = s
                 best_ap = (p, t_name, stats, group)
 
@@ -628,7 +621,7 @@ def compute_media_awards(
         results.append(_make_award(
             "AP National Viperball Player of the Year", "Associated Press",
             p, t_name, stats, group))
-        seen.add(f"{t_name}::{p.name}")
+
 
     # ── 2. UPI National Player of the Year ──────────────────────
     # More position-neutral. Lower team threshold. Numbers-first.
@@ -652,10 +645,8 @@ def compute_media_awards(
                 vw_ypg = (vw_stats.get("yards", 0) + vw_stats.get("kick_pass_yards", 0)) / vw_games
                 vw_tpg = vw_stats.get("tds", 0) / vw_games
                 s += vw_ypg * 0.03 + vw_tpg * 2
-            # Slight divergence encouragement: if already won AP, small penalty
-            if f"{t_name}::{p.name}" in seen:
-                s *= 0.97
-            if s > best_upi_score:
+            s *= 0.985 + _program_prestige(team) * 0.0003
+            if s > 0 and s > best_upi_score:
                 best_upi_score = s
                 best_upi = (p, t_name, stats, group)
 
@@ -664,7 +655,7 @@ def compute_media_awards(
         results.append(_make_award(
             "UPI National Player of the Year", "United Press International",
             p, t_name, stats, group))
-        seen.add(f"{t_name}::{p.name}")
+
 
     # ── 3. UPI Defensive Player of the Year ─────────────────────
     # Co-equal award. Numbers-first for defensive players.
@@ -683,7 +674,8 @@ def compute_media_awards(
             if stats["games"] < schedule_len * 0.60:
                 continue
             s = _upi_defense_score(stats, wp)
-            if s > best_upi_def_score:
+            s *= 0.985 + _program_prestige(team) * 0.0003
+            if s > 0 and s > best_upi_def_score:
                 best_upi_def_score = s
                 best_upi_def = (p, t_name, stats, group)
 
@@ -692,7 +684,7 @@ def compute_media_awards(
         results.append(_make_award(
             "UPI Defensive Player of the Year", "United Press International",
             p, t_name, stats, group))
-        seen.add(f"{t_name}::{p.name}")
+
 
     # ── 4. The Lateral National Freshman of the Year ────────────
     # Freshmen only. Analytical, contrarian. Narrative factor.
@@ -722,10 +714,8 @@ def compute_media_awards(
             player_touches = stats.get("touches", 0)
             impact = player_touches / team_total_touches
             s = _lateral_freshman_score(stats, group, wp, impact)
-            # Divergence: The Lateral avoids the "obvious" choice
-            if f"{t_name}::{p.name}" in seen:
-                s *= 0.92
-            if s > best_freshman_score:
+            s *= 0.985 + _program_prestige(team) * 0.0003
+            if s > 0 and s > best_freshman_score:
                 best_freshman_score = s
                 best_freshman = (p, t_name, stats, group)
 
@@ -734,7 +724,7 @@ def compute_media_awards(
         results.append(_make_award(
             "The Lateral National Freshman of the Year", "The Lateral Magazine",
             p, t_name, stats, group))
-        seen.add(f"{t_name}::{p.name}")
+
 
     # ── 5. TSN National Player of the Year ──────────────────────
     # Drama and narrative. Postseason weighted 2x.
@@ -759,7 +749,8 @@ def compute_media_awards(
                 continue
             ps_stats = postseason_agg.get(t_name, {}).get(p.name)
             s = _tsn_player_score(stats, group, ps_stats, made_playoffs)
-            if s > best_tsn_score:
+            s *= 0.985 + _program_prestige(team) * 0.0003
+            if s > 0 and s > best_tsn_score:
                 best_tsn_score = s
                 best_tsn = (p, t_name, stats, group)
 
@@ -768,7 +759,7 @@ def compute_media_awards(
         results.append(_make_award(
             "TSN National Player of the Year", "The Sporting News",
             p, t_name, stats, group))
-        seen.add(f"{t_name}::{p.name}")
+
 
     # ── 6. TSN Defensive Player of the Year ─────────────────────
     # Most prestigious defensive media honor. Dominance against good teams.
@@ -790,7 +781,8 @@ def compute_media_awards(
             vw_stats = vs_winning_agg.get(t_name, {}).get(p.name)
             ps_stats = postseason_agg.get(t_name, {}).get(p.name)
             s = _tsn_defense_score(stats, vw_stats, ps_stats, winning_opps)
-            if s > best_tsn_def_score:
+            s *= 0.985 + _program_prestige(team) * 0.0003
+            if s > 0 and s > best_tsn_def_score:
                 best_tsn_def_score = s
                 best_tsn_def = (p, t_name, stats, group)
 
@@ -799,7 +791,7 @@ def compute_media_awards(
         results.append(_make_award(
             "TSN Defensive Player of the Year", "The Sporting News",
             p, t_name, stats, group))
-        seen.add(f"{t_name}::{p.name}")
+
 
     # ── 7. TSN Top Assistant Coach of the Year ─────────────────
     # The coordinator whose unit was most dominant this season.
@@ -854,11 +846,7 @@ def compute_media_awards(
                     raw = ret_ypg * 1.5
                     reason_str = f"STC — {int(ret_ypg)} return ypg"
 
-                # Attribute bonus: better coordinators get a slight edge
-                attr_bonus = 0
-                if hasattr(card, 'overall'):
-                    attr_bonus = card.overall * 0.05
-                raw += attr_bonus
+                # Unit results are the only basis for the award. No coach skill bonus.
 
                 # Playoff bonus for TSN
                 if _team_made_playoffs(season, t_name):
