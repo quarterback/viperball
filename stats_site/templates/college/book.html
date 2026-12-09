@@ -34,7 +34,7 @@
 {% set here = '/stats/college/' ~ session_id ~ '/biscuit' %}
 <div class="bk">
   <div class="bk-top">
-    <div class="bk-brand" aria-hidden="true">Biscuit</div>
+    {{ bk.wordmark() }}
     <div class="dim">{% if week %}{% if week >= 900 %}Postseason{% else %}Week {{ week }}{% endif %} on the board{% else %}The season is over{% endif %}</div>
     {{ bk.badge(status) }}
     <div class="bk-bal">

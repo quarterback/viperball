@@ -6,12 +6,11 @@
 
 {% macro css() %}
 {# Licensed webfonts (YouWorkForThem). Their CSS files keep the license notes as sent. #}
-<link rel="stylesheet" href="/stats/static/fonts/biscuit/heilo-champion.css">
 <link rel="stylesheet" href="/stats/static/fonts/biscuit/mit-quailav-regular.css">
 <link rel="stylesheet" href="/stats/static/fonts/biscuit/mid-century-sans-regular.css">
 <style>
 /* Biscuit. Character: a ticket window, quick, counted. World: night games under lights,
-   so an ink neutral with one floodlight green. Signature: the green dot after the wordmark. */
+   so an ink neutral with one floodlight green. Signature: the gold and teal logo, the only place those colors appear. */
 .bk { --bk-bg: #0b0d14; --bk-panel: #11141c; --bk-raise: #181c27; --bk-step: #1f2431;
   --bk-hair: rgba(255,255,255,.08); --bk-line: #6b7487;
   --bk-fg: #eef0f5; --bk-dim: #a3a9b8; --bk-mute: #8a91a3;
@@ -19,8 +18,7 @@
   --bk-ease: cubic-bezier(0.22, 1, 0.36, 1);
   background: var(--bk-bg); color: var(--bk-fg); border-radius: 16px; padding: 24px; margin: 0 0 32px;
   font-family: 'MITQuailav-Regular', var(--font-sans, system-ui), sans-serif; font-size: 15px; line-height: 1.45; }
-.bk-brand { font-family: 'HeiloChampion-Regular', system-ui, sans-serif; }
-.bk-bal .amt, .bk-ret .big, .bk-figs dd, .bk-ticket footer, .bk-odd span b, .bk th, .bk td,
+.bk-bal .amt, .bk-ret .big, .bk-figs dd, .bk-ticket footer, .bk-odd > span b, .bk th, .bk td,
 .bk-sum dd, .bk-ladder .dim { font-family: 'MidCenturySans-Regular', 'MITQuailav-Regular', system-ui, sans-serif;
   font-variant-numeric: tabular-nums; }
 .bk a { color: var(--bk-fg); }
@@ -29,8 +27,8 @@
 .bk h3 { color: var(--bk-fg); font-size: 15px; font-weight: 600; margin: 0 0 8px; }
 .bk-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 0 0 16px;
   border-bottom: 1px solid var(--bk-hair); }
-.bk-brand { font-size: 32px; line-height: 1; color: var(--bk-fg); }
-.bk-brand::after { content: ''; display: inline-block; width: .28em; height: .28em; margin-left: .12em; border-radius: 50%; background: var(--bk-win); }
+.bk-logo { display: block; height: 44px; width: auto; }
+@media (max-width: 600px) { .bk-logo { height: 34px; } }
 .bk-bal { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .bk-bal .amt { font-size: 22px; font-weight: 500; }
 .bk-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
@@ -73,16 +71,16 @@
 .bk-meta a { color: var(--bk-dim); }
 .bk-odd { position: relative; display: block; }
 .bk-odd input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.bk-odd span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 48px;
+.bk-odd > span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 48px;
   background: var(--bk-raise); border: 1px solid var(--bk-hair); border-radius: 8px; cursor: pointer;
   line-height: 1.2; padding: 4px; text-align: center; }
-.bk-odd span b { font-size: 15px; font-weight: 500; }
-.bk-odd span small { color: var(--bk-dim); font-size: 12px; }
-.bk-odd span:hover { background: var(--bk-step); }
+.bk-odd > span b { font-size: 15px; font-weight: 500; }
+.bk-odd > span small { color: var(--bk-dim); font-size: 12px; }
+.bk-odd > span:hover { background: var(--bk-step); }
 .bk-odd input:checked + span { background: var(--bk-win); border-color: var(--bk-win); color: var(--bk-win-ink); }
 .bk-odd input:checked + span small { color: var(--bk-win-ink); }
 .bk-odd input:checked + span::after { content: "On slip"; font-size: 11px; }
-.bk-odd.held span { border-color: var(--bk-line); }
+.bk-odd.held > span { border-color: var(--bk-line); }
 .bk-market { background: var(--bk-panel); border: 1px solid var(--bk-hair); border-radius: 12px; padding: 12px; margin: 0; }
 .bk-market legend { font-weight: 500; padding: 0; margin-bottom: 8px; float: left; width: 100%; }
 .bk-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; clear: both; }
@@ -160,10 +158,10 @@
 @media (max-width: 560px) {
   .bk { padding: 12px; border-radius: 0; margin-left: -12px; margin-right: -12px; }
   .bk-head, .bk-row { grid-template-columns: minmax(0, 1fr) repeat(3, 72px); }
-  .bk-odd span b { font-size: 14px; }
+  .bk-odd > span b { font-size: 14px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .bk-odd span, .bk-nav a, .bk-mode span, .bk-btn { transition: background-color 140ms var(--bk-ease), border-color 140ms var(--bk-ease), color 140ms var(--bk-ease); }
+  .bk-odd > span, .bk-nav a, .bk-mode span, .bk-btn { transition: background-color 140ms var(--bk-ease), border-color 140ms var(--bk-ease), color 140ms var(--bk-ease); }
 }
 </style>
 {% endmacro %}
@@ -195,3 +193,7 @@
   {% endif %}
 </article>
 {% endmacro %}
+
+{% macro wordmark(h=44) -%}
+<img class="bk-logo" src="/stats/static/biscuit/wordmark.webp" srcset="/stats/static/biscuit/wordmark.webp 1x, /stats/static/biscuit/wordmark@2x.webp 2x" width="{{ (h * 896 / 212)|round|int }}" height="{{ h }}" alt="Biscuit" style="height:{{ h }}px">
+{%- endmacro %}

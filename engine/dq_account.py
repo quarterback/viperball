@@ -393,7 +393,7 @@ def lifetime(user_id: str = "default") -> Dict:
 #: Settings and their defaults. "hooks" turns on the persuasion patterns real
 #: books use (a winner banner, quick stake buttons, a filled in stake);
 #: "log" keeps the research event log.
-SETTINGS = {"hooks": "0", "log": "1"}
+SETTINGS = {"hooks": "1", "log": "1"}
 
 
 def setting(key: str, user_id: str = "default") -> str:

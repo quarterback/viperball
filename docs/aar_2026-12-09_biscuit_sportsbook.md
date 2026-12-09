@@ -88,3 +88,13 @@ Checks: smoke only, the Biscuit tests (the season test now checks the plain and 
 ## Fantasy uses the game's own scoring
 
 Ron asked for fantasy to use Viperball's scoring: a touchdown is 9 and a discount, a different kind of touchdown, is 6. Fantasy had used football numbers (6 a touchdown, 3 a snap kick, 2 a place kick) and only counted interception returns as discounts. Now every scoring play gives the player who made it what it is worth on the scoreboard: 9 per touchdown, 6 per discount (an interception, punt, kick or blocked kick returned for a touchdown, from the box score's `discounts`), 5 per snap kick, 5 per free kick after a mark, 3 per field goal and 0.5 per bell. Yards, tackles, sacks, interceptions and the kick pass thrower's credit stay as they were. Safeties and pindowns aren't credited to a player in the box score, so they don't score in fantasy. A scoring version in the fantasy state makes an existing season relearn every player's average under the new values, so projections and salaries follow. Checks: the Biscuit tests (a new one checks each play's value), the frozen NiceGUI check and the root redirect check, 16 passed.
+
+## New logo, and persuasion patterns start on
+
+Ron sent a logo: BISCUIT in beveled gold letters with a dark inline and a teal to green outline, on navy. It was cut out of its background (a flood fill from the corners over the dark navy, which the continuous teal outline keeps out of the letters, with a light feather on the edge), cropped tight and saved as WebP at 448 and 896 pixels wide under `stats_site/static/biscuit/`. The `wordmark` macro in `_book_kit.html` shows it 44 pixels tall (34 on phones) with the alt text "Biscuit" at the top of the app and the account page. It replaces the Heilo Champion type wordmark and its green dot; Heilo's stylesheet is no longer loaded, and the font files stay in the repo. The style guide's type table, signature and rules now describe the logo: its gold and teal stay in the logo, and the app keeps one green accent.
+
+Ron also said persuasion patterns should start on. The default for that setting is now on; an account that already saved the setting keeps its saved choice. The season test now checks the nudges show at first and give way to the plain lines when switched off.
+
+While checking the logo, the boost cards showed the struck old price in its own small box, because the price button style reached nested spans. The style now applies only to the button's own span.
+
+Checks: smoke only, the Biscuit tests, the frozen NiceGUI check and the root redirect check, 16 passed, plus screenshots of the app top at desktop and phone width.

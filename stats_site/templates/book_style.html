@@ -65,7 +65,7 @@
     <div><dt>Character</dt><dd>A ticket window: quick, counted, plain</dd></div>
     <div><dt>World</dt><dd>Night games under lights: ink, floodlight green</dd></div>
     <div><dt>Moments</dt><dd>The slip's return; a settled win</dd></div>
-    <div><dt>Signature</dt><dd>The green dot after the wordmark</dd></div>
+    <div><dt>Signature</dt><dd>The gold and teal logo</dd></div>
   </dl>
   <p class="dim bk-small">Why it is dark when the rest of the site is light: a betting app is a room of its own. The dark panel marks where the stats site stops and the book begins.</p>
 
@@ -87,7 +87,7 @@
     <caption class="sr-only">Type styles</caption>
     <thead><tr><th scope="col">Style</th><th scope="col">Sample</th><th scope="col">Family, size, weight</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Wordmark</th><td><span class="bk-brand">Biscuit</span></td><td>Heilo Champion, 32, regular. The wordmark only: its zero reads like an eight in small sizes.</td></tr>
+      <tr><th scope="row">Logo</th><td>{{ bk.wordmark() }}</td><td>Ron's logo art, an image 44 tall (34 on phones), on the ink panel only. Its gold and teal stay in the logo; the app keeps one green accent.</td></tr>
       <tr><th scope="row">Page heading</th><td><span style="font-size:18px;font-weight:600">Week 4: 141 games</span></td><td>MIT Quailav, 18, 600</td></tr>
       <tr><th scope="row">Card heading</th><td><span style="font-size:15px;font-weight:500">Moneyline</span></td><td>MIT Quailav, 15, 500</td></tr>
       <tr><th scope="row">Body</th><td>Pick a price to add it to the slip.</td><td>MIT Quailav, 15, regular, line height 1.45</td></tr>
@@ -96,7 +96,7 @@
       <tr><th scope="row">Price</th><td><span style="font-family:'MidCenturySans-Regular';font-size:15px;font-weight:500">−110 +245</span></td><td>Mid Century Sans, 15, 500, tabular</td></tr>
     </tbody>
   </table></div>
-  <p class="dim bk-small">Sentence case everywhere except the wordmark. No italics. Money is whole bucks with commas (₳1,240,500), never decimals. Weights are regular, 500 and 600 only.</p>
+  <p class="dim bk-small">Sentence case everywhere. No italics. Money is whole bucks with commas (₳1,240,500), never decimals. Weights are regular, 500 and 600 only.</p>
 
   <h2 id="space">Spacing, radius and layout</h2>
   <div class="sg-space" aria-label="Spacing scale in pixels">
@@ -214,7 +214,7 @@
       <li>Do add new parts to this page when you add them to the app.</li>
     </ul></section>
     <section aria-labelledby="dont-h"><h3 id="dont-h">Don't</h3><ul>
-      <li>Don't use Heilo Champion for anything but the wordmark.</li>
+      <li>Don't redraw the logo in type, recolor it, or put it on a light background.</li>
       <li>Don't add gradients, glows or round pill buttons.</li>
       <li>Don't show made up volume, traders or odds history.</li>
       <li>Don't add a persuasion pattern outside the switch on the account page.</li>
@@ -230,6 +230,7 @@
     <li>December 9, 2026: This guide, with disabled and error states added to buttons and the stake field.</li>
     <li>December 9, 2026: Boost cards with the old price struck through, a cash out button on open tickets, market price chart and trade ticket, fantasy lineup rail. All built from the same tickets, figures and slip parts.</li>
     <li>December 9, 2026: Microcopy pass from the Material, Microsoft and Shopify writing guides. Errors say what to do next, actions that move bucks say how to undo them, device neutral verbs, no abbreviations, and persuasion copy only behind the switch.</li>
+    <li>December 9, 2026: Ron's gold and teal logo replaces the Heilo Champion wordmark and the green dot. Persuasion patterns start on.</li>
   </ol>
 </div>
 {% endblock %}

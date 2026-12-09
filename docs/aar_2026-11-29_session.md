@@ -212,3 +212,5 @@
 
 69. **Fantasy uses Viperball scoring.** Each scoring play is worth its scoreboard value to the player who made it: touchdown 9, discount 6, snap kick 5, free kick 5, field goal 3, bell 0.5. Existing seasons relearn player averages under the new values. Record: the fantasy scoring section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
 
+70. **Biscuit logo and persuasion on.** Ron's gold and teal BISCUIT logo replaces the type wordmark, cut from its background and served as WebP. Persuasion patterns now start on. Record: the logo section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
+
