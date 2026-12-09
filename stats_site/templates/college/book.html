@@ -18,8 +18,8 @@
 {% macro odd(m, o, top='') %}
 {% set val = m.id ~ '|' ~ o.sel %}
 <label class="bk-odd{% if picked.get(val) %} held{% endif %}">
-  <input type="checkbox" name="pick" value="{{ val }}" data-odds="{{ o.odds }}" data-label="{{ o.label }}{% if m.kind != 'moneyline' %}, {{ m.phrase or m.label }}{% else %} to win{% endif %}" data-game="{{ m.id.rsplit('|', 1)[0] if m.side else m.id.rsplit('|', 1)[0] }}" data-market="{{ m.id }}">
-  <span>{% if top %}<small>{{ top }}</small>{% endif %}<b>{{ o.american }}</b><span class="sr-only"> for {{ o.label }}, {{ m.label }}{% if picked.get(val) %}, you already hold this{% endif %}</span></span>
+  <input type="checkbox" name="pick" value="{{ val }}" data-odds="{{ o.odds }}" data-label="{{ o.label }}{% if m.kind != 'moneyline' %}, {{ m.phrase or m.label }}{% else %} to win{% endif %}" data-why="{{ explain.get(val, '') }}" data-game="{{ m.id.rsplit('|', 1)[0] }}" data-market="{{ m.id }}">
+  <span>{% if top %}<small>{{ top }}</small>{% endif %}{{ bk.price(o.odds, odds_fmt) }}<span class="sr-only"> for {{ o.label }}, {{ m.label }}{% if odds_fmt == 'trade' %}, {{ bk_imp(o.odds) }} implied chance{% endif %}{% if picked.get(val) %}, you already hold this{% endif %}</span></span>
 </label>
 {% endmacro %}
 
@@ -32,8 +32,8 @@
 {{ kit.tabs(session_id, 'biscuit') }}
 
 {% set here = '/stats/college/' ~ session_id ~ '/biscuit' %}
-<div class="bk">
-  {{ bk.top(status, account.balance, deposit_step, here, pill=('Postseason' if week and week >= 900 else 'Week ' ~ week if week else 'Season over')) }}
+<div class="bk{% if odds_fmt == 'trade' %} trade{% endif %}">
+  {{ bk.top(status, account.balance, deposit_step, request.url.path ~ ('?' ~ request.url.query if request.url.query else ''), fmt=odds_fmt, pill=('Postseason' if week and week >= 900 else 'Week ' ~ week if week else 'Season over')) }}
 
   {% set n_act = open_bets|length + positions_open|length + entries|selectattr('status', 'equalto', 'open')|list|length %}
   {% set modes = [('lines', 'Sportsbook'), ('markets', 'Markets'), ('fantasy', 'Fantasy'), ('bets', 'Activity')] %}
@@ -78,7 +78,7 @@
               <fieldset class="bk-market">
                 <legend>{{ m.label }}</legend>
                 <div class="bk-opts">
-                  {% for o in m.options %}{{ odd(m, o, o.label) }}{% endfor %}
+                  {% for o in m.options %}{{ odd(m, o, o.label ~ (' Win' if m.kind == 'moneyline' else '')) }}{% endfor %}
                 </div>
               </fieldset>
             {% endfor %}
@@ -90,7 +90,7 @@
             {% for x in board.boosts %}
             <div class="bk-boost">
               <div><span class="bk-boost-tag"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 0 2 9h4.5l-1 7L13 7H8.5z"/></svg>Boost</span><br><strong>{{ x.title }}</strong><br><span class="bk-small">{{ x.label }}</span><br><span class="dim bk-small">{{ x.matchup }}</span></div>
-              <label class="bk-odd"><input type="checkbox" name="pick" value="BOOST|{{ x.id }}" data-odds="{{ x.odds }}" data-label="Boost: {{ x.label }}" data-boost="1"><span><small><span class="was">{{ x.was_american }}</span><span class="sr-only"> was {{ x.was_american }}, now</span></small><b>{{ x.american }}</b></span></label>
+              <label class="bk-odd"><input type="checkbox" name="pick" value="BOOST|{{ x.id }}" data-odds="{{ x.odds }}" data-label="Boost: {{ x.label }}" data-why="{{ explain.get('BOOST|' ~ x.id, '') }}" data-boost="1"><span><small><span class="was">{{ bk_px(x.was, odds_fmt) }}</span><span class="sr-only"> was {{ bk_px(x.was, odds_fmt) }}, now</span></small><span class="bk-pxwrap">{{ bk.price(x.odds, odds_fmt) }}</span></span></label>
               {% if not hooks %}<span class="dim bk-small">{% if x.edge > 0 %}Your Edge +{{ '%.1f'|format(x.edge * 100) }}%{% else %}Book Hold {{ '%.1f'|format(-x.edge * 100) }}%{% endif %}</span>{% endif %}
             </div>
             {% endfor %}
@@ -107,13 +107,13 @@
                 <span class="bk-team">{% set k = bk_mark(g.away) %}<span class="bk-mono" style="background:{{ k.bg }};color:{{ k.fg }}" aria-hidden="true">{{ k.mono }}</span><span>{{ g.away }}</span></span>
                 {{ odd(sp, sp.options[1], '%+g'|format(sp.options[1].line)) }}
                 {{ odd(tot, tot.options[0], 'O ' ~ '%g'|format(tot.options[0].line)) }}
-                {{ odd(ml, ml.options[1]) }}
+                {{ odd(ml, ml.options[1], 'Win') }}
               </div>
               <div class="bk-row">
                 <span class="bk-team">{% set k = bk_mark(g.home) %}<span class="bk-mono" style="background:{{ k.bg }};color:{{ k.fg }}" aria-hidden="true">{{ k.mono }}</span><span>{{ g.home }}{% if g.neutral %} <span class="dim bk-small">Neutral</span>{% endif %}</span></span>
                 {{ odd(sp, sp.options[0], '%+g'|format(sp.options[0].line)) }}
                 {{ odd(tot, tot.options[1], 'U ' ~ '%g'|format(tot.options[1].line)) }}
-                {{ odd(ml, ml.options[0]) }}
+                {{ odd(ml, ml.options[0], 'Win') }}
               </div>
               <div class="bk-meta"><a href="{{ here }}?game={{ g.key|urlencode }}">+{{ g.markets|length - 3 }} Markets<span class="sr-only"> for {{ g.away }} at {{ g.home }}</span><span aria-hidden="true"> ›</span></a><span class="bk-tag">Props • 1st Score • Flags</span></div>
             </section>
@@ -140,10 +140,13 @@
           </div>{% endif %}
           <div class="bk-ret" aria-live="polite">
             <dl class="bk-sum">
-              <div><dt>Total Wager</dt><dd id="bk-cost">₳0</dd></div>
-              <div><dt>To Win</dt><dd id="bk-profit">₳0</dd></div>
-              <div><dt>Payout</dt><dd class="big" id="bk-ret">₳0</dd></div>
+              <div><dt>Cost</dt><dd id="bk-cost">₳0</dd></div>
+              <div id="bk-imp-row"><dt>Implied Win Chance</dt><dd id="bk-imp"></dd></div>
+              <div><dt id="bk-mult-l">{% if odds_fmt == 'trade' %}Return Multiplier{% else %}Odds{% endif %}</dt><dd id="bk-mult"></dd></div>
+              <div><dt>Net Profit</dt><dd class="up" id="bk-profit">₳0</dd></div>
+              <div><dt>Total Payout</dt><dd class="big" id="bk-ret">₳0</dd></div>
             </dl>
+            <div class="bk-chain" id="bk-chain" aria-live="polite"></div>
             <div class="dim bk-small" id="bk-odds"></div>
             <div class="bk-sgp" id="bk-sgp" aria-live="polite"></div>
           </div>
@@ -158,47 +161,64 @@
     (function () {
       var form = document.getElementById('bk-form'); if (!form) return;
       var stake = document.getElementById('bk-stake'), legs = document.getElementById('bk-legs');
-      var bal = {{ account.balance }};
+      var bal = {{ account.balance }}, TRADE = {{ 'true' if odds_fmt == 'trade' else 'false' }};
+      function $(id) { return document.getElementById(id); }
       function fmt(n) { return '₳' + Math.round(n).toLocaleString('en-US'); }
       function amer(d) { return d >= 2 ? '+' + Math.round((d - 1) * 100) : String(Math.round(-100 / (d - 1))); }
+      function mult(d) { return d.toFixed(2) + 'x'; }
+      function px(d) { return TRADE ? mult(d) : amer(d); }
+      function imp(d, n) { return (100 / d).toFixed(n === undefined ? 1 : n) + '%'; }
+      // Fill the order preview. odds is the combined price for a parlay, or null for singles.
+      function preview(cost, gross, odds, nLegs) {
+        $('bk-cost').textContent = fmt(cost);
+        $('bk-profit').textContent = (gross > cost ? '+' : '') + fmt(Math.max(0, gross - cost));
+        $('bk-ret').textContent = fmt(gross);
+        var d = odds || (cost ? gross / cost : 0);
+        $('bk-imp-row').hidden = !odds;
+        $('bk-imp').textContent = odds ? imp(odds) + (nLegs > 1 ? ' across ' + nLegs + ' legs' : '') : '';
+        $('bk-mult').textContent = d ? (TRADE ? mult(d) : amer(d)) + (odds ? '' : ' if all win') : '';
+      }
       function update() {
         var picks = Array.prototype.slice.call(form.querySelectorAll('input[name=pick]:checked'));
         var parlay = form.querySelector('input[name=as][value=parlay]').checked;
         var s = parseInt(stake.value || '0', 10) || 0;
         legs.innerHTML = '';
-        document.getElementById('bk-empty').hidden = picks.length > 0;
-        var bar = document.getElementById('bk-slipbar');
-        var odds = 1, ret = 0;
+        $('bk-empty').hidden = picks.length > 0;
+        var bar = $('bk-slipbar');
+        var odds = 1, ret = 0, parts = [];
         picks.forEach(function (p) {
-          var li = document.createElement('li');
+          var d = parseFloat(p.dataset.odds);
+          var li = document.createElement('li'); li.className = 'leg';
           var a = document.createElement('span'); a.textContent = p.dataset.label;
-          var b = document.createElement('strong'); b.textContent = amer(parseFloat(p.dataset.odds));
+          if (p.dataset.why) { var w = document.createElement('small'); w.className = 'why'; w.textContent = p.dataset.why; a.appendChild(w); }
+          var b = document.createElement('strong'); b.textContent = px(d);
+          var c = document.createElement('small'); c.textContent = TRADE ? imp(d, 0) + ' · ' + amer(d) : mult(d); b.appendChild(c);
           li.appendChild(a); li.appendChild(b); legs.appendChild(li);
-          odds *= parseFloat(p.dataset.odds); ret += s * parseFloat(p.dataset.odds);
+          odds *= d; ret += s * d; parts.push(mult(d));
         });
-        document.getElementById('bk-stake-note').textContent = parlay ? '(Parlay)' : '(Per Pick)';
-        var cost = (parlay && picks.length > 1) ? s : s * picks.length;
-        var gross = (parlay && picks.length > 1) ? s * odds : ret;
-        document.getElementById('bk-cost').textContent = fmt(cost);
-        document.getElementById('bk-profit').textContent = fmt(Math.max(0, gross - cost));
-        if (parlay && picks.length > 1) {
-          document.getElementById('bk-ret').textContent = fmt(s * odds);
-          document.getElementById('bk-odds').textContent = picks.length + '-Leg Parlay • ' + amer(odds);
-        } else {
-          document.getElementById('bk-ret').textContent = fmt(ret);
-          document.getElementById('bk-odds').textContent = picks.length ? picks.length + ' Single' + (picks.length > 1 ? 's' : '') : '';
+        $('bk-stake-note').textContent = parlay ? '(Parlay)' : '(Per Pick)';
+        var isParlay = parlay && picks.length > 1;
+        var cost = isParlay ? s : s * picks.length;
+        var gross = isParlay ? s * odds : ret;
+        preview(cost, gross, isParlay ? odds : (picks.length === 1 ? odds : null), isParlay ? picks.length : 1);
+        // A parlay compounds: each leg's multiplier times the next.
+        var chain = $('bk-chain'); chain.textContent = '';
+        if (isParlay) {
+          chain.appendChild(document.createTextNode(parts.join(' × ') + ' = '));
+          var t = document.createElement('b'); t.textContent = mult(odds); chain.appendChild(t);
         }
+        $('bk-odds').textContent = isParlay ? picks.length + '-Leg Parlay' : (picks.length ? picks.length + ' Single' + (picks.length > 1 ? 's' : '') : '');
         bar.hidden = picks.length === 0;
         bar.textContent = '';
-        var n = document.createElement('span'); n.className = 'bk-count'; n.setAttribute('aria-hidden', 'true'); n.textContent = picks.length; bar.dataset.gross = gross;
-        var w = document.createElement('span'); w.textContent = 'Bet Slip (' + picks.length + ')' + (cost ? ' • Est. Return ' + fmt(gross) : '');
-        bar.appendChild(n); bar.appendChild(w);
+        var n = document.createElement('span'); n.className = 'bk-count'; n.setAttribute('aria-hidden', 'true'); n.textContent = picks.length;
+        var w2 = document.createElement('span'); w2.textContent = 'Bet Slip (' + picks.length + ')' + (cost ? ' • Est. Return ' + fmt(gross) : '');
+        bar.appendChild(n); bar.appendChild(w2);
       }
       var qurl = '{{ here }}/quote', qseq = 0;
       function requote() {
         var picks = form.querySelectorAll('input[name=pick]:checked');
         var parlay = form.querySelector('input[name=as][value=parlay]').checked;
-        var box = document.getElementById('bk-sgp'); box.textContent = '';
+        var box = $('bk-sgp'); box.textContent = '';
         if (!parlay || picks.length < 2) return;
         var fd = new FormData(); picks.forEach(function (p) { fd.append('pick', p.value); });
         var my = ++qseq;
@@ -206,11 +226,15 @@
           if (my !== qseq) return;
           if (q.error) { box.textContent = q.error; return; }
           var s = parseInt(stake.value || '0', 10) || 0;
-          document.getElementById('bk-ret').textContent = fmt(s * q.odds);
-          document.getElementById('bk-profit').textContent = fmt(Math.max(0, s * q.odds - s));
-          document.getElementById('bk-odds').textContent = picks.length + '-Leg Parlay • ' + q.american;
+          preview(s, s * q.odds, q.odds, picks.length);
+          if (q.sgp.length) {
+            var chain = $('bk-chain');
+            chain.appendChild(document.createElement('br'));
+            chain.appendChild(document.createTextNode('Same Game Pricing → '));
+            var t = document.createElement('b'); t.textContent = mult(q.odds); chain.appendChild(t);
+          }
           var bw = document.querySelector('#bk-slipbar span:last-child'); if (bw && s) bw.textContent = 'Bet Slip (' + picks.length + ') • Est. Return ' + fmt(s * q.odds);
-          box.textContent = q.sgp.map(function (g) { return 'SGP • ' + g.matchup + ' • ' + g.legs + ' Legs ' + g.american + ' (Uncorrelated ' + g.product + ')'; }).join(' ');
+          box.textContent = q.sgp.map(function (g) { return 'SGP • ' + g.matchup + ' • ' + g.legs + ' Legs ' + (TRADE ? mult(g.odds) : g.american) + ' (Uncorrelated ' + (TRADE ? mult(g.product_x) : g.product) + ')'; }).join(' ');
         }).catch(function () {});
       }
       form.addEventListener('change', function () { update(); requote(); });
@@ -235,8 +259,8 @@
     <div class="bk-layout">
       <div>
         <dl class="bk-figs" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
-          <div><dt>Yes</dt><dd>₳{{ d.yes }}</dd></div>
-          <div><dt>No</dt><dd>₳{{ d.no }}</dd></div>
+          <div><dt>Yes<small>{{ d.yes }}% Chance{% if odds_fmt == 'trade' and d.yes %} • {{ bk.mx(100 / d.yes) }} Max Return{% endif %}</small></dt><dd>₳{{ d.yes }}</dd></div>
+          <div><dt>No<small>{{ d.no }}% Chance{% if odds_fmt == 'trade' and d.no %} • {{ bk.mx(100 / d.no) }} Max Return{% endif %}</small></dt><dd>₳{{ d.no }}</dd></div>
           <div><dt>Model</dt><dd>{{ d.model }}%</dd></div>
         </dl>
         {% if d.points %}
@@ -267,7 +291,7 @@
         {% for pos in d.mine %}
         <form method="post" action="{{ here }}/market" class="bk-ticket">
           <input type="hidden" name="market" value="{{ c.id }}"><input type="hidden" name="sell" value="{{ pos.id }}">
-          <header><span>{{ '{:,}'.format(pos.shares) }} {{ pos.side|capitalize }} @ ₳{{ '%.1f'|format(pos.avg) }}</span><span class="{{ 'up' if pos.gain > 0 else 'down' if pos.gain < 0 else 'dim' }}">Unrealized {{ bk.signed(pos.gain) }}</span></header>
+          <header><span>{{ '{:,}'.format(pos.shares) }} {{ pos.side|capitalize }} @ ₳{{ '%.1f'|format(pos.avg) }}</span><span class="{{ 'up' if pos.gain > 0 else 'down' if pos.gain < 0 else 'dim' }}">Unrealized {{ bk.signed(pos.gain) }} ({{ bk.pct(100 * pos.gain / [1, pos.cost]|max) }})</span></header>
           <footer><span>Cost {{ bk.money(pos.cost) }} • Max Payout {{ bk.money(pos.shares * mk.share) }}</span><button class="bk-btn" type="submit">Sell {{ bk.money(pos.value) }}</button></footer>
         </form>
         {% endfor %}
@@ -304,9 +328,13 @@
         </div>{% endif %}
         <div aria-live="polite">
           <div class="bk-ret"><dl class="bk-sum">
+            <div><dt>Cost</dt><dd id="mk-cost">₳0</dd></div>
             <div><dt>Shares</dt><dd id="mk-sh">0</dd></div>
             <div><dt>Avg Price</dt><dd id="mk-avg">₳0</dd></div>
             <div><dt>Fee ({{ '%.1f'|format(mk.fee * 100) }}%)</dt><dd id="mk-fee">₳0</dd></div>
+            <div><dt>Implied Win Chance</dt><dd id="mk-imp"></dd></div>
+            <div><dt>{% if odds_fmt == 'trade' %}Return Multiplier{% else %}Odds{% endif %}</dt><dd id="mk-mult"></dd></div>
+            <div><dt>Net Profit</dt><dd class="up" id="mk-profit">₳0</dd></div>
           </dl></div>
           <p class="bk-callout"><span>Max Payout</span><b id="mk-pay">₳0</b></p>
         </div>
@@ -329,6 +357,11 @@
           document.getElementById('mk-avg').textContent = sh ? '₳' + (c / sh).toFixed(1) : '₳0';
           document.getElementById('mk-fee').textContent = fmt(c * fee);
           document.getElementById('mk-pay').textContent = fmt(sh * 100);
+          var total = c * (1 + fee), d = total ? sh * 100 / total : 0;
+          document.getElementById('mk-cost').textContent = fmt(total);
+          document.getElementById('mk-imp').textContent = sh ? (100 / d).toFixed(1) + '%' : '';
+          document.getElementById('mk-mult').textContent = !sh ? '' : {{ 'true' if odds_fmt == 'trade' else 'false' }} ? d.toFixed(2) + 'x' : (d >= 2 ? '+' + Math.round((d - 1) * 100) : String(Math.round(-100 / (d - 1))));
+          document.getElementById('mk-profit').textContent = '+' + fmt(Math.max(0, sh * 100 - total));
           document.getElementById('mk-go').textContent = 'Buy ' + (side === 'yes' ? 'Yes' : 'No');
         }
         f.querySelectorAll('[data-set]').forEach(function (q) { q.addEventListener('click', function () { document.getElementById('mk-amt').value = q.dataset.set; upd(); }); });
@@ -371,8 +404,8 @@
         <div class="bk-prob" aria-hidden="true"><span style="width:{{ r.yes }}%"></span></div>
         {% if r.resolved %}<p><span class="bk-tag {{ 'won' if r.resolved == 'yes' else 'void' }}">Settled {{ r.resolved|capitalize }}</span></p>
         {% else %}<div class="bk-yn">
-          <a class="bk-btn yes" href="{{ mbase }}&market={{ r.id|urlencode }}&side=yes">Yes ₳{{ r.yes }}</a>
-          <a class="bk-btn no" href="{{ mbase }}&market={{ r.id|urlencode }}&side=no">No ₳{{ r.no }}</a>
+          <a class="bk-btn yes" href="{{ mbase }}&market={{ r.id|urlencode }}&side=yes">Yes ₳{{ r.yes }}{% if odds_fmt == 'trade' and r.yes %}<span class="mx">{{ bk.mx(100 / r.yes) }}</span>{% endif %}</a>
+          <a class="bk-btn no" href="{{ mbase }}&market={{ r.id|urlencode }}&side=no">No ₳{{ r.no }}{% if odds_fmt == 'trade' and r.no %}<span class="mx">{{ bk.mx(100 / r.no) }}</span>{% endif %}</a>
         </div>{% endif %}
         <p class="dim bk-small">{{ mk.types[r.type] }} • Vol {{ '{:,}'.format(r.volume) }}{% if r.held %} • Holding {% for p in r.held %}{{ '{:,}'.format(p.shares) }} {{ p.side|capitalize }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</p>
       </li>
@@ -469,10 +502,19 @@
       <a href="{{ here }}?view=bets&tab=settled"{% if tab == 'settled' %} aria-current="true"{% endif %}>Settled ({{ settled|length }})</a>
     </nav>
     {% if tab != 'settled' %}
-    {% for b in open_bets %}{{ bk.ticket(b, session_id) }}{% else %}<p>No Open Bets • <a href="{{ here }}">View Lines</a></p>{% endfor %}
+    {% for b in open_bets %}{{ bk.ticket(b, session_id, odds_fmt) }}{% else %}<p>No Open Bets • <a href="{{ here }}">View Lines</a></p>{% endfor %}
     {% if positions_open %}
     <h2>Positions</h2>
-    {% for pos in positions_open %}<article class="bk-ticket"><header><span><a href="{{ here }}?view=markets&market={{ pos.contract|urlencode }}">{{ pos.question }}</a></span><span class="bk-tag open">Open</span></header><footer><span>{{ '{:,}'.format(pos.shares) }} {{ pos.side|capitalize }} • Cost {{ bk.money(pos.cost) }}</span><span>Max Payout {{ bk.money(pos.shares * 100) }}</span></footer></article>{% endfor %}
+    {% set port_cost = positions_open|sum(attribute='cost') %}{% set port_val = positions_open|sum(attribute='value') %}
+    <p class="bk-meta-line">Cost Basis {{ bk.money(port_cost) }} • Market Value {{ bk.money(port_val) }} • <span class="{{ 'up' if port_val > port_cost else 'down' if port_val < port_cost }}">Unrealized {{ bk.signed(port_val - port_cost) }} ({{ bk.pct(100 * (port_val - port_cost) / [1, port_cost]|max) }})</span>{{ bk.info('i-port', 'Market value is what selling every share now would return, after the fee. Unrealized P&L is market value less cost.', 'About market value') }}</p>
+    {% for pos in positions_open %}<article class="bk-ticket"><header><span><a href="{{ here }}?view=markets&market={{ pos.contract|urlencode }}">{{ pos.question }}</a></span><span class="bk-tag open">{{ pos.side|capitalize }}</span></header>
+      <dl class="bk-port">
+        <div><dt>Shares @ Avg</dt><dd>{{ '{:,}'.format(pos.shares) }} @ ₳{{ '%.1f'|format(pos.avg) }}</dd></div>
+        <div><dt>Last Price</dt><dd>{% if pos.price is not none %}₳{{ pos.price }}{% endif %}</dd></div>
+        <div><dt>Mkt Value</dt><dd>{{ bk.money(pos.value) }}</dd></div>
+        <div><dt>Unrealized</dt><dd class="{{ 'up' if pos.gain > 0 else 'down' if pos.gain < 0 }}">{{ bk.signed(pos.gain) }} ({{ bk.pct(pos.gain_pct) }})</dd></div>
+        <div><dt>Max Payout</dt><dd>{{ bk.money(pos.shares * 100) }}{% if odds_fmt == 'trade' %} <span class="dim">{{ bk.mx(pos.shares * 100 / [1, pos.cost]|max) }}</span>{% endif %}</dd></div>
+      </dl></article>{% endfor %}
     {% endif %}
     {% set fx_open = entries|selectattr('status', 'equalto', 'open')|list %}
     {% if fx_open %}
@@ -480,17 +522,24 @@
     {% for e in fx_open %}<article class="bk-ticket"><header><span>{% if e.week >= 900 %}Postseason{% else %}Wk {{ e.week }}{% endif %} • Fantasy</span><span class="bk-tag open">Open</span></header><footer><span>{{ e.lineup|map(attribute='name')|join(', ') }}</span><span>Entry {{ bk.money(e.fee) }}</span></footer></article>{% endfor %}
     {% endif %}
     {% else %}
-    {% for b in settled %}{{ bk.ticket(b) }}{% else %}<p>No Settled Bets</p>{% endfor %}
+    {% for b in settled %}{{ bk.ticket(b, '', odds_fmt) }}{% else %}<p>No Settled Bets</p>{% endfor %}
     {% for pos in positions_closed %}<article class="bk-ticket"><header><span>{{ pos.question }}</span><span class="bk-tag {{ 'won' if pos.payout > pos.cost else 'lost' }}">{{ 'Sold' if pos.status == 'sold' else 'Won' if pos.payout > 0 else 'Lost' }}</span></header><footer><span>{{ '{:,}'.format(pos.shares) }} {{ pos.side|capitalize }} • Cost {{ bk.money(pos.cost) }}</span><span class="{{ 'up' if pos.payout > pos.cost else 'down' if pos.payout < pos.cost }}">Returned {{ bk.money(pos.payout) }}</span></footer></article>{% endfor %}
     {% endif %}
 
   {% elif view == 'report' %}
     <h2>Book Sharpness{{ bk.info('i-sharp', 'The book prices from what it has learned, plus error. The error resets every three weeks for each market type. The number is error against its normal level: under 1 is sharper, over 1 is softer. Each window shows once it closes.', 'About sharpness') }}</h2>
     {% if report %}
+    {% set last = report[-1] %}
+    <h3>Alpha • Weeks {{ last.weeks }}{{ bk.info('i-alpha', 'Alpha is how far the book\'s prices strayed from its own model in the last closed three week block. 1.00x is normal error. Higher means softer prices and more room to beat the margin. The current block stays hidden until it closes.', 'About alpha') }}</h3>
+    <p class="bk-meta-line" style="margin-top:0">Weakest Pricing: <strong>{{ alpha[0].family }}</strong> • {{ '%.2f'|format(alpha[0].value) }}x Normal Error</p>
+    <ol class="bk-alpha">
+      {% for f in alpha %}<li{% if loop.first %} class="top"{% endif %}><span>{{ f.family }}</span><span class="bk-bar" aria-hidden="true"><span style="width:{{ [100, 100 * f.value / 2.23]|min }}%"></span></span><b>{{ '%.2f'|format(f.value) }}x</b><span class="bk-tag {{ 'soft' if f.label == 'soft' else 'open' }}">{{ f.label|capitalize }}</span></li>{% endfor %}
+    </ol>
+    <h3>All Blocks</h3>
     <div class="table-scroll"><table>
       <caption class="sr-only">Book sharpness by three week stretch</caption>
       <thead><tr><th scope="col">Wks</th>{% for f in report[0].families %}<th scope="col">{{ f.family }}</th>{% endfor %}</tr></thead>
-      <tbody>{% for r in report %}<tr><th scope="row">{{ r.weeks }}</th>{% for f in r.families %}<td>{{ f.label|capitalize }} <span class="dim">{{ '%.2f'|format(f.value) }}x</span></td>{% endfor %}</tr>{% endfor %}</tbody>
+      <tbody>{% for r in report %}<tr><th scope="row">{{ r.weeks }}</th>{% set top = r.families|map(attribute='value')|max %}{% for f in r.families %}<td{% if f.value == top %} class="alpha"{% endif %}>{{ f.label|capitalize }} <span class="dim">{{ '%.2f'|format(f.value) }}x</span>{% if f.value == top %}<span class="sr-only">, highest alpha this block</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
     </table></div>
     {% else %}<p>First Window Closes After Week 3</p>{% endif %}
     <h2>P&amp;L by Market</h2>

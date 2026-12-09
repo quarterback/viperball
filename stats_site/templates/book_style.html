@@ -47,6 +47,7 @@
       <li><a href="#space">Spacing, radius and layout</a></li>
       <li><a href="#buttons">Buttons</a></li>
       <li><a href="#prices">Price buttons</a></li>
+      <li><a href="#odds">Odds format</a></li>
       <li><a href="#menus">Menus and switches</a></li>
       <li><a href="#slip">Bet slip</a></li>
       <li><a href="#notes">Notes and errors</a></li>
@@ -160,6 +161,15 @@
   &lt;span&gt;&lt;small&gt;−3.75&lt;/small&gt;&lt;b&gt;−110&lt;/b&gt;&lt;/span&gt;&lt;/label&gt;</code></pre>
   <p class="dim bk-small">Chosen shows a check mark in the corner as well as emerald, so it never relies on color alone. Prices use American odds. Spreads and totals end in .25 or .75.</p>
 
+  <h2 id="odds">Odds format</h2>
+  <p>Two formats, one price. Trading is the default and reads like a brokerage: the return multiplier in bold (1.92x pays ₳1.92 for every ₳1 staked, stake included), the implied chance under it (1 over the multiplier, 52%), and the American price smallest. American shows only -110 or +150. The switch sits in the top bar and on the account page, and Biscuit remembers it.</p>
+  <div class="sg-row">{{ bk.fmt_toggle('trade', '/stats/biscuit/style') }}</div>
+  <div class="sg-row bk trade" style="padding:0;margin:12px 0 0;background:none">
+    <div class="sg-cell" style="width:104px"><label class="bk-odd" style="width:104px"><input type="checkbox"><span><small>+4.25</small>{{ bk.price(1.92, 'trade') }}<span class="sr-only"> sample price</span></span></label><span>Trading</span></div>
+    <div class="sg-cell" style="width:104px"><label class="bk-odd" style="width:104px"><input type="checkbox"><span><small>+4.25</small>{{ bk.price(1.92, 'us') }}<span class="sr-only"> sample price</span></span></label><span>American</span></div>
+  </div>
+  <p class="dim bk-small">The bet slip and the market trade ticket read as an order preview: Cost, Implied Win Chance, Return Multiplier, Net Profit, and Total Payout. A parlay shows its legs compounding (1.92x × 1.85x × 2.29x = 8.13x), then the same game price when legs share a game. Each leg on the slip carries one line that says exactly when it wins; scores move in half points, so a 4.25 spread wins at 4.5.</p>
+
   <h2 id="menus">Menus and switches</h2>
   <nav class="bk-nav" aria-label="Sample modes"><a href="#menus" aria-current="page">Sportsbook</a><a href="#menus">Markets</a><a href="#menus">Fantasy</a><a href="#menus">Activity<span class="bk-count">2<span class="sr-only"> open</span></span></a></nav>
   <nav class="bk-sub" aria-label="Sample sections"><a href="#menus" aria-current="page">Game lines</a><a href="#menus">Book report</a></nav>
@@ -263,6 +273,7 @@
     <li>December 9, 2026: Tokens renamed to Material 3 style roles, with type, shape, and weight scales. No change to the look. The mascot badge joins the wordmark, and the full mascot sits on the account page.</li>
     <li>December 9, 2026: Patterns shared by real sportsbooks, prediction markets, and fantasy apps: market cards, a rules drawer, price by order size, a contest lobby, a salary bar, draft rates, Open and Settled tabs, a slip bar on phones.</li>
     <li>December 9, 2026: Visual refresh. Layered slate surfaces, emerald, rose, and amber accents, capital column headings, a wallet pill and status pill in the top bar, a segmented mode bar, team badges, tinted Yes and No buttons, a filled price chart, contest cards, a salary meter, dashed open slots, glowing boost cards, and a floating slip pill on phones.</li>
+    <li>December 9, 2026: Trading view. Odds format switch with Trading (multiplier and implied chance) as the default, an order preview on the slip and trade ticket, compounding parlay legs, a win condition line on every leg, contract multiples on markets, a portfolio view of open positions, and an alpha ranking in the book report.</li>
     <li>December 9, 2026: Copy pass to betting app terms. Short Title Case labels, industry shorthand, facts joined with bullets, and every rule moved into an info tooltip. This replaces the plain language voice of the earlier content pass.</li>
     <li>December 9, 2026: Content pass against the 18F content guide, the plain language guidelines, and AP style. No eyebrow labels.</li>
     <li>December 9, 2026: Ron's gold and teal logo replaces the Heilo Champion wordmark and the green dot. Persuasion patterns start on.</li>

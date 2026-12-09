@@ -774,6 +774,66 @@ def option_label(m: Dict, o: Dict) -> str:
     return f"{o['label']}, {m.get('phrase') or m['label']}"
 
 
+def _next_half(x: float) -> float:
+    """The smallest score above x. Scores move in half points (a bell is 0.5)."""
+    return math.floor(x * 2) / 2 + 0.5
+
+
+def _prev_half(x: float) -> float:
+    """The largest score below x."""
+    return math.ceil(x * 2) / 2 - 0.5
+
+
+_COUNT_NOUN = {"bells": "bells", "touchdowns": "touchdowns", "snap_kicks": "snap kicks and free kicks made",
+               "flags": "flags thrown"}
+
+
+def explain(m: Dict, o: Dict, home: str, away: str) -> str:
+    """One line that says exactly when a selection wins, for the bet slip."""
+    k, s, line = m["kind"], o["sel"], o.get("line")
+    g = lambda x: f"{x:g}"
+    if k == "moneyline":
+        return f"Wins if {s} wins. A tie returns your stake."
+    if k == "spread":
+        team = home if s == "home" else away
+        if line < 0:
+            return f"Wins if {team} wins by {g(_next_half(-line))}+ points"
+        lose = _prev_half(line)
+        return f"Wins if {team} wins or ties" if lose <= 0 else f"Wins if {team} wins, or loses by {g(lose)} or less"
+    if k in ("total", "team_total"):
+        who = "the combined score is" if k == "total" else f"{home if m.get('side') == 'home' else away} scores"
+        if s == "over":
+            return f"Wins if {who} {g(_next_half(line))}+ points"
+        return f"Wins if {who} {g(_prev_half(line))} points or fewer"
+    if k in _COUNT_NOUN:
+        noun = _COUNT_NOUN[k]
+        if s == "over":
+            return f"Wins if the game has {math.ceil(line)}+ {noun}"
+        return f"Wins if the game has {math.floor(line)} or fewer {noun}"
+    if k in ("pindown", "discount"):
+        what = "a pindown" if k == "pindown" else "a discount (a return for a touchdown)"
+        return f"Wins if {'either' if s == 'yes' else 'neither'} team scores {what}"
+    if k == "half_point":
+        return "Wins if the combined score ends in .5" if s == "yes" else "Wins if the combined score is a whole number"
+    if k == "first_score":
+        name = o["label"].split(" (")[0]
+        return f"Wins if the game's first score is a {name[0].lower() + name[1:]}"
+    if k in ("overturn", "challenge"):
+        what = "a call is overturned on review" if k == "overturn" else "a coach throws a challenge"
+        if s == "no":
+            what = "no call is overturned on review" if k == "overturn" else "no coach throws a challenge"
+        return f"Wins if {what}. Void if the game has no replay review."
+    name = m.get("player_name") or ""
+    if k == "player_td":
+        return (f"Wins if {name} scores a touchdown" if s == "yes"
+                else f"Wins if {name} doesn't score a touchdown") + ". Void if she doesn't play."
+    if k in ("player_yards", "player_kp", "player_tackles"):
+        what = m["label"][len(name):].strip() if name and m["label"].startswith(name) else m["label"]
+        n = math.ceil(line) if s == "over" else math.floor(line)
+        return f"Wins if {name} has {n}{'+' if s == 'over' else ' or fewer'} {what}. Void if she doesn't play."
+    return ""
+
+
 def leg_from(board: Dict, market_id: str, sel: str) -> Optional[Dict]:
     for g in board["games"]:
         for m in g["markets"]:

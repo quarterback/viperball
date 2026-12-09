@@ -222,3 +222,5 @@
 
 74. **Biscuit: copy pass to betting app terms.** Short Title Case labels and industry shorthand replace the explanatory text, and every rule moved into an info tooltip. Team badges use school abbreviations. The README records Biscuit as the exception to the site's plain language voice. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
 
+75. **Biscuit: trading view.** An odds format switch with Trading (multiplier and implied chance) as the default and American as the other choice; a win condition line on every slip leg; an order preview on the slip and trade ticket with compounding parlay legs; contract multiples on markets; a portfolio view of open positions; and an alpha ranking in the book report. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
+

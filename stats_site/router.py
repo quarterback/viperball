@@ -7231,7 +7231,25 @@ def college_book(request: Request, session_id: str):
             picked[f"{leg['market']}|{leg['sel']}"] = True
     book = sess.get("dq_book")
     hooks = acct.setting("hooks") == "1"
+    odds_fmt = acct.setting("odds") if acct.setting("odds") in acct.ODDS_FORMATS else "trade"
     acct.log("screen_view", session_id, {"view": view, "week": week, "game": game_key or None})
+    # One plain line for each selection on the slip: exactly when it wins.
+    explain = {}
+    if board:
+        for g in board["games"]:
+            if game is not None and g is not game:
+                continue
+            for mk_ in g["markets"]:
+                for o in mk_["options"]:
+                    explain[f"{mk_['id']}|{o['sel']}"] = dq_book.explain(mk_, o, g["home"], g["away"])
+        if game is None:
+            for g in board["games"]:
+                for mk_ in g["markets"]:
+                    for x in board.get("boosts") or []:
+                        if x["market"] == mk_["id"]:
+                            o = next((o for o in mk_["options"] if o["sel"] == x["sel"]), None)
+                            if o:
+                                explain[f"BOOST|{x['id']}"] = dq_book.explain(mk_, o, g["home"], g["away"])
     if fresh:
         acct.log("settlement_view", session_id, {
             "bets": len(fresh), "won": len(fresh_won),
@@ -7251,7 +7269,22 @@ def college_book(request: Request, session_id: str):
     mk = _book_markets(request, session_id, sess, season, acct) if view == "markets" else None
     fx = _book_fantasy(request, session_id, sess, season, acct, week) if view == "fantasy" else None
     positions_open = acct.positions(session_id, status="open")
+    if view == "bets" and positions_open:
+        # Mark each open position to the market, as a brokerage does.
+        from engine import dq_market
+        contracts = dq_service.markets(session_id, sess, season)["contracts"]
+        for pos in positions_open:
+            c = contracts.get(pos["contract"])
+            pos["value"] = dq_market.sale_value(c, pos["side"], pos["shares"]) if c else pos["cost"]
+            pos["gain"] = pos["value"] - pos["cost"]
+            pos["gain_pct"] = 100 * pos["gain"] / max(1, pos["cost"])
+            pos["avg"] = pos["cost"] / max(1, pos["shares"])
+            pos["mark"] = pos["value"] / max(1, pos["shares"])
+            pos["price"] = round(100 * (dq_market.price_yes(c) if pos["side"] == "yes" else 1 - dq_market.price_yes(c))) if c else None
     entries_all = acct.entries(session_id)
+    report = book.report(week or 999) if book else []
+    # Alpha: in the last closed block, which kinds of market the book priced worst.
+    alpha = sorted(report[-1]["families"], key=lambda f: -f["value"]) if report else []
     return templates.TemplateResponse("college/book.html", _ctx(
         request, section="college", session_id=session_id,
         season_name=getattr(season, "name", "Season"),
@@ -7264,7 +7297,7 @@ def college_book(request: Request, session_id: str):
         status=acct.status(), tier_up=sess.pop("dq_tier_up", None),
         fresh_net=sum(b["payout"] - b["stake"] for b in fresh),
         family_label=dict(dq_book.FAMILY_LABEL, parlays="Parlays"), families=families,
-        report=book.report(week or 999) if book else [],
+        report=report, alpha=alpha, odds_fmt=odds_fmt, explain=explain,
         limits={k: int(v * acct.status()["mult"]) for k, v in dq_book.LIMITS.items()},
         boost_limit=int(dq_book.BOOST_LIMIT * acct.status()["mult"]),
         parlay_limit=int(dq_book.PARLAY_LIMIT * acct.status()["mult"]), max_legs=dq_book.MAX_LEGS,
@@ -7338,7 +7371,8 @@ async def college_book_quote(request: Request, session_id: str):
         return JSONResponse({"error": str(e)})
     return JSONResponse({"odds": q["odds"], "american": american(q["odds"]),
                          "sgp": [{"matchup": g["matchup"], "legs": g["legs"], "odds": g["odds"],
-                                  "american": american(g["odds"]), "product": american(g["product"])}
+                                  "american": american(g["odds"]), "product": american(g["product"]),
+                                  "product_x": g["product"]}
                                  for g in q["sgp"]]})
 
 
@@ -7385,11 +7419,28 @@ async def book_settings(request: Request):
     from engine import dq_account
     form = await request.form()
     for key in dq_account.SETTINGS:
-        if key in form:
+        if key == "odds":
+            if form.get("odds") in dq_account.ODDS_FORMATS:
+                dq_account.set_setting("odds", form.get("odds"))
+        elif key in form:
             dq_account.set_setting(key, "1" if form.get(key) == "1" else "0")
     if form.get("clear_log") == "1":
         dq_account.clear_events()
     return RedirectResponse("/stats/biscuit?ok=Settings%20saved", status_code=303)
+
+
+@router.post("/biscuit/odds")
+async def book_odds_format(request: Request):
+    """Switch how prices read: return multiplier and chance, or American odds."""
+    from starlette.responses import RedirectResponse
+    from engine import dq_account
+    form = await request.form()
+    back = str(form.get("_back") or "/stats/biscuit")
+    if not back.startswith("/stats/"):
+        back = "/stats/biscuit"
+    if form.get("odds") in dq_account.ODDS_FORMATS:
+        dq_account.set_setting("odds", form.get("odds"))
+    return RedirectResponse(back, status_code=303)
 
 
 @router.get("/biscuit/events.csv")
@@ -7463,6 +7514,27 @@ def _bk_mark(team: str) -> dict:
 templates.env.globals["bk_mark"] = _bk_mark
 
 
+def _bk_px(decimal, fmt="trade") -> str:
+    """A price as Biscuit shows it: a return multiplier (1.92x) or American odds."""
+    try:
+        d = float(decimal)
+    except (TypeError, ValueError):
+        return ""
+    return f"{d:.2f}x" if fmt == "trade" else _american(d)
+
+
+def _bk_imp(decimal, places=0) -> str:
+    """The chance a price implies, as a percent: 1 over the multiplier."""
+    try:
+        return f"{100 / float(decimal):.{places}f}%"
+    except (TypeError, ValueError, ZeroDivisionError):
+        return ""
+
+
+templates.env.globals["bk_px"] = _bk_px
+templates.env.globals["bk_imp"] = _bk_imp
+
+
 @router.get("/biscuit/style", response_class=HTMLResponse)
 def book_style(request: Request):
     """Biscuit's style guide, built from the same parts the app uses."""
@@ -7474,7 +7546,7 @@ def book_style(request: Request):
     from engine import dq_account
     return templates.TemplateResponse("book_style.html", _ctx(
         request, section="college", colors=colors, sample=sample,
-        status=dq_account.status(won=6_200_000), tiers=dq_account.TIERS,
+        status=dq_account.status(won=6_200_000), tiers=dq_account.TIERS, odds_fmt="trade",
     ))
 
 
@@ -7499,6 +7571,7 @@ def book_account(request: Request):
         since_text=__import__("datetime").datetime.fromtimestamp(life["since"]).strftime("%B %-d, %Y"),
         recent=dq_account.bets(limit=60), deposit_step=dq_account.DEPOSIT_STEP,
         hooks=dq_account.setting("hooks") == "1", logging_on=dq_account.setting("log") == "1",
+        odds_fmt=dq_account.setting("odds") if dq_account.setting("odds") in dq_account.ODDS_FORMATS else "trade",
         event_count=len(dq_account.events()),
         status=dq_account.status(), tiers=dq_account.TIERS,
         err=request.query_params.get("err"), ok=request.query_params.get("ok"),

@@ -211,6 +211,48 @@
 .bk-in { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border-radius: var(--bk-shape-full); background: var(--bk-primary-container);
   border: 1px solid var(--bk-primary-outline); color: #6ee7b7; font-size: var(--bk-type-label-s); font-weight: var(--bk-weight-medium); }
 .bk-in::before { content: ""; width: 10px; height: 10px; background: currentColor; -webkit-mask: var(--bk-ico-check) center / contain no-repeat; mask: var(--bk-ico-check) center / contain no-repeat; }
+/* Odds format switch */
+.bk-fmt { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 4px; border-radius: var(--bk-shape-full);
+  background: var(--bk-surface-container); border: 1px solid var(--bk-outline-variant); margin: 0; }
+.bk-fmt .bk-lbl { padding: 0 6px 0 10px; }
+.bk-fmt button { min-height: 34px; min-width: 52px; padding: 0 10px; border-radius: var(--bk-shape-full); border: 1px solid transparent; background: transparent;
+  color: var(--bk-on-surface-variant); font-family: var(--bk-num); font-variant-numeric: tabular-nums; font-size: var(--bk-type-label-l); font-weight: var(--bk-weight-strong); cursor: pointer; }
+.bk-fmt button:hover { color: var(--bk-on-surface); }
+.bk-fmt button[aria-pressed=true] { background: var(--bk-surface-container-highest); color: var(--bk-on-surface); border-color: var(--bk-outline-variant); }
+/* Trading prices: multiplier, then implied chance and the American price */
+.bk-pxsub { display: flex; gap: 6px; align-items: baseline; justify-content: center; font-family: var(--bk-num); font-variant-numeric: tabular-nums; line-height: 1.1; margin-top: 1px; }
+.bk-pxsub .imp { font-size: var(--bk-type-label-s); color: var(--bk-on-surface-variant); }
+.bk-pxsub .us { font-size: 10px; color: var(--bk-on-surface-muted); }
+.bk-odd input:checked + span .bk-pxsub .imp, .bk-odd input:checked + span .bk-pxsub .us { color: var(--bk-on-primary); }
+.bk.trade .bk-odd > span { min-height: 62px; }
+.bk-boost .bk-odd > span .bk-pxwrap { display: flex; flex-direction: column; align-items: center; }
+/* Order preview: legs, the compounding chain, and the summary */
+.bk-legs li.leg { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; }
+.bk-legs li.leg .why { display: block; margin-top: 2px; color: var(--bk-on-surface-variant); font-size: var(--bk-type-label-s); line-height: 1.35; }
+.bk-legs li.leg strong { text-align: right; font-weight: var(--bk-weight-strong); }
+.bk-legs li.leg strong small { display: block; color: var(--bk-on-surface-variant); font-size: var(--bk-type-label-s); font-weight: 400; }
+.bk-chain { margin: 8px 0 0; padding: 8px 10px; border-radius: var(--bk-shape-s); border: 1px dashed var(--bk-outline-variant);
+  font-family: var(--bk-num); font-variant-numeric: tabular-nums; font-size: var(--bk-type-label-l); color: var(--bk-on-surface-variant); line-height: 1.6; }
+.bk-chain b { color: var(--bk-on-surface); }
+.bk-chain:empty { display: none; }
+.bk-sum dd.up { color: #6ee7b7; }
+.bk-ret .bk-sum div[hidden] { display: none; }
+/* Portfolio rows in Activity */
+.bk-port { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); gap: 4px 16px; align-items: baseline; margin-top: 8px; }
+.bk-port dt { font-size: var(--bk-type-label-xs); letter-spacing: .05em; text-transform: uppercase; color: var(--bk-on-surface-muted); }
+.bk-port dd { margin: 2px 0 0; font-family: var(--bk-num); font-variant-numeric: tabular-nums; font-weight: var(--bk-weight-medium); }
+@media (max-width: 700px) { .bk-port { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Alpha ranking in the book report */
+.bk-alpha { list-style: none; margin: 8px 0 16px; padding: 0; display: grid; gap: 6px; }
+.bk-alpha li { display: grid; grid-template-columns: 170px minmax(0, 1fr) 64px 72px; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--bk-shape-s);
+  border: 1px solid var(--bk-outline-variant); background: var(--bk-surface-container); }
+.bk-alpha li.top { border-color: var(--bk-boost-outline); background: linear-gradient(90deg, var(--bk-boost-container), transparent 60%), var(--bk-surface-container); }
+.bk-alpha .bk-bar { margin: 0; }
+.bk-alpha .bk-bar span { background: var(--bk-boost); }
+.bk-alpha b { font-family: var(--bk-num); font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 600px) { .bk-alpha li { grid-template-columns: minmax(0, 1fr) 56px 64px; } .bk-alpha .bk-bar { display: none; } }
+.bk td.alpha { background: var(--bk-boost-container); }
+.bk-figs dt small { display: block; margin-top: 2px; text-transform: none; letter-spacing: 0; font-size: var(--bk-type-label-s); color: var(--bk-on-surface-variant); }
 /* Info tooltip: rules live here, not in body text */
 .bk-i { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; }
 .bk-i button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: var(--bk-shape-full);
@@ -302,6 +344,10 @@
 .bk-yn .bk-btn { min-height: 40px; }
 .bk-yn { gap: 8px; }
 .bk-yn .bk-btn { font-weight: var(--bk-weight-strong); }
+.bk-yn .bk-btn { white-space: nowrap; padding: 0 8px; }
+.bk-alpha .bk-tag { justify-self: start; }
+.bk-tag.soft { color: var(--bk-boost); border-color: var(--bk-boost-outline); background: var(--bk-boost-container); }
+.bk-yn .mx { margin-left: 6px; font-size: var(--bk-type-label-s); font-weight: var(--bk-weight-medium); opacity: .8; }
 .bk-yn .yes { background: var(--bk-primary-container); border-color: var(--bk-primary-outline); color: #6ee7b7; }
 .bk-yn .no { background: var(--bk-error-container); border-color: var(--bk-error-outline); color: #fda4af; }
 .bk-yn .yes:hover { background: var(--bk-primary) !important; border-color: var(--bk-primary); color: var(--bk-on-primary); }
@@ -354,14 +400,14 @@
 </style>
 {% endmacro %}
 
-{% macro ticket(b, sid='') %}
+{% macro ticket(b, sid='', fmt='trade') %}
 <article class="bk-ticket">
   <header>
-    <span>{% if b.legs|length > 1 %}{{ b.legs|length }}-Leg {% if b.legs|selectattr('sgp')|list %}SGP{% else %}Parlay{% endif %}{% else %}Single{% endif %} {{ b.odds|american }}</span>
+    <span>{% if b.legs|length > 1 %}{{ b.legs|length }}-Leg {% if b.legs|selectattr('sgp')|list %}SGP{% else %}Parlay{% endif %}{% else %}Single{% endif %} {{ bk_px(b.odds, fmt) }}{% if fmt == 'trade' %} <span class="dim">{{ bk_imp(b.odds, 1) }} Implied</span>{% endif %}</span>
     <span class="bk-tag {{ b.status }}">{{ {'open': 'Open', 'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void', 'cashed': 'Cashed Out'}[b.status] }}</span>
   </header>
   <ul>
-    {% for leg in b.legs %}<li><strong>{{ leg.label }}</strong> <span class="dim">{{ leg.odds|american }} • {{ leg.matchup }}{% if leg.final %} • Final {{ leg.final }}{% endif %}</span>{% if leg.result %} <span class="{{ 'up' if leg.result == 'won' else 'down' if leg.result == 'lost' else 'dim' }}">{{ {'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void'}.get(leg.result, leg.result|capitalize) }}</span>{% endif %}</li>
+    {% for leg in b.legs %}<li><strong>{{ leg.label }}</strong> <span class="dim">{{ bk_px(leg.odds, fmt) }} • {{ leg.matchup }}{% if leg.final %} • Final {{ leg.final }}{% endif %}</span>{% if leg.result %} <span class="{{ 'up' if leg.result == 'won' else 'down' if leg.result == 'lost' else 'dim' }}">{{ {'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void'}.get(leg.result, leg.result|capitalize) }}</span>{% endif %}</li>
     {% endfor %}
   </ul>
   <footer>
@@ -392,7 +438,7 @@
 {%- endmacro %}
 
 {# The app's top bar: logo, where you are, status on the left; wallet and account on the right. #}
-{% macro top(status, balance, step, back, pill='', note='', account=true) -%}
+{% macro top(status, balance, step, back, pill='', note='', account=true, fmt='trade') -%}
 <div class="bk-top">
   <div class="bk-top-l">
     {{ wordmark(36) }}
@@ -401,6 +447,7 @@
     {% if note %}<span class="dim bk-small">{{ note }}</span>{% endif %}
   </div>
   <div class="bk-top-r">
+    {{ fmt_toggle(fmt, back) }}
     <div class="bk-wallet">
       <span class="bk-lbl">Balance</span><span class="amt">{{ money(balance) }}</span>
       <form method="post" action="/stats/biscuit/deposit"><input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="amount" value="{{ step }}"><button type="submit"><span aria-hidden="true">+</span>Deposit {{ money(step) }}</button></form>
@@ -414,3 +461,25 @@
 {% macro info(id, text, label='More info', right=false) -%}
 <span class="bk-i{% if right %} r{% endif %}"><button type="button" aria-label="{{ label }}" aria-describedby="{{ id }}">i</button><span role="tooltip" id="{{ id }}">{{ text }}</span></span>
 {%- endmacro %}
+
+{# Odds format switch: Trading (multiplier and chance) or American. #}
+{% macro fmt_toggle(fmt, back) -%}
+<form method="post" action="/stats/biscuit/odds" class="bk-fmt" aria-label="Odds format">
+  <input type="hidden" name="_back" value="{{ back }}">
+  <span class="bk-lbl" aria-hidden="true">Odds</span>
+  <button type="submit" name="odds" value="trade" aria-pressed="{{ 'true' if fmt == 'trade' else 'false' }}" title="Trading: return multiplier and implied chance">1.92x</button>
+  <button type="submit" name="odds" value="us" aria-pressed="{{ 'true' if fmt == 'us' else 'false' }}" title="American odds: -110 and +150">−110</button>
+  <span class="sr-only">Current format: {{ 'Trading, multiplier and percent' if fmt == 'trade' else 'American' }}</span>
+</form>
+{%- endmacro %}
+
+{# A price as a pair of lines: the main figure, then the chance and the other format. #}
+{% macro price(d, fmt) -%}
+{% if fmt == 'trade' %}<b>{{ bk_px(d, 'trade') }}</b><span class="bk-pxsub"><span class="imp">{{ bk_imp(d) }}</span> <span class="us">{{ bk_px(d, 'us') }}</span></span>{% else %}<b>{{ bk_px(d, 'us') }}</b>{% endif %}
+{%- endmacro %}
+
+{# A signed percent with a true minus sign, to match signed bucks. #}
+{% macro pct(v) -%}{% if v > 0 %}+{% elif v < 0 %}−{% endif %}{{ '%.1f'|format(v|abs) }}%{%- endmacro %}
+
+{# A return multiple: two places under 10x, one place above. #}
+{% macro mx(v) -%}{{ ('%.2f' if v < 10 else '%.1f')|format(v) }}x{%- endmacro %}

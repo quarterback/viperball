@@ -20,7 +20,7 @@
 </div>
 
 <div class="bk">
-  {{ bk.top(status, life.balance, deposit_step, '/stats/biscuit', note='Since ' ~ since_text, account=false) }}
+  {{ bk.top(status, life.balance, deposit_step, '/stats/biscuit', note='Since ' ~ since_text, account=false, fmt=odds_fmt) }}
 
   {% if err %}<p class="bk-note err" role="alert">{{ err }}</p>{% endif %}
   {% if ok %}<p class="bk-note ok" role="status">{{ ok }}</p>{% endif %}
@@ -72,10 +72,15 @@
   {% else %}<p>No Bets Yet</p>{% endif %}
 
   <h2>Recent Bets</h2>
-  {% for b in recent %}{{ bk.ticket(b) }}{% else %}<p>No Bets Yet</p>{% endfor %}
+  {% for b in recent %}{{ bk.ticket(b, '', odds_fmt) }}{% else %}<p>No Bets Yet</p>{% endfor %}
 
   <h2 id="study-h">Study Settings{{ bk.info('i-study', 'Biscuit is built to study how betting apps shape choices. These switches change the app, and the research log records how they were set.', 'About study settings') }}</h2>
   <form method="post" action="/stats/biscuit/settings" class="bk-settings">
+    <fieldset>
+      <legend>Odds Format{{ bk.info('i-odds', 'Trading shows each price as a return multiplier (1.92x pays ₳1.92 for every ₳1) with the chance it implies. American shows -110 and +150. Both describe the same price.', 'About odds formats') }}</legend>
+      <label><input type="radio" name="odds" value="trade"{% if odds_fmt == 'trade' %} checked{% endif %}> Trading (Multiplier and %)</label>
+      <label><input type="radio" name="odds" value="us"{% if odds_fmt == 'us' %} checked{% endif %}> American (-110 / +150)</label>
+    </fieldset>
     <fieldset>
       <legend>Persuasion Patterns{{ bk.info('i-hooks', 'On: a Winner banner that shows only wins, a wager filled in for you, quick amount buttons, and nudges on the slip. Off: settled bets show as a plain net result, you enter every wager, and boosts show their edge.', 'About persuasion patterns') }}</legend>
       <label><input type="radio" name="hooks" value="0"{% if not hooks %} checked{% endif %}> Off</label>

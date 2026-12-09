@@ -191,3 +191,27 @@ Checks: smoke only. Screenshots of every view at desktop width and of the Sports
 **Not changed.** Error and confirmation messages from the engine keep full sentences, since an error must say what to do. Market names made by the engine (Total points, First score of the game) keep their case. The rest of the stats site keeps its plain language voice; this pass covered Biscuit only.
 
 Checks: smoke only, 17 passed, with the tests' expected strings updated. Screenshots of the Sportsbook, a market, Fantasy, the account page, and the phone board were looked at; no script errors.
+
+## Trading view
+
+**Ask.** Ron asked for the Sportsbook and Markets to make sense at once to someone who knows stocks and options better than Vegas odds, with a switch between a Trading format (multiplier and percent, the default) and American odds.
+
+**What was built.**
+- An odds format setting (`odds`: `trade` or `us`) in the account settings, with a two button switch in the top bar and a radio pair on the account page. A new route, `POST /stats/biscuit/odds`, sets it and returns to the page. Anything else is ignored.
+- Price buttons in Trading show the condition on top (+4.25, O 62.25, Win), the multiplier in bold, then the implied chance and the American price in small type. Boost buttons show the old multiplier struck through.
+- `dq_book.explain()` writes one line for each selection saying exactly when it wins. It covers every market kind on the board: sides, totals, team totals, counts, yes or no props, first score, replay props, and player props, with "Void if she doesn't play" where that applies.
+- The bet slip and the trade ticket read as an order preview: Cost, Implied Win Chance, Return Multiplier (Odds in American), Net Profit, Total Payout. A parlay shows the chain of leg multipliers and its product, then the same game price from the quote route, which now also returns the uncorrelated product as a multiplier.
+- Market cards and pages show each side's price with its chance and its most it can return as a multiple.
+- Activity marks open positions to market: shares at average cost, last price, market value (what selling now returns after the fee), unrealized gain or loss in bucks and percent, and a total line for the whole book of positions.
+- The book report opens with an alpha ranking of the last closed block, weakest pricing first, and marks the highest cell in each block of the full table.
+- The research log adds the odds format to every entry.
+
+**Where the spec was changed to stay true.**
+- The examples "wins by 5+ points" for −4.25 and "63+ points" for Over 62.25 would be wrong here. A bell is worth half a point, so margins and totals move in halves: −4.25 wins at 4.5 and Over 62.25 wins at 62.5. The +4.25 example ("loses by 4 or less") was already right.
+- A moneyline line also says a tie returns the stake, since a tied game is a push.
+- On the board, the condition reads +4.25, O 62.25, and Win, with the team name at the left of the row. Team names inside a 104 pixel button would not fit. A game's own page shows the full label (Arizona Win, Over 66.75).
+- The implied chance for several singles is left off, since no one figure describes them; each leg shows its own. The multiplier row then reads "if all win".
+- "Max Return" multiples on market cards leave out the fee; the trade ticket's Return Multiplier includes it.
+- Alpha is the book's hidden error level for the last closed block. The block in play stays hidden, as before, so the report can't be used to read the current board.
+
+Checks: smoke only, 19 passed, with two new tests: the win condition lines and the format switch (default, switching, the account form, and a bad value ignored). Screenshots of the board with a three leg same game parlay, a market's ticket, Activity with a position, the alpha ranking, the American board, and the phone board were looked at; no script errors.

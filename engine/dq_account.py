@@ -409,7 +409,10 @@ def lifetime(user_id: str = "default") -> Dict:
 #: Settings and their defaults. "hooks" turns on the persuasion patterns real
 #: books use (a winner banner, quick stake buttons, a filled in stake);
 #: "log" keeps the research event log.
-SETTINGS = {"hooks": "1", "log": "1"}
+SETTINGS = {"hooks": "1", "log": "1", "odds": "trade"}
+#: How prices read: "trade" (return multiplier and implied chance) or "us"
+#: (American odds, -110 and +150).
+ODDS_FORMATS = ("trade", "us")
 
 
 def setting(key: str, user_id: str = "default") -> str:
@@ -443,6 +446,7 @@ def log(event: str, session_id: str = "", data: Optional[Dict] = None,
     if not force and setting("log", user_id) != "1":
         return
     hooks = 1 if setting("hooks", user_id) == "1" else 0
+    data = {**(data or {}), "odds": setting("odds", user_id)}
     conn = _conn()
     try:
         conn.execute("INSERT INTO dq_events (user_id, ts, event, session_id, hooks, data) "

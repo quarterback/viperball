@@ -279,7 +279,8 @@ def test_markets_trade_and_resolve(tmp_path, monkeypatch, fresh_db):
     assert before - 1000 < dq_account.balance() < before
     # Hold a position to the end of the season; it settles at 100 or 0 a share.
     client.post(page + "/market", data={"market": cid, "side": "no", "amount": "10000"})
-    assert "<h2>Positions</h2>" in client.get(page + "?view=bets").text
+    bets = client.get(page + "?view=bets").text
+    assert "<h2>Positions</h2>" in bets and "Mkt Value" in bets and "Unrealized" in bets
     for _ in range(6):
         if client.post(base + "/season/simulate-week", json={}).status_code != 200:
             break
@@ -378,3 +379,38 @@ def test_net_counts_open_positions_and_entries(fresh_db):
     dq_account.buy_position("s", "Season", "title|X", "Will X win?", "yes", 100, 5_000)
     life = dq_account.lifetime()
     assert life["net"] == 0 and life["in_play"] == 5_000
+
+
+def test_each_selection_says_when_it_wins():
+    """Scores move in half points, so a line's threshold is the next half point."""
+    from engine.dq_book import explain
+    sp = {"kind": "spread"}
+    assert explain(sp, {"sel": "home", "line": -4.25}, "Arizona", "Alcorn State") == \
+        "Wins if Arizona wins by 4.5+ points"
+    assert explain(sp, {"sel": "away", "line": 4.25}, "Arizona", "Alcorn State") == \
+        "Wins if Alcorn State wins, or loses by 4 or less"
+    assert explain(sp, {"sel": "away", "line": 0.25}, "A", "B") == "Wins if B wins or ties"
+    tot = {"kind": "total"}
+    assert explain(tot, {"sel": "over", "line": 62.25}, "A", "B") == "Wins if the combined score is 62.5+ points"
+    assert explain(tot, {"sel": "under", "line": 62.75}, "A", "B") == "Wins if the combined score is 62.5 points or fewer"
+    assert explain({"kind": "moneyline"}, {"sel": "Arizona"}, "Arizona", "B").startswith("Wins if Arizona wins.")
+    assert explain({"kind": "flags"}, {"sel": "over", "line": 7.5}, "A", "B") == "Wins if the game has 8+ flags thrown"
+
+
+def test_odds_format_switches_between_trading_and_american(tmp_path, monkeypatch, fresh_db):
+    client, sid, base = _season(tmp_path, monkeypatch)
+    page = f"/stats/college/{sid}/biscuit"
+    assert dq_account.setting("odds") == "trade"
+    r = client.get(page).text
+    # Trading is the default: multipliers with implied chances, American odds small beside them.
+    assert re.search(r"<b>\d+\.\d\dx</b>", r) and "Implied Win Chance" in r and 'data-why="Wins if' in r
+    assert 'aria-pressed="true" title="Trading' in r
+    client.post("/stats/biscuit/odds", data={"odds": "us", "_back": page})
+    assert dq_account.setting("odds") == "us"
+    r = client.get(page).text
+    assert not re.search(r"<b>\d+\.\d\dx</b>", r) and re.search(r"<b>[+-]\d+</b>", r)
+    # The account page sets it too, and anything else is ignored.
+    client.post("/stats/biscuit/settings", data={"odds": "trade"})
+    assert dq_account.setting("odds") == "trade"
+    client.post("/stats/biscuit/odds", data={"odds": "decimal", "_back": page})
+    assert dq_account.setting("odds") == "trade"
