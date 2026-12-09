@@ -148,7 +148,7 @@ def slot_ok(slot: str, pos: str) -> bool:
 
 def add(draft: Dict[str, Dict], player: Dict) -> str:
     if any(p["pid"] == player["pid"] for p in draft.values()):
-        raise ValueError(f"{player['name']} is already in your lineup")
+        raise ValueError(f"{player['name']} is already in your lineup.")
     for s, _, ps in SLOTS:
         if s not in draft and player["pos"] in ps and s != "FLEX":
             draft[s] = player
@@ -156,7 +156,7 @@ def add(draft: Dict[str, Dict], player: Dict) -> str:
     if "FLEX" not in draft and slot_ok("FLEX", player["pos"]):
         draft["FLEX"] = player
         return "FLEX"
-    raise ValueError(f"No open slot takes a {player['pos']}")
+    raise ValueError(f"No open slot takes a {player['pos']}. Remove a player from a slot that fits her, then add her again.")
 
 
 def salary(draft: Dict[str, Dict]) -> int:

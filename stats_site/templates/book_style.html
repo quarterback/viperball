@@ -157,7 +157,7 @@
   <p class="dim bk-small">Cost, profit and total return are always three separate lines. Never show only the return: it reads as winnings but includes the stake.</p>
 
   <h2 id="notes">Notes and errors</h2>
-  <p class="bk-note ok" role="status">2 bets placed</p>
+  <p class="bk-note ok" role="status">2 bets placed. Bets settle when their games are played.</p>
   <p class="bk-note err">Prices changed since this slip was made. Check the new prices and place it again.</p>
   <p class="bk-note">3 bets settled since you last looked: 1 won, net −₳12,500. <a href="#notes">See Activity</a>.</p>
   <p class="bk-note win">Winner! <strong>₳56,250</strong> paid on 1 bet since you last looked.</p>
@@ -188,10 +188,21 @@
   <h2 id="words">Words</h2>
   <ul>
     <li>Plain words, sentence case, no dashes in prose, no trailing period on a short label.</li>
-    <li>Say what happened and what to do: "Prices changed since this slip was made. Check the new prices and place it again."</li>
+    <li>Spell words out. Write "against", not "vs", and "for example", not "e.g." Sportsbook column marks (O and U for over and under) stay, with the full words for screen readers.</li>
+    <li>Use verbs that fit any device: select a price, enter a stake, choose a contest, go to Activity. Never click or tap.</li>
+    <li>Button labels say what happens: "Buy shares", "Enter for ₳25,000", "Cash out ₳9,120", never "Submit" or "OK".</li>
     <li>Money is bucks (₳). Scores keep the hyphen: W 34-17.</li>
     <li>No hype, no greetings. One exclamation mark exists, in "Winner!", and only as the studied persuasion pattern.</li>
   </ul>
+  <h3>Errors</h3>
+  <p>Say what happened, why if it helps, and what to do next, in that order. Put the fix in the same sentence or the next one.</p>
+  <p class="bk-note err">This parlay would return more than ₳25,000,000, the most at your status. Lower the stake or remove a leg.</p>
+  <p class="bk-note err">Your lineup is $1,400 over the cap. Swap a player for a cheaper one.</p>
+  <h3>Consequences and undo</h3>
+  <p>Next to every action that moves bucks, say what happens to the balance and how to undo it, in neutral words. Don't warn or scare, and don't hide the cost of undoing.</p>
+  <p class="dim bk-small">The cost leaves your balance now. To undo, sell the shares back before the market resolves, at its price then, less the fee.</p>
+  <h3>Persuasion copy</h3>
+  <p>Real apps use microcopy that nudges: urgency ("Each boost ends at kickoff"), reassurance ("Cash out anytime"), goal progress ("₳420,000 more in winnings reaches Scholarship") and a win only banner. Biscuit shows these lines only with persuasion patterns switched on, and the research log records which setting was on. Every line must still be true. With the switch off, the same place shows the plain version: "To undo a bet, cash it out from Activity. You get the book's price for it, which is less than its fair value."</p>
 
   <h2 id="dodont">Do and don't</h2>
   <div class="sg-dd">
@@ -218,6 +229,7 @@
     <li>December 9, 2026: Unslop pass. Ink neutrals and one accent, no gradients or pills, weights 500 and 600, sentence case, a lead figure on the account page.</li>
     <li>December 9, 2026: This guide, with disabled and error states added to buttons and the stake field.</li>
     <li>December 9, 2026: Boost cards with the old price struck through, a cash out button on open tickets, market price chart and trade ticket, fantasy lineup rail. All built from the same tickets, figures and slip parts.</li>
+    <li>December 9, 2026: Microcopy pass from the Material, Microsoft and Shopify writing guides. Errors say what to do next, actions that move bucks say how to undo them, device neutral verbs, no abbreviations, and persuasion copy only behind the switch.</li>
   </ol>
 </div>
 {% endblock %}

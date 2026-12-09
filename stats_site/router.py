@@ -7098,12 +7098,12 @@ async def college_book_fantasy(request: Request, session_id: str):
             players = {p["pid"]: p for p in dq_fantasy.pool(sess, season, games)}
             p = players.get(str(form.get("add")))
             if p is None:
-                raise ValueError("That player is not in this week's pool")
+                raise ValueError("That player isn't playing this week. Choose someone from the list.")
             slot = dq_fantasy.add(draft, p)
-            msg = f"{p['name']} added"
+            msg = f"{p['name']} added to your lineup"
         elif form.get("remove"):
-            draft.pop(str(form.get("remove")), None)
-            msg = "Removed"
+            gone = draft.pop(str(form.get("remove")), None)
+            msg = f"{gone['name']} removed from your lineup" if gone else "Lineup unchanged"
         elif form.get("clear"):
             draft.clear()
             msg = "Lineup cleared"
@@ -7111,18 +7111,18 @@ async def college_book_fantasy(request: Request, session_id: str):
             key = str(form.get("enter"))
             contest = next((c for c in dq_fantasy.CONTESTS if c[0] == key), None)
             if contest is None:
-                raise ValueError("Pick a contest")
+                raise ValueError("Choose a contest.")
             if len(draft) < len(dq_fantasy.SLOTS):
-                raise ValueError(f"Fill all {len(dq_fantasy.SLOTS)} slots first")
+                raise ValueError(f"Fill all {len(dq_fantasy.SLOTS)} slots before you enter. {len(dq_fantasy.SLOTS) - len(draft)} still open.")
             if dq_fantasy.salary(draft) > dq_fantasy.CAP:
-                raise ValueError(f"Your lineup is ${dq_fantasy.salary(draft) - dq_fantasy.CAP:,} over the cap")
+                raise ValueError(f"Your lineup is ${dq_fantasy.salary(draft) - dq_fantasy.CAP:,} over the cap. Swap a player for a cheaper one.")
             lineup = [dict(draft[s], slot=s) for s, _, _ in dq_fantasy.SLOTS]
             dq_account.enter_contest(session_id, getattr(season, "name", "Season"), week, key, contest[2], lineup)
             dq_account.log("fantasy_entry", session_id, {"week": week, "contest": key, "fee": contest[2],
                                                          "salary": dq_fantasy.salary(draft)})
-            msg = f"Entered the {contest[1]}"
+            msg = f"Entered the {contest[1]} for ₳{contest[2]:,}. Results come in when the week is played."
         else:
-            raise ValueError("Nothing to do")
+            raise ValueError("Nothing changed.")
     except ValueError as e:
         return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
     return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
@@ -7244,7 +7244,7 @@ async def college_book_slip(request: Request, session_id: str):
         return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
     dq_account.log("confirm", session_id, {"bets": ids, "picks": len(picks),
                                            "as": "parlay" if parlay else "single", "stake": every})
-    msg = "Parlay placed" if parlay else f"{len(ids)} bet{'s' if len(ids) != 1 else ''} placed"
+    msg = "Parlay placed. It settles when its games are played." if parlay else f"{len(ids)} bet{'s' if len(ids) != 1 else ''} placed. Bets settle when their games are played."
     return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
 
 
@@ -7267,7 +7267,7 @@ async def college_book_quote(request: Request, session_id: str):
         week, board = dq_service.current_board(session_id, sess, season)
         legs = dq_service.legs_for(board, season, picks)
         if any(l.get("boost") for l in legs):
-            raise ValueError("A boosted price is a single only")
+            raise ValueError("A boosted price can only be bet as a single.")
         q = dq_service.quote(board, legs)
     except ValueError as e:
         return JSONResponse({"error": str(e)})

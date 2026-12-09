@@ -70,3 +70,17 @@ Smoke only, as Ron asked: `tests/test_biscuit.py` (now 13 tests, adding market b
 ### Left for later
 
 Markets on awards, coach firings and recruits. Closing line value. A lens that labels each persuasion pattern with its true margin. Live betting stays out, because a known result can't be bet.
+
+## Microcopy pass
+
+Ron sent three writing guides: Material Design's UX writing best practices, Microsoft's guide to describing interactions with UI, and Shopify's piece on microcopy that influences buyers. The Material page only renders with JavaScript, so it was read in a local browser. What changed:
+
+- **Errors** follow Shopify's acknowledge, explain, instruct order. Every refusal now says what to do next: "This parlay would return more than ₳25,000,000, the most at your status. Lower the stake or remove a leg." "Your lineup is $1,400 over the cap. Swap a player for a cheaper one." "No open slot takes a Viper. Remove a player from a slot that fits her, then add her again." Over 30 messages were rewritten.
+- **Consequences and undo**, from Material: beside every action that moves bucks the page says what happens to the balance and how to undo it, in neutral words. The bet slip, the market trade ticket and the fantasy contests each have that line, and the fantasy entry says a later lineup change doesn't change an entry.
+- **Confirmations** say what happens next: "Parlay placed. It settles when its games are played." "Entered the Main slate for ₳25,000. Results come in when the week is played." Removing a player names her.
+- **Verbs and abbreviations**, from Microsoft and Material: select a price, enter a stake, choose a contest; "Pick" is gone from instructions and "vs" became "against". Buttons say what they do: "Buy shares", "Clear lineup" (a new button; the route already existed).
+- **Persuasion copy**, from Shopify's list of nudges: urgency ("Each boost ends at kickoff"), reassurance ("Cash out anytime before your last game is played") and goal progress ("₳X more in winnings reaches Scholarship, with higher limits"). They show only with persuasion patterns on, where the plain line instead says how to undo a bet and that cashing out pays less than fair value. Each nudge is true.
+- **One confirmation, not two.** The site banner and Biscuit's own note both showed every confirmation and error. Biscuit pages now set `own_flash` and the site banner steps aside.
+- The style guide's Words section gained Errors, Consequences and undo, and Persuasion copy, with live examples.
+
+Checks: smoke only, the Biscuit tests (the season test now checks the plain and nudging lines swap with the switch and that a confirmation shows once), the frozen NiceGUI check and the root redirect check, 15 passed.

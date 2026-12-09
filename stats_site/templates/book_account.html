@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set own_flash = true %}{# Biscuit shows its own notes #}
 {% import "_book_kit.html" as bk %}
 {% block title %}Your account · Biscuit · Viperball Stats{% endblock %}
 
@@ -70,7 +71,7 @@
       <td>{{ s.league|capitalize }}</td><td class="num">{{ s.bets }}</td><td class="num">{{ bk.money(s.staked) }}</td>
       <td class="num {{ 'up' if s.profit > 0 else 'down' if s.profit < 0 }}">{{ bk.signed(s.profit) }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  {% else %}<p>No bets yet. Open a college season and pick Biscuit from its menu.</p>{% endif %}
+  {% else %}<p>No bets yet. Open a college season and select Biscuit in its menu.</p>{% endif %}
 
   <h2>Recent bets</h2>
   {% for b in recent %}{{ bk.ticket(b) }}{% else %}<p>No bets yet.</p>{% endfor %}

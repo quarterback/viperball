@@ -296,12 +296,12 @@ def buy(session_id: str, sess: Dict, season, cid: str, side: str, bucks: int,
     m = get_market(sess)
     c = m["contracts"].get(cid)
     if c is None or c.get("resolved"):
-        raise ValueError("That market is closed")
+        raise ValueError("This market has closed, so it can't be traded.")
     if side not in ("yes", "no"):
-        raise ValueError("Pick Yes or No")
+        raise ValueError("Choose Yes or No.")
     shares = shares_for(c, side, bucks)
     if shares < 1:
-        raise ValueError("That is not enough to buy one share")
+        raise ValueError("That amount won't buy one share. Enter a larger amount.")
     cost = cost_to_buy(c, side, shares)
     fee = cost * FEE
     total = int(math.ceil(cost + fee))
@@ -319,10 +319,10 @@ def sell(session_id: str, sess: Dict, season, position_id: int, user_id: str = "
     m = get_market(sess)
     pos = dq_account.position(position_id, user_id)
     if pos is None or pos["status"] != "open":
-        raise ValueError("That position is closed")
+        raise ValueError("This position is already sold or settled.")
     c = m["contracts"].get(pos["contract"])
     if c is None or c.get("resolved"):
-        raise ValueError("That market is closed")
+        raise ValueError("This market has closed. Your position settles when it resolves.")
     proceeds = sale_value(c, pos["side"], pos["shares"])
     dq_account.close_position(position_id, proceeds, user_id)
     _apply(c, pos["side"], -pos["shares"])

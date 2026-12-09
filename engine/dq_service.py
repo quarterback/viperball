@@ -58,7 +58,7 @@ def place(session_id: str, sess: Dict, season, picks: List[Tuple[str, str]], sta
     every pick as one parlay."""
     week, board = current_board(session_id, sess, season)
     if board is None:
-        raise ValueError("No games left to bet on this season")
+        raise ValueError("No games are left to bet on this season. Markets and your account stay open.")
     if ver and ver != board.get("ver"):
         raise ValueError("Prices changed since this slip was made. Check the new prices and place it again.")
     legs = legs_for(board, season, picks)
@@ -67,13 +67,13 @@ def place(session_id: str, sess: Dict, season, picks: List[Tuple[str, str]], sta
     placed = []
     if parlay_stake:
         if any(l.get("boost") for l in legs):
-            raise ValueError("A boosted price is a single only. Take it off the parlay.")
+            raise ValueError("A boosted price can only be bet as a single. Remove it from the parlay, or place the slip as singles.")
         q = quote(board, legs)
         stake = int(parlay_stake)
         if stake > PARLAY_LIMIT * mult:
-            raise ValueError(f"The most a parlay takes at your status is ₳{int(PARLAY_LIMIT * mult):,}")
+            raise ValueError(f"The most you can stake on a parlay at your status is ₳{int(PARLAY_LIMIT * mult):,}. Lower the stake.")
         if stake * q["odds"] > PARLAY_MAX_RETURN * mult:
-            raise ValueError(f"Parlays return at most ₳{int(PARLAY_MAX_RETURN * mult):,} at your status")
+            raise ValueError(f"This parlay would return more than ₳{int(PARLAY_MAX_RETURN * mult):,}, the most at your status. Lower the stake or remove a leg.")
         placed.append(dq_account.place(q["legs"], stake, q["odds"], session_id=session_id,
                                        league="college", season=name, week=week, user_id=user_id))
     else:
@@ -84,11 +84,11 @@ def place(session_id: str, sess: Dict, season, picks: List[Tuple[str, str]], sta
                 continue
             cap = int((BOOST_LIMIT if leg.get("boost") else LIMITS[leg["family"]]) * mult)
             if stake > cap:
-                raise ValueError(f"The most this book takes on {leg['label']} is ₳{cap:,}")
+                raise ValueError(f"The most you can stake on {leg['label']} is ₳{cap:,}. Lower the stake.")
             placed.append(dq_account.place([leg], stake, leg["odds"], session_id=session_id,
                                            league="college", season=name, week=week, user_id=user_id))
         if not placed:
-            raise ValueError("Enter a stake")
+            raise ValueError("Enter a stake of ₳1 or more.")
     return placed
 
 
@@ -100,14 +100,14 @@ def legs_for(board: Dict, season, picks: List[Tuple[str, str]]) -> List[Dict]:
         else:
             leg = leg_from(board, mid, sel)
         if leg is None:
-            raise ValueError("That line is off the board")
+            raise ValueError("That price is no longer on the board. Choose again from the current prices.")
         if season is not None:
             g = find_game(season, leg["game"])
             if g is None or g.completed:
                 raise ValueError("That game has been played. Betting closes before kickoff.")
         legs.append(leg)
     if not legs:
-        raise ValueError("Add a selection to the slip")
+        raise ValueError("Your slip is empty. Select a price to add it.")
     return legs
 
 
@@ -127,12 +127,12 @@ def quote(board: Dict, legs: List[Dict]) -> Dict:
     """The combined price of a parlay. Legs from one game are priced together
     (a same game parlay); groups from different games multiply."""
     if len(legs) < 2:
-        raise ValueError("A parlay needs two or more legs")
+        raise ValueError("A parlay needs at least two legs. Add another price, or place it as a single.")
     if len(legs) > MAX_LEGS:
-        raise ValueError(f"A parlay takes at most {MAX_LEGS} legs")
+        raise ValueError(f"A parlay can have at most {MAX_LEGS} legs. Remove some, or place them as singles.")
     markets = [l["market"] for l in legs]
     if len(set(markets)) != len(markets):
-        raise ValueError("A parlay can't take two sides of one market")
+        raise ValueError("This parlay has both sides of one market. Remove one of them.")
     groups: Dict[str, List[Dict]] = {}
     for l in legs:
         groups.setdefault(l["game"], []).append(l)
@@ -147,10 +147,10 @@ def quote(board: Dict, legs: List[Dict]) -> Dict:
             continue
         model = models.get(key)
         if not model:
-            raise ValueError("This game can't be combined in a same game parlay")
+            raise ValueError("Prices from this game can't be combined yet. Place them as singles.")
         sp = dq_sgp.price(model, [dict(l) for l in gl])
         if sp is None:
-            raise ValueError(f"These {gl[0]['matchup']} picks can't all land together, so the book won't price them")
+            raise ValueError(f"These {gl[0]['matchup']} picks can't all win together, so the book won't price them. Remove one of them.")
         odds *= sp["odds"]
         sgps.append({"game": key, "matchup": gl[0]["matchup"], "legs": len(gl), **sp})
         for l in gl:
@@ -242,10 +242,10 @@ def cash_out_value(bet: Dict, season) -> Optional[int]:
 def cash_out(session_id: str, sess: Dict, season, bet_id: int, user_id: str = "default") -> Dict:
     bet = next((b for b in dq_account.open_bets(session_id, user_id) if b["id"] == int(bet_id)), None)
     if bet is None:
-        raise ValueError("That bet is already settled")
+        raise ValueError("This bet is already settled.")
     value = cash_out_value(bet, season)
     if value is None:
-        raise ValueError("This bet can't be cashed out now")
+        raise ValueError("This bet can't be cashed out because a leg has already lost or every game is played.")
     res = dq_account.cash_out(bet["id"], value, user_id)
     dq_account.log("cash_out", session_id, {"bet": bet["id"], "stake": bet["stake"], "value": value})
     return res

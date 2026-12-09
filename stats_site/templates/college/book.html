@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set own_flash = true %}{# Biscuit shows its own notes #}
 {% import "college/_season_kit.html" as kit %}
 {% import "_book_kit.html" as bk %}
 {% block title %}{% if game %}{{ game.away }} at {{ game.home }} · {% endif %}Biscuit · {{ season_name }} · Viperball Stats{% endblock %}
@@ -99,7 +100,7 @@
             </div>
             {% endfor %}
           </div>
-          <p class="dim bk-small">Boosts are singles only, up to {{ bk.money(boost_limit) }}.</p>
+          <p class="dim bk-small">Boosts can only be bet as singles, up to {{ bk.money(boost_limit) }} each.{% if hooks %} Each boost ends at kickoff.{% endif %}</p>
           {% endif %}
           <h2>{% if week >= 900 %}Postseason{% else %}Week {{ week }}{% endif %}: {{ board.games|length }} game{{ 's' if board.games|length != 1 }}</h2>
           <div class="bk-head" aria-hidden="true"><span>Matchup</span><span>Spread</span><span>Total</span><span>Win</span></div>
@@ -128,7 +129,7 @@
 
         <aside class="bk-slip" aria-labelledby="slip-h">
           <h2 id="slip-h" style="margin-top:0">Bet slip</h2>
-          <p class="dim bk-small" id="bk-empty">Pick a price to add it to the slip.</p>
+          <p class="dim bk-small" id="bk-empty">Select a price to add it to your slip.</p>
           <ul class="bk-legs" id="bk-legs" aria-live="polite"></ul>
           <fieldset>
             <legend>Bet type</legend>
@@ -151,8 +152,10 @@
             <div class="dim bk-small" id="bk-odds"></div>
             <div class="bk-sgp" id="bk-sgp" aria-live="polite"></div>
           </div>
-          <p class="dim bk-small">Prices are fixed when placed. If the board changes first, the slip is refused and you see the new prices.</p>
+          <p class="dim bk-small">Your stake leaves your balance when you place the bet, and the price is locked. If the board changes first, the slip is refused and you see the new prices.</p>
           <button class="bk-btn go" type="submit">Place bet</button>
+          {% if hooks %}<p class="bk-small">Cash out anytime before your last game is played.{% if status.next %} {{ bk.money(status.to_next) }} more in winnings reaches {{ status.next }}, with higher limits.{% endif %}</p>
+          {% else %}<p class="dim bk-small">To undo a bet, cash it out from Activity. You get the book's price for it, which is less than its fair value.</p>{% endif %}
           <p class="dim bk-small">Limits per bet: sides {{ bk.money(limits.sides) }}, totals {{ bk.money(limits.totals) }}, scoring props {{ bk.money(limits.scoring) }}, player props {{ bk.money(limits.players) }}, officiating props {{ bk.money(limits.officiating) }}. Parlays up to {{ max_legs }} legs and {{ bk.money(parlay_limit) }}. Legs from one game are priced together as a same game parlay.</p>
         </aside>
       </div>
@@ -273,15 +276,16 @@
           </div>
         </fieldset>
         <label for="mk-amt">Spend</label>
-        <input type="number" id="mk-amt" name="amount" min="100" step="1" inputmode="numeric" required{% if hooks %} value="50000"{% endif %}>
+        <p class="dim bk-small" id="mk-amt-hint" style="margin:0 0 4px">Bucks to spend, fee included.</p>
+        <input type="number" id="mk-amt" name="amount" min="100" step="1" inputmode="numeric" aria-describedby="mk-amt-hint" required{% if hooks %} value="50000"{% endif %}>
         <div class="bk-ret" aria-live="polite"><dl class="bk-sum">
           <div><dt>Shares</dt><dd id="mk-sh">0</dd></div>
           <div><dt>Average price</dt><dd id="mk-avg">₳0</dd></div>
           <div><dt>Fee ({{ '%.1f'|format(mk.fee * 100) }}%)</dt><dd id="mk-fee">₳0</dd></div>
           <div><dt>Pays if right</dt><dd class="big" id="mk-pay">₳0</dd></div>
         </dl></div>
-        <button class="bk-btn go" type="submit">Buy</button>
-        <p class="dim bk-small">Each share pays {{ bk.money(mk.share) }} if your side is right. Bigger orders move the price more, so the average price rises as you buy.</p>
+        <button class="bk-btn go" type="submit">Buy shares</button>
+        <p class="dim bk-small">Each share pays {{ bk.money(mk.share) }} if your side is right. Bigger orders move the price more, so the average price rises as you buy. The cost leaves your balance now. To undo, sell the shares back before the market resolves, at its price then, less the fee.</p>
       </form>
       <script>
       (function () {
@@ -332,7 +336,7 @@
     {% if not fx.week %}<p>There are no games left for a fantasy contest this season.</p>{% else %}
     {% set fbase = here ~ '?view=fantasy' %}
     <h2>Fantasy: {% if fx.week >= 900 %}postseason{% else %}week {{ fx.week }}{% endif %}</h2>
-    <p>Pick eight players from this week's games under a {{ '${:,}'.format(fx.cap) }} salary cap. Salary is fantasy money, separate from your bucks. Every lineup is scored on the real box scores.</p>
+    <p>Choose eight players from this week's games under a {{ '${:,}'.format(fx.cap) }} salary cap. Salary is fantasy money, separate from your bucks. Every lineup is scored on the real box scores.</p>
     <div class="bk-layout">
       <div>
         <form method="get" action="{{ here }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px">
@@ -345,7 +349,7 @@
           <caption class="sr-only">Players available this week, best projection first</caption>
           <thead><tr><th scope="col">Player</th><th scope="col">Position</th><th scope="col">Game</th><th scope="col" class="num">Average</th><th scope="col" class="num">Projection</th><th scope="col" class="num">Salary</th><th scope="col"><span class="sr-only">Add</span></th></tr></thead>
           <tbody>{% for p in fx.pool %}<tr>
-            <th scope="row">{{ p.name }}</th><td>{{ p.pos }}</td><td class="bk-small">{{ p.team }} vs {{ p.opp }}</td>
+            <th scope="row">{{ p.name }}</th><td>{{ p.pos }}</td><td class="bk-small">{{ p.team }} against {{ p.opp }}</td>
             <td class="num">{{ p.avg if p.avg is not none else 'New' }}</td><td class="num">{{ p.proj }}</td><td class="num">{{ '${:,}'.format(p.salary) }}</td>
             <td>{% if p.pid in fx.in_lineup %}<span class="dim bk-small">In lineup</span>{% else %}<form method="post" action="{{ here }}/fantasy"><input type="hidden" name="_back" value="{{ request.url.path }}?{{ request.url.query }}"><button class="bk-btn" type="submit" name="add" value="{{ p.pid }}" aria-label="Add {{ p.name }}">Add</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
         </table></div>
@@ -363,6 +367,7 @@
           <div><dt>Salary used</dt><dd class="{{ 'down' if fx.spent > fx.cap }}">{{ '${:,}'.format(fx.spent) }}</dd></div>
           <div><dt>Left under the cap</dt><dd>{{ '${:,}'.format(fx.cap - fx.spent) }}</dd></div>
         </dl></div>
+        {% if fx.draft %}<form method="post" action="{{ here }}/fantasy" style="margin-top:8px"><input type="hidden" name="_back" value="{{ fbase }}"><button class="bk-btn" type="submit" name="clear" value="1">Clear lineup</button></form>{% endif %}
         <h3 style="margin-top:16px">Contests</h3>
         {% for c in fx.contests %}
         <form method="post" action="{{ here }}/fantasy" class="bk-ticket">
@@ -373,6 +378,7 @@
           {% else %}<button class="bk-btn go" type="submit" name="enter" value="{{ c.key }}">Enter for {{ bk.money(c.fee) }}</button>{% endif %}
         </form>
         {% endfor %}
+        <p class="dim bk-small">The fee leaves your balance when you enter, and the entry keeps your lineup as it is then. Changing the lineup later doesn't change an entry.</p>
         <details class="bk-small"><summary>Scoring</summary><ul>{% for k, w, label in fx.scoring %}<li>{{ '%+g'|format(w) }} {{ label }}</li>{% endfor %}</ul></details>
       </aside>
     </div>

@@ -147,7 +147,7 @@ def _post(conn, user_id: str, kind: str, amount: int, bet_id: Optional[int] = No
     row = conn.execute("SELECT balance FROM dq_accounts WHERE user_id=?", (user_id,)).fetchone()
     balance = int(row["balance"]) + int(amount)
     if balance < 0:
-        raise ValueError("Not enough in the account")
+        raise ValueError("Your balance is too low for this. Lower the amount, or deposit more from the top of the page.")
     conn.execute("UPDATE dq_accounts SET balance=? WHERE user_id=?", (balance, user_id))
     conn.execute("INSERT INTO dq_ledger (user_id, ts, kind, amount, balance, bet_id, note) "
                  "VALUES (?,?,?,?,?,?,?)", (user_id, time.time(), kind, int(amount), balance,
@@ -178,7 +178,7 @@ def balance(user_id: str = "default") -> int:
 def deposit(amount: int = DEPOSIT_STEP, user_id: str = "default") -> int:
     amount = int(amount)
     if amount <= 0 or amount > MAX_DEPOSIT:
-        raise ValueError("Deposit between ₳1 and ₳%s" % format(MAX_DEPOSIT, ","))
+        raise ValueError("Enter a deposit between ₳1 and ₳%s." % format(MAX_DEPOSIT, ","))
     account(user_id)
     conn = _conn()
     try:
@@ -195,9 +195,9 @@ def place(legs: List[Dict], stake: int, odds: float, *, session_id: str, league:
     the total return). Returns the bet id."""
     stake = int(stake)
     if stake <= 0:
-        raise ValueError("Enter a stake")
+        raise ValueError("Enter a stake of ₳1 or more.")
     if not legs:
-        raise ValueError("Add a selection to the slip")
+        raise ValueError("Your slip is empty. Select a price to add it.")
     account(user_id)
     to_win = int(round(stake * odds)) - stake
     conn = _conn()
@@ -324,7 +324,7 @@ def cash_out(bet_id: int, amount: int, user_id: str = "default") -> Dict:
     try:
         row = conn.execute("SELECT * FROM dq_bets WHERE id=? AND user_id=?", (bet_id, user_id)).fetchone()
         if row is None or row["status"] != "open":
-            raise ValueError("That bet is already settled")
+            raise ValueError("This bet is already settled.")
         conn.execute("UPDATE dq_bets SET status='cashed', payout=?, settled_at=? WHERE id=?",
                      (int(amount), time.time(), bet_id))
         _post(conn, user_id, "cashout", int(amount), bet_id, note="Cash out")
@@ -529,7 +529,7 @@ def close_position(position_id: int, proceeds: int, user_id: str = "default") ->
     try:
         r = conn.execute("SELECT * FROM dq_positions WHERE id=? AND user_id=?", (position_id, user_id)).fetchone()
         if r is None or r["status"] != "open":
-            raise ValueError("That position is closed")
+            raise ValueError("This position is already sold or settled.")
         conn.execute("UPDATE dq_positions SET status='sold', payout=?, closed_at=? WHERE id=?",
                      (int(proceeds), time.time(), position_id))
         _post(conn, user_id, "sale", int(proceeds), None, note=f"Sold: {r['question']}")
@@ -568,7 +568,7 @@ def enter_contest(session_id: str, season: str, week: int, contest: str, fee: in
     try:
         if conn.execute("SELECT 1 FROM dq_entries WHERE user_id=? AND session_id=? AND week=? AND contest=?",
                         (user_id, session_id, int(week), contest)).fetchone():
-            raise ValueError("You already have a lineup in this contest")
+            raise ValueError("You've already entered this contest this week. Each contest takes one lineup.")
         cur = conn.execute("INSERT INTO dq_entries (user_id, entered_at, session_id, season, week, contest, "
                            "fee, lineup) VALUES (?,?,?,?,?,?,?,?)",
                            (user_id, time.time(), session_id, season, int(week), contest, int(fee),

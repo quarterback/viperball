@@ -168,9 +168,13 @@ def test_biscuit_in_a_season(tmp_path, monkeypatch, fresh_db):
     assert {"screen_view", "confirm", "settlement_view"} <= kinds
     assert "biscuit_events.csv" in client.get("/stats/biscuit/events.csv").headers["content-disposition"]
     # Persuasion patterns are off until switched on.
-    assert "Quick stakes" not in client.get(page).text
+    plain = client.get(page).text
+    assert "Quick stakes" not in plain and "Cash out anytime" not in plain and "To undo a bet" in plain
     client.post("/stats/biscuit/settings", data={"hooks": "1", "log": "1"})
-    assert "Quick stakes" in client.get(page).text
+    hooked = client.get(page).text
+    assert "Quick stakes" in hooked and "Cash out anytime" in hooked and "To undo a bet" not in hooked
+    # A confirmation shows once, in Biscuit's own note, not again in the site banner.
+    assert client.get(page + "?ok=Done%20here").text.count("Done here") == 1
 
 
 def test_stale_slips_and_played_games_are_refused(tmp_path, fresh_db):
