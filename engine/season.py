@@ -3068,6 +3068,11 @@ class Season:
         At-large gate: teams with 3+ losses to opponents ranked outside the top 50
         are ineligible for at-large selection (too many bad losses).
         """
+        # The announced field is final; later poll requests and bowl results
+        # must not reseed it or change the bid types.
+        if getattr(self, "_postseason_announced", False):
+            return [self.standings[n] for n in self._playoff_field]
+
         champions = self.get_conference_champions()
         num_conferences = len(champions)
         rankings = self._get_current_rankings()
@@ -3222,10 +3227,10 @@ class Season:
             rounds.append({
                 "round_label": "Quarterfinals", "week": 998,
                 "matchups": [
-                    {"home_seed": 1, "home_team": seeds[0], "away_seed": None, "away_team": "Winner 5/12"},
-                    {"home_seed": 2, "home_team": seeds[1], "away_seed": None, "away_team": "Winner 6/11"},
-                    {"home_seed": 3, "home_team": seeds[2], "away_seed": None, "away_team": "Winner 7/10"},
-                    {"home_seed": 4, "home_team": seeds[3], "away_seed": None, "away_team": "Winner 8/9"},
+                    {"home_seed": 1, "home_team": seeds[0], "away_seed": None, "away_team": "Winner 8/9"},
+                    {"home_seed": 2, "home_team": seeds[1], "away_seed": None, "away_team": "Winner 7/10"},
+                    {"home_seed": 3, "home_team": seeds[2], "away_seed": None, "away_team": "Winner 6/11"},
+                    {"home_seed": 4, "home_team": seeds[3], "away_seed": None, "away_team": "Winner 5/12"},
                 ],
             })
             rounds.append({"round_label": "National Semifinals", "week": 999, "matchups": [
@@ -3344,11 +3349,17 @@ class Season:
 
     def _play_round(self, matchups: list, week: int, verbose: bool = False) -> list:
         games = []
+        existing = {(g.home_team, g.away_team): g
+                    for g in self.playoff_bracket if g.week == week}
         for home, away in matchups:
-            game = Game(week=week, home_team=home, away_team=away)
-            self.playoff_bracket.append(game)
+            game = existing.get((home, away))
+            if game is None:
+                game = Game(week=week, home_team=home, away_team=away)
+                self.playoff_bracket.append(game)
             games.append(game)
         for game in games:
+            if game.completed:
+                continue
             self.simulate_game(game, verbose=verbose)
             mvp = self._pick_game_mvp(game)
             if mvp:
@@ -3372,7 +3383,10 @@ class Season:
             later = min(size - 1, 2 ** max(0, 1000 - week) - 1)
         return 3 * later
 
-    def simulate_playoff(self, num_teams: int = 4, verbose: bool = False):
+    def _lock_playoff_field(self, num_teams: int) -> list:
+        """Select and retain the playoff teams, including for old saves."""
+        if getattr(self, "_postseason_announced", False):
+            return list(self._playoff_field)
         self._playoff_size = num_teams
         kept = [n for n in (getattr(self, "_playoff_field", None) or []) if n in self.standings]
         if len(kept) == num_teams:
@@ -3393,7 +3407,63 @@ class Season:
                     keep.append(t)
             playoff_teams = keep
         seeds = [t.team_name for t in playoff_teams]
+        self._playoff_field = seeds
         self.playoff_seeds = {name: i + 1 for i, name in enumerate(seeds)}
+        return seeds
+
+    def announce_postseason(self, playoff_size: int, bowl_count: int,
+                            bowl_names: Optional[List[str]] = None):
+        """Publish the field and fixtures without playing any games.
+
+        Zero bowls here means none (the API's bowls-off setting). Selection
+        is idempotent so reopening a save or playing a bowl cannot change it.
+        """
+        if getattr(self, "_postseason_announced", False):
+            return
+        seeds = self._lock_playoff_field(playoff_size)
+        self._ref_playoff_size = playoff_size
+        self._postseason_field = [
+            {"seed": i + 1, "team_name": name,
+             "record": self.standings[name].record_str,
+             "conference": self.team_conferences.get(name, ""),
+             "bid_type": self.get_playoff_bid_type(name)}
+            for i, name in enumerate(seeds)
+        ]
+        # Publish actual opening-round fixtures. Future rounds depend on
+        # results and are shown as bracket slots, not fictitious games.
+        if not self.playoff_bracket and len(seeds) in (4, 8, 12, 16, 24, 32):
+            opening = self._build_bracket_matchups(seeds, len(seeds))[0]
+            for m in opening["matchups"]:
+                self.playoff_bracket.append(Game(
+                    week=opening["week"], home_team=m["home_team"],
+                    away_team=m["away_team"]))
+        if bowl_count > 0 and not self.bowl_games:
+            self._schedule_bowls(bowl_count, playoff_size, bowl_names)
+        # Mark the final poll only, leaving historical weekly polls intact.
+        if self.weekly_polls:
+            for row in self.weekly_polls[-1].rankings:
+                row.bid_type = self.get_playoff_bid_type(row.team_name)
+        self._postseason_announced = True
+
+    def postseason_field(self) -> list:
+        """Selection-day seeds and records; old completed saves retain seeds."""
+        field = getattr(self, "_postseason_field", None)
+        if field is not None:
+            return field
+        return [
+            {"seed": seed, "team_name": name, "record": "",
+             "conference": self.team_conferences.get(name, ""),
+             "bid_type": self.get_playoff_bid_type(name)}
+            for name, seed in sorted((getattr(self, "playoff_seeds", {}) or {}).items(),
+                                     key=lambda item: item[1])
+        ]
+
+    def simulate_playoff(self, num_teams: int = 4, verbose: bool = False):
+        seeds = self._lock_playoff_field(num_teams)
+        num_teams = len(seeds)
+        if num_teams not in (4, 8, 12, 16, 24, 32):
+            raise ValueError("Not enough eligible teams for a supported playoff field")
+        self._playoff_size = num_teams
 
         if num_teams == 4:
             semis = self._play_round(
@@ -3508,32 +3578,23 @@ class Season:
 
     def simulate_bowls(self, bowl_count: int = 0, playoff_size: int = 4,
                        bowl_names: Optional[List[str]] = None, verbose: bool = False):
-        """Simulate bowl games for non-playoff-bound teams.
+        """Play the announced bowls, retaining the legacy direct-call auto count."""
+        if not getattr(self, "_postseason_announced", False):
+            if bowl_count <= 0:
+                bowl_count = get_recommended_bowl_count(len(self.standings), playoff_size)
+            self.announce_postseason(playoff_size, bowl_count, bowl_names)
+        for bowl in self.bowl_games:
+            if bowl.game.completed:
+                continue
+            self.simulate_game(bowl.game, verbose=verbose)
+            mvp = self._pick_game_mvp(bowl.game)
+            if mvp:
+                bowl.mvp_name, bowl.mvp_team, bowl.mvp_reason = mvp
 
-        Bowl games run before playoffs. The top ``playoff_size`` teams are
-        excluded from bowl eligibility since they will compete in the playoff.
-
-        Args:
-            bowl_count: Number of bowls (0 = auto-recommend based on league/playoff size)
-            playoff_size: Number of teams headed to the playoff (excluded from bowls)
-            bowl_names: Custom bowl names (optional, uses defaults if not provided)
-            verbose: Whether to log verbose output
-        """
-        self._ref_playoff_size = playoff_size
+    def _schedule_bowls(self, bowl_count: int, playoff_size: int,
+                        bowl_names: Optional[List[str]] = None):
+        """Assign bowls to non-playoff teams without simulating them."""
         standings = self.get_standings_sorted()
-        league_size = len(standings)
-
-        if bowl_count <= 0:
-            bowl_count = get_recommended_bowl_count(league_size, playoff_size)
-        if bowl_count == 0:
-            return
-
-        # The playoff field is picked now, the same way the playoff picks it,
-        # and kept: a team in the playoff never plays a bowl, and a bowl win
-        # can't move a team into the field afterward. If too few teams are
-        # left for the bowls, fewer bowls are played.
-        field = self.get_playoff_teams(playoff_size) if playoff_size > 0 else []
-        self._playoff_field = [t.team_name for t in field]
         playoff_team_names = set(self._playoff_field)
 
         non_playoff = [t for t in standings if t.team_name not in playoff_team_names]
@@ -3602,12 +3663,9 @@ class Season:
                 home_team=team_a.team_name,
                 away_team=team_b.team_name,
             )
-            self.simulate_game(game, verbose=verbose)
-
             a_seed = next((idx + 1 for idx, t in enumerate(standings) if t.team_name == team_a.team_name), 0)
             b_seed = next((idx + 1 for idx, t in enumerate(standings) if t.team_name == team_b.team_name), 0)
 
-            mvp = self._pick_game_mvp(game)
             bowl = BowlGame(
                 name=names[i],
                 tier=tier,
@@ -3617,10 +3675,6 @@ class Season:
                 team_1_record=team_a.record_str,
                 team_2_record=team_b.record_str,
             )
-            if mvp:
-                bowl.mvp_name = mvp[0]
-                bowl.mvp_team = mvp[1]
-                bowl.mvp_reason = mvp[2]
             self.bowl_games.append(bowl)
 
 
