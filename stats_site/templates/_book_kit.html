@@ -119,7 +119,7 @@
 .bk-ticket ul { list-style: none; margin: 8px 0; padding: 0; font-size: 14px; }
 .bk-ticket li { padding: 4px 0; }
 .bk-ticket li strong { font-weight: 500; }
-.bk-ticket footer { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--bk-dim); }
+.bk-ticket footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; color: var(--bk-dim); }
 .bk-tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; border: 1px solid var(--bk-hair); }
 .bk-tag.won { background: var(--bk-win); border-color: var(--bk-win); color: var(--bk-win-ink); }
 .bk-tag.cashed { color: var(--bk-fg); background: var(--bk-step); }
@@ -140,6 +140,36 @@
 .bk-curve { background: var(--bk-panel); border: 1px solid var(--bk-hair); border-radius: 12px; padding: 12px; margin: 0; }
 .bk-curve svg { width: 100%; height: 160px; display: block; }
 .bk-small { font-size: 13px; }
+.bk-chips { display: flex; gap: 4px; flex-wrap: wrap; margin: 12px 0; }
+.bk-chips a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--bk-hair);
+  color: var(--bk-dim); text-decoration: none; font-size: 14px; }
+.bk-chips a:hover { background: var(--bk-step); color: var(--bk-fg); }
+.bk-chips a[aria-current] { background: var(--bk-step); border-color: var(--bk-line); color: var(--bk-fg); }
+.bk-field { min-height: 40px; border-radius: 10px; border: 1px solid var(--bk-line); background: var(--bk-bg); color: var(--bk-fg); padding: 0 12px; font: inherit; }
+.bk-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.bk-card { background: var(--bk-panel); border: 1px solid var(--bk-hair); border-radius: 12px; padding: 12px; display: grid; gap: 8px; align-content: start; }
+.bk-card h3 { margin: 0; font-size: 15px; font-weight: 500; }
+.bk-card h3 a { text-decoration: none; }
+.bk-card h3 a:hover { text-decoration: underline; }
+.bk-card p { margin: 0; }
+.bk-card-mid { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: 8px; }
+.bk-card-mid svg { width: 100%; height: 28px; align-self: center; }
+.bk-chance { font-family: 'MidCenturySans-Regular', 'MITQuailav-Regular', system-ui, sans-serif; font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.bk-yn { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.bk-yn .bk-btn { min-height: 40px; }
+.bk-yn .yes { border-color: rgba(76, 195, 138, .45); }
+.bk-yn .no { border-color: rgba(240, 113, 120, .45); }
+.bk-rules { background: var(--bk-panel); border: 1px solid var(--bk-hair); border-radius: 12px; padding: 8px 16px; margin: 12px 0; font-size: 14px; }
+.bk-rules summary { cursor: pointer; font-weight: 500; min-height: 32px; display: flex; align-items: center; }
+.bk-rules p { margin: 4px 0 8px; }
+.bk-bar { height: 6px; border-radius: 3px; background: var(--bk-step); margin-top: 8px; overflow: hidden; }
+.bk-bar span { display: block; height: 100%; background: var(--bk-win); }
+.bk-bar.over span { background: var(--bk-loss); }
+.bk-slipbar { display: none; }
+@media (max-width: 900px) {
+  .bk-slipbar:not([hidden]) { display: flex; align-items: center; justify-content: center; position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 30;
+    min-height: 48px; padding: 0 16px; border-radius: 12px; background: var(--bk-go, #eef0f3); color: #0b0d12 !important; font-weight: 600; text-decoration: none; }
+}
 .bk-tier { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px; border-radius: 6px;
   border: 1px solid var(--bk-hair); background: var(--bk-raise); font-size: 13px; font-weight: 500; text-decoration: none; }
 .bk-bar { height: 8px; border-radius: 4px; background: var(--bk-raise); overflow: hidden; margin: 8px 0; }
@@ -181,7 +211,7 @@
   </ul>
   <footer>
     <span>Stake {{ money(b.stake) }}</span>
-    {% if b.status == 'open' %}<span>Returns {{ money(b.stake + b.to_win) }}</span>
+    {% if b.status == 'open' %}<span>To win {{ money(b.to_win) }}</span><span>Total return {{ money(b.stake + b.to_win) }}</span>
     {% elif b.status == 'won' %}<span class="up">Paid {{ money(b.payout) }}</span>
     {% elif b.status == 'lost' %}<span class="down">Lost {{ money(b.stake) }}</span>
     {% elif b.status == 'cashed' %}<span>Cashed out for {{ money(b.payout) }}</span>

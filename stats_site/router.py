@@ -6985,32 +6985,69 @@ def _book_markets(request, session_id, sess, season, acct):
         p = dq_market.price_yes(c)
         hist = c["history"]
         prev = next((h["p"] for h in reversed(hist[:-1]) if h["by"] in ("Desk (AI)", "Listing")), hist[0]["p"])
+        tail = hist[-24:]
+        spark = ""
+        if len(tail) > 1:
+            lo = min(h["p"] for h in tail)
+            span = max(0.02, max(h["p"] for h in tail) - lo)
+            spark = " ".join(f"{i * 100 / (len(tail) - 1):.1f},{26 - (h['p'] - lo) / span * 22:.1f}"
+                             for i, h in enumerate(tail))
         rows.append({"id": cid, "question": c["question"], "type": c["type"], "team": c["team"],
+                     "spark": spark, "volume": sum(int(h.get("shares") or 0) for h in hist),
                      "yes": round(p * 100), "no": round((1 - p) * 100),
                      "change": round((p - prev) * 100), "model": round(c.get("model", 0) * 100),
                      "resolved": c.get("resolved"), "held": held.get(cid, []), "trades": len(hist)})
-    rows.sort(key=lambda r: (r["resolved"] is not None, {"title": 0, "playoff": 1, "conf": 2}[r["type"]], -r["yes"]))
+    sort = request.query_params.get("sort") or "chance"
+    if sort == "movers":
+        rows.sort(key=lambda r: (r["resolved"] is not None, -abs(r["change"]), -r["yes"]))
+    elif sort == "volume":
+        rows.sort(key=lambda r: (r["resolved"] is not None, -r["volume"], -r["yes"]))
+    else:
+        sort = "chance"
+        rows.sort(key=lambda r: (r["resolved"] is not None, {"title": 0, "playoff": 1, "conf": 2}[r["type"]], -r["yes"]))
     detail = None
     cid = request.query_params.get("market")
     if cid and cid in m["contracts"]:
         c = m["contracts"][cid]
         hist = c["history"]
         pts = ""
-        if len(hist) > 1:
-            n = len(hist) - 1
-            pts = " ".join(f"{i * 600 / n:.1f},{150 - h['p'] * 140:.1f}" for i, h in enumerate(hist))
+        # The chart's range: the whole season, or the last four weeks of trades.
+        rng = "4" if request.query_params.get("range") == "4" else "all"
+        shown = hist
+        if rng == "4" and hist:
+            last = hist[-1]["week"]
+            shown = [h for h in hist if h["week"] >= last - 3] or hist
+        if len(shown) > 1:
+            n = len(shown) - 1
+            pts = " ".join(f"{i * 600 / n:.1f},{150 - h['p'] * 140:.1f}" for i, h in enumerate(shown))
         mine = []
         for pos in held.get(cid, []):
             pos["value"] = dq_market.sale_value(c, pos["side"], pos["shares"])
+            pos["gain"] = pos["value"] - pos["cost"]
+            pos["avg"] = pos["cost"] / max(1, pos["shares"])
             mine.append(pos)
         p = dq_market.price_yes(c)
+        # What an order of each size pays a share on average, fee included:
+        # the market maker's version of an order book.
+        ladder = []
+        if not c.get("resolved"):
+            for size in (100, 1_000, 10_000):
+                ladder.append({"shares": size,
+                               "yes": dq_market.cost_to_buy(c, "yes", size) * (1 + dq_market.FEE) / size,
+                               "no": dq_market.cost_to_buy(c, "no", size) * (1 + dq_market.FEE) / size})
+        side = "no" if request.query_params.get("side") == "no" else "yes"
         detail = {"c": c, "yes": round(p * 100), "no": round((1 - p) * 100), "points": pts,
+                  "range": rng, "ladder": ladder, "side": side,
+                  "volume": sum(int(h.get("shares") or 0) for h in hist),
+                  "closes": {"title": "after the national championship game",
+                             "playoff": "when the playoff field is announced",
+                             "conf": "when the regular season ends"}[c["type"]],
                   "trades": list(reversed(hist[-40:])), "mine": mine, "model": round(c.get("model", 0) * 100),
                   "rule": {"title": "Resolves Yes if this team wins the national championship game.",
                            "playoff": "Resolves Yes if this team is in the playoff field when the field is announced.",
                            "conf": "Resolves Yes if this team finishes first in its conference standings "
                                    "(best conference record, then overall) when the regular season ends."}[c["type"]]}
-    return {"rows": rows, "type": typ, "q": request.query_params.get("q") or "", "detail": detail,
+    return {"rows": rows, "type": typ, "sort": sort, "q": request.query_params.get("q") or "", "detail": detail,
             "types": dq_market.TYPE_LABEL, "fee": dq_market.FEE, "share": dq_market.SHARE}
 
 
@@ -7029,6 +7066,15 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
     shown = [p for p in players if (not pos or p["pos"] == pos) and (not q or q in p["name"].lower()
                                                                     or q in p["team"].lower())]
     in_lineup = {p["pid"] for p in draft.values()}
+    # How many of the Main slate's AI managers drafted each player.
+    field = (contests.get("main") or {}).get("ai") or []
+    picked = {}
+    for m in field:
+        for pid in m["lineup"].values():
+            picked[pid] = picked.get(pid, 0) + 1
+    for p in shown:
+        p["drafted"] = round(100 * picked.get(p["pid"], 0) / max(1, len(field)))
+    open_slots = len(dq_fantasy.SLOTS) - len(draft)
     entered = {e["contest"] for e in acct.entries(session_id, week=fweek)}
     past = [e for e in acct.entries(session_id) if e["status"] == "settled"]
     last_standings = None
@@ -7036,7 +7082,7 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
         wk = st["contests"].get(str(past[0]["week"]), {}).get(past[0]["contest"])
         last_standings = (wk or {}).get("standings")
     return {"week": fweek, "slots": dq_fantasy.SLOTS, "draft": draft, "cap": dq_fantasy.CAP,
-            "spent": dq_fantasy.salary(draft), "pool": shown[:60], "pool_total": len(shown),
+            "spent": dq_fantasy.salary(draft), "open_slots": open_slots, "pool": shown[:60], "pool_total": len(shown),
             "positions": dq_fantasy.SCORING_POSITIONS, "pos": pos, "q": request.query_params.get("q") or "",
             "in_lineup": in_lineup, "contests": list(contests.values()), "entered": entered,
             "payouts": {c["key"]: dq_fantasy.payouts(c["fee"], c["size"]) for c in contests.values()},
