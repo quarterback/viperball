@@ -47,6 +47,26 @@ Ron pointed to unslop (heydamir/unslop, CC BY 4.0), a checklist for interfaces t
 - The defense prior had the wrong sign: a weak team was given a strong defense, so two weak teams drew a total near 32. Fixed; totals now sit near the league average.
 - Heilo Champion's zero looked like an eight in odds. Odds and money moved to Mid Century Sans.
 
-## Left for later
+## Left for later (first build)
 
 Player props, same game parlays, odds boosts, cash out, closing line value and a lens that labels each persuasion pattern with its true margin. The Markets mode (futures on champions, awards, firings and commits, with an honest order book). Fantasy rebuilt for thirteen a side. Live betting on game replays was ruled out by the brief's rule that a known result can't be bet; a replay mode would need to hide results first.
+
+## Second build: every feature
+
+Ron then asked for all of it: fantasy, the prediction market, player props, same game parlays, odds boosts, cash out, the Markets mode with futures and a thirteen a side fantasy contest.
+
+1. **Player props** (`engine/dq_book.py`): the book now learns each player from her box scores, shrunk toward her position's average for her first three games. Each game lists all purpose yards for the top two players, a touchdown yes or no for players with at least an 8 percent chance, kick pass yards for a passer who throws for 40 or more, and tackles for the top defender. A player who doesn't play voids the leg. Margin 8 to 10 percent, limit ₳100,000.
+2. **Same game parlays** (`engine/dq_sgp.py`): each game on the board carries the book's own model (margin and total with their spreads, rates for the count props, first score shares, player means). Legs from one game are priced together from 6,000 played out games seeded by the legs, so a quote is the same every time. Margin 10 percent plus 4 points a leg past two. Legs that land together less than once in 400 games are refused. A moneyline and spread on the same favorite came out at 1.85 against 2.85 multiplied. The slip quotes as you add legs. A group keeps its price while two of its legs still stand.
+3. **Odds boosts:** three a week (an upset special, a scorer and a points total), 30 percent more winnings, singles only, ₳25,000 times status. With persuasion patterns off each card says whether the boost beats a fair price; with them on it doesn't.
+4. **Cash out:** full return times the book's chance the bet still wins, less 6 percent. Same game groups use their joint chance. A ticket with a lost leg can't be cashed.
+5. **Markets** (`engine/dq_market.py`): Yes and No shares paying ₳100 on national title, playoff and conference title questions, priced by a logarithmic market maker (liquidity 25,000, 18,000 and 12,000 shares), 1.5 percent fee each way, sell back at the market. The season model plays out the rest of the schedule 400 times from the book's ratings, picks conference champions and the playoff field the way the season does and plays the bracket. After each batch of results a trader labeled Desk (AI) moves each price 60 percent of the way to the model, and every trade, yours or the Desk's, is on the market's chart and trade list. Markets resolve from the season itself: the champion, the announced playoff field and the conference champions when the regular season ends. On a full 344 team, 2,064 game season the model takes about half a second and the Markets page opens in under a second.
+6. **Fantasy** (`engine/dq_fantasy.py`): eight slots under a $50,000 cap (Zeroback, Viper, two flankers, Upback or Split End, flex, two defenders). Salaries from $3,000 to $11,000 follow projections. Injured players who are out that week are left off. Main slate ₳25,000 for 50 and High roller ₳250,000 for 20, filled by AI managers labeled as AI who build from the same pool with their own taste. 12 percent rake, top fifth paid. Every lineup is scored from the real box scores when the week is played, and standings show after.
+7. **Account:** `dq_positions` and `dq_entries` tables. Status now counts profit from market positions and fantasy entries as well as bets. Activity lists open bets, market positions and fantasy entries.
+
+### Checks (second build)
+
+Smoke only, as Ron asked: `tests/test_biscuit.py` (now 13 tests, adding market buy, sell back and resolution, a fantasy lineup entered and settled with a 50 entry field, and same game parlays, boosts and cash out), the frozen NiceGUI check and the root redirect check: 15 passed. Screenshots of the market list, a market page after a buy, the fantasy pool and lineup, and activity, at desktop and phone width, with no script errors.
+
+### Left for later
+
+Markets on awards, coach firings and recruits. Closing line value. A lens that labels each persuasion pattern with its true margin. Live betting stays out, because a known result can't be bet.

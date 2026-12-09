@@ -6967,6 +6967,167 @@ def _book_page(session_id, sess, season):
     return week, board, dq_account
 
 
+def _book_markets(request, session_id, sess, season, acct):
+    """Data for the Markets mode: the catalog, or one market's page."""
+    from engine import dq_market, dq_service
+    m = dq_service.markets(session_id, sess, season)
+    typ = request.query_params.get("type") or ""
+    q = (request.query_params.get("q") or "").strip().lower()
+    held = {}
+    for pos in acct.positions(session_id, status="open"):
+        held.setdefault(pos["contract"], []).append(pos)
+    rows = []
+    for cid, c in m["contracts"].items():
+        if typ and c["type"] != typ:
+            continue
+        if q and q not in c["question"].lower():
+            continue
+        p = dq_market.price_yes(c)
+        hist = c["history"]
+        prev = next((h["p"] for h in reversed(hist[:-1]) if h["by"] in ("Desk (AI)", "Listing")), hist[0]["p"])
+        rows.append({"id": cid, "question": c["question"], "type": c["type"], "team": c["team"],
+                     "yes": round(p * 100), "no": round((1 - p) * 100),
+                     "change": round((p - prev) * 100), "model": round(c.get("model", 0) * 100),
+                     "resolved": c.get("resolved"), "held": held.get(cid, []), "trades": len(hist)})
+    rows.sort(key=lambda r: (r["resolved"] is not None, {"title": 0, "playoff": 1, "conf": 2}[r["type"]], -r["yes"]))
+    detail = None
+    cid = request.query_params.get("market")
+    if cid and cid in m["contracts"]:
+        c = m["contracts"][cid]
+        hist = c["history"]
+        pts = ""
+        if len(hist) > 1:
+            n = len(hist) - 1
+            pts = " ".join(f"{i * 600 / n:.1f},{150 - h['p'] * 140:.1f}" for i, h in enumerate(hist))
+        mine = []
+        for pos in held.get(cid, []):
+            pos["value"] = dq_market.sale_value(c, pos["side"], pos["shares"])
+            mine.append(pos)
+        p = dq_market.price_yes(c)
+        detail = {"c": c, "yes": round(p * 100), "no": round((1 - p) * 100), "points": pts,
+                  "trades": list(reversed(hist[-40:])), "mine": mine, "model": round(c.get("model", 0) * 100),
+                  "rule": {"title": "Resolves Yes if this team wins the national championship game.",
+                           "playoff": "Resolves Yes if this team is in the playoff field when it is announced.",
+                           "conf": "Resolves Yes if this team finishes first in its conference standings "
+                                   "(best conference record, then overall) when the regular season ends."}[c["type"]]}
+    return {"rows": rows, "type": typ, "q": request.query_params.get("q") or "", "detail": detail,
+            "types": dq_market.TYPE_LABEL, "fee": dq_market.FEE, "share": dq_market.SHARE}
+
+
+def _book_fantasy(request, session_id, sess, season, acct, week):
+    from engine import dq_fantasy, dq_service
+    st = dq_fantasy.state(sess)
+    dq_fantasy.learn(st, [g for g in dq_service.all_games(season) if g.completed])
+    fweek, games = dq_service.fantasy_week(sess, season)
+    if fweek is None:
+        return {"week": None}
+    players = dq_fantasy.pool(sess, season, games)
+    contests = dq_fantasy.contest_field(sess, fweek, players, zlib_seed(session_id))
+    draft = st["draft"].get(str(fweek), {})
+    pos = request.query_params.get("pos") or ""
+    q = (request.query_params.get("q") or "").strip().lower()
+    shown = [p for p in players if (not pos or p["pos"] == pos) and (not q or q in p["name"].lower()
+                                                                    or q in p["team"].lower())]
+    in_lineup = {p["pid"] for p in draft.values()}
+    entered = {e["contest"] for e in acct.entries(session_id, week=fweek)}
+    past = [e for e in acct.entries(session_id) if e["status"] == "settled"]
+    last_standings = None
+    if past:
+        wk = st["contests"].get(str(past[0]["week"]), {}).get(past[0]["contest"])
+        last_standings = (wk or {}).get("standings")
+    return {"week": fweek, "slots": dq_fantasy.SLOTS, "draft": draft, "cap": dq_fantasy.CAP,
+            "spent": dq_fantasy.salary(draft), "pool": shown[:60], "pool_total": len(shown),
+            "positions": dq_fantasy.SCORING_POSITIONS, "pos": pos, "q": request.query_params.get("q") or "",
+            "in_lineup": in_lineup, "contests": list(contests.values()), "entered": entered,
+            "payouts": {c["key"]: dq_fantasy.payouts(c["fee"], c["size"]) for c in contests.values()},
+            "scoring": dq_fantasy.SCORING, "past": past, "last_standings": last_standings}
+
+
+def zlib_seed(text):
+    import zlib
+    return zlib.crc32(str(text).encode())
+
+
+@router.post("/college/{session_id}/biscuit/market")
+async def college_book_market(request: Request, session_id: str):
+    """Buy shares, or sell a position back to the market."""
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_market, dq_service
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
+    form = await request.form()
+    cid = str(form.get("market") or "")
+    back = f"/stats/college/{session_id}/biscuit?view=markets&market={quote(cid)}"
+    try:
+        dq_service.markets(session_id, sess, season)
+        if form.get("sell"):
+            res = dq_market.sell(session_id, sess, season, _form_int(form, "sell", 0))
+            msg = f"Sold for ₳{res['proceeds']:,}"
+        else:
+            res = dq_market.buy(session_id, sess, season, cid, str(form.get("side") or ""),
+                                _form_int(form, "amount", 0))
+            msg = f"Bought {res['shares']:,} {str(form.get('side')).capitalize()} shares for ₳{res['cost']:,}"
+    except ValueError as e:
+        return RedirectResponse(back + "&err=" + quote(str(e)), status_code=303)
+    return RedirectResponse(back + "&ok=" + quote(msg), status_code=303)
+
+
+@router.post("/college/{session_id}/biscuit/fantasy")
+async def college_book_fantasy(request: Request, session_id: str):
+    """Build a lineup and enter a contest."""
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_account, dq_fantasy, dq_service
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
+    form = await request.form()
+    back = str(form.get("_back") or f"/stats/college/{session_id}/biscuit?view=fantasy")
+    if not back.startswith(f"/stats/college/{session_id}/biscuit"):
+        back = f"/stats/college/{session_id}/biscuit?view=fantasy"
+    sep = "&" if "?" in back else "?"
+    st = dq_fantasy.state(sess)
+    week, games = dq_service.fantasy_week(sess, season)
+    if week is None:
+        return RedirectResponse(back + sep + "err=" + quote("No games left this season"), status_code=303)
+    draft = st["draft"].setdefault(str(week), {})
+    try:
+        if form.get("add"):
+            players = {p["pid"]: p for p in dq_fantasy.pool(sess, season, games)}
+            p = players.get(str(form.get("add")))
+            if p is None:
+                raise ValueError("That player is not in this week's pool")
+            slot = dq_fantasy.add(draft, p)
+            msg = f"{p['name']} added"
+        elif form.get("remove"):
+            draft.pop(str(form.get("remove")), None)
+            msg = "Removed"
+        elif form.get("clear"):
+            draft.clear()
+            msg = "Lineup cleared"
+        elif form.get("enter"):
+            key = str(form.get("enter"))
+            contest = next((c for c in dq_fantasy.CONTESTS if c[0] == key), None)
+            if contest is None:
+                raise ValueError("Pick a contest")
+            if len(draft) < len(dq_fantasy.SLOTS):
+                raise ValueError(f"Fill all {len(dq_fantasy.SLOTS)} slots first")
+            if dq_fantasy.salary(draft) > dq_fantasy.CAP:
+                raise ValueError(f"Your lineup is ${dq_fantasy.salary(draft) - dq_fantasy.CAP:,} over the cap")
+            lineup = [dict(draft[s], slot=s) for s, _, _ in dq_fantasy.SLOTS]
+            dq_account.enter_contest(session_id, getattr(season, "name", "Season"), week, key, contest[2], lineup)
+            dq_account.log("fantasy_entry", session_id, {"week": week, "contest": key, "fee": contest[2],
+                                                         "salary": dq_fantasy.salary(draft)})
+            msg = f"Entered the {contest[1]}"
+        else:
+            raise ValueError("Nothing to do")
+    except ValueError as e:
+        return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
+    return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
+
+
 @router.get("/college/{session_id}/draftyqueenz")
 def college_book_old_address(session_id: str):
     """DraftyQueenz is now Biscuit."""
@@ -7022,10 +7183,16 @@ def college_book(request: Request, session_id: str):
         f["staked"] += b["stake"]
         f["net"] += b["payout"] - b["stake"]
         f["won"] += 1 if b["status"] == "won" else 0
+    mk = _book_markets(request, session_id, sess, season, acct) if view == "markets" else None
+    fx = _book_fantasy(request, session_id, sess, season, acct, week) if view == "fantasy" else None
+    positions_open = acct.positions(session_id, status="open")
+    entries_all = acct.entries(session_id)
     return templates.TemplateResponse("college/book.html", _ctx(
         request, section="college", session_id=session_id,
         season_name=getattr(season, "name", "Season"),
-        week=week, board=board, view=view, game=game,
+        week=week, board=board, view=view, game=game, mk=mk, fx=fx,
+        positions_open=positions_open, positions_closed=acct.positions(session_id, status="closed"),
+        entries=entries_all,
         account=acct.account(), open_bets=open_bets, settled=settled[:100],
         fresh=fresh, fresh_won=fresh_won, fresh_total=sum(b["payout"] for b in fresh_won),
         picked=picked, season_net=season_net, hooks=hooks,

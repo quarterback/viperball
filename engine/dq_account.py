@@ -82,6 +82,38 @@ def init_tables() -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_dq_bets_open ON dq_bets(user_id, status);
             CREATE INDEX IF NOT EXISTS idx_dq_bets_session ON dq_bets(session_id, status);
+            CREATE TABLE IF NOT EXISTS dq_positions (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     TEXT NOT NULL,
+                opened_at   REAL NOT NULL,
+                session_id  TEXT NOT NULL,
+                season      TEXT NOT NULL DEFAULT '',
+                contract    TEXT NOT NULL,
+                question    TEXT NOT NULL DEFAULT '',
+                side        TEXT NOT NULL,
+                shares      INTEGER NOT NULL,
+                cost        INTEGER NOT NULL,
+                status      TEXT NOT NULL DEFAULT 'open',
+                payout      INTEGER NOT NULL DEFAULT 0,
+                closed_at   REAL
+            );
+            CREATE TABLE IF NOT EXISTS dq_entries (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     TEXT NOT NULL,
+                entered_at  REAL NOT NULL,
+                session_id  TEXT NOT NULL,
+                season      TEXT NOT NULL DEFAULT '',
+                week        INTEGER NOT NULL,
+                contest     TEXT NOT NULL,
+                fee         INTEGER NOT NULL,
+                lineup      TEXT NOT NULL,
+                status      TEXT NOT NULL DEFAULT 'open',
+                points      REAL NOT NULL DEFAULT 0,
+                place       INTEGER NOT NULL DEFAULT 0,
+                field       INTEGER NOT NULL DEFAULT 0,
+                payout      INTEGER NOT NULL DEFAULT 0,
+                settled_at  REAL
+            );
             CREATE TABLE IF NOT EXISTS dq_settings (
                 user_id     TEXT NOT NULL,
                 key         TEXT NOT NULL,
@@ -426,11 +458,172 @@ def clear_events(user_id: str = "default") -> int:
 
 
 def winnings(user_id: str = "default") -> int:
+    """Lifetime winnings: the profit on every bet, market position and
+    fantasy entry that made money. Losses never take it back."""
     conn = _conn()
     try:
-        row = conn.execute("SELECT SUM(payout - stake) AS w FROM dq_bets WHERE user_id=? "
-                           "AND status IN ('won', 'cashed') AND payout > stake", (user_id,)).fetchone()
-        return int(row["w"] or 0)
+        a = conn.execute("SELECT SUM(payout - stake) AS w FROM dq_bets WHERE user_id=? "
+                         "AND status IN ('won', 'cashed') AND payout > stake", (user_id,)).fetchone()
+        b = conn.execute("SELECT SUM(payout - cost) AS w FROM dq_positions WHERE user_id=? "
+                         "AND status != 'open' AND payout > cost", (user_id,)).fetchone()
+        c = conn.execute("SELECT SUM(payout - fee) AS w FROM dq_entries WHERE user_id=? "
+                         "AND status = 'settled' AND payout > fee", (user_id,)).fetchone()
+        return int(a["w"] or 0) + int(b["w"] or 0) + int(c["w"] or 0)
+    finally:
+        conn.close()
+
+
+# ── market positions ─────────────────────────────────────────────────────────
+
+def buy_position(session_id: str, season: str, contract: str, question: str, side: str,
+                 shares: int, cost: int, user_id: str = "default") -> int:
+    account(user_id)
+    conn = _conn()
+    try:
+        cur = conn.execute("INSERT INTO dq_positions (user_id, opened_at, session_id, season, contract, "
+                           "question, side, shares, cost) VALUES (?,?,?,?,?,?,?,?,?)",
+                           (user_id, time.time(), session_id, season, contract, question, side,
+                            int(shares), int(cost)))
+        pid = cur.lastrowid
+        _post(conn, user_id, "trade", -int(cost), None, note=f"{side.capitalize()}: {question}")
+        conn.commit()
+        return pid
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def position(position_id: int, user_id: str = "default") -> Optional[Dict]:
+    conn = _conn()
+    try:
+        r = conn.execute("SELECT * FROM dq_positions WHERE id=? AND user_id=?",
+                         (int(position_id), user_id)).fetchone()
+        return dict(r) if r else None
+    finally:
+        conn.close()
+
+
+def positions(session_id: Optional[str] = None, user_id: str = "default", status: Optional[str] = None,
+              limit: int = 500) -> List[Dict]:
+    q, args = "SELECT * FROM dq_positions WHERE user_id=?", [user_id]
+    if session_id:
+        q += " AND session_id=?"
+        args.append(session_id)
+    if status == "open":
+        q += " AND status='open'"
+    elif status == "closed":
+        q += " AND status!='open'"
+    q += " ORDER BY id DESC LIMIT ?"
+    args.append(int(limit))
+    conn = _conn()
+    try:
+        return [dict(r) for r in conn.execute(q, args).fetchall()]
+    finally:
+        conn.close()
+
+
+def close_position(position_id: int, proceeds: int, user_id: str = "default") -> None:
+    conn = _conn()
+    try:
+        r = conn.execute("SELECT * FROM dq_positions WHERE id=? AND user_id=?", (position_id, user_id)).fetchone()
+        if r is None or r["status"] != "open":
+            raise ValueError("That position is closed")
+        conn.execute("UPDATE dq_positions SET status='sold', payout=?, closed_at=? WHERE id=?",
+                     (int(proceeds), time.time(), position_id))
+        _post(conn, user_id, "sale", int(proceeds), None, note=f"Sold: {r['question']}")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def settle_positions(session_id: str, contract: str, answer: str, share: int,
+                     user_id: str = "default") -> List[Dict]:
+    conn = _conn()
+    out = []
+    try:
+        rows = conn.execute("SELECT * FROM dq_positions WHERE user_id=? AND session_id=? AND contract=? "
+                            "AND status='open'", (user_id, session_id, contract)).fetchall()
+        for r in rows:
+            won = r["side"] == answer
+            payout = int(r["shares"]) * share if won else 0
+            conn.execute("UPDATE dq_positions SET status=?, payout=?, closed_at=? WHERE id=?",
+                         ("won" if won else "lost", payout, time.time(), r["id"]))
+            if payout:
+                _post(conn, user_id, "market payout", payout, None, note=f"Resolved: {r['question']}")
+            out.append({"id": r["id"], "won": won, "payout": payout, "cost": int(r["cost"])})
+        conn.commit()
+        return out
+    finally:
+        conn.close()
+
+
+# ── fantasy entries ──────────────────────────────────────────────────────────
+
+def enter_contest(session_id: str, season: str, week: int, contest: str, fee: int, lineup: List[Dict],
+                  user_id: str = "default") -> int:
+    account(user_id)
+    conn = _conn()
+    try:
+        if conn.execute("SELECT 1 FROM dq_entries WHERE user_id=? AND session_id=? AND week=? AND contest=?",
+                        (user_id, session_id, int(week), contest)).fetchone():
+            raise ValueError("You already have a lineup in this contest")
+        cur = conn.execute("INSERT INTO dq_entries (user_id, entered_at, session_id, season, week, contest, "
+                           "fee, lineup) VALUES (?,?,?,?,?,?,?,?)",
+                           (user_id, time.time(), session_id, season, int(week), contest, int(fee),
+                            json.dumps(lineup)))
+        eid = cur.lastrowid
+        _post(conn, user_id, "entry", -int(fee), None, note=f"Fantasy entry, week {week}")
+        conn.commit()
+        return eid
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def entries(session_id: Optional[str] = None, user_id: str = "default", week: Optional[int] = None,
+            status: Optional[str] = None, limit: int = 200) -> List[Dict]:
+    q, args = "SELECT * FROM dq_entries WHERE user_id=?", [user_id]
+    if session_id:
+        q += " AND session_id=?"
+        args.append(session_id)
+    if week is not None:
+        q += " AND week=?"
+        args.append(int(week))
+    if status:
+        q += " AND status=?"
+        args.append(status)
+    q += " ORDER BY id DESC LIMIT ?"
+    args.append(int(limit))
+    conn = _conn()
+    try:
+        out = []
+        for r in conn.execute(q, args).fetchall():
+            d = dict(r)
+            d["lineup"] = json.loads(d["lineup"])
+            out.append(d)
+        return out
+    finally:
+        conn.close()
+
+
+def settle_entry(entry_id: int, points: float, place: int, field: int, payout: int, lineup: List[Dict],
+                 user_id: str = "default") -> None:
+    conn = _conn()
+    try:
+        r = conn.execute("SELECT status FROM dq_entries WHERE id=? AND user_id=?", (entry_id, user_id)).fetchone()
+        if r is None or r["status"] != "open":
+            return
+        conn.execute("UPDATE dq_entries SET status='settled', points=?, place=?, field=?, payout=?, "
+                     "settled_at=?, lineup=? WHERE id=?",
+                     (float(points), int(place), int(field), int(payout), time.time(), json.dumps(lineup),
+                      entry_id))
+        if payout:
+            _post(conn, user_id, "fantasy payout", int(payout), None, note=f"Fantasy: place {place} of {field}")
+        conn.commit()
     finally:
         conn.close()
 

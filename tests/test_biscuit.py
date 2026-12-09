@@ -222,3 +222,139 @@ def test_style_guide_draws_the_real_parts(fresh_db):
     for token, hexv, _ in BISCUIT_COLORS:
         if token in ("--bk-fg", "--bk-dim", "--bk-mute", "--bk-win", "--bk-loss"):
             assert _contrast(hexv, "#11141c") >= 4.5, token
+
+
+def _season(tmp_path, monkeypatch, n=8, games=3, playoff=0):
+    from fastapi.testclient import TestClient
+    import api.main as api
+    src = sorted((ROOT / "data" / "teams").glob("*.json"))
+    league = tmp_path / "teams"
+    league.mkdir()
+    names = []
+    for i in range(n):
+        f = src[round(i * (len(src) - 1) / (n - 1))]
+        shutil.copy(f, league / f.name)
+        info = json.loads(f.read_text())["team_info"]
+        names.append(info.get("school") or info["school_name"])
+    monkeypatch.setattr(api, "TEAMS_DIR", str(league))
+    random.seed(7)
+    client = TestClient(api.app)
+    sid = client.post("/sessions", json={}).json()["session_id"]
+    base = f"/sessions/{sid}"
+    client.post(base + "/season", json={"name": "Biscuit extras", "ai_seed": 7, "games_per_team": games,
+                                        "playoff_size": playoff, "bowl_count": 0,
+                                        "conferences": {"One": names[:n // 2], "Two": names[n // 2:]}}
+                ).raise_for_status()
+    client.post(base + "/season/portal/skip")
+    return client, sid, base
+
+
+def test_markets_trade_and_resolve(tmp_path, monkeypatch, fresh_db):
+    client, sid, base = _season(tmp_path, monkeypatch)
+    page = f"/stats/college/{sid}/biscuit"
+    r = client.get(page + "?view=markets")
+    assert r.status_code == 200 and "Trade on how the season ends" in r.text
+    ids = re.findall(r'market=([^"&]+)"', r.text)
+    assert ids
+    from urllib.parse import unquote
+    cid = unquote(ids[0])
+    detail = client.get(page + "?view=markets&market=" + ids[0])
+    assert detail.status_code == 200 and "Pays if right" in detail.text
+    before = dq_account.balance()
+    r = client.post(page + "/market", data={"market": cid, "side": "yes", "amount": "20000"},
+                    follow_redirects=False)
+    assert "ok=" in r.headers["location"], r.headers["location"]
+    assert dq_account.balance() < before
+    pos = dq_account.positions(sid, status="open")
+    assert len(pos) == 1 and pos[0]["shares"] > 0
+    # Selling straight back costs the fee both ways, never a profit.
+    r = client.post(page + "/market", data={"market": cid, "sell": str(pos[0]["id"])},
+                    follow_redirects=False)
+    assert "ok=" in r.headers["location"], r.headers["location"]
+    assert before - 1000 < dq_account.balance() < before
+    # Hold a position to the end of the season; it settles at 100 or 0 a share.
+    client.post(page + "/market", data={"market": cid, "side": "no", "amount": "10000"})
+    assert "Market positions" in client.get(page + "?view=bets").text
+    for _ in range(6):
+        if client.post(base + "/season/simulate-week", json={}).status_code != 200:
+            break
+    client.get(page + "?view=markets")
+    done = dq_account.positions(sid, status="settled") + dq_account.positions(sid, status="won") \
+        + dq_account.positions(sid, status="lost")
+    assert not dq_account.positions(sid, status="open") or done
+
+
+def test_fantasy_lineup_entry_and_settlement(tmp_path, monkeypatch, fresh_db):
+    client, sid, base = _season(tmp_path, monkeypatch)
+    page = f"/stats/college/{sid}/biscuit"
+    r = client.get(page + "?view=fantasy")
+    assert r.status_code == 200 and "salary cap" in r.text
+    # Fill the lineup with the cheapest legal player for each open slot.
+    from engine import dq_fantasy, dq_service
+    import api.main as api
+    sess = api.sessions[sid]
+    week, games = dq_service.fantasy_week(sess, sess["season"])
+    players = sorted(dq_fantasy.pool(sess, sess["season"], games), key=lambda p: p["salary"])
+    for slot, _, _ in dq_fantasy.SLOTS:
+        draft = dq_fantasy.state(sess)["draft"].get(str(week), {})
+        if slot in draft:
+            continue
+        taken = {p["pid"] for p in draft.values()}
+        pick = next(p for p in players if p["pid"] not in taken and dq_fantasy.slot_ok(slot, p["pos"]))
+        client.post(page + "/fantasy", data={"add": pick["pid"], "_back": page + "?view=fantasy"})
+    draft = dq_fantasy.state(sess)["draft"][str(week)]
+    assert len(draft) == len(dq_fantasy.SLOTS) and dq_fantasy.salary(draft) <= dq_fantasy.CAP
+    assert "Left under the cap" in client.get(page + "?view=fantasy").text
+    before = dq_account.balance()
+    r = client.post(page + "/fantasy", data={"enter": "main", "_back": page + "?view=fantasy"},
+                    follow_redirects=False)
+    assert "ok=" in r.headers["location"], r.headers["location"]
+    assert dq_account.balance() == before - 25_000
+    assert dq_account.entries(sid, status="open")
+    client.post(base + "/season/simulate-week", json={}).raise_for_status()
+    client.get(page + "?view=fantasy")
+    done = dq_account.entries(sid)
+    assert done and done[0]["status"] != "open" and done[0]["field"] == 50
+    assert "Your results" in client.get(page + "?view=fantasy").text
+
+
+def test_same_game_parlays_boosts_and_cash_out(tmp_path, monkeypatch, fresh_db):
+    client, sid, base = _season(tmp_path, monkeypatch)
+    from engine import dq_service
+    import api.main as api
+    sess = api.sessions[sid]
+    season = sess["season"]
+    week, board = dq_service.current_board(sid, sess, season)
+    g = board["games"][0]
+    ml = next(m for m in g["markets"] if m["kind"] == "moneyline")
+    sp = next(m for m in g["markets"] if m["kind"] == "spread")
+    fav = 0 if ml["options"][0]["odds"] < ml["options"][1]["odds"] else 1
+    legs = dq_service.legs_for(board, season, [(ml["id"], ml["options"][fav]["sel"]),
+                                               (sp["id"], sp["options"][fav]["sel"])])
+    q = dq_service.quote(board, legs)
+    # Winning by the spread almost always means winning, so the pair pays far
+    # less than the two prices multiplied.
+    assert q["sgp"] and q["odds"] < 0.9 * legs[0]["odds"] * legs[1]["odds"]
+    # A won pair keeps the same game price; with one leg pushed it pays the other alone.
+    won = [dict(l, result="won") for l in q["legs"]]
+    assert abs(dq_account.paid_odds(won) - q["odds"]) < 0.01
+    one = [won[0], dict(won[1], result="push")]
+    assert dq_account.paid_odds(one) == won[0]["odds"]
+    # Boosts pay longer than the line they boost and only go as singles.
+    assert board["boosts"]
+    b = board["boosts"][0]
+    assert b["odds"] > b["was"]
+    leg = dq_service.boost_leg(board, b["id"])
+    assert leg["boost"] and leg["odds"] == b["odds"]
+    # Cash out is worth less than the bet's fair value.
+    dq_account.deposit(100_000)
+    bet = dq_account.place([legs[0]], 10_000, legs[0]["odds"], session_id=sid, league="college",
+                           season="x", week=week)
+    open_bet = dq_account.open_bets(sid)[0]
+    value = dq_service.cash_out_value(open_bet, season)
+    fair = (open_bet["stake"] + open_bet["to_win"]) * float(legs[0].get("book_p") or 1 / legs[0]["odds"])
+    assert 0 < value < fair
+    before = dq_account.balance()
+    dq_service.cash_out(sid, sess, season, open_bet["id"])
+    assert dq_account.balance() == before + value
+    assert dq_account.bets(session_id=sid)[0]["status"] == "cashed"

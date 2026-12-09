@@ -168,6 +168,9 @@ def settle_session(session_id: str, sess: Dict, season=None, user_id: str = "def
         return []
     if sess.get("dq_book") is not None:
         learn(get_book(session_id, sess), season)
+    if sess.get("dq_fantasy") is not None:
+        from engine import dq_fantasy
+        dq_fantasy.learn(dq_fantasy.state(sess), [g for g in all_games(season) if g.completed])
     out = []
     before = dq_account.status(user_id)["level"]
     for bet in dq_account.open_bets(session_id, user_id):
@@ -190,6 +193,12 @@ def settle_session(session_id: str, sess: Dict, season=None, user_id: str = "def
             res = dq_account.settle(bet["id"], legs, user_id)
             if res:
                 out.append(res)
+    try:
+        if sess.get("dq_market") is not None:
+            markets(session_id, sess, season)
+        out += [dict(r, status="fantasy") for r in fantasy_settle(session_id, sess, season, user_id)]
+    except Exception:
+        logger.debug("market or fantasy settlement skipped", exc_info=True)
     if out:
         after = dq_account.status(user_id)
         if after["level"] > before:
@@ -240,3 +249,33 @@ def cash_out(session_id: str, sess: Dict, season, bet_id: int, user_id: str = "d
     res = dq_account.cash_out(bet["id"], value, user_id)
     dq_account.log("cash_out", session_id, {"bet": bet["id"], "stake": bet["stake"], "value": value})
     return res
+
+
+# ── markets and fantasy ──────────────────────────────────────────────────────
+
+def playoff_size(sess: Dict, season) -> int:
+    return min(int((sess.get("config") or {}).get("playoff_size", 8) or 8),
+               len(getattr(season, "teams", {}) or {}))
+
+
+def markets(session_id: str, sess: Dict, season) -> Dict:
+    from engine import dq_market
+    book = get_book(session_id, sess)
+    learn(book, season)
+    return dq_market.refresh(session_id, sess, season, book, playoff_size(sess, season))
+
+
+def fantasy_week(sess: Dict, season):
+    """The week the next contest runs on, and its games."""
+    week, games = next_games(season)
+    return week, games
+
+
+def fantasy_settle(session_id: str, sess: Dict, season, user_id: str = "default") -> List[Dict]:
+    from engine import dq_fantasy
+    out = []
+    weeks = sorted({e["week"] for e in dq_account.entries(session_id, user_id, status="open")})
+    for w in weeks:
+        games = [g for g in all_games(season) if g.week == w and g.home_team and g.away_team]
+        out += dq_fantasy.settle_week(session_id, sess, season, w, games, user_id)
+    return out
