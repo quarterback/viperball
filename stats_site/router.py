@@ -7042,6 +7042,9 @@ def _book_markets(request, session_id, sess, season, acct):
         side = "no" if request.query_params.get("side") == "no" else "yes"
         detail = {"c": c, "yes": round(p * 100), "no": round((1 - p) * 100), "points": pts,
                   "range": rng, "ladder": ladder, "side": side, "lo": round(lo * 100), "hi": round(hi * 100),
+                  # The dashed line: an even chance when the chart reaches it, else the middle.
+                  "ref": 50 if lo < 0.5 < hi else round((lo + hi) * 50),
+                  "ref_y": round(150 - (0.5 - lo) / (hi - lo) * 140, 1) if lo < 0.5 < hi else 80,
                   "volume": sum(int(h.get("shares") or 0) for h in hist),
                   "closes": {"title": "after the national championship game",
                              "playoff": "when the playoff field is announced",
@@ -7406,25 +7409,37 @@ def _bk_contrast(a, b):
 
 #: Biscuit's color tokens, as set in templates/_book_kit.html.
 BISCUIT_COLORS = [
-    ("--bk-surface", "#0b0d14", "Page of the app; the inside of inputs and the slip summary"),
-    ("--bk-surface-container", "#11141c", "Cards: games, markets, tickets, the slip"),
-    ("--bk-surface-container-high", "#181c27", "Controls at rest: price buttons, secondary buttons"),
-    ("--bk-surface-container-highest", "#1f2431", "Hover, and the chosen item in a menu or switch"),
-    ("--bk-outline", "#6b7487", "Borders of controls (3 to 1 or more against the panel)"),
-    ("--bk-on-surface", "#eef0f5", "Main text, and the primary button"),
+    ("--bk-surface", "#0b0e14", "Page of the app; the inside of inputs and the slip summary"),
+    ("--bk-surface-container", "#131822", "Cards: games, markets, tickets, the slip"),
+    ("--bk-surface-container-high", "#1c2333", "Controls at rest: price buttons, secondary buttons"),
+    ("--bk-surface-container-highest", "#252d40", "Hover, and bar tracks"),
+    ("--bk-outline", "#6b7487", "Borders of text inputs (3 to 1 or more against the panel)"),
+    ("--bk-on-surface", "#eef0f5", "Main text"),
     ("--bk-on-surface-variant", "#a3a9b8", "Second text: labels, notes, matchups on a ticket"),
-    ("--bk-on-surface-muted", "#8a91a3", "Column headings only"),
-    ("--bk-primary", "#4cc38a", "The one accent: a chosen price, money won, focus ring"),
-    ("--bk-error", "#f07178", "Money lost"),
-    ("--bk-inverse-surface", "#eef0f5", "The primary button's fill, with ink text on it"),
+    ("--bk-on-surface-muted", "#8a91a3", "Column headings and small capital labels"),
+    ("--bk-primary", "#10b981", "Emerald: the main button, Yes, a chosen price, money won, focus ring"),
+    ("--bk-error", "#f43f5e", "Rose: No, money lost, a price that fell"),
+    ("--bk-boost", "#f59e0b", "Amber: boosts, prize pools, status progress"),
 ]
+
+
+def _bk_mark(team: str) -> dict:
+    """A team's small badge in Biscuit: its first color and a short monogram."""
+    cols = _team_colors(team or "") or []
+    bg = cols[0] if cols else "#252d40"
+    words = [w for w in re.split(r"[\s\-]+", team or "") if w and w.lower() not in ("of", "the", "at", "and", "&")]
+    mono = (words[0][:3] if len(words) == 1 else "".join(w[0] for w in words[:3])).upper() if words else ""
+    return {"bg": bg, "fg": "#ffffff" if _bk_contrast(bg, "#ffffff") >= 4.5 else "#0b0e14", "mono": mono}
+
+
+templates.env.globals["bk_mark"] = _bk_mark
 
 
 @router.get("/biscuit/style", response_class=HTMLResponse)
 def book_style(request: Request):
     """Biscuit's style guide, built from the same parts the app uses."""
-    colors = [{"token": t, "hex": h, "use": u, "on_bg": _bk_contrast(h, "#0b0d14"),
-               "on_panel": _bk_contrast(h, "#11141c")} for t, h, u in BISCUIT_COLORS]
+    colors = [{"token": t, "hex": h, "use": u, "on_bg": _bk_contrast(h, "#0b0e14"),
+               "on_panel": _bk_contrast(h, "#131822")} for t, h, u in BISCUIT_COLORS]
     sample = {"id": 0, "status": "won", "stake": 25_000, "to_win": 31_250, "payout": 56_250,
               "odds": 2.25, "legs": [{"label": "Cornell to win", "odds": 2.25, "result": "won",
                                       "matchup": "Arizona at Cornell", "final": "Arizona 31, Cornell 40.5"}]}

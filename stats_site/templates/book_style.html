@@ -64,14 +64,14 @@
   <dl class="bk-sum sg-wide" style="max-width:640px">
     <div><dt>Product</dt><dd>A betting app inside a college sport sim</dd></div>
     <div><dt>Character</dt><dd>A ticket window: quick, counted, plain</dd></div>
-    <div><dt>World</dt><dd>Night games under lights: ink, floodlight green</dd></div>
+    <div><dt>World</dt><dd>Night games under lights: dark slate, with emerald, rose, and amber</dd></div>
     <div><dt>Moments</dt><dd>The slip's return; a settled win</dd></div>
     <div><dt>Signature</dt><dd>The gold and teal logo</dd></div>
   </dl>
   <p class="dim bk-small">Why it is dark when the rest of the site is light: a betting app is a room of its own. The dark panel marks where the stats site stops and the book begins.</p>
 
   <h2 id="color">Color</h2>
-  <p>One neutral ramp tinted toward ink, three text roles, one accent. Contrast is worked out from the values, not guessed. Text needs 4.5 to 1; control borders need 3 to 1.</p>
+  <p>One layered slate ramp, three text roles, and three accents that each mean one thing. Contrast is worked out from the values, not guessed. Text needs 4.5 to 1; control borders need 3 to 1.</p>
   <div class="table-scroll"><table>
     <caption class="sr-only">Biscuit color tokens</caption>
     <thead><tr><th scope="col">Color</th><th scope="col">Token</th><th scope="col">Value</th><th scope="col">Use</th><th scope="col" class="num">On page</th><th scope="col" class="num">On card</th></tr></thead>
@@ -81,14 +81,14 @@
       <td class="num">{{ c.on_bg }}:1</td><td class="num">{{ c.on_panel }}:1</td></tr>{% endfor %}
     </tbody>
   </table></div>
-  <p class="dim bk-small">Hairlines between cards are white at 8 percent. The green is the only accent: a chosen price, money won, a status bar, the focus ring. Never use it for decoration.</p>
+  <p class="dim bk-small">Hairlines between cards are white at 8 percent. Emerald means yes, go, and chosen: the main button, Yes shares, a price on your slip, money won, the focus ring. Rose means no and loss: No shares, money lost, a price that fell. Amber means a boost, a prize, or status progress. Tinted fills use the accent at 10 to 15 percent with a 45 percent border. Never use an accent for decoration.</p>
 
   <h2 id="type">Type</h2>
   <div class="table-scroll"><table>
     <caption class="sr-only">Type styles</caption>
     <thead><tr><th scope="col">Style</th><th scope="col">Sample</th><th scope="col">Family, size, weight</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Logo</th><td>{{ bk.wordmark() }}</td><td>Ron's art: the round mascot badge and the wordmark, images 52 and 44 tall (42 and 34 on phones), on the ink panel only. Their gold and teal stay in the art; the app keeps one green accent.</td></tr>
+      <tr><th scope="row">Logo</th><td>{{ bk.wordmark() }}</td><td>Ron's art: the round mascot badge and the wordmark, images 52 and 44 tall (42 and 34 on phones), on the ink panel only. Their gold and teal stay in the art.</td></tr>
       <tr><th scope="row">Page heading</th><td><span style="font-size: var(--bk-type-title-s);font-weight: var(--bk-weight-strong)">Week 4: 141 games</span></td><td>MIT Quailav, 18, 600</td></tr>
       <tr><th scope="row">Card heading</th><td><span style="font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">Moneyline</span></td><td>MIT Quailav, 15, 500</td></tr>
       <tr><th scope="row">Body</th><td>Pick a price to add it to the slip.</td><td>MIT Quailav, 15, regular, line height 1.45</td></tr>
@@ -145,7 +145,7 @@
     <div class="sg-cell"><a class="bk-btn" href="#buttons">Account</a><span>Link styled as a button</span></div>
     <div class="sg-cell"><button class="bk-btn go" type="button" disabled>Place bet</button><span>Disabled</span></div>
   </div>
-  <p class="dim bk-small">Hover lifts the surface one step. Focus is a 2 pixel green ring, 2 pixels out, on every control.</p>
+  <p class="dim bk-small">The primary button is emerald with dark text. Hover lifts the surface one step. Focus is a 2 pixel emerald ring, 2 pixels out, on every control. Icon buttons (copy a table, remove a player) are 28 pixels and carry a spoken label.</p>
   <pre><code>&lt;button class="bk-btn go" type="submit"&gt;Place bet&lt;/button&gt;
 &lt;button class="bk-btn" type="submit"&gt;Deposit ₳100,000&lt;/button&gt;</code></pre>
 
@@ -158,15 +158,15 @@
   </div>
   <pre><code>&lt;label class="bk-odd"&gt;&lt;input type="checkbox" name="pick" value="market|selection"&gt;
   &lt;span&gt;&lt;small&gt;−3.75&lt;/small&gt;&lt;b&gt;−110&lt;/b&gt;&lt;/span&gt;&lt;/label&gt;</code></pre>
-  <p class="dim bk-small">Chosen shows in words ("On slip") as well as green, so it never relies on color. Prices use American odds. Spreads and totals end in .25 or .75.</p>
+  <p class="dim bk-small">Chosen shows a check mark in the corner as well as emerald, so it never relies on color alone. Prices use American odds. Spreads and totals end in .25 or .75.</p>
 
   <h2 id="menus">Menus and switches</h2>
-  <nav class="bk-nav" aria-label="Sample modes"><a href="#menus" aria-current="page">Sportsbook</a><a href="#menus">Markets</a><a href="#menus">Fantasy</a><a href="#menus">Activity (2 open)</a></nav>
+  <nav class="bk-nav" aria-label="Sample modes"><a href="#menus" aria-current="page">Sportsbook</a><a href="#menus">Markets</a><a href="#menus">Fantasy</a><a href="#menus">Activity<span class="bk-count">2<span class="sr-only"> open</span></span></a></nav>
   <nav class="bk-sub" aria-label="Sample sections"><a href="#menus" aria-current="page">Game lines</a><a href="#menus">Book report</a></nav>
   <fieldset class="sg-wide" style="border:0;padding:0;margin:16px 0 0"><legend class="dim bk-small">Bet type</legend>
     <div class="bk-mode"><label><input type="radio" name="sg-mode" checked><span>Singles</span></label><label><input type="radio" name="sg-mode"><span>Parlay</span></label></div>
   </fieldset>
-  <p class="dim bk-small">The chosen item is a surface one step up with a hairline, and carries <code>aria-current</code> or a checked radio.</p>
+  <p class="dim bk-small">The modes sit in one segmented bar. The chosen item is a surface one step up with a hairline, and carries <code>aria-current</code> or a checked radio. A count sits in an emerald badge, with its meaning in hidden text for screen readers. Filter chips are pills; the chosen one is filled light.</p>
 
   <h2 id="slip">Bet slip</h2>
   <div class="bk-slip sg-wide" style="position:static">
@@ -268,6 +268,7 @@
     <li>December 9, 2026: Microcopy pass from the Material, Microsoft and Shopify writing guides. Errors say what to do next, actions that move bucks say how to undo them, device neutral verbs, no abbreviations, and persuasion copy only behind the switch.</li>
     <li>December 9, 2026: Tokens renamed to Material 3 style roles, with type, shape, and weight scales. No change to the look. The mascot badge joins the wordmark, and the full mascot sits on the account page.</li>
     <li>December 9, 2026: Patterns shared by real sportsbooks, prediction markets, and fantasy apps: market cards, a rules drawer, price by order size, a contest lobby, a salary bar, draft rates, Open and Settled tabs, a slip bar on phones.</li>
+    <li>December 9, 2026: Visual refresh. Layered slate surfaces, emerald, rose, and amber accents, capital column headings, a wallet pill and status pill in the top bar, a segmented mode bar, team badges, tinted Yes and No buttons, a filled price chart, contest cards, a salary meter, dashed open slots, glowing boost cards, and a floating slip pill on phones.</li>
     <li>December 9, 2026: Content pass against the 18F content guide, the plain language guidelines, and AP style. No eyebrow labels.</li>
     <li>December 9, 2026: Ron's gold and teal logo replaces the Heilo Champion wordmark and the green dot. Persuasion patterns start on.</li>
   </ol>

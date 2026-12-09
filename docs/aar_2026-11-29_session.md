@@ -218,3 +218,5 @@
 
 72. **Biscuit: real app patterns, role tokens, and the mascot.** Patterns shared by real sportsbooks, prediction markets, and fantasy apps were researched and built: market cards, a rules drawer, price by order size, a contest lobby, a salary bar, draft rates, Open and Settled tabs, and a slip bar on phones. Tokens were renamed to Material 3 style roles with type, shape, and weight scales, without changing the look. The mascot badge joins the wordmark. Net now counts open market positions and fantasy fees as in play. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
 
+73. **Biscuit: visual refresh.** Layered slate surfaces with emerald, rose, and amber accents; a wallet pill, status pill, and segmented mode bar; team badges; restyled market cards, chart, and trade ticket; contest cards, a salary meter, and a pinned lineup; glowing boost cards and a floating slip pill on phones. Rules, routes, and wording are unchanged. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
+

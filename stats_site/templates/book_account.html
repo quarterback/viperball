@@ -20,15 +20,7 @@
 </div>
 
 <div class="bk">
-  <div class="bk-top">
-    {{ bk.wordmark() }}
-    <div class="dim">Account opened {{ since_text }}</div>
-    {{ bk.badge(status) }}
-    <div class="bk-bal">
-      <span class="dim">Balance</span><span class="amt">{{ bk.money(life.balance) }}</span>
-      <form method="post" action="/stats/biscuit/deposit"><input type="hidden" name="_back" value="/stats/biscuit"><input type="hidden" name="amount" value="{{ deposit_step }}"><button class="bk-btn" type="submit">Deposit {{ bk.money(deposit_step) }}</button></form>
-    </div>
-  </div>
+  {{ bk.top(status, life.balance, deposit_step, '/stats/biscuit', note='Account opened ' ~ since_text, account=false) }}
 
   {% if err %}<p class="bk-note err" role="alert">{{ err }}</p>{% endif %}
   {% if ok %}<p class="bk-note ok" role="status">{{ ok }}</p>{% endif %}
@@ -62,7 +54,7 @@
   <h2>Balance over time</h2>
   <figure class="bk-curve">
     <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Balance after each of {{ life.curve|length }} account entries, from {{ bk.money(life.curve[0].balance) }} to {{ bk.money(life.balance) }}">
-      <polyline points="{{ curve_points }}" fill="none" stroke="#4cc38a" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      <polyline points="{{ curve_points }}" fill="none" stroke="#10b981" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
     </svg>
   </figure>
   {% endif %}

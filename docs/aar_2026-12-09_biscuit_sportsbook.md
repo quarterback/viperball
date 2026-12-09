@@ -145,3 +145,26 @@ The style guide's Words section lists these rules. Checks: smoke only, 16 passed
 - A stray space sat before the comma in the status badge.
 
 Checks: smoke only, 17 passed. Screenshots of the market list, a market page, fantasy, the account page, and the phone slip bar were looked at after the changes.
+
+## Visual refresh
+
+**Ask.** Ron asked for Biscuit to look like a modern consumer betting app, with every rule, route, word, and number kept. The order was the shared theme and top bar first, then Markets, Fantasy, and Sportsbook one at a time.
+
+**Theme.** The surfaces are now layered slate (#0B0E14 page, #131822 cards, #1C2333 controls) with 8 percent white hairlines. Three accents each mean one thing: emerald (#10B981) for the main button, Yes, a chosen price, and money won; rose (#F43F5E) for No and losses; amber (#F59E0B) for boosts, prize pools, and status progress. Every number uses tabular figures. Column headings and small labels are muted capitals at 11 pixels.
+
+**Top bar.** Logo, week pill, and a status pill with an amber progress bar on the left. On the right, the balance and the deposit button share one wallet pill beside Account. The four modes are one segmented bar, and Activity carries a count badge.
+
+**Markets.** Each card has a team badge in the school's color, the chance in bold with a bar under it, and tinted Yes and No buttons that fill on hover. A market's chart has an emerald fill and a dashed line at ₳50 when the chart reaches it, or at the middle when it does not. The trade ticket has a tinted Yes and No switch, quick amounts, a payout callout, and a button that names the side. Table copy buttons are small icons at the end of each heading.
+
+**Fantasy.** Contests are cards with a trophy, the prize pool in amber, and the entry button. The player list has a position pill, the matchup under the name, bold salary, and an Add button or an In lineup badge; its last column stays in view. The lineup card stays pinned, with a salary meter on top, dashed open slots, and a small remove button on filled ones.
+
+**Sportsbook.** Boost cards have an amber border and glow, a boost tag, the old price struck through, and the new price in amber. Game cards show a team badge by each name. A chosen price turns emerald with a check mark. On phones the slip bar is a floating pill with a count badge.
+
+**Where the spec was not followed, and why.**
+- The spec wrote "Lvl 1/6", "Max", bullets between words, and "$" for bucks. The words on the site stayed as they were, since the ask also said to keep the copy and the repo's content rules spell words out. Fantasy salary already used "$".
+- The deposit button still names its amount ("Deposit ₳100,000"), because a button that moves money should say how much.
+- Quick amounts on the trade ticket show only when persuasion patterns are on, like the quick stakes on the bet slip. The README says so.
+- Chosen prices use dark text on emerald. White on that emerald fails the contrast rule.
+- The floating slip pill is for phones and narrow windows. On a wide screen the slip is already pinned beside the board.
+
+Checks: smoke only. Screenshots of every view at desktop width and of the Sportsbook and Fantasy at phone width were looked at; no script errors, and the player table does not overflow its card.

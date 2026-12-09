@@ -225,8 +225,8 @@ def test_style_guide_draws_the_real_parts(fresh_db):
     # Every text color clears 4.5 to 1 on the cards it sits on.
     from stats_site.router import BISCUIT_COLORS, _bk_contrast as _contrast
     for token, hexv, _ in BISCUIT_COLORS:
-        if token in ("--bk-on-surface", "--bk-on-surface-variant", "--bk-on-surface-muted", "--bk-primary", "--bk-error"):
-            assert _contrast(hexv, "#11141c") >= 4.5, token
+        if token in ("--bk-on-surface", "--bk-on-surface-variant", "--bk-on-surface-muted", "--bk-primary", "--bk-error", "--bk-boost"):
+            assert _contrast(hexv, "#131822") >= 4.5, token
 
 
 def _season(tmp_path, monkeypatch, n=8, games=3, playoff=0):
