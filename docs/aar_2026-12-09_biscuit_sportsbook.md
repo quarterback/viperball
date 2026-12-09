@@ -98,3 +98,25 @@ Ron also said persuasion patterns should start on. The default for that setting 
 While checking the logo, the boost cards showed the struck old price in its own small box, because the price button style reached nested spans. The style now applies only to the button's own span.
 
 Checks: smoke only, the Biscuit tests, the frozen NiceGUI check and the root redirect check, 16 passed, plus screenshots of the app top at desktop and phone width.
+
+## Eyebrow labels removed, and a content pass
+
+Ron asked for all eyebrow text to go, and for every word in Biscuit to be checked against the 18F content guide, with the federal plain language guidelines for microcopy and AP style as backup. The 18F guide now lives at guides.18f.org (the .gov address no longer resolves), and plainlanguage.gov now redirects to digital.gov. Both were read in this session.
+
+**Eyebrows.** Small labels stacked above a value or a name are gone. Figure cards (Balance, Net, Yes, Model estimate) put the label and the number on one line. A fantasy lineup slot shows its name in a column beside the player. The line above the odds on a price button (-2.75 over -110) stays, because it is the bet itself.
+
+**What the guides changed.**
+- Active voice that names who acts: "Biscuit refuses the slip and shows you the new prices", "The book prices legs from one game together", "Biscuit scores every lineup from the real box scores".
+- "You" and contractions throughout; positive wording where there was a choice.
+- Numbers: one through nine spelled out in sentences, numerals in headings and labels ("Last contest, top 10").
+- Percent spelled out in sentences ("a 37 percent chance", "after its 6 percent cut"), % kept in labels.
+- Round amounts of a million or more read as a numeral and a word in sentences (₳2.5 million); exact balances stay in full. A `bucks` helper does this in the templates and in error messages.
+- The serial comma.
+- Words in place of symbols: middle dots became commas, × became "times", check marks on bet legs became "Won", "Lost", and "Tie".
+- Abbreviations spelled out: O and U are "Over" and "Under" on the board, "Post" is "Postseason", "+10k" is "Add ₳10,000", "Max" is "Bet the maximum".
+- Betting terms explained where they first show: "A parlay joins 2 to 12 picks, called legs", "Tie, stake back" and "Void, stake back" for a push and a void, "Moneyline and spread" for the family that was called "Sides", "At stake" for "Riding".
+- A cash out now says it can't be undone.
+
+**Where the guides and the repo differ.** 18F sets off phrases with em dashes; the repo's rule is no dashes in prose, so Biscuit has none. Scores and records keep their hyphens.
+
+The style guide's Words section lists these rules. Checks: smoke only, 16 passed, and a screenshot of the board and slip with the longer labels.

@@ -142,12 +142,21 @@ def _conn():
     return vdb._connect()
 
 
+def bucks(n: int) -> str:
+    """An amount in words for a sentence: round amounts of a million or more
+    read as a numeral and a word (₳2.5 million), the rest in full."""
+    n = int(n)
+    if n >= 1_000_000 and n % 100_000 == 0:
+        return f"₳{n / 1_000_000:g} million"
+    return f"₳{n:,}"
+
+
 def _post(conn, user_id: str, kind: str, amount: int, bet_id: Optional[int] = None,
           note: str = "") -> int:
     row = conn.execute("SELECT balance FROM dq_accounts WHERE user_id=?", (user_id,)).fetchone()
     balance = int(row["balance"]) + int(amount)
     if balance < 0:
-        raise ValueError("Your balance is too low for this. Lower the amount, or deposit more from the top of the page.")
+        raise ValueError("Your balance is too low for this. Lower the amount, or deposit more at the top of the page.")
     conn.execute("UPDATE dq_accounts SET balance=? WHERE user_id=?", (balance, user_id))
     conn.execute("INSERT INTO dq_ledger (user_id, ts, kind, amount, balance, bet_id, note) "
                  "VALUES (?,?,?,?,?,?,?)", (user_id, time.time(), kind, int(amount), balance,
@@ -178,7 +187,7 @@ def balance(user_id: str = "default") -> int:
 def deposit(amount: int = DEPOSIT_STEP, user_id: str = "default") -> int:
     amount = int(amount)
     if amount <= 0 or amount > MAX_DEPOSIT:
-        raise ValueError("Enter a deposit between ₳1 and ₳%s." % format(MAX_DEPOSIT, ","))
+        raise ValueError(f"Enter a deposit between ₳1 and {bucks(MAX_DEPOSIT)}.")
     account(user_id)
     conn = _conn()
     try:

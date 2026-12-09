@@ -296,7 +296,7 @@ def buy(session_id: str, sess: Dict, season, cid: str, side: str, bucks: int,
     m = get_market(sess)
     c = m["contracts"].get(cid)
     if c is None or c.get("resolved"):
-        raise ValueError("This market has closed, so it can't be traded.")
+        raise ValueError("This market is closed to trading.")
     if side not in ("yes", "no"):
         raise ValueError("Choose Yes or No.")
     shares = shares_for(c, side, bucks)

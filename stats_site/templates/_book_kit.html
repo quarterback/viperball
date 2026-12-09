@@ -2,7 +2,7 @@
 {% macro money(v) %}₳{{ '{:,.0f}'.format(v) }}{% endmacro %}
 {% macro signed(v) %}{% if v > 0 %}+{% elif v < 0 %}−{% endif %}₳{{ '{:,.0f}'.format(v|abs) }}{% endmacro %}
 
-{% macro badge(st) %}<a class="bk-tier" href="/stats/biscuit#status-h"><span class="sr-only">Status: </span>{{ st.tier }}<span class="dim"> · level {{ st.level }} of {{ st.levels }}</span></a>{% endmacro %}
+{% macro badge(st) %}<a class="bk-tier" href="/stats/biscuit#status-h"><span class="sr-only">Status: </span>{{ st.tier }}<span class="dim">, level {{ st.level }} of {{ st.levels }}</span></a>{% endmacro %}
 
 {% macro css() %}
 {# Licensed webfonts (YouWorkForThem). Their CSS files keep the license notes as sent. #}
@@ -99,7 +99,7 @@
   color: var(--bk-dim); font-weight: 500; cursor: pointer; border: 1px solid transparent; }
 .bk-mode input:checked + span { background: var(--bk-step); color: var(--bk-fg); border-color: var(--bk-hair); }
 .bk-mode input:focus-visible + span { outline: 2px solid var(--bk-win); outline-offset: 2px; }
-.bk-quick { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
+.bk-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 8px; }
 .bk-quick button { flex: 1; min-height: 36px; border-radius: 8px; border: 1px solid var(--bk-line);
   background: var(--bk-raise); color: var(--bk-fg); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 .bk-legs { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
@@ -172,11 +172,11 @@
 {% macro ticket(b, sid='') %}
 <article class="bk-ticket">
   <header>
-    <span>{% if b.legs|length > 1 %}{{ b.legs|length }} leg {% if b.legs|selectattr('sgp')|list %}parlay with a same game group{% else %}parlay{% endif %}{% else %}Single{% endif %} · {{ b.odds|american }}</span>
-    <span class="bk-tag {{ b.status }}">{{ {'open': 'Open', 'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void', 'cashed': 'Cashed out'}[b.status] }}</span>
+    <span>{% if b.legs|length > 1 %}{{ b.legs|length }} leg {% if b.legs|selectattr('sgp')|list %}parlay with a same game group{% else %}parlay{% endif %}{% else %}Single{% endif %} at {{ b.odds|american }}</span>
+    <span class="bk-tag {{ b.status }}">{{ {'open': 'Open', 'won': 'Won', 'lost': 'Lost', 'push': 'Tie, stake back', 'void': 'Void, stake back', 'cashed': 'Cashed out'}[b.status] }}</span>
   </header>
   <ul>
-    {% for leg in b.legs %}<li>{% if leg.result == 'won' %}✓ {% elif leg.result == 'lost' %}✗ {% elif leg.result %}○ {% endif %}<strong>{{ leg.label }}</strong> <span class="dim">{{ leg.odds|american }} · {{ leg.matchup }}{% if leg.final %} · Final: {{ leg.final }}{% endif %}</span></li>
+    {% for leg in b.legs %}<li><strong>{{ leg.label }}</strong> <span class="dim">{{ leg.odds|american }}, {{ leg.matchup }}{% if leg.final %}, final {{ leg.final }}{% endif %}</span>{% if leg.result %} <span class="{{ 'up' if leg.result == 'won' else 'down' if leg.result == 'lost' else 'dim' }}">{{ {'won': 'Won', 'lost': 'Lost', 'push': 'Tie', 'void': 'Void'}.get(leg.result, leg.result|capitalize) }}</span>{% endif %}</li>
     {% endfor %}
   </ul>
   <footer>
@@ -191,11 +191,16 @@
   <form method="post" action="/stats/college/{{ sid }}/biscuit/cashout" class="bk-cash">
     <input type="hidden" name="bet" value="{{ b.id }}">
     <button class="bk-btn" type="submit">Cash out {{ money(b.cash) }}</button>
-    <span class="dim bk-small">The book's price to close it now, less its 6% cut.</span>
+    <span class="dim bk-small">The book's price to close this bet now, after its 6 percent cut. You can't undo a cash out.</span>
   </form>
   {% endif %}
 </article>
 {% endmacro %}
+
+{# Round amounts of a million or more read as a numeral and a word (₳2.5 million). #}
+{% macro bucks(n) -%}
+{% if n >= 1000000 and n % 100000 == 0 %}₳{{ '%g'|format(n / 1000000) }} million{% else %}{{ money(n) }}{% endif %}
+{%- endmacro %}
 
 {% macro wordmark(h=44) -%}
 <img class="bk-logo" src="/stats/static/biscuit/wordmark.webp" srcset="/stats/static/biscuit/wordmark.webp 1x, /stats/static/biscuit/wordmark@2x.webp 2x" width="{{ (h * 896 / 212)|round|int }}" height="{{ h }}" alt="Biscuit" style="height:{{ h }}px">

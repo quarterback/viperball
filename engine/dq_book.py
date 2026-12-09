@@ -32,7 +32,7 @@ from typing import Dict, List, Optional, Tuple
 VERSION = 1
 SEGMENT_WEEKS = 3
 
-FAMILY_LABEL = {"sides": "Sides", "totals": "Totals", "scoring": "Scoring props",
+FAMILY_LABEL = {"sides": "Moneyline and spread", "totals": "Totals", "scoring": "Scoring props",
                 "players": "Player props", "officiating": "Officiating props"}
 #: The book's margin: the share by which a market's prices add up past 100
 #: percent.
@@ -443,7 +443,7 @@ class Book:
         fp_half = (1 - math.exp(-2 * lam_b)) / 2
         p_half = (1 - math.exp(-2 * lam_bj)) / 2
         markets.append(_market(key, "half_point", "Final total ends in a half point", [
-            ("yes", "Yes (.5)", None, p_half), ("no", "No (whole)", None, 1 - p_half)],
+            ("yes", "Yes, a half point", None, p_half), ("no", "No, a whole number", None, 1 - p_half)],
             fair=[fp_half, 1 - fp_half]))
         for kind, stat, label in (("bells", "bells", "Bells"), ("touchdowns", "touchdowns", "Touchdowns"),
                                   ("snap_kicks", "snap_kicks", "Snap kicks and free kicks made")):
@@ -632,7 +632,11 @@ def _market(key: str, kind: str, label: str, options, fair, side: str = "",
     probs = [p / z for p in probs]
     prices = _price(probs, MARGIN[kind])
     mid = f"{key}|{kind}" + (f"|{side}" if side else "")
-    return {"id": mid, "kind": kind, "family": FAMILY_OF[kind], "label": label, "side": side,
+    # The label as it reads after a comma in a sentence. Labels that open
+    # with a team or player name keep their capital.
+    named = kind == "team_total" or kind.startswith("player")
+    phrase = label if named else label[0].lower() + label[1:]
+    return {"id": mid, "kind": kind, "family": FAMILY_OF[kind], "label": label, "phrase": phrase, "side": side,
             **(extra or {}),
             "options": [{"sel": o[0], "label": o[1], "line": o[2], "odds": prices[i],
                          "american": american(prices[i]), "book_p": round(probs[i], 4),
@@ -767,7 +771,7 @@ def option_label(m: Dict, o: Dict) -> str:
         return f"{o['label']} to win"
     if m["kind"] in ("player_td",):
         return m["label"] if o["sel"] == "yes" else f"{m.get('player_name', '')} does not score"
-    return f"{o['label']} · {m['label']}"
+    return f"{o['label']}, {m.get('phrase') or m['label']}"
 
 
 def leg_from(board: Dict, market_id: str, sel: str) -> Optional[Dict]:

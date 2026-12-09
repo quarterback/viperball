@@ -7007,7 +7007,7 @@ def _book_markets(request, session_id, sess, season, acct):
         detail = {"c": c, "yes": round(p * 100), "no": round((1 - p) * 100), "points": pts,
                   "trades": list(reversed(hist[-40:])), "mine": mine, "model": round(c.get("model", 0) * 100),
                   "rule": {"title": "Resolves Yes if this team wins the national championship game.",
-                           "playoff": "Resolves Yes if this team is in the playoff field when it is announced.",
+                           "playoff": "Resolves Yes if this team is in the playoff field when the field is announced.",
                            "conf": "Resolves Yes if this team finishes first in its conference standings "
                                    "(best conference record, then overall) when the regular season ends."}[c["type"]]}
     return {"rows": rows, "type": typ, "q": request.query_params.get("q") or "", "detail": detail,
@@ -7113,14 +7113,14 @@ async def college_book_fantasy(request: Request, session_id: str):
             if contest is None:
                 raise ValueError("Choose a contest.")
             if len(draft) < len(dq_fantasy.SLOTS):
-                raise ValueError(f"Fill all {len(dq_fantasy.SLOTS)} slots before you enter. {len(dq_fantasy.SLOTS) - len(draft)} still open.")
+                raise ValueError(f"Fill all {len(dq_fantasy.SLOTS)} slots before you enter. {len(dq_fantasy.SLOTS) - len(draft)} are still open.")
             if dq_fantasy.salary(draft) > dq_fantasy.CAP:
                 raise ValueError(f"Your lineup is ${dq_fantasy.salary(draft) - dq_fantasy.CAP:,} over the cap. Swap a player for a cheaper one.")
             lineup = [dict(draft[s], slot=s) for s, _, _ in dq_fantasy.SLOTS]
             dq_account.enter_contest(session_id, getattr(season, "name", "Season"), week, key, contest[2], lineup)
             dq_account.log("fantasy_entry", session_id, {"week": week, "contest": key, "fee": contest[2],
                                                          "salary": dq_fantasy.salary(draft)})
-            msg = f"Entered the {contest[1]} for ₳{contest[2]:,}. Results come in when the week is played."
+            msg = f"Entered the {contest[1]} for ₳{contest[2]:,}. You'll see results after the week's games."
         else:
             raise ValueError("Nothing changed.")
     except ValueError as e:
@@ -7244,7 +7244,7 @@ async def college_book_slip(request: Request, session_id: str):
         return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
     dq_account.log("confirm", session_id, {"bets": ids, "picks": len(picks),
                                            "as": "parlay" if parlay else "single", "stake": every})
-    msg = "Parlay placed. It settles when its games are played." if parlay else f"{len(ids)} bet{'s' if len(ids) != 1 else ''} placed. Bets settle when their games are played."
+    msg = "Parlay placed. It settles after its games." if parlay else f"{len(ids)} bet{'s' if len(ids) != 1 else ''} placed. Bets settle after their games."
     return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
 
 
@@ -7267,7 +7267,7 @@ async def college_book_quote(request: Request, session_id: str):
         week, board = dq_service.current_board(session_id, sess, season)
         legs = dq_service.legs_for(board, season, picks)
         if any(l.get("boost") for l in legs):
-            raise ValueError("A boosted price can only be bet as a single.")
+            raise ValueError("You can bet a boosted price only as a single.")
         q = dq_service.quote(board, legs)
     except ValueError as e:
         return JSONResponse({"error": str(e)})
@@ -7310,7 +7310,7 @@ async def book_deposit(request: Request):
         dq_account.deposit(amount)
     except ValueError as e:
         return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
-    return RedirectResponse(back + sep + "ok=" + quote(f"₳{amount:,} added"), status_code=303)
+    return RedirectResponse(back + sep + "ok=" + quote(f"₳{amount:,} added to your balance"), status_code=303)
 
 
 @router.post("/biscuit/settings")

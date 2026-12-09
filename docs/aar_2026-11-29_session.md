@@ -214,3 +214,5 @@
 
 70. **Biscuit logo and persuasion on.** Ron's gold and teal BISCUIT logo replaces the type wordmark, cut from its background and served as WebP. Persuasion patterns now start on. Record: the logo section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
 
+71. **Biscuit: no eyebrows, and a content pass.** Stacked labels above values are gone. All of Biscuit's text was checked against the 18F content guide, the federal plain language guidelines, and AP style: active voice, "you", numerals and percent by the 18F rules, the serial comma, words in place of symbols, and no abbreviations. Pull request 486 was opened. Record: the content pass section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
+
