@@ -208,3 +208,17 @@ def test_status_tiers_rise_with_winnings_and_raise_limits(fresh_db):
                            league="college", season="X", week=1)
     dq_account.settle(bid, [{"label": "b", "odds": 2.0, "result": "lost"}])
     assert dq_account.winnings() == 200_000
+
+
+def test_style_guide_draws_the_real_parts(fresh_db):
+    from fastapi.testclient import TestClient
+    import api.main as api
+    r = TestClient(api.app).get("/stats/biscuit/style")
+    assert r.status_code == 200
+    for part in ("bk-odd", "bk-slip", "bk-ticket", "bk-tier", "Version history"):
+        assert part in r.text
+    # Every text color clears 4.5 to 1 on the cards it sits on.
+    from stats_site.router import BISCUIT_COLORS, _bk_contrast as _contrast
+    for token, hexv, _ in BISCUIT_COLORS:
+        if token in ("--bk-fg", "--bk-dim", "--bk-mute", "--bk-win", "--bk-loss"):
+            assert _contrast(hexv, "#11141c") >= 4.5, token

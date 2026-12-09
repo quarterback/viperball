@@ -36,7 +36,12 @@
 .bk-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
   padding: 0 16px; border-radius: 10px; border: 1px solid var(--bk-line); background: var(--bk-raise);
   color: var(--bk-fg); font: inherit; font-weight: 500; font-size: 14px; cursor: pointer; text-decoration: none; }
+.bk-btn:not(:disabled):hover { background: var(--bk-step); }
+.bk-btn.go:not(:disabled):hover { background: #ffffff; }
+.bk-slip input[type=number][aria-invalid=true] { border-color: var(--bk-loss); }
+.bk-field-err { color: #ffd9db; font-size: 13px; margin: 4px 0 0; }
 .bk-btn.go { background: var(--bk-fg); border-color: var(--bk-fg); color: var(--bk-bg); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.bk-btn:disabled, .bk-btn[aria-disabled=true], .bk-btn.go:disabled { opacity: 1; background: var(--bk-panel); border-color: var(--bk-hair); color: var(--bk-mute); cursor: not-allowed; }
 .bk-btn:focus-visible, .bk-odd input:focus-visible + span, .bk input:focus-visible, .bk a:focus-visible,
 .bk select:focus-visible, .bk button:focus-visible { outline: 2px solid var(--bk-win); outline-offset: 2px; }
 .bk-nav { display: flex; gap: 4px; flex-wrap: wrap; margin: 16px 0 0; }

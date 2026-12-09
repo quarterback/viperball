@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% import "_book_kit.html" as bk %}
+{% block title %}Style guide · Biscuit · Viperball Stats{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide">
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/biscuit">Biscuit account</a><span class="sep">/</span>Style guide
+</div></div>
+{% endblock %}
+
+{% block head %}
+{{ bk.css() }}
+<style>
+.sg-toc ol { columns: 2; margin: 0; padding-left: 20px; }
+.sg-toc li { padding: 4px 0; }
+.sg-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+.sg-swatch { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--bk-hair); display: inline-block; vertical-align: middle; }
+.sg-cell { display: grid; gap: 4px; justify-items: start; min-width: 120px; }
+.sg-cell > span:last-child { font-size: 12px; color: var(--bk-dim); }
+.sg-space { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.sg-space div { display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--bk-dim); }
+.sg-space i { display: block; background: var(--bk-win); border-radius: 2px; }
+.bk pre { background: var(--bk-bg); border: 1px solid var(--bk-hair); border-radius: 10px; padding: 12px 16px; overflow-x: auto; font-size: 13px; color: var(--bk-fg); }
+.sg-dd { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sg-dd section { background: var(--bk-panel); border: 1px solid var(--bk-hair); border-radius: 12px; padding: 16px; }
+.sg-dd ul { margin: 0; padding-left: 20px; }
+.sg-dd li { padding: 4px 0; }
+.sg-wide { max-width: 360px; }
+@media (max-width: 760px) { .sg-toc ol { columns: 1; } .sg-dd { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Biscuit style guide</h1>
+  <div class="subtitle">How Biscuit looks and behaves. Every part below is the real one, drawn from the same template the app uses, so this page can't drift from the app.</div>
+</div>
+
+<div class="bk">
+  <nav class="sg-toc" aria-labelledby="toc-h">
+    <h2 id="toc-h" style="margin-top:0">Contents</h2>
+    <ol>
+      <li><a href="#direction">Direction</a></li>
+      <li><a href="#color">Color</a></li>
+      <li><a href="#type">Type</a></li>
+      <li><a href="#space">Spacing, radius and layout</a></li>
+      <li><a href="#buttons">Buttons</a></li>
+      <li><a href="#prices">Price buttons</a></li>
+      <li><a href="#menus">Menus and switches</a></li>
+      <li><a href="#slip">Bet slip</a></li>
+      <li><a href="#notes">Notes and errors</a></li>
+      <li><a href="#tickets">Tickets and tags</a></li>
+      <li><a href="#status">Status</a></li>
+      <li><a href="#figures">Figures and tables</a></li>
+      <li><a href="#motion">Motion</a></li>
+      <li><a href="#words">Words</a></li>
+      <li><a href="#dodont">Do and don't</a></li>
+      <li><a href="#history">Version history</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="direction">Direction</h2>
+  <dl class="bk-sum sg-wide" style="max-width:640px">
+    <div><dt>Product</dt><dd>A betting app inside a college sport sim</dd></div>
+    <div><dt>Character</dt><dd>A ticket window: quick, counted, plain</dd></div>
+    <div><dt>World</dt><dd>Night games under lights: ink, floodlight green</dd></div>
+    <div><dt>Moments</dt><dd>The slip's return; a settled win</dd></div>
+    <div><dt>Signature</dt><dd>The green dot after the wordmark</dd></div>
+  </dl>
+  <p class="dim bk-small">Why it is dark when the rest of the site is light: a betting app is a room of its own. The dark panel marks where the stats site stops and the book begins.</p>
+
+  <h2 id="color">Color</h2>
+  <p>One neutral ramp tinted toward ink, three text roles, one accent. Contrast is worked out from the values, not guessed. Text needs 4.5 to 1; control borders need 3 to 1.</p>
+  <div class="table-scroll"><table>
+    <caption class="sr-only">Biscuit color tokens</caption>
+    <thead><tr><th scope="col">Color</th><th scope="col">Token</th><th scope="col">Value</th><th scope="col">Use</th><th scope="col" class="num">On page</th><th scope="col" class="num">On card</th></tr></thead>
+    <tbody>{% for c in colors %}<tr>
+      <td><span class="sg-swatch" style="background: {{ c.hex }}" aria-hidden="true"></span></td>
+      <th scope="row"><code>{{ c.token }}</code></th><td><code>{{ c.hex }}</code></td><td>{{ c.use }}</td>
+      <td class="num">{{ c.on_bg }}:1</td><td class="num">{{ c.on_panel }}:1</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="dim bk-small">Hairlines between cards are white at 8 percent. The green is the only accent: a chosen price, money won, a status bar, the focus ring. Never use it for decoration.</p>
+
+  <h2 id="type">Type</h2>
+  <div class="table-scroll"><table>
+    <caption class="sr-only">Type styles</caption>
+    <thead><tr><th scope="col">Style</th><th scope="col">Sample</th><th scope="col">Family, size, weight</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Wordmark</th><td><span class="bk-brand">Biscuit</span></td><td>Heilo Champion, 32, regular. The wordmark only: its zero reads like an eight in small sizes.</td></tr>
+      <tr><th scope="row">Page heading</th><td><span style="font-size:18px;font-weight:600">Week 4: 141 games</span></td><td>MIT Quailav, 18, 600</td></tr>
+      <tr><th scope="row">Card heading</th><td><span style="font-size:15px;font-weight:500">Moneyline</span></td><td>MIT Quailav, 15, 500</td></tr>
+      <tr><th scope="row">Body</th><td>Pick a price to add it to the slip.</td><td>MIT Quailav, 15, regular, line height 1.45</td></tr>
+      <tr><th scope="row">Label</th><td class="dim" style="font-size:13px">Profit if it wins</td><td>MIT Quailav, 13, regular, second text color</td></tr>
+      <tr><th scope="row">Lead figure</th><td><span class="bk-figs" style="display:inline;margin:0"><span style="font-family:'MidCenturySans-Regular';font-size:32px">₳1,240,500</span></span></td><td>Mid Century Sans, 32, regular, tabular</td></tr>
+      <tr><th scope="row">Price</th><td><span style="font-family:'MidCenturySans-Regular';font-size:15px;font-weight:500">−110 +245</span></td><td>Mid Century Sans, 15, 500, tabular</td></tr>
+    </tbody>
+  </table></div>
+  <p class="dim bk-small">Sentence case everywhere except the wordmark. No italics. Money is whole bucks with commas (₳1,240,500), never decimals. Weights are regular, 500 and 600 only.</p>
+
+  <h2 id="space">Spacing, radius and layout</h2>
+  <div class="sg-space" aria-label="Spacing scale in pixels">
+    {% for n in [4, 8, 12, 16, 24, 32] %}<div><i style="width: {{ n }}px; height: {{ n }}px"></i>{{ n }}</div>{% endfor %}
+  </div>
+  <ul>
+    <li>Every gap and padding is on the 4 pixel grid. Inside a card 12; card padding 12 to 16; the app's edge 24 (12 on a phone); between sections 32.</li>
+    <li>Radius: tags 6, controls 8 to 10, cards 12, the slip and the app panel 16.</li>
+    <li>Board and slip: content beside a 320 pixel slip rail. At 900 pixels and narrower the slip drops below the board. At 560 and narrower the price columns are 72 wide and the panel runs to the screen edges.</li>
+    <li>Touch: price buttons are 48 tall, buttons 40, the place bet button 48, stake inputs 44.</li>
+  </ul>
+
+  <h2 id="buttons">Buttons</h2>
+  <p>One primary action on a screen (Place bet, Save settings), off white with dark text. Everything else is secondary. A link that goes somewhere is a link, even when it looks like a button.</p>
+  <div class="sg-row">
+    <div class="sg-cell"><button class="bk-btn go" type="button">Place bet</button><span>Primary</span></div>
+    <div class="sg-cell"><button class="bk-btn" type="button">Deposit ₳100,000</button><span>Secondary</span></div>
+    <div class="sg-cell"><a class="bk-btn" href="#buttons">Account</a><span>Link styled as a button</span></div>
+    <div class="sg-cell"><button class="bk-btn go" type="button" disabled>Place bet</button><span>Disabled</span></div>
+  </div>
+  <p class="dim bk-small">Hover lifts the surface one step. Focus is a 2 pixel green ring, 2 pixels out, on every control.</p>
+  <pre><code>&lt;button class="bk-btn go" type="submit"&gt;Place bet&lt;/button&gt;
+&lt;button class="bk-btn" type="submit"&gt;Deposit ₳100,000&lt;/button&gt;</code></pre>
+
+  <h2 id="prices">Price buttons</h2>
+  <p>A price is a checkbox drawn as a button, so it works with a keyboard and a screen reader, and without scripts. The line sits above the price.</p>
+  <div class="sg-row" style="max-width:520px">
+    <div class="sg-cell" style="width:96px"><label class="bk-odd" style="width:96px"><input type="checkbox"><span><small>−3.75</small><b>−110</b><span class="sr-only"> sample price</span></span></label><span>At rest</span></div>
+    <div class="sg-cell" style="width:96px"><label class="bk-odd" style="width:96px"><input type="checkbox" checked><span><small>−3.75</small><b>−110</b><span class="sr-only"> sample price</span></span></label><span>On the slip</span></div>
+    <div class="sg-cell" style="width:96px"><label class="bk-odd held" style="width:96px"><input type="checkbox"><span><small>−3.75</small><b>−110</b><span class="sr-only"> sample price, already held</span></span></label><span>Already held</span></div>
+  </div>
+  <pre><code>&lt;label class="bk-odd"&gt;&lt;input type="checkbox" name="pick" value="market|selection"&gt;
+  &lt;span&gt;&lt;small&gt;−3.75&lt;/small&gt;&lt;b&gt;−110&lt;/b&gt;&lt;/span&gt;&lt;/label&gt;</code></pre>
+  <p class="dim bk-small">Chosen shows in words ("On slip") as well as green, so it never relies on color. Prices use American odds. Spreads and totals end in .25 or .75.</p>
+
+  <h2 id="menus">Menus and switches</h2>
+  <nav class="bk-nav" aria-label="Sample modes"><a href="#menus" aria-current="page">Sportsbook</a><a href="#menus">Markets</a><a href="#menus">Fantasy</a><a href="#menus">Activity (2 open)</a></nav>
+  <nav class="bk-sub" aria-label="Sample sections"><a href="#menus" aria-current="page">Game lines</a><a href="#menus">Book report</a></nav>
+  <fieldset class="sg-wide" style="border:0;padding:0;margin:16px 0 0"><legend class="dim bk-small">Bet type</legend>
+    <div class="bk-mode"><label><input type="radio" name="sg-mode" checked><span>Singles</span></label><label><input type="radio" name="sg-mode"><span>Parlay</span></label></div>
+  </fieldset>
+  <p class="dim bk-small">The chosen item is a surface one step up with a hairline, and carries <code>aria-current</code> or a checked radio.</p>
+
+  <h2 id="slip">Bet slip</h2>
+  <div class="bk-slip sg-wide" style="position:static">
+    <label for="sg-stake">Stake (each single)</label>
+    <input type="number" id="sg-stake" value="25000">
+    <label for="sg-stake2">Stake, with an error</label>
+    <input type="number" id="sg-stake2" value="0" aria-invalid="true" aria-describedby="sg-stake2-err">
+    <p class="bk-field-err" id="sg-stake2-err">Enter a stake of ₳1 or more.</p>
+    <div class="bk-ret"><dl class="bk-sum">
+      <div><dt>Cost</dt><dd>₳25,000</dd></div>
+      <div><dt>Profit if it wins</dt><dd>₳31,250</dd></div>
+      <div><dt>Total return</dt><dd class="big">₳56,250</dd></div>
+    </dl></div>
+    <button class="bk-btn go" type="button">Place bet</button>
+  </div>
+  <p class="dim bk-small">Cost, profit and total return are always three separate lines. Never show only the return: it reads as winnings but includes the stake.</p>
+
+  <h2 id="notes">Notes and errors</h2>
+  <p class="bk-note ok" role="status">2 bets placed</p>
+  <p class="bk-note err">Prices changed since this slip was made. Check the new prices and place it again.</p>
+  <p class="bk-note">3 bets settled since you last looked: 1 won, net −₳12,500. <a href="#notes">See Activity</a>.</p>
+  <p class="bk-note win">Winner! <strong>₳56,250</strong> paid on 1 bet since you last looked.</p>
+  <p class="dim bk-small">The last one is a persuasion pattern: it shows only wins. It appears only when persuasion patterns are on. The plain note above it is the default.</p>
+
+  <h2 id="tickets">Tickets and tags</h2>
+  <div class="sg-wide" style="max-width:560px">{{ bk.ticket(sample) }}</div>
+  <div class="sg-row">{% for s, l in [('open', 'Open'), ('won', 'Won'), ('lost', 'Lost'), ('push', 'Push'), ('void', 'Void')] %}<span class="bk-tag {{ s }}">{{ l }}</span>{% endfor %}</div>
+  <p class="dim bk-small">Each leg's result is a symbol and a word: ✓ won, ✗ lost, ○ push or void, plus the final score.</p>
+
+  <h2 id="status">Status</h2>
+  <div class="sg-row">{{ bk.badge(status) }}</div>
+  <div class="sg-wide" style="max-width:480px"><div class="bk-bar" role="img" aria-label="{{ status.progress }} percent of the way to {{ status.next }}"><span style="width: {{ status.progress }}%"></span></div>
+  <p class="dim bk-small">{{ bk.money(status.to_next) }} more to {{ status.next }}.</p></div>
+
+  <h2 id="figures">Figures and tables</h2>
+  <dl class="bk-figs">
+    <div><dt>Net</dt><dd class="up">+₳1,240,500</dd></div>
+    <div><dt>Betting profit</dt><dd class="up">+₳940,500</dd></div>
+    <div><dt>Record</dt><dd>41-37</dd></div>
+    <div><dt>Return on stakes</dt><dd>+6.2%</dd></div>
+  </dl>
+  <p class="dim bk-small">One lead figure, wider, then the rest smaller. A figure is a label and a number, nothing else. Gains and losses carry a plus or minus sign as well as their color. Records read 41-37.</p>
+
+  <h2 id="motion">Motion</h2>
+  <p>Only color, background and border change, over 140 milliseconds on one curve, <code>cubic-bezier(0.22, 1, 0.36, 1)</code>, and only when the device allows motion. Nothing loops, pulses or flies in.</p>
+
+  <h2 id="words">Words</h2>
+  <ul>
+    <li>Plain words, sentence case, no dashes in prose, no trailing period on a short label.</li>
+    <li>Say what happened and what to do: "Prices changed since this slip was made. Check the new prices and place it again."</li>
+    <li>Money is bucks (₳). Scores keep the hyphen: W 34-17.</li>
+    <li>No hype, no greetings. One exclamation mark exists, in "Winner!", and only as the studied persuasion pattern.</li>
+  </ul>
+
+  <h2 id="dodont">Do and don't</h2>
+  <div class="sg-dd">
+    <section aria-labelledby="do-h"><h3 id="do-h">Do</h3><ul>
+      <li>Do keep green for chosen prices, money won and focus.</li>
+      <li>Do show cost, profit and return separately.</li>
+      <li>Do put a symbol or a word beside every color that means something.</li>
+      <li>Do use Mid Century Sans for every number a bettor compares.</li>
+      <li>Do add new parts to this page when you add them to the app.</li>
+    </ul></section>
+    <section aria-labelledby="dont-h"><h3 id="dont-h">Don't</h3><ul>
+      <li>Don't use Heilo Champion for anything but the wordmark.</li>
+      <li>Don't add gradients, glows or round pill buttons.</li>
+      <li>Don't show made up volume, traders or odds history.</li>
+      <li>Don't add a persuasion pattern outside the switch on the account page.</li>
+      <li>Don't use weights over 600.</li>
+    </ul></section>
+  </div>
+  <p class="dim bk-small">These lists are not complete. Where they say nothing, match what is already here.</p>
+
+  <h2 id="history">Version history</h2>
+  <ol>
+    <li>December 9, 2026: Biscuit replaces DraftyQueenz. Dark sportsbook panel, Heilo Champion wordmark, odds board and slip, status levels.</li>
+    <li>December 9, 2026: Unslop pass. Ink neutrals and one accent, no gradients or pills, weights 500 and 600, sentence case, a lead figure on the account page.</li>
+    <li>December 9, 2026: This guide, with disabled and error states added to buttons and the stake field.</li>
+  </ol>
+</div>
+{% endblock %}

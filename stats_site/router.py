@@ -7126,6 +7126,47 @@ def book_events_csv():
                     headers={"Content-Disposition": "attachment; filename=biscuit_events.csv"})
 
 
+def _bk_contrast(a, b):
+    """WCAG contrast ratio of two hex colors."""
+    def lum(h):
+        h = h.lstrip("#")
+        c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return round((hi + 0.05) / (lo + 0.05), 1)
+
+
+#: Biscuit's color tokens, as set in templates/_book_kit.html.
+BISCUIT_COLORS = [
+    ("--bk-bg", "#0b0d14", "Page of the app; the inside of inputs and the slip summary"),
+    ("--bk-panel", "#11141c", "Cards: games, markets, tickets, the slip"),
+    ("--bk-raise", "#181c27", "Controls at rest: price buttons, secondary buttons"),
+    ("--bk-step", "#1f2431", "Hover, and the chosen item in a menu or switch"),
+    ("--bk-line", "#6b7487", "Borders of controls (3 to 1 or more against the panel)"),
+    ("--bk-fg", "#eef0f5", "Main text, and the primary button"),
+    ("--bk-dim", "#a3a9b8", "Second text: labels, notes, matchups on a ticket"),
+    ("--bk-mute", "#8a91a3", "Column headings only"),
+    ("--bk-win", "#4cc38a", "The one accent: a chosen price, money won, focus ring"),
+    ("--bk-loss", "#f07178", "Money lost"),
+]
+
+
+@router.get("/biscuit/style", response_class=HTMLResponse)
+def book_style(request: Request):
+    """Biscuit's style guide, built from the same parts the app uses."""
+    colors = [{"token": t, "hex": h, "use": u, "on_bg": _bk_contrast(h, "#0b0d14"),
+               "on_panel": _bk_contrast(h, "#11141c")} for t, h, u in BISCUIT_COLORS]
+    sample = {"id": 0, "status": "won", "stake": 25_000, "to_win": 31_250, "payout": 56_250,
+              "odds": 2.25, "legs": [{"label": "Cornell to win", "odds": 2.25, "result": "won",
+                                      "matchup": "Arizona at Cornell", "final": "Arizona 31, Cornell 40.5"}]}
+    from engine import dq_account
+    return templates.TemplateResponse("book_style.html", _ctx(
+        request, section="college", colors=colors, sample=sample,
+        status=dq_account.status(won=6_200_000), tiers=dq_account.TIERS,
+    ))
+
+
 @router.get("/biscuit", response_class=HTMLResponse)
 def book_account(request: Request):
     """The lifetime account: every season and dynasty together."""
