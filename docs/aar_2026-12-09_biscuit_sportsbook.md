@@ -120,3 +120,28 @@ Ron asked for all eyebrow text to go, and for every word in Biscuit to be checke
 **Where the guides and the repo differ.** 18F sets off phrases with em dashes; the repo's rule is no dashes in prose, so Biscuit has none. Scores and records keep their hyphens.
 
 The style guide's Words section lists these rules. Checks: smoke only, 16 passed, and a screenshot of the board and slip with the longer labels.
+
+## Patterns from real apps, role tokens, and the mascot
+
+**Research.** Ron asked for research on the interface patterns real sportsbooks, prediction markets, and fantasy apps use, built into Biscuit. A research run read help pages, operator blogs, and store listings for DraftKings, FanDuel, bet365, BetMGM, Hard Rock Bet, Kalshi, Polymarket, Robinhood, PredictIt, Underdog, PrizePicks, and Sleeper, and marked each pattern as confirmed by a source or only widely known. Several sources would not load, so labels on some apps are unverified.
+
+**Built**, because they fit a game simulated a week at a time:
+- Market cards: the chance as a large figure, Yes and No price buttons that open the trade ticket on that side, a sparkline, and shares traded. Chips for the kind of market, and sorting by chance, biggest moves, or shares traded (Kalshi, Polymarket, Robinhood).
+- On a market's page: a rules drawer with the source and when trading closes (Kalshi), a chart that fits its prices with season and four week ranges, gain or loss on each position, and price by order size. That table is the honest stand in for an order book, since a market maker sells every share here.
+- Fantasy: a contest lobby table with fee, prize pool, entries, places paid, and first place (DraftKings), a salary bar with the average left for each open slot, and the share of AI managers who drafted each player.
+- Activity: Open and Settled tabs (BetMGM), with closed market positions in Settled. Tickets show "To win" and "Total return" apart (Robinhood's profit and payout).
+- Sportsbook: a slip bar fixed to the bottom of a phone screen with the pick count and what it wins, and chips on a game's page that jump to each kind of market.
+
+**Not built**, with reasons: live and in play betting, price flashes, and early payouts need games that play in real time. Profit boost tokens, a flex parlay, editing a placed bet, more or less pick cards, and a news feed are each a new feature, not a pattern; they are open for later.
+
+**Material 3.** Ron asked whether Biscuit should move to Material 3. The answer given was no for the look (real betting apps use their own dense, dark systems, the site has no build step, and the logo art is sports brand art) and yes for its structure. So every token was renamed to a Material style role (surface, surface container, on surface, primary, outline, error, inverse surface), and type sizes, corner sizes, and weights now come from named scales. Three sizes moved by one pixel to land on the scale (11 to 12, 16 to 15, 17 to 18). The style guide has a Token scales section with the states written down.
+
+**Mascot.** Ron sent two mascot images. The round badge was cut from its background and sits beside the wordmark at the top of the app. The full mascot with its lettering sits on the account page beside the status ladder.
+
+**Fixes found on the way.**
+- Net on the account page fell when a market position was bought, as if the cost were lost. Net now counts open positions at cost and open fantasy fees as in play. A test covers it.
+- Fantasy lineup rows did not line up; the slot name, player, and salary now sit in three columns.
+- The player table was too wide for its space and cut off the Add button; position and team now share a column.
+- A stray space sat before the comma in the status badge.
+
+Checks: smoke only, 17 passed. Screenshots of the market list, a market page, fantasy, the account page, and the phone slip bar were looked at after the changes.

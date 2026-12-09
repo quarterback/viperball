@@ -33,6 +33,8 @@
   {% if err %}<p class="bk-note err" role="alert">{{ err }}</p>{% endif %}
   {% if ok %}<p class="bk-note ok" role="status">{{ ok }}</p>{% endif %}
 
+  <div class="bk-hero">
+  <div>
   <h2 id="status-h">Status</h2>
   <p>You are <strong>{{ status.tier }}</strong>, level {{ status.level }} of {{ status.levels }}, with {{ bk.money(status.winnings) }} in lifetime winnings. Winnings are your profit on every bet, market position, and fantasy entry you've won. A loss never takes them back. Each level raises the most you can stake.</p>
   {% if status.next %}
@@ -43,6 +45,10 @@
     {% for name, floor, mult in tiers %}<li{% if name == status.tier %} aria-current="true"{% endif %}><span><strong>{{ name }}</strong>{% if name == status.tier %} (you){% endif %}</span><span class="dim">from {{ bk.bucks(floor) }} won, limits {{ '%g'|format(mult) }} times</span></li>{% endfor %}
   </ol>
 
+  </div>
+  <img class="bk-mascot" src="/stats/static/biscuit/mascot.webp" width="640" height="640" alt="The Biscuit mascot: a biscuit in a backward cap and sneakers, holding up a gold coin" loading="lazy">
+  </div>
+
   <h2>Lifetime</h2>
   <dl class="bk-figs">
     <div><dt>Net</dt><dd class="{{ 'up' if life.net > 0 else 'down' if life.net < 0 }}">{{ bk.signed(life.net) }}</dd></div>
@@ -50,7 +56,7 @@
     <div><dt>Record</dt><dd>{{ life.won }}-{{ life.lost }}</dd></div>
     <div><dt>Return on stakes</dt><dd>{{ '%+.1f'|format(life.roi) }}%</dd></div>
   </dl>
-  <p class="dim bk-small">{{ bk.money(life.staked) }} staked on settled bets, {{ life.win_rate }} percent won. {{ life.open }} open for {{ bk.money(life.open_stake) }}. Put in: {{ bk.money(life.put_in) }}, the opening {{ bk.money(life.opening) }} plus {{ bk.money(life.deposits) }} of deposits. Net is your balance plus open stakes, minus what you put in.</p>
+  <p class="dim bk-small">{{ bk.money(life.staked) }} staked on settled bets, {{ life.win_rate }} percent won. {{ life.open }} open for {{ bk.money(life.open_stake) }}.{% if life.in_play %} {{ bk.money(life.in_play) }} in open market positions and fantasy entries.{% endif %} Put in: {{ bk.money(life.put_in) }}, the opening {{ bk.money(life.opening) }} plus {{ bk.money(life.deposits) }} of deposits. Net is your balance plus everything still in play, minus what you put in.</p>
 
   {% if curve_points %}
   <h2>Balance over time</h2>

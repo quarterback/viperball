@@ -216,3 +216,5 @@
 
 71. **Biscuit: no eyebrows, and a content pass.** Stacked labels above values are gone. All of Biscuit's text was checked against the 18F content guide, the federal plain language guidelines, and AP style: active voice, "you", numerals and percent by the 18F rules, the serial comma, words in place of symbols, and no abbreviations. Pull request 486 was opened. Record: the content pass section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
 
+72. **Biscuit: real app patterns, role tokens, and the mascot.** Patterns shared by real sportsbooks, prediction markets, and fantasy apps were researched and built: market cards, a rules drawer, price by order size, a contest lobby, a salary bar, draft rates, Open and Settled tabs, and a slip bar on phones. Tokens were renamed to Material 3 style roles with type, shape, and weight scales, without changing the look. The mascot badge joins the wordmark. Net now counts open market positions and fantasy fees as in play. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
+

@@ -360,6 +360,12 @@ def lifetime(user_id: str = "default") -> Dict:
             "SUM(CASE WHEN status!='open' THEN stake ELSE 0 END) AS settled_st, "
             "MIN(placed_at) AS first FROM dq_bets WHERE user_id=? "
             "GROUP BY session_id, league, season ORDER BY first DESC", (user_id,)).fetchall()
+        # Bucks still in play outside the book: open market positions at cost and
+        # open fantasy entry fees. Net counts them, as it counts open stakes.
+        in_play = int(conn.execute("SELECT COALESCE(SUM(cost),0) FROM dq_positions WHERE user_id=? AND status='open'",
+                                   (user_id,)).fetchone()[0] or 0)
+        in_play += int(conn.execute("SELECT COALESCE(SUM(fee),0) FROM dq_entries WHERE user_id=? AND status='open'",
+                                    (user_id,)).fetchone()[0] or 0)
         curve = conn.execute("SELECT id, ts, kind, amount, balance FROM dq_ledger "
                              "WHERE user_id=? ORDER BY id", (user_id,)).fetchall()
     finally:
@@ -378,7 +384,8 @@ def lifetime(user_id: str = "default") -> Dict:
         "deposits": sums.get("deposit", 0),
         "put_in": put_in,
         # Money still riding on open bets counts as the account's until settled.
-        "net": int(acct["balance"]) + int(by.get("open", {}).get("st", 0) or 0) - put_in,
+        "net": int(acct["balance"]) + int(by.get("open", {}).get("st", 0) or 0) + in_play - put_in,
+        "in_play": in_play,
         "bets": sum(int(by[s]["n"]) for s in by),
         "open": int(by.get("open", {}).get("n", 0) or 0),
         "open_stake": int(by.get("open", {}).get("st", 0) or 0),

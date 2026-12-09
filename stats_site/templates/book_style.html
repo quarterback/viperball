@@ -14,15 +14,15 @@
 .sg-toc ol { columns: 2; margin: 0; padding-left: 20px; }
 .sg-toc li { padding: 4px 0; }
 .sg-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
-.sg-swatch { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--bk-hair); display: inline-block; vertical-align: middle; }
+.sg-swatch { width: 40px; height: 40px; border-radius: var(--bk-shape-s); border: 1px solid var(--bk-outline-variant); display: inline-block; vertical-align: middle; }
 .sg-cell { display: grid; gap: 4px; justify-items: start; min-width: 120px; }
-.sg-cell > span:last-child { font-size: 12px; color: var(--bk-dim); }
+.sg-cell > span:last-child { font-size: var(--bk-type-label-s); color: var(--bk-on-surface-variant); }
 .sg-space { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-.sg-space div { display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--bk-dim); }
-.sg-space i { display: block; background: var(--bk-win); border-radius: 2px; }
-.bk pre { background: var(--bk-bg); border: 1px solid var(--bk-hair); border-radius: 10px; padding: 12px 16px; overflow-x: auto; font-size: 13px; color: var(--bk-fg); }
+.sg-space div { display: grid; gap: 4px; justify-items: center; font-size: var(--bk-type-label-s); color: var(--bk-on-surface-variant); }
+.sg-space i { display: block; background: var(--bk-primary); border-radius: 2px; }
+.bk pre { background: var(--bk-surface); border: 1px solid var(--bk-outline-variant); border-radius: var(--bk-shape-m); padding: 12px 16px; overflow-x: auto; font-size: var(--bk-type-label-l); color: var(--bk-on-surface); }
 .sg-dd { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.sg-dd section { background: var(--bk-panel); border: 1px solid var(--bk-hair); border-radius: 12px; padding: 16px; }
+.sg-dd section { background: var(--bk-surface-container); border: 1px solid var(--bk-outline-variant); border-radius: var(--bk-shape-l); padding: 16px; }
 .sg-dd ul { margin: 0; padding-left: 20px; }
 .sg-dd li { padding: 4px 0; }
 .sg-wide { max-width: 360px; }
@@ -43,6 +43,7 @@
       <li><a href="#direction">Direction</a></li>
       <li><a href="#color">Color</a></li>
       <li><a href="#type">Type</a></li>
+      <li><a href="#scales">Token scales</a></li>
       <li><a href="#space">Spacing, radius and layout</a></li>
       <li><a href="#buttons">Buttons</a></li>
       <li><a href="#prices">Price buttons</a></li>
@@ -87,16 +88,43 @@
     <caption class="sr-only">Type styles</caption>
     <thead><tr><th scope="col">Style</th><th scope="col">Sample</th><th scope="col">Family, size, weight</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Logo</th><td>{{ bk.wordmark() }}</td><td>Ron's logo art, an image 44 tall (34 on phones), on the ink panel only. Its gold and teal stay in the logo; the app keeps one green accent.</td></tr>
-      <tr><th scope="row">Page heading</th><td><span style="font-size:18px;font-weight:600">Week 4: 141 games</span></td><td>MIT Quailav, 18, 600</td></tr>
-      <tr><th scope="row">Card heading</th><td><span style="font-size:15px;font-weight:500">Moneyline</span></td><td>MIT Quailav, 15, 500</td></tr>
+      <tr><th scope="row">Logo</th><td>{{ bk.wordmark() }}</td><td>Ron's art: the round mascot badge and the wordmark, images 52 and 44 tall (42 and 34 on phones), on the ink panel only. Their gold and teal stay in the art; the app keeps one green accent.</td></tr>
+      <tr><th scope="row">Page heading</th><td><span style="font-size: var(--bk-type-title-s);font-weight: var(--bk-weight-strong)">Week 4: 141 games</span></td><td>MIT Quailav, 18, 600</td></tr>
+      <tr><th scope="row">Card heading</th><td><span style="font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">Moneyline</span></td><td>MIT Quailav, 15, 500</td></tr>
       <tr><th scope="row">Body</th><td>Pick a price to add it to the slip.</td><td>MIT Quailav, 15, regular, line height 1.45</td></tr>
-      <tr><th scope="row">Label</th><td class="dim" style="font-size:13px">Profit if it wins</td><td>MIT Quailav, 13, regular, second text color</td></tr>
-      <tr><th scope="row">Lead figure</th><td><span class="bk-figs" style="display:inline;margin:0"><span style="font-family:'MidCenturySans-Regular';font-size:32px">₳1,240,500</span></span></td><td>Mid Century Sans, 32, regular, tabular</td></tr>
-      <tr><th scope="row">Price</th><td><span style="font-family:'MidCenturySans-Regular';font-size:15px;font-weight:500">−110 +245</span></td><td>Mid Century Sans, 15, 500, tabular</td></tr>
+      <tr><th scope="row">Label</th><td class="dim" style="font-size: var(--bk-type-label-l)">Profit if it wins</td><td>MIT Quailav, 13, regular, second text color</td></tr>
+      <tr><th scope="row">Lead figure</th><td><span class="bk-figs" style="display:inline;margin:0"><span style="font-family:'MidCenturySans-Regular';font-size: var(--bk-type-display)">₳1,240,500</span></span></td><td>Mid Century Sans, 32, regular, tabular</td></tr>
+      <tr><th scope="row">Price</th><td><span style="font-family:'MidCenturySans-Regular';font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">−110 +245</span></td><td>Mid Century Sans, 15, 500, tabular</td></tr>
     </tbody>
   </table></div>
   <p class="dim bk-small">Sentence case everywhere. No italics. Money is whole bucks with commas (₳1,240,500), never decimals. Weights are regular, 500 and 600 only.</p>
+
+  <h2 id="scales">Token scales</h2>
+  <p>Every color, size, corner, and weight in Biscuit comes from a named token with one job. The names follow Material 3's roles (surface, on surface, primary, outline, error) so they read the same to anyone who knows that system. The look is Biscuit's own.</p>
+  <div class="table-scroll"><table>
+    <caption class="sr-only">Type scale tokens</caption>
+    <thead><tr><th scope="col">Type token</th><th scope="col" class="num">Size</th><th scope="col">Use</th></tr></thead>
+    <tbody>
+      {% for name, px, use in [('display', 32, 'The lead figure on the account page'), ('headline', 28, 'The chance on a market card'), ('title-l', 24, 'Total return on the slip'), ('title-m', 22, 'Balance and figure cards'), ('title-s', 18, 'Section headings'), ('body-l', 15, 'Body text, prices, card headings'), ('body-m', 14, 'Buttons, tickets, chips'), ('label-l', 13, 'Notes and labels'), ('label-s', 12, 'The line above a price, column headings')] %}
+      <tr><th scope="row"><code>--bk-type-{{ name }}</code></th><td class="num">{{ px }}</td><td>{{ use }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <div class="table-scroll"><table>
+    <caption class="sr-only">Shape and weight tokens</caption>
+    <thead><tr><th scope="col">Token</th><th scope="col" class="num">Value</th><th scope="col">Use</th></tr></thead>
+    <tbody>
+      {% for name, v, use in [('shape-xs', '6', 'Tags, the status badge'), ('shape-s', '8', 'Chips, quick stake buttons, ladder rows'), ('shape-m', '10', 'Buttons and inputs'), ('shape-l', '12', 'Cards and tickets'), ('shape-xl', '16', 'The slip, the mascot tile, the app panel'), ('weight-medium', '500', 'Figures, buttons, card headings'), ('weight-strong', '600', 'Section headings')] %}
+      <tr><th scope="row"><code>--bk-{{ name }}</code></th><td class="num">{{ v }}</td><td>{{ use }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <h3>States</h3>
+  <ul>
+    <li>Hover: the control moves up one surface step (<code>--bk-state-hover</code>). Nothing moves or grows.</li>
+    <li>Focus: a 2 pixel primary ring, 2 pixels off the control (<code>--bk-focus-ring</code>).</li>
+    <li>Chosen: a price on the slip fills with primary and reads "On slip". A chosen chip or menu item sits on the highest surface with an outline.</li>
+    <li>Disabled: the surface container, a faint outline, muted text, and no pointer.</li>
+    <li>Error: an error outline on the field and a note that says what to do.</li>
+  </ul>
 
   <h2 id="space">Spacing, radius and layout</h2>
   <div class="sg-space" aria-label="Spacing scale in pixels">
@@ -238,6 +266,8 @@
     <li>December 9, 2026: This guide, with disabled and error states added to buttons and the stake field.</li>
     <li>December 9, 2026: Boost cards with the old price struck through, a cash out button on open tickets, market price chart and trade ticket, fantasy lineup rail. All built from the same tickets, figures and slip parts.</li>
     <li>December 9, 2026: Microcopy pass from the Material, Microsoft and Shopify writing guides. Errors say what to do next, actions that move bucks say how to undo them, device neutral verbs, no abbreviations, and persuasion copy only behind the switch.</li>
+    <li>December 9, 2026: Tokens renamed to Material 3 style roles, with type, shape, and weight scales. No change to the look. The mascot badge joins the wordmark, and the full mascot sits on the account page.</li>
+    <li>December 9, 2026: Patterns shared by real sportsbooks, prediction markets, and fantasy apps: market cards, a rules drawer, price by order size, a contest lobby, a salary bar, draft rates, Open and Settled tabs, a slip bar on phones.</li>
     <li>December 9, 2026: Content pass against the 18F content guide, the plain language guidelines, and AP style. No eyebrow labels.</li>
     <li>December 9, 2026: Ron's gold and teal logo replaces the Heilo Champion wordmark and the green dot. Persuasion patterns start on.</li>
   </ol>

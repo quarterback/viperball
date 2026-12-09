@@ -225,7 +225,7 @@ def test_style_guide_draws_the_real_parts(fresh_db):
     # Every text color clears 4.5 to 1 on the cards it sits on.
     from stats_site.router import BISCUIT_COLORS, _bk_contrast as _contrast
     for token, hexv, _ in BISCUIT_COLORS:
-        if token in ("--bk-fg", "--bk-dim", "--bk-mute", "--bk-win", "--bk-loss"):
+        if token in ("--bk-on-surface", "--bk-on-surface-variant", "--bk-on-surface-muted", "--bk-primary", "--bk-error"):
             assert _contrast(hexv, "#11141c") >= 4.5, token
 
 
@@ -370,3 +370,11 @@ def test_fantasy_scores_each_play_at_its_game_value():
     # Touchdown 9, discount 6, snap kick 5, free kick 5, field goal 3, bell 0.5.
     assert points({"tds": 1}) == 9 and points({"discounts": 1}) == 6
     assert points({"dk_made": 1, "free_kicks_made": 1, "pk_made": 1, "keeper_bells": 1}) == 13.5
+
+
+def test_net_counts_open_positions_and_entries(fresh_db):
+    # Buying a market position moves bucks into play; it is not a loss.
+    dq_account.account()
+    dq_account.buy_position("s", "Season", "title|X", "Will X win?", "yes", 100, 5_000)
+    life = dq_account.lifetime()
+    assert life["net"] == 0 and life["in_play"] == 5_000

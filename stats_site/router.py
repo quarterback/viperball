@@ -7017,9 +7017,13 @@ def _book_markets(request, session_id, sess, season, acct):
         if rng == "4" and hist:
             last = hist[-1]["week"]
             shown = [h for h in hist if h["week"] >= last - 3] or hist
+        # The chart fits the prices shown, with a little room, as market apps do.
+        lo = max(0.0, min(h["p"] for h in shown) - 0.05) if shown else 0.0
+        hi = min(1.0, max(h["p"] for h in shown) + 0.05) if shown else 1.0
         if len(shown) > 1:
             n = len(shown) - 1
-            pts = " ".join(f"{i * 600 / n:.1f},{150 - h['p'] * 140:.1f}" for i, h in enumerate(shown))
+            pts = " ".join(f"{i * 600 / n:.1f},{150 - (h['p'] - lo) / (hi - lo) * 140:.1f}"
+                           for i, h in enumerate(shown))
         mine = []
         for pos in held.get(cid, []):
             pos["value"] = dq_market.sale_value(c, pos["side"], pos["shares"])
@@ -7037,7 +7041,7 @@ def _book_markets(request, session_id, sess, season, acct):
                                "no": dq_market.cost_to_buy(c, "no", size) * (1 + dq_market.FEE) / size})
         side = "no" if request.query_params.get("side") == "no" else "yes"
         detail = {"c": c, "yes": round(p * 100), "no": round((1 - p) * 100), "points": pts,
-                  "range": rng, "ladder": ladder, "side": side,
+                  "range": rng, "ladder": ladder, "side": side, "lo": round(lo * 100), "hi": round(hi * 100),
                   "volume": sum(int(h.get("shares") or 0) for h in hist),
                   "closes": {"title": "after the national championship game",
                              "playoff": "when the playoff field is announced",
@@ -7402,16 +7406,17 @@ def _bk_contrast(a, b):
 
 #: Biscuit's color tokens, as set in templates/_book_kit.html.
 BISCUIT_COLORS = [
-    ("--bk-bg", "#0b0d14", "Page of the app; the inside of inputs and the slip summary"),
-    ("--bk-panel", "#11141c", "Cards: games, markets, tickets, the slip"),
-    ("--bk-raise", "#181c27", "Controls at rest: price buttons, secondary buttons"),
-    ("--bk-step", "#1f2431", "Hover, and the chosen item in a menu or switch"),
-    ("--bk-line", "#6b7487", "Borders of controls (3 to 1 or more against the panel)"),
-    ("--bk-fg", "#eef0f5", "Main text, and the primary button"),
-    ("--bk-dim", "#a3a9b8", "Second text: labels, notes, matchups on a ticket"),
-    ("--bk-mute", "#8a91a3", "Column headings only"),
-    ("--bk-win", "#4cc38a", "The one accent: a chosen price, money won, focus ring"),
-    ("--bk-loss", "#f07178", "Money lost"),
+    ("--bk-surface", "#0b0d14", "Page of the app; the inside of inputs and the slip summary"),
+    ("--bk-surface-container", "#11141c", "Cards: games, markets, tickets, the slip"),
+    ("--bk-surface-container-high", "#181c27", "Controls at rest: price buttons, secondary buttons"),
+    ("--bk-surface-container-highest", "#1f2431", "Hover, and the chosen item in a menu or switch"),
+    ("--bk-outline", "#6b7487", "Borders of controls (3 to 1 or more against the panel)"),
+    ("--bk-on-surface", "#eef0f5", "Main text, and the primary button"),
+    ("--bk-on-surface-variant", "#a3a9b8", "Second text: labels, notes, matchups on a ticket"),
+    ("--bk-on-surface-muted", "#8a91a3", "Column headings only"),
+    ("--bk-primary", "#4cc38a", "The one accent: a chosen price, money won, focus ring"),
+    ("--bk-error", "#f07178", "Money lost"),
+    ("--bk-inverse-surface", "#eef0f5", "The primary button's fill, with ink text on it"),
 ]
 
 
