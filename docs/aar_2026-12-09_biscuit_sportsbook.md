@@ -282,6 +282,14 @@ Checks: smoke only, 24 passed, with new tests for program settlement (top 5 and 
 - Player list: fantasy apps list players in short stacked rows on phones. The pool now shows the name, then position and matchup, then FPPG, Proj, Salary and Rost% with small labels, with Add on the right.
 - Filters: chips scroll in one row on phones, and search and sort share a line; sort applies on change.
 
+**A market's page and the top bar.** Ron then sent a market's page on a phone: the mode bar wrapped Activity onto a second row, the rules button sat under the question, the price boxes were uneven (Yes across the top, No and Model below with a gap), and a wrapped line started with a bullet. Now:
+- The four modes stay in one row.
+- The badge, question and rules button share a row, and the question wraps between them.
+- Yes, No and Model are three even boxes, label over figure, with the chance and multiplier as short lines.
+- Closes sits on its own line, so no line starts with a bullet.
+- Buy Yes and Buy No stay pinned to the bottom of the screen until the trade ticket scrolls into view, as Kalshi and Robinhood do; tapping one picks that side and scrolls to the ticket.
+- The top bar is one row on phones: the odds switch, the balance with a + ₳100K deposit button, and a round Account button. The labels drop off, and screen readers still hear "Deposit ₳100,000" and "Account".
+
 **Fixed on the way.** Screen reader labels inside the chip rows sat outside the scrolling row and stretched Markets and Fantasy to more than three times the phone's width, which zoomed the whole page out on a phone. The chip rows now hold them.
 
-Checks: smoke only, 25 passed, with a new test for team groups (conference and Top 25 membership, the board chips, Markets and the pool filtered by a conference, an unknown group falling back to all). Phone screenshots (iPhone 13 size) of the board on Top 25 and on a conference, Markets, Markets on Top 25 by poll rank and the player pool, and a desktop board, were looked at; no page is wider than the screen and no script errors.
+Checks: smoke only, 25 passed, with a new test for team groups (conference and Top 25 membership, the board chips, Markets and the pool filtered by a conference, an unknown group falling back to all). Phone screenshots (iPhone 13 size) of the board on Top 25 and on a conference, Markets, Markets on Top 25 by poll rank, the player pool, a market's page with the pinned buttons and trade ticket, Activity and the account page, and a desktop board, were looked at; no page is wider than the screen and no script errors.

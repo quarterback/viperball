@@ -56,6 +56,7 @@
   background: var(--bk-primary); color: var(--bk-on-primary); font: inherit; font-size: var(--bk-type-label-l); font-weight: var(--bk-weight-strong); }
 .bk-wallet button:hover { background: #34d399; }
 .bk-top-r > .bk-btn { border-radius: var(--bk-shape-full); min-height: 44px; }
+.bk-wallet .sm, .bk-acct .sm { display: none; }
 .bk-logo { display: block; height: 44px; width: auto; }
 .bk-hero { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
 @media (max-width: 800px) { .bk-hero { grid-template-columns: 1fr; } .bk-mascot { max-width: 200px; } }
@@ -370,6 +371,15 @@
 .bk-card { background: var(--bk-surface-container); border: 1px solid var(--bk-outline-variant); border-radius: var(--bk-shape-l); padding: 12px; display: grid; gap: 10px; align-content: start; }
 .bk-card:hover { border-color: rgba(255,255,255,.16); }
 .bk-card-top { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+/* A market's page: badge, question, rules button in one row; the question wraps between them */
+.bk-dtop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
+.bk-dtop .bk-mono { margin-top: 2px; }
+.bk-dots > span + span::before { content: "•"; margin-right: 6px; color: var(--bk-on-surface-muted); }
+.bk-dots > .bk-closes { flex-basis: 100%; }
+.bk-dots > .bk-closes::before { content: none; }
+.bk-tradebar { display: none; }
+.bk-figs.bk-figs3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bk-figs.bk-figs3 div:first-child { grid-column: auto; }
 .bk-prob { height: 6px; border-radius: 3px; background: var(--bk-surface-container-highest); overflow: hidden; }
 .bk-prob span { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--bk-primary); }
 .bk-card h3 { margin: 0; font-size: var(--bk-type-body-l); font-weight: var(--bk-weight-medium); }
@@ -403,8 +413,8 @@
 .bk-legend { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .bk-contest.whale { border-color: var(--bk-boost-outline); }
 .bk-yn .mx { margin-left: 6px; font-size: var(--bk-type-label-s); font-weight: var(--bk-weight-medium); opacity: .8; }
-.bk-yn .yes { background: var(--bk-primary-container); border-color: var(--bk-primary-outline); color: #6ee7b7; }
-.bk-yn .no { background: var(--bk-error-container); border-color: var(--bk-error-outline); color: #fda4af; }
+.bk-yn .yes, .bk-tradebar .yes { background: var(--bk-primary-container); border-color: var(--bk-primary-outline); color: #6ee7b7; }
+.bk-yn .no, .bk-tradebar .no { background: var(--bk-error-container); border-color: var(--bk-error-outline); color: #fda4af; }
 .bk-yn .yes:hover { background: var(--bk-primary) !important; border-color: var(--bk-primary); color: var(--bk-on-primary); }
 .bk-yn .no:hover { background: var(--bk-error) !important; border-color: var(--bk-error); color: #1a0408; }
 .bk-rules { background: var(--bk-surface-container); border: 1px solid var(--bk-outline-variant); border-radius: var(--bk-shape-l); padding: 8px 16px; margin: 12px 0; font-size: var(--bk-type-body-m); }
@@ -477,8 +487,33 @@
   .bk-pooltab .bk-pos { margin: 0; }
   .bk-filter { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; }
   .bk-filter .bk-field { min-width: 0; width: 100%; }
-  .bk-nav { display: flex; }
-  .bk-nav a { flex: 1; justify-content: center; padding: 0 8px; }
+  /* Top bar on a phone: one row for odds, balance, deposit and account, labels dropped */
+  .bk-top { padding-bottom: 12px; gap: 10px; }
+  .bk-top-r { flex-wrap: nowrap; width: 100%; gap: 6px; }
+  .bk-top-r .bk-lbl { display: none; }
+  .bk-fmt { min-height: 40px; padding: 3px; flex: none; }
+  .bk-fmt button { min-width: 0; padding: 0 8px; min-height: 32px; }
+  .bk-wallet { flex: 1 1 auto; min-width: 0; justify-content: space-between; gap: 6px; min-height: 40px; padding: 3px 3px 3px 12px; }
+  .bk-wallet .amt { font-size: var(--bk-type-body-l); }
+  .bk-wallet button { min-height: 32px; padding: 0 10px; }
+  .bk-wallet .lg, .bk-acct .lg { display: none; }
+  .bk-wallet .sm, .bk-acct .sm { display: inline; }
+  .bk-top-r > .bk-acct { flex: none; min-height: 40px; width: 40px; padding: 0; justify-content: center; }
+  .bk-nav { display: flex; flex-wrap: nowrap; }
+  .bk-nav a { flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 4px; font-size: var(--bk-type-body-m); white-space: nowrap; }
+  .bk-nav .bk-count { margin-left: 4px; }
+  .bk-figs.bk-figs3 .lg { display: none; }
+  .bk-figs.bk-figs3 .mxl { display: block; }
+  .bk-tradebar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bk-surface-container); border-top: 1px solid var(--bk-outline-variant);
+    box-shadow: 0 -8px 24px rgba(0,0,0,.5); transition: transform 160ms var(--bk-ease); }
+  .bk-tradebar .bk-btn { min-height: 48px; justify-content: center; font-weight: var(--bk-weight-strong); }
+  .bk-tradebar.off { transform: translateY(110%); }
+  /* Prices on a market's page: three short boxes side by side, label over figure */
+  .bk-figs.bk-figs3 div { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; padding: 10px 12px; }
+  .bk-figs.bk-figs3 dd, .bk-figs.bk-figs3 div:first-child dd { font-size: var(--bk-type-title-m); order: 2; }
+  .bk-figs.bk-figs3 dt { order: 1; }
+  .bk-figs.bk-figs3 dt small { font-size: var(--bk-type-label-xs); }
   .bk-odd > span b { font-size: var(--bk-type-body-m); }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -537,9 +572,9 @@
     {{ fmt_toggle(fmt, back) }}
     <div class="bk-wallet">
       <span class="bk-lbl">Balance</span><span class="amt">{{ money(balance) }}</span>
-      <form method="post" action="/stats/biscuit/deposit"><input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="amount" value="{{ step }}"><button type="submit"><span aria-hidden="true">+</span>Deposit {{ money(step) }}</button></form>
+      <form method="post" action="/stats/biscuit/deposit"><input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="amount" value="{{ step }}"><button type="submit" aria-label="Deposit {{ money(step) }}"><span aria-hidden="true">+</span><span class="lg" aria-hidden="true">Deposit {{ money(step) }}</span><span class="sm" aria-hidden="true">{% if step % 1000 == 0 %}₳{{ step // 1000 }}K{% else %}{{ money(step) }}{% endif %}</span></button></form>
     </div>
-    {% if account %}<a class="bk-btn" href="/stats/biscuit">Account</a>{% endif %}
+    {% if account %}<a class="bk-btn bk-acct" href="/stats/biscuit" aria-label="Account"><svg class="sm" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6m0 1.5c-3 0-5.5 1.5-5.5 3.5V14h11v-1c0-2-2.5-3.5-5.5-3.5"/></svg><span class="lg">Account</span></a>{% endif %}
   </div>
 </div>
 {%- endmacro %}

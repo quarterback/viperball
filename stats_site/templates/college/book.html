@@ -342,14 +342,14 @@
     {% set mbase = here ~ '?view=markets' %}
     {% if mk.detail %}{% set d = mk.detail %}{% set c = d.c %}
     <p><a href="{{ mbase }}"><span aria-hidden="true">← </span>All Markets</a></p>
-    {% set k = bk_mark(c.team) %}<div class="bk-card-top"><span class="bk-mono" style="background:{{ k.bg }};color:{{ k.fg }}" aria-hidden="true">{{ k.mono or 'WK' }}</span><h2 style="margin:0">{{ c.question }}{% if d.sub %}<small class="bk-sub">{{ d.sub }}</small>{% endif %}{{ bk.info('i-rules', d.rule ~ ' Source: season results. Trading closes ' ~ d.closes ~ '. Winning shares settle at ₳' ~ mk.share ~ ', losing shares at ₳0.', 'Market rules') }}</h2></div>
-    <p class="bk-meta-line">{{ mk.types[c.type] }} • Vol {{ bk.money(d.volume) }} • <span class="{{ 'up' if d.stats.week_change > 0 else 'down' if d.stats.week_change < 0 }}">Wk Δ {{ '%+.1f'|format(d.stats.week_change) if d.stats.week_change else 'Unch' }}</span> • Closes {{ d.closes }}</p>
+    {% set k = bk_mark(c.team) %}<div class="bk-card-top bk-dtop"><span class="bk-mono" style="background:{{ k.bg }};color:{{ k.fg }}" aria-hidden="true">{{ k.mono or 'WK' }}</span><h2 style="margin:0">{{ c.question }}{% if d.sub %}<small class="bk-sub">{{ d.sub }}</small>{% endif %}</h2>{{ bk.info('i-rules', d.rule ~ ' Source: season results. Trading closes ' ~ d.closes ~ '. Winning shares settle at ₳' ~ mk.share ~ ', losing shares at ₳0.', 'Market rules') }}</div>
+    <p class="bk-meta-line bk-dots"><span>{{ mk.types[c.type] }}</span><span>Vol {{ bk.money(d.volume) }}</span><span class="{{ 'up' if d.stats.week_change > 0 else 'down' if d.stats.week_change < 0 }}">Wk Δ {{ '%+.1f'|format(d.stats.week_change) if d.stats.week_change else 'Unch' }}</span><span class="bk-closes">Closes {{ d.closes }}</span></p>
     {% if not c.resolved %}<p class="bk-flags">{{ bk.edge(d.stats.edge, d.stats.edge_side) }}{{ bk.shift(d.stats.desk_shift) }}</p>{% endif %}
     <div class="bk-layout">
       <div>
-        <dl class="bk-figs" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
-          <div><dt>Yes<small>{{ d.yes }}% Chance{% if odds_fmt == 'trade' and d.yes %} • {{ bk.mx(100 / d.yes) }} Max Return{% endif %}</small></dt><dd>₳{{ d.yes }}</dd></div>
-          <div><dt>No<small>{{ d.no }}% Chance{% if odds_fmt == 'trade' and d.no %} • {{ bk.mx(100 / d.no) }} Max Return{% endif %}</small></dt><dd>₳{{ d.no }}</dd></div>
+        <dl class="bk-figs bk-figs3">
+          <div><dt>Yes<small>{{ d.yes }}%<span class="lg"> Chance</span>{% if odds_fmt == 'trade' and d.yes %}<span class="lg"> •</span> <span class="mxl">{{ bk.mx(100 / d.yes) }}<span class="lg"> Max Return</span></span>{% endif %}</small></dt><dd>₳{{ d.yes }}</dd></div>
+          <div><dt>No<small>{{ d.no }}%<span class="lg"> Chance</span>{% if odds_fmt == 'trade' and d.no %}<span class="lg"> •</span> <span class="mxl">{{ bk.mx(100 / d.no) }}<span class="lg"> Max Return</span></span>{% endif %}</small></dt><dd>₳{{ d.no }}</dd></div>
           <div><dt>Model</dt><dd>{{ d.model }}%</dd></div>
         </dl>
         {% if d.points %}
@@ -401,6 +401,25 @@
         </table></div>
       </div>
       {% if not c.resolved %}
+      <nav class="bk-tradebar" id="mk-bar" aria-label="Trade this market">
+        <a class="bk-btn yes" href="{{ mbase }}&market={{ c.id|urlencode }}&side=yes#mk-form" data-side="yes">Buy Yes ₳{{ d.yes }}</a>
+        <a class="bk-btn no" href="{{ mbase }}&market={{ c.id|urlencode }}&side=no#mk-form" data-side="no">Buy No ₳{{ d.no }}</a>
+      </nav>
+      <script>
+      /* Phones: Yes and No stay pinned at the bottom until the trade ticket is on screen, as market apps do. */
+      (function () {
+        var bar = document.getElementById('mk-bar'), form = document.getElementById('mk-form');
+        if (!bar || !form) return;
+        bar.querySelectorAll('[data-side]').forEach(function (a) {
+          a.addEventListener('click', function (e) {
+            var r = form.querySelector('input[name=side][value=' + a.dataset.side + ']'); if (!r) return;
+            e.preventDefault(); r.checked = true; r.dispatchEvent(new Event('change', {bubbles: true}));
+            form.scrollIntoView({behavior: 'smooth', block: 'start'});
+          });
+        });
+        if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { bar.classList.toggle('off', es[0].isIntersecting); }).observe(form);
+      })();
+      </script>
       <form method="post" action="{{ here }}/market" class="bk-slip" id="mk-form" data-b="{{ c.b }}" data-qy="{{ c.qy }}" data-qn="{{ c.qn }}">
         <h2 style="margin-top:0">Trade{{ bk.info('i-trade', 'Each share settles at ₳' ~ mk.share ~ ' if your side is right. Cost leaves your balance on purchase. Sell back anytime before settlement at the current price, less the fee.', 'Trading rules', true) }}</h2>
         <input type="hidden" name="market" value="{{ c.id }}">
