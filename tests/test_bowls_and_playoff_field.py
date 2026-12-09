@@ -49,20 +49,56 @@ def _wait(sim_jobs, sid):
 
 
 def test_playoff_teams_never_play_a_bowl(tmp_path, monkeypatch):
+    # Pick a field that differs from the top of the standings before the
+    # final regular-season week announces it.
+    from engine.season import Season
+    monkeypatch.setattr(Season, "get_playoff_teams",
+                        lambda self, n=4: self.get_standings_sorted()[-n:])
     client, base, season, sim_jobs, sid = _season(tmp_path, monkeypatch)
-    # Pick a playoff field that differs from the top of the standings, the
-    # way auto bids and the power index can.
-    worst = [t for t in season.get_standings_sorted()][-4:]
-    monkeypatch.setattr(season, "get_playoff_teams", lambda n=4: worst[:n])
+    field = {t.team_name for t in season.get_standings_sorted()[-4:]}
+    # Both fields are announced, but no postseason game has been played.
+    assert season._postseason_announced
+    assert set(season.playoff_seeds) == field
+    assert season.playoff_bracket and all(not g.completed for g in season.playoff_bracket)
+    assert season.bowl_games and all(not b.game.completed for b in season.bowl_games)
+    assert all(g.home_score is None and g.away_score is None for g in season.playoff_bracket)
+    assert season.champion is None
+    bowl_teams = {x for bg in season.bowl_games for x in (bg.game.home_team, bg.game.away_team)}
+    assert bowl_teams and not (bowl_teams & field)
+    before = list(season.postseason_field())
+    bowls = [(b.name, b.game.home_team, b.game.away_team) for b in season.bowl_games]
+    opening = [(g.home_team, g.away_team) for g in season.playoff_bracket]
+    response = client.get(base + "/season/playoff-bracket")
+    response.raise_for_status()
+    assert response.json()["field"] == before
+    assert len(response.json()["bracket"]) == len(opening)
+    assert response.json()["rounds"]
+    response = client.get(base + "/season/bowl-results")
+    response.raise_for_status()
+    assert all(not b["game"]["completed"] for b in response.json()["bowl_results"])
+    page = client.get(f"/stats/college/{sid}/playoffs")
+    page.raise_for_status()
+    assert "Playoff field (4 teams)" in page.text
+    assert "The postseason field is final" in page.text
+    assert "Scheduled" in page.text
+    # The selected teams are retained even if the selector would now change.
+    monkeypatch.setattr(Season, "get_playoff_teams",
+                        lambda self, n=4: self.get_standings_sorted()[:n])
     client.post(base + "/season/bowls").raise_for_status()
     _wait(sim_jobs, sid)
-    bowl_teams = {x for bg in season.bowl_games for x in (bg.game.home_team, bg.game.away_team)}
-    field = {t.team_name for t in worst}
-    assert bowl_teams and not (bowl_teams & field)
+    assert all(b.game.completed for b in season.bowl_games)
+    assert not any(g.completed for g in season.playoff_bracket)
+    assert before == season.postseason_field()
+    assert bowls == [(b.name, b.game.home_team, b.game.away_team) for b in season.bowl_games]
     # Only six teams are left, so at most three bowls are played.
     assert len(season.bowl_games) <= 3
     client.post(base + "/season/playoffs").raise_for_status()
     _wait(sim_jobs, sid)
     played = {x for g in season.playoff_bracket for x in (g.home_team, g.away_team)}
-    assert played <= field
+    assert played == field
     assert not (played & bowl_teams)
+    assert all(g.completed for g in season.playoff_bracket)
+    assert len(season.playoff_bracket) == 3
+    assert opening == [(g.home_team, g.away_team) for g in season.playoff_bracket[:len(opening)]]
+    assert before == season.postseason_field()
+    assert season.champion in field
