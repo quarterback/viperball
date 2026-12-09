@@ -7059,9 +7059,31 @@ def _book_markets(request, session_id, sess, season, acct):
                              "special": "when the week's games are final"}[c["type"]],
                   "trades": list(reversed(hist[-40:])), "mine": mine, "model": round(c.get("model", 0) * 100),
                   "rule": _bk_market_rule(c)}
-    return {"rows": rows, "type": typ, "sort": sort, "q": request.query_params.get("q") or "", "detail": detail,
+    # Open contracts in each tab, for the tab counts.
+    counts = {}
+    for c in m["contracts"].values():
+        if not c.get("resolved"):
+            counts[c["type"]] = counts.get(c["type"], 0) + 1
+    pg = _bk_page(request, rows, BK_PAGE["markets"])
+    return {"rows": pg["rows"], "pg": pg, "counts": counts, "open_total": sum(counts.values()),
+            "type": typ, "sort": sort, "q": request.query_params.get("q") or "", "detail": detail,
             "types": dq_market.TYPE_LABEL, "fee": dq_market.FEE, "share": dq_market.SHARE,
             "order_limit": dq_market.order_limit(), "depth": dq_market.DEPTH}
+
+
+#: Rows a page in Biscuit's long lists.
+BK_PAGE = {"markets": 24, "pool": 25, "settled": 20}
+
+
+def _bk_page(request, items: list, per: int) -> dict:
+    """One page of a long list: the rows, the page number and the count."""
+    try:
+        page = int(request.query_params.get("page") or 1)
+    except ValueError:
+        page = 1
+    pages = max(1, -(-len(items) // per))
+    page = min(max(1, page), pages)
+    return {"rows": items[(page - 1) * per: page * per], "page": page, "pages": pages, "total": len(items)}
 
 
 def _bk_market_sub(c: dict) -> str:
@@ -7133,7 +7155,8 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
         wk = st["contests"].get(str(past[0]["week"]), {}).get(past[0]["contest"])
         last_standings = (wk or {}).get("standings")
     return {"week": fweek, "slots": dq_fantasy.SLOTS, "draft": draft, "cap": dq_fantasy.CAP,
-            "spent": dq_fantasy.salary(draft), "open_slots": open_slots, "pool": shown[:60], "pool_total": len(shown),
+            "spent": dq_fantasy.salary(draft), "open_slots": open_slots, "pool": (pool_pg := _bk_page(request, shown, BK_PAGE["pool"]))["rows"], "pool_pg": pool_pg,
+            "pool_total": len(shown),
             "positions": dq_fantasy.SCORING_POSITIONS, "pos": pos, "pos_ab": _BK_POS, "slot_ab": _BK_SLOT, "q": request.query_params.get("q") or "",
             "in_lineup": in_lineup, "contests": list(contests.values()), "entered": entered,
             "payouts": {c["key"]: dq_fantasy.payouts(c["fee"], c["size"], c["key"]) for c in contests.values()},
@@ -7325,9 +7348,12 @@ def college_book(request: Request, session_id: str):
         request, section="college", session_id=session_id,
         season_name=getattr(season, "name", "Season"),
         week=week, board=board, view=view, game=game, mk=mk, fx=fx,
-        positions_open=positions_open, positions_closed=acct.positions(session_id, status="closed"),
+        positions_open=positions_open,
+        settled_pg=_bk_page(request, [{"kind": "bet", "b": b} for b in settled]
+                            + [{"kind": "pos", "p": p} for p in acct.positions(session_id, status="closed")],
+                            BK_PAGE["settled"]),
         entries=entries_all,
-        account=acct.account(), open_bets=open_bets, settled=settled[:100],
+        account=acct.account(), open_bets=open_bets, settled=settled,
         fresh=fresh, fresh_won=fresh_won, fresh_total=sum(b["payout"] for b in fresh_won),
         picked=picked, season_net=season_net, hooks=hooks,
         status=acct.status(), tier_up=sess.pop("dq_tier_up", None),

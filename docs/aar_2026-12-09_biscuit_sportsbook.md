@@ -239,3 +239,16 @@ Checks: smoke only, 19 passed, with two new tests: the win condition lines and t
 - The top 5 special lists only once a poll or a record ranks teams; before week 1 there is no top 5.
 
 Checks: smoke only (the Biscuit tests, the frozen NiceGUI check, and the root check), with one new test covering winner take all payouts, the depth rescale, the order cap, alt line and milestone settlement, SGP pricing of a milestone, the new market kinds, selling from Activity, the new contests, and The Sharp's lineup. A scratch run played six weeks and confirmed specials settle and award markets list. Screenshots of win totals, awards, a special's trade ticket, Activity with Sell, the board, a same game parlay with the SGP badge, the contest lobby, the player pool, market cards after a Desk trade, and boosts with persuasion off were looked at; no script errors.
+
+## Paging and tabs
+
+**Ask.** Ron asked whether the new markets came with pagination or tabs, since one long scroll would not work.
+
+**What was built.**
+- A shared pager (`bk.pager` in the kit, `_bk_page()` in the router) for Markets (24 cards a page), the player pool (25 players a page), and settled bets and positions together (20 a page). A page number past the end falls back to the last page, and a bad one to the first.
+- Markets tabs show how many open markets each holds, and tabs with none are left out.
+- A game's page groups its markets into tabs: Main, Alt Lines, Team Totals, Players, Scoring, Officiating. Each tab shows its count and how many of its prices are picked. The tabs switch on the page itself, so picks in other tabs stay on the slip; arrow keys move between tabs, and without script every group shows.
+- The board shows ten games a page with a team search. Paging there is also on the page, so picks made on page 1 stay on the slip while you browse page 3.
+- The fantasy position menu became a row of position chips.
+
+Checks: smoke only, 21 passed, with a new test for the pager's edges, the market page sizes, the game tabs and the pool pager. On a 60 team league: 109 markets on 5 pages, 28 games on 3 board pages, a team search, game tabs with a pick held across tabs, and the pool pager were looked at; no script errors.

@@ -325,6 +325,27 @@
 .bk-chips a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: var(--bk-shape-full); border: 1px solid var(--bk-outline-variant);
   color: var(--bk-on-surface-variant); text-decoration: none; font-size: var(--bk-type-body-m); }
 .bk-chips a:hover { background: var(--bk-state-hover); color: var(--bk-on-surface); }
+.bk-chips a .bk-count { margin-left: 6px; }
+.bk-tabs { display: flex; gap: 4px; overflow-x: auto; margin: 12px 0; padding-bottom: 2px; scrollbar-width: thin; }
+.bk-tabs [role=tab] { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: var(--bk-shape-full);
+  border: 1px solid var(--bk-outline-variant); background: transparent; color: var(--bk-on-surface-variant); font: inherit; font-size: var(--bk-type-label-l, 14px); cursor: pointer; }
+.bk-tabs [role=tab]:hover { background: var(--bk-state-hover); color: var(--bk-on-surface); }
+.bk-tabs [role=tab][aria-selected=true] { background: var(--bk-on-surface); border-color: var(--bk-on-surface); color: var(--bk-surface); font-weight: var(--bk-weight-strong); }
+.bk-tabs [role=tab][aria-selected=true] .bk-count { background: var(--bk-surface); color: var(--bk-on-surface); }
+.bk-picked { font-size: var(--bk-type-label-xs); color: var(--bk-primary); font-weight: var(--bk-weight-strong); }
+.bk-tabs [role=tab][aria-selected=true] .bk-picked { color: #047857; }
+.bk-pane[hidden], .bk-game[hidden] { display: none; }
+.bk-find { margin: 0 0 8px; }
+.bk-find .bk-field { width: min(320px, 100%); }
+.bk-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 16px 0; }
+.bk-pager[hidden] { display: none; }
+.bk-pager a, .bk-pager button { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 0 12px;
+  border-radius: var(--bk-shape-s, 8px); border: 1px solid var(--bk-outline-variant); background: transparent; color: var(--bk-on-surface);
+  font: inherit; text-decoration: none; cursor: pointer; font-variant-numeric: tabular-nums; }
+.bk-pager a:hover, .bk-pager button:hover:not(:disabled) { background: var(--bk-state-hover); }
+.bk-pager [aria-current] { background: var(--bk-on-surface); border-color: var(--bk-on-surface); color: var(--bk-surface); font-weight: var(--bk-weight-strong); }
+.bk-pager .off, .bk-pager button:disabled { opacity: .4; cursor: default; }
+.bk-pager .dim { margin-left: 8px; font-size: var(--bk-type-label-s); }
 .bk-chips a[aria-current] { background: var(--bk-on-surface); border-color: var(--bk-on-surface); color: var(--bk-surface); font-weight: var(--bk-weight-strong); }
 .bk-field { min-height: 40px; border-radius: var(--bk-shape-m); border: 1px solid var(--bk-outline); background: var(--bk-surface); color: var(--bk-on-surface); padding: 0 12px; font: inherit; }
 .bk-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
@@ -503,3 +524,12 @@
 {% macro edge(v, side) -%}{% if v|abs >= 3 %}<span class="bk-edge {{ side }}" title="Desk model against the market price">Desk Edge {{ '%+.0f'|format(v|abs) }}% {{ side|capitalize }}</span>{% endif %}{%- endmacro %}
 {# The Desk's last move on this price, in points of chance. #}
 {% macro shift(v) -%}{% if v|abs >= 0.5 %}<span class="bk-shift" title="The Desk's last trade moved the Yes price">Desk Shift {% if v > 0 %}<span aria-hidden="true">▲</span><span class="sr-only">up</span>{% else %}<span aria-hidden="true">▼</span><span class="sr-only">down</span>{% endif %} {{ '%.1f'|format(v|abs) }}</span>{% endif %}{%- endmacro %}
+{# Pages for a long list. pg holds page, pages and total; url already has a query string. #}
+{% macro pager(url, pg, what) -%}
+{% if pg.pages > 1 %}<nav class="bk-pager" aria-label="{{ what }} pages">
+  {% if pg.page > 1 %}<a href="{{ url }}&page={{ pg.page - 1 }}" aria-label="Previous page">‹ Prev</a>{% else %}<span class="off" aria-hidden="true">‹ Prev</span>{% endif %}
+  {% for n in range(1, pg.pages + 1) %}{% if n == 1 or n == pg.pages or (n - pg.page)|abs <= 1 %}<a href="{{ url }}&page={{ n }}" aria-label="Page {{ n }}"{% if n == pg.page %} aria-current="page"{% endif %}>{{ n }}</a>{% elif (n - pg.page)|abs == 2 %}<span aria-hidden="true">…</span>{% endif %}{% endfor %}
+  {% if pg.page < pg.pages %}<a href="{{ url }}&page={{ pg.page + 1 }}" aria-label="Next page">Next ›</a>{% else %}<span class="off" aria-hidden="true">Next ›</span>{% endif %}
+  <span class="dim">Page {{ pg.page }} of {{ pg.pages }} • {{ '{:,}'.format(pg.total) }} {{ what }}</span>
+</nav>{% endif %}
+{%- endmacro %}

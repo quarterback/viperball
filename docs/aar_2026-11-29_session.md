@@ -226,3 +226,5 @@
 
 
 76. **Biscuit: high stakes.** Markets add win totals, player awards and weekly specials, a market maker eight times as deep, an order cap of ₳250,000 times status, Wk Δ, Desk Shift and Desk Edge badges, and one click Sell in Activity. The Sportsbook adds alt spreads, alt totals, 2+ touchdown and 150+ yard milestones, an SGP badge and a fair value badge on boosts. Fantasy adds the Whale Bowl and the Boss Battle against The Sharp (AI), a scoring pill and Big Play Upside tags. Sportsbook limits were left as they were, since the spec's figures would have cut them. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
+
+77. **Biscuit: paging and tabs.** Markets, the player pool and settled bets are paged; the board pages ten games at a time with a team search; a game's markets sit in tabs that keep picks on the slip. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).

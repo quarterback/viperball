@@ -68,13 +68,17 @@
         {% if game %}
           <p><a href="{{ here }}"><span aria-hidden="true">← </span>All Games</a></p>
           <h2>{{ game.away }} at {{ game.home }}{% if game.neutral %} <span class="dim">({{ game.neutral }})</span>{% endif %}</h2>
-          <nav class="bk-chips" aria-label="Kinds of market in this game">
-            {% for f in game.markets|map(attribute='family')|unique %}<a href="#fam-{{ f }}">{{ family_label[f] }}</a>{% endfor %}
-          </nav>
-          <div class="bk-markets">
-            {% set ns = namespace(fam='') %}
-            {% for m in game.markets %}
-              {% if m.family != ns.fam %}{% set ns.fam = m.family %}<h3 class="bk-fam" id="fam-{{ m.family }}">{{ family_label[m.family] }}</h3>{% endif %}
+          {% set groups = [('main', 'Main', ['moneyline', 'spread', 'total']), ('alt', 'Alt Lines', ['alt_spread', 'alt_total']),
+                           ('team', 'Team Totals', ['team_total']), ('players', 'Players', ['player_yards', 'player_td', 'player_td2', 'player_ms', 'player_kp', 'player_tackles']),
+                           ('scoring', 'Scoring', ['first_score', 'pindown', 'discount', 'half_point', 'bells', 'touchdowns', 'snap_kicks']),
+                           ('officiating', 'Officiating', ['flags', 'overturn', 'challenge'])] %}
+          <div class="bk-tabs" role="tablist" aria-label="Kinds of market in this game" data-tabs hidden>
+            {% for key, label, kinds in groups %}{% set n = game.markets|selectattr('kind', 'in', kinds)|list|length %}{% if n %}<button type="button" role="tab" id="tab-{{ key }}" aria-controls="pane-{{ key }}" aria-selected="false" tabindex="-1">{{ label }}<span class="bk-count">{{ n }}</span><span class="bk-picked" hidden></span></button>{% endif %}{% endfor %}
+          </div>
+          {% for key, label, kinds in groups %}{% set ms = game.markets|selectattr('kind', 'in', kinds)|list %}{% if ms %}
+          <section class="bk-markets bk-pane" role="tabpanel" id="pane-{{ key }}" aria-labelledby="tab-{{ key }}">
+            <h3 class="bk-fam">{{ label }}</h3>
+            {% for m in ms %}
               <fieldset class="bk-market">
                 <legend>{{ m.label }}</legend>
                 <div class="bk-opts">
@@ -82,7 +86,41 @@
                 </div>
               </fieldset>
             {% endfor %}
-          </div>
+          </section>
+          {% endif %}{% endfor %}
+          <script>
+          /* Tabs for a game's markets. Without script every group shows. Picks in hidden tabs stay on the slip. */
+          (function () {
+            var bar = document.querySelector('[data-tabs]'); if (!bar) return;
+            var tabs = Array.prototype.slice.call(bar.querySelectorAll('[role=tab]'));
+            function show(t, focus) {
+              tabs.forEach(function (x) {
+                var on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1;
+                document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
+              });
+              if (focus) t.focus();
+              history.replaceState(null, '', '#' + t.id.slice(4));
+            }
+            function marks() {
+              tabs.forEach(function (x) {
+                var n = document.getElementById(x.getAttribute('aria-controls')).querySelectorAll('input[name=pick]:checked').length;
+                var b = x.querySelector('.bk-picked'); b.hidden = !n; b.textContent = n ? n + ' picked' : '';
+              });
+            }
+            tabs.forEach(function (t, i) {
+              t.addEventListener('click', function () { show(t); });
+              t.addEventListener('keydown', function (e) {
+                var j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+                if (j === null) return; e.preventDefault(); show(tabs[(j + tabs.length) % tabs.length], true);
+              });
+            });
+            bar.hidden = false;
+            document.querySelectorAll('.bk-pane .bk-fam').forEach(function (h) { h.classList.add('sr-only'); });
+            var start = tabs.filter(function (t) { return '#' + t.id.slice(4) === location.hash; })[0] || tabs[0];
+            show(start); marks();
+            document.getElementById('bk-form').addEventListener('change', marks);
+          })();
+          </script>
         {% else %}
           {% if board.boosts %}
           <h2>Odds Boosts</h2>
@@ -99,10 +137,11 @@
           {% endif %}
           <h2>{% if week >= 900 %}Postseason{% else %}Week {{ week }}{% endif %} • {{ board.games|length }} Game{{ 's' if board.games|length != 1 }}</h2>
           <div class="bk-head" aria-hidden="true"><span>Matchup</span><span>Spread</span><span><span class="lg">Total (O/U)</span><span class="sm">O/U</span></span><span><span class="lg">Moneyline</span><span class="sm">ML</span></span></div>
-          <div class="bk-games">
+          {% if board.games|length > 10 %}<div class="bk-find"><label class="sr-only" for="bk-find">Find a team</label><input id="bk-find" class="bk-field" type="search" placeholder="Find a team" autocomplete="off"></div>{% endif %}
+          <div class="bk-games" data-paged="10">
           {% for g in board.games %}
             {% set ml = g.markets|selectattr('kind', 'equalto', 'moneyline')|first %}{% set sp = g.markets|selectattr('kind', 'equalto', 'spread')|first %}{% set tot = g.markets|selectattr('kind', 'equalto', 'total')|first %}
-            <section class="bk-game" aria-label="{{ g.away }} at {{ g.home }}">
+            <section class="bk-game" aria-label="{{ g.away }} at {{ g.home }}" data-teams="{{ (g.away ~ ' ' ~ g.home)|lower }}">
               <div class="bk-row">
                 <span class="bk-team">{% set k = bk_mark(g.away) %}<span class="bk-mono" style="background:{{ k.bg }};color:{{ k.fg }}" aria-hidden="true">{{ k.mono }}</span><span>{{ g.away }}</span></span>
                 {{ odd(sp, sp.options[1], '%+g'|format(sp.options[1].line)) }}
@@ -119,6 +158,38 @@
             </section>
           {% endfor %}
           </div>
+          <nav class="bk-pager" id="bk-gpager" aria-label="Game pages" hidden></nav>
+          <script>
+          /* Ten games a page, and a team search. Hidden games keep their picks on the slip. */
+          (function () {
+            var box = document.querySelector('[data-paged]'); if (!box) return;
+            var per = +box.dataset.paged, games = Array.prototype.slice.call(box.children), nav = document.getElementById('bk-gpager');
+            var find = document.getElementById('bk-find'), page = 1;
+            function draw() {
+              var q = find ? find.value.trim().toLowerCase() : '';
+              var hits = games.filter(function (g) { return !q || g.dataset.teams.indexOf(q) >= 0; });
+              var pages = Math.max(1, Math.ceil(hits.length / per)); page = Math.min(page, pages);
+              games.forEach(function (g) { g.hidden = true; });
+              hits.slice((page - 1) * per, page * per).forEach(function (g) { g.hidden = false; });
+              nav.textContent = ''; nav.hidden = pages < 2 && !q;
+              function btn(label, n, cur, off, aria) {
+                var b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+                if (aria) b.setAttribute('aria-label', aria);
+                if (cur) b.setAttribute('aria-current', 'page');
+                b.disabled = !!off; b.addEventListener('click', function () { page = n; draw(); box.scrollIntoView({block: 'start'}); });
+                nav.appendChild(b);
+              }
+              btn('‹ Prev', page - 1, false, page <= 1, 'Previous page');
+              for (var n = 1; n <= pages; n++) btn(String(n), n, n === page, false, 'Page ' + n);
+              btn('Next ›', page + 1, false, page >= pages, 'Next page');
+              var c = document.createElement('span'); c.className = 'dim';
+              c.textContent = q ? hits.length + ' of ' + games.length + ' Games' : 'Page ' + page + ' of ' + pages + ' • ' + games.length + ' Games';
+              nav.appendChild(c);
+            }
+            if (find) find.addEventListener('input', function () { page = 1; draw(); });
+            draw();
+          })();
+          </script>
         {% endif %}
         </div>
 
@@ -381,8 +452,8 @@
     <h2>Markets</h2>
     <p class="bk-meta-line">Season Futures • Contracts settle at {{ bk.money(mk.share) }}{{ bk.info('i-mk', 'A winning share settles at ₳' ~ mk.share ~ ' and a losing share at ₳0, so the Yes price reads as the implied chance.', 'How prices work') }}</p>
     <nav class="bk-chips" aria-label="Kinds of market">
-      <a href="{{ mbase }}&sort={{ mk.sort }}"{% if not mk.type %} aria-current="true"{% endif %}>All</a>
-      {% for k, v in mk.types.items() %}<a href="{{ mbase }}&type={{ k }}&sort={{ mk.sort }}"{% if mk.type == k %} aria-current="true"{% endif %}>{{ v }}</a>{% endfor %}
+      <a href="{{ mbase }}&sort={{ mk.sort }}"{% if not mk.type %} aria-current="true"{% endif %}>All<span class="bk-count">{{ mk.open_total }}</span></a>
+      {% for k, v in mk.types.items() %}{% if mk.counts.get(k) or mk.type == k %}<a href="{{ mbase }}&type={{ k }}&sort={{ mk.sort }}"{% if mk.type == k %} aria-current="true"{% endif %}>{{ v }}<span class="bk-count">{{ mk.counts.get(k, 0) }}<span class="sr-only"> open</span></span></a>{% endif %}{% endfor %}
     </nav>
     <form method="get" action="{{ here }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0">
       <input type="hidden" name="view" value="markets">{% if mk.type %}<input type="hidden" name="type" value="{{ mk.type }}">{% endif %}
@@ -417,6 +488,7 @@
       </li>
       {% endfor %}
     </ul>
+    {{ bk.pager(mbase ~ ('&type=' ~ mk.type if mk.type else '') ~ '&sort=' ~ mk.sort ~ ('&q=' ~ mk.q|urlencode if mk.q else ''), mk.pg, 'Markets') }}
     {% else %}<p>No Markets Found</p>{% endif %}
     {% endif %}
   {% elif view == 'fantasy' %}
@@ -443,11 +515,14 @@
     </ul>
     <div class="bk-layout">
       <div>
+        <nav class="bk-chips" aria-label="Positions">
+          <a href="{{ fbase }}{% if fx.q %}&q={{ fx.q|urlencode }}{% endif %}"{% if not fx.pos %} aria-current="true"{% endif %}>All</a>
+          {% for p in fx.positions %}<a href="{{ fbase }}&pos={{ p|urlencode }}{% if fx.q %}&q={{ fx.q|urlencode }}{% endif %}"{% if fx.pos == p %} aria-current="true"{% endif %} title="{{ p }}">{{ fx.pos_ab[p] }}<span class="sr-only"> ({{ p }})</span></a>{% endfor %}
+        </nav>
         <form method="get" action="{{ here }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:12px">
-          <input type="hidden" name="view" value="fantasy">
-          <label class="sr-only" for="fx-pos">Position</label><select id="fx-pos" name="pos" class="bk-field"><option value="">All Pos</option>{% for p in fx.positions %}<option value="{{ p }}"{% if fx.pos == p %} selected{% endif %}>{{ fx.pos_ab[p] }}</option>{% endfor %}</select>
+          <input type="hidden" name="view" value="fantasy">{% if fx.pos %}<input type="hidden" name="pos" value="{{ fx.pos }}">{% endif %}
           <label class="sr-only" for="fx-q">Search players or teams</label><input id="fx-q" name="q" value="{{ fx.q }}" class="bk-field" placeholder="Search players or teams">
-          <button class="bk-btn" type="submit">Apply</button>
+          <button class="bk-btn" type="submit">Search</button>
         </form>
         <div class="bk-panel"><h3 class="bk-sec"><span>Player Pool{{ bk.info('i-pool', 'FPPG is fantasy points a game this season. PROJ blends her games with her position average. ROST% is the share of Main Slate AI lineups that rostered her. Players ruled out are hidden.', 'About these columns') }}</span></h3><div class="table-scroll"><table class="bk-pooltab">
           <caption class="sr-only">Players available this week, best projection first</caption>
@@ -458,7 +533,7 @@
             <td class="num">{% if p.avg is not none %}{{ p.avg }}<span class="sr-only"> in {{ p.games }} game{{ "s" if p.games != 1 }}</span>{% else %}New{% endif %}</td><td class="num">{{ p.proj }}</td><td class="num sal">{{ '${:,}'.format(p.salary) }}</td><td class="num">{{ p.drafted }}%</td>
             <td>{% if p.pid in fx.in_lineup %}<span class="bk-in">In Lineup</span>{% else %}<form method="post" action="{{ here }}/fantasy"><input type="hidden" name="_back" value="{{ request.url.path }}?{{ request.url.query }}"><button class="bk-btn bk-add" type="submit" name="add" value="{{ p.pid }}" aria-label="Add {{ p.name }}"><span aria-hidden="true">+</span>Add</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
         </table></div></div>
-        <p class="dim bk-small">{{ fx.pool|length }} of {{ fx.pool_total }} Players</p>
+        {{ bk.pager(fbase ~ ('&pos=' ~ fx.pos|urlencode if fx.pos else '') ~ ('&q=' ~ fx.q|urlencode if fx.q else ''), fx.pool_pg, 'Players') }}
       </div>
       <aside class="bk-slip" aria-labelledby="lu-h">
         <h2 id="lu-h" style="margin-top:0">Lineup</h2>
@@ -507,7 +582,7 @@
     {% set n_open = open_bets|length + positions_open|length + entries|selectattr('status', 'equalto', 'open')|list|length %}
     <nav class="bk-chips" aria-label="Activity">
       <a href="{{ here }}?view=bets"{% if tab != 'settled' %} aria-current="true"{% endif %}>Open ({{ n_open }})</a>
-      <a href="{{ here }}?view=bets&tab=settled"{% if tab == 'settled' %} aria-current="true"{% endif %}>Settled ({{ settled|length }})</a>
+      <a href="{{ here }}?view=bets&tab=settled"{% if tab == 'settled' %} aria-current="true"{% endif %}>Settled ({{ settled_pg.total }})</a>
     </nav>
     {% if tab != 'settled' %}
     {% for b in open_bets %}{{ bk.ticket(b, session_id, odds_fmt) }}{% else %}<p>No Open Bets • <a href="{{ here }}">View Lines</a></p>{% endfor %}
@@ -531,8 +606,8 @@
     {% for e in fx_open %}<article class="bk-ticket"><header><span>{% if e.week >= 900 %}Postseason{% else %}Wk {{ e.week }}{% endif %} • Fantasy</span><span class="bk-tag open">Open</span></header><footer><span>{{ e.lineup|map(attribute='name')|join(', ') }}</span><span>Entry {{ bk.money(e.fee) }}</span></footer></article>{% endfor %}
     {% endif %}
     {% else %}
-    {% for b in settled %}{{ bk.ticket(b, '', odds_fmt) }}{% else %}<p>No Settled Bets</p>{% endfor %}
-    {% for pos in positions_closed %}<article class="bk-ticket"><header><span>{{ pos.question }}</span><span class="bk-tag {{ 'won' if pos.payout > pos.cost else 'lost' }}">{{ 'Sold' if pos.status == 'sold' else 'Won' if pos.payout > 0 else 'Lost' }}</span></header><footer><span>{{ '{:,}'.format(pos.shares) }} {{ pos.side|capitalize }} • Cost {{ bk.money(pos.cost) }}</span><span class="{{ 'up' if pos.payout > pos.cost else 'down' if pos.payout < pos.cost }}">Returned {{ bk.money(pos.payout) }}</span></footer></article>{% endfor %}
+    {% for it in settled_pg.rows %}{% if it.kind == 'bet' %}{{ bk.ticket(it.b, '', odds_fmt) }}{% else %}{% set pos = it.p %}<article class="bk-ticket"><header><span>{{ pos.question }}</span><span class="bk-tag {{ 'won' if pos.payout > pos.cost else 'lost' }}">{{ 'Sold' if pos.status == 'sold' else 'Won' if pos.payout > 0 else 'Lost' }}</span></header><footer><span>{{ '{:,}'.format(pos.shares) }} {{ pos.side|capitalize }} • Cost {{ bk.money(pos.cost) }}</span><span class="{{ 'up' if pos.payout > pos.cost else 'down' if pos.payout < pos.cost }}">Returned {{ bk.money(pos.payout) }}</span></footer></article>{% endif %}{% else %}<p>No Settled Bets</p>{% endfor %}
+    {{ bk.pager(here ~ '?view=bets&tab=settled', settled_pg, 'Settled') }}
     {% endif %}
 
   {% elif view == 'report' %}

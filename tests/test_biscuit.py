@@ -471,3 +471,31 @@ def test_high_stakes_markets_book_and_contests(tmp_path, monkeypatch, fresh_db):
     wk, games = dq_service.fantasy_week(s, s["season"])
     sharp = dq_fantasy.sharp_lineup(dq_fantasy.pool(s, s["season"], games))
     assert len(sharp) == len(dq_fantasy.SLOTS) and dq_fantasy.salary(sharp) <= dq_fantasy.CAP
+
+
+def test_long_lists_page_and_game_markets_sit_in_tabs(tmp_path, monkeypatch, fresh_db):
+    """No list in Biscuit runs as one long scroll."""
+    from starlette.requests import Request
+    from stats_site.router import _bk_page, BK_PAGE
+    req = lambda q: Request({"type": "http", "query_string": q.encode(), "headers": []})
+    pg = _bk_page(req("page=3"), list(range(50)), 24)
+    assert pg["rows"] == [48, 49] and pg["pages"] == 3 and pg["total"] == 50
+    assert _bk_page(req("page=99"), list(range(5)), 24)["page"] == 1
+    assert _bk_page(req("page=x"), [], 24)["rows"] == []
+    client, sid, base = _season(tmp_path, monkeypatch)
+    page = f"/stats/college/{sid}/biscuit"
+    from engine import dq_service
+    import api.main as api
+    s = api.sessions[sid]
+    n = len(dq_service.markets(sid, s, s["season"])["contracts"])
+    r = client.get(page + "?view=markets").text
+    assert r.count('class="bk-card"') == min(n, BK_PAGE["markets"])
+    if n > BK_PAGE["markets"]:
+        assert 'aria-label="Markets pages"' in r
+        r2 = client.get(page + "?view=markets&page=2").text
+        assert r2.count('class="bk-card"') == min(n - BK_PAGE["markets"], BK_PAGE["markets"])
+    week, board = dq_service.current_board(sid, s, s["season"])
+    g = client.get(page + "?game=" + board["games"][0]["key"]).text
+    assert 'role="tablist"' in g and 'id="pane-main"' in g and 'id="pane-alt"' in g
+    fx = client.get(page + "?view=fantasy").text
+    assert fx.count('name="add"') <= BK_PAGE["pool"] and 'aria-label="Players pages"' in fx
