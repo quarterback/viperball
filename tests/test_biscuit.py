@@ -603,3 +603,38 @@ def test_combo_tickets_price_block_and_settle(tmp_path, monkeypatch, fresh_db):
     dq_service.settle_session(sid, s, s["season"])
     won = [b for b in dq_account.bets() if b["id"] == bet["id"]][0]
     assert won["status"] == "won" and won["payout"] == round(1000 * bet["odds"])
+
+
+def test_lists_group_by_conference_and_top_25(tmp_path, monkeypatch, fresh_db):
+    """The board, markets and player pool filter by Top 25 and by conference."""
+    from stats_site.router import _bk_teams, _bk_groups, _bk_in_group
+    client, sid, base = _season(tmp_path, monkeypatch)
+    for _ in range(2):
+        client.post(base + "/season/simulate-week", json={})
+    import api.main as api
+    s = api.sessions[sid]
+    teams = _bk_teams(s["season"])
+    groups = dict(_bk_groups(teams))
+    conf = next(k for k in groups if k != "top25")
+    one = [t for t, v in teams.items() if v["conf"] == conf]
+    assert one and _bk_in_group(teams, [one[0]], conf) and not _bk_in_group(teams, [one[0]], "Nowhere")
+    ranked = [t for t, v in teams.items() if v["rank"]]
+    assert ("top25" in groups) == bool(ranked)
+    if ranked:
+        assert _bk_in_group(teams, [ranked[0]], "top25")
+    assert all(v["rank"] is None or 1 <= v["rank"] <= 25 for v in teams.values())
+    assert all("-" in v["rec"] for v in teams.values())
+    page = f"/stats/college/{sid}/biscuit"
+    r = client.get(page).text
+    if 'class="bk-game"' in r:
+        assert 'id="bk-gf"' in r and f'data-f="{conf}"' in r and 'data-confs="|' in r
+    m = client.get(page + f"?view=markets&grp={conf}").text
+    assert 'aria-label="Teams"' in m
+    from engine import dq_service
+    shown = [c for c in dq_service.markets(sid, s, s["season"])["contracts"].values()
+             if _bk_in_group(teams, [c.get("team"), c.get("rival")], conf)]
+    assert m.count('class="bk-card"') == min(len(shown), 24)
+    # An unknown group falls back to every team.
+    assert client.get(page + "?view=markets&grp=Nope").status_code == 200
+    fx = client.get(page + f"?view=fantasy&grp={conf}").text
+    assert 'aria-label="Teams"' in fx

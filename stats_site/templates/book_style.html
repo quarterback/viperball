@@ -91,14 +91,15 @@
     <thead><tr><th scope="col">Style</th><th scope="col">Sample</th><th scope="col">Family, size, weight</th></tr></thead>
     <tbody>
       <tr><th scope="row">Logo</th><td>{{ bk.wordmark() }}</td><td>Ron's art: the round mascot badge and the wordmark, images 52 and 44 tall (42 and 34 on phones), on the ink panel only. Their gold and teal stay in the art.</td></tr>
-      <tr><th scope="row">Page heading</th><td><span style="font-size: var(--bk-type-title-s);font-weight: var(--bk-weight-strong)">Week 4: 141 games</span></td><td>MIT Quailav, 18, 600</td></tr>
-      <tr><th scope="row">Card heading</th><td><span style="font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">Moneyline</span></td><td>MIT Quailav, 15, 500</td></tr>
-      <tr><th scope="row">Body</th><td>Pick a price to add it to the slip.</td><td>MIT Quailav, 15, regular, line height 1.45</td></tr>
-      <tr><th scope="row">Label</th><td class="dim" style="font-size: var(--bk-type-label-l)">Profit if it wins</td><td>MIT Quailav, 13, regular, second text color</td></tr>
-      <tr><th scope="row">Lead figure</th><td><span class="bk-figs" style="display:inline;margin:0"><span style="font-family:'MidCenturySans-Regular';font-size: var(--bk-type-display)">₳1,240,500</span></span></td><td>Mid Century Sans, 32, regular, tabular</td></tr>
-      <tr><th scope="row">Price</th><td><span style="font-family:'MidCenturySans-Regular';font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">−110 +245</span></td><td>Mid Century Sans, 15, 500, tabular</td></tr>
+      <tr><th scope="row">Page heading</th><td><span style="font-size: var(--bk-type-title-s);font-weight: var(--bk-weight-strong)">Week 4: 141 games</span></td><td>System UI, 18, 600</td></tr>
+      <tr><th scope="row">Card heading</th><td><span style="font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">Moneyline</span></td><td>System UI, 15, 500</td></tr>
+      <tr><th scope="row">Body</th><td>Pick a price to add it to the slip.</td><td>System UI, 15, regular, line height 1.45</td></tr>
+      <tr><th scope="row">Label</th><td class="dim" style="font-size: var(--bk-type-label-l)">Profit if it wins</td><td>System UI, 13, regular, second text color</td></tr>
+      <tr><th scope="row">Lead figure</th><td><span class="bk-figs" style="display:inline;margin:0"><span style="font-variant-numeric:tabular-nums;font-size: var(--bk-type-display)">₳1,240,500</span></span></td><td>System UI, 32, regular, tabular figures</td></tr>
+      <tr><th scope="row">Price</th><td><span style="font-variant-numeric:tabular-nums;font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">−110 +245</span></td><td>System UI, 15, 500, tabular figures</td></tr>
     </tbody>
   </table></div>
+  <p class="dim bk-small">System UI is each device's own interface face: SF Pro on Apple, Roboto on Android, Segoe UI on Windows. Those faces are drawn for small screens, which is why the big betting apps use them or something close. The licensed display faces stay in the repo but are not loaded.</p>
   <p class="dim bk-small">Title Case for labels and headings. No italics. Money is whole bucks with commas (₳1,240,500), never decimals. Weights are regular, 500 and 600 only.</p>
 
   <h2 id="scales">Token scales</h2>
@@ -251,8 +252,9 @@
       <li>Do keep green for chosen prices, money won and focus.</li>
       <li>Do show cost, profit and return separately.</li>
       <li>Do put a symbol or a word beside every color that means something.</li>
-      <li>Do use Mid Century Sans for every number a bettor compares.</li>
+      <li>Do use tabular figures for every number a bettor compares.</li>
       <li>Do add new parts to this page when you add them to the app.</li>
+      <li>Do let long lists group by Top 25 and conference before paging them.</li>
     </ul></section>
     <section aria-labelledby="dont-h"><h3 id="dont-h">Don't</h3><ul>
       <li>Don't redraw the logo in type, recolor it, or put it on a light background.</li>
@@ -278,6 +280,7 @@
 
   <h2 id="history">Version history</h2>
   <ol>
+    <li>December 9, 2026: Phone pass. System UI type in place of the licensed faces; Top 25 and conference chips on the board, Markets and the player pool, in one row that scrolls sideways on phones; poll rank and record beside each team; a conference line on each game; phone game rows without badges and with the line and price only; player pool rows in three lines on phones.</li>
     <li>December 9, 2026: Phase 2 markets. Program and H2H tabs in Markets, + Combo Yes and No buttons on every card, and a Combo Ticket above the cards with its legs, the multiplier chain, Max Payout and limits. The ticket header reads N-Leg Combo.</li>
     <li>December 9, 2026: Biscuit replaces DraftyQueenz. Dark sportsbook panel, Heilo Champion wordmark, odds board and slip, status levels.</li>
     <li>December 9, 2026: Unslop pass. Ink neutrals and one accent, no gradients or pills, weights 500 and 600, sentence case, a lead figure on the account page.</li>

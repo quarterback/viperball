@@ -270,3 +270,18 @@ Checks: smoke only, 21 passed, with a new test for the pager's edges, the market
 - Combos are bets, not market orders. They do not move prices, so a big combo cannot push the price a leg is quoted at.
 
 Checks: smoke only, 24 passed, with new tests for program settlement (top 5 and top 10 from the last regular season poll, a poll after the regular season ignored, undefeated at the first loss), H2H tiebreakers (a tie game counting half, head to head, point differential, both unranked), Coach of the Year from the honors, and combos (same team blocked, the 2 to 4 rule, pricing, the stake cap, placing through the page and settling to a win). On a 60 team league the Program and H2H tabs, the Combo Ticket with two legs, and an H2H rules tooltip were looked at; no script errors.
+
+## Phone pass
+
+**Ask.** Ron sent a phone screenshot of the board: team names cut to "Arkan..." and "North ...", a typeface not made for phone screens, and one long paged list with no way to find a conference or the ranked games. He pointed out that the earlier study of real apps had not been applied to the phone layout.
+
+**What the real apps do, and what was built from it.**
+- Type: the big books and market apps use the device's own interface face or a close grotesque, with tabular figures. Biscuit now uses the system stack (SF Pro, Roboto, Segoe UI). The licensed faces stay in `stats_site/static/fonts/biscuit/` but are not loaded.
+- Finding games: sportsbooks lead college football with a Top 25 or featured view and let you pick a conference from a row of chips that scrolls sideways. The board, Markets and the player pool now have that row: All, Top 25 and each conference. The board opens on the Top 25 when a poll exists and puts the best ranked games first. Markets can sort by poll rank.
+- Game rows: the phone board gives the team the room. Each team shows its poll rank and record, each game its conferences, and on phones the badge, the American odds under the multiplier, the redundant "Win" label on moneylines and the tag chip are left off. Long names wrap instead of being cut.
+- Player list: fantasy apps list players in short stacked rows on phones. The pool now shows the name, then position and matchup, then FPPG, Proj, Salary and Rost% with small labels, with Add on the right.
+- Filters: chips scroll in one row on phones, and search and sort share a line; sort applies on change.
+
+**Fixed on the way.** Screen reader labels inside the chip rows sat outside the scrolling row and stretched Markets and Fantasy to more than three times the phone's width, which zoomed the whole page out on a phone. The chip rows now hold them.
+
+Checks: smoke only, 25 passed, with a new test for team groups (conference and Top 25 membership, the board chips, Markets and the pool filtered by a conference, an unknown group falling back to all). Phone screenshots (iPhone 13 size) of the board on Top 25 and on a conference, Markets, Markets on Top 25 by poll rank and the player pool, and a desktop board, were looked at; no page is wider than the screen and no script errors.
