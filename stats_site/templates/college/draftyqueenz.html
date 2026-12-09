@@ -34,13 +34,13 @@
   <div class="subtitle">{{ season_name }}</div>
 </div>
 
-{{ kit.tabs(session_id, 'draftyqueenz') }}
+{{ kit.tabs(session_id, 'biscuit') }}
 
 <div class="sk">
 
 {% set b = board %}
 {% set base = '/sessions/' ~ session_id ~ '/dq' %}
-{% set here = '/stats/college/' ~ session_id ~ '/draftyqueenz' %}
+{% set here = '/stats/college/' ~ session_id ~ '/draftyqueenz/classic' %}
 <div class="dq-bar">
   <span class="vb-label">Bankroll</span><span class="dq-bank">DQ${{ '{:,.0f}'.format(b.bankroll) }}</span>
   {% for w in b.to_settle %}{{ action(base ~ '/resolve/' ~ w, 'Settle week ' ~ w, here, ok='Week ' ~ w ~ ' settled', cls='vb-btn vb-btn-primary') }}{% endfor %}

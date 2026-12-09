@@ -1423,6 +1423,12 @@ def _persist_box_scores(session_id: str, games):
         save_box_scores_bulk(session_id, games)
     except Exception:
         logger.debug("Box score persistence skipped (db unavailable)", exc_info=True)
+    # Settle Biscuit bets on these games while their full results are in memory.
+    try:
+        from engine.dq_service import settle_session
+        settle_session(session_id, sessions.get(session_id))
+    except Exception:
+        logger.debug("Biscuit settlement skipped", exc_info=True)
     # Also upsert a durable, reloadable college save so experiments survive
     # restarts/deploys and appear in the Saves Library.
     _autosave_college(session_id)
