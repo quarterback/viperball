@@ -1,7 +1,8 @@
 """Biscuit Markets: a prediction market on the season.
 
 Each contract asks a yes or no question about the season (wins the
-national title, makes the playoff, wins a conference). A Yes share pays
+national title, makes the playoff, wins a conference, wins N games, wins a
+player award) or about the coming week (weekly specials). A Yes share pays
 ₳100 if the answer is yes; a No share pays ₳100 if it is no. Prices run
 from ₳1 to ₳99 and read as a chance: a Yes at ₳37 is the market saying 37
 percent.
@@ -30,10 +31,26 @@ from engine import dq_account
 
 SHARE = 100           # bucks a winning share pays
 FEE = 0.015           # exchange fee on every trade
-LIQUIDITY = {"title": 25_000, "playoff": 18_000, "conf": 12_000}
+#: The market maker's depth (b, in shares). Eight times the first release,
+#: so a large order moves a price far less.
+LIQUIDITY = {"title": 200_000, "playoff": 144_000, "conf": 96_000,
+             "wins": 120_000, "award": 80_000, "special": 64_000}
+DEPTH = 8             # stored contracts from before are rescaled once to this depth
+#: Most one order may spend, before the status multiplier (₳2.5M at Hall of Fame).
+MAX_ORDER = 250_000
 DESK_PULL = 0.6       # how far the Desk moves a price toward the model each week
 SIMS = 400
-TYPE_LABEL = {"title": "National Title", "playoff": "Playoff Berth", "conf": "Conference Title"}
+TYPE_LABEL = {"title": "National Title", "playoff": "Playoff Berth", "conf": "Conference Title",
+              "wins": "Win Totals", "award": "Player Awards", "special": "Weekly Specials"}
+TYPE_ORDER = {k: i for i, k in enumerate(TYPE_LABEL)}
+#: The awards with markets: the trophy's name and what it is for.
+AWARDS = {"Persephone Award": "Player of the Year", "Best Zeroback": "Top Zeroback",
+          "Best Viper": "Top Viper", "Bellona Award": "Defensive Player of the Year"}
+#: Weekly specials: the key and the question, with {w} for the week.
+SPECIALS = {"discounts": "Will Week {w} have 3+ discounts?",
+            "sixty": "Will any team score 60+ in Week {w}?",
+            "upset": "Will a top 5 team lose in Week {w}?"}
+SIXTY = 59.75         # between 59.5 and 60: scores move in half points
 
 
 # ── the market maker ─────────────────────────────────────────────────────────
@@ -118,6 +135,12 @@ def model(season, book, playoff_size: int, sims: int = SIMS, seed: int = 0) -> D
         alive = [t for t in field_fixed if t not in lost]
     rng = random.Random(seed)
     counts: Dict[str, float] = {}
+    left_games = {t: 0 for t in teams}
+    for g in remaining:
+        for t in (g.home_team, g.away_team):
+            if t in left_games:
+                left_games[t] += 1
+    wins_at: Dict[str, Dict[int, int]] = {t: {} for t in teams if left_games[t]}
 
     def win_p(a, b, neutral=True, home_a=False):
         d = rating[a] - rating[b] + (0 if neutral else (edge if home_a else -edge))
@@ -137,6 +160,8 @@ def model(season, book, playoff_size: int, sims: int = SIMS, seed: int = 0) -> D
             if g.is_conference_game:
                 w[win][2] += 1
                 w[lose][3] += 1
+        for t in wins_at:
+            wins_at[t][w[t][0]] = wins_at[t].get(w[t][0], 0) + 1
         key = lambda t: (w[t][0] - w[t][1], rating[t] + rng.gauss(0, 3))
         champs = {}
         if champs_fixed is not None:
@@ -174,7 +199,117 @@ def model(season, book, playoff_size: int, sims: int = SIMS, seed: int = 0) -> D
             champ = left[0] if left else None
         if champ:
             counts[f"title|{champ}"] = counts.get(f"title|{champ}", 0) + 1
-    return {k: v / sims for k, v in counts.items()}
+    out = {k: v / sims for k, v in counts.items()}
+    # Season win totals: the chance of reaching each number of wins.
+    for t, dist in wins_at.items():
+        base_w = base[t][0]
+        for k in range(base_w + 1, base_w + left_games[t] + 1):
+            out[f"wins|{t}|{k}"] = sum(n for v, n in dist.items() if v >= k) / sims
+    return out
+
+
+def award_model(season, sims: int = SIMS, seed: int = 0) -> Dict[str, float]:
+    """Chances for each award from the stats so far: each contender's award
+    score, shaken by the share of the season still to play."""
+    try:
+        from engine import awards as A
+        agg = A._aggregate_player_season_stats(season)
+    except Exception:
+        return {}
+    standings = getattr(season, "standings", {}) or {}
+    sched = list(getattr(season, "schedule", []) or [])
+    if not sched or sum(1 for g in sched if g.completed) < max(2, len(sched) // 10):
+        return {}
+    left = sum(1 for g in sched if not g.completed) / len(sched)
+    out: Dict[str, float] = {}
+    rng = random.Random(seed)
+    for award in AWARDS:
+        cands = []
+        for t_name, t in (getattr(season, "teams", {}) or {}).items():
+            try:
+                mult = A._team_perf_mult(t_name, standings, t)
+                pct = A._team_win_pct(t_name, standings)
+            except Exception:
+                mult, pct = 1.0, 0.5
+            for pl in getattr(t, "players", []) or []:
+                ps = (agg.get(t_name) or {}).get(pl.name)
+                if not ps or not ps.get("games"):
+                    continue
+                grp = A._pos_group(pl.position)
+                defense = grp in A.DEFENSIVE_GROUPS
+                if award == "Persephone Award":
+                    sc = A._stat_score_defense(ps, mult) if defense else A._stat_score_any_offense(ps, mult)
+                    gate = A._MIN_WIN_PCT_MVP
+                elif award == "Best Zeroback":
+                    if grp != "zeroback":
+                        continue
+                    sc, gate = A._stat_score_zeroback(ps, mult), A._MIN_WIN_PCT_POSITIONAL
+                elif award == "Best Viper":
+                    if grp != "viper":
+                        continue
+                    sc, gate = A._stat_score_viper(ps, mult), A._MIN_WIN_PCT_POSITIONAL
+                else:
+                    if not defense:
+                        continue
+                    sc, gate = A._stat_score_for_group(ps, grp, mult), A._MIN_WIN_PCT_POY
+                if pct < gate:
+                    sc *= 0.6
+                cands.append((float(sc), t_name, pl.name))
+        cands.sort(reverse=True)
+        top = cands[:10]
+        if len(top) < 2 or top[0][0] <= 0:
+            continue
+        spread = max(1e-6, top[0][0] - top[-1][0])
+        noise = spread * (0.12 + 0.75 * left)
+        wins: Dict[int, int] = {}
+        for _ in range(sims):
+            best = max(range(len(top)), key=lambda i: top[i][0] + rng.gauss(0, noise))
+            wins[best] = wins.get(best, 0) + 1
+        for i, (_, t_name, name) in enumerate(top):
+            out[f"award|{award}|{t_name}|{name}"] = wins.get(i, 0) / sims
+    return out
+
+
+def special_model(season, book, week: Optional[int], games: List) -> Dict[str, float]:
+    """Chances for the coming week's specials, from the book's game models."""
+    if week is None or week >= 900 or not games:
+        return {}
+    try:
+        book._set_priors(season)
+        lam, p60, keep = 0.0, 1.0, 1.0
+        top5 = top_five(season)
+        for g in games:
+            h, a = g.home_team, g.away_team
+            book._team(h, season)
+            book._team(a, season)
+            e = book.expected(h, a, bool(getattr(g, "neutral_site_location", None)))
+            lam += book.count_mean("discounts", h, a)
+            for pts in (e["home"], e["away"]):
+                p60 *= _phi((SIXTY - pts) / e["team_sd"])      # this team stays under 60
+            p_home = _phi(e["margin"] / e["margin_sd"])
+            if h in top5:
+                keep *= p_home
+            if a in top5:
+                keep *= 1 - p_home
+    except Exception:
+        return {}
+    p_disc = 1 - math.exp(-lam) * (1 + lam + lam * lam / 2)
+    out = {f"special|{week}|discounts": p_disc, f"special|{week}|sixty": 1 - p60}
+    if top5 and any(g.home_team in top5 or g.away_team in top5 for g in games):
+        out[f"special|{week}|upset"] = 1 - keep     # only once a poll or a record ranks teams
+    return out
+
+
+def _phi(x: float) -> float:
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+
+def top_five(season) -> List[str]:
+    try:
+        ranks = season._get_current_rankings()
+    except Exception:
+        return []
+    return [t for t, r in sorted(ranks.items(), key=lambda x: x[1]) if r <= 5][:5]
 
 
 # ── the market ───────────────────────────────────────────────────────────────
@@ -185,14 +320,29 @@ def _label(cid: str) -> Tuple[str, str, str]:
         return "title", parts[1], f"Will {parts[1]} win the national title?"
     if parts[0] == "playoff":
         return "playoff", parts[1], f"Will {parts[1]} make the playoff?"
+    if parts[0] == "wins":
+        return "wins", parts[1], f"Will {parts[1]} win {parts[2]}+ games?"
+    if parts[0] == "award":
+        return "award", parts[2], f"Will {parts[3]} win the {parts[1]}?"
+    if parts[0] == "special":
+        return "special", "", SPECIALS[parts[2]].format(w=parts[1])
     return "conf", parts[2], f"Will {parts[2]} win the {parts[1]}?"
 
 
 def get_market(sess: Dict) -> Dict:
     m = sess.get("dq_market")
     if not isinstance(m, dict) or "contracts" not in m:
-        m = {"contracts": {}, "model_week": None, "model": {}}
+        m = {"contracts": {}, "model_week": None, "model": {}, "depth": DEPTH}
         sess["dq_market"] = m
+    if m.get("depth") != DEPTH:
+        # Deepen stored contracts. Scaling b and both share counts together
+        # keeps every price where it was.
+        for c in m["contracts"].values():
+            base = LIQUIDITY.get(c["type"])
+            if base and c["b"] < base:
+                f = base / c["b"]
+                c["b"], c["qy"], c["qn"] = c["b"] * f, c["qy"] * f, c["qn"] * f
+        m["depth"] = DEPTH
     return m
 
 
@@ -210,10 +360,16 @@ def refresh(session_id: str, sess: Dict, season, book, playoff_size: int) -> Dic
     stage = _stage(season)
     if m["model_week"] != stage:
         week = current_week(season)
-        probs = model(season, book, playoff_size, seed=zlib.crc32(f"{session_id}|{stage}".encode()))
+        seed = zlib.crc32(f"{session_id}|{stage}".encode())
+        probs = model(season, book, playoff_size, seed=seed)
+        probs.update(award_model(season, seed=seed))
+        from engine.dq_book import next_games
+        sw, sgames = next_games(season)
+        probs.update(special_model(season, book, sw, sgames))
         m["model"] = probs
         m["model_week"] = stage
-        _list_contracts(m, probs, week)
+        _list_contracts(m, probs, week, season)
+        settle(session_id, sess, season)
         for cid, c in m["contracts"].items():
             if c.get("resolved"):
                 continue
@@ -230,8 +386,8 @@ def refresh(session_id: str, sess: Dict, season, book, playoff_size: int) -> Dic
     return m
 
 
-def _list_contracts(m: Dict, probs: Dict[str, float], week: int) -> None:
-    by_type: Dict[str, List[Tuple[str, float]]] = {"title": [], "playoff": [], "conf": []}
+def _list_contracts(m: Dict, probs: Dict[str, float], week: int, season=None) -> None:
+    by_type: Dict[str, List[Tuple[str, float]]] = {k: [] for k in TYPE_LABEL}
     for cid, p in probs.items():
         by_type[cid.split("|")[0]].append((cid, p))
     pick = [c for c, p in sorted(by_type["title"], key=lambda x: -x[1])[:16] if p >= 0.004]
@@ -241,6 +397,30 @@ def _list_contracts(m: Dict, probs: Dict[str, float], week: int) -> None:
         per_conf.setdefault(cid.split("|")[1], []).append((cid, p))
     for rows in per_conf.values():
         pick += [c for c, p in sorted(rows, key=lambda x: -x[1])[:3] if p >= 0.05]
+    # Win totals: one line a team, for the 24 teams likeliest to make the
+    # playoff, set where over and under are closest to even.
+    open_wins = {c["team"] for c in m["contracts"].values() if c["type"] == "wins" and not c.get("resolved")}
+    ranked = [cid.split("|")[1] for cid, _ in sorted(by_type["playoff"], key=lambda x: -x[1])]
+    lines: Dict[str, List[Tuple[str, float]]] = {}
+    for cid, p in by_type["wins"]:
+        lines.setdefault(cid.split("|")[1], []).append((cid, p))
+    for t in [t for t in ranked if t in lines][:24]:
+        if t in open_wins:
+            continue
+        cid, p = min(lines[t], key=lambda x: abs(x[1] - 0.5))
+        if 0.15 <= p <= 0.85:
+            pick.append(cid)
+    # Awards: up to six contenders an award, each listed once its chance reaches 4 percent.
+    per_award: Dict[str, List[Tuple[str, float]]] = {}
+    for cid, p in by_type["award"]:
+        per_award.setdefault(cid.split("|")[1], []).append((cid, p))
+    for aw, rows in per_award.items():
+        have = sum(1 for c in m["contracts"].values() if c["type"] == "award" and c["id"].split("|")[1] == aw)
+        for c, p in sorted(rows, key=lambda x: -x[1])[:4]:
+            if p >= 0.04 and c not in m["contracts"] and have < 6:
+                pick.append(c)
+                have += 1
+    pick += [c for c, _ in by_type["special"]]
     for cid in pick:
         if cid in m["contracts"]:
             continue
@@ -250,6 +430,10 @@ def _list_contracts(m: Dict, probs: Dict[str, float], week: int) -> None:
         c = {"id": cid, "type": typ, "team": team, "question": q, "b": b, "qn": 0.0,
              "qy": b * math.log(p0 / (1 - p0)), "listed_week": week, "resolved": None,
              "history": [], "model": round(probs[cid], 4)}
+        if typ == "special" and season is not None:
+            c["top5"] = top_five(season)
+        if typ == "award":
+            c["award"], c["player"] = cid.split("|")[1], cid.split("|")[3]
         c["history"].append({"t": time.time(), "week": week, "p": round(price_yes(c), 4),
                              "by": "Listing", "side": "", "shares": 0})
         m["contracts"][cid] = c
@@ -269,10 +453,59 @@ def answer(c: Dict, season) -> Optional[bool]:
         if not getattr(season, "_postseason_announced", False):
             return None
         return c["team"] in (getattr(season, "_playoff_field", []) or [])
+    if c["type"] == "wins":
+        need = int(c["id"].split("|")[2])
+        won = _record(season, c["team"])[0]
+        left = sum(1 for g in getattr(season, "schedule", []) or []
+                   if not g.completed and c["team"] in (g.home_team, g.away_team))
+        if won >= need:
+            return True
+        if won + left < need:
+            return False
+        return None
+    if c["type"] == "award":
+        return award_answer(c, season)
+    if c["type"] == "special":
+        return special_answer(c, season)
     if any(not g.completed for g in getattr(season, "schedule", []) or []):
         return None
     conf = c["id"].split("|")[1]
     return season.get_conference_champions().get(conf) == c["team"]
+
+
+def award_answer(c: Dict, season) -> Optional[bool]:
+    """Yes when this player wins the award, once the season's honors are final."""
+    try:
+        from engine import awards as A
+        if not A.season_awards_ready(season):
+            return None
+        honors = A.finalize_season_awards(season)
+    except Exception:
+        return None
+    if honors is None:
+        return None
+    _, aw, team, player = c["id"].split("|", 3)
+    win = honors.get_award(aw)
+    return bool(win and win.player_name == player and win.team_name == team)
+
+
+def special_answer(c: Dict, season) -> Optional[bool]:
+    """Yes or no once every game of the week is final."""
+    from engine.dq_book import all_games, game_counts
+    _, w, kind = c["id"].split("|")
+    games = [g for g in all_games(season) if g.week == int(w) and g.home_team and g.away_team]
+    if not games or any(not g.completed or g.home_score is None for g in games):
+        return None
+    if kind == "discounts":
+        return sum((game_counts(g.full_result or {}).get("discounts") or 0) for g in games) >= 3
+    if kind == "sixty":
+        return any(max(float(g.home_score), float(g.away_score)) >= 60 for g in games)
+    top5 = set(c.get("top5") or [])
+    for g in games:
+        h, a = float(g.home_score), float(g.away_score)
+        if (g.home_team in top5 and h < a) or (g.away_team in top5 and a < h):
+            return True
+    return False
 
 
 def settle(session_id: str, sess: Dict, season, user_id: str = "default") -> List[Dict]:
@@ -299,6 +532,9 @@ def buy(session_id: str, sess: Dict, season, cid: str, side: str, bucks: int,
         raise ValueError("This market is closed to trading.")
     if side not in ("yes", "no"):
         raise ValueError("Choose Yes or No.")
+    cap = order_limit(user_id)
+    if bucks > cap:
+        raise ValueError(f"The most one order can spend at your status is {dq_account.bucks(cap)}. Lower the amount.")
     shares = shares_for(c, side, bucks)
     if shares < 1:
         raise ValueError("That amount won't buy one share. Enter a larger amount.")
@@ -312,6 +548,35 @@ def buy(session_id: str, sess: Dict, season, cid: str, side: str, bucks: int,
                          "by": "You", "side": side, "shares": int(shares)})
     dq_account.log("trade", session_id, {"market": cid, "side": side, "shares": int(shares), "cost": total})
     return {"shares": int(shares), "cost": total, "fee": int(round(fee)), "price": price_yes(c)}
+
+
+def order_limit(user_id: str = "default") -> int:
+    """Most one order may spend: ₳250,000 times the status multiplier."""
+    return int(MAX_ORDER * dq_account.status(user_id)["mult"])
+
+
+def card_stats(c: Dict, week: int) -> Dict:
+    """What a market card shows beside the price: the move since the week
+    began, the Desk's last move, volume in bucks and the Desk's edge (the
+    model against the market, in points of chance)."""
+    hist = c["history"]
+    p = price_yes(c)
+    before = [h for h in hist if h["week"] < week]
+    start = before[-1]["p"] if before else (hist[0]["p"] if hist else p)
+    shift = 0.0
+    for i in range(len(hist) - 1, 0, -1):
+        if hist[i]["by"] == "Desk (AI)":
+            shift = hist[i]["p"] - hist[i - 1]["p"]
+            break
+    vol = 0
+    for h in hist:
+        n = int(h.get("shares") or 0)
+        if n:
+            vol += int(n * SHARE * (h["p"] if str(h.get("side", "")).endswith("yes") else 1 - h["p"]))
+    edge = float(c.get("model", 0)) - p
+    return {"week_change": round((p - start) * 100, 1), "desk_shift": round(shift * 100, 1),
+            "volume_bucks": vol, "edge": round(edge * 100, 1),
+            "edge_side": "yes" if edge > 0 else "no"}
 
 
 def sell(session_id: str, sess: Dict, season, position_id: int, user_id: str = "default") -> Dict:

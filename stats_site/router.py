@@ -6971,6 +6971,7 @@ def _book_markets(request, session_id, sess, season, acct):
     """Data for the Markets mode: the catalog, or one market's page."""
     from engine import dq_market, dq_service
     m = dq_service.markets(session_id, sess, season)
+    week = dq_market.current_week(season)
     typ = request.query_params.get("type") or ""
     q = (request.query_params.get("q") or "").strip().lower()
     held = {}
@@ -6992,19 +6993,22 @@ def _book_markets(request, session_id, sess, season, acct):
             span = max(0.02, max(h["p"] for h in tail) - lo)
             spark = " ".join(f"{i * 100 / (len(tail) - 1):.1f},{26 - (h['p'] - lo) / span * 22:.1f}"
                              for i, h in enumerate(tail))
+        cs = dq_market.card_stats(c, week)
         rows.append({"id": cid, "question": c["question"], "type": c["type"], "team": c["team"],
-                     "spark": spark, "volume": sum(int(h.get("shares") or 0) for h in hist),
+                     "spark": spark, "volume": cs["volume_bucks"],
                      "yes": round(p * 100), "no": round((1 - p) * 100),
                      "change": round((p - prev) * 100), "model": round(c.get("model", 0) * 100),
+                     "week_change": cs["week_change"], "desk_shift": cs["desk_shift"],
+                     "edge": cs["edge"], "edge_side": cs["edge_side"], "sub": _bk_market_sub(c),
                      "resolved": c.get("resolved"), "held": held.get(cid, []), "trades": len(hist)})
     sort = request.query_params.get("sort") or "chance"
     if sort == "movers":
-        rows.sort(key=lambda r: (r["resolved"] is not None, -abs(r["change"]), -r["yes"]))
+        rows.sort(key=lambda r: (r["resolved"] is not None, -abs(r["week_change"]), -r["yes"]))
     elif sort == "volume":
         rows.sort(key=lambda r: (r["resolved"] is not None, -r["volume"], -r["yes"]))
     else:
         sort = "chance"
-        rows.sort(key=lambda r: (r["resolved"] is not None, {"title": 0, "playoff": 1, "conf": 2}[r["type"]], -r["yes"]))
+        rows.sort(key=lambda r: (r["resolved"] is not None, dq_market.TYPE_ORDER.get(r["type"], 9), -r["yes"]))
     detail = None
     cid = request.query_params.get("market")
     if cid and cid in m["contracts"]:
@@ -7035,7 +7039,7 @@ def _book_markets(request, session_id, sess, season, acct):
         # the market maker's version of an order book.
         ladder = []
         if not c.get("resolved"):
-            for size in (100, 1_000, 10_000):
+            for size in (1_000, 10_000, 25_000):
                 ladder.append({"shares": size,
                                "yes": dq_market.cost_to_buy(c, "yes", size) * (1 + dq_market.FEE) / size,
                                "no": dq_market.cost_to_buy(c, "no", size) * (1 + dq_market.FEE) / size})
@@ -7045,17 +7049,45 @@ def _book_markets(request, session_id, sess, season, acct):
                   # The dashed line: an even chance when the chart reaches it, else the middle.
                   "ref": 50 if lo < 0.5 < hi else round((lo + hi) * 50),
                   "ref_y": round(150 - (0.5 - lo) / (hi - lo) * 140, 1) if lo < 0.5 < hi else 80,
-                  "volume": sum(int(h.get("shares") or 0) for h in hist),
+                  "volume": dq_market.card_stats(c, week)["volume_bucks"], "stats": dq_market.card_stats(c, week),
+                  "sub": _bk_market_sub(c),
                   "closes": {"title": "after the national championship game",
                              "playoff": "when the playoff field is announced",
-                             "conf": "when the regular season ends"}[c["type"]],
+                             "conf": "when the regular season ends",
+                             "wins": "when the line is reached or out of reach",
+                             "award": "when the season's honors are announced",
+                             "special": "when the week's games are final"}[c["type"]],
                   "trades": list(reversed(hist[-40:])), "mine": mine, "model": round(c.get("model", 0) * 100),
-                  "rule": {"title": "Resolves Yes if this team wins the national championship game.",
-                           "playoff": "Resolves Yes if this team is in the playoff field when the field is announced.",
-                           "conf": "Resolves Yes if this team finishes first in its conference standings "
-                                   "(best conference record, then overall) when the regular season ends."}[c["type"]]}
+                  "rule": _bk_market_rule(c)}
     return {"rows": rows, "type": typ, "sort": sort, "q": request.query_params.get("q") or "", "detail": detail,
-            "types": dq_market.TYPE_LABEL, "fee": dq_market.FEE, "share": dq_market.SHARE}
+            "types": dq_market.TYPE_LABEL, "fee": dq_market.FEE, "share": dq_market.SHARE,
+            "order_limit": dq_market.order_limit(), "depth": dq_market.DEPTH}
+
+
+def _bk_market_sub(c: dict) -> str:
+    """The short line under a market's question: its line or its award."""
+    from engine import dq_market
+    if c["type"] == "wins":
+        return f"Over/Under {int(c['id'].split('|')[2]) - 0.5:g} Wins"
+    if c["type"] == "award":
+        aw = c["id"].split("|")[1]
+        # "Best Zeroback" says what it is; the named trophies need their meaning.
+        return c["team"] if aw.startswith("Best ") else f"{dq_market.AWARDS.get(aw, '')} • {c['team']}"
+    return ""
+
+
+def _bk_market_rule(c: dict) -> str:
+    parts = c["id"].split("|")
+    return {"title": "Resolves Yes if this team wins the national championship game.",
+            "playoff": "Resolves Yes if this team is in the playoff field when the field is announced.",
+            "conf": "Resolves Yes if this team finishes first in its conference standings "
+                    "(best conference record, then overall) when the regular season ends.",
+            "wins": f"Resolves Yes once this team has {parts[2] if len(parts) > 2 else ''} regular season wins, "
+                    "and No once it can't get there. Postseason games don't count.",
+            "award": "Resolves Yes if this player wins this award when the season's honors are announced. "
+                     "Same player, same team.",
+            "special": "Resolves when every game of the week is final. Top 5 means the poll when the market listed. "
+                       "Discounts count both teams in every game."}[c["type"]]
 
 
 #: The short names fantasy apps use for positions and lineup slots.
@@ -7104,8 +7136,8 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
             "spent": dq_fantasy.salary(draft), "open_slots": open_slots, "pool": shown[:60], "pool_total": len(shown),
             "positions": dq_fantasy.SCORING_POSITIONS, "pos": pos, "pos_ab": _BK_POS, "slot_ab": _BK_SLOT, "q": request.query_params.get("q") or "",
             "in_lineup": in_lineup, "contests": list(contests.values()), "entered": entered,
-            "payouts": {c["key"]: dq_fantasy.payouts(c["fee"], c["size"]) for c in contests.values()},
-            "scoring": dq_fantasy.SCORING, "past": past, "last_standings": last_standings}
+            "payouts": {c["key"]: dq_fantasy.payouts(c["fee"], c["size"], c["key"]) for c in contests.values()},
+            "scoring": dq_fantasy.SCORING, "legend": dq_fantasy.LEGEND, "sharp": dq_fantasy.SHARP, "contest_names": {k: n for k, n, _, _ in dq_fantasy.CONTESTS}, "past": past, "last_standings": last_standings}
 
 
 def zlib_seed(text):
@@ -7125,6 +7157,9 @@ async def college_book_market(request: Request, session_id: str):
     form = await request.form()
     cid = str(form.get("market") or "")
     back = f"/stats/college/{session_id}/biscuit?view=markets&market={quote(cid)}"
+    to = str(form.get("_back") or "")
+    if to.startswith(f"/stats/college/{session_id}/biscuit"):
+        back = to
     try:
         dq_service.markets(session_id, sess, season)
         if form.get("sell"):
@@ -7281,6 +7316,7 @@ def college_book(request: Request, session_id: str):
             pos["avg"] = pos["cost"] / max(1, pos["shares"])
             pos["mark"] = pos["value"] / max(1, pos["shares"])
             pos["price"] = round(100 * (dq_market.price_yes(c) if pos["side"] == "yes" else 1 - dq_market.price_yes(c))) if c else None
+            pos["tradable"] = bool(c) and not c.get("resolved")
     entries_all = acct.entries(session_id)
     report = book.report(week or 999) if book else []
     # Alpha: in the last closed block, which kinds of market the book priced worst.

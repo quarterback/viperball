@@ -60,7 +60,7 @@ def _draw(model: Dict, legs: List[Dict], rng: random.Random) -> Dict:
         pid = leg.get("player")
         if not pid:
             continue
-        if leg["kind"] == "player_td":
+        if leg["kind"] in ("player_td", "player_td2"):
             # A player's touchdowns rise and fall with her team's points.
             team_pts = d["home"] if leg.get("team") == leg.get("home_team") else d["away"]
             d[f"{pid}|td"] = _poisson(rng, pl.get(f"{pid}|td", 0.3) * max(0.3, team_pts / max(1.0, model["mu_t"] / 2)))
@@ -74,9 +74,9 @@ def _hit(leg: Dict, d: Dict) -> bool:
     k, sel, line = leg["kind"], leg["sel"], leg.get("line")
     if k == "moneyline":
         return (d["margin"] > 0) == (sel == leg["home"])
-    if k == "spread":
+    if k in ("spread", "alt_spread"):
         return (d["margin"] + line > 0) if sel == "home" else (-d["margin"] + line > 0)
-    if k == "total":
+    if k in ("total", "alt_total"):
         return (d["total"] > line) == (sel == "over")
     if k == "team_total":
         return (d[leg["side"]] > line) == (sel == "over")
@@ -94,6 +94,10 @@ def _hit(leg: Dict, d: Dict) -> bool:
         return d["first"] == sel
     if k == "player_td":
         return (d.get(f"{leg['player']}|td", 0) > 0) == (sel == "yes")
+    if k == "player_td2":
+        return (d.get(f"{leg['player']}|td", 0) >= 2) == (sel == "yes")
+    if k == "player_ms":
+        return (d.get(f"{leg['player']}|{leg['stat']}", 0) > line) == (sel == "yes")
     if k in ("player_yards", "player_kp", "player_tackles"):
         return (d.get(f"{leg['player']}|{leg['stat']}", 0) > line) == (sel == "over")
     return random.random() < leg.get("book_p", 0.5)

@@ -10,7 +10,9 @@ Each contest has a field of AI managers, labeled as AI, whose lineups are
 built from the same pool by projection with some taste of their own. Every
 lineup, yours and theirs, is scored on the real box scores. The entry fees
 make the prize pool; the house keeps 12 percent and the top fifth of the
-field is paid, more at the top.
+field is paid, more at the top. Two high stakes contests pay one winner and
+keep 5 percent: the Whale Bowl (ten entries) and the Boss Battle (you
+against the Sharp, the AI's best projected lineup).
 """
 from __future__ import annotations
 
@@ -22,7 +24,7 @@ from typing import Dict, List, Optional, Tuple
 from engine import dq_account
 
 CAP = 50_000
-SCORING_VERSION = 2   # 2: the game's own points for every scoring play
+SCORING_VERSION = 3   # 2: the game's own points for every scoring play; 3: big plays counted
 SLOTS = (("ZB", "Zeroback", ("Zeroback",)),
          ("VP", "Viper", ("Viper",)),
          ("FL1", "Flanker", ("Halfback", "Wingback", "Slotback")),
@@ -32,9 +34,21 @@ SLOTS = (("ZB", "Zeroback", ("Zeroback",)),
          ("D1", "Defender", ("Wide Monitor", "Rover", "Keeper", "Defensive Line")),
          ("D2", "Defender", ("Wide Monitor", "Rover", "Keeper", "Defensive Line")))
 SCORING_POSITIONS = tuple(sorted({p for _, _, ps in SLOTS for p in ps}))
-CONTESTS = (("main", "Main Slate", 25_000, 50), ("high", "High Roller", 250_000, 20))
+CONTESTS = (("main", "Main Slate", 25_000, 50), ("high", "High Roller", 250_000, 20),
+            ("whale", "Whale Bowl", 1_000_000, 10), ("boss", "Boss Battle", 500_000, 2))
 RAKE = 0.12
 PAID_SHARE = 0.20
+#: Winner take all contests: the house's cut. ₳1M x 10 pays ₳9.5M; ₳500K x 2 pays ₳950K.
+WINNER_TAKE_ALL = {"whale": 0.05, "boss": 0.05}
+SHARP = "The Sharp (AI)"
+#: Scoring plays worth 5 or more, at their fantasy value: touchdowns,
+#: discounts, snap kicks and free kicks.
+BIG_PLAYS = (("tds", 9), ("discounts", 6), ("dk_made", 5), ("free_kicks_made", 5))
+#: Big Play Upside: at least this share of a player's points from big plays,
+#: and about a snap kick's worth of them a game (about 1 in 20 of the pool).
+BIG_SHARE = 0.45
+BIG_FLOOR = 4.5
+LEGEND = "TD 9 • DISC 6 • KICK 5 • FG 3 • BELL 0.5"
 PRIOR_GAMES = 3
 
 #: Points for each stat. Every scoring play is worth to the player who made
@@ -85,9 +99,12 @@ def learn(st: Dict, games) -> None:
             for row in (fr.get("player_stats") or {}).get(side) or []:
                 pid = row.get("player_id")
                 if pid and (row.get("offensive_snaps") or row.get("defensive_snaps")):
-                    h = st["hist"].setdefault(pid, [0.0, 0])
+                    h = st["hist"].setdefault(pid, [0.0, 0, 0.0])
+                    if len(h) < 3:
+                        h.append(0.0)
                     h[0] += points(row)
                     h[1] += 1
+                    h[2] += sum(float(row.get(k, 0) or 0) * w for k, w in BIG_PLAYS)
         seen.add(key)
     st["seen"] = list(seen)
 
@@ -145,6 +162,13 @@ def pool(sess: Dict, season, games: List) -> List[Dict]:
     # Salaries: the best projection at each position costs most.
     for r in rows:
         r["salary"] = int(min(11_000, max(3_000, round(2_600 + r["proj"] * 330, -2))))
+    # Big Play Upside: players whose points lean on big plays (boom or bust),
+    # with two games on record.
+    for r in rows:
+        h = st["hist"].get(r["pid"]) or []
+        big = h[2] / h[1] if len(h) > 2 and h[1] >= 2 else 0.0
+        r["big_rate"] = round(big, 1)
+        r["big"] = big >= BIG_FLOOR and h[0] > 0 and h[2] / h[0] >= BIG_SHARE
     rows.sort(key=lambda r: -r["proj"])
     return rows
 
@@ -195,17 +219,58 @@ def ai_field(week: int, contest: str, players: List[Dict], n: int, seed: int) ->
     return out
 
 
+def sharp_lineup(players: List[Dict]) -> Dict[str, Dict]:
+    """The best projected lineup under the cap: filled by projection, then
+    improved one swap at a time until no swap helps."""
+    lineup: Dict[str, Dict] = {}
+    spent = 0
+    for p in sorted(players, key=lambda p: -p["proj"] / (p["salary"] / 1000) ** 0.5):
+        if len(lineup) == len(SLOTS):
+            break
+        if spent + p["salary"] + (len(SLOTS) - len(lineup) - 1) * 3_000 > CAP:
+            continue
+        try:
+            add(lineup, p)
+            spent += p["salary"]
+        except ValueError:
+            continue
+    for _ in range(40):
+        better = False
+        used = {p["pid"] for p in lineup.values()}
+        for slot in list(lineup):
+            cur = lineup[slot]
+            room = CAP - salary(lineup) + cur["salary"]
+            best = max((p for p in players if p["pid"] not in used and slot_ok(slot, p["pos"])
+                        and p["salary"] <= room and p["proj"] > cur["proj"]),
+                       key=lambda p: p["proj"], default=None)
+            if best is not None:
+                lineup[slot] = best
+                used = {p["pid"] for p in lineup.values()}
+                better = True
+        if not better:
+            break
+    return lineup
+
+
 def contest_field(sess: Dict, week: int, players: List[Dict], seed: int) -> Dict[str, Dict]:
     st = state(sess)
     wk = st["contests"].setdefault(str(week), {})
     for key, name, fee, size in CONTESTS:
         if key not in wk:
-            wk[key] = {"key": key, "name": name, "fee": fee, "size": size,
-                       "ai": ai_field(week, key, players, size - 1, seed), "settled": False}
+            if key == "boss":
+                sharp = sharp_lineup(players)
+                ai = [{"manager": SHARP, "lineup": {s: p["pid"] for s, p in sharp.items()},
+                       "names": {s: p["name"] for s, p in sharp.items()},
+                       "proj": round(sum(p["proj"] for p in sharp.values()), 1)}]
+            else:
+                ai = ai_field(week, key, players, size - 1, seed)
+            wk[key] = {"key": key, "name": name, "fee": fee, "size": size, "ai": ai, "settled": False}
     return wk
 
 
-def payouts(fee: int, size: int) -> List[int]:
+def payouts(fee: int, size: int, key: str = "") -> List[int]:
+    if key in WINNER_TAKE_ALL:
+        return [int(fee * size * (1 - WINNER_TAKE_ALL[key]))]
     pot = fee * size * (1 - RAKE)
     paid = max(1, int(size * PAID_SHARE))
     w = [1 / (i + 1) ** 1.1 for i in range(paid)]
@@ -239,7 +304,7 @@ def settle_week(session_id: str, sess: Dict, season, week: int, games: List,
         field.append((mine, "You"))
         field.sort(key=lambda x: -x[0])
         place = 1 + sum(1 for s, _ in field if s > mine)
-        pays = payouts(c["fee"], c["size"])
+        pays = payouts(c["fee"], c["size"], c.get("key", ""))
         payout = pays[place - 1] if place <= len(pays) else 0
         lineup = [dict(p, points=scores.get(p["pid"], (0.0, None))[0],
                        played=p["pid"] in scores) for p in e["lineup"]]

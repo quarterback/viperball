@@ -347,6 +347,22 @@
 .bk-yn .bk-btn { white-space: nowrap; padding: 0 8px; }
 .bk-alpha .bk-tag { justify-self: start; }
 .bk-tag.soft { color: var(--bk-boost); border-color: var(--bk-boost-outline); background: var(--bk-boost-container); }
+/* High stakes: Desk edge and shift, fair value edge, SGP, big plays. */
+.bk-sub { display: block; margin-top: 2px; font-size: var(--bk-type-label-s); font-weight: var(--bk-weight-medium); color: var(--bk-on-surface-variant); }
+.bk-flags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.bk-edge, .bk-shift, .bk-ev, .bk-big, .bk-sgpbadge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+  border-radius: var(--bk-shape-full); font-size: var(--bk-type-label-xs); font-weight: var(--bk-weight-strong);
+  letter-spacing: .04em; text-transform: uppercase; border: 1px solid var(--bk-outline-variant); font-variant-numeric: tabular-nums; }
+.bk-edge.yes, .bk-ev.pos { color: #6ee7b7; background: var(--bk-primary-container); border-color: var(--bk-primary-outline); }
+.bk-edge.no, .bk-ev.neg { color: #fda4af; background: var(--bk-error-container); border-color: var(--bk-error-outline); }
+.bk-shift { color: var(--bk-on-surface-variant); }
+.bk-ev { margin-top: 6px; justify-self: start; align-self: start; width: max-content; }
+.bk-big { font-size: 10px; padding: 1px 6px; white-space: nowrap; }
+.bk-big, .bk-sgpbadge { color: var(--bk-boost); background: var(--bk-boost-container); border-color: var(--bk-boost-outline); }
+.bk-sgpbadge { font-size: var(--bk-type-label-s); vertical-align: middle; }
+.bk-sgpbadge[hidden] { display: none; }
+.bk-legend { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.bk-contest.whale { border-color: var(--bk-boost-outline); }
 .bk-yn .mx { margin-left: 6px; font-size: var(--bk-type-label-s); font-weight: var(--bk-weight-medium); opacity: .8; }
 .bk-yn .yes { background: var(--bk-primary-container); border-color: var(--bk-primary-outline); color: #6ee7b7; }
 .bk-yn .no { background: var(--bk-error-container); border-color: var(--bk-error-outline); color: #fda4af; }
@@ -483,3 +499,7 @@
 
 {# A return multiple: two places under 10x, one place above. #}
 {% macro mx(v) -%}{{ ('%.2f' if v < 10 else '%.1f')|format(v) }}x{%- endmacro %}
+{# The Desk's edge: its model against the market, shown at 3 points or more. #}
+{% macro edge(v, side) -%}{% if v|abs >= 3 %}<span class="bk-edge {{ side }}" title="Desk model against the market price">Desk Edge {{ '%+.0f'|format(v|abs) }}% {{ side|capitalize }}</span>{% endif %}{%- endmacro %}
+{# The Desk's last move on this price, in points of chance. #}
+{% macro shift(v) -%}{% if v|abs >= 0.5 %}<span class="bk-shift" title="The Desk's last trade moved the Yes price">Desk Shift {% if v > 0 %}<span aria-hidden="true">▲</span><span class="sr-only">up</span>{% else %}<span aria-hidden="true">▼</span><span class="sr-only">down</span>{% endif %} {{ '%.1f'|format(v|abs) }}</span>{% endif %}{%- endmacro %}

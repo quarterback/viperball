@@ -40,13 +40,19 @@ MARGIN = {"player_yards": 0.08, "player_td": 0.10, "player_kp": 0.08, "player_ta
           "moneyline": 0.045, "spread": 0.045, "total": 0.045, "team_total": 0.06,
           "first_score": 0.15, "pindown": 0.08, "discount": 0.08, "bells": 0.07,
           "half_point": 0.06, "touchdowns": 0.07, "snap_kicks": 0.07,
-          "flags": 0.09, "overturn": 0.10, "challenge": 0.10}
+          "flags": 0.09, "overturn": 0.10, "challenge": 0.10,
+          "alt_spread": 0.06, "alt_total": 0.06, "player_td2": 0.14, "player_ms": 0.12}
 FAMILY_OF = {"player_yards": "players", "player_td": "players", "player_kp": "players",
              "player_tackles": "players", "moneyline": "sides", "spread": "sides", "total": "totals", "team_total": "totals",
              "first_score": "scoring", "pindown": "scoring", "discount": "scoring",
              "bells": "scoring", "half_point": "scoring", "touchdowns": "scoring",
              "snap_kicks": "scoring", "flags": "officiating", "overturn": "officiating",
-             "challenge": "officiating"}
+             "challenge": "officiating", "alt_spread": "sides", "alt_total": "totals",
+             "player_td2": "players", "player_ms": "players"}
+#: Alternate lines: points added to the posted line, each side of it.
+ALT_STEPS = (-12, -6, 6, 12)
+#: Player milestones: the stat, the threshold and how it reads.
+MILESTONES = (("apy", 150, "150+ all purpose yards"),)
 #: The book's own error at normal sharpness: points on lines, log odds on
 #: probabilities, log scale on counts. Props are softer than sides.
 LINE_ERROR = {"spread": 1.6, "total": 2.4, "team_total": 1.8, "flags": 0.8,
@@ -408,6 +414,14 @@ class Book:
             ("home", f"{H} {_signed(-line)}", -line, p_cover),
             ("away", f"{A} {_signed(line)}", line, 1 - p_cover)],
             fair=[fair_cover, 1 - fair_cover]))
+        for step in ALT_STEPS:
+            alt = line + step
+            pc = 1 - _phi((alt - mu) / sd)
+            fc = 1 - _phi((alt - fair_mu) / sd)
+            markets.append(_market(key, "alt_spread", f"Alt spread • {H} {_signed(-alt)}", [
+                ("home", f"{H} {_signed(-alt)}", -alt, pc),
+                ("away", f"{A} {_signed(alt)}", alt, 1 - pc)],
+                fair=[fc, 1 - fc], side="%+d" % step, extra={"phrase": "alt spread"}))
         # Totals.
         mu_t = e["total"] + err("total", LINE_ERROR)
         t_line = quarter_line(mu_t)
@@ -416,6 +430,14 @@ class Book:
         markets.append(_market(key, "total", "Total points", [
             ("over", f"Over {t_line:g}", t_line, p_over),
             ("under", f"Under {t_line:g}", t_line, 1 - p_over)], fair=[fair_over, 1 - fair_over]))
+        for step in ALT_STEPS:
+            alt = t_line + step * 1.5
+            po = 1 - _phi((alt - mu_t) / e["total_sd"])
+            fo = 1 - _phi((alt - e["total"]) / e["total_sd"])
+            markets.append(_market(key, "alt_total", f"Alt total {alt:g}", [
+                ("over", f"Over {alt:g}", alt, po),
+                ("under", f"Under {alt:g}", alt, 1 - po)], fair=[fo, 1 - fo], side="%+d" % step,
+                extra={"phrase": "alt total"}))
         for side, name, pts in (("home", H, e["home"]), ("away", A, e["away"])):
             mu_s = pts + err("team_total", LINE_ERROR)
             s_line = quarter_line(mu_s)
@@ -504,6 +526,17 @@ class Book:
                 if mu_p < 15:
                     continue
                 out.append(self._ou_player(key, pid, "player_yards", "all purpose yards", mu_p, sd_p, err, model))
+                mu_j, sd_j = model["players"][f"{pid}|apy"]
+                for stat, need, what in MILESTONES:
+                    pm = 1 - _phi((need - 0.5 - mu_j) / sd_j)
+                    fm = 1 - _phi((need - 0.5 - mu_p) / max(1.0, sd_p))
+                    if fm < 0.03:
+                        continue
+                    pl = self.players[pid]
+                    out.append(_market(key, "player_ms", f"{pl['name']} {what}", [
+                        ("yes", "Yes", need - 0.5, pm), ("no", "No", need - 0.5, 1 - pm)],
+                        fair=[fm, 1 - fm], side=f"{pid}|{stat}{need}",
+                        extra={"player": pid, "player_name": pl["name"], "team": pl["team"], "stat": stat}))
             for pid in sorted(offense, key=lambda p: -mean(p, "tds"))[:3]:
                 lam = max(0.01, mean(pid, "tds"))
                 fp = 1 - math.exp(-lam)
@@ -515,6 +548,14 @@ class Book:
                 out.append(_market(key, "player_td", f"{name} scores a touchdown", [
                     ("yes", "Yes", None, p), ("no", "No", None, 1 - p)], fair=[fp, 1 - fp], side=pid,
                     extra={"player": pid, "player_name": name, "team": team}))
+                # Milestone: two or more touchdowns, from the same scoring rate.
+                lam_j = -math.log(max(1e-6, 1 - p))
+                p2 = 1 - math.exp(-lam_j) * (1 + lam_j)
+                f2 = 1 - math.exp(-lam) * (1 + lam)
+                if f2 >= 0.03:
+                    out.append(_market(key, "player_td2", f"{name} 2+ touchdowns", [
+                        ("yes", "Yes", None, p2), ("no", "No", None, 1 - p2)], fair=[f2, 1 - f2], side=pid,
+                        extra={"player": pid, "player_name": name, "team": team}))
             kp = sorted(offense, key=lambda p: -mean(p, "kpy"))[:1]
             for pid in kp:
                 mu_p, sd_p = self.player_mean(pid, "kpy")
@@ -694,9 +735,11 @@ def settle_leg(leg: Dict, fr: Dict, home_score: float, away_score: float) -> str
             return "push"
         winner = leg["home"] if margin > 0 else leg["away"]
         return "won" if sel == winner else "lost"
-    if kind == "spread":
+    if kind in ("spread", "alt_spread"):
         cover = margin + line if sel == "home" else -margin + line
         return "won" if cover > 0 else "lost" if cover < 0 else "push"
+    if kind == "alt_total":
+        return _ou("over" if sel == "over" else "under", total, line)
     if kind in ("total", "team_total"):
         value = total if kind == "total" else (home_score if leg.get("side") == "home" else away_score)
         return _ou(sel, value, line)
@@ -715,13 +758,17 @@ def settle_leg(leg: Dict, fr: Dict, home_score: float, away_score: float) -> str
         if first is None:
             return "void" if total > 0 else "lost"
         return "won" if sel == first else "lost"
-    if kind in ("player_yards", "player_kp", "player_tackles", "player_td"):
+    if kind in ("player_yards", "player_kp", "player_tackles", "player_td", "player_td2", "player_ms"):
         row = find_player(fr, leg.get("player") or leg.get("side"))
         if row is None or not (row.get("offensive_snaps") or row.get("defensive_snaps")):
             return "void"     # did not play
         vals = player_line(row)
         if kind == "player_td":
             return "won" if (sel == "yes") == (vals["tds"] > 0) else "lost"
+        if kind == "player_td2":
+            return "won" if (sel == "yes") == (vals["tds"] >= 2) else "lost"
+        if kind == "player_ms":
+            return "won" if (sel == "yes") == (vals[leg.get("stat") or "apy"] > line) else "lost"
         return _ou(sel, vals[leg.get("stat") or {"player_yards": "apy", "player_kp": "kpy",
                                                    "player_tackles": "tackles"}[kind]], line)
     if kind in ("overturn", "challenge"):
@@ -771,6 +818,8 @@ def option_label(m: Dict, o: Dict) -> str:
         return f"{o['label']} to win"
     if m["kind"] in ("player_td",):
         return m["label"] if o["sel"] == "yes" else f"{m.get('player_name', '')} does not score"
+    if m["kind"] in ("player_td2", "player_ms"):
+        return m["label"] if o["sel"] == "yes" else f"No, {m['phrase']}"
     return f"{o['label']}, {m.get('phrase') or m['label']}"
 
 
@@ -794,14 +843,14 @@ def explain(m: Dict, o: Dict, home: str, away: str) -> str:
     g = lambda x: f"{x:g}"
     if k == "moneyline":
         return f"Wins if {s} wins. A tie returns your stake."
-    if k == "spread":
+    if k in ("spread", "alt_spread"):
         team = home if s == "home" else away
         if line < 0:
             return f"Wins if {team} wins by {g(_next_half(-line))}+ points"
         lose = _prev_half(line)
         return f"Wins if {team} wins or ties" if lose <= 0 else f"Wins if {team} wins, or loses by {g(lose)} or less"
-    if k in ("total", "team_total"):
-        who = "the combined score is" if k == "total" else f"{home if m.get('side') == 'home' else away} scores"
+    if k in ("total", "team_total", "alt_total"):
+        who = "the combined score is" if k != "team_total" else f"{home if m.get('side') == 'home' else away} scores"
         if s == "over":
             return f"Wins if {who} {g(_next_half(line))}+ points"
         return f"Wins if {who} {g(_prev_half(line))} points or fewer"
@@ -827,6 +876,13 @@ def explain(m: Dict, o: Dict, home: str, away: str) -> str:
     if k == "player_td":
         return (f"Wins if {name} scores a touchdown" if s == "yes"
                 else f"Wins if {name} doesn't score a touchdown") + ". Void if she doesn't play."
+    if k == "player_td2":
+        return (f"Wins if {name} scores 2+ touchdowns" if s == "yes"
+                else f"Wins if {name} scores 1 touchdown or none") + ". Void if she doesn't play."
+    if k == "player_ms":
+        n = math.ceil(line)
+        return (f"Wins if {name} has {n}+ all purpose yards" if s == "yes"
+                else f"Wins if {name} has {n - 1} all purpose yards or fewer") + ". Void if she doesn't play."
     if k in ("player_yards", "player_kp", "player_tackles"):
         what = m["label"][len(name):].strip() if name and m["label"].startswith(name) else m["label"]
         n = math.ceil(line) if s == "over" else math.floor(line)

@@ -224,3 +224,5 @@
 
 75. **Biscuit: trading view.** An odds format switch with Trading (multiplier and implied chance) as the default and American as the other choice; a win condition line on every slip leg; an order preview on the slip and trade ticket with compounding parlay legs; contract multiples on markets; a portfolio view of open positions; and an alpha ranking in the book report. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).
 
+
+76. **Biscuit: high stakes.** Markets add win totals, player awards and weekly specials, a market maker eight times as deep, an order cap of ₳250,000 times status, Wk Δ, Desk Shift and Desk Edge badges, and one click Sell in Activity. The Sportsbook adds alt spreads, alt totals, 2+ touchdown and 150+ yard milestones, an SGP badge and a fair value badge on boosts. Fantasy adds the Whale Bowl and the Boss Battle against The Sharp (AI), a scoring pill and Big Play Upside tags. Sportsbook limits were left as they were, since the spec's figures would have cut them. Record: the last section of [aar_2026-12-09_biscuit_sportsbook.md](aar_2026-12-09_biscuit_sportsbook.md).

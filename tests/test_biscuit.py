@@ -414,3 +414,60 @@ def test_odds_format_switches_between_trading_and_american(tmp_path, monkeypatch
     assert dq_account.setting("odds") == "trade"
     client.post("/stats/biscuit/odds", data={"odds": "decimal", "_back": page})
     assert dq_account.setting("odds") == "trade"
+
+
+def test_high_stakes_markets_book_and_contests(tmp_path, monkeypatch, fresh_db):
+    """The high stakes release: deeper markets with an order cap, win totals
+    and weekly specials, alt lines and milestones, winner take all contests."""
+    from engine import dq_fantasy, dq_market, dq_service, dq_sgp
+    # Winner take all at a 5 percent cut.
+    assert dq_fantasy.payouts(1_000_000, 10, "whale") == [9_500_000]
+    assert dq_fantasy.payouts(500_000, 2, "boss") == [950_000]
+    # Deepening a stored contract keeps its price.
+    sess = {"dq_market": {"contracts": {"title|X": {"id": "title|X", "type": "title", "team": "X", "b": 25_000,
+                                                   "qy": 8_000.0, "qn": 0.0, "history": []}},
+                          "model_week": None, "model": {}}}
+    old = 1 / (1 + 2.718281828 ** (-8_000 / 25_000))
+    c = dq_market.get_market(sess)["contracts"]["title|X"]
+    assert c["b"] == dq_market.LIQUIDITY["title"] and abs(dq_market.price_yes(c) - old) < 1e-6
+    assert dq_market.order_limit() == dq_market.MAX_ORDER
+    # Alt spreads settle like spreads; two touchdowns is a milestone.
+    leg = lambda **k: dict({"home": "H", "away": "A", "side": "", "line": None}, **k)
+    assert settle_leg(leg(kind="alt_spread", sel="home", line=-13.25), {}, 40, 24) == "won"
+    assert settle_leg(leg(kind="alt_total", sel="under", line=70.25), {}, 40, 24) == "won"
+    fr = {"player_stats": {"home": [{"player_id": "p1", "tds": 2, "offensive_snaps": 30,
+                                     "all_purpose_yards": 151}], "away": []}}
+    assert settle_leg(leg(kind="player_td2", sel="yes", player="p1"), fr, 40, 24) == "won"
+    assert settle_leg(leg(kind="player_ms", sel="yes", player="p1", stat="apy", line=149.5), fr, 40, 24) == "won"
+    assert dq_sgp._hit(leg(kind="player_td2", sel="yes", player="p1"), {"p1|td": 2})
+
+    client, sid, base = _season(tmp_path, monkeypatch)
+    page = f"/stats/college/{sid}/biscuit"
+    import api.main as api
+    s = api.sessions[sid]
+    week, board = dq_service.current_board(sid, s, s["season"])
+    kinds = {m["kind"] for g in board["games"] for m in g["markets"]}
+    assert {"alt_spread", "alt_total"} <= kinds
+    m = dq_service.markets(sid, s, s["season"])
+    types = {c["type"] for c in m["contracts"].values()}
+    assert "special" in types and "wins" in types, types
+    r = client.get(page + "?view=markets")
+    assert "Win Totals" in r.text and "Weekly Specials" in r.text and "Wk Δ" in r.text
+    cid = next(k for k, c in m["contracts"].items() if c["type"] == "wins")
+    over = client.post(page + "/market", data={"market": cid, "side": "yes", "amount": str(dq_market.MAX_ORDER + 1)},
+                       follow_redirects=False)
+    assert "err=" in over.headers["location"]
+    client.post(page + "/market", data={"market": cid, "side": "yes", "amount": "50000"})
+    bets = client.get(page + "?view=bets").text
+    assert 'name="sell"' in bets
+    # Selling from Activity returns to Activity.
+    pos = dq_account.positions(sid, status="open")[0]
+    r = client.post(page + "/market", data={"market": cid, "sell": str(pos["id"]), "_back": page + "?view=bets"},
+                    follow_redirects=False)
+    assert r.headers["location"].startswith(page + "?view=bets") and "ok=" in r.headers["location"]
+    fx = client.get(page + "?view=fantasy").text
+    assert "Whale Bowl" in fx and "Boss Battle" in fx and "TD 9 • DISC 6 • KICK 5 • FG 3 • BELL 0.5" in fx
+    # The Sharp fills every slot under the cap.
+    wk, games = dq_service.fantasy_week(s, s["season"])
+    sharp = dq_fantasy.sharp_lineup(dq_fantasy.pool(s, s["season"], games))
+    assert len(sharp) == len(dq_fantasy.SLOTS) and dq_fantasy.salary(sharp) <= dq_fantasy.CAP
