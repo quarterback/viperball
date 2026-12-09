@@ -61,8 +61,31 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 </div>
 {% endif %}
 
+{% if field_announced and not champion %}
+<p class="vb-meta">The postseason field is final. Games without scores have not been played.</p>
+{% endif %}
+{% if playoff_field %}
+<h2 class="sk-first">Playoff field ({{ total_teams }} teams)</h2>
+<div class="table-scroll">
+<table>
+  <thead><tr><th class="num">Seed</th><th>Team</th><th class="num">Selection record</th><th>Conference</th><th>Bid</th></tr></thead>
+  <tbody>
+  {% for t in playoff_field %}
+  <tr>
+    <td class="num">{{ t.seed }}</td>
+    <td><a href="/stats/college/{{ session_id }}/team/{{ t.team_name }}">{{ t.team_name }}</a></td>
+    <td class="num">{{ t.record or '—' }}</td>
+    <td>{{ t.conference }}</td>
+    <td>{% if t.bid_type == 'auto' %}Auto{% elif t.bid_type == 'at-large' %}At large{% else %}&mdash;{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
 {% if has_playoff %}
-<h2 class="sk-first">Playoff bracket</h2>
+<h2{% if not playoff_field %} class="sk-first"{% endif %}>Playoff bracket</h2>
 <div class="bracket">
   {% for week, games in rounds %}
   <div class="bracket-round">
@@ -95,8 +118,8 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
   {% endfor %}
 </div>
 
-{# Playoff results table for detail #}
-<h2>Playoff results</h2>
+{# Playoff fixtures and results #}
+<h2>Playoff schedule and results</h2>
 <div class="table-scroll">
 <table>
   <thead><tr><th>Round</th><th>Away</th><th class="num">Score</th><th></th><th class="num">Score</th><th>Home</th><th>Box score</th></tr></thead>
@@ -107,9 +130,9 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
   <tr>
     <td><span class="tag tag-playoff">{{ round_labels.get(week, 'Round') }}</span></td>
     <td>
-      <a href="/stats/college/{{ session_id }}/team/{{ g.away_team }}">
-        {% if seed_map.get(g.away_team) %}<span class="sk-dim">#{{ seed_map[g.away_team] }}</span> {% endif %}{{ g.away_team }}
-      </a>
+      {% if seed_map.get(g.away_team) %}
+      <a href="/stats/college/{{ session_id }}/team/{{ g.away_team }}"><span class="sk-dim">#{{ seed_map[g.away_team] }}</span> {{ g.away_team }}</a>
+      {% else %}{{ g.away_team }}{% endif %}
     </td>
     <td class="num {% if completed and g.away_score is not none and g.away_score > g.home_score %}score-win{% elif completed %}score-loss{% endif %}">
       {% if completed %}{{ g.away_score }}{% else %}&mdash;{% endif %}
@@ -119,13 +142,16 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
       {% if completed %}{{ g.home_score }}{% else %}&mdash;{% endif %}
     </td>
     <td>
-      <a href="/stats/college/{{ session_id }}/team/{{ g.home_team }}">
-        {% if seed_map.get(g.home_team) %}<span class="sk-dim">#{{ seed_map[g.home_team] }}</span> {% endif %}{{ g.home_team }}
-      </a>
+      {% if seed_map.get(g.home_team) %}
+      <a href="/stats/college/{{ session_id }}/team/{{ g.home_team }}"><span class="sk-dim">#{{ seed_map[g.home_team] }}</span> {{ g.home_team }}</a>
+      {% else %}{{ g.home_team }}{% endif %}
     </td>
     <td>
       {% if completed %}
       <a href="/stats/college/{{ session_id }}/game/{{ g.week }}/{{ g.get('week_game_idx', 0) }}">Box score</a>
+      {% elif not g.get('placeholder') %}
+      <a href="/stats/college/{{ session_id }}/preview/{{ g.week }}/{{ g.get('week_game_idx', 0) }}">Preview</a>
+      {% else %}&mdash;
       {% endif %}
     </td>
   </tr>
@@ -135,8 +161,8 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 </table>
 </div>
 
-{% elif phase in ['playoffs_pending', 'regular'] %}
-<div class="empty">The playoffs have not been played yet.</div>
+{% elif phase in ['bowls_pending', 'playoffs_pending', 'regular', 'portal'] %}
+<div class="empty">The playoff bracket will be announced at the end of the regular season.</div>
 {% else %}
 <div class="empty">No playoff data available.</div>
 {% endif %}
@@ -159,9 +185,9 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 {% for b in tier_bowls %}
   {% set g = b.game %}
   {% set completed = g.get('completed', false) %}
-  <a class="bk-link{% if not completed %} off{% endif %}" href="{% if completed %}/stats/college/{{ session_id }}/game/{{ g.week }}/0{% else %}#{% endif %}">
+  <a class="bk-link" href="{% if completed %}/stats/college/{{ session_id }}/game/{{ g.week }}/0{% else %}/stats/college/{{ session_id }}/preview/{{ g.week }}/0{% endif %}">
   <div class="bowl-card">
-    <div class="bowl-name">{{ b.name }}</div>
+    <div class="bowl-name">{{ b.name }}{% if not completed %} · Scheduled{% endif %}</div>
     <div class="bowl-matchup">
       <span class="{% if completed and g.away_score > g.home_score %}matchup-winner{% elif completed %}matchup-loser{% endif %}">{{ g.away_team }} {% if completed %}{{ g.away_score }}{% endif %}</span>
       <span class="sk-dim">at</span>
@@ -173,6 +199,9 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 </div>
 {% endif %}
 {% endfor %}
+{% elif field_announced %}
+<h2>Bowl games</h2>
+<p class="vb-meta">No bowl games scheduled this season.</p>
 {% endif %}
 
 </div>

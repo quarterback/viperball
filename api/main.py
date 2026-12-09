@@ -643,11 +643,37 @@ def _restore_session(session_id: str) -> Optional[dict]:
         return state
 
 
+def _announce_college_postseason(session: dict) -> None:
+    """Finish selection before advancing to either postseason simulation."""
+    season = session["season"]
+    config = session.get("config", {})
+    size = min(config.get("playoff_size", 8), len(season.teams))
+    # A save already past bowl week keeps its existing bowls, even if empty.
+    count = 0 if session.get("phase") == "playoffs_pending" else config.get("bowl_count", 4)
+    season.announce_postseason(size, count)
+    session["phase"] = ("bowls_pending" if any(not b.game.completed for b in season.bowl_games)
+                        else "playoffs_pending")
+
+
 def _get_session(session_id: str) -> dict:
     if session_id not in sessions and _restore_session(session_id) is None:
         raise HTTPException(status_code=404, detail="Session not found")
-    sessions[session_id]["last_accessed"] = time.time()
-    return sessions[session_id]
+    session = sessions[session_id]
+    session["last_accessed"] = time.time()
+    # Migrate a save from before selection-day scheduling. In particular,
+    # after bowls the legacy stored field must be used, not a fresh poll.
+    season = session.get("season")
+    if (isinstance(season, Season) and session.get("phase") in ("bowls_pending", "playoffs_pending")
+            and not getattr(season, "_postseason_announced", False)
+            and season.schedule and season.is_regular_season_complete()):
+        with _restore_guard:
+            lock = _restore_locks.setdefault(session_id, threading.Lock())
+        with lock:
+            if not getattr(season, "_postseason_announced", False):
+                _announce_college_postseason(session)
+                from engine import live_saves
+                live_saves.save(session_id, session)
+    return session
 
 
 def _require_season(session: dict) -> Season:
@@ -1665,16 +1691,22 @@ async def simulate_week(session_id: str, req: SimulateWeekRequest):
         lambda: season.simulate_week(week=week, dq_team_boosts=dq_boosts),
     )
 
+    if season.is_regular_season_complete():
+        _announce_college_postseason(session)
+
     if not games:
-        return {"week": week, "games": [], "message": "No games to simulate"}
+        if season.is_regular_season_complete():
+            from engine import live_saves
+            live_saves.save(session_id, session)
+        return {"week": week, "games": [], "message": "No games to simulate",
+                "phase": session["phase"], "season_complete": season.is_regular_season_complete()}
 
     actual_week = games[0].week
 
     _persist_box_scores(session_id, games)
-
     if season.is_regular_season_complete():
-        bowl_count = session["config"].get("bowl_count", 4)
-        session["phase"] = "bowls_pending" if bowl_count > 0 else "playoffs_pending"
+        from engine import live_saves
+        live_saves.save(session_id, session)
 
     return {
         "week": actual_week,
@@ -1700,11 +1732,12 @@ async def simulate_through(session_id: str, req: SimulateThroughRequest):
         lambda: season.simulate_through_week(req.target_week),
     )
 
-    _persist_box_scores(session_id, all_games)
-
     if season.is_regular_season_complete():
-        bowl_count = session["config"].get("bowl_count", 4)
-        session["phase"] = "bowls_pending" if bowl_count > 0 else "playoffs_pending"
+        _announce_college_postseason(session)
+    _persist_box_scores(session_id, all_games)
+    if season.is_regular_season_complete():
+        from engine import live_saves
+        live_saves.save(session_id, session)
 
     return {
         "games": [_serialize_game(g) for g in all_games],
@@ -1735,10 +1768,12 @@ async def simulate_rest(session_id: str, req: SimulateRestRequest = SimulateRest
     loop = asyncio.get_event_loop()
     games_simulated = await loop.run_in_executor(_sim_executor, _do_sim)
 
+    if season.is_regular_season_complete():
+        _announce_college_postseason(session)
     _persist_box_scores(session_id, season.schedule)
-
-    bowl_count = session["config"].get("bowl_count", 4)
-    session["phase"] = "bowls_pending" if bowl_count > 0 else "playoffs_pending"
+    if season.is_regular_season_complete():
+        from engine import live_saves
+        live_saves.save(session_id, session)
 
     return {
         "games_simulated": games_simulated,
@@ -1766,9 +1801,10 @@ async def run_bowls(session_id: str):
         lambda: season.simulate_bowls(bowl_count=bowl_count, playoff_size=playoff_size),
     )
 
-    _persist_box_scores(session_id, [bg.game for bg in season.bowl_games])
-
     session["phase"] = "playoffs_pending"
+    _persist_box_scores(session_id, [bg.game for bg in season.bowl_games])
+    from engine import live_saves
+    live_saves.save(session_id, session)
 
     bowl_results = []
     for bg in season.bowl_games:
@@ -2550,11 +2586,18 @@ def playoff_bracket(session_id: str):
     session = _get_session(session_id)
     season = _require_season(session)
 
-    if not season.playoff_bracket:
-        return {"bracket": [], "champion": None, "message": "Playoffs have not been run yet"}
+    field = season.postseason_field()
+    if not season.playoff_bracket and not field:
+        return {"bracket": [], "field": [], "rounds": [], "champion": None,
+                "message": "The playoff field has not been announced yet"}
 
+    # Actual scheduled and played games retain the existing API contract.
+    # Later bracket slots are separate from game records.
+    seeds = [t["team_name"] for t in field]
     return {
         "bracket": [_serialize_game(g, include_full_result=True) for g in season.playoff_bracket],
+        "field": field,
+        "rounds": season._build_bracket_matchups(seeds, len(seeds)) if seeds else [],
         "champion": season.champion,
     }
 
@@ -2565,7 +2608,7 @@ def bowl_results(session_id: str):
     season = _require_season(session)
 
     if not season.bowl_games:
-        return {"bowl_results": [], "message": "Bowl games have not been run yet"}
+        return {"bowl_results": [], "message": "No bowl games have been announced"}
 
     results = []
     for bg in season.bowl_games:
