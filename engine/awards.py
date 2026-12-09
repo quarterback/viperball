@@ -356,6 +356,8 @@ _AGG_COUNTING_STATS = [
     # Thirteen a side roles
     "kick_pass_receptions",
     "run_stuffs", "def_ints", "marks", "kick_pass_interceptions_thrown",
+    "dk_att", "dk_made", "pk_att", "pk_made", "discounts",
+    "free_kicks_made", "free_kicks_attempted", "kick_returns", "punt_returns",
 ]
 
 
@@ -372,6 +374,8 @@ def _init_player_stats(p: dict) -> dict:
 def _accumulate_player_stats(a: dict, p: dict):
     from engine.kick_pass_stats import with_split
     p = with_split(p)
+    if "def_ints" not in p:
+        p["def_ints"] = (p.get("kick_pass_ints", 0) or 0) + (p.get("lateral_ints", 0) or 0)
     a["games"] += 1
     if not a["tag"]:
         a["tag"] = p.get("tag", "")
@@ -392,12 +396,7 @@ def _stat_score_for_group(stats: dict, group: str, team_perf_mult: float = 1.0) 
     """
     games = max(1, stats.get("games", 1))
     if group in ("zeroback",):
-        kp_yds = stats.get("kick_pass_yards", 0)
-        kp_tds = stats.get("kick_pass_tds", 0)
-        rush_yds = stats.get("rushing_yards", 0)
-        tds = stats.get("tds", 0)
-        raw = (kp_yds * 0.45 + rush_yds * 0.35
-               + tds * 15 + kp_tds * 12) / games
+        return _stat_score_zeroback(stats, team_perf_mult)
     elif group == "viper":
         yds = stats.get("yards", 0)
         tds = stats.get("tds", 0)
@@ -647,7 +646,13 @@ _compute_keeper_era = _compute_keeper_pac
 # TEAM PERFORMANCE MULTIPLIER
 # ──────────────────────────────────────────────
 
-def _team_perf_mult(team_name: str, standings: dict) -> float:
+def _program_prestige(team) -> float:
+    """Program visibility, never an estimate from player attributes."""
+    value = getattr(team, "prestige", 50)
+    return max(0.0, min(100.0, float(value if value is not None else 50)))
+
+
+def _team_perf_mult(team_name: str, standings: dict, team=None) -> float:
     record = standings.get(team_name)
     if record is None:
         return 1.0
@@ -655,7 +660,7 @@ def _team_perf_mult(team_name: str, standings: dict) -> float:
     wp = record.win_percentage
     # Context matters, but performance remains the primary criterion.
     # Do not use player attributes or team OPI (which can reflect roster skill).
-    return round(0.95 + wp * 0.10, 3)
+    return round((0.95 + wp * 0.10) * (0.985 + _program_prestige(team) * 0.0003), 3)
 
 
 def _team_win_pct(team_name: str, standings: dict) -> float:
@@ -777,7 +782,7 @@ def _best_in_position(
     for team_name, team in teams.items():
         if min_win_pct > 0 and _team_win_pct(team_name, standings) < min_win_pct:
             continue
-        mult = _team_perf_mult(team_name, standings)
+        mult = _team_perf_mult(team_name, standings, team)
         team_stats = (player_stats_agg or {}).get(team_name, {})
         for player in team.players:
             uid = f"{team_name}::{player.name}"
@@ -874,7 +879,8 @@ def _stat_score_any_offense(stats: dict, team_perf_mult: float = 1.0) -> float:
     kp_tds = stats.get("kick_pass_tds", 0)
     fumbles = stats.get("fumbles", 0)
     raw = (yds * 0.4 + kp_yds * 0.35
-           + tds * 18 + kp_tds * 14 - fumbles * 8) / games
+           + tds * 18 + kp_tds * 14 - fumbles * 8
+           - stats.get("kick_pass_interceptions_thrown", 0) * 15) / games
     return round(raw * team_perf_mult, 2)
 
 
@@ -891,7 +897,8 @@ def _stat_score_zeroback(stats: dict, team_perf_mult: float = 1.0) -> float:
     fumbles = stats.get("fumbles", 0)
     kp_pct = kp_comp / kp_att
     raw = (kp_yds * 0.45 + rush_yds * 0.35
-           + tds * 15 + kp_tds * 12 + kp_pct * 20 - fumbles * 8) / games
+           + tds * 15 + kp_tds * 12 + kp_pct * 20 - fumbles * 8
+           - stats.get("kick_pass_interceptions_thrown", 0) * 15) / games
     return round(raw * team_perf_mult, 2)
 
 
@@ -985,7 +992,7 @@ def _select_individual_awards(
         for t_name, t in teams.items():
             if min_win_pct > 0 and _team_win_pct(t_name, standings) < min_win_pct:
                 continue
-            mult = _team_perf_mult(t_name, standings)
+            mult = _team_perf_mult(t_name, standings, t)
             for p in t.players:
 
                 if position_groups and _pos_group(p.position) not in position_groups:
@@ -1010,7 +1017,7 @@ def _select_individual_awards(
     for t_name, t in teams.items():
         if _team_win_pct(t_name, standings) < _MIN_WIN_PCT_MVP:
             continue
-        mult = _team_perf_mult(t_name, standings)
+        mult = _team_perf_mult(t_name, standings, t)
         for p in t.players:
 
             pstats = _get_stats(t_name, p.name)
@@ -1075,7 +1082,7 @@ def _select_individual_awards(
         for t_name, t in minerva_teams.items():
             if _team_win_pct(t_name, standings) < _MIN_WIN_PCT_POSITIONAL:
                 continue
-            mult = _team_perf_mult(t_name, standings)
+            mult = _team_perf_mult(t_name, standings, t)
             for p in t.players:
 
                 group = _pos_group(p.position)
@@ -1102,7 +1109,7 @@ def _select_individual_awards(
     for t_name, t in teams.items():
         if _team_win_pct(t_name, standings) < _MIN_WIN_PCT_POSITIONAL:
             continue
-        mult = _team_perf_mult(t_name, standings)
+        mult = _team_perf_mult(t_name, standings, t)
         for p in t.players:
 
             pstats = _get_stats(t_name, p.name)
@@ -1163,7 +1170,7 @@ def _select_individual_awards(
     for t_name, t in teams.items():
         if _team_win_pct(t_name, standings) < _MIN_WIN_PCT_POY:
             continue
-        mult = _team_perf_mult(t_name, standings)
+        mult = _team_perf_mult(t_name, standings, t)
         for p in t.players:
 
             if _pos_group(p.position) not in off_groups:
@@ -1191,7 +1198,7 @@ def _select_individual_awards(
     for t_name, t in teams.items():
         if _team_win_pct(t_name, standings) < _MIN_WIN_PCT_POY:
             continue
-        mult = _team_perf_mult(t_name, standings)
+        mult = _team_perf_mult(t_name, standings, t)
         for p in t.players:
 
             group = _pos_group(p.position)
@@ -1304,7 +1311,7 @@ def _select_conference_individual_awards(
     for t_name, t in conf_team_objs.items():
         if _team_win_pct(t_name, standings) < _MIN_WIN_PCT_MVP:
             continue
-        mult = _team_perf_mult(t_name, standings)
+        mult = _team_perf_mult(t_name, standings, t)
         for p in t.players:
 
             pstats = _get_stats(t_name, p.name)
@@ -1330,7 +1337,7 @@ def _select_conference_individual_awards(
     best_off_score = -1.0
     best_off_wpa = -999.0
     for t_name, t in conf_team_objs.items():
-        mult = _team_perf_mult(t_name, standings)
+        mult = _team_perf_mult(t_name, standings, t)
         for p in t.players:
 
             group = _pos_group(p.position)
@@ -1355,7 +1362,7 @@ def _select_conference_individual_awards(
     best_def_score = -1.0
     best_def_wpa = -999.0
     for t_name, t in conf_team_objs.items():
-        mult = _team_perf_mult(t_name, standings)
+        mult = _team_perf_mult(t_name, standings, t)
         for p in t.players:
 
             group = _pos_group(p.position)
@@ -1404,7 +1411,7 @@ def _select_conference_individual_awards(
     best_fresh_score = -1.0
     best_fresh_wpa = -999.0
     for t_name, t in conf_team_objs.items():
-        mult = _team_perf_mult(t_name, standings)
+        mult = _team_perf_mult(t_name, standings, t)
         for p in t.players:
 
             if getattr(p, "year", "") != "Freshman":
