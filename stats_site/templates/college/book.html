@@ -359,7 +359,7 @@
         <h2 id="lu-h" style="margin-top:0">Your lineup</h2>
         <ul class="bk-legs">
           {% for s, label, _ in fx.slots %}{% set p = fx.draft.get(s) %}
-          <li><span><span class="dim bk-small">{{ label }}</span><br>{% if p %}{{ p.name }} <span class="dim bk-small">{{ p.team }}</span>{% else %}<span class="dim">Open</span>{% endif %}</span>
+          <li class="bk-slot"><span class="dim">{{ label }}</span><span>{% if p %}{{ p.name }} <span class="dim bk-small">{{ p.team }}</span>{% else %}<span class="dim">Open</span>{% endif %}</span>
             {% if p %}<span>{{ '${:,}'.format(p.salary) }} <form method="post" action="{{ here }}/fantasy" style="display:inline"><input type="hidden" name="_back" value="{{ fbase }}"><button class="bk-btn" type="submit" name="remove" value="{{ s }}" aria-label="Remove {{ p.name }}" style="min-height:32px;padding:0 8px">Remove</button></form></span>{% endif %}</li>
           {% endfor %}
         </ul>
