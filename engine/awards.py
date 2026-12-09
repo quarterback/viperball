@@ -1642,3 +1642,40 @@ def compute_season_awards(
     honors.most_improved = most_imp
 
     return honors
+
+
+
+def season_awards_ready(season) -> bool:
+    """Annual college honors are awarded only after the championship."""
+    schedule = getattr(season, "schedule", [])
+    playoffs = getattr(season, "playoff_bracket", [])
+    bowls = getattr(season, "bowl_games", [])
+    return bool(schedule and all(g.completed for g in schedule)
+                and getattr(season, "champion", None)
+                and any(g.week == 1000 and g.completed for g in playoffs)
+                and all(g.completed for g in playoffs)
+                and all(b.game.completed for b in bowls))
+
+
+def finalize_season_awards(season, year=None, conferences=None,
+                           prev_season_wins=None):
+    """Compute a single durable honors package, shared by every consumer.
+
+    Older completed saves without the package can finalize once when opened.
+    In-progress seasons never produce annual honors.
+    """
+    if not season_awards_ready(season):
+        return None
+    existing = getattr(season, "_final_season_honors", None)
+    if existing is not None:
+        return existing
+    from engine.season_calendar import season_year
+    from engine.media_awards import compute_media_awards
+
+    year = year if year is not None else season_year(season)
+    if conferences is None:
+        conferences = getattr(season, "conferences", None)
+    honors = compute_season_awards(season, year, conferences, prev_season_wins)
+    honors.media_awards = compute_media_awards(season, year, conferences)
+    season._final_season_honors = honors
+    return honors
