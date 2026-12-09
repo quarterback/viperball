@@ -68,12 +68,12 @@
 
 
 <div class="award-subtabs">
-  <button type="button" class="active" aria-pressed="true" onclick="showAwardTab('season', this)">Season awards</button>
-  <button type="button" aria-pressed="false" onclick="showAwardTab('weekly', this)">Weekly honors{% if weekly_awards %} ({{ weekly_awards|length }}){% endif %}</button>
+  <button type="button"{% if awards %} class="active"{% endif %} aria-pressed="{{ 'true' if awards else 'false' }}" onclick="showAwardTab('season', this)">Season awards</button>
+  <button type="button"{% if not awards %} class="active"{% endif %} aria-pressed="{{ 'false' if awards else 'true' }}" onclick="showAwardTab('weekly', this)">Weekly honors{% if weekly_awards %} ({{ weekly_awards|length }}){% endif %}</button>
 </div>
 
 {# Season awards panel #}
-<div id="panel-season" class="award-panel active">
+<div id="panel-season" class="award-panel{% if awards %} active{% endif %}">
 
 {% if awards %}
 
@@ -82,7 +82,7 @@
 <h2>National awards</h2>
 <div class="table-scroll">
 <table>
-  <thead><tr><th>Award</th><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th class="num">OVR</th><th>Season stats</th></tr></thead>
+  <thead><tr><th>Award</th><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th>Season stats</th></tr></thead>
   <tbody>
   {% for a in awards.individual_awards %}
   <tr>
@@ -91,7 +91,6 @@
     <td><a href="/stats/college/{{ session_id }}/team/{{ a.get('team_name', '') }}">{{ a.get('team_name', '?') }}</a></td>
     <td><span class="tag tag-pos">{{ a.get('position', '?') }}</span></td>
     <td>{{ a.get('year_in_school', '') }}</td>
-    <td class="num {% if a.get('overall_rating', 0) >= 90 %}stat-elite{% elif a.get('overall_rating', 0) >= 80 %}stat-good{% endif %}">{{ a.get('overall_rating', '') }}</td>
     <td>
       {% set ss = a.get('season_stats') %}
       {% if ss %}
@@ -113,7 +112,7 @@
 <p class="sk-note">Given after the postseason by the national outlets.</p>
 <div class="table-scroll">
 <table>
-  <thead><tr><th>Award</th><th>Outlet</th><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th class="num">OVR</th><th>Season stats</th></tr></thead>
+  <thead><tr><th>Award</th><th>Outlet</th><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th>Season stats</th></tr></thead>
   <tbody>
   {% for a in awards.media_awards %}
   <tr>
@@ -123,7 +122,6 @@
     <td><a href="/stats/college/{{ session_id }}/team/{{ a.get('team_name', '') }}">{{ a.get('team_name', '?') }}</a></td>
     <td><span class="tag tag-pos">{{ a.get('position', '?') }}</span></td>
     <td>{{ a.get('year_in_school', '') }}</td>
-    <td class="num {% if a.get('overall_rating', 0) >= 90 %}stat-elite{% elif a.get('overall_rating', 0) >= 80 %}stat-good{% endif %}">{{ a.get('overall_rating', '') }}</td>
     <td>
       {% set ss = a.get('season_stats') %}
       {% if ss %}
@@ -158,7 +156,7 @@
 <h2>{{ tier_label }}</h2>
 <div class="table-scroll">
 <table>
-  <thead><tr><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th class="num">OVR</th><th>Stats</th></tr></thead>
+  <thead><tr><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th>Stats</th></tr></thead>
   <tbody>
   {% for s in awards[tier_key].get('slots', []) %}
   <tr>
@@ -166,7 +164,6 @@
     <td><a href="/stats/college/{{ session_id }}/team/{{ s.get('team_name', '') }}">{{ s.get('team_name', '?') }}</a></td>
     <td><span class="tag tag-pos">{{ s.get('position', '?') }}</span></td>
     <td>{{ s.get('year_in_school', '') }}</td>
-    <td class="num {% if s.get('overall_rating', 0) >= 90 %}stat-elite{% elif s.get('overall_rating', 0) >= 80 %}stat-good{% endif %}">{{ s.get('overall_rating', '') }}</td>
     <td class="aw-why">{{ s.get('reason', '') }}</td>
   </tr>
   {% endfor %}
@@ -189,7 +186,7 @@
 <h2>{{ conf_name }} awards</h2>
 <div class="table-scroll">
 <table>
-  <thead><tr><th>Award</th><th>Player</th><th>Team</th><th>Position</th><th class="num">OVR</th><th>Stats</th></tr></thead>
+  <thead><tr><th>Award</th><th>Player</th><th>Team</th><th>Position</th><th>Stats</th></tr></thead>
   <tbody>
   {% for a in conf_awards %}
   <tr>
@@ -207,7 +204,6 @@
     </td>
     <td><a href="/stats/college/{{ session_id }}/team/{{ a.get('team_name', '') }}">{{ a.get('team_name', '?') }}</a></td>
     <td><span class="tag tag-pos">{{ a.get('position', '?') }}</span></td>
-    <td class="num {% if a.get('overall_rating', 0) >= 90 %}stat-elite{% elif a.get('overall_rating', 0) >= 80 %}stat-good{% endif %}">{{ a.get('overall_rating', '') if a.get('overall_rating') else '' }}</td>
     <td>
       {% set ss = a.get('season_stats') %}
       {% if ss %}
@@ -233,7 +229,7 @@
 <h2>All-{{ conf_name }} {{ 'first' if tier_key == 'first' else 'second' }} team</h2>
 <div class="table-scroll">
 <table>
-  <thead><tr><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th class="num">OVR</th><th>Stats</th></tr></thead>
+  <thead><tr><th>Player</th><th>Team</th><th>Position</th><th>Year</th><th>Stats</th></tr></thead>
   <tbody>
   {% for s in tier_data.slots %}
   <tr>
@@ -241,7 +237,6 @@
     <td><a href="/stats/college/{{ session_id }}/team/{{ s.get('team_name', '') }}">{{ s.get('team_name', '?') }}</a></td>
     <td><span class="tag tag-pos">{{ s.get('position', '?') }}</span></td>
     <td>{{ s.get('year_in_school', '') }}</td>
-    <td class="num {% if s.get('overall_rating', 0) >= 90 %}stat-elite{% elif s.get('overall_rating', 0) >= 80 %}stat-good{% endif %}">{{ s.get('overall_rating', '') }}</td>
     <td class="aw-why">{{ s.get('reason', '') }}</td>
   </tr>
   {% endfor %}
@@ -254,13 +249,13 @@
 {% endif %}
 
 {% else %}
-<div class="empty">Season awards come after the regular season ends.</div>
+<div class="empty">Season awards are announced after the national championship.</div>
 {% endif %}
 
 </div>{# end panel-season #}
 
 {# Weekly honors panel #}
-<div id="panel-weekly" class="award-panel">
+<div id="panel-weekly" class="award-panel{% if not awards %} active{% endif %}">
 
 {% if weekly_awards %}
 
