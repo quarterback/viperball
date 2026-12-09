@@ -32,13 +32,18 @@
 {{ kit.tabs(session_id, 'biscuit') }}
 
 {% set here = '/stats/college/' ~ session_id ~ '/biscuit' %}
-<div class="bk{% if odds_fmt == 'trade' %} trade{% endif %}">
-  {{ bk.top(status, account.balance, deposit_step, request.url.path ~ ('?' ~ request.url.query if request.url.query else ''), fmt=odds_fmt, pill=('Postseason' if week and week >= 900 else 'Week ' ~ week if week else 'Season over')) }}
+<div class="bk bk-app{% if odds_fmt == 'trade' %} trade{% endif %}">
+  {{ bk.top(status, account.balance, deposit_step, request.url.path ~ ('?' ~ request.url.query if request.url.query else ''), fmt=odds_fmt, pill=('Post' if week and week >= 900 else 'Wk ' ~ week if week else 'Done'), home='/stats/college/' ~ session_id ~ '/') }}
 
   {% set n_act = open_bets|length + positions_open|length + entries|selectattr('status', 'equalto', 'open')|list|length %}
   {% set modes = [('lines', 'Sportsbook'), ('markets', 'Markets'), ('fantasy', 'Fantasy'), ('bets', 'Activity')] %}
+  {% set mode_ico = {
+    'lines': 'M2 4h12v3a1.5 1.5 0 0 0 0 3v3H2v-3a1.5 1.5 0 0 0 0-3zm4 0v9h1V4z',
+    'markets': 'M2 13h12v1.5H2zM2.5 10.5l3-3.5 2.5 2 4-5 1.2 1-5 6.2-2.5-2-2 2.4z',
+    'fantasy': 'M8 1.5l1.9 4 4.4.5-3.3 3 .9 4.3L8 11.1l-3.9 2.2.9-4.3-3.3-3 4.4-.5z',
+    'bets': 'M3 2h10v12H3zm2 3v1h6V5zm0 3v1h6V8zm0 3v1h4v-1z'} %}
   <nav class="bk-nav" aria-label="Biscuit modes">
-    {% for v, label in modes %}<a href="{{ here }}{% if v != 'lines' %}?view={{ v }}{% endif %}"{% if view == v or (v == 'lines' and view in ('game', 'report')) %} aria-current="page"{% endif %}>{{ label }}{% if v == 'bets' %}<span class="bk-count{% if not n_act %} zero{% endif %}">{{ n_act }}<span class="sr-only"> open</span></span>{% endif %}</a>{% endfor %}
+    {% for v, label in modes %}<a href="{{ here }}{% if v != 'lines' %}?view={{ v }}{% endif %}"{% if view == v or (v == 'lines' and view in ('game', 'report')) %} aria-current="page"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="{{ mode_ico[v] }}"/></svg>{{ label }}{% if v == 'bets' %}<span class="bk-count{% if not n_act %} zero{% endif %}">{{ n_act }}<span class="sr-only"> open</span></span>{% endif %}</a>{% endfor %}
   </nav>
   {% if view in ('lines', 'game', 'report') %}
   <nav class="bk-sub" aria-label="Sportsbook sections">
@@ -148,13 +153,13 @@
             <section class="bk-game" aria-label="{{ g.away }} at {{ g.home }}" data-teams="{{ (g.away ~ ' ' ~ g.home)|lower }}" data-confs="|{{ ta.conf }}|{{ th.conf }}|" data-top="{{ 1 if ta.rank or th.rank else '' }}">
               {% if ta.conf or th.conf %}<p class="bk-ghead">{% if ta.conf and ta.conf == th.conf %}{{ ta.conf }}{% else %}{{ ta.conf or '' }}{% if ta.conf and th.conf %} vs {% endif %}{{ th.conf or '' }}{% endif %}{% if g.neutral %} • Neutral Site{% endif %}</p>{% endif %}
               <div class="bk-row">
-                <span class="bk-team">{% set k = bk_mark(g.away) %}<span class="bk-mono" style="background:{{ k.bg }};color:{{ k.fg }}" aria-hidden="true">{{ k.mono }}</span><span class="bk-tname"><span class="nm">{% if ta.rank %}<span class="bk-rk"><span class="sr-only">Ranked </span>{{ ta.rank }}</span> {% endif %}{{ g.away }}</span>{% if ta.rec %}<span class="bk-rec"><span class="sr-only">, record </span>{{ ta.rec }}</span>{% endif %}</span></span>
+                <span class="bk-team">{{ bk.mark(g.away) }}<span class="bk-tname"><span class="nm">{% if ta.rank %}<span class="bk-rk"><span class="sr-only">Ranked </span>{{ ta.rank }}</span> {% endif %}{{ g.away }}</span>{% if ta.rec %}<span class="bk-rec"><span class="sr-only">, record </span>{{ ta.rec }}</span>{% endif %}</span></span>
                 {{ odd(sp, sp.options[1], '%+g'|format(sp.options[1].line)) }}
                 {{ odd(tot, tot.options[0], 'O ' ~ '%g'|format(tot.options[0].line)) }}
                 {{ odd(ml, ml.options[1]) }}
               </div>
               <div class="bk-row">
-                <span class="bk-team">{% set k = bk_mark(g.home) %}<span class="bk-mono" style="background:{{ k.bg }};color:{{ k.fg }}" aria-hidden="true">{{ k.mono }}</span><span class="bk-tname"><span class="nm">{% if th.rank %}<span class="bk-rk"><span class="sr-only">Ranked </span>{{ th.rank }}</span> {% endif %}{{ g.home }}</span>{% if th.rec %}<span class="bk-rec"><span class="sr-only">, record </span>{{ th.rec }}</span>{% endif %}</span></span>
+                <span class="bk-team">{{ bk.mark(g.home) }}<span class="bk-tname"><span class="nm">{% if th.rank %}<span class="bk-rk"><span class="sr-only">Ranked </span>{{ th.rank }}</span> {% endif %}{{ g.home }}</span>{% if th.rec %}<span class="bk-rec"><span class="sr-only">, record </span>{{ th.rec }}</span>{% endif %}</span></span>
                 {{ odd(sp, sp.options[0], '%+g'|format(sp.options[0].line)) }}
                 {{ odd(tot, tot.options[1], 'U ' ~ '%g'|format(tot.options[1].line)) }}
                 {{ odd(ml, ml.options[0]) }}
@@ -342,7 +347,7 @@
     {% set mbase = here ~ '?view=markets' %}
     {% if mk.detail %}{% set d = mk.detail %}{% set c = d.c %}
     <p><a href="{{ mbase }}"><span aria-hidden="true">← </span>All Markets</a></p>
-    {% set k = bk_mark(c.team) %}<div class="bk-card-top bk-dtop"><span class="bk-mono" style="background:{{ k.bg }};color:{{ k.fg }}" aria-hidden="true">{{ k.mono or 'WK' }}</span><h2 style="margin:0">{{ c.question }}{% if d.sub %}<small class="bk-sub">{{ d.sub }}</small>{% endif %}</h2>{{ bk.info('i-rules', d.rule ~ ' Source: season results. Trading closes ' ~ d.closes ~ '. Winning shares settle at ₳' ~ mk.share ~ ', losing shares at ₳0.', 'Market rules') }}</div>
+    <div class="bk-card-top bk-dtop">{{ bk.mark(c.team, 'WK') }}<h2 style="margin:0">{{ c.question }}{% if d.sub %}<small class="bk-sub">{{ d.sub }}</small>{% endif %}</h2>{{ bk.info('i-rules', d.rule ~ ' Source: season results. Trading closes ' ~ d.closes ~ '. Winning shares settle at ₳' ~ mk.share ~ ', losing shares at ₳0.', 'Market rules') }}</div>
     <p class="bk-meta-line bk-dots"><span>{{ mk.types[c.type] }}</span><span>Vol {{ bk.money(d.volume) }}</span><span class="{{ 'up' if d.stats.week_change > 0 else 'down' if d.stats.week_change < 0 }}">Wk Δ {{ '%+.1f'|format(d.stats.week_change) if d.stats.week_change else 'Unch' }}</span><span class="bk-closes">Closes {{ d.closes }}</span></p>
     {% if not c.resolved %}<p class="bk-flags">{{ bk.edge(d.stats.edge, d.stats.edge_side) }}{{ bk.shift(d.stats.desk_shift) }}</p>{% endif %}
     <div class="bk-layout">
@@ -542,7 +547,7 @@
     <ul class="bk-cards">
       {% for r in mk.rows %}
       <li class="bk-card">
-        <div class="bk-card-top">{% set k = bk_mark(r.team) %}<span class="bk-mono" style="background:{{ k.bg }};color:{{ k.fg }}" aria-hidden="true">{{ k.mono or 'WK' }}</span><h3>{% if r.rank %}<span class="bk-rk">{{ r.rank }}</span> {% endif %}<a href="{{ mbase }}&market={{ r.id|urlencode }}">{{ r.question }}</a>{% if r.sub %}<small class="bk-sub">{{ r.sub }}</small>{% endif %}</h3></div>
+        <div class="bk-card-top">{{ bk.mark(r.team, 'WK') }}<h3>{% if r.rank %}<span class="bk-rk">{{ r.rank }}</span> {% endif %}<a href="{{ mbase }}&market={{ r.id|urlencode }}">{{ r.question }}</a>{% if r.sub %}<small class="bk-sub">{{ r.sub }}</small>{% endif %}</h3></div>
         <div class="bk-card-mid">
           <span class="bk-chance">{{ r.yes }}%<span class="sr-only"> chance</span></span>
           <span class="{{ 'up' if r.week_change > 0 else 'down' if r.week_change < 0 else 'dim' }} bk-small"><abbr title="Change this week">Wk Δ</abbr> {% if r.week_change > 0 %}<span aria-hidden="true">▲</span><span class="sr-only">up</span> {{ r.week_change }}{% elif r.week_change < 0 %}<span aria-hidden="true">▼</span><span class="sr-only">down</span> {{ -r.week_change }}{% else %}Unch{% endif %}</span>

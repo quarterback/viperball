@@ -293,3 +293,16 @@ Checks: smoke only, 24 passed, with new tests for program settlement (top 5 and 
 **Fixed on the way.** Screen reader labels inside the chip rows sat outside the scrolling row and stretched Markets and Fantasy to more than three times the phone's width, which zoomed the whole page out on a phone. The chip rows now hold them.
 
 Checks: smoke only, 25 passed, with a new test for team groups (conference and Top 25 membership, the board chips, Markets and the pool filtered by a conference, an unknown group falling back to all). Phone screenshots (iPhone 13 size) of the board on Top 25 and on a conference, Markets, Markets on Top 25 by poll rank, the player pool, a market's page with the pinned buttons and trade ticket, Activity and the account page, and a desktop board, were looked at; no page is wider than the screen and no script errors.
+
+## App shell, density and logos
+
+**Ask.** Ron asked whether the lack of a real design system was why Biscuit still looked bad, and said yes to an app shell on phones, a density pass and team logos, pointing to the logos in the tennis sim.
+
+**Done.**
+- App shell (phones only, 700 px and under): the site header, breadcrumb, season tabs, page header and footer are hidden on Biscuit pages. The top bar sticks and starts with a back arrow to the season. The four modes become a tab bar fixed to the bottom with an icon over each label and the count as a badge. The slip and the trade bar sit above it. Nothing outside Biscuit changes; `base.html` is untouched.
+- Density: the type scale now matches the phone system scale (11, 12, 13, 15, 17, 22, 28) and every control and card uses one radius of 8. On phones game rows drop their boxes for dividers, odds buttons lose their borders, cards lose their outlines, and boosts become one row that scrolls sideways.
+- Logos: `data/team_logos.json` maps 336 of the 344 schools to WebP art in `stats_site/static/logos/`, taken from the tennis sim's logo set. `bk.mark` shows the logo and falls back to the lettered badge for the rest (Grand View, Carroll (MT), Southern Oregon among them). The art stays the schools' trademarks; the folder README says so and lists the sources.
+
+**Fixed on the way.** The logo map first loaded empty because a bare except hid a failed open; it now uses a full path and logs a warning. The season tabs still showed on phones because they sit in a tabs wrapper with a More menu; the shell now hides the wrapper too.
+
+Checks: smoke only, 26 passed, with a new test for logos and the phone shell. Phone screenshots of the board, Markets, a market's page and the player pool, and a desktop board, were looked at; no page is wider than the screen, no script errors, and the desktop layout is unchanged apart from the logos and the tighter scale.

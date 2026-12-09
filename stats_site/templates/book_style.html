@@ -108,7 +108,7 @@
     <caption class="sr-only">Type scale tokens</caption>
     <thead><tr><th scope="col">Type token</th><th scope="col" class="num">Size</th><th scope="col">Use</th></tr></thead>
     <tbody>
-      {% for name, px, use in [('display', 32, 'The lead figure on the account page'), ('headline', 28, 'The chance on a market card'), ('title-l', 24, 'Total return on the slip'), ('title-m', 22, 'Balance and figure cards'), ('title-s', 18, 'Section headings'), ('body-l', 15, 'Body text, prices, card headings'), ('body-m', 14, 'Buttons, tickets, chips'), ('label-l', 13, 'Notes and labels'), ('label-s', 12, 'The line above a price, column headings')] %}
+      {% for name, px, use in [('display', 28, 'The lead figure on the account page'), ('headline', 22, 'The chance on a market card'), ('title-l', 22, 'Total return on the slip'), ('title-m', 17, 'Balance and figure cards'), ('title-s', 17, 'Section headings'), ('body-l', 15, 'Body text, prices, card headings'), ('body-m', 13, 'Buttons, tickets, chips'), ('label-l', 12, 'Notes and labels'), ('label-s', 11, 'The line above a price, column headings')] %}
       <tr><th scope="row"><code>--bk-type-{{ name }}</code></th><td class="num">{{ px }}</td><td>{{ use }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
@@ -135,7 +135,7 @@
   </div>
   <ul>
     <li>Every gap and padding is on the 4 pixel grid. Inside a card 12; card padding 12 to 16; the app's edge 24 (12 on a phone); between sections 32.</li>
-    <li>Radius: tags 6, controls 8 to 10, cards 12, the slip and the app panel 16.</li>
+    <li>Radius: tags 6, controls and cards 8, the slip and the app panel 12. The phone scale follows the phone system scale: 11, 12, 13, 15, 17, 22 and 28.</li>
     <li>Board and slip: content beside a 320 pixel slip rail. At 900 pixels and narrower the slip drops below the board. At 560 and narrower the price columns are 72 wide and the panel runs to the screen edges.</li>
     <li>Touch: price buttons are 48 tall, buttons 40, the place bet button 48, stake inputs 44.</li>
   </ul>
@@ -258,7 +258,7 @@
     </ul></section>
     <section aria-labelledby="dont-h"><h3 id="dont-h">Don't</h3><ul>
       <li>Don't redraw the logo in type, recolor it, or put it on a light background.</li>
-      <li>Don't add gradients, glows or round pill buttons.</li>
+      <li>Don't add gradients or glows. Round pills are kept for filter chips, the wallet and the deposit button only.</li>
       <li>Don't show made up volume, traders or odds history.</li>
       <li>Don't add a persuasion pattern outside the switch on the account page.</li>
       <li>Don't use weights over 600.</li>
@@ -280,6 +280,7 @@
 
   <h2 id="history">Version history</h2>
   <ol>
+    <li>December 9, 2026: App shell and team logos. On phones Biscuit fills the screen like an app: the site header, breadcrumb, season tabs and footer are hidden, the top bar sticks with a back arrow to the season, and the four modes become a tab bar fixed to the bottom with icons and counts. A denser scale (11 to 28) and one radius of 8. Game rows lose their boxes for dividers. Boosts scroll sideways. Team logos from the tennis sim's art replace the letter badges for 336 of 344 schools.</li>
     <li>December 9, 2026: Phone pass. System UI type in place of the licensed faces; Top 25 and conference chips on the board, Markets and the player pool, in one row that scrolls sideways on phones; poll rank and record beside each team; a conference line on each game; phone game rows without badges and with the line and price only; player pool rows in three lines on phones; a one row top bar on phones; a market's page with even price boxes and Buy Yes and Buy No pinned to the bottom of a phone screen.</li>
     <li>December 9, 2026: Phase 2 markets. Program and H2H tabs in Markets, + Combo Yes and No buttons on every card, and a Combo Ticket above the cards with its legs, the multiplier chain, Max Payout and limits. The ticket header reads N-Leg Combo.</li>
     <li>December 9, 2026: Biscuit replaces DraftyQueenz. Dark sportsbook panel, Heilo Champion wordmark, odds board and slip, status levels.</li>

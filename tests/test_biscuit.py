@@ -638,3 +638,19 @@ def test_lists_group_by_conference_and_top_25(tmp_path, monkeypatch, fresh_db):
     assert client.get(page + "?view=markets&grp=Nope").status_code == 200
     fx = client.get(page + f"?view=fantasy&grp={conf}").text
     assert 'aria-label="Teams"' in fx
+
+
+def test_team_logos_and_the_phone_app_shell(tmp_path, monkeypatch, fresh_db):
+    """Schools with art show their logo; Biscuit carries its phone shell parts."""
+    from stats_site.router import _bk_mark, _bk_logo_map
+    import json
+    logos = _bk_logo_map()
+    assert len(logos) > 300
+    team, slug = next(iter(logos.items()))
+    assert _bk_mark(team)["logo"] == f"/stats/static/logos/{slug}.webp"
+    assert (ROOT / "stats_site" / "static" / "logos" / f"{slug}.webp").exists()
+    assert _bk_mark("No Such School")["logo"] == "" and _bk_mark("No Such School")["mono"]
+    client, sid, base = _season(tmp_path, monkeypatch)
+    r = client.get(f"/stats/college/{sid}/biscuit").text
+    assert 'class="bk bk-app' in r and 'class="bk-home"' in r and 'aria-label="Biscuit modes"' in r
+    assert client.get(f"/stats/static/logos/{slug}.webp").status_code == 200

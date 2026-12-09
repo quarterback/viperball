@@ -21,11 +21,13 @@
   --bk-inverse-surface: #eef0f5; --bk-inverse-on-surface: #0b0e14;
   --bk-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; --bk-num: var(--bk-ui);
   /* Type scale */
-  --bk-type-display: 32px; --bk-type-headline: 28px; --bk-type-title-l: 24px; --bk-type-title-m: 22px; --bk-type-title-s: 18px;
-  --bk-type-body-l: 15px; --bk-type-body-m: 14px; --bk-type-label-l: 13px; --bk-type-label-s: 12px; --bk-type-label-xs: 11px;
+  /* Type scale, tuned to phone betting apps: 11, 12, 13, 15, 17, 22 (28 for the one lead figure) */
+  --bk-type-display: 28px; --bk-type-headline: 22px; --bk-type-title-l: 22px; --bk-type-title-m: 17px; --bk-type-title-s: 17px;
+  --bk-type-body-l: 15px; --bk-type-body-m: 13px; --bk-type-label-l: 12px; --bk-type-label-s: 11px; --bk-type-label-xs: 11px;
   --bk-weight-medium: 500; --bk-weight-strong: 600;
   /* Shape: corner sizes */
-  --bk-shape-xs: 6px; --bk-shape-s: 8px; --bk-shape-m: 10px; --bk-shape-l: 12px; --bk-shape-xl: 16px; --bk-shape-full: 999px;
+  /* Shape: one working radius (8) for controls and cards, full round only for chips and counts */
+  --bk-shape-xs: 6px; --bk-shape-s: 8px; --bk-shape-m: 8px; --bk-shape-l: 8px; --bk-shape-xl: 12px; --bk-shape-full: 999px;
   /* States: hover lifts a control one surface step; focus draws the ring */
   --bk-state-hover: var(--bk-surface-container-highest); --bk-focus-ring: 2px solid var(--bk-primary);
   --bk-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -62,6 +64,7 @@
 @media (max-width: 800px) { .bk-hero { grid-template-columns: 1fr; } .bk-mascot { max-width: 200px; } }
 .bk-mark { display: inline-flex; align-items: center; gap: 8px; }
 .bk-badge { display: block; width: 44px; height: 44px; }
+.bk-home { display: none; }
 .bk-mascot { display: block; width: 100%; max-width: 280px; height: auto; border-radius: var(--bk-shape-xl); border: 1px solid var(--bk-outline-variant); }
 @media (max-width: 600px) { .bk-logo { height: 34px !important; } .bk-badge { width: 42px; height: 42px; } }
 .bk-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
@@ -77,6 +80,7 @@
 .bk select:focus-visible, .bk button:focus-visible { outline: var(--bk-focus-ring); outline-offset: 2px; }
 .bk-nav { display: inline-flex; gap: 4px; flex-wrap: wrap; margin: 16px 0 0; padding: 4px; border-radius: var(--bk-shape-l);
   background: var(--bk-surface-container); border: 1px solid var(--bk-outline-variant); max-width: 100%; }
+.bk-nav svg { display: none; }
 .bk-nav a { padding: 0 16px; border-radius: var(--bk-shape-s); text-decoration: none; color: var(--bk-on-surface-variant); border: 1px solid transparent;
   font-weight: var(--bk-weight-medium); min-height: 40px; display: inline-flex; align-items: center; gap: 8px; }
 .bk-nav a:hover { color: var(--bk-on-surface); }
@@ -125,6 +129,8 @@
 .bk-chips button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: var(--bk-shape-full); border: 1px solid var(--bk-outline-variant);
   background: transparent; color: var(--bk-on-surface-variant); font: inherit; font-size: var(--bk-type-body-m); cursor: pointer; }
 .bk-chips button[aria-pressed="true"] { background: var(--bk-on-surface); border-color: var(--bk-on-surface); color: var(--bk-surface); font-weight: var(--bk-weight-strong); }
+img.bk-mono { object-fit: contain; padding: 2px; background: none !important; border-color: transparent !important;
+  filter: drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 3px rgba(255,255,255,.12)); }
 .bk-mono { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 3px; border-radius: var(--bk-shape-s);
   border: 1px solid rgba(255,255,255,.16); font-size: 9px; font-weight: var(--bk-weight-strong); letter-spacing: .02em; line-height: 1; }
 .bk-meta { margin-top: 8px; font-size: var(--bk-type-label-l); }
@@ -519,6 +525,64 @@
 @media (prefers-reduced-motion: no-preference) {
   .bk-odd > span, .bk-nav a, .bk-mode span, .bk-btn, .bk-card, .bk-game, .bk-x, .bk-wallet button { transition: background-color 140ms var(--bk-ease), border-color 140ms var(--bk-ease), color 140ms var(--bk-ease), transform 90ms var(--bk-ease); }
 }
+
+/* ── Phones: Biscuit as an app screen ──────────────────────────────────────
+   The site header, breadcrumb, season tabs and footer step aside; Biscuit keeps a slim
+   sticky header (back, badge, week, balance, account) and a tab bar pinned to the bottom,
+   the layout every big sportsbook and market app uses on a phone. Rows are dense:
+   dividers between games instead of a box around each. */
+@media (max-width: 700px) {
+  body:has(.bk-app) > header.topbar, body:has(.bk-app) > nav[aria-label="Breadcrumb"], body:has(.bk-app) > footer,
+  body:has(.bk-app) main > .page-header, body:has(.bk-app) main .tabs, body:has(.bk-app) main .tabs-wrapper, body:has(.bk-app) .skip-link { display: none !important; }
+  body:has(.bk-app) { background: var(--bk-surface, #0b0e14); }
+  body:has(.bk-app) > main { padding: 0 !important; margin: 0 !important; max-width: none !important; width: 100% !important; }
+  .bk.bk-app { margin: 0 !important; border-radius: 0; min-height: 100vh; padding: 0 12px calc(84px + env(safe-area-inset-bottom)); }
+  .bk-app .bk-top { position: sticky; top: 0; z-index: 25; background: var(--bk-surface); margin: 0 -12px; padding: 8px 12px;
+    flex-wrap: nowrap; gap: 8px; border-bottom: 1px solid var(--bk-outline-variant); }
+  .bk-app .bk-top-l { flex-wrap: nowrap; gap: 6px; flex: none; }
+  .bk-app .bk-top-r { width: auto; flex: 1 1 auto; justify-content: flex-end; min-width: 0; }
+  .bk-app .bk-home { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 36px; margin-left: -6px; color: var(--bk-on-surface); }
+  .bk-app .bk-logo, .bk-app .bk-tier, .bk-app .bk-fmt { display: none; }
+  .bk-app .bk-badge { width: 32px !important; height: 32px !important; }
+  .bk-app .bk-pill { min-height: 28px; padding: 0 10px; font-size: var(--bk-type-label-l); }
+  .bk-app .bk-wallet { flex: 0 1 auto; }
+  /* Tab bar */
+  .bk-app .bk-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-radius: 0; border: 0; border-top: 1px solid var(--bk-outline-variant);
+    background: var(--bk-surface-container); box-shadow: 0 -6px 20px rgba(0,0,0,.45); }
+  .bk-app .bk-nav a { position: relative; flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; padding: 0;
+    font-size: var(--bk-type-label-s); background: none !important; border: 0 !important; box-shadow: none !important; }
+  .bk-app .bk-nav svg { display: block; width: 22px; height: 22px; }
+  .bk-app .bk-nav a[aria-current] { color: var(--bk-primary); }
+  .bk-app .bk-nav .bk-count { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; min-width: 18px; height: 18px; font-size: 10px; padding: 0 5px; }
+  .bk-app .bk-nav .bk-count.zero { display: none; }
+  .bk-app .bk-slipbar:not([hidden]) { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .bk-app .bk-tradebar { bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .bk-app .bk-sub { margin-top: 10px; }
+  /* Dense board: one list with dividers, no box per game */
+  .bk-app .bk-games { gap: 0; margin: 0 -12px; border-top: 1px solid var(--bk-outline-variant); }
+  .bk-app .bk-game { background: none; border: 0; border-bottom: 1px solid var(--bk-outline-variant); border-radius: 0; padding: 10px 12px; }
+  .bk-app .bk-row + .bk-row { margin-top: 6px; }
+  .bk-app .bk-odd > span { border: 0; background: var(--bk-surface-container-high); min-height: 44px; }
+  .bk-app.trade .bk-odd > span { min-height: 50px; }
+  .bk-app .bk-head { padding: 0 0 4px; }
+  .bk-app .bk-meta { margin-top: 6px; }
+  .bk-app h2 { margin: 18px 0 8px; font-size: var(--bk-type-title-m); }
+  .bk-app .bk-card, .bk-app .bk-figs div, .bk-app .bk-panel, .bk-app .bk-slip, .bk-app .bk-ticket, .bk-app .bk-contest { border-color: transparent; }
+  .bk-app .bk-chance { font-size: var(--bk-type-headline); }
+  /* Logos stay on phones, small, as in every app's game rows; text badges stay off */
+  .bk-app .bk-game img.bk-mono { display: block; width: 22px; min-width: 22px; height: 22px; padding: 0; border: 0; border-radius: 0; background: none; }
+  .bk-app .bk-team { gap: 8px; }
+  /* Boosts: a strip that scrolls sideways, compact cards */
+  .bk-app .bk-boosts { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; gap: 8px; margin: 8px -12px 0; padding: 0 12px 4px; }
+  .bk-app .bk-boosts::-webkit-scrollbar { display: none; }
+  .bk-app .bk-boost { flex: 0 0 78%; scroll-snap-align: start; padding: 10px 12px; box-shadow: none; }
+  .bk-app .bk-boost br { display: none; }
+  .bk-app .bk-boost > div:first-child { display: grid; gap: 2px; }
+  .bk-app .bk-boost .bk-odd > span { min-height: 44px; }
+  .bk-app .bk-contest { padding: 12px; gap: 10px; }
+  .bk-app .bk-contest .bk-btn { min-height: 40px; }
+}
 </style>
 {% endmacro %}
 
@@ -560,9 +624,10 @@
 {%- endmacro %}
 
 {# The app's top bar: logo, where you are, status on the left; wallet and account on the right. #}
-{% macro top(status, balance, step, back, pill='', note='', account=true, fmt='trade') -%}
+{% macro top(status, balance, step, back, pill='', note='', account=true, fmt='trade', home='') -%}
 <div class="bk-top">
   <div class="bk-top-l">
+    {% if home %}<a class="bk-home" href="{{ home }}" aria-label="Back to the season"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M10.6 2.6 5.2 8l5.4 5.4-1.4 1.4L2.4 8l6.8-6.8z"/></svg></a>{% endif %}
     {{ wordmark(36) }}
     {% if pill %}<span class="bk-pill">{{ pill }}</span>{% endif %}
     {{ badge(status) }}
@@ -577,6 +642,11 @@
     {% if account %}<a class="bk-btn bk-acct" href="/stats/biscuit" aria-label="Account"><svg class="sm" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6m0 1.5c-3 0-5.5 1.5-5.5 3.5V14h11v-1c0-2-2.5-3.5-5.5-3.5"/></svg><span class="lg">Account</span></a>{% endif %}
   </div>
 </div>
+{%- endmacro %}
+
+{# A team's mark: its logo when there is one, else its abbreviation on its first color. #}
+{% macro mark(team, fallback='') -%}
+{% set k = bk_mark(team) %}{% if k.logo %}<img class="bk-mono bk-logo-img" src="{{ k.logo }}" alt="" width="32" height="32" loading="lazy" decoding="async">{% else %}<span class="bk-mono" style="background:{{ k.bg }};color:{{ k.fg }}" aria-hidden="true">{{ k.mono or fallback }}</span>{% endif %}
 {%- endmacro %}
 
 {# A small (i) button whose tooltip holds a rule. Give each one its own id. #}

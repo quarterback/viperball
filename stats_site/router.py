@@ -7710,7 +7710,27 @@ def _bk_mark(team: str) -> dict:
             ab = ""
         _bk_abbr_cache[team] = ab
     mono = _bk_abbr_cache[team] or mono
-    return {"bg": bg, "fg": "#ffffff" if _bk_contrast(bg, "#ffffff") >= 4.5 else "#0b0e14", "mono": mono}
+    slug = _bk_logo_map().get(team or "")
+    return {"bg": bg, "fg": "#ffffff" if _bk_contrast(bg, "#ffffff") >= 4.5 else "#0b0e14", "mono": mono,
+            "logo": f"/stats/static/logos/{slug}.webp" if slug else ""}
+
+
+_BK_LOGOS: dict = {}
+
+
+def _bk_logo_map() -> dict:
+    """School name to logo file (data/team_logos.json; art from the tennis sim)."""
+    if not _BK_LOGOS:
+        import json as _json
+        import os as _os
+        path = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "data", "team_logos.json")
+        try:
+            with open(path) as f:
+                _BK_LOGOS.update(_json.load(f))
+        except (OSError, ValueError):
+            _logger.warning("team logo map could not be read: %s", path, exc_info=True)
+            _BK_LOGOS["_"] = ""
+    return _BK_LOGOS
 
 
 templates.env.globals["bk_mark"] = _bk_mark
