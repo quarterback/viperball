@@ -137,7 +137,7 @@ def test_biscuit_in_a_season(tmp_path, monkeypatch, fresh_db):
     assert r.status_code == 301 and r.headers["location"].endswith("/biscuit")
     r = client.get(page)
     assert r.status_code == 200 and "Bet slip" in r.text
-    picks = re.findall(r'name="pick" value="([^"]+)"', r.text)
+    picks = [p for p in re.findall(r'name="pick" value="([^"]+)"', r.text) if not p.startswith("BOOST")]
     assert picks
     # Two singles and a parlay of two different games' moneylines.
     r = client.post(page + "/slip", data={"pick": picks[:2], "stake": "20000", "as": "single"},

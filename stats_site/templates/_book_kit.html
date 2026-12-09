@@ -51,6 +51,11 @@
 .bk-sub { display: flex; gap: 16px; flex-wrap: wrap; margin: 8px 0 0; font-size: 14px; }
 .bk-sub a { color: var(--bk-dim); min-height: 32px; display: inline-flex; align-items: center; }
 .bk-sub a[aria-current] { color: var(--bk-fg); font-weight: 500; text-decoration: none; }
+.bk-cash { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--bk-hair); }
+.bk-boosts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 16px 0 0; }
+.bk-boost { background: var(--bk-panel); border: 1px solid var(--bk-hair); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+.bk-boost .was { text-decoration: line-through; color: var(--bk-mute); }
+.bk-sgp { font-size: 13px; color: var(--bk-dim); margin: 8px 0 0; }
 .bk-note { border-radius: 10px; padding: 12px 16px; margin: 16px 0; border: 1px solid var(--bk-hair); background: var(--bk-panel); }
 .bk-note.ok { border-color: rgba(76,195,138,.35); }
 .bk-note.err { border-color: rgba(240,113,120,.5); color: #ffd9db; }
@@ -117,6 +122,7 @@
 .bk-ticket footer { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--bk-dim); }
 .bk-tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 500; border: 1px solid var(--bk-hair); }
 .bk-tag.won { background: var(--bk-win); border-color: var(--bk-win); color: var(--bk-win-ink); }
+.bk-tag.cashed { color: var(--bk-fg); background: var(--bk-step); }
 .bk-tag.lost { color: #ffd9db; border-color: rgba(240,113,120,.5); }
 .bk-tag.open, .bk-tag.push, .bk-tag.void { color: var(--bk-fg); background: var(--bk-step); }
 .bk .up { color: var(--bk-win); }
@@ -162,11 +168,11 @@
 </style>
 {% endmacro %}
 
-{% macro ticket(b) %}
+{% macro ticket(b, sid='') %}
 <article class="bk-ticket">
   <header>
-    <span>{% if b.legs|length > 1 %}{{ b.legs|length }} leg parlay{% else %}Single{% endif %} · {{ b.odds|american }}</span>
-    <span class="bk-tag {{ b.status }}">{{ {'open': 'Open', 'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void'}[b.status] }}</span>
+    <span>{% if b.legs|length > 1 %}{{ b.legs|length }} leg {% if b.legs|selectattr('sgp')|list %}parlay with a same game group{% else %}parlay{% endif %}{% else %}Single{% endif %} · {{ b.odds|american }}</span>
+    <span class="bk-tag {{ b.status }}">{{ {'open': 'Open', 'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void', 'cashed': 'Cashed out'}[b.status] }}</span>
   </header>
   <ul>
     {% for leg in b.legs %}<li>{% if leg.result == 'won' %}✓ {% elif leg.result == 'lost' %}✗ {% elif leg.result %}○ {% endif %}<strong>{{ leg.label }}</strong> <span class="dim">{{ leg.odds|american }} · {{ leg.matchup }}{% if leg.final %} · Final: {{ leg.final }}{% endif %}</span></li>
@@ -177,7 +183,15 @@
     {% if b.status == 'open' %}<span>Returns {{ money(b.stake + b.to_win) }}</span>
     {% elif b.status == 'won' %}<span class="up">Paid {{ money(b.payout) }}</span>
     {% elif b.status == 'lost' %}<span class="down">Lost {{ money(b.stake) }}</span>
+    {% elif b.status == 'cashed' %}<span>Cashed out for {{ money(b.payout) }}</span>
     {% else %}<span>Stake returned</span>{% endif %}
   </footer>
+  {% if sid and b.status == 'open' and b.cash %}
+  <form method="post" action="/stats/college/{{ sid }}/biscuit/cashout" class="bk-cash">
+    <input type="hidden" name="bet" value="{{ b.id }}">
+    <button class="bk-btn" type="submit">Cash out {{ money(b.cash) }}</button>
+    <span class="dim bk-small">The book's price to close it now, less its 6% cut.</span>
+  </form>
+  {% endif %}
 </article>
 {% endmacro %}

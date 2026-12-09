@@ -88,6 +88,19 @@
             {% endfor %}
           </div>
         {% else %}
+          {% if board.boosts %}
+          <h2>Boosts this week</h2>
+          <div class="bk-boosts">
+            {% for x in board.boosts %}
+            <div class="bk-boost">
+              <div><strong>{{ x.title }}</strong><br><span class="bk-small">{{ x.label }}</span><br><span class="dim bk-small">{{ x.matchup }}</span></div>
+              <label class="bk-odd"><input type="checkbox" name="pick" value="BOOST|{{ x.id }}" data-odds="{{ x.odds }}" data-label="Boost: {{ x.label }}" data-boost="1"><span><small><span class="was">{{ x.was_american }}</span><span class="sr-only"> was {{ x.was_american }}, now</span></small><b>{{ x.american }}</b></span></label>
+              {% if not hooks %}<span class="dim bk-small">{% if x.edge > 0 %}At the book's own odds this boost gives you a {{ '%.1f'|format(x.edge * 100) }}% edge.{% else %}Even boosted, the book keeps {{ '%.1f'|format(-x.edge * 100) }}% at its own odds.{% endif %}</span>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          <p class="dim bk-small">Boosts are singles only, up to {{ bk.money(boost_limit) }}.</p>
+          {% endif %}
           <h2>{% if week >= 900 %}Postseason{% else %}Week {{ week }}{% endif %}: {{ board.games|length }} game{{ 's' if board.games|length != 1 }}</h2>
           <div class="bk-head" aria-hidden="true"><span>Matchup</span><span>Spread</span><span>Total</span><span>Win</span></div>
           <div class="bk-games">
@@ -136,10 +149,11 @@
               <div><dt>Total return</dt><dd class="big" id="bk-ret">₳0</dd></div>
             </dl>
             <div class="dim bk-small" id="bk-odds"></div>
+            <div class="bk-sgp" id="bk-sgp" aria-live="polite"></div>
           </div>
           <p class="dim bk-small">Prices are fixed when placed. If the board changes first, the slip is refused and you see the new prices.</p>
           <button class="bk-btn go" type="submit">Place bet</button>
-          <p class="dim bk-small">Limits per bet: sides {{ bk.money(limits.sides) }}, totals {{ bk.money(limits.totals) }}, scoring props {{ bk.money(limits.scoring) }}, officiating props {{ bk.money(limits.officiating) }}. Parlays up to {{ max_legs }} legs and {{ bk.money(parlay_limit) }}.</p>
+          <p class="dim bk-small">Limits per bet: sides {{ bk.money(limits.sides) }}, totals {{ bk.money(limits.totals) }}, scoring props {{ bk.money(limits.scoring) }}, player props {{ bk.money(limits.players) }}, officiating props {{ bk.money(limits.officiating) }}. Parlays up to {{ max_legs }} legs and {{ bk.money(parlay_limit) }}. Legs from one game are priced together as a same game parlay.</p>
         </aside>
       </div>
     </form>
@@ -177,7 +191,26 @@
           document.getElementById('bk-odds').textContent = picks.length ? picks.length + ' single' + (picks.length > 1 ? 's' : '') + '. Total stake ' + fmt(s * picks.length) + '.' : '';
         }
       }
-      form.addEventListener('change', update);
+      var qurl = '{{ here }}/quote', qseq = 0;
+      function requote() {
+        var picks = form.querySelectorAll('input[name=pick]:checked');
+        var parlay = form.querySelector('input[name=as][value=parlay]').checked;
+        var box = document.getElementById('bk-sgp'); box.textContent = '';
+        if (!parlay || picks.length < 2) return;
+        var fd = new FormData(); picks.forEach(function (p) { fd.append('pick', p.value); });
+        var my = ++qseq;
+        fetch(qurl, {method: 'POST', body: fd}).then(function (r) { return r.json(); }).then(function (q) {
+          if (my !== qseq) return;
+          if (q.error) { box.textContent = q.error; return; }
+          var s = parseInt(stake.value || '0', 10) || 0;
+          document.getElementById('bk-ret').textContent = fmt(s * q.odds);
+          document.getElementById('bk-profit').textContent = fmt(Math.max(0, s * q.odds - s));
+          document.getElementById('bk-odds').textContent = picks.length + ' legs at ' + q.american + '. Total stake ' + fmt(s) + '.';
+          box.textContent = q.sgp.map(function (g) { return 'Same game, ' + g.matchup + ': ' + g.legs + ' legs priced together at ' + g.american + ' (' + g.product + ' if they were unrelated).'; }).join(' ');
+        }).catch(function () {});
+      }
+      form.addEventListener('change', function () { update(); requote(); });
+      stake.addEventListener('input', requote);
       stake.addEventListener('input', update);
       form.querySelectorAll('[data-add]').forEach(function (b) { b.addEventListener('click', function () { stake.value = (parseInt(stake.value || '0', 10) || 0) + parseInt(b.dataset.add, 10); update(); }); });
       form.querySelectorAll('[data-max]').forEach(function (b) { b.addEventListener('click', function () {
@@ -202,7 +235,7 @@
       <div><dt>This season</dt><dd class="{{ 'up' if season_net > 0 else 'down' if season_net < 0 }}">{{ bk.signed(season_net) }}</dd></div>
     </div>
     <h2>Open</h2>
-    {% for b in open_bets %}{{ bk.ticket(b) }}{% else %}<p>No open bets. <a href="{{ here }}">See this week's lines.</a></p>{% endfor %}
+    {% for b in open_bets %}{{ bk.ticket(b, session_id) }}{% else %}<p>No open bets. <a href="{{ here }}">See this week's lines.</a></p>{% endfor %}
     <h2>Settled this season</h2>
     {% for b in settled %}{{ bk.ticket(b) }}{% else %}<p>No settled bets yet this season.</p>{% endfor %}
 

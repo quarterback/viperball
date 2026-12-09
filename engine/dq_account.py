@@ -250,11 +250,7 @@ def settle(bet_id: int, legs: List[Dict], user_id: str = "default") -> Dict:
         elif all(r in ("push", "void") for r in results):
             status, payout = ("void" if "void" in results else "push"), stake
         else:
-            odds = 1.0
-            for leg in legs:
-                if leg.get("result") == "won":
-                    odds *= float(leg["odds"])
-            status, payout = "won", int(round(stake * odds))
+            status, payout = "won", int(round(stake * paid_odds(legs)))
         conn.execute("UPDATE dq_bets SET status=?, payout=?, settled_at=?, legs=? WHERE id=?",
                      (status, payout, time.time(), json.dumps(legs), bet_id))
         if payout:
@@ -262,6 +258,46 @@ def settle(bet_id: int, legs: List[Dict], user_id: str = "default") -> Dict:
                   note=_describe(legs))
         conn.commit()
         return {"id": bet_id, "status": status, "payout": payout, "stake": stake}
+    finally:
+        conn.close()
+
+
+def paid_odds(legs: List[Dict]) -> float:
+    """What a winning slip pays per buck staked. Pushed and void legs drop
+    out. Legs of one same game parlay keep their group's same game price
+    (its ratio to the product of their own prices) while two or more of
+    them still stand; one left alone pays its own price."""
+    odds = 1.0
+    groups: Dict[str, List[Dict]] = {}
+    for leg in legs:
+        if leg.get("result") != "won":
+            continue
+        if leg.get("sgp"):
+            groups.setdefault(leg["sgp"], []).append(leg)
+        else:
+            odds *= float(leg["odds"])
+    for gl in groups.values():
+        part = 1.0
+        for leg in gl:
+            part *= float(leg["odds"])
+        if len(gl) >= 2:
+            part = max(1.0, part * float(gl[0].get("sgp_ratio", 1.0)))
+        odds *= part
+    return odds
+
+
+def cash_out(bet_id: int, amount: int, user_id: str = "default") -> Dict:
+    """Close an open bet early for `amount`."""
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT * FROM dq_bets WHERE id=? AND user_id=?", (bet_id, user_id)).fetchone()
+        if row is None or row["status"] != "open":
+            raise ValueError("That bet is already settled")
+        conn.execute("UPDATE dq_bets SET status='cashed', payout=?, settled_at=? WHERE id=?",
+                     (int(amount), time.time(), bet_id))
+        _post(conn, user_id, "cashout", int(amount), bet_id, note="Cash out")
+        conn.commit()
+        return {"id": bet_id, "status": "cashed", "payout": int(amount), "stake": int(row["stake"])}
     finally:
         conn.close()
 
@@ -287,7 +323,7 @@ def lifetime(user_id: str = "default") -> Dict:
                              "WHERE user_id=? ORDER BY id", (user_id,)).fetchall()
     finally:
         conn.close()
-    settled = [s for s in ("won", "lost", "push", "void") if s in by]
+    settled = [s for s in ("won", "lost", "push", "void", "cashed") if s in by]
     staked = sum(int(by[s]["st"] or 0) for s in settled)
     returned = sum(int(by[s]["po"] or 0) for s in settled)
     won = int(by.get("won", {}).get("n", 0) or 0)
@@ -393,7 +429,7 @@ def winnings(user_id: str = "default") -> int:
     conn = _conn()
     try:
         row = conn.execute("SELECT SUM(payout - stake) AS w FROM dq_bets WHERE user_id=? "
-                           "AND status='won'", (user_id,)).fetchone()
+                           "AND status IN ('won', 'cashed') AND payout > stake", (user_id,)).fetchone()
         return int(row["w"] or 0)
     finally:
         conn.close()

@@ -6988,8 +6988,11 @@ def college_book(request: Request, session_id: str):
     if board and game_key:
         game = next((g for g in board["games"] if g["key"] == game_key), None)
         view = "game" if game else view
+    from engine import dq_service
     mine = acct.bets(session_id=session_id, limit=500)
     open_bets = [b for b in mine if b["status"] == "open"]
+    for b in open_bets:
+        b["cash"] = dq_service.cash_out_value(b, season)
     settled = [b for b in mine if b["status"] != "open"]
     seen = int(sess.get("dq_seen_bet") or 0)
     fresh = [b for b in settled if b["id"] > seen]
@@ -7031,6 +7034,7 @@ def college_book(request: Request, session_id: str):
         family_label=dict(dq_book.FAMILY_LABEL, parlays="Parlays"), families=families,
         report=book.report(week or 999) if book else [],
         limits={k: int(v * acct.status()["mult"]) for k, v in dq_book.LIMITS.items()},
+        boost_limit=int(dq_book.BOOST_LIMIT * acct.status()["mult"]),
         parlay_limit=int(dq_book.PARLAY_LIMIT * acct.status()["mult"]), max_legs=dq_book.MAX_LEGS,
         deposit_step=acct.DEPOSIT_STEP,
         err=request.query_params.get("err"), ok=request.query_params.get("ok"),
@@ -7075,6 +7079,52 @@ async def college_book_slip(request: Request, session_id: str):
                                            "as": "parlay" if parlay else "single", "stake": every})
     msg = "Parlay placed" if parlay else f"{len(ids)} bet{'s' if len(ids) != 1 else ''} placed"
     return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
+
+
+@router.post("/college/{session_id}/biscuit/quote")
+async def college_book_quote(request: Request, session_id: str):
+    """The live price of a parlay on the slip, same game groups included."""
+    from starlette.responses import JSONResponse
+    from engine import dq_service
+    from engine.dq_book import american
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
+    form = await request.form()
+    picks = []
+    for v in form.getlist("pick"):
+        mid, _, sel = str(v).rpartition("|")
+        if mid and (mid, sel) not in picks:
+            picks.append((mid, sel))
+    try:
+        week, board = dq_service.current_board(session_id, sess, season)
+        legs = dq_service.legs_for(board, season, picks)
+        if any(l.get("boost") for l in legs):
+            raise ValueError("A boosted price is a single only")
+        q = dq_service.quote(board, legs)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)})
+    return JSONResponse({"odds": q["odds"], "american": american(q["odds"]),
+                         "sgp": [{"matchup": g["matchup"], "legs": g["legs"], "odds": g["odds"],
+                                  "american": american(g["odds"]), "product": american(g["product"])}
+                                 for g in q["sgp"]]})
+
+
+@router.post("/college/{session_id}/biscuit/cashout")
+async def college_book_cashout(request: Request, session_id: str):
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_service
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
+    form = await request.form()
+    back = f"/stats/college/{session_id}/biscuit?view=bets"
+    try:
+        res = dq_service.cash_out(session_id, sess, season, _form_int(form, "bet", 0))
+    except ValueError as e:
+        return RedirectResponse(back + "&err=" + quote(str(e)), status_code=303)
+    return RedirectResponse(back + "&ok=" + quote(f"Cashed out for ₳{res['payout']:,}"), status_code=303)
 
 
 @router.post("/biscuit/deposit")

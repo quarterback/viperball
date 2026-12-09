@@ -33,27 +33,36 @@ VERSION = 1
 SEGMENT_WEEKS = 3
 
 FAMILY_LABEL = {"sides": "Sides", "totals": "Totals", "scoring": "Scoring props",
-                "officiating": "Officiating props"}
+                "players": "Player props", "officiating": "Officiating props"}
 #: The book's margin: the share by which a market's prices add up past 100
 #: percent.
-MARGIN = {"moneyline": 0.045, "spread": 0.045, "total": 0.045, "team_total": 0.06,
+MARGIN = {"player_yards": 0.08, "player_td": 0.10, "player_kp": 0.08, "player_tackles": 0.08,
+          "moneyline": 0.045, "spread": 0.045, "total": 0.045, "team_total": 0.06,
           "first_score": 0.15, "pindown": 0.08, "discount": 0.08, "bells": 0.07,
           "half_point": 0.06, "touchdowns": 0.07, "snap_kicks": 0.07,
           "flags": 0.09, "overturn": 0.10, "challenge": 0.10}
-FAMILY_OF = {"moneyline": "sides", "spread": "sides", "total": "totals", "team_total": "totals",
+FAMILY_OF = {"player_yards": "players", "player_td": "players", "player_kp": "players",
+             "player_tackles": "players", "moneyline": "sides", "spread": "sides", "total": "totals", "team_total": "totals",
              "first_score": "scoring", "pindown": "scoring", "discount": "scoring",
              "bells": "scoring", "half_point": "scoring", "touchdowns": "scoring",
              "snap_kicks": "scoring", "flags": "officiating", "overturn": "officiating",
              "challenge": "officiating"}
 #: The book's own error at normal sharpness: points on lines, log odds on
 #: probabilities, log scale on counts. Props are softer than sides.
-LINE_ERROR = {"spread": 1.6, "total": 2.4, "team_total": 1.8, "flags": 0.8}
-PROB_ERROR = {"pindown": 0.20, "discount": 0.20, "overturn": 0.22, "challenge": 0.22,
+LINE_ERROR = {"spread": 1.6, "total": 2.4, "team_total": 1.8, "flags": 0.8,
+              "player_yards": 6.0, "player_kp": 8.0, "player_tackles": 0.6}
+PROB_ERROR = {"player_td": 0.20, "pindown": 0.20, "discount": 0.20, "overturn": 0.22, "challenge": 0.22,
               "first_score": 0.18}
 COUNT_ERROR = {"bells": 0.15, "touchdowns": 0.10, "snap_kicks": 0.15}
 
 #: Most a single bet may stake, by family.
-LIMITS = {"sides": 1_000_000, "totals": 750_000, "scoring": 250_000, "officiating": 150_000}
+LIMITS = {"sides": 1_000_000, "totals": 750_000, "scoring": 250_000, "players": 100_000,
+          "officiating": 150_000}
+#: Most a boosted price may stake, and how much a boost lengthens a price's
+#: winnings (a +150 boosted by 30 percent is +195).
+BOOST_LIMIT = 25_000
+BOOST = 0.30
+BOOSTS_PER_WEEK = 3
 #: Most a parlay may stake, and most it may return.
 PARLAY_LIMIT = 250_000
 PARLAY_MAX_RETURN = 25_000_000
@@ -76,6 +85,12 @@ TEAM_PRIOR_GAMES = 6
 #: Points of margin per point of roster quality (top 22 overall average),
 #: from the coaches' pregame model (12 quality points per unit of log odds).
 QUALITY_TO_POINTS = 0.98
+#: Player stats the book follows, and how many games of the position's
+#: average it blends into a player's own record.
+PLAYER_STATS = ("apy", "tds", "kpy", "tackles")
+PLAYER_PRIOR_GAMES = 3
+OFFENSE = ("Zeroback", "Viper", "Halfback", "Wingback", "Slotback", "Upback", "Split End")
+DEFENSE = ("Wide Monitor", "Rover", "Keeper", "Defensive Line")
 COUNT_STATS = ("bells", "pindowns", "discounts", "touchdowns", "snap_kicks", "flags")
 
 
@@ -157,6 +172,8 @@ class Book:
         self.first_score_n = 0
         self.observed: set = set()
         self.boards: Dict[int, Dict] = {}
+        self.players: Dict[str, Dict] = {}
+        self.positions: Dict[str, Dict] = {}
 
     # ── what the book knows ──
     def _team(self, name: str, season=None) -> Dict:
@@ -260,11 +277,59 @@ class Book:
             for kind in self.first_score:
                 self.first_score[kind] += w * ((1.0 if kind == first else 0.0) - self.first_score[kind])
             self.first_score_n += 1
+        self._observe_players(fr, game.home_team, game.away_team)
         th["n"] += 1
         ta["n"] += 1
         self.league_n += 1
         self.observed.add(key)
         return True
+
+    # ── players ──
+    def _observe_players(self, fr: Dict, home: str, away: str) -> None:
+        if not hasattr(self, "players"):
+            self.players, self.positions = {}, {}
+        ps = fr.get("player_stats") or {}
+        for side, team in (("home", home), ("away", away)):
+            for row in ps.get(side) or []:
+                pid = row.get("player_id")
+                pos = row.get("position") or ""
+                if not pid or not (row.get("offensive_snaps") or row.get("defensive_snaps")):
+                    continue
+                vals = player_line(row)
+                pl = self.players.setdefault(pid, {"name": row.get("name", ""), "team": team, "pos": pos,
+                                                   "n": 0, "sum": {k: 0.0 for k in PLAYER_STATS},
+                                                   "sq": {k: 0.0 for k in PLAYER_STATS}})
+                pl.update(team=team, pos=pos, name=row.get("name", pl["name"]))
+                pl["n"] += 1
+                pp = self.positions.setdefault(pos, {"n": 0, "sum": {k: 0.0 for k in PLAYER_STATS},
+                                                     "sq": {k: 0.0 for k in PLAYER_STATS}})
+                pp["n"] += 1
+                for k in PLAYER_STATS:
+                    pl["sum"][k] += vals[k]
+                    pl["sq"][k] += vals[k] ** 2
+                    pp["sum"][k] += vals[k]
+                    pp["sq"][k] += vals[k] ** 2
+
+    def player_mean(self, pid: str, stat: str) -> Tuple[float, float]:
+        """A player's expected stat and its spread, blended with her position."""
+        pl = self.players[pid]
+        pp = self.positions.get(pl["pos"]) or {"n": 0, "sum": {}, "sq": {}}
+        pn = max(1, pp["n"])
+        pm = pp["sum"].get(stat, 0.0) / pn
+        pvar = max(1.0, pp["sq"].get(stat, 0.0) / pn - pm ** 2)
+        k = PLAYER_PRIOR_GAMES
+        mean = (pl["sum"][stat] + k * pm) / (pl["n"] + k)
+        if pl["n"] >= 4:
+            own = pl["sq"][stat] / pl["n"] - (pl["sum"][stat] / pl["n"]) ** 2
+            var = (own * pl["n"] + pvar * k) / (pl["n"] + k)
+        else:
+            var = pvar
+        # Spread grows with the mean: a star's yards swing more than a backup's.
+        cv_sd = math.sqrt(max(1.0, var))
+        return mean, cv_sd
+
+    def team_players(self, team: str) -> List[str]:
+        return [pid for pid, pl in getattr(self, "players", {}).items() if pl["team"] == team and pl["n"] >= 1]
 
     def _mean(self, key: str, value: float) -> None:
         weight = PRIORS[key][1]
@@ -306,7 +371,7 @@ class Book:
         out = []
         for g in games:
             out.append(self._game_markets(g, week, sharp, season))
-        b = {"week": week, "segment": seg, "games": out}
+        b = {"week": week, "segment": seg, "games": out, "boosts": self._boosts(out, week)}
         # The quote version: changes whenever any price on the board changes,
         # so a slip made from an older board is refused, not filled at new prices.
         b["ver"] = "%08x" % zlib.crc32(repr([(m["id"], [o["odds"] for o in m["options"]])
@@ -399,15 +464,111 @@ class Book:
         markets.append(_market(key, "flags", "Flags thrown", [
             ("over", f"Over {f_line:g}", f_line, p), ("under", f"Under {f_line:g}", f_line, 1 - p)],
             fair=[fp, 1 - fp]))
+        model = {"mu": mu, "sd": sd, "mu_t": mu_t, "sd_t": e["total_sd"],
+                 "first": {k: jit[k] / zj for k in jit}, "flags": [f_mu, f_sd], "lam": {}, "p": {},
+                 "players": {}}
         for kind, label in (("overturn", "A call is overturned on review"),
                             ("challenge", "A coach throws a challenge")):
             fp = self.league[kind]
             p = _expit(_logit(fp) + err(kind, PROB_ERROR))
+            model["p"][kind] = p
             markets.append(_market(key, kind, label, [("yes", "Yes", None, p), ("no", "No", None, 1 - p)],
                                    fair=[fp, 1 - fp]))
+        for m in markets:
+            if m["kind"] in ("bells", "touchdowns", "snap_kicks"):
+                line = m["options"][0]["line"]
+                model["lam"][m["kind"]] = _lam_for(m["options"][0]["book_p"], line)
+            elif m["kind"] in ("pindown", "discount"):
+                model["lam"][m["kind"]] = -math.log(max(1e-6, 1 - m["options"][0]["book_p"]))
+            elif m["kind"] == "half_point":
+                model["lam"]["bells"] = model["lam"].get("bells", lam_bj)
+        markets += self._player_markets(key, H, A, err, model)
         return {"key": key, "week": g.week, "home": H, "away": A,
                 "neutral": getattr(g, "neutral_site_location", None) or "",
-                "markets": markets}
+                "markets": markets, "model": model}
+
+    def _player_markets(self, key: str, H: str, A: str, err, model: Dict) -> List[Dict]:
+        """Props on each team's leading players. A player needs one game on
+        record before the book prices her."""
+        out = []
+        for side, team in (("home", H), ("away", A)):
+            pids = self.team_players(team)
+            if not pids:
+                continue
+            def mean(pid, stat):
+                return self.player_mean(pid, stat)[0]
+            offense = [p for p in pids if self.players[p]["pos"] in OFFENSE]
+            defense = [p for p in pids if self.players[p]["pos"] in DEFENSE]
+            for pid in sorted(offense, key=lambda p: -mean(p, "apy"))[:2]:
+                mu_p, sd_p = self.player_mean(pid, "apy")
+                if mu_p < 15:
+                    continue
+                out.append(self._ou_player(key, pid, "player_yards", "all purpose yards", mu_p, sd_p, err, model))
+            for pid in sorted(offense, key=lambda p: -mean(p, "tds"))[:3]:
+                lam = max(0.01, mean(pid, "tds"))
+                fp = 1 - math.exp(-lam)
+                if fp < 0.08:
+                    continue
+                p = _expit(_logit(fp) + err("player_td", PROB_ERROR))
+                name = self.players[pid]["name"]
+                model["players"][f"{pid}|td"] = -math.log(max(1e-6, 1 - p))
+                out.append(_market(key, "player_td", f"{name} scores a touchdown", [
+                    ("yes", "Yes", None, p), ("no", "No", None, 1 - p)], fair=[fp, 1 - fp], side=pid,
+                    extra={"player": pid, "player_name": name, "team": team}))
+            kp = sorted(offense, key=lambda p: -mean(p, "kpy"))[:1]
+            for pid in kp:
+                mu_p, sd_p = self.player_mean(pid, "kpy")
+                if mu_p >= 40:
+                    out.append(self._ou_player(key, pid, "player_kp", "kick pass yards", mu_p, sd_p, err, model))
+            for pid in sorted(defense, key=lambda p: -mean(p, "tackles"))[:1]:
+                mu_p, sd_p = self.player_mean(pid, "tackles")
+                if mu_p >= 2:
+                    out.append(self._ou_player(key, pid, "player_tackles", "tackles", mu_p, sd_p, err, model))
+        return out
+
+    def _ou_player(self, key, pid, kind, what, mu_p, sd_p, err, model) -> Dict:
+        stat = {"player_yards": "apy", "player_kp": "kpy", "player_tackles": "tackles"}[kind]
+        pl = self.players[pid]
+        mu_j = max(0.5, mu_p + err(kind, LINE_ERROR))
+        line = math.floor(mu_j) + 0.5
+        sd_p = max(1.0, sd_p)
+        p = 1 - _phi((line - mu_j) / sd_p)
+        fp = 1 - _phi((line - mu_p) / sd_p)
+        model["players"][f"{pid}|{stat}"] = [mu_j, sd_p]
+        return _market(key, kind, f"{pl['name']} {what}", [
+            ("over", f"Over {line:g}", line, p), ("under", f"Under {line:g}", line, 1 - p)],
+            fair=[fp, 1 - fp], side=pid, extra={"player": pid, "player_name": pl["name"], "team": pl["team"],
+                                                "stat": stat})
+
+    def _boosts(self, games: List[Dict], week: int) -> List[Dict]:
+        """This week's boosted prices: a long shot, a player and a total,
+        each paying 30 percent more than its posted price. A boost is the
+        book's advertising: most still keep some margin, a few give it away."""
+        rng = _stable_rng(self.seed, "boost", week)
+        pools = {"dog": [], "player": [], "total": []}
+        for g in games:
+            for m in g["markets"]:
+                if m["kind"] == "moneyline":
+                    dog = max(m["options"], key=lambda o: o["odds"])
+                    if 2.2 <= dog["odds"] <= 6:
+                        pools["dog"].append((g, m, dog))
+                elif m["kind"] == "player_td":
+                    pools["player"].append((g, m, m["options"][0]))
+                elif m["kind"] == "total":
+                    pools["total"].append((g, m, m["options"][0]))
+        out = []
+        for i, (pool, title) in enumerate((("dog", "Upset special"), ("player", "Scorer boost"),
+                                           ("total", "Points boost"))):
+            if not pools[pool] or len(out) >= BOOSTS_PER_WEEK:
+                continue
+            g, m, o = rng.choice(pools[pool])
+            boosted = round(1 + (o["odds"] - 1) * (1 + BOOST), 3)
+            out.append({"id": i + 1, "title": title, "market": m["id"], "sel": o["sel"],
+                        "label": option_label(m, o),
+                        "matchup": f"{g['away']} at {g['home']}", "was": o["odds"], "odds": boosted,
+                        "was_american": o["american"], "american": american(boosted),
+                        "edge": round(o["fair_p"] * boosted - 1, 3)})
+        return out
 
     # ── the report ──
     def report(self, current_week: int) -> List[Dict]:
@@ -436,13 +597,43 @@ def _count_line(lam: float) -> float:
     return best
 
 
-def _market(key: str, kind: str, label: str, options, fair, side: str = "") -> Dict:
+def _lam_for(p_over: float, line: float) -> float:
+    """The Poisson mean whose chance of going over `line` is `p_over`."""
+    lo, hi = 0.01, 60.0
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        if _poisson_over(mid, line) < p_over:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def player_line(row: Dict) -> Dict[str, float]:
+    """A player's game in the stats the book follows."""
+    return {"apy": float(row.get("all_purpose_yards", 0) or 0),
+            "tds": float(row.get("tds", 0) or 0),
+            "kpy": float(row.get("kick_pass_passing_yards", 0) or 0),
+            "tackles": float(row.get("tackles", 0) or 0)}
+
+
+def find_player(fr: Dict, pid: str) -> Optional[Dict]:
+    for side in ("home", "away"):
+        for row in (fr.get("player_stats") or {}).get(side) or []:
+            if row.get("player_id") == pid:
+                return row
+    return None
+
+
+def _market(key: str, kind: str, label: str, options, fair, side: str = "",
+            extra: Optional[Dict] = None) -> Dict:
     probs = [o[3] for o in options]
     z = sum(probs)
     probs = [p / z for p in probs]
     prices = _price(probs, MARGIN[kind])
     mid = f"{key}|{kind}" + (f"|{side}" if side else "")
     return {"id": mid, "kind": kind, "family": FAMILY_OF[kind], "label": label, "side": side,
+            **(extra or {}),
             "options": [{"sel": o[0], "label": o[1], "line": o[2], "odds": prices[i],
                          "american": american(prices[i]), "book_p": round(probs[i], 4),
                          "fair_p": round(fair[i], 4)}
@@ -520,6 +711,15 @@ def settle_leg(leg: Dict, fr: Dict, home_score: float, away_score: float) -> str
         if first is None:
             return "void" if total > 0 else "lost"
         return "won" if sel == first else "lost"
+    if kind in ("player_yards", "player_kp", "player_tackles", "player_td"):
+        row = find_player(fr, leg.get("player") or leg.get("side"))
+        if row is None or not (row.get("offensive_snaps") or row.get("defensive_snaps")):
+            return "void"     # did not play
+        vals = player_line(row)
+        if kind == "player_td":
+            return "won" if (sel == "yes") == (vals["tds"] > 0) else "lost"
+        return _ou(sel, vals[leg.get("stat") or {"player_yards": "apy", "player_kp": "kpy",
+                                                   "player_tackles": "tackles"}[kind]], line)
     if kind in ("overturn", "challenge"):
         ref = fr.get("referee") or {}
         if not ref.get("replay_review"):
@@ -562,6 +762,14 @@ def find_game(season, key: str):
     return None
 
 
+def option_label(m: Dict, o: Dict) -> str:
+    if m["kind"] == "moneyline":
+        return f"{o['label']} to win"
+    if m["kind"] in ("player_td",):
+        return m["label"] if o["sel"] == "yes" else f"{m.get('player_name', '')} does not score"
+    return f"{o['label']} · {m['label']}"
+
+
 def leg_from(board: Dict, market_id: str, sel: str) -> Optional[Dict]:
     for g in board["games"]:
         for m in g["markets"]:
@@ -573,8 +781,8 @@ def leg_from(board: Dict, market_id: str, sel: str) -> Optional[Dict]:
                             "week": g["week"], "market": m["id"], "kind": m["kind"],
                             "family": m["family"], "side": m["side"], "sel": sel,
                             "line": o["line"], "odds": o["odds"], "book_p": o["book_p"],
-                            "fair_p": o["fair_p"],
-                            "label": f"{o['label']} · {m['label']}" if m["kind"] not in ("moneyline",)
-                            else f"{o['label']} to win",
+                            "fair_p": o["fair_p"], "player": m.get("player"), "stat": m.get("stat"),
+                            "team": m.get("team"),
+                            "label": option_label(m, o),
                             "matchup": f"{g['away']} at {g['home']}"}
     return None
