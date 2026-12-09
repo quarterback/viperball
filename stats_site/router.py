@@ -2757,9 +2757,9 @@ def _season_standfirst(season, phase, current_week, champion):
     if phase == "portal":
         return "Preseason. The transfer portal is open."
     if phase == "bowls_pending":
-        return "The regular season is over. The bowls are next."
+        return "The regular season is over. The bowl and playoff fields are set."
     if phase == "playoffs_pending":
-        return "The regular season is over. The playoffs are next."
+        return "The playoff field is set. The playoffs are next."
     if phase == "regular":
         nxt = season.get_next_unplayed_week()
         if not current_week:
@@ -4476,7 +4476,11 @@ def college_game_preview(request: Request, session_id: str, week: int, game_idx:
         if v.altitude_ft and v.altitude_ft >= 3000:
             field += f", {v.altitude_ft:,} feet up"
     phase = sess.get("phase")
-    can_sim = (not game.completed) and phase in _GAME_DAY_JOBS
+    can_sim = (not game.completed) and (
+        (phase == "regular" and week < 900)
+        or (phase == "bowls_pending" and week >= BOWL_WEEK)
+        or (phase == "playoffs_pending" and 900 <= week < BOWL_WEEK)
+    )
     next_week = season.get_last_completed_week() + 1 if phase == "regular" else None
     fr = _game_day_result(session_id, week, game) if game.completed else None
     return templates.TemplateResponse("college/preview.html", _ctx(
@@ -4509,6 +4513,10 @@ async def college_game_preview_go(request: Request, session_id: str, week: int, 
     if game.completed:
         return RedirectResponse(f"{back}?then={then}", status_code=303)
     what = _GAME_DAY_JOBS.get(sess.get("phase"))
+    if (what == "week" and week >= 900
+            or what == "bowls" and week < BOWL_WEEK
+            or what == "playoffs" and not 900 <= week < BOWL_WEEK):
+        what = None
     if what is None:
         return RedirectResponse(f"{back}?err={quote('This game cannot be played from here yet. Go back to the season page.')}", status_code=303)
     if not sim_jobs.running(session_id):
@@ -6742,6 +6750,23 @@ def college_playoffs(request: Request, session_id: str):
                     seed_map[t] = seed_counter
                     seed_counter += 1
 
+    field = season.postseason_field()
+    if field:
+        total_teams = len(field)
+        # Use the announced seeds to show the entire bracket before it is
+        # played. Only known games belong to the engine's game list.
+        seeds = [t["team_name"] for t in field]
+        for planned in season._build_bracket_matchups(seeds, len(seeds)):
+            wk = planned["week"]
+            round_labels[wk] = planned["round_label"]
+            if wk not in rounds:
+                rounds[wk] = [
+                    {"week": wk, "home_team": m["home_team"],
+                     "away_team": m["away_team"], "completed": False,
+                     "home_score": None, "away_score": None,
+                     "placeholder": True}
+                    for m in planned["matchups"]
+                ]
     sorted_rounds = sorted(rounds.items())
 
     # Bowl games
@@ -6760,7 +6785,9 @@ def college_playoffs(request: Request, session_id: str):
         rounds=sorted_rounds, round_labels=round_labels,
         seed_map=seed_map, champion=season.champion,
         bowls=bowls, total_teams=total_teams,
-        has_playoff=bool(bracket),
+        has_playoff=bool(sorted_rounds),
+        playoff_field=field,
+        field_announced=bool(getattr(season, "_postseason_announced", False)),
         has_bowls=bool(season.bowl_games),
         phase=sess.get("phase", ""),
         season_name=getattr(season, "name", "Season"),
@@ -6773,6 +6800,8 @@ def college_bracketology(request: Request, session_id: str):
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
 
+    if getattr(season, "_postseason_announced", False):
+        return RedirectResponse(f"/stats/college/{session_id}/playoffs", status_code=303)
     playoff_size = sess.get("config", {}).get("playoff_size", 8)
     bracketology = season.get_bracketology(playoff_size)
 
