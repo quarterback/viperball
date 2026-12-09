@@ -270,3 +270,39 @@ Checks: smoke only, 21 passed, with a new test for the pager's edges, the market
 - Combos are bets, not market orders. They do not move prices, so a big combo cannot push the price a leg is quoted at.
 
 Checks: smoke only, 24 passed, with new tests for program settlement (top 5 and top 10 from the last regular season poll, a poll after the regular season ignored, undefeated at the first loss), H2H tiebreakers (a tie game counting half, head to head, point differential, both unranked), Coach of the Year from the honors, and combos (same team blocked, the 2 to 4 rule, pricing, the stake cap, placing through the page and settling to a win). On a 60 team league the Program and H2H tabs, the Combo Ticket with two legs, and an H2H rules tooltip were looked at; no script errors.
+
+## Phone pass
+
+**Ask.** Ron sent a phone screenshot of the board: team names cut to "Arkan..." and "North ...", a typeface not made for phone screens, and one long paged list with no way to find a conference or the ranked games. He pointed out that the earlier study of real apps had not been applied to the phone layout.
+
+**What the real apps do, and what was built from it.**
+- Type: the big books and market apps use the device's own interface face or a close grotesque, with tabular figures. Biscuit now uses the system stack (SF Pro, Roboto, Segoe UI). The licensed faces stay in `stats_site/static/fonts/biscuit/` but are not loaded.
+- Finding games: sportsbooks lead college football with a Top 25 or featured view and let you pick a conference from a row of chips that scrolls sideways. The board, Markets and the player pool now have that row: All, Top 25 and each conference. The board opens on the Top 25 when a poll exists and puts the best ranked games first. Markets can sort by poll rank.
+- Game rows: the phone board gives the team the room. Each team shows its poll rank and record, each game its conferences, and on phones the badge, the American odds under the multiplier, the redundant "Win" label on moneylines and the tag chip are left off. Long names wrap instead of being cut.
+- Player list: fantasy apps list players in short stacked rows on phones. The pool now shows the name, then position and matchup, then FPPG, Proj, Salary and Rost% with small labels, with Add on the right.
+- Filters: chips scroll in one row on phones, and search and sort share a line; sort applies on change.
+
+**A market's page and the top bar.** Ron then sent a market's page on a phone: the mode bar wrapped Activity onto a second row, the rules button sat under the question, the price boxes were uneven (Yes across the top, No and Model below with a gap), and a wrapped line started with a bullet. Now:
+- The four modes stay in one row.
+- The badge, question and rules button share a row, and the question wraps between them.
+- Yes, No and Model are three even boxes, label over figure, with the chance and multiplier as short lines.
+- Closes sits on its own line, so no line starts with a bullet.
+- Buy Yes and Buy No stay pinned to the bottom of the screen until the trade ticket scrolls into view, as Kalshi and Robinhood do; tapping one picks that side and scrolls to the ticket.
+- The top bar is one row on phones: the odds switch, the balance with a + ₳100K deposit button, and a round Account button. The labels drop off, and screen readers still hear "Deposit ₳100,000" and "Account".
+
+**Fixed on the way.** Screen reader labels inside the chip rows sat outside the scrolling row and stretched Markets and Fantasy to more than three times the phone's width, which zoomed the whole page out on a phone. The chip rows now hold them.
+
+Checks: smoke only, 25 passed, with a new test for team groups (conference and Top 25 membership, the board chips, Markets and the pool filtered by a conference, an unknown group falling back to all). Phone screenshots (iPhone 13 size) of the board on Top 25 and on a conference, Markets, Markets on Top 25 by poll rank, the player pool, a market's page with the pinned buttons and trade ticket, Activity and the account page, and a desktop board, were looked at; no page is wider than the screen and no script errors.
+
+## App shell, density and logos
+
+**Ask.** Ron asked whether the lack of a real design system was why Biscuit still looked bad, and said yes to an app shell on phones, a density pass and team logos, pointing to the logos in the tennis sim.
+
+**Done.**
+- App shell (phones only, 700 px and under): the site header, breadcrumb, season tabs, page header and footer are hidden on Biscuit pages. The top bar sticks and starts with a back arrow to the season. The four modes become a tab bar fixed to the bottom with an icon over each label and the count as a badge. The slip and the trade bar sit above it. Nothing outside Biscuit changes; `base.html` is untouched.
+- Density: the type scale now matches the phone system scale (11, 12, 13, 15, 17, 22, 28) and every control and card uses one radius of 8. On phones game rows drop their boxes for dividers, odds buttons lose their borders, cards lose their outlines, and boosts become one row that scrolls sideways.
+- Logos: `data/team_logos.json` maps 336 of the 344 schools to WebP art in `stats_site/static/logos/`, taken from the tennis sim's logo set. `bk.mark` shows the logo and falls back to the lettered badge for the rest (Grand View, Carroll (MT), Southern Oregon among them). The art stays the schools' trademarks; the folder README says so and lists the sources.
+
+**Fixed on the way.** The logo map first loaded empty because a bare except hid a failed open; it now uses a full path and logs a warning. The season tabs still showed on phones because they sit in a tabs wrapper with a More menu; the shell now hides the wrapper too.
+
+Checks: smoke only, 26 passed, with a new test for logos and the phone shell. Phone screenshots of the board, Markets, a market's page and the player pool, and a desktop board, were looked at; no page is wider than the screen, no script errors, and the desktop layout is unchanged apart from the logos and the tighter scale.

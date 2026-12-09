@@ -6977,9 +6977,15 @@ def _book_markets(request, session_id, sess, season, acct):
     held = {}
     for pos in acct.positions(session_id, status="open"):
         held.setdefault(pos["contract"], []).append(pos)
+    teams = _bk_teams(season)
+    grp = request.query_params.get("grp") or ""
+    if grp and grp not in dict(_bk_groups(teams)):
+        grp = ""
     rows = []
     for cid, c in m["contracts"].items():
         if typ and c["type"] != typ:
+            continue
+        if grp and not _bk_in_group(teams, [c.get("team"), c.get("rival")], grp):
             continue
         if q and q not in c["question"].lower():
             continue
@@ -7006,6 +7012,9 @@ def _book_markets(request, session_id, sess, season, acct):
         rows.sort(key=lambda r: (r["resolved"] is not None, -abs(r["week_change"]), -r["yes"]))
     elif sort == "volume":
         rows.sort(key=lambda r: (r["resolved"] is not None, -r["volume"], -r["yes"]))
+    elif sort == "rank":
+        rows.sort(key=lambda r: (r["resolved"] is not None, (teams.get(r["team"]) or {}).get("rank") or 99,
+                                 dq_market.TYPE_ORDER.get(r["type"], 9), -r["yes"]))
     else:
         sort = "chance"
         rows.sort(key=lambda r: (r["resolved"] is not None, dq_market.TYPE_ORDER.get(r["type"], 9), -r["yes"]))
@@ -7077,7 +7086,10 @@ def _book_markets(request, session_id, sess, season, acct):
             combo["quote"] = dq_market.combo_quote(sess, picks)
         except ValueError as e:
             combo["error"] = str(e)
+    for r in rows:
+        r["rank"] = (teams.get(r["team"]) or {}).get("rank")
     return {"rows": pg["rows"], "pg": pg, "counts": counts, "combo": combo, "open_total": sum(counts.values()),
+            "groups": _bk_groups(teams), "grp": grp,
             "type": typ, "sort": sort, "q": request.query_params.get("q") or "", "detail": detail,
             "types": dq_market.TYPE_LABEL, "fee": dq_market.FEE, "share": dq_market.SHARE,
             "order_limit": dq_market.order_limit(), "depth": dq_market.DEPTH}
@@ -7085,6 +7097,46 @@ def _book_markets(request, session_id, sess, season, acct):
 
 #: Rows a page in Biscuit's long lists.
 BK_PAGE = {"markets": 24, "pool": 25, "settled": 20}
+
+
+def _bk_teams(season) -> dict:
+    """Each team's poll rank (Top 25 only), conference and regular season
+    record, so long lists can be grouped the way betting apps group them."""
+    from engine import dq_market
+    try:
+        ranks = season._get_current_rankings() or {}
+    except Exception:
+        ranks = {}
+    conf_of = dict(getattr(season, "team_conferences", {}) or {})
+    for conf, members in (getattr(season, "conferences", {}) or {}).items():
+        for t in members or []:
+            conf_of.setdefault(t, conf)
+    recs = dq_market.regular_records(season)
+    out = {}
+    for t in set(conf_of) | set(recs) | set(ranks):
+        r = recs.get(t) or {"w": 0, "l": 0, "t": 0}
+        rank = ranks.get(t)
+        out[t] = {"rank": rank if rank and rank <= 25 else None, "conf": conf_of.get(t, ""),
+                  "rec": f"{r['w']}-{r['l']}" + (f"-{r['t']}" if r["t"] else "")}
+    return out
+
+
+def _bk_groups(teams: dict) -> list:
+    """The group chips: Top 25 when a poll ranks teams, then each conference."""
+    out = []
+    if any(v["rank"] for v in teams.values()):
+        out.append(("top25", "Top 25"))
+    out += [(c, c) for c in sorted({v["conf"] for v in teams.values() if v["conf"]})]
+    return out
+
+
+def _bk_in_group(teams: dict, names, grp: str) -> bool:
+    if not grp:
+        return True
+    names = [n for n in names if n]
+    if grp == "top25":
+        return any((teams.get(n) or {}).get("rank") for n in names)
+    return any((teams.get(n) or {}).get("conf") == grp for n in names)
 
 
 def _bk_page(request, items: list, per: int) -> dict:
@@ -7166,6 +7218,11 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
     draft = st["draft"].get(str(fweek), {})
     pos = request.query_params.get("pos") or ""
     q = (request.query_params.get("q") or "").strip().lower()
+    teams = _bk_teams(season)
+    grp = request.query_params.get("grp") or ""
+    if grp and grp not in dict(_bk_groups(teams)):
+        grp = ""
+    players = [p for p in players if _bk_in_group(teams, [p["team"]], grp)]
     shown = [p for p in players if (not pos or p["pos"] == pos) and (not q or q in p["name"].lower()
                                                                     or q in p["team"].lower())]
     in_lineup = {p["pid"] for p in draft.values()}
@@ -7191,7 +7248,7 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
     return {"week": fweek, "slots": dq_fantasy.SLOTS, "draft": draft, "cap": dq_fantasy.CAP,
             "spent": dq_fantasy.salary(draft), "open_slots": open_slots, "pool": (pool_pg := _bk_page(request, shown, BK_PAGE["pool"]))["rows"], "pool_pg": pool_pg,
             "pool_total": len(shown),
-            "positions": dq_fantasy.SCORING_POSITIONS, "pos": pos, "pos_ab": _BK_POS, "slot_ab": _BK_SLOT, "q": request.query_params.get("q") or "",
+            "positions": dq_fantasy.SCORING_POSITIONS, "pos": pos, "groups": _bk_groups(teams), "grp": grp, "pos_ab": _BK_POS, "slot_ab": _BK_SLOT, "q": request.query_params.get("q") or "",
             "in_lineup": in_lineup, "contests": list(contests.values()), "entered": entered,
             "payouts": {c["key"]: dq_fantasy.payouts(c["fee"], c["size"], c["key"]) for c in contests.values()},
             "scoring": dq_fantasy.SCORING, "legend": dq_fantasy.LEGEND, "sharp": dq_fantasy.SHARP, "contest_names": {k: n for k, n, _, _ in dq_fantasy.CONTESTS}, "past": past, "last_standings": last_standings}
@@ -7345,6 +7402,12 @@ def college_book(request: Request, session_id: str):
     view = request.query_params.get("view") or "lines"
     game_key = request.query_params.get("game") or ""
     game = None
+    teams = _bk_teams(season)
+    if board:
+        def _best(g):
+            rs = [(teams.get(t) or {}).get("rank") or 99 for t in (g["home"], g["away"])]
+            return (min(rs), max(rs))
+        board["games"] = sorted(board["games"], key=_best)
     if board and game_key:
         game = next((g for g in board["games"] if g["key"] == game_key), None)
         view = "game" if game else view
@@ -7424,6 +7487,7 @@ def college_book(request: Request, session_id: str):
         request, section="college", session_id=session_id,
         season_name=getattr(season, "name", "Season"),
         week=week, board=board, view=view, game=game, mk=mk, fx=fx,
+        teams=teams, team_groups=_bk_groups(teams),
         positions_open=positions_open,
         settled_pg=_bk_page(request, [{"kind": "bet", "b": b} for b in settled]
                             + [{"kind": "pos", "p": p} for p in acct.positions(session_id, status="closed")],
@@ -7646,7 +7710,27 @@ def _bk_mark(team: str) -> dict:
             ab = ""
         _bk_abbr_cache[team] = ab
     mono = _bk_abbr_cache[team] or mono
-    return {"bg": bg, "fg": "#ffffff" if _bk_contrast(bg, "#ffffff") >= 4.5 else "#0b0e14", "mono": mono}
+    slug = _bk_logo_map().get(team or "")
+    return {"bg": bg, "fg": "#ffffff" if _bk_contrast(bg, "#ffffff") >= 4.5 else "#0b0e14", "mono": mono,
+            "logo": f"/stats/static/logos/{slug}.webp" if slug else ""}
+
+
+_BK_LOGOS: dict = {}
+
+
+def _bk_logo_map() -> dict:
+    """School name to logo file (data/team_logos.json; art from the tennis sim)."""
+    if not _BK_LOGOS:
+        import json as _json
+        import os as _os
+        path = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "data", "team_logos.json")
+        try:
+            with open(path) as f:
+                _BK_LOGOS.update(_json.load(f))
+        except (OSError, ValueError):
+            _logger.warning("team logo map could not be read: %s", path, exc_info=True)
+            _BK_LOGOS["_"] = ""
+    return _BK_LOGOS
 
 
 templates.env.globals["bk_mark"] = _bk_mark
