@@ -7055,6 +7055,8 @@ def _book_markets(request, session_id, sess, season, acct):
                              "playoff": "when the playoff field is announced",
                              "conf": "when the regular season ends",
                              "wins": "when the line is reached or out of reach",
+                             "program": "when the regular season ends (Coach of the Year: when the season's honors are announced)",
+                             "h2h": "when the regular season ends",
                              "award": "when the season's honors are announced",
                              "special": "when the week's games are final"}[c["type"]],
                   "trades": list(reversed(hist[-40:])), "mine": mine, "model": round(c.get("model", 0) * 100),
@@ -7065,7 +7067,17 @@ def _book_markets(request, session_id, sess, season, acct):
         if not c.get("resolved"):
             counts[c["type"]] = counts.get(c["type"], 0) + 1
     pg = _bk_page(request, rows, BK_PAGE["markets"])
-    return {"rows": pg["rows"], "pg": pg, "counts": counts, "open_total": sum(counts.values()),
+    picks = [tuple(x) for x in sess.get("dq_combo") or [] if x[0] in m["contracts"]]
+    combo = {"picks": picks, "in": {cid: side for cid, side in picks}, "quote": None, "error": "",
+             "limits": dq_market.combo_limits(), "max_legs": dq_market.COMBO_MAX,
+             "legs": [{"id": cid, "side": side, "question": m["contracts"][cid]["question"],
+                       "type": dq_market.TYPE_LABEL[m["contracts"][cid]["type"]]} for cid, side in picks]}
+    if len(picks) >= dq_market.COMBO_MIN:
+        try:
+            combo["quote"] = dq_market.combo_quote(sess, picks)
+        except ValueError as e:
+            combo["error"] = str(e)
+    return {"rows": pg["rows"], "pg": pg, "counts": counts, "combo": combo, "open_total": sum(counts.values()),
             "type": typ, "sort": sort, "q": request.query_params.get("q") or "", "detail": detail,
             "types": dq_market.TYPE_LABEL, "fee": dq_market.FEE, "share": dq_market.SHARE,
             "order_limit": dq_market.order_limit(), "depth": dq_market.DEPTH}
@@ -7091,6 +7103,13 @@ def _bk_market_sub(c: dict) -> str:
     from engine import dq_market
     if c["type"] == "wins":
         return f"Over/Under {int(c['id'].split('|')[2]) - 0.5:g} Wins"
+    if c["type"] == "program":
+        kind = c["id"].split("|")[1]
+        return {"top5": "Final Regular Season Poll • Top 5", "top10": "Final Regular Season Poll • Top 10",
+                "unbeaten": "Regular Season • No Losses", "coy": f"Coach of the Year • {c['team']}"}[kind]
+    if c["type"] == "h2h":
+        kind, a, b = c["id"].split("|")[1:4]
+        return f"{'Better Record' if kind == 'rec' else 'Higher Final Poll Rank'} • {a} vs {b}"
     if c["type"] == "award":
         aw = c["id"].split("|")[1]
         # "Best Zeroback" says what it is; the named trophies need their meaning.
@@ -7108,6 +7127,21 @@ def _bk_market_rule(c: dict) -> str:
                     "and No once it can't get there. Postseason games don't count.",
             "award": "Resolves Yes if this player wins this award when the season's honors are announced. "
                      "Same player, same team.",
+            "program": {"top5": "Resolves on the last poll of the regular season: Yes if this team is ranked 1 to 5. "
+                                "With no poll, the ranking by record decides.",
+                        "top10": "Resolves on the last poll of the regular season: Yes if this team is ranked 1 to 10. "
+                                 "With no poll, the ranking by record decides.",
+                        "unbeaten": "Resolves No at this team's first regular season loss, and Yes if it finishes the "
+                                    "regular season without one. A tie is not a loss. Postseason games don't count.",
+                        "coy": "Resolves on the season's honors: Yes if this program's head coach is named Coach of "
+                               "the Year."}.get(parts[1] if len(parts) > 1 else "", ""),
+            "h2h": ("Better regular season record, settled from the schedule's final scores. Ties break in order: "
+                    "win percentage (a tie counts half), then head to head result, then point differential, then "
+                    "points scored. Level on all four resolves No. Postseason games don't count.")
+                   if len(parts) > 1 and parts[1] == "rec" else
+                   ("Higher rank in the last poll of the regular season (unranked is below every ranked team). "
+                    "Both unranked: the better record rule decides (win percentage, head to head, point "
+                    "differential, points scored; level resolves No)."),
             "special": "Resolves when every game of the week is final. Top 5 means the poll when the market listed. "
                        "Discounts count both teams in every game."}[c["type"]]
 
@@ -7166,6 +7200,48 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
 def zlib_seed(text):
     import zlib
     return zlib.crc32(str(text).encode())
+
+
+@router.post("/college/{session_id}/biscuit/combo")
+async def college_book_combo(request: Request, session_id: str):
+    """Build and place a combo ticket of 2 to 4 market legs."""
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_market, dq_service
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
+    form = await request.form()
+    back = str(form.get("_back") or "")
+    if not back.startswith(f"/stats/college/{session_id}/biscuit"):
+        back = f"/stats/college/{session_id}/biscuit?view=markets"
+    sep = "&" if "?" in back else "?"
+    picks = [list(x) for x in sess.get("dq_combo") or []]
+    act = str(form.get("action") or "")
+    cid, side = str(form.get("market") or ""), str(form.get("side") or "")
+    msg = ""
+    try:
+        m = dq_service.markets(session_id, sess, season)
+        if act == "add":
+            if cid not in m["contracts"] or side not in ("yes", "no"):
+                raise ValueError("That market isn't open. Pick another.")
+            picks = [p for p in picks if p[0] != cid]
+            if len(picks) >= dq_market.COMBO_MAX:
+                raise ValueError(f"A combo takes at most {dq_market.COMBO_MAX} legs. Remove one first.")
+            picks.append([cid, side])
+        elif act == "remove":
+            picks = [p for p in picks if p[0] != cid]
+        elif act == "clear":
+            picks = []
+        elif act == "place":
+            bet = dq_market.place_combo(session_id, sess, season, [tuple(p) for p in picks], _form_int(form, "stake", 0))
+            picks = []
+            msg = f"Combo placed • Ticket {bet} in Activity"
+    except ValueError as e:
+        sess["dq_combo"] = picks
+        return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
+    sess["dq_combo"] = picks
+    return RedirectResponse(back + (sep + "ok=" + quote(msg) if msg else ""), status_code=303)
 
 
 @router.post("/college/{session_id}/biscuit/market")

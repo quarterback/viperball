@@ -467,6 +467,38 @@
       </select>
       <button class="bk-btn" type="submit">Apply</button>
     </form>
+    {% set cb = mk.combo %}{% set back_here = request.url.path ~ '?' ~ request.url.query %}
+    {% if cb.legs %}
+    <section class="bk-combo" aria-labelledby="cb-h">
+      <h3 id="cb-h" class="bk-sec"><span>Combo Ticket <span class="bk-count">{{ cb.legs|length }}/{{ cb.max_legs }}</span>{{ bk.info('i-combo', 'Bundle 2 to 4 Yes or No legs from different markets. Each leg prices at its side\'s current price plus the ' ~ '%g'|format(mk.fee * 100) ~ '% fee, and the legs multiply. Legs tied to the same team, award or week are blocked. A combo doesn\'t trade on the market, can\'t be cashed out early, and settles in Activity when its last leg resolves. A lost leg loses the combo.', 'Combo rules') }}</span></h3>
+      <ul class="bk-legs">
+        {% for l in cb.legs %}<li class="leg"><span>{{ l.question }} <b class="{{ 'up' if l.side == 'yes' else 'down' }}">{{ l.side|capitalize }}</b><small class="why">{{ l.type }}</small></span>
+          {% if cb.quote %}<strong>{{ bk_px(cb.quote.legs[loop.index0].odds, odds_fmt) }}</strong>{% endif %}
+          <form method="post" action="{{ here }}/combo"><input type="hidden" name="_back" value="{{ back_here }}"><input type="hidden" name="market" value="{{ l.id }}"><button class="bk-x" type="submit" name="action" value="remove" aria-label="Remove {{ l.question }}"><span aria-hidden="true">×</span></button></form></li>{% endfor %}
+      </ul>
+      {% if cb.error %}<p class="bk-note err">{{ cb.error }}</p>
+      {% elif not cb.quote %}<p class="dim bk-small">Add {{ 2 - cb.legs|length }} more leg to price this combo</p>
+      {% else %}
+      <form method="post" action="{{ here }}/combo" class="bk-combo-go" id="cb-form" data-odds="{{ cb.quote.odds }}" data-cap="{{ cb.limits.payout }}">
+        <input type="hidden" name="_back" value="{{ back_here }}">
+        <div class="bk-chain">{% for l in cb.quote.legs %}{{ bk.mx(l.odds) }}{% if not loop.last %} × {% endif %}{% endfor %} = <b>{{ bk.mx(cb.quote.odds) }}</b> <span class="dim">• {{ '%.1f'|format(100 * cb.quote.p) }}% Implied</span></div>
+        <label for="cb-stake">Wager (₳)</label>
+        <input type="number" id="cb-stake" name="stake" min="1" max="{{ cb.limits.stake }}" step="1" inputmode="numeric" required{% if hooks %} value="10000"{% endif %}>
+        <dl class="bk-sum"><div><dt>Max Payout</dt><dd class="big" id="cb-pay">₳0</dd></div><div><dt>Limits</dt><dd class="dim">Wager {{ bk.money(cb.limits.stake) }} • Payout {{ bk.money(cb.limits.payout) }}</dd></div></dl>
+        <button class="bk-btn go" type="submit" name="action" value="place">Place Combo</button>
+        <button class="bk-btn" type="submit" name="action" value="clear" formnovalidate>Clear</button>
+      </form>
+      <script>
+      (function () {
+        var f = document.getElementById('cb-form'); if (!f) return;
+        var o = +f.dataset.odds, s = document.getElementById('cb-stake'), out = document.getElementById('cb-pay');
+        function u() { var v = Math.round((+s.value || 0) * o); out.textContent = '₳' + v.toLocaleString('en-US'); out.className = 'big' + (v > +f.dataset.cap ? ' down' : ''); }
+        s.addEventListener('input', u); u();
+      })();
+      </script>
+      {% endif %}
+    </section>
+    {% endif %}
     {% if mk.rows %}
     <ul class="bk-cards">
       {% for r in mk.rows %}
@@ -484,6 +516,9 @@
           <a class="bk-btn yes" href="{{ mbase }}&market={{ r.id|urlencode }}&side=yes">Yes ₳{{ r.yes }}{% if odds_fmt == 'trade' and r.yes %}<span class="mx">{{ bk.mx(100 / r.yes) }}</span>{% endif %}</a>
           <a class="bk-btn no" href="{{ mbase }}&market={{ r.id|urlencode }}&side=no">No ₳{{ r.no }}{% if odds_fmt == 'trade' and r.no %}<span class="mx">{{ bk.mx(100 / r.no) }}</span>{% endif %}</a>
         </div>{% endif %}
+        {% if not r.resolved %}<form method="post" action="{{ here }}/combo" class="bk-addcombo"><input type="hidden" name="_back" value="{{ back_here }}"><input type="hidden" name="market" value="{{ r.id }}"><input type="hidden" name="action" value="add">
+          <span class="dim bk-small">{% if r.id in cb.in %}In Combo • {{ cb.in[r.id]|capitalize }}{% else %}+ Combo{% endif %}</span>
+          <button type="submit" name="side" value="yes"{% if cb.in.get(r.id) == 'yes' %} aria-pressed="true"{% endif %} aria-label="Add Yes on {{ r.question }} to the combo">Yes</button><button type="submit" name="side" value="no"{% if cb.in.get(r.id) == 'no' %} aria-pressed="true"{% endif %} aria-label="Add No on {{ r.question }} to the combo">No</button></form>{% endif %}
         <p class="dim bk-small">{{ mk.types[r.type] }} • Vol {{ bk.money(r.volume) }}{% if r.held %} • Holding {% for p in r.held %}{{ '{:,}'.format(p.shares) }} {{ p.side|capitalize }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</p>
       </li>
       {% endfor %}

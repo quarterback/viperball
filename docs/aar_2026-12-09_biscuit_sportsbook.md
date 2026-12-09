@@ -252,3 +252,21 @@ Checks: smoke only (the Biscuit tests, the frozen NiceGUI check, and the root ch
 - The fantasy position menu became a row of position chips.
 
 Checks: smoke only, 21 passed, with a new test for the pager's edges, the market page sizes, the game tabs and the pool pager. On a 60 team league: 109 markets on 5 pages, 28 games on 3 board pages, a team search, game tabs with a pick held across tabs, and the pool pager were looked at; no script errors.
+
+## Phase 2 markets
+
+**Ask.** Ron asked for coach and program markets, head to head season futures, market combos, smoke tests for their settlement, and updates to the README and style guide.
+
+**What was built.**
+- Program markets under a Program tab: Top 5 and Top 10 in the final regular season poll, Undefeated in the regular season, and Coach of the Year by name. The Desk prices them by playing the rest of the regular season 400 times; Coach of the Year uses the honors' own score shape. Top 5 and Top 10 read the last poll taken in a regular season week. Regular season records are counted from the schedule's final scores, never from the standings, so a postseason game cannot change an answer.
+- H2H markets under an H2H tab: close pairs by book rating within each conference (two a conference, twelve at most), frozen once listed. Better Record breaks ties by win percentage, head to head result, point differential and points scored. Higher Final Poll Rank falls back to the record rule when neither team is ranked. The tiebreakers are spelled out in the rules tooltip.
+- Combo Tickets: 2 to 4 Yes or No legs added from any market card, kept on the session until placed or cleared. Legs that share a team, an award or a week's specials are refused. Each leg prices at 1 over its chance plus the 1.5 percent fee, and the legs multiply. Stake and payout are capped by status. A combo is placed as a bet in Activity, settles when every leg has resolved, and cannot be cashed out.
+
+**Where the spec was changed to stay true.**
+- The final poll is the last regular season poll. The league takes no poll after the postseason, so that is the last one there is.
+- When neither team in a rank duel is ranked, the record rule decides instead of calling it a tie.
+- Coach of the Year lists only where the season's honors name one, which needs a title game. The Desk cannot know the improvement part of the honors formula ahead of time, so its price leans on record and conference titles.
+- A combo leg never prices under 1.01x, so a near certain leg cannot add risk free multiplier.
+- Combos are bets, not market orders. They do not move prices, so a big combo cannot push the price a leg is quoted at.
+
+Checks: smoke only, 24 passed, with new tests for program settlement (top 5 and top 10 from the last regular season poll, a poll after the regular season ignored, undefeated at the first loss), H2H tiebreakers (a tie game counting half, head to head, point differential, both unranked), Coach of the Year from the honors, and combos (same team blocked, the 2 to 4 rule, pricing, the stake cap, placing through the page and settling to a win). On a 60 team league the Program and H2H tabs, the Combo Ticket with two legs, and an H2H rules tooltip were looked at; no script errors.

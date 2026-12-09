@@ -34,14 +34,24 @@ FEE = 0.015           # exchange fee on every trade
 #: The market maker's depth (b, in shares). Eight times the first release,
 #: so a large order moves a price far less.
 LIQUIDITY = {"title": 200_000, "playoff": 144_000, "conf": 96_000,
-             "wins": 120_000, "award": 80_000, "special": 64_000}
+             "wins": 120_000, "program": 96_000, "h2h": 96_000, "award": 80_000, "special": 64_000}
 DEPTH = 8             # stored contracts from before are rescaled once to this depth
 #: Most one order may spend, before the status multiplier (₳2.5M at Hall of Fame).
 MAX_ORDER = 250_000
 DESK_PULL = 0.6       # how far the Desk moves a price toward the model each week
 SIMS = 400
 TYPE_LABEL = {"title": "National Title", "playoff": "Playoff Berth", "conf": "Conference Title",
-              "wins": "Win Totals", "award": "Player Awards", "special": "Weekly Specials"}
+              "wins": "Win Totals", "program": "Program", "h2h": "H2H",
+              "award": "Player Awards", "special": "Weekly Specials"}
+#: Program markets: the key and the question, with {t} for the team.
+PROGRAM = {"top5": "Will {t} finish in the top 5?", "top10": "Will {t} finish in the top 10?",
+           "unbeaten": "Will {t} finish the regular season undefeated?",
+           "coy": "Will {coach} win Coach of the Year?"}
+#: Head to head futures: the key and the question.
+H2H = {"rec": "Will {a} finish with a better regular season record than {b}?",
+       "rank": "Will {a} finish ranked above {b}?"}
+#: Combo tickets: how many legs.
+COMBO_MIN, COMBO_MAX = 2, 4
 TYPE_ORDER = {k: i for i, k in enumerate(TYPE_LABEL)}
 #: The awards with markets: the trophy's name and what it is for.
 AWARDS = {"Persephone Award": "Player of the Year", "Best Zeroback": "Top Zeroback",
@@ -326,6 +336,10 @@ def _label(cid: str) -> Tuple[str, str, str]:
         return "award", parts[2], f"Will {parts[3]} win the {parts[1]}?"
     if parts[0] == "special":
         return "special", "", SPECIALS[parts[2]].format(w=parts[1])
+    if parts[0] == "program":
+        return "program", parts[2], PROGRAM[parts[1]].format(t=parts[2], coach=f"{parts[2]}'s head coach")
+    if parts[0] == "h2h":
+        return "h2h", parts[2], H2H[parts[1]].format(a=parts[2], b=parts[3])
     return "conf", parts[2], f"Will {parts[2]} win the {parts[1]}?"
 
 
@@ -366,6 +380,11 @@ def refresh(session_id: str, sess: Dict, season, book, playoff_size: int) -> Dic
         from engine.dq_book import next_games
         sw, sgames = next_games(season)
         probs.update(special_model(season, book, sw, sgames))
+        # Head to head pairs are chosen once, at the first look at the season,
+        # so the list of duels doesn't change as ratings move.
+        if not m.get("pairs"):
+            m["pairs"] = [list(p) for p in h2h_pairs(season, book)]
+        probs.update(program_model(season, book, [tuple(p) for p in m["pairs"]], seed=seed))
         m["model"] = probs
         m["model_week"] = stage
         _list_contracts(m, probs, week, season)
@@ -421,6 +440,29 @@ def _list_contracts(m: Dict, probs: Dict[str, float], week: int, season=None) ->
                 pick.append(c)
                 have += 1
     pick += [c for c, _ in by_type["special"]]
+    # Program markets: the likeliest top 5 and top 10 finishers, the teams
+    # still able to go unbeaten, and the Coach of the Year favorites.
+    per_kind: Dict[str, List[Tuple[str, float]]] = {}
+    for cid, p in by_type["program"]:
+        per_kind.setdefault(cid.split("|")[1], []).append((cid, p))
+    for kind, n, lo in (("top5", 8, 0.03), ("top10", 12, 0.05), ("unbeaten", 8, 0.02), ("coy", 6, 0.04)):
+        have = sum(1 for c in m["contracts"].values() if c["id"].startswith(f"program|{kind}|"))
+        for c, p in sorted(per_kind.get(kind, []), key=lambda x: -x[1]):
+            if have >= n:
+                break
+            if lo <= p <= 0.97 and c not in m["contracts"]:
+                pick.append(c)
+                have += 1
+    # Head to head: a record future for every pair, a poll future for the first eight.
+    rank_have = sum(1 for c in m["contracts"].values() if c["id"].startswith("h2h|rank|"))
+    for cid, p in by_type["h2h"]:
+        if cid in m["contracts"]:
+            continue
+        if cid.startswith("h2h|rec|"):
+            pick.append(cid)
+        elif rank_have < 8:
+            pick.append(cid)
+            rank_have += 1
     for cid in pick:
         if cid in m["contracts"]:
             continue
@@ -434,6 +476,11 @@ def _list_contracts(m: Dict, probs: Dict[str, float], week: int, season=None) ->
             c["top5"] = top_five(season)
         if typ == "award":
             c["award"], c["player"] = cid.split("|")[1], cid.split("|")[3]
+        if typ == "h2h":
+            c["rival"] = cid.split("|")[3]
+        if cid.startswith("program|coy|") and season is not None:
+            c["coach"] = coach_name(season, team)
+            c["question"] = PROGRAM["coy"].format(coach=c["coach"] or f"{team}'s head coach")
         c["history"].append({"t": time.time(), "week": week, "p": round(price_yes(c), 4),
                              "by": "Listing", "side": "", "shares": 0})
         m["contracts"][cid] = c
@@ -465,12 +512,285 @@ def answer(c: Dict, season) -> Optional[bool]:
         return None
     if c["type"] == "award":
         return award_answer(c, season)
+    if c["type"] == "program":
+        return program_answer(c, season)
+    if c["type"] == "h2h":
+        return h2h_answer(c, season)
     if c["type"] == "special":
         return special_answer(c, season)
     if any(not g.completed for g in getattr(season, "schedule", []) or []):
         return None
     conf = c["id"].split("|")[1]
     return season.get_conference_champions().get(conf) == c["team"]
+
+
+# ── program and head to head markets ─────────────────────────────────────────
+
+def coach_name(season, team: str) -> str:
+    """The head coach's name, from the season's coaching staffs."""
+    staff = (getattr(season, "coaching_staffs", None) or {}).get(team) or {}
+    hc = staff.get("head_coach") if isinstance(staff, dict) else None
+    name = f"{getattr(hc, 'first_name', '') or ''} {getattr(hc, 'last_name', '') or ''}".strip() if hc else ""
+    return name
+
+
+def regular_records(season) -> Dict[str, Dict[str, float]]:
+    """Each team's regular season from the schedule itself: wins, losses,
+    ties, points for and against. Postseason games never count."""
+    out: Dict[str, Dict[str, float]] = {}
+    for t in (getattr(season, "teams", {}) or {}):
+        out[t] = {"w": 0, "l": 0, "t": 0, "pf": 0.0, "pa": 0.0}
+    for g in getattr(season, "schedule", []) or []:
+        if not g.completed or g.home_score is None:
+            continue
+        h, a, hs, as_ = g.home_team, g.away_team, float(g.home_score), float(g.away_score)
+        for t, us, them in ((h, hs, as_), (a, as_, hs)):
+            r = out.setdefault(t, {"w": 0, "l": 0, "t": 0, "pf": 0.0, "pa": 0.0})
+            r["pf"] += us
+            r["pa"] += them
+            r["w" if us > them else "l" if us < them else "t"] += 1
+    return out
+
+
+def _pct(r: Dict) -> float:
+    n = r["w"] + r["l"] + r["t"]
+    return (r["w"] + 0.5 * r["t"]) / n if n else 0.0
+
+
+def _head_to_head(season, a: str, b: str) -> int:
+    """a's wins over b less b's wins over a, regular season."""
+    net = 0
+    for g in getattr(season, "schedule", []) or []:
+        if not g.completed or g.home_score is None or {g.home_team, g.away_team} != {a, b}:
+            continue
+        if g.home_score == g.away_score:
+            continue
+        net += 1 if (g.home_team if g.home_score > g.away_score else g.away_team) == a else -1
+    return net
+
+
+def better_record(season, a: str, b: str) -> bool:
+    """Is a's regular season record better than b's? Win percentage (a tie
+    counts half), then head to head, then point differential, then points
+    scored. Level on all four is No."""
+    recs = regular_records(season)
+    ra, rb = recs.get(a), recs.get(b)
+    if ra is None or rb is None:
+        return False
+    for x, y in ((_pct(ra), _pct(rb)), (_head_to_head(season, a, b), 0),
+                 (ra["pf"] - ra["pa"], rb["pf"] - rb["pa"]), (ra["pf"], rb["pf"])):
+        if abs(x - y) > 1e-9:
+            return x > y
+    return False
+
+
+def regular_season_done(season) -> bool:
+    sched = getattr(season, "schedule", []) or []
+    return bool(sched) and all(g.completed for g in sched)
+
+
+def final_ranks(season) -> Optional[Dict[str, int]]:
+    """The last poll of the regular season (or the ranking by record when the
+    league runs no poll), once the regular season is over."""
+    if not regular_season_done(season):
+        return None
+    last = max((g.week for g in getattr(season, "schedule", []) or []), default=0)
+    polls = [p for p in getattr(season, "weekly_polls", []) or [] if getattr(p, "week", 0) <= last]
+    if polls:
+        p = polls[-1]
+        return dict(p.full_ranking_map) if p.full_ranking_map else {r.team_name: r.rank for r in p.rankings}
+    try:
+        return season._rankings_by_record()
+    except Exception:
+        return {}
+
+
+def program_answer(c: Dict, season) -> Optional[bool]:
+    _, kind, team = c["id"].split("|", 2)
+    if kind == "unbeaten":
+        r = regular_records(season).get(team) or {"l": 0}
+        if r["l"] > 0:
+            return False
+        return True if regular_season_done(season) else None
+    if kind in ("top5", "top10"):
+        ranks = final_ranks(season)
+        if ranks is None:
+            return None
+        return ranks.get(team, 999) <= (5 if kind == "top5" else 10)
+    try:
+        from engine import awards as A
+        if not A.season_awards_ready(season):
+            return None
+        honors = A.finalize_season_awards(season)
+    except Exception:
+        return None
+    return bool(honors) and honors.coach_of_year_team == team
+
+
+def h2h_answer(c: Dict, season) -> Optional[bool]:
+    _, kind, a, b = c["id"].split("|")
+    if not regular_season_done(season):
+        return None
+    if kind == "rec":
+        return better_record(season, a, b)
+    ranks = final_ranks(season) or {}
+    ra, rb = ranks.get(a, 999), ranks.get(b, 999)
+    if ra != rb:
+        return ra < rb
+    return better_record(season, a, b)       # both unranked: the record rule decides
+
+
+def h2h_pairs(season, book, per_conf: int = 2, cap: int = 12) -> List[Tuple[str, str]]:
+    """Closely matched programs: neighbors by the book's rating inside each
+    conference, the stronger first."""
+    rating = lambda t: (book.teams.get(t) or {}).get("r", 0.0)
+    out = []
+    for members in (getattr(season, "conferences", {}) or {}).values():
+        ms = sorted(members, key=lambda t: -rating(t))
+        for i in range(0, min(len(ms) - 1, per_conf * 2), 2):
+            out.append((ms[i], ms[i + 1]))
+    out.sort(key=lambda p: -(rating(p[0]) + rating(p[1])))
+    return out[:cap]
+
+
+def program_model(season, book, pairs: List[Tuple[str, str]], sims: int = SIMS, seed: int = 0) -> Dict[str, float]:
+    """Program and head to head chances from the rest of the regular season
+    played out: final rank (record, then rating), going unbeaten, a Coach of
+    the Year score in the honors' own shape, record and rank duels."""
+    remaining = [g for g in getattr(season, "schedule", []) or [] if not g.completed]
+    teams = list((getattr(season, "teams", {}) or {}).keys())
+    if not remaining or not teams:
+        return {}
+    rating = {t: (book.teams.get(t) or {}).get("r", 0.0) for t in teams}
+    sd = math.sqrt(book.league.get("margin_var", 400.0))
+    edge = book.league.get("home_edge", 1.4)
+    confs = getattr(season, "conferences", {}) or {}
+    base = regular_records(season)
+    h2h0 = {p: _head_to_head(season, *p) for p in pairs}
+    rng = random.Random(seed ^ 0x5EED)
+    n: Dict[str, int] = {}
+
+    def bump(k):
+        n[k] = n.get(k, 0) + 1
+    for _ in range(sims):
+        r = {t: dict(base.get(t) or {"w": 0, "l": 0, "t": 0, "pf": 0.0, "pa": 0.0}) for t in teams}
+        hh = dict(h2h0)
+        for g in remaining:
+            h, a = g.home_team, g.away_team
+            if h not in r or a not in r:
+                continue
+            neutral = bool(getattr(g, "neutral_site_location", None))
+            m = rng.gauss(rating[h] - rating[a] + (0 if neutral else edge), sd)
+            win, lose = (h, a) if m > 0 else (a, h)
+            r[win]["w"] += 1
+            r[lose]["l"] += 1
+            r[win]["pf"] += abs(m)
+            r[lose]["pa"] += abs(m)
+            if (h, a) in hh:
+                hh[(h, a)] += 1 if win == h else -1
+            if (a, h) in hh:
+                hh[(a, h)] += 1 if win == a else -1
+        order = sorted(teams, key=lambda t: (_pct(r[t]), rating[t] + rng.gauss(0, 3)), reverse=True)
+        rank = {t: i + 1 for i, t in enumerate(order)}
+        for t in order[:10]:
+            bump(f"program|top10|{t}")
+        for t in order[:5]:
+            bump(f"program|top5|{t}")
+        for t in teams:
+            if r[t]["l"] == 0:
+                bump(f"program|unbeaten|{t}")
+        leaders = {max(ms, key=lambda t: (_pct(r[t]), rating[t])) for ms in confs.values() if ms and all(t in r for t in ms)}
+        coy = max(teams, key=lambda t: _pct(r[t]) * 50 + (10 if t in leaders else 0) + rng.gauss(0, 4))
+        bump(f"program|coy|{coy}")
+        for a, b in pairs:
+            if a not in r or b not in r:
+                continue
+            ka = (_pct(r[a]), hh[(a, b)], r[a]["pf"] - r[a]["pa"])
+            kb = (_pct(r[b]), 0, r[b]["pf"] - r[b]["pa"])
+            if ka > kb:
+                bump(f"h2h|rec|{a}|{b}")
+            if rank[a] < rank[b]:
+                bump(f"h2h|rank|{a}|{b}")
+            n.setdefault(f"h2h|rec|{a}|{b}", 0)
+            n.setdefault(f"h2h|rank|{a}|{b}", 0)
+    return {k: v / sims for k, v in n.items()}
+
+
+# ── combo tickets ────────────────────────────────────────────────────────────
+
+def _tied(c: Dict) -> set:
+    """What a contract hangs on: its teams, its award, its week. Two legs that
+    share any of these can't go on one ticket."""
+    parts = c["id"].split("|")
+    if c["type"] == "special":
+        return {f"week:{parts[1]}"}
+    if c["type"] == "h2h":
+        return {f"team:{parts[2]}", f"team:{parts[3]}"}
+    keys = {f"team:{c['team']}"}
+    if c["type"] == "award":
+        keys.add(f"award:{parts[1]}")
+    if c["type"] == "program" and parts[1] == "coy":
+        keys.add("award:coy")
+    return keys
+
+
+def combo_quote(sess: Dict, picks: List[Tuple[str, str]]) -> Dict:
+    """Price a combo: each leg at its side's price plus the fee, multiplied."""
+    m = get_market(sess)
+    if not COMBO_MIN <= len(picks) <= COMBO_MAX:
+        raise ValueError(f"A combo takes {COMBO_MIN} to {COMBO_MAX} legs. You have {len(picks)}.")
+    legs, seen, odds = [], {}, 1.0
+    for cid, side in picks:
+        c = m["contracts"].get(cid)
+        if c is None or c.get("resolved"):
+            raise ValueError("A leg on this combo has closed. Remove it to continue.")
+        for k in _tied(c):
+            if k in seen:
+                raise ValueError(f"These legs move together: \"{seen[k]}\" and \"{c['question']}\". "
+                                 "Remove one of them.")
+        for k in _tied(c):
+            seen[k] = c["question"]
+        p = price_yes(c) if side == "yes" else 1 - price_yes(c)
+        eff = min(0.99, p * (1 + FEE))
+        leg_odds = round(1 / eff, 3)
+        odds *= leg_odds
+        legs.append({"kind": "future", "family": "markets", "market": cid, "sel": side, "game": None,
+                     "label": f"{c['question']} {side.capitalize()}", "odds": leg_odds, "book_p": round(eff, 4),
+                     "fair_p": round(p, 4), "matchup": TYPE_LABEL[c["type"]]})
+    return {"legs": legs, "odds": round(odds, 3), "p": round(1 / odds, 5)}
+
+
+def combo_limits(user_id: str = "default") -> Dict[str, int]:
+    from engine.dq_book import PARLAY_MAX_RETURN
+    mult = dq_account.status(user_id)["mult"]
+    return {"stake": order_limit(user_id), "payout": int(PARLAY_MAX_RETURN * mult)}
+
+
+def place_combo(session_id: str, sess: Dict, season, picks: List[Tuple[str, str]], stake: int,
+                user_id: str = "default") -> int:
+    q = combo_quote(sess, picks)
+    lim = combo_limits(user_id)
+    if stake > lim["stake"]:
+        raise ValueError(f"The most a combo can stake at your status is {dq_account.bucks(lim['stake'])}. Lower the stake.")
+    if stake * q["odds"] > lim["payout"]:
+        raise ValueError(f"This combo would pay more than {dq_account.bucks(lim['payout'])}, the most at your status. "
+                         "Lower the stake or remove a leg.")
+    if stake > dq_account.balance(user_id):
+        raise ValueError("Your balance is too low for this stake. Lower it or add bucks on the account page.")
+    bet = dq_account.place(q["legs"], stake, q["odds"], session_id=session_id, league="college",
+                           season=getattr(season, "name", "Season"), week=current_week(season), user_id=user_id)
+    dq_account.log("combo", session_id, {"legs": len(picks), "stake": stake, "odds": q["odds"]}, user_id)
+    return bet
+
+
+def combo_leg_result(sess: Dict, leg: Dict) -> Optional[str]:
+    """A combo leg's result once its market resolves; None while it is open."""
+    c = get_market(sess)["contracts"].get(leg.get("market"))
+    if c is None:
+        return "void"
+    if not c.get("resolved"):
+        return None
+    return "won" if c["resolved"] == leg["sel"] else "lost"
 
 
 def award_answer(c: Dict, season) -> Optional[bool]:

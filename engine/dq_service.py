@@ -173,11 +173,24 @@ def settle_session(session_id: str, sess: Dict, season=None, user_id: str = "def
         dq_fantasy.learn(dq_fantasy.state(sess), [g for g in all_games(season) if g.completed])
     out = []
     before = dq_account.status(user_id)["level"]
+    from engine import dq_market
+    if sess.get("dq_market") is not None:
+        try:
+            markets(session_id, sess, season)      # resolve contracts before combos read them
+        except Exception:
+            logger.debug("market refresh skipped", exc_info=True)
     for bet in dq_account.open_bets(session_id, user_id):
         legs = bet["legs"]
         ready = True
         for leg in legs:
             if leg.get("result"):
+                continue
+            if leg.get("kind") == "future":
+                res = dq_market.combo_leg_result(sess, leg)
+                if res is None:
+                    ready = False
+                else:
+                    leg["result"] = res
                 continue
             g = find_game(season, leg["game"])
             if g is None:
@@ -220,6 +233,8 @@ def cash_out_value(bet: Dict, season) -> Optional[int]:
     chance = 1.0
     groups: Dict[str, float] = {}
     open_left = False
+    if any(leg.get("kind") == "future" for leg in bet["legs"]):
+        return None          # combos ride to settlement
     for leg in bet["legs"]:
         g = find_game(season, leg["game"]) if season is not None else None
         if g is not None and g.completed and g.home_score is not None:

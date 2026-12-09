@@ -499,3 +499,107 @@ def test_long_lists_page_and_game_markets_sit_in_tabs(tmp_path, monkeypatch, fre
     assert 'role="tablist"' in g and 'id="pane-main"' in g and 'id="pane-alt"' in g
     fx = client.get(page + "?view=fantasy").text
     assert fx.count('name="add"') <= BK_PAGE["pool"] and 'aria-label="Players pages"' in fx
+
+
+def _fake_season(games, polls=None, teams=("A", "B", "C", "D")):
+    from types import SimpleNamespace as NS
+    sched = [NS(week=w, home_team=h, away_team=a, home_score=hs, away_score=as_,
+                completed=hs is not None) for w, h, a, hs, as_ in games]
+    return NS(schedule=sched, teams={t: None for t in teams}, weekly_polls=polls or [],
+              conferences={}, _rankings_by_record=lambda: {})
+
+
+def test_program_and_h2h_markets_settle_from_the_record():
+    """Program and head to head futures settle from the schedule and the
+    last regular season poll, with the published tiebreakers."""
+    from types import SimpleNamespace as NS
+    from engine import dq_market as M
+    # Head to head decides equal records: A and B are 1-1, A beat B.
+    s = _fake_season([(1, "A", "B", 30, 20), (2, "A", "C", 10, 40), (2, "B", "D", 25, 5)])
+    assert M.better_record(s, "A", "B") is True and M.better_record(s, "B", "A") is False
+    # Split head to head: point differential decides (B +10 against A +0).
+    s = _fake_season([(1, "A", "B", 30, 20), (2, "B", "A", 30, 20), (3, "B", "C", 20, 10), (3, "A", "D", 10, 0)])
+    assert M.better_record(s, "B", "A") is True
+    # Level on every rule: No, both ways.
+    s = _fake_season([(1, "A", "C", 20, 10), (1, "B", "D", 20, 10)])
+    assert M.better_record(s, "A", "B") is False and M.better_record(s, "B", "A") is False
+    # A tie counts half: 1-0-1 beats 1-1.
+    s = _fake_season([(1, "A", "C", 20, 20), (2, "A", "D", 20, 10), (1, "B", "C", 20, 10), (2, "B", "D", 0, 50)])
+    assert M.better_record(s, "A", "B") is True
+    # Undefeated: No at the first loss even mid season; Yes only once the season is done.
+    live = _fake_season([(1, "A", "B", 20, 10), (1, "C", "D", 10, 20), (2, "A", "C", None, None)])
+    un = lambda t: {"id": f"program|unbeaten|{t}", "type": "program"}
+    assert M.program_answer(un("C"), live) is False and M.program_answer(un("A"), live) is None
+    done = _fake_season([(1, "A", "B", 20, 10), (2, "A", "C", 30, 10)])
+    assert M.program_answer(un("A"), done) is True
+    # Top 5 and rank duels read the last poll of the regular season, not a later one.
+    poll = lambda w, m: NS(week=w, full_ranking_map=m, rankings=[])
+    ranked = _fake_season([(1, "A", "B", 20, 10), (2, "C", "D", 30, 10)],
+                          polls=[poll(1, {"B": 1}), poll(2, {"B": 3, "A": 7}), poll(9, {"A": 1})])
+    top = lambda k, t: {"id": f"program|{k}|{t}", "type": "program"}
+    assert M.program_answer(top("top5", "B"), ranked) is True
+    assert M.program_answer(top("top5", "A"), ranked) is False and M.program_answer(top("top10", "A"), ranked) is True
+    duel = lambda k, a, b: {"id": f"h2h|{k}|{a}|{b}", "type": "h2h"}
+    assert M.h2h_answer(duel("rank", "B", "A"), ranked) is True
+    # Both unranked: the record rule decides (C 1-0 against D 0-1).
+    assert M.h2h_answer(duel("rank", "C", "D"), ranked) is True
+    assert M.h2h_answer(duel("rec", "A", "B"), live) is None
+
+
+def test_coach_of_the_year_settles_on_the_season_honors(monkeypatch):
+    from types import SimpleNamespace as NS
+    from engine import awards as A, dq_market as M
+    s = _fake_season([(1, "A", "B", 20, 10)])
+    monkeypatch.setattr(A, "season_awards_ready", lambda season: False)
+    c = {"id": "program|coy|A", "type": "program"}
+    assert M.program_answer(c, s) is None
+    monkeypatch.setattr(A, "season_awards_ready", lambda season: True)
+    monkeypatch.setattr(A, "finalize_season_awards", lambda season: NS(coach_of_year_team="A"))
+    assert M.program_answer(c, s) is True
+    assert M.program_answer({"id": "program|coy|B", "type": "program"}, s) is False
+
+
+def test_combo_tickets_price_block_and_settle(tmp_path, monkeypatch, fresh_db):
+    from engine import dq_market as M, dq_service
+    client, sid, base = _season(tmp_path, monkeypatch)
+    import api.main as api
+    s = api.sessions[sid]
+    m = dq_service.markets(sid, s, s["season"])
+    cs = m["contracts"]
+    types = {c["type"] for c in cs.values()}
+    assert "program" in types and "h2h" in types, types
+    title = next(c for c in cs.values() if c["type"] == "title")
+    same = next(c for c in cs.values() if c["type"] == "playoff" and c["team"] == title["team"])
+    other = next(c for c in cs.values() if c["type"] == "special")
+    # Same team: blocked.
+    with pytest.raises(ValueError, match="move together"):
+        M.combo_quote(s, [(title["id"], "yes"), (same["id"], "yes")])
+    with pytest.raises(ValueError, match="2 to 4"):
+        M.combo_quote(s, [(title["id"], "yes")])
+    q = M.combo_quote(s, [(title["id"], "yes"), (other["id"], "no")])
+    p1, p2 = M.price_yes(title), 1 - M.price_yes(other)
+    # Each leg at its side's price plus the fee (never under 1.01x), multiplied.
+    leg = lambda p: round(1 / min(0.99, p * (1 + M.FEE)), 3)
+    assert abs(q["odds"] - leg(p1) * leg(p2)) < 0.002
+    # Built and placed through the page; the slip empties.
+    page = f"/stats/college/{sid}/biscuit"
+    back = page + "?view=markets"
+    client.post(page + "/combo", data={"action": "add", "market": title["id"], "side": "yes", "_back": back})
+    client.post(page + "/combo", data={"action": "add", "market": other["id"], "side": "no", "_back": back})
+    assert "Combo Ticket" in client.get(back).text
+    too_big = client.post(page + "/combo", data={"action": "place", "stake": str(M.MAX_ORDER + 1), "_back": back},
+                          follow_redirects=False)
+    assert "err=" in too_big.headers["location"]
+    r = client.post(page + "/combo", data={"action": "place", "stake": "1000", "_back": back}, follow_redirects=False)
+    assert "ok=" in r.headers["location"], r.headers["location"]
+    assert not s.get("dq_combo")
+    bet = dq_account.open_bets(sid)[0]
+    assert len(bet["legs"]) == 2 and "Combo" in client.get(page + "?view=bets").text
+    # Settles once both legs resolve, the same way every time.
+    cs[title["id"]]["resolved"] = "yes"
+    dq_service.settle_session(sid, s, s["season"])
+    assert dq_account.open_bets(sid)            # one leg still open
+    cs[other["id"]]["resolved"] = "no"
+    dq_service.settle_session(sid, s, s["season"])
+    won = [b for b in dq_account.bets() if b["id"] == bet["id"]][0]
+    assert won["status"] == "won" and won["payout"] == round(1000 * bet["odds"])
