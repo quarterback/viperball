@@ -251,8 +251,6 @@ class SeasonHonors:
 # POSITION GROUP CLASSIFIER
 # ──────────────────────────────────────────────
 
-from engine.thirteen import PROFILES as _XIII_PROFILES
-
 # Award groups for the thirteen a side roles (engine/thirteen.py).
 _XIII_GROUPS = {"concierge": "concierge", "upback": "upback", "split end": "split_end",
                 "rover": "rover", "wide monitor": "wide_monitor"}
@@ -316,8 +314,9 @@ def _aggregate_player_season_stats(season) -> Dict[str, Dict[str, dict]]:
                 a = agg[team_name][name]
                 _accumulate_player_stats(a, p)
 
-    # Also check playoff games
-    for game in getattr(season, 'playoff_bracket', []):
+    # Include every completed postseason game, including bowls.
+    for game in list(getattr(season, 'playoff_bracket', [])) + [
+            b.game for b in getattr(season, 'bowl_games', [])]:
         if not getattr(game, 'completed', False) or not getattr(game, "full_result", None):
             continue
         fr = game.full_result
@@ -355,8 +354,8 @@ _AGG_COUNTING_STATS = [
     "offensive_snaps", "defensive_snaps",
     "plays_involved",
     # Thirteen a side roles
-    "kick_pass_receiving_yards", "kick_pass_receptions",
-    "run_stuffs", "def_ints", "marks",
+    "kick_pass_receptions",
+    "run_stuffs", "def_ints", "marks", "kick_pass_interceptions_thrown",
 ]
 
 
@@ -379,7 +378,7 @@ def _accumulate_player_stats(a: dict, p: dict):
     if not a.get("position"):
         a["position"] = p.get("position", "")
     for stat in _AGG_COUNTING_STATS:
-        a[stat] += p.get(stat, 0)
+        a[stat] += p.get(stat, 0) or 0
     a["wpa"] += p.get("wpa", 0.0)
     a["conversions"] = a.get("conversions", 0) + (p.get("conversions", 0) or 0)
     a["stops"] = a.get("stops", 0) + (p.get("stops", 0) or 0)
@@ -598,51 +597,8 @@ def _build_season_stats_dict(stats: dict, group: str) -> dict:
 
 
 # ──────────────────────────────────────────────
-# SCORING FUNCTIONS (rating-based fallback)
+# Performance-based keeper measures
 # ──────────────────────────────────────────────
-
-def _player_score(player: Player, team_perf_mult: float = 1.0) -> float:
-    pos = player.position.lower()
-    if player.position in _XIII_PROFILES:
-        # The role's own rating weights (engine/thirteen.py).
-        raw = sum(getattr(player, a, 50) * w for a, w in _XIII_PROFILES[player.position].items())
-        return round(raw * team_perf_mult, 2)
-    if "zeroback" in pos or "zero" in pos:
-        raw = (player.speed * 0.9 + player.kicking * 1.2 + player.lateral_skill * 1.1
-               + player.awareness * 1.2 + player.stamina * 0.8) / 5.2
-    elif "viper" in pos:
-        raw = (player.speed * 1.3 + player.lateral_skill * 1.4 + player.agility * 1.2
-               + player.hands * 1.0 + player.stamina * 0.8) / 5.7
-    elif any(p in pos for p in ["halfback", "wingback", "shiftback"]):
-        raw = (player.speed * 1.2 + player.lateral_skill * 1.1 + player.agility * 1.1
-               + player.power * 0.9 + player.stamina * 0.9) / 5.2
-    elif "lineman" in pos or "line" in pos or "wedge" in pos:
-        raw = (player.tackling * 1.4 + player.power * 1.4 + player.stamina * 1.0
-               + player.awareness * 1.0) / 4.8
-    elif "keeper" in pos:
-        raw = (player.speed * 1.0 + player.tackling * 1.4 + player.hands * 1.2
-               + player.awareness * 1.4 + player.stamina * 0.8) / 5.8
-    elif "safety" in pos:
-        raw = (player.speed * 1.1 + player.tackling * 1.3 + player.lateral_skill * 1.0
-               + player.awareness * 1.3 + player.stamina * 0.9) / 5.6
-    else:
-        raw = float(player.overall)
-    return round(raw * team_perf_mult, 2)
-
-
-def _national_poy_score(player: Player, team_perf_mult: float = 1.0) -> float:
-    """
-    Persephone Award scorer — any position eligible.
-    Uses overall plus a 'impact' bonus for offensive skill positions.
-    """
-    base = float(player.overall)
-    pos = player.position.lower()
-    # Offensive skill positions get a modest recognition boost to match real-world bias
-    # but defenders with elite overall CAN win
-    if any(p in pos for p in ["zeroback", "zero", "viper", "halfback", "wingback"]):
-        base *= 1.04
-    return round(base * team_perf_mult, 2)
-
 
 def _compute_kpr(stats: dict) -> float:
     """Compute Keeper Rating (KPR) — a composite defensive analytics stat.
@@ -688,25 +644,6 @@ def _compute_keeper_pac(stats: dict) -> float:
 _compute_keeper_era = _compute_keeper_pac
 
 
-def _kicker_score(player: Player, team_perf_mult: float = 1.0) -> float:
-    raw = (player.kicking * 1.4 + player.kick_power * 1.2
-           + player.kick_accuracy * 1.3 + player.awareness * 0.8) / 4.7
-    return round(raw * team_perf_mult, 2)
-
-
-def _lateral_score(player: Player, team_perf_mult: float = 1.0) -> float:
-    raw = (player.lateral_skill * 1.5 + player.hands * 1.2
-           + player.speed * 1.1 + player.agility * 1.1) / 4.9
-    return round(raw * team_perf_mult, 2)
-
-
-def _defensive_score(player: Player, team_perf_mult: float = 1.0) -> float:
-    raw = (player.tackling * 1.5 + player.power * 1.1 + player.speed * 1.0
-           + player.awareness * 1.3 + player.stamina * 1.0) / 5.9
-    return round(raw * team_perf_mult, 2)
-
-
-# ──────────────────────────────────────────────
 # TEAM PERFORMANCE MULTIPLIER
 # ──────────────────────────────────────────────
 
@@ -716,8 +653,9 @@ def _team_perf_mult(team_name: str, standings: dict) -> float:
         return 1.0
     # Aggressive curve: 2-win team ~0.65, 6-win ~0.95, 8-win ~1.05, 10-win ~1.15
     wp = record.win_percentage
-    mult = 0.55 + wp * 0.55 + min(record.avg_opi / 100.0, 1.0) * 0.05
-    return round(min(1.15, max(0.55, mult)), 3)
+    # Context matters, but performance remains the primary criterion.
+    # Do not use player attributes or team OPI (which can reflect roster skill).
+    return round(0.95 + wp * 0.10, 3)
 
 
 def _team_win_pct(team_name: str, standings: dict) -> float:
@@ -757,6 +695,8 @@ def _wpa_tiebreak(
     If candidate has a clearly higher stat score (>5% gap), it wins outright.
     If scores are within 5%, series plays (conversions plus stops) break the tie.
     """
+    if candidate_score <= 0:
+        return False
     if best_score <= 0:
         return True
     gap = (candidate_score - best_score) / max(1.0, abs(best_score))
@@ -793,6 +733,9 @@ def _passes_volume_gate(pstats: dict, group: str, standings: dict, team_name: st
     elif group == "zeroback":
         if pstats.get("kick_passes_thrown", 0) < games * 2:
             return False
+    elif group == "kicker":
+        if pstats.get("kick_att", 0) < games:
+            return False
     elif group == "keeper_def":
         # Keepers must have meaningful coverage snaps (at least ~20/game)
         if pstats.get("coverage_snaps", 0) < games * 15:
@@ -823,7 +766,6 @@ def _best_in_position(
     teams: Dict[str, Team],
     standings: dict,
     group_filter: str,
-    score_fn,
     exclude: set,
     freshman_only: bool = False,
     player_stats_agg: Optional[Dict] = None,
@@ -832,36 +774,24 @@ def _best_in_position(
     best_score = -1.0
     best_wpa = -999.0
     best_pair = None
-    use_stats = bool(player_stats_agg)
     for team_name, team in teams.items():
         if min_win_pct > 0 and _team_win_pct(team_name, standings) < min_win_pct:
             continue
         mult = _team_perf_mult(team_name, standings)
-        team_stats = player_stats_agg.get(team_name, {}) if use_stats else {}
+        team_stats = (player_stats_agg or {}).get(team_name, {})
         for player in team.players:
             uid = f"{team_name}::{player.name}"
             if uid in exclude:
                 continue
-            if group_filter == "kicker":
-                # Kicker is role-based, not position-based — any player who kicks
-                if use_stats and player.name in team_stats:
-                    if team_stats[player.name].get("kick_att", 0) == 0:
-                        continue
-                elif player.kicking < 60:
-                    continue
-            elif _pos_group(player.position) != group_filter:
+            if group_filter != "kicker" and _pos_group(player.position) != group_filter:
                 continue
             if freshman_only and getattr(player, "year", "") != "Freshman":
                 continue
-            if use_stats and player.name in team_stats:
-                pstats = team_stats[player.name]
-                if not _passes_volume_gate(pstats, group_filter, standings, team_name):
-                    continue
-                score = _stat_score_for_group(pstats, group_filter, mult)
-                wpa = _series_plays(pstats)
-            else:
-                score = score_fn(player, mult)
-                wpa = 0.0
+            pstats = team_stats.get(player.name)
+            if not pstats or not _passes_volume_gate(pstats, group_filter, standings, team_name):
+                continue
+            score = _stat_score_for_group(pstats, group_filter, mult)
+            wpa = _series_plays(pstats)
             if _wpa_tiebreak(score, wpa, best_score, best_wpa):
                 best_score = score
                 best_wpa = wpa
@@ -871,22 +801,22 @@ def _best_in_position(
 
 # Canonical All-CVL position slots (skill positions + kicker only)
 _AA_SLOTS = [
-    ("zeroback", "Zeroback",              _player_score),
-    ("viper",    "Viper (1)",             _player_score),
-    ("viper",    "Viper (2)",             _player_score),
-    ("viper",    "Viper (3)",             _player_score),
-    ("back",     "Halfback/Wingback (1)", _player_score),
-    ("back",     "Halfback/Wingback (2)", _player_score),
-    ("back",     "Halfback/Wingback (3)", _player_score),
-    ("safety",   "Safety",                _player_score),
-    ("keeper_def", "Keeper",             _player_score),
-    ("kicker",   "Kicker",               _player_score),
+    ("zeroback", "Zeroback"),
+    ("viper",    "Viper (1)"),
+    ("viper",    "Viper (2)"),
+    ("viper",    "Viper (3)"),
+    ("back",     "Halfback/Wingback (1)"),
+    ("back",     "Halfback/Wingback (2)"),
+    ("back",     "Halfback/Wingback (3)"),
+    ("safety",   "Safety"),
+    ("keeper_def", "Keeper"),
+    ("kicker",   "Kicker"),
     # Thirteen a side roles
-    ("split_end",    "Split End",        _player_score),
-    ("upback",       "Upback",           _player_score),
-    ("concierge",    "Concierge",        _player_score),
-    ("rover",        "Rover",            _player_score),
-    ("wide_monitor", "Wide Monitor",     _player_score),
+    ("split_end",    "Split End"),
+    ("upback",       "Upback"),
+    ("concierge",    "Concierge"),
+    ("rover",        "Rover"),
+    ("wide_monitor", "Wide Monitor"),
 ]
 
 
@@ -901,8 +831,8 @@ def _select_slots(
     player_stats_agg: Optional[Dict] = None,
 ) -> List[AwardWinner]:
     winners = []
-    for group, label, score_fn in slot_spec:
-        pair = _best_in_position(teams, standings, group, score_fn, exclude, freshman_only,
+    for group, label in slot_spec:
+        pair = _best_in_position(teams, standings, group, exclude, freshman_only,
                                   player_stats_agg=player_stats_agg)
         if pair:
             player, team_name = pair
@@ -1016,11 +946,9 @@ def _select_individual_awards(
 ) -> List[AwardWinner]:
 
     awards: List[AwardWinner] = []
-    seen: set = set()
     use_stats = bool(player_stats_agg)
 
     def _add(player, team_name, award_name, reason, group=None):
-        seen.add(f"{team_name}::{player.name}")
         stat_line = ""
         stats_dict = None
         pstats = _get_stats(team_name, player.name)
@@ -1047,12 +975,6 @@ def _select_individual_awards(
             return team_stats.get(player_name)
         return None
 
-    def _best(group, score_fn, exclude_set=None, min_win_pct=0.0):
-        return _best_in_position(teams, standings, group, score_fn,
-                                  exclude_set if exclude_set is not None else seen,
-                                  player_stats_agg=player_stats_agg,
-                                  min_win_pct=min_win_pct)
-
     def _scan_best(position_groups, stat_score_fn, min_win_pct=0.0):
         """Scan all players in given position groups using stat_score_fn.
         Applies the series plays tiebreaker and minimum team record threshold.
@@ -1065,9 +987,7 @@ def _select_individual_awards(
                 continue
             mult = _team_perf_mult(t_name, standings)
             for p in t.players:
-                uid = f"{t_name}::{p.name}"
-                if uid in seen:
-                    continue
+
                 if position_groups and _pos_group(p.position) not in position_groups:
                     continue
                 pstats = _get_stats(t_name, p.name)
@@ -1092,8 +1012,7 @@ def _select_individual_awards(
             continue
         mult = _team_perf_mult(t_name, standings)
         for p in t.players:
-            if f"{t_name}::{p.name}" in seen:
-                continue
+
             pstats = _get_stats(t_name, p.name)
             group = _pos_group(p.position)
             if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
@@ -1122,9 +1041,6 @@ def _select_individual_awards(
     # ── Best Viper ────────────────────────────────
     # Minimum .500 team record required
     best_vp = _scan_best({"viper"}, _stat_score_viper, _MIN_WIN_PCT_POSITIONAL)
-    if not best_vp:
-        # Fallback: find best viper without stat requirement
-        best_vp = _best("viper", _player_score, min_win_pct=_MIN_WIN_PCT_POSITIONAL)
     if best_vp:
         _add(best_vp[0], best_vp[1], "Best Viper",
              f"Nation's outstanding Viper ({best_vp[1]})")
@@ -1161,9 +1077,7 @@ def _select_individual_awards(
                 continue
             mult = _team_perf_mult(t_name, standings)
             for p in t.players:
-                uid = f"{t_name}::{p.name}"
-                if uid in seen:
-                    continue
+
                 group = _pos_group(p.position)
                 if group not in DEFENSIVE_GROUPS:
                     continue
@@ -1190,9 +1104,7 @@ def _select_individual_awards(
             continue
         mult = _team_perf_mult(t_name, standings)
         for p in t.players:
-            uid = f"{t_name}::{p.name}"
-            if uid in seen:
-                continue
+
             pstats = _get_stats(t_name, p.name)
             if not pstats or not _passes_volume_gate(pstats, "kicker", standings, t_name):
                 continue
@@ -1217,9 +1129,7 @@ def _select_individual_awards(
         if _team_win_pct(t_name, standings) < _MIN_WIN_PCT_POSITIONAL:
             continue
         for p in t.players:
-            uid = f"{t_name}::{p.name}"
-            if uid in seen:
-                continue
+
             group = _pos_group(p.position)
             if group not in ("keeper_def", "safety"):
                 continue
@@ -1255,9 +1165,7 @@ def _select_individual_awards(
             continue
         mult = _team_perf_mult(t_name, standings)
         for p in t.players:
-            uid = f"{t_name}::{p.name}"
-            if uid in seen:
-                continue
+
             if _pos_group(p.position) not in off_groups:
                 continue
             group = _pos_group(p.position)
@@ -1285,9 +1193,7 @@ def _select_individual_awards(
             continue
         mult = _team_perf_mult(t_name, standings)
         for p in t.players:
-            uid = f"{t_name}::{p.name}"
-            if uid in seen:
-                continue
+
             group = _pos_group(p.position)
             if group not in def_groups:
                 continue
@@ -1364,11 +1270,9 @@ def _select_conference_individual_awards(
         return []
 
     awards: List[AwardWinner] = []
-    seen: set = set()
     use_stats = bool(player_stats_agg)
 
     def _add(player, team_name, award_name, reason):
-        seen.add(f"{team_name}::{player.name}")
         stat_line = ""
         stats_dict = None
         pstats = _get_stats(team_name, player.name)
@@ -1402,8 +1306,7 @@ def _select_conference_individual_awards(
             continue
         mult = _team_perf_mult(t_name, standings)
         for p in t.players:
-            if f"{t_name}::{p.name}" in seen:
-                continue
+
             pstats = _get_stats(t_name, p.name)
             group = _pos_group(p.position)
             if not pstats or not _passes_volume_gate(pstats, group, standings, t_name):
@@ -1429,9 +1332,7 @@ def _select_conference_individual_awards(
     for t_name, t in conf_team_objs.items():
         mult = _team_perf_mult(t_name, standings)
         for p in t.players:
-            uid = f"{t_name}::{p.name}"
-            if uid in seen:
-                continue
+
             group = _pos_group(p.position)
             if group not in off_groups:
                 continue
@@ -1456,9 +1357,7 @@ def _select_conference_individual_awards(
     for t_name, t in conf_team_objs.items():
         mult = _team_perf_mult(t_name, standings)
         for p in t.players:
-            uid = f"{t_name}::{p.name}"
-            if uid in seen:
-                continue
+
             group = _pos_group(p.position)
             if group not in def_groups:
                 continue
@@ -1480,9 +1379,7 @@ def _select_conference_individual_awards(
     best_conf_dg_kpr = -1.0
     for t_name, t in conf_team_objs.items():
         for p in t.players:
-            uid = f"{t_name}::{p.name}"
-            if uid in seen:
-                continue
+
             group = _pos_group(p.position)
             if group not in ("keeper_def", "safety"):
                 continue
@@ -1509,9 +1406,7 @@ def _select_conference_individual_awards(
     for t_name, t in conf_team_objs.items():
         mult = _team_perf_mult(t_name, standings)
         for p in t.players:
-            uid = f"{t_name}::{p.name}"
-            if uid in seen:
-                continue
+
             if getattr(p, "year", "") != "Freshman":
                 continue
             group = _pos_group(p.position)
@@ -1651,8 +1546,7 @@ def _select_team_awards(
             if gain > best_gain:
                 best_gain = gain
                 most_imp = r.team_name
-    else:
-        most_imp = sorted_std[1].team_name if len(sorted_std) > 1 else (sorted_std[0].team_name if sorted_std else "")
+    # Without a previous season there is no Most Improved award.
 
     return coy, coy_team, most_imp
 
