@@ -1,0 +1,414 @@
+"""The DraftyQueenz account: one betting wallet that outlives every save.
+
+A player who speed runs single seasons, plays a dynasty, or does both, bets
+from the same account. The account, its ledger and every bet live in their
+own tables in the main database, not in any session, so a deleted season or
+a new dynasty never touches the balance or the record.
+
+The wallet is in bucks (₳) and is separate from the game: no bet, win or
+deposit reaches a program's NIL budget, coaching pool or boosters, and
+nothing in the game reaches the wallet.
+
+Money only moves through the ledger. Every row says what happened (the
+opening grant, a deposit, a stake, a payout, a refund), by how much, and
+the balance after, so the lifetime record can always be rebuilt from it.
+Deposits are free (the money is play money) but they are counted, so the
+account page can show profit net of what was put in, the number a real app
+does not put on its front page.
+"""
+from __future__ import annotations
+
+import json
+import time
+from typing import Dict, List, Optional
+
+from engine import db as vdb
+
+#: The account's opening balance.
+OPENING_GRANT = 250_000
+#: One press of the deposit button.
+DEPOSIT_STEP = 100_000
+#: Most a single deposit can be.
+MAX_DEPOSIT = 5_000_000
+
+#: Status tiers, earned by lifetime winnings (the profit on every winning
+#: bet, which losses never take back, like the points real apps count).
+#: Each tier multiplies the book's limits.
+TIERS = (("Walk-on", 0, 1.0), ("Scholarship", 1_000_000, 1.5), ("Starter", 5_000_000, 2.0),
+         ("All Conference", 25_000_000, 3.0), ("All American", 100_000_000, 5.0),
+         ("Hall of Fame", 500_000_000, 10.0))
+
+_ready = None
+
+
+def init_tables() -> None:
+    global _ready
+    conn = vdb._connect()
+    try:
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS dq_accounts (
+                user_id     TEXT PRIMARY KEY,
+                name        TEXT NOT NULL DEFAULT 'You',
+                balance     INTEGER NOT NULL,
+                created_at  REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS dq_ledger (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     TEXT NOT NULL,
+                ts          REAL NOT NULL,
+                kind        TEXT NOT NULL,
+                amount      INTEGER NOT NULL,
+                balance     INTEGER NOT NULL,
+                bet_id      INTEGER,
+                note        TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_dq_ledger_user ON dq_ledger(user_id, id);
+            CREATE TABLE IF NOT EXISTS dq_bets (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     TEXT NOT NULL,
+                placed_at   REAL NOT NULL,
+                session_id  TEXT NOT NULL,
+                league      TEXT NOT NULL DEFAULT '',
+                season      TEXT NOT NULL DEFAULT '',
+                week        INTEGER NOT NULL DEFAULT 0,
+                kind        TEXT NOT NULL,
+                stake       INTEGER NOT NULL,
+                odds        REAL NOT NULL,
+                to_win      INTEGER NOT NULL,
+                status      TEXT NOT NULL DEFAULT 'open',
+                payout      INTEGER NOT NULL DEFAULT 0,
+                settled_at  REAL,
+                legs        TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_dq_bets_open ON dq_bets(user_id, status);
+            CREATE INDEX IF NOT EXISTS idx_dq_bets_session ON dq_bets(session_id, status);
+            CREATE TABLE IF NOT EXISTS dq_settings (
+                user_id     TEXT NOT NULL,
+                key         TEXT NOT NULL,
+                value       TEXT NOT NULL,
+                PRIMARY KEY (user_id, key)
+            );
+            CREATE TABLE IF NOT EXISTS dq_events (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     TEXT NOT NULL,
+                ts          REAL NOT NULL,
+                event       TEXT NOT NULL,
+                session_id  TEXT NOT NULL DEFAULT '',
+                hooks       INTEGER NOT NULL DEFAULT 0,
+                data        TEXT NOT NULL DEFAULT '{}'
+            );
+        """)
+        conn.commit()
+    finally:
+        conn.close()
+    _ready = str(vdb.get_db_path())
+
+
+def _conn():
+    if _ready != str(vdb.get_db_path()):
+        init_tables()
+    return vdb._connect()
+
+
+def _post(conn, user_id: str, kind: str, amount: int, bet_id: Optional[int] = None,
+          note: str = "") -> int:
+    row = conn.execute("SELECT balance FROM dq_accounts WHERE user_id=?", (user_id,)).fetchone()
+    balance = int(row["balance"]) + int(amount)
+    if balance < 0:
+        raise ValueError("Not enough in the account")
+    conn.execute("UPDATE dq_accounts SET balance=? WHERE user_id=?", (balance, user_id))
+    conn.execute("INSERT INTO dq_ledger (user_id, ts, kind, amount, balance, bet_id, note) "
+                 "VALUES (?,?,?,?,?,?,?)", (user_id, time.time(), kind, int(amount), balance,
+                                           bet_id, note))
+    return balance
+
+
+def account(user_id: str = "default") -> Dict:
+    """The account, opened with the grant the first time it is asked for."""
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT * FROM dq_accounts WHERE user_id=?", (user_id,)).fetchone()
+        if row is None:
+            conn.execute("INSERT INTO dq_accounts (user_id, balance, created_at) VALUES (?,?,?)",
+                         (user_id, 0, time.time()))
+            _post(conn, user_id, "grant", OPENING_GRANT, note="Opening balance")
+            conn.commit()
+            row = conn.execute("SELECT * FROM dq_accounts WHERE user_id=?", (user_id,)).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+def balance(user_id: str = "default") -> int:
+    return int(account(user_id)["balance"])
+
+
+def deposit(amount: int = DEPOSIT_STEP, user_id: str = "default") -> int:
+    amount = int(amount)
+    if amount <= 0 or amount > MAX_DEPOSIT:
+        raise ValueError("Deposit between ₳1 and ₳%s" % format(MAX_DEPOSIT, ","))
+    account(user_id)
+    conn = _conn()
+    try:
+        bal = _post(conn, user_id, "deposit", amount, note="Deposit")
+        conn.commit()
+        return bal
+    finally:
+        conn.close()
+
+
+def place(legs: List[Dict], stake: int, odds: float, *, session_id: str, league: str,
+          season: str, week: int, user_id: str = "default") -> int:
+    """Take a stake and book the bet. `odds` is decimal (stake times odds is
+    the total return). Returns the bet id."""
+    stake = int(stake)
+    if stake <= 0:
+        raise ValueError("Enter a stake")
+    if not legs:
+        raise ValueError("Add a selection to the slip")
+    account(user_id)
+    to_win = int(round(stake * odds)) - stake
+    conn = _conn()
+    try:
+        cur = conn.execute(
+            "INSERT INTO dq_bets (user_id, placed_at, session_id, league, season, week, kind, "
+            "stake, odds, to_win, legs) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (user_id, time.time(), session_id, league, season, int(week),
+             "parlay" if len(legs) > 1 else "single", stake, round(odds, 4), to_win,
+             json.dumps(legs)))
+        bet_id = cur.lastrowid
+        _post(conn, user_id, "stake", -stake, bet_id, note=_describe(legs))
+        conn.commit()
+        return bet_id
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def _describe(legs: List[Dict]) -> str:
+    if len(legs) == 1:
+        return legs[0].get("label", "")
+    return f"{len(legs)} leg parlay"
+
+
+def open_bets(session_id: Optional[str] = None, user_id: str = "default") -> List[Dict]:
+    conn = _conn()
+    try:
+        if session_id:
+            rows = conn.execute("SELECT * FROM dq_bets WHERE user_id=? AND status='open' AND "
+                                "session_id=? ORDER BY id", (user_id, session_id)).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM dq_bets WHERE user_id=? AND status='open' "
+                                "ORDER BY id", (user_id,)).fetchall()
+        return [_row(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def bets(user_id: str = "default", status: Optional[str] = None, limit: int = 200,
+         session_id: Optional[str] = None) -> List[Dict]:
+    q = "SELECT * FROM dq_bets WHERE user_id=?"
+    args: list = [user_id]
+    if status == "settled":
+        q += " AND status!='open'"
+    elif status:
+        q += " AND status=?"
+        args.append(status)
+    if session_id:
+        q += " AND session_id=?"
+        args.append(session_id)
+    q += " ORDER BY id DESC LIMIT ?"
+    args.append(int(limit))
+    conn = _conn()
+    try:
+        return [_row(r) for r in conn.execute(q, args).fetchall()]
+    finally:
+        conn.close()
+
+
+def _row(r) -> Dict:
+    d = dict(r)
+    d["legs"] = json.loads(d["legs"])
+    return d
+
+
+def settle(bet_id: int, legs: List[Dict], user_id: str = "default") -> Dict:
+    """Close a bet whose legs all have results. A lost leg loses the bet; a
+    void or pushed leg drops out of a parlay (its odds become 1)."""
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT * FROM dq_bets WHERE id=? AND user_id=?",
+                           (bet_id, user_id)).fetchone()
+        if row is None or row["status"] != "open":
+            return {}
+        stake = int(row["stake"])
+        results = [leg.get("result") for leg in legs]
+        if "lost" in results:
+            status, payout = "lost", 0
+        elif all(r in ("push", "void") for r in results):
+            status, payout = ("void" if "void" in results else "push"), stake
+        else:
+            odds = 1.0
+            for leg in legs:
+                if leg.get("result") == "won":
+                    odds *= float(leg["odds"])
+            status, payout = "won", int(round(stake * odds))
+        conn.execute("UPDATE dq_bets SET status=?, payout=?, settled_at=?, legs=? WHERE id=?",
+                     (status, payout, time.time(), json.dumps(legs), bet_id))
+        if payout:
+            _post(conn, user_id, "payout" if status == "won" else "refund", payout, bet_id,
+                  note=_describe(legs))
+        conn.commit()
+        return {"id": bet_id, "status": status, "payout": payout, "stake": stake}
+    finally:
+        conn.close()
+
+
+def lifetime(user_id: str = "default") -> Dict:
+    """The account's whole record, every season and dynasty together."""
+    acct = account(user_id)
+    conn = _conn()
+    try:
+        led = conn.execute("SELECT kind, SUM(amount) AS s, COUNT(*) AS n FROM dq_ledger "
+                           "WHERE user_id=? GROUP BY kind", (user_id,)).fetchall()
+        sums = {r["kind"]: int(r["s"] or 0) for r in led}
+        b = conn.execute("SELECT status, COUNT(*) AS n, SUM(stake) AS st, SUM(payout) AS po "
+                         "FROM dq_bets WHERE user_id=? GROUP BY status", (user_id,)).fetchall()
+        by = {r["status"]: dict(r) for r in b}
+        seasons = conn.execute(
+            "SELECT session_id, league, season, COUNT(*) AS n, SUM(stake) AS st, "
+            "SUM(CASE WHEN status!='open' THEN payout ELSE 0 END) AS po, "
+            "SUM(CASE WHEN status!='open' THEN stake ELSE 0 END) AS settled_st, "
+            "MIN(placed_at) AS first FROM dq_bets WHERE user_id=? "
+            "GROUP BY session_id, league, season ORDER BY first DESC", (user_id,)).fetchall()
+        curve = conn.execute("SELECT id, ts, kind, amount, balance FROM dq_ledger "
+                             "WHERE user_id=? ORDER BY id", (user_id,)).fetchall()
+    finally:
+        conn.close()
+    settled = [s for s in ("won", "lost", "push", "void") if s in by]
+    staked = sum(int(by[s]["st"] or 0) for s in settled)
+    returned = sum(int(by[s]["po"] or 0) for s in settled)
+    won = int(by.get("won", {}).get("n", 0) or 0)
+    lost = int(by.get("lost", {}).get("n", 0) or 0)
+    put_in = sums.get("grant", 0) + sums.get("deposit", 0)
+    return {
+        "name": acct["name"],
+        "balance": int(acct["balance"]),
+        "since": acct["created_at"],
+        "opening": sums.get("grant", 0),
+        "deposits": sums.get("deposit", 0),
+        "put_in": put_in,
+        # Money still riding on open bets counts as the account's until settled.
+        "net": int(acct["balance"]) + int(by.get("open", {}).get("st", 0) or 0) - put_in,
+        "bets": sum(int(by[s]["n"]) for s in by),
+        "open": int(by.get("open", {}).get("n", 0) or 0),
+        "open_stake": int(by.get("open", {}).get("st", 0) or 0),
+        "won": won,
+        "lost": lost,
+        "win_rate": round(100 * won / (won + lost), 1) if won + lost else 0.0,
+        "staked": staked,
+        "returned": returned,
+        "profit": returned - staked,
+        "roi": round(100 * (returned - staked) / staked, 1) if staked else 0.0,
+        "seasons": [{"session_id": s["session_id"], "league": s["league"], "season": s["season"],
+                     "bets": int(s["n"]), "staked": int(s["st"] or 0),
+                     "profit": int(s["po"] or 0) - int(s["settled_st"] or 0)} for s in seasons],
+        "curve": [{"id": c["id"], "ts": c["ts"], "kind": c["kind"], "amount": int(c["amount"]),
+                   "balance": int(c["balance"])} for c in curve],
+    }
+
+
+# ── settings and the research log ────────────────────────────────────────────
+
+#: Settings and their defaults. "hooks" turns on the persuasion patterns real
+#: books use (a winner banner, quick stake buttons, a filled in stake);
+#: "log" keeps the research event log.
+SETTINGS = {"hooks": "0", "log": "1"}
+
+
+def setting(key: str, user_id: str = "default") -> str:
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT value FROM dq_settings WHERE user_id=? AND key=?",
+                           (user_id, key)).fetchone()
+        return row["value"] if row else SETTINGS.get(key, "")
+    finally:
+        conn.close()
+
+
+def set_setting(key: str, value: str, user_id: str = "default") -> None:
+    if key not in SETTINGS:
+        raise ValueError("Unknown setting")
+    conn = _conn()
+    try:
+        conn.execute("INSERT INTO dq_settings (user_id, key, value) VALUES (?,?,?) "
+                     "ON CONFLICT(user_id, key) DO UPDATE SET value=excluded.value",
+                     (user_id, key, str(value)))
+        conn.commit()
+    finally:
+        conn.close()
+    log("setting", data={"key": key, "value": str(value)}, user_id=user_id, force=True)
+
+
+def log(event: str, session_id: str = "", data: Optional[Dict] = None,
+        user_id: str = "default", force: bool = False) -> None:
+    """Note one thing the player did, for studying how the book is used.
+    Kept only on this machine; no names or outside identity."""
+    if not force and setting("log", user_id) != "1":
+        return
+    hooks = 1 if setting("hooks", user_id) == "1" else 0
+    conn = _conn()
+    try:
+        conn.execute("INSERT INTO dq_events (user_id, ts, event, session_id, hooks, data) "
+                     "VALUES (?,?,?,?,?,?)", (user_id, time.time(), event, session_id or "",
+                                              hooks, json.dumps(data or {})))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def events(user_id: str = "default", limit: int = 100_000) -> List[Dict]:
+    conn = _conn()
+    try:
+        rows = conn.execute("SELECT * FROM dq_events WHERE user_id=? ORDER BY id LIMIT ?",
+                            (user_id, int(limit))).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def clear_events(user_id: str = "default") -> int:
+    conn = _conn()
+    try:
+        n = conn.execute("DELETE FROM dq_events WHERE user_id=?", (user_id,)).rowcount
+        conn.commit()
+        return n
+    finally:
+        conn.close()
+
+
+def winnings(user_id: str = "default") -> int:
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT SUM(payout - stake) AS w FROM dq_bets WHERE user_id=? "
+                           "AND status='won'", (user_id,)).fetchone()
+        return int(row["w"] or 0)
+    finally:
+        conn.close()
+
+
+def status(user_id: str = "default", won: Optional[int] = None) -> Dict:
+    """The account's tier, its limit multiplier and the way to the next one."""
+    won = winnings(user_id) if won is None else int(won)
+    idx = 0
+    for i, (_, floor, _) in enumerate(TIERS):
+        if won >= floor:
+            idx = i
+    name, floor, mult = TIERS[idx]
+    nxt = TIERS[idx + 1] if idx + 1 < len(TIERS) else None
+    return {"tier": name, "level": idx + 1, "levels": len(TIERS), "mult": mult,
+            "winnings": won, "next": nxt[0] if nxt else None, "next_at": nxt[1] if nxt else None,
+            "to_next": (nxt[1] - won) if nxt else 0,
+            "progress": round(100 * (won - floor) / (nxt[1] - floor), 1) if nxt else 100.0}

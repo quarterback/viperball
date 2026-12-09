@@ -100,7 +100,7 @@
 {% endmacro %}
 
 {% macro tabs(sid, active) %}
-{% set pages = [('', 'Overview'), ('standings', 'Standings'), ('schedule', 'Schedule'), ('polls', 'Polls'), ('newspaper', 'Newspaper'), ('players', 'Players'), ('team-stats', 'Team stats'), ('kenpom', 'KenPom'), ('luck', 'Luck'), ('referees', 'Referees'), ('analytics', 'Analytics'), ('ratings', 'Ratings'), ('injuries', 'Injuries'), ('bracketology', 'Bracketology'), ('playoffs', 'Playoffs'), ('awards', 'Awards'), ('alumni', 'Alumni'), ('draftyqueenz', 'DraftyQueenz'), ('compare', 'Compare'), ('data', 'Export')] %}
+{% set pages = [('', 'Overview'), ('standings', 'Standings'), ('schedule', 'Schedule'), ('polls', 'Polls'), ('newspaper', 'Newspaper'), ('players', 'Players'), ('team-stats', 'Team stats'), ('kenpom', 'KenPom'), ('luck', 'Luck'), ('referees', 'Referees'), ('analytics', 'Analytics'), ('ratings', 'Ratings'), ('injuries', 'Injuries'), ('bracketology', 'Bracketology'), ('playoffs', 'Playoffs'), ('awards', 'Awards'), ('alumni', 'Alumni'), ('biscuit', 'Biscuit'), ('compare', 'Compare'), ('data', 'Export')] %}
 <div class="tabs">
   {% for slug, label in pages %}<a href="/stats/college/{{ sid }}/{{ slug }}"{% if slug == active %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}

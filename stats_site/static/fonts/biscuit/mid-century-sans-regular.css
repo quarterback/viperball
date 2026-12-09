@@ -1,0 +1,24 @@
+/*
+Font: 		Mid Century Sans
+Style: 		Regular
+URL: 		https://youworkforthem.com/font/T11682/mid-century-sans
+Foundry: 	Dharma Type
+Foundry: 	https://youworkforthem.com/designer/147/dharma-type
+Copyright:	Copyright © 2019 by Ryoichi Tsunekawa. All rights reserved.
+Version: 	18
+Created:	April 02, 2026
+License: 	https://www.youworkforthem.com/font-license 
+License: 	The WebFont(s) listed in this document must follow the YouWorkForThem
+			WebFont license rules. All other parties are strictly restricted 
+			from using the WebFonts(s) listed without a purchased license. 
+			All details above must always remain unaltered and visible in your CSS.
+*/
+
+@font-face {
+	font-family: 'MidCenturySans-Regular';
+	src: url('mid-century-sans-regular.woff2') format('woff2'),
+	     url('mid-century-sans-regular.woff') format('woff');
+	font-weight: normal;
+	font-style: normal;
+	font-display: swap;
+}

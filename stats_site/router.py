@@ -39,6 +39,17 @@ from engine.recruiting import POSITIONS as ROSTER_POSITIONS
 from engine.thirteen import ARCHETYPES as EXPANSION_ARCHETYPES, DEPTH as EXPANSION_DEPTH
 
 templates.env.globals["roster_positions"] = ROSTER_POSITIONS
+
+
+def _american(decimal):
+    from engine.dq_book import american
+    try:
+        return american(float(decimal))
+    except (TypeError, ValueError, ZeroDivisionError):
+        return ""
+
+
+templates.env.filters["american"] = _american
 from engine.custom_programs import STATES as PROGRAM_STATES, prestige_for as _prestige_for
 templates.env.globals["program_states"] = PROGRAM_STATES
 templates.env.globals["level_prestige"] = _prestige_for
@@ -6866,7 +6877,7 @@ async def dq_slip(request: Request, session_id: str):
     from starlette.responses import RedirectResponse
     from api.main import dq_place_pick, dq_place_parlay, DQPickRequest, DQParlayRequest, DQParlayLeg
     form = await request.form()
-    back = f"/stats/college/{session_id}/draftyqueenz"
+    back = f"/stats/college/{session_id}/draftyqueenz/classic"
     week = _form_int(form, "week", 0)
     stake = _form_int(form, "stake", 0)
     picks = []
@@ -6890,8 +6901,8 @@ async def dq_slip(request: Request, session_id: str):
     return RedirectResponse(back + "?ok=" + quote(msg), status_code=303)
 
 
-@router.get("/college/{session_id}/draftyqueenz", response_class=HTMLResponse)
-def college_draftyqueenz(request: Request, session_id: str):
+@router.get("/college/{session_id}/draftyqueenz/classic", response_class=HTMLResponse)
+def college_draftyqueenz_classic(request: Request, session_id: str):
     api = _get_api()
     sess = api["get_session"](session_id)
 
@@ -6941,6 +6952,205 @@ def college_draftyqueenz(request: Request, session_id: str):
         has_dq=True,
         season_name=getattr(season, "name", "Season"),
         board=board,
+    ))
+
+
+# ── BISCUIT (the sportsbook, formerly DraftyQueenz) ───────────────────────────────────
+
+def _book_page(session_id, sess, season):
+    """Settle what can be settled, then gather the board and the bets."""
+    from engine import dq_account, dq_service
+    try:
+        dq_service.settle_session(session_id, sess, season)
+    except Exception:
+        _logger.debug("lazy settle failed", exc_info=True)
+    week, board = dq_service.current_board(session_id, sess, season)
+    return week, board, dq_account
+
+
+@router.get("/college/{session_id}/draftyqueenz")
+def college_book_old_address(session_id: str):
+    """DraftyQueenz is now Biscuit."""
+    from starlette.responses import RedirectResponse
+    return RedirectResponse(f"/stats/college/{session_id}/biscuit", status_code=301)
+
+
+@router.get("/college/{session_id}/biscuit", response_class=HTMLResponse)
+def college_book(request: Request, session_id: str):
+    """The sportsbook: game lines, one game's props, my bets and the book report."""
+    from engine import dq_book
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
+    week, board, acct = _book_page(session_id, sess, season)
+    view = request.query_params.get("view") or "lines"
+    game_key = request.query_params.get("game") or ""
+    game = None
+    if board and game_key:
+        game = next((g for g in board["games"] if g["key"] == game_key), None)
+        view = "game" if game else view
+    mine = acct.bets(session_id=session_id, limit=500)
+    open_bets = [b for b in mine if b["status"] == "open"]
+    settled = [b for b in mine if b["status"] != "open"]
+    seen = int(sess.get("dq_seen_bet") or 0)
+    fresh = [b for b in settled if b["id"] > seen]
+    if settled:
+        sess["dq_seen_bet"] = max(seen, max(b["id"] for b in settled))
+    fresh_won = [b for b in fresh if b["status"] == "won"]
+    picked = {}
+    for b in open_bets:
+        for leg in b["legs"]:
+            picked[f"{leg['market']}|{leg['sel']}"] = True
+    book = sess.get("dq_book")
+    hooks = acct.setting("hooks") == "1"
+    acct.log("screen_view", session_id, {"view": view, "week": week, "game": game_key or None})
+    if fresh:
+        acct.log("settlement_view", session_id, {
+            "bets": len(fresh), "won": len(fresh_won),
+            "net": sum(b["payout"] - b["stake"] for b in fresh)})
+    season_net = sum((b["payout"] - b["stake"]) for b in settled)
+    families = {}
+    for b in settled:
+        if len(b["legs"]) != 1:
+            fam = "parlays"
+        else:
+            fam = b["legs"][0].get("family", "sides")
+        f = families.setdefault(fam, {"bets": 0, "staked": 0, "net": 0, "won": 0})
+        f["bets"] += 1
+        f["staked"] += b["stake"]
+        f["net"] += b["payout"] - b["stake"]
+        f["won"] += 1 if b["status"] == "won" else 0
+    return templates.TemplateResponse("college/book.html", _ctx(
+        request, section="college", session_id=session_id,
+        season_name=getattr(season, "name", "Season"),
+        week=week, board=board, view=view, game=game,
+        account=acct.account(), open_bets=open_bets, settled=settled[:100],
+        fresh=fresh, fresh_won=fresh_won, fresh_total=sum(b["payout"] for b in fresh_won),
+        picked=picked, season_net=season_net, hooks=hooks,
+        status=acct.status(), tier_up=sess.pop("dq_tier_up", None),
+        fresh_net=sum(b["payout"] - b["stake"] for b in fresh),
+        family_label=dict(dq_book.FAMILY_LABEL, parlays="Parlays"), families=families,
+        report=book.report(week or 999) if book else [],
+        limits={k: int(v * acct.status()["mult"]) for k, v in dq_book.LIMITS.items()},
+        parlay_limit=int(dq_book.PARLAY_LIMIT * acct.status()["mult"]), max_legs=dq_book.MAX_LEGS,
+        deposit_step=acct.DEPOSIT_STEP,
+        err=request.query_params.get("err"), ok=request.query_params.get("ok"),
+    ))
+
+
+@router.post("/college/{session_id}/biscuit/slip")
+async def college_book_slip(request: Request, session_id: str):
+    """Book a slip: every ticked selection as a single with its own stake, or
+    all of them as one parlay."""
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_service
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
+    form = await request.form()
+    back = form.get("_back") or f"/stats/college/{session_id}/biscuit"
+    if not str(back).startswith(f"/stats/college/{session_id}/biscuit"):
+        back = f"/stats/college/{session_id}/biscuit"
+    sep = "&" if "?" in back else "?"
+    picks = []
+    for v in form.getlist("pick"):
+        mid, _, sel = str(v).rpartition("|")
+        if mid and (mid, sel) not in picks:
+            picks.append((mid, sel))
+    every = _form_int(form, "stake", 0)
+    stakes = {}
+    for mid, sel in picks:
+        stakes[f"{mid}|{sel}"] = _form_int(form, f"stake:{mid}|{sel}", 0) or every
+    parlay = form.get("as") == "parlay"
+    from engine import dq_account
+    try:
+        ids = dq_service.place(session_id, sess, season, picks, stakes,
+                               parlay_stake=(_form_int(form, "parlay_stake", 0) or every) if parlay else 0,
+                               ver=str(form.get("ver") or ""))
+    except ValueError as e:
+        dq_account.log("reject", session_id, {"reason": str(e), "picks": len(picks),
+                                              "as": "parlay" if parlay else "single", "stake": every})
+        return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
+    dq_account.log("confirm", session_id, {"bets": ids, "picks": len(picks),
+                                           "as": "parlay" if parlay else "single", "stake": every})
+    msg = "Parlay placed" if parlay else f"{len(ids)} bet{'s' if len(ids) != 1 else ''} placed"
+    return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
+
+
+@router.post("/biscuit/deposit")
+async def book_deposit(request: Request):
+    """Add play money to the account. Deposits are free and counted."""
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_account
+    form = await request.form()
+    back = str(form.get("_back") or "/stats/biscuit")
+    if not back.startswith("/stats/"):
+        back = "/stats/biscuit"
+    sep = "&" if "?" in back else "?"
+    amount = _form_int(form, "amount", dq_account.DEPOSIT_STEP)
+    try:
+        dq_account.deposit(amount)
+    except ValueError as e:
+        return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
+    return RedirectResponse(back + sep + "ok=" + quote(f"₳{amount:,} added"), status_code=303)
+
+
+@router.post("/biscuit/settings")
+async def book_settings(request: Request):
+    """Turn the persuasion patterns or the research log on or off."""
+    from starlette.responses import RedirectResponse
+    from engine import dq_account
+    form = await request.form()
+    for key in dq_account.SETTINGS:
+        if key in form:
+            dq_account.set_setting(key, "1" if form.get(key) == "1" else "0")
+    if form.get("clear_log") == "1":
+        dq_account.clear_events()
+    return RedirectResponse("/stats/biscuit?ok=Settings%20saved", status_code=303)
+
+
+@router.get("/biscuit/events.csv")
+def book_events_csv():
+    """The research log as a spreadsheet."""
+    import csv
+    import io
+    from starlette.responses import Response
+    from engine import dq_account
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["id", "time", "event", "session_id", "hooks", "data"])
+    for e in dq_account.events():
+        w.writerow([e["id"], f"{e['ts']:.3f}", e["event"], e["session_id"], e["hooks"], e["data"]])
+    return Response(buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=biscuit_events.csv"})
+
+
+@router.get("/biscuit", response_class=HTMLResponse)
+def book_account(request: Request):
+    """The lifetime account: every season and dynasty together."""
+    from engine import dq_account
+    life = dq_account.lifetime()
+    curve = life["curve"]
+    pts = ""
+    if len(curve) > 1:
+        vals = [c["balance"] for c in curve]
+        lo, hi = min(vals), max(vals)
+        span = (hi - lo) or 1
+        n = len(vals) - 1
+        pts = " ".join(f"{i * 600 / n:.1f},{150 - (v - lo) * 140 / span:.1f}" for i, v in enumerate(vals))
+    live = _get_api()["sessions"]
+    for s in life["seasons"]:
+        s["live"] = s["session_id"] in live
+    return templates.TemplateResponse("book_account.html", _ctx(
+        request, section="college", life=life, curve_points=pts,
+        since_text=__import__("datetime").datetime.fromtimestamp(life["since"]).strftime("%B %-d, %Y"),
+        recent=dq_account.bets(limit=60), deposit_step=dq_account.DEPOSIT_STEP,
+        hooks=dq_account.setting("hooks") == "1", logging_on=dq_account.setting("log") == "1",
+        event_count=len(dq_account.events()),
+        status=dq_account.status(), tiers=dq_account.TIERS,
+        err=request.query_params.get("err"), ok=request.query_params.get("ok"),
     ))
 
 

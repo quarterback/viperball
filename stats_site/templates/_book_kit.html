@@ -1,0 +1,167 @@
+{# Shared look for Biscuit, the book: a dark sportsbook panel inside the site frame. #}
+{% macro money(v) %}₳{{ '{:,.0f}'.format(v) }}{% endmacro %}
+{% macro signed(v) %}{% if v > 0 %}+{% elif v < 0 %}−{% endif %}₳{{ '{:,.0f}'.format(v|abs) }}{% endmacro %}
+
+{% macro badge(st) %}<a class="bk-tier" href="/stats/biscuit#status-h"><span class="sr-only">Status: </span>{{ st.tier }}<span class="dim"> · level {{ st.level }} of {{ st.levels }}</span></a>{% endmacro %}
+
+{% macro css() %}
+{# Licensed webfonts (YouWorkForThem). Their CSS files keep the license notes as sent. #}
+<link rel="stylesheet" href="/stats/static/fonts/biscuit/heilo-champion.css">
+<link rel="stylesheet" href="/stats/static/fonts/biscuit/mit-quailav-regular.css">
+<link rel="stylesheet" href="/stats/static/fonts/biscuit/mid-century-sans-regular.css">
+<style>
+.bk { --bk-bg: #0e151c; --bk-panel: #16212c; --bk-raise: #1f2d3a; --bk-line: #5d7183;
+  --bk-fg: #eef3f7; --bk-dim: #aebccb; --bk-win: #46e08f; --bk-win-ink: #04230f;
+  --bk-loss: #ff8f8f; --bk-gold: #ffd166; background: var(--bk-bg); color: var(--bk-fg);
+  border-radius: 14px; padding: 16px; margin: 0 0 32px;
+  font-family: 'MITQuailav-Regular', var(--font-sans, system-ui), sans-serif; }
+.bk-brand, .bk-nav a, .bk-tag, .bk h2, .bk-fam { font-family: 'HeiloChampion-Regular', 'MITQuailav-Regular', system-ui, sans-serif; letter-spacing: .03em; }
+.bk-bal .amt, .bk-ret .big, .bk-figs dd, .bk-ticket footer, .bk-odd span b, .bk-btn, .bk th, .bk td { font-family: 'MidCenturySans-Regular', 'MITQuailav-Regular', system-ui, sans-serif; }
+.bk a { color: var(--bk-fg); }
+.bk .dim { color: var(--bk-dim); }
+.bk h2 { color: var(--bk-fg); font-size: 20px; margin: 24px 0 10px; }
+.bk h3 { color: var(--bk-fg); font-size: 16px; margin: 0 0 8px; }
+.bk-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 4px 4px 14px;
+  border-bottom: 1px solid var(--bk-line); }
+.bk-brand { font-size: 34px; line-height: 1; text-transform: uppercase; color: var(--bk-fg); }
+.bk-brand::after { content: ''; display: inline-block; width: .32em; height: .32em; margin-left: .12em; border-radius: 50%; background: var(--bk-win); }
+.bk-bal { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bk-bal .amt { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bk-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
+  padding: 0 16px; border-radius: 999px; border: 2px solid var(--bk-line); background: var(--bk-raise);
+  color: var(--bk-fg); font-weight: 700; font-size: 14px; cursor: pointer; text-decoration: none; }
+.bk-btn.go { background: var(--bk-win); border-color: var(--bk-win); color: var(--bk-win-ink); }
+.bk-btn:focus-visible, .bk-odd input:focus-visible + span, .bk input:focus-visible, .bk a:focus-visible,
+.bk select:focus-visible { outline: 2px solid var(--bk-gold); outline-offset: 2px; }
+.bk-nav { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 4px; }
+.bk-nav a { padding: 8px 14px; border-radius: 999px; text-decoration: none; color: var(--bk-dim);
+  font-weight: 700; min-height: 40px; display: inline-flex; align-items: center; }
+.bk-nav a[aria-current] { background: var(--bk-raise); color: var(--bk-fg); box-shadow: inset 0 -3px 0 var(--bk-win); }
+.bk-sub { display: flex; gap: 14px; flex-wrap: wrap; margin: 4px 4px 0; font-size: 14px; }
+.bk-sub a { color: var(--bk-dim); min-height: 32px; display: inline-flex; align-items: center; }
+.bk-sub a[aria-current] { color: var(--bk-fg); font-weight: 700; text-decoration: none; }
+.bk-sum { margin: 0; display: grid; gap: 4px; }
+.bk-sum div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.bk-sum dt { color: var(--bk-dim); font-size: 13px; }
+.bk-sum dd { margin: 0; font-family: 'MidCenturySans-Regular', system-ui, sans-serif; font-weight: 700; }
+.bk-ret .bk-sum .big { font-size: 24px; }
+.bk-settings fieldset { border: 1px solid var(--bk-line); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; }
+.bk-settings legend { font-weight: 700; padding: 0 6px; }
+.bk-settings label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-right: 18px; }
+.bk-settings input { width: 20px; height: 20px; accent-color: var(--bk-win); }
+.bk-tier { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid var(--bk-gold); color: var(--bk-gold) !important; font-weight: 700; font-size: 13px; text-decoration: none; }
+.bk-bar { height: 10px; border-radius: 999px; background: var(--bk-raise); overflow: hidden; margin: 8px 0; }
+.bk-bar span { display: block; height: 100%; background: var(--bk-gold); }
+.bk-ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bk-ladder li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bk-panel); }
+.bk-ladder li[aria-current] { outline: 2px solid var(--bk-gold); }
+.bk-note { border-radius: 10px; padding: 10px 14px; margin: 12px 0; font-weight: 600; }
+.bk-note.ok { background: #123524; color: #c9f7dc; }
+.bk-note.err { background: #3d1717; color: #ffd6d6; }
+.bk-note.win { background: linear-gradient(90deg, #1b4d31, #16212c); color: var(--bk-fg); font-size: 17px; }
+.bk-note.win strong { color: var(--bk-win); font-size: 22px; }
+.bk-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+.bk-games { display: grid; gap: 10px; }
+.bk-game { background: var(--bk-panel); border-radius: 12px; padding: 12px; }
+.bk-head { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 96px); gap: 6px;
+  font-size: 12px; color: var(--bk-dim); text-transform: uppercase; letter-spacing: .05em; padding: 0 12px 4px; }
+.bk-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 96px); gap: 6px; align-items: center; }
+.bk-row + .bk-row { margin-top: 6px; }
+.bk-team { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; }
+.bk-odd { position: relative; display: block; }
+.bk-odd input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.bk-odd span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 48px;
+  background: var(--bk-raise); border: 2px solid transparent; border-radius: 8px; cursor: pointer;
+  font-variant-numeric: tabular-nums; line-height: 1.2; padding: 2px 4px; text-align: center; }
+.bk-odd span b { font-size: 15px; }
+.bk-odd span small { color: var(--bk-dim); font-size: 12px; }
+.bk-odd span:hover { border-color: var(--bk-line); }
+.bk-odd input:checked + span { background: var(--bk-win); color: var(--bk-win-ink); }
+.bk-odd input:checked + span small { color: var(--bk-win-ink); }
+.bk-odd input:checked + span::after { content: "✓ on slip"; font-size: 11px; font-weight: 700; }
+.bk-odd.held span { border-color: var(--bk-gold); }
+.bk-market { background: var(--bk-panel); border-radius: 12px; padding: 12px; margin: 0; border: 0; }
+.bk-market legend { font-weight: 700; padding: 0; margin-bottom: 8px; float: left; width: 100%; }
+.bk-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; clear: both; }
+.bk-markets { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.bk-fam { grid-column: 1 / -1; margin: 10px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--bk-dim); }
+.bk-slip { position: sticky; top: 76px; background: var(--bk-panel); border-radius: 12px; padding: 14px; }
+.bk-slip label { display: block; font-size: 13px; color: var(--bk-dim); margin: 10px 0 4px; }
+.bk-slip input[type=number] { width: 100%; min-height: 44px; border-radius: 8px; border: 2px solid var(--bk-line);
+  background: var(--bk-bg); color: var(--bk-fg); font-size: 18px; font-weight: 700; padding: 0 10px; }
+.bk-slip fieldset { border: 0; padding: 0; margin: 10px 0 0; }
+.bk-slip fieldset legend { font-size: 13px; color: var(--bk-dim); }
+.bk-mode { display: flex; gap: 6px; }
+.bk-mode label { flex: 1; margin: 0; }
+.bk-mode input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.bk-mode span { display: flex; justify-content: center; align-items: center; min-height: 40px; border-radius: 8px;
+  background: var(--bk-raise); color: var(--bk-fg); font-weight: 700; cursor: pointer; border: 2px solid transparent; }
+.bk-mode input:checked + span { border-color: var(--bk-win); }
+.bk-mode input:focus-visible + span { outline: 2px solid var(--bk-gold); outline-offset: 2px; }
+.bk-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.bk-quick button { flex: 1; min-height: 36px; border-radius: 8px; border: 1px solid var(--bk-line);
+  background: var(--bk-raise); color: var(--bk-fg); font-weight: 700; cursor: pointer; }
+.bk-legs { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
+.bk-legs li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--bk-raise); }
+.bk-ret { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--bk-bg); }
+.bk-ret .big { font-size: 26px; font-weight: 800; color: var(--bk-win); font-variant-numeric: tabular-nums; }
+.bk-slip .bk-btn.go { width: 100%; margin-top: 12px; min-height: 48px; font-size: 16px; }
+.bk-ticket { background: var(--bk-panel); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+.bk-ticket header { display: flex; justify-content: space-between; gap: 10px; font-weight: 700; }
+.bk-ticket ul { list-style: none; margin: 6px 0; padding: 0; font-size: 14px; }
+.bk-ticket li { padding: 3px 0; }
+.bk-ticket footer { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--bk-dim); }
+.bk-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.bk-tag.won { background: var(--bk-win); color: var(--bk-win-ink); }
+.bk-tag.lost { background: #5a2323; color: #ffe0e0; }
+.bk-tag.open { background: var(--bk-raise); color: var(--bk-fg); border: 1px solid var(--bk-line); }
+.bk-tag.push, .bk-tag.void { background: #3a3f46; color: #eef3f7; }
+.bk .up { color: var(--bk-win); }
+.bk .down { color: var(--bk-loss); }
+.bk table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.bk th, .bk td { padding: 8px 10px; border-bottom: 1px solid var(--bk-raise); text-align: left; color: var(--bk-fg); background: transparent; }
+.bk th { color: var(--bk-dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.bk td.num, .bk th.num { text-align: right; }
+.bk-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.bk-figs div { background: var(--bk-panel); border-radius: 12px; padding: 12px; }
+.bk-figs dt { color: var(--bk-dim); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+.bk-figs dd { margin: 4px 0 0; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bk-curve { background: var(--bk-panel); border-radius: 12px; padding: 12px; }
+.bk-curve svg { width: 100%; height: 160px; display: block; }
+.bk-small { font-size: 13px; }
+@media (max-width: 900px) {
+  .bk-layout { grid-template-columns: minmax(0, 1fr); }
+  .bk-slip { position: static; }
+}
+@media (max-width: 560px) {
+  .bk { padding: 10px; border-radius: 0; margin-left: -12px; margin-right: -12px; }
+  .bk-head, .bk-row { grid-template-columns: minmax(0, 1fr) repeat(3, 70px); }
+  .bk-odd span b { font-size: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bk-odd span { transition: background .12s, border-color .12s; }
+}
+</style>
+{% endmacro %}
+
+{% macro ticket(b) %}
+<article class="bk-ticket">
+  <header>
+    <span>{% if b.legs|length > 1 %}{{ b.legs|length }} leg parlay{% else %}Single{% endif %} · {{ b.odds|american }}</span>
+    <span class="bk-tag {{ b.status }}">{{ {'open': 'Open', 'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void'}[b.status] }}</span>
+  </header>
+  <ul>
+    {% for leg in b.legs %}<li>{% if leg.result == 'won' %}✓ {% elif leg.result == 'lost' %}✗ {% elif leg.result %}○ {% endif %}<strong>{{ leg.label }}</strong> <span class="dim">{{ leg.odds|american }} · {{ leg.matchup }}{% if leg.final %} · Final: {{ leg.final }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+  <footer>
+    <span>Stake {{ money(b.stake) }}</span>
+    {% if b.status == 'open' %}<span>Returns {{ money(b.stake + b.to_win) }}</span>
+    {% elif b.status == 'won' %}<span class="up">Paid {{ money(b.payout) }}</span>
+    {% elif b.status == 'lost' %}<span class="down">Lost {{ money(b.stake) }}</span>
+    {% else %}<span>Stake returned</span>{% endif %}
+  </footer>
+</article>
+{% endmacro %}

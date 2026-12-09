@@ -132,7 +132,8 @@ The sport evolved from early American football's pre-forward-pass era, retaining
 22. [Series Stats](#series-stats)
 23. [Coaching Staffs and Team Installation](#coaching-staffs-and-team-installation)
 24. [Roster and Substitution Rules](#roster-and-substitution-rules)
-25. [Glossary](#glossary)
+25. [Biscuit](#biscuit)
+26. [Glossary](#glossary)
 
 ---
 
@@ -1140,6 +1141,37 @@ Teams maintain a **36-player active game-day roster**. All active players are el
 - A player removed due to injury may not return for a minimum of one play
 - If an injury occurs during the final two minutes of a half, the injured player's team is charged a timeout
 - Players removed under concussion protocol may not return to the same game
+
+---
+
+## Biscuit
+
+Biscuit is the league's betting, markets and fantasy app. It replaces DraftyQueenz, whose old fantasy contest stays on its classic page until it is rebuilt for thirteen a side. Biscuit is for college seasons. Open it from Biscuit in a season's menu; the old DraftyQueenz address leads there.
+
+**The account.** You have one Biscuit account, kept across every season and dynasty you play. It is counted in bucks (₳), the same money as the NIL world, but nothing in it ever goes back into a team, a player or a program's budgets. It opens with ₳250,000. You can add ₳100,000 at a time whenever you like; the account counts what you added, so its net shows what you won against what you put in. The account page shows your balance, lifetime net, betting profit, record, return on stakes, a balance chart, your results by season and your recent bets.
+
+**Status.** Lifetime winnings, the profit on every bet you have won, set your status. Losses never take winnings back. Each level multiplies what the book lets you stake:
+
+| Status | Lifetime winnings | Limits |
+|---|---|---|
+| Walk-on | from ₳0 | 1× |
+| Scholarship | ₳1,000,000 | 1.5× |
+| Starter | ₳5,000,000 | 2× |
+| All Conference | ₳25,000,000 | 3× |
+| All American | ₳100,000,000 | 5× |
+| Hall of Fame | ₳500,000,000 | 10× |
+
+**The board.** The book posts the next unplayed week's games, postseason included, once both teams are known. Each game has a moneyline, a spread, a total, a points total for each team, the first score of the game, any pindown, any discount, whether the final total ends in a half point, bells, touchdowns, snap kicks and free kicks made, flags thrown, whether a call is overturned on review and whether a coach throws a challenge. Spreads and totals sit on quarter points (4.25, 61.75), so they always win or lose. Count props sit on half points. Prices are shown in American odds. A week's prices are set once and kept until its games are played.
+
+**How the book sets prices.** The book never sees the engine. It starts each team from its roster quality and learns from every finished game: each team's strength, the points it scores and allows, the home edge, how far results stray from its numbers, and how often games have pindowns, bells, discounts, flags and reviews. Its prices carry a margin: about 4.5 percent on moneylines, spreads and totals, 6 to 7 percent on team totals and count props, 8 percent on pindowns and discounts, 9 to 10 percent on officiating props and 15 percent on the first score. Long shots carry more of the margin than favorites.
+
+**Soft and sharp stretches.** Every three weeks the book's error changes, separately for sides, totals, scoring props and officiating props. In a soft stretch its numbers carry more error and a bettor who reads the sport well can beat the margin; in a sharp stretch the margin wins. The error runs from about half to a bit over twice its normal size and drifts from one stretch to the next. The book report shows each stretch's sharpness once it is over, with your results by kind of market.
+
+**Bets.** Pick prices onto the bet slip and place them as singles (the same stake on each) or as one parlay of 2 to 12 legs. A parlay can't hold two sides of one market, or a moneyline and a spread on the same game. The slip shows the cost, the profit if it wins and the total return. A placed price is fixed. A slip made from a board that has since changed is refused, and betting on a game closes when it is played. Limits per bet at Walk-on: ₳1,000,000 on sides, ₳750,000 on totals, ₳250,000 on scoring props, ₳150,000 on officiating props, ₳250,000 on a parlay, and a parlay returns at most ₳25,000,000. Status multiplies all of these.
+
+**Settling.** Bets settle when their games finish. A tied game pushes the moneyline and returns the stake. A prop the game can't answer (no replay review, so no overturn or challenge market) is void and returns the stake. In a parlay a lost leg loses the parlay, a pushed or void leg drops out and the rest pays, and a parlay whose legs all push or void returns the stake.
+
+**Study settings.** Biscuit was built in part to study how betting apps shape choices. Two switches on the account page change it. Persuasion patterns, off at first, turn on what real books do: a "Winner!" banner that shows only wins, a stake filled in for you, and quick buttons that add to the stake or bet the most allowed. With them off, settled bets show as a plain net result and you type every stake. The research log, on at first, notes pages viewed, slips placed and refused, settled results and status changes, with the time and the persuasion setting. It stays on your machine, holds no names, can be downloaded as a spreadsheet and can be deleted.
 
 ---
 
