@@ -46,20 +46,16 @@
   <dl class="bk-figs">
     <div><dt>Net</dt><dd class="{{ 'up' if life.net > 0 else 'down' if life.net < 0 }}">{{ bk.signed(life.net) }}</dd></div>
     <div><dt>Betting profit</dt><dd class="{{ 'up' if life.profit > 0 else 'down' if life.profit < 0 }}">{{ bk.signed(life.profit) }}</dd></div>
-    <div><dt>Return on stakes</dt><dd>{{ '%+.1f'|format(life.roi) }}%</dd></div>
     <div><dt>Record</dt><dd>{{ life.won }}-{{ life.lost }}</dd></div>
-    <div><dt>Win rate</dt><dd>{{ life.win_rate }}%</dd></div>
-    <div><dt>Total staked</dt><dd>{{ bk.money(life.staked) }}</dd></div>
-    <div><dt>Open</dt><dd>{{ life.open }} · {{ bk.money(life.open_stake) }}</dd></div>
-    <div><dt>Put in</dt><dd>{{ bk.money(life.put_in) }}</dd></div>
+    <div><dt>Return on stakes</dt><dd>{{ '%+.1f'|format(life.roi) }}%</dd></div>
   </dl>
-  <p class="dim bk-small">Put in is the opening {{ bk.money(life.opening) }} plus {{ bk.money(life.deposits) }} of deposits. Net is your balance and open stakes less what you put in.</p>
+  <p class="dim bk-small">{{ bk.money(life.staked) }} staked on settled bets, {{ life.win_rate }}% won. {{ life.open }} open for {{ bk.money(life.open_stake) }}. Put in: {{ bk.money(life.put_in) }}, the opening {{ bk.money(life.opening) }} plus {{ bk.money(life.deposits) }} of deposits. Net is your balance and open stakes less what you put in.</p>
 
   {% if curve_points %}
   <h2>Balance over time</h2>
   <figure class="bk-curve">
     <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Balance after each of {{ life.curve|length }} account entries, from {{ bk.money(life.curve[0].balance) }} to {{ bk.money(life.balance) }}">
-      <polyline points="{{ curve_points }}" fill="none" stroke="#46e08f" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      <polyline points="{{ curve_points }}" fill="none" stroke="#4cc38a" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
     </svg>
   </figure>
   {% endif %}
