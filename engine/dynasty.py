@@ -21,7 +21,7 @@ from engine.season import (
     Season, TeamRecord, Game, load_teams_from_directory, create_season,
     is_buy_game, BUY_GAME_NIL_BONUS, history_season,
 )
-from engine.awards import SeasonHonors, compute_season_awards
+from engine.awards import SeasonHonors, finalize_season_awards
 from engine.injuries import InjuryTracker
 from engine.development import apply_team_development, apply_redshirt_decisions, get_preseason_breakout_candidates, DevelopmentReport
 from engine.ai_coach import auto_assign_all_teams
@@ -889,31 +889,18 @@ class Dynasty:
         most_chaos = max(standings, key=lambda r: r.avg_chaos)
         best_kicking = max(standings, key=lambda r: r.avg_kicking)
 
-        # Compute full honors (All-American, All-Conference, individual awards)
+        # Reuse the single final honors package, including the media votes.
         conf_dict = self.get_conferences_dict() if self.conferences else None
-        honors = compute_season_awards(
-            season=season,
-            year=year,
-            conferences=conf_dict,
+        honors = finalize_season_awards(
+            season=season, year=year, conferences=conf_dict,
             prev_season_wins=prev_wins if prev_wins else None,
         )
-
-        # Compute media awards (postseason — AP, UPI, The Lateral, TSN)
-        try:
-            from engine.media_awards import compute_media_awards
-            media = compute_media_awards(
-                season=season,
-                year=year,
-                conferences=conf_dict,
-            )
-            honors.media_awards = media
-        except Exception:
-            pass  # media awards are non-critical
-
-        self.honors_history[year] = honors.to_dict()
+        if honors is not None:
+            self.honors_history[year] = honors.to_dict()
 
         if player_cards is not None:
-            self._record_awards_to_cards(honors, player_cards, year)
+            if honors is not None:
+                self._record_awards_to_cards(honors, player_cards, year)
             self._populate_career_seasons(season, player_cards, year)
 
         # Log national championship to every player card on the champion roster
@@ -2111,13 +2098,15 @@ class Dynasty:
             key = f"{winner.player_name}|{winner.team_name}"
             card = card_lookup.get(key)
             if card is not None:
-                card.career_awards.append({
+                entry = {
                     "year": year,
                     "award": winner.award_name,
                     "level": level,
                     "team": winner.team_name,
                     "position": winner.position,
-                })
+                }
+                if entry not in card.career_awards:
+                    card.career_awards.append(entry)
 
     def _populate_career_seasons(
         self,
