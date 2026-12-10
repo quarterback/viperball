@@ -111,6 +111,40 @@ def test_mcp_tools_data_and_fantasy(client):
     assert avail["rows"] and "overall" in avail["rows"][0]
     _call(client, "bestball_draft", session_id=sid, player_id=avail["rows"][0]["player_id"])
     assert _call(client, "get_pools", session_id=sid)["bestball"]["your_roster"][0]["pid"] == avail["rows"][0]["player_id"]
+    # Concierge: place a single and a parlay, cash one out, trade a market, place a combo.
+    assert _call(client, "add_funds", amount=500_000)["added"] == 500_000
+    g1 = board["rows"][1]
+    ml1 = next(m for m in g1["markets"] if m["kind"] == "moneyline")
+    q = _call(client, "quote_bet", session_id=sid, picks=[{"market_id": ml["market_id"], "sel": ml["options"][0]["sel"]},
+                                                         {"market_id": ml1["market_id"], "sel": ml1["options"][1]["sel"]}],
+              parlay=True)
+    assert q["odds"] > 1 and q["max_stake"] > 0
+    single = _call(client, "place_bet", session_id=sid, picks=[{"market_id": ml["market_id"],
+                                                                "sel": ml["options"][0]["sel"], "stake": 2_000}])
+    assert single["placed"][0]["stake"] == 2_000
+    par = _call(client, "place_bet", session_id=sid, parlay_stake=1_000, board_version=q["board_version"],
+                picks=[{"market_id": ml["market_id"], "sel": ml["options"][0]["sel"]},
+                       {"market_id": ml1["market_id"], "sel": ml1["options"][1]["sel"]}])
+    assert len(par["placed"]) == 1 and len(par["placed"][0]["legs"]) == 2
+    mine = _call(client, "get_my_bets", session_id=sid, status="open")
+    assert len(mine["tickets"]) == 2 and all(t["cash_out"] for t in mine["tickets"])
+    cashed = _call(client, "cash_out_bet", session_id=sid, bet_id=single["placed"][0]["bet_id"])
+    assert cashed["status"] == "cashed"
+    c0 = mk["rows"][0]["contract_id"]
+    bought = _call(client, "buy_market", session_id=sid, contract_id=c0, side="yes", bucks=5_000)
+    assert bought["shares"] >= 1
+    pos = _call(client, "get_my_bets", session_id=sid, status="open")["positions"][0]
+    assert _call(client, "sell_market", session_id=sid, position_id=pos["id"])["proceeds"] > 0
+    teams_seen, legs = set(), []
+    for r in mk["rows"] + _call(client, "get_prediction_markets", session_id=sid, limit=200)["rows"]:
+        if r["team"] not in teams_seen and r["type"] in ("title", "playoff", "conf", "wins"):
+            teams_seen.add(r["team"])
+            legs.append({"contract_id": r["contract_id"], "side": "no"})
+        if len(legs) == 2:
+            break
+    assert _call(client, "quote_combo", session_id=sid, picks=legs)["odds"] > 1
+    assert _call(client, "place_combo", session_id=sid, picks=legs, stake=1_000)["bet_id"]
+
     games_in = {e["game"] for e in _call(client, "get_game_entries", session_id=sid)["entries"]}
     assert games_in == {"pickem", "survivor", "bestball"}
 
