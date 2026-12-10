@@ -815,3 +815,88 @@ def test_pickem_survivor_bracket_and_best_ball(tmp_path, monkeypatch, fresh_db):
     assert "Bracket challenge" in res and "Survivor" in res
     money = client.get(page + "?view=bets&tab=money").text
     assert "em entry" in money and "Best ball entry" in money
+
+
+def test_butter_jellycash_sweep_cycles_and_collections(fresh_db):
+    """Credit in play bucks: draws add to the balance and count against net,
+    payouts pay what's owed first, and two missed payments send a loan to
+    collections, which closes new credit."""
+    from engine import dq_credit as C
+    start = dq_account.balance()
+    C.butter_draw(100_000)
+    assert dq_account.balance() == start + 100_000 and C.debt() == 100_000
+    assert dq_account.lifetime()["net"] == 0
+    C.jelly(100_000, "pay4")
+    pay4 = next(l for l in C.loans() if l["product"] == "pay4")
+    assert pay4["balance"] == 104_000 and pay4["installment"] == 26_000 and pay4["due"] == 26_000
+    # A payout goes to what you owe before it reaches the balance.
+    conn = dq_account._conn()
+    dq_account._post(conn, "you", "payout", 50_000, None, note="test win")
+    conn.commit(); conn.close()
+    before = C.debt()
+    assert C.sweep() == 50_000 and C.debt() == before - 50_000
+    # Drain the balance so nothing can pay, then miss twice.
+    conn = dq_account._conn()
+    dq_account._post(conn, "you", "stake", -dq_account.balance(), None, note="drain")
+    conn.commit(); conn.close()
+    C.cycle(); C.cycle(); C.cycle()
+    st = C.state()
+    assert st["collections"] == 1 and C.score()["score"] < 680
+    with pytest.raises(ValueError, match="collections"):
+        C.butter_draw(1_000)
+    assert C.summary()["interest"] > 0
+
+
+def test_butter_covers_checkout_only_with_persuasion_on_and_bonus_bets_keep_winnings(fresh_db):
+    from engine import dq_credit as C
+    leg = {"label": "A to win", "odds": 2.0, "game": "g", "result": None}
+    bal = dq_account.balance()
+    # Persuasion on: Butter pays the part of the stake over the balance.
+    bid = dq_account.place([leg], bal + 40_000, 2.0, session_id="s", league="college", season="S", week=1)
+    assert dq_account.balance() == 0 and C.debt() == 40_000
+    dq_account.set_setting("hooks", "0")
+    with pytest.raises(ValueError):
+        dq_account.place([leg], 10_000, 2.0, session_id="s", league="college", season="S", week=1)
+    dq_account.set_setting("hooks", "1")
+    # A bonus bet pays its winnings only.
+    C.grant_bonus(10_000)
+    leg3 = dict(leg, odds=3.0)
+    b2 = dq_account.place([leg3], 10_000, 3.0, session_id="s", league="college", season="S", week=1, bonus=True)
+    assert C.state()["bonus"] == 0
+    res = dq_account.settle(b2, [dict(leg3, result="won")])
+    assert res["payout"] == 20_000
+
+
+def test_personas_switch_autopilot_and_pages(tmp_path, monkeypatch, fresh_db):
+    from engine import dq_credit as C, dq_personas as P
+    client, sid, base = _season(tmp_path, monkeypatch, n=8, games=4)
+    uid = dq_account.add_persona("Chase", "chaser")
+    dq_account.add_persona("Grind", "grinder")
+    assert set(dq_account.everyone()) == {"you", "p_chase", "p_grind"}
+    dq_account.switch(uid)
+    assert dq_account.balance() == dq_account.OPENING_GRANT and dq_account.persona_name("default") == "Chase"
+    dq_account.switch("you")
+    client.post(base + "/season/simulate-week", json={}).raise_for_status()
+    # After a week, autopilot has played the next board for both.
+    assert dq_account.bets(uid) and dq_account.bets("p_grind")
+    assert not dq_account.bets("you")
+    client.post(base + "/season/simulate-week", json={}).raise_for_status()
+    assert C.state(uid)["tick"] >= 1
+    for path in ("/stats/biscuit/credit", "/stats/biscuit/personas", f"/stats/college/{sid}/biscuit?view=bets"):
+        r = client.get(path)
+        assert r.status_code == 200, path
+    assert "Butter" in client.get("/stats/biscuit/credit").text
+    r = client.post("/stats/biscuit/personas", data={"switch": uid}, follow_redirects=False)
+    assert "ok=" in r.headers["location"]
+    assert "Playing as Chase" in client.get(f"/stats/college/{sid}/biscuit").text
+    dq_account.switch("you")
+
+
+def test_old_default_account_becomes_you(fresh_db):
+    import engine.dq_account as A
+    conn = A._conn()
+    conn.execute("INSERT INTO dq_accounts (user_id, balance, created_at) VALUES ('default', 77, 0)")
+    conn.commit(); conn.close()
+    A._ready = None
+    A._conn().close()
+    assert A.balance() == 77

@@ -18,7 +18,7 @@
   <h1 class="sr-only">Your Biscuit account</h1>
   <div class="bk-band"><div class="bk-wrap">
   {{ bk.top(status, life.balance, deposit_step, '/stats/biscuit', title='Lifetime Account', note='All seasons and dynasties since ' ~ since_text, account=false, fmt=odds_fmt) }}
-  <div class="bk-tabsrow"><nav class="bk-sub" aria-label="Account" style="margin-left:0"><a href="/stats/biscuit" aria-current="page">Account</a><a href="/stats/biscuit/style">Style Guide</a></nav></div>
+  <div class="bk-tabsrow"><nav class="bk-sub" aria-label="Account" style="margin-left:0"><a href="/stats/biscuit" aria-current="page">Account</a><a href="/stats/biscuit/credit">Credit</a><a href="/stats/biscuit/personas">Personas</a><a href="/stats/biscuit/style">Style Guide</a></nav></div>
   </div></div>
   <div class="bk-wrap bk-body">
   {% if err %}<p class="bk-note err" role="alert">{{ err }}</p>{% endif %}
@@ -54,7 +54,8 @@
 
   <h2>Lifetime</h2>
   <dl class="bk-figs">
-    <div><dt>Net{{ bk.info('i-net', 'Net is your balance plus everything in play, minus what you put in: the opening ' ~ bk.money(life.opening) ~ ' plus ' ~ bk.money(life.deposits) ~ ' in deposits.', 'How net is counted') }}</dt><dd class="{{ 'up' if life.net > 0 else 'down' if life.net < 0 }}">{{ bk.signed(life.net) }}</dd></div>
+    <div><dt>Net{{ bk.info('i-net', 'Net is your balance plus everything in play, minus what you put in (the opening ' ~ bk.money(life.opening) ~ ' plus ' ~ bk.money(life.deposits) ~ ' in deposits) and minus what you owe.', 'How net is counted') }}</dt><dd class="{{ 'up' if life.net > 0 else 'down' if life.net < 0 }}">{{ bk.signed(life.net) }}</dd></div>
+    {% if life.owed %}<div><dt>You owe</dt><dd class="down"><a href="/stats/biscuit/credit">{{ bk.money(life.owed) }}</a></dd></div>{% endif %}
     <div><dt>Betting P&amp;L</dt><dd class="{{ 'up' if life.profit > 0 else 'down' if life.profit < 0 }}">{{ bk.signed(life.profit) }}</dd></div>
     <div><dt>Record</dt><dd>{{ life.won }}-{{ life.lost }}</dd></div>
     <div><dt>ROI</dt><dd>{{ '%+.1f'|format(life.roi) }}%</dd></div>
@@ -83,7 +84,7 @@
   {% else %}<p>No Bets Yet</p>{% endif %}
 
   <h2>Balance Changes</h2>
-  {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Fantasy Entry', 'fantasy payout': 'Fantasy Prize'} %}
+  {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Entry', 'fantasy payout': 'Prize', 'borrow': 'Borrowed', 'repay': 'Repaid', 'bonus release': 'Match Unlocked'} %}
   <ul class="bk-ledger">{% for r in ledger %}<li><span class="k"><b>{{ kinds.get(r.kind, r.kind|capitalize) }}</b><span class="dim">{{ r.note }}</span></span><span class="a {{ 'up' if r.amount > 0 else '' }}">{{ bk.signed(r.amount) }}<small class="dim">{{ bk.money(r.balance) }}</small></span></li>{% endfor %}</ul>
   <p class="dim bk-small">Every prize, payout and sale goes straight to this balance. A season's Activity tab lists every change.</p>
 

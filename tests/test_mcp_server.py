@@ -144,3 +144,21 @@ def test_mcp_token(client, monkeypatch):
     assert _rpc(client, "tools/list", headers={"authorization": "Bearer s3cret"}).status_code == 200
     r = client.post("/mcp?key=s3cret", headers=HEADERS, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert r.status_code == 200
+
+
+def test_mcp_credit_and_personas(client):
+    _rpc(client, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                "clientInfo": {"name": "test", "version": "1"}})
+    before = _call(client, "get_credit")["owed"]
+    out = _call(client, "borrow", product="butter", amount=50_000)
+    assert out["owed"] == before + 50_000
+    credit = _call(client, "get_credit")
+    assert credit["owed"] == before + 50_000 and any(l["product"] == "butter" for l in credit["loans"])
+    assert "host_factor" not in credit["account"]
+    made = _call(client, "set_persona", create_name="Tester", strategy="manual")
+    assert made["created"] == "p_tester"
+    _call(client, "set_persona", persona="p_tester")
+    assert _call(client, "get_credit")["owed"] == 0
+    names = {p["persona"]: p for p in _call(client, "list_personas")["personas"]}
+    assert names["p_tester"]["active"] and names["you"]["owed"] == before + 50_000
+    _call(client, "set_persona", persona="you")

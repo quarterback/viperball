@@ -46,6 +46,8 @@ stats. Pass through_week to see stats as they stood after a week. The book's pri
 deliberate error and a margin; an edge is a price whose implied chance is below yours.
 Player and game IDs are stable for a season; game IDs read week|home|away.
 Fantasy tools can also build and enter lineups when the player asks.
+Biscuit also lends play bucks (get_credit, borrow, repay) and runs personas, extra accounts that play
+a set way (list_personas, set_persona). Every Biscuit tool plays as the active persona.
 Write results as W 34-17 or L 24-17 and records as 7-3."""
 
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
@@ -405,6 +407,82 @@ def get_biscuit_account() -> Dict:
     return {"balance": dq_account.balance(), "status": dq_account.status(),
             "lifetime": dq_account.lifetime(), "ledger": dq_account.ledger(limit=25),
             "account": {k: v for k, v in acct.items() if ld._scalar(v)}}
+
+
+@mcp.tool(annotations=READ)
+def get_credit() -> Dict:
+    """Butter, JellyCash, markers, student loans and margin: the Biscuit Score, every open loan with
+    what's due this week, Butter's limit and what's left, bonus bets, any deposit match, autopay and
+    the VIP host's messages. One sim week is one billing cycle; payouts repay loans first."""
+    from engine import dq_credit
+    sm = dq_credit.summary()
+    st = sm["state"]
+    keep = ("tick", "butter_limit", "bonus", "match_locked", "match_target", "match_played", "autopay",
+            "ontime", "misses", "collections", "offer")
+    return {"score": sm["score"], "owed": sm["debt"], "due_this_week": sm["due"], "interest_charged": sm["interest"],
+            "butter_available": sm["butter_avail"], "account": {k: st[k] for k in keep},
+            "loans": [{k: l[k] for k in ("id", "name", "product", "principal", "balance", "apr", "fee", "due",
+                                         "installment", "missed", "interest", "status", "note")} for l in sm["loans"]],
+            "host": [{"text": m["text"], "kind": m["kind"], "amount": m["amount"]} for m in sm["inbox"][:10]]}
+
+
+@mcp.tool(annotations=SPEND)
+def borrow(product: str, amount: int = 0, bet_id: int = 0) -> Dict:
+    """Borrow play bucks into the balance. product: butter (draw on the card), pay4 (JellyCash, 4 weekly
+    payments plus a 4% fee), monthly (JellyCash, 8 payments with interest), marker (no interest if repaid
+    in 3 weeks), student (deferred 8 weeks while interest builds), or advance (pass bet_id of an open parlay)."""
+    from engine import dq_credit
+    if product == "butter":
+        msg = dq_credit.butter_draw(int(amount))
+    elif product in ("pay4", "monthly"):
+        msg = dq_credit.jelly(int(amount), product)
+    elif product == "marker":
+        msg = dq_credit.marker(int(amount))
+    elif product == "student":
+        msg = dq_credit.student(int(amount))
+    elif product == "advance":
+        msg = dq_credit.advance(int(bet_id))
+    else:
+        raise ValueError("product is butter, pay4, monthly, marker, student or advance.")
+    return {"message": msg, "owed": dq_credit.debt()}
+
+
+@mcp.tool(annotations=SPEND)
+def repay(loan_id: int, amount: int) -> Dict:
+    """Pay toward a loan from the balance. get_credit lists loan ids."""
+    from engine import dq_credit
+    return {"message": dq_credit.pay(int(loan_id), int(amount)), "owed": dq_credit.debt()}
+
+
+@mcp.tool(annotations=READ)
+def list_personas() -> Dict:
+    """Every Biscuit account: you and each persona, with how it plays, balance, what it owes and net.
+    The active one is who every Biscuit tool plays as."""
+    from engine import dq_account, dq_credit, dq_personas
+    out = []
+    for uid in dq_account.everyone():
+        life = dq_account.lifetime(uid)
+        p = next((x for x in dq_account.personas() if x["user_id"] == uid), None)
+        out.append({"persona": uid, "name": dq_account.persona_name(uid),
+                    "strategy": (p or {}).get("strategy", "manual"), "balance": life["balance"],
+                    "owed": life["owed"], "net": life["net"], "score": dq_credit.score(uid)["score"],
+                    "active": uid == dq_account.active()})
+    return {"personas": out, "strategies": {k: v[1] for k, v in dq_personas.STRATEGIES.items()}}
+
+
+@mcp.tool(annotations=DRAFT)
+def set_persona(persona: str = "", create_name: str = "", strategy: str = "manual") -> Dict:
+    """Switch which account Biscuit plays as (persona id from list_personas, or "you"), or create one
+    with create_name and a strategy (manual, chaser, grinder, whale, lottery, trader). Personas on a
+    strategy other than manual play the board on their own each time a week is played."""
+    from engine import dq_account, dq_personas
+    if create_name:
+        if strategy not in dq_personas.STRATEGIES:
+            raise ValueError("strategy is " + ", ".join(dq_personas.STRATEGIES) + ".")
+        persona = dq_account.add_persona(create_name, strategy)
+        return {"created": persona, "active": dq_account.active()}
+    dq_account.switch(persona)
+    return {"active": dq_account.active(), "name": dq_account.persona_name("default")}
 
 
 @mcp.tool(annotations=SPEND)
