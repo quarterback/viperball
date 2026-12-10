@@ -74,6 +74,9 @@ def test_mcp_tools_data_and_fantasy(client):
     g0 = board["rows"][0]
     assert {m["kind"] for m in g0["markets"]} == {"moneyline", "spread", "total"}
     assert "fair_p" not in json.dumps(board) and "edge" not in json.dumps(board["boosts"])
+    longs = _call(client, "get_betting_board", session_id=sid, sort="longest_odds", limit=50)["rows"]
+    top_px = [max(o["odds"] for m in r["markets"] if m["kind"] == "moneyline" for o in m["options"]) for r in longs]
+    assert top_px == sorted(top_px, reverse=True)
     props = _call(client, "get_betting_board", session_id=sid, game_id=g0["game_id"], family="scoring")
     assert props["rows"][0]["markets"] and all(m["family"] == "scoring" for m in props["rows"][0]["markets"])
     slate_pk = _call(client, "get_game_slate", session_id=sid, limit=3)

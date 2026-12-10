@@ -155,13 +155,17 @@
             <button type="button" data-f="">All</button>{% for k, v in team_groups %}<button type="button" data-f="{{ k }}">{{ v }}</button>{% endfor %}
           </nav>{% endif %}
           {% if board.games|length > 6 %}<div class="bk-find"><label class="sr-only" for="bk-find">Find a team</label><input id="bk-find" class="bk-field" type="search" placeholder="Find a team" autocomplete="off"></div>{% endif %}
+          <div class="bk-sort"><label class="sr-only" for="bk-sort">Sort games</label><select id="bk-sort" class="bk-field">
+            <option value="">Featured</option><option value="long">Longest Odds</option><option value="close">Closest Games</option>
+          </select>{{ bk.info('i-sort', 'Longest Odds puts the games with the biggest moneyline price first. Closest Games puts the most even matchups first. Either one shows every game, not only the Top 25.', 'About sorting games') }}</div>
           </div>
           <div class="bk-head" aria-hidden="true"><span>Matchup</span><span>Spread</span><span><span class="lg">Total (O/U)</span><span class="sm">O/U</span></span><span><span class="lg">Moneyline</span><span class="sm">ML</span></span></div>
           <div class="bk-games" data-paged="10">
           {% for g in board.games %}
             {% set ml = g.markets|selectattr('kind', 'equalto', 'moneyline')|first %}{% set sp = g.markets|selectattr('kind', 'equalto', 'spread')|first %}{% set tot = g.markets|selectattr('kind', 'equalto', 'total')|first %}
             {% set ta = teams.get(g.away) or {} %}{% set th = teams.get(g.home) or {} %}
-            <section class="bk-game" aria-label="{{ g.away }} at {{ g.home }}" data-teams="{{ (g.away ~ ' ' ~ g.home)|lower }}" data-confs="|{{ ta.conf }}|{{ th.conf }}|" data-top="{{ 1 if ta.rank or th.rank else '' }}">
+            {% set mlo = ml.options|map(attribute='odds')|list %}
+            <section class="bk-game" aria-label="{{ g.away }} at {{ g.home }}" data-long="{{ mlo|max }}" data-gap="{{ (mlo[0] - mlo[1])|abs }}" data-teams="{{ (g.away ~ ' ' ~ g.home)|lower }}" data-confs="|{{ ta.conf }}|{{ th.conf }}|" data-top="{{ 1 if ta.rank or th.rank else '' }}">
               <div class="bk-row">
                 <span class="bk-team">{{ bk.mark(g.away) }}<span class="bk-tname"><span class="nm">{% if ta.rank %}<span class="bk-rk"><span class="sr-only">Ranked </span>{{ ta.rank }}</span> {% endif %}{{ g.away }}</span>{% if ta.rec %}<span class="bk-rec"><span class="sr-only">, record </span>{{ ta.rec }}</span>{% endif %}</span></span>
                 {{ odd(sp, sp.options[1], '%+g'|format(sp.options[1].line)) }}
@@ -192,6 +196,17 @@
               /* Start on the Top 25 when a poll ranks teams, as betting apps lead with featured games. */
               pick(games.some(function (g) { return g.dataset.top; }) && gf.querySelector('[data-f="top25"]') ? 'top25' : '');
             }
+            /* Sort: Featured keeps the page's order; the others reorder and widen to every game. */
+            var sortSel = document.getElementById('bk-sort'), orig = games.slice();
+            if (sortSel) sortSel.addEventListener('change', function () {
+              var v = sortSel.value;
+              games = orig.slice();
+              if (v === 'long') games.sort(function (a, b) { return +b.dataset.long - +a.dataset.long; });
+              if (v === 'close') games.sort(function (a, b) { return +a.dataset.gap - +b.dataset.gap; });
+              games.forEach(function (g) { box.appendChild(g); });
+              if (v && gf && f === 'top25') pick('');
+              page = 1; draw();
+            });
             function inGroup(g) { return !f || (f === 'top25' ? !!g.dataset.top : g.dataset.confs.indexOf('|' + f + '|') >= 0); }
             function draw() {
               var q = find ? find.value.trim().toLowerCase() : '';

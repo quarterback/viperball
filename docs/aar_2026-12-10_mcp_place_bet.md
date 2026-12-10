@@ -30,7 +30,17 @@ Ron played a season of Biscuit with an agent as analyst, to study how a betting 
 * `tests/test_mcp_server.py`: the tools are listed; a parlay quote has two legs and no fair price; a single and a parlay are placed, the balance drops by both stakes, and both show as open tickets.
 * Smoke: `tests/test_biscuit.py`, `tests/test_nicegui_frozen.py`, `tests/test_root_opens_stats.py`.
 
+## Sorting the board by price
+
+Ron passed on a rail that picks long shots for the player. The book keeps its fair price secret, and the player wants to find the long shots and judge them himself. Before this there was no way to sort the board by price.
+
+* The board has a sort menu beside the team search: Featured (the page's order, ranked games first), Longest Odds and Closest Games. Each game carries its biggest moneyline price and the gap between its two moneylines, and the menu reorders the games in the page.
+* Choosing Longest Odds or Closest Games while the Top 25 chip is on switches to All, since most long shots are in games the Top 25 hides. Picking a chip afterward still narrows the sorted list.
+* get_betting_board takes the same sort as `sort` (longest_odds or closest).
+* Nothing new is shown about the book's own view: the sort uses posted prices only.
+
+Checks: the MCP test checks that longest_odds comes back in falling price order. In a browser on a local season, Longest Odds put Oregon State at 6.37x first, then Bates at 5.45x, switched the chip to All, and raised no page errors.
+
 ## Left for later
 
-* A moonshot rail: the agent's value longshots shown on the board with a stake filled in from the balance. Waiting on Ron's call on what the rail should show and how the stake default is set.
 * Trading prediction markets through MCP.

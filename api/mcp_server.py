@@ -457,16 +457,27 @@ MAIN = ("moneyline", "spread", "total")
 
 @mcp.tool(annotations=READ)
 def get_betting_board(session_id: str = "", game_id: str = "", team: str = "", family: str = "",
-                      limit: int = 20, offset: int = 0) -> Dict:
+                      sort: str = "", limit: int = 20, offset: int = 0) -> Dict:
     """This week's sportsbook. Without game_id: each game's moneyline, spread and total, plus the
     week's boosts. With game_id: every market for that game (sides, totals, scoring props, player
-    props, officiating), filtered by family if given. odds are decimal; implied_p is 1/odds;
-    no_vig_p is the book's price with its margin taken out. Use market_id and sel to record a bet."""
+    props, officiating), filtered by family if given. sort: empty keeps the site's order (ranked
+    games first), longest_odds puts the biggest moneyline price first, closest puts the most even
+    games first. odds are decimal; implied_p is 1/odds; no_vig_p is the book's price with its
+    margin taken out. Use market_id and sel to record or place a bet."""
     _, _, season, week, board = _board(session_id)
     games = [g for g in board["games"] if (not game_id or g["key"] == game_id)
              and (not team or team in (g["home"], g["away"]))]
     if game_id and not games:
         raise ValueError(f"No game {game_id} on this week's board.")
+    def _ml(g):
+        m = next((m for m in g["markets"] if m["kind"] == "moneyline"), None)
+        return [o["odds"] for o in m["options"]] if m else [1.0, 1.0]
+    if sort == "longest_odds":
+        games.sort(key=lambda g: -max(_ml(g)))
+    elif sort == "closest":
+        games.sort(key=lambda g: abs(_ml(g)[0] - _ml(g)[-1]))
+    elif sort:
+        raise ValueError("sort takes longest_odds or closest, or leave it empty.")
     rows = []
     for g in games:
         ms = [m for m in g["markets"] if (game_id and (not family or m["family"] == family))
