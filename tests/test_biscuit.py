@@ -815,3 +815,20 @@ def test_pickem_survivor_bracket_and_best_ball(tmp_path, monkeypatch, fresh_db):
     assert "Bracket challenge" in res and "Survivor" in res
     money = client.get(page + "?view=bets&tab=money").text
     assert "em entry" in money and "Best ball entry" in money
+
+
+def test_no_kick_pass_line_for_a_player_who_has_never_thrown():
+    """A backup or kicker with no passing of her own used to borrow the
+    position average (set by starters) and get a starter's line."""
+    book = Book(seed=1)
+
+    def row(pid, name, kpy, snaps=30):
+        return {"player_id": pid, "name": name, "position": "Zeroback", "offensive_snaps": snaps,
+                "kick_pass_passing_yards": kpy, "all_purpose_yards": 10, "tds": 0, "tackles": 0}
+    for wk in range(6):
+        book._observe_players({"player_stats": {
+            "home": [row("star", "Starter", 160)],
+            "away": [row("kicker", "Kicker", 0, snaps=2 if wk < 2 else 0)]}}, "A", "B")
+    mu, _ = book.player_mean("kicker", "kpy")
+    assert mu > 40                       # the prior alone would have posted a line
+    assert book.throws("star") and not book.throws("kicker")

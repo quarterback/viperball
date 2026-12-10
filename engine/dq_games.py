@@ -110,7 +110,8 @@ def pickem_lines(sess: Dict, season, book, week: int, games: List) -> List[Dict]
     """This week's lines. They are posted once a week and keep their numbers
     until the week is played. Fantasy points come from the fantasy
     projection; yards, kick pass yards and tackles from the book's own read
-    of each player (she needs one game on record)."""
+    of each player (she needs one game on record, and for kick pass yards she
+    must have thrown: Book.throws)."""
     st = state(sess)["pickem"]
     posted = st.setdefault("lines", {})
     wk = str(week)
@@ -139,7 +140,8 @@ def pickem_lines(sess: Dict, season, book, week: int, games: List) -> List[Dict]
             mu = book.player_mean(p["pid"], "apy")[0]
             if mu >= 20:
                 add(p, "apy", _half(mu))
-        passers = sorted(off, key=lambda p: -book.player_mean(p["pid"], "kpy")[0])[:1]
+        passers = sorted([p for p in off if book.throws(p["pid"])],
+                         key=lambda p: -book.player_mean(p["pid"], "kpy")[0])[:1]
         for p in passers:
             mu = book.player_mean(p["pid"], "kpy")[0]
             if mu >= 25:

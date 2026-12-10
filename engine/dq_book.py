@@ -95,6 +95,12 @@ QUALITY_TO_POINTS = 0.98
 #: average it blends into a player's own record.
 PLAYER_STATS = ("apy", "tds", "kpy", "tackles")
 PLAYER_PRIOR_GAMES = 3
+#: A player gets a kick pass yards line only once she has shown she throws:
+#: at least two games on record and this many kick pass yards a game of her
+#: own. Without it, the position average (set by starting passers) would give
+#: a backup or a kicker who has never thrown a starter's line.
+PASSER_MIN_GAMES = 2
+PASSER_MIN_KPY = 25.0
 OFFENSE = ("Zeroback", "Viper", "Halfback", "Wingback", "Slotback", "Upback", "Split End")
 DEFENSE = ("Wide Monitor", "Rover", "Keeper", "Defensive Line")
 COUNT_STATS = ("bells", "pindowns", "discounts", "touchdowns", "snap_kicks", "flags")
@@ -334,6 +340,11 @@ class Book:
         cv_sd = math.sqrt(max(1.0, var))
         return mean, cv_sd
 
+    def throws(self, pid: str) -> bool:
+        """Whether a player has thrown enough kick passes of her own to price."""
+        pl = getattr(self, "players", {}).get(pid)
+        return bool(pl) and pl["n"] >= PASSER_MIN_GAMES and pl["sum"]["kpy"] / pl["n"] >= PASSER_MIN_KPY
+
     def team_players(self, team: str) -> List[str]:
         return [pid for pid, pl in getattr(self, "players", {}).items() if pl["team"] == team and pl["n"] >= 1]
 
@@ -556,7 +567,7 @@ class Book:
                     out.append(_market(key, "player_td2", f"{name} 2+ touchdowns", [
                         ("yes", "Yes", None, p2), ("no", "No", None, 1 - p2)], fair=[f2, 1 - f2], side=pid,
                         extra={"player": pid, "player_name": name, "team": team}))
-            kp = sorted(offense, key=lambda p: -mean(p, "kpy"))[:1]
+            kp = sorted([p for p in offense if self.throws(p)], key=lambda p: -mean(p, "kpy"))[:1]
             for pid in kp:
                 mu_p, sd_p = self.player_mean(pid, "kpy")
                 if mu_p >= 40:
