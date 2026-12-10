@@ -252,6 +252,67 @@ def sharp_lineup(players: List[Dict]) -> Dict[str, Dict]:
     return lineup
 
 
+MIN_SALARY = 3_000
+
+
+def fits(draft: Dict[str, Dict], slot: str, player: Dict, players_left: int = 0) -> bool:
+    """Whether a player can take an open slot and still leave the cheapest
+    salary for every other open slot."""
+    room = CAP - salary(draft) - players_left * MIN_SALARY
+    return slot not in draft and slot_ok(slot, player["pos"]) and player["salary"] <= room
+
+
+def fill(draft: Dict[str, Dict], players: List[Dict], mode: str = "best",
+         seed: Optional[int] = None) -> List[str]:
+    """Fill every open slot under the cap and keep the players already in the
+    lineup. "best" takes the highest projections the money allows; "quick"
+    is a quick pick: a random lineup that leans toward better players, like
+    a lottery ticket. Returns the slots it filled."""
+    rng = random.Random(seed)
+    used = {p["pid"] for p in draft.values()}
+    # Fixed slots first, then the Flex, which takes almost anyone.
+    order = [s for s, _, _ in SLOTS if s not in draft and s != "FLEX"]
+    if "FLEX" not in draft:
+        order.append("FLEX")
+    filled: List[str] = []
+    for i, slot in enumerate(order):
+        left = len(order) - i - 1
+        cands = [p for p in players if p["pid"] not in used and fits(draft, slot, p, left)]
+        if not cands:
+            for s in filled:
+                draft.pop(s, None)
+            raise ValueError("No players fit the open slots under the cap. Remove a high salary player and try again.")
+        if mode == "quick":
+            weights = [max(0.5, p["proj"]) ** 2 for p in cands]
+            pick = rng.choices(cands, weights=weights, k=1)[0]
+        else:
+            # Spend evenly: aim each slot at its share of what is left.
+            share = (CAP - salary(draft)) / (left + 1)
+            pick = max(cands, key=lambda p: (p["proj"] if p["salary"] <= share * 1.25 else p["proj"] * 0.6,
+                                              -p["salary"]))
+        draft[slot] = pick
+        used.add(pick["pid"])
+        filled.append(slot)
+    if mode != "quick":
+        # Upgrade the filled slots one swap at a time while money allows.
+        for _ in range(40):
+            better = False
+            for slot in filled:
+                cur = draft[slot]
+                room = CAP - salary(draft) + cur["salary"]
+                best = max((p for p in players if p["pid"] not in used and slot_ok(slot, p["pos"])
+                            and p["salary"] <= room and p["proj"] > cur["proj"]),
+                           key=lambda p: p["proj"], default=None)
+                if best is not None:
+                    used.discard(cur["pid"])
+                    draft[slot] = best
+                    used.add(best["pid"])
+                    better = True
+            if not better:
+                break
+    return filled
+
+
 def contest_field(sess: Dict, week: int, players: List[Dict], seed: int) -> Dict[str, Dict]:
     st = state(sess)
     wk = st["contests"].setdefault(str(week), {})

@@ -7206,13 +7206,46 @@ _BK_SLOT = {"ZB": "ZB", "VP": "VPR", "FL1": "FL", "FL2": "FL", "END": "UB/SE", "
             "D1": "DEF", "D2": "DEF"}
 
 
+#: Ways to sort the player pool, with their labels.
+_BK_POOL_SORTS = {"proj": "Projection", "value": "Value", "fppg": "FPPG",
+                  "sal_hi": "Salary, high", "sal_lo": "Salary, low"}
+
+
+def _bk_fx_mine(st, acct, session_id) -> dict:
+    """My Contests: live entries and results, each with the top of its standings."""
+    from engine import dq_fantasy
+    mine = acct.entries(session_id)
+    past = [e for e in mine if e["status"] == "settled"]
+    pending = [e for e in mine if e["status"] == "open"]
+    for e in mine:
+        c = st["contests"].get(str(e["week"]), {}).get(e["contest"]) or {}
+        stand = c.get("standings") or []
+        e["top"] = stand[:5]
+        e["you_shown"] = any(r["name"] == "You" for r in stand[:5])
+        e["first"] = stand[0]["points"] if stand else None
+        pays = dq_fantasy.payouts(e["fee"], c.get("size") or 1, e["contest"]) if c else []
+        e["paid_places"] = len(pays)
+        e["cash_line"] = (stand[len(pays) - 1]["points"] if len(stand) >= len(pays) and pays else None)
+        e["proj"] = round(sum(p.get("proj") or 0 for p in e["lineup"]), 1)
+    last_standings = None
+    if past:
+        wk = st["contests"].get(str(past[0]["week"]), {}).get(past[0]["contest"])
+        last_standings = (wk or {}).get("standings")
+    return {"past": past, "pending": pending, "last_standings": last_standings,
+            "totals": {"entries": len(past), "fees": sum(e["fee"] for e in past),
+                       "paid": sum(e["payout"] for e in past),
+                       "cashed": sum(1 for e in past if e["payout"] > 0)},
+            "contest_names": {k: n for k, n, _, _ in dq_fantasy.CONTESTS}, "pos_ab": _BK_POS, "slot_ab": _BK_SLOT,
+            "payouts": {}}
+
+
 def _book_fantasy(request, session_id, sess, season, acct, week):
     from engine import dq_fantasy, dq_service
     st = dq_fantasy.state(sess)
     dq_fantasy.learn(st, [g for g in dq_service.all_games(season) if g.completed])
     fweek, games = dq_service.fantasy_week(sess, season)
     if fweek is None:
-        return {"week": None}
+        return dict(_bk_fx_mine(st, acct, session_id), week=None, fview="mine")
     players = dq_fantasy.pool(sess, season, games)
     contests = dq_fantasy.contest_field(sess, fweek, players, zlib_seed(session_id))
     draft = st["draft"].get(str(fweek), {})
@@ -7222,10 +7255,27 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
     grp = request.query_params.get("grp") or ""
     if grp and grp not in dict(_bk_groups(teams)):
         grp = ""
+    open_list = [s_ for s_, _, _ in dq_fantasy.SLOTS if s_ not in draft]
+    slot = request.query_params.get("slot") or ""
+    if slot not in open_list:
+        slot = ""
+    # "Fits" keeps only players who fit an open slot with the money left.
+    # It starts on once a lineup is part built.
+    fit = request.query_params.get("fit")
+    fit = (fit == "1") if fit in ("0", "1") else bool(draft) and bool(open_list)
+    sort = request.query_params.get("sort") or "proj"
+    if sort not in _BK_POOL_SORTS:
+        sort = "proj"
     players = [p for p in players if _bk_in_group(teams, [p["team"]], grp)]
     shown = [p for p in players if (not pos or p["pos"] == pos) and (not q or q in p["name"].lower()
                                                                     or q in p["team"].lower())]
+    left = max(0, len(open_list) - 1)
+    if slot:
+        shown = [p for p in shown if dq_fantasy.fits(draft, slot, p, left)]
+    elif fit and open_list:
+        shown = [p for p in shown if any(dq_fantasy.fits(draft, s_, p, left) for s_ in open_list)]
     in_lineup = {p["pid"] for p in draft.values()}
+    shown = [p for p in shown if p["pid"] not in in_lineup] if (slot or fit) else shown
     # How many of the Main slate's AI managers drafted each player.
     field = (contests.get("main") or {}).get("ai") or []
     picked = {}
@@ -7234,24 +7284,32 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
             picked[pid] = picked.get(pid, 0) + 1
     for p in shown:
         p["drafted"] = round(100 * picked.get(p["pid"], 0) / max(1, len(field)))
+        p["value"] = round(p["proj"] / (p["salary"] / 1000), 2)
         _, home, away = p["game"].split("|", 2)
         p["away_ab"], p["home_ab"] = _bk_mark(away)["mono"], _bk_mark(home)["mono"]
         p["is_home"] = p["team"] == home
         p["pos_ab"] = _BK_POS.get(p["pos"], p["pos"])
+    keyf = {"proj": lambda p: -p["proj"], "value": lambda p: -p["value"], "sal_hi": lambda p: -p["salary"],
+            "sal_lo": lambda p: p["salary"], "fppg": lambda p: -(p["avg"] or 0)}[sort]
+    shown.sort(key=keyf)
     open_slots = len(dq_fantasy.SLOTS) - len(draft)
     entered = {e["contest"] for e in acct.entries(session_id, week=fweek)}
-    past = [e for e in acct.entries(session_id) if e["status"] == "settled"]
-    last_standings = None
-    if past:
-        wk = st["contests"].get(str(past[0]["week"]), {}).get(past[0]["contest"])
-        last_standings = (wk or {}).get("standings")
+    my = _bk_fx_mine(st, acct, session_id)
+    past, pending, last_standings = my["past"], my["pending"], my["last_standings"]
+    fview = request.query_params.get("fx") or "lobby"
+    if fview not in ("lobby", "mine"):
+        fview = "lobby"
     return {"week": fweek, "slots": dq_fantasy.SLOTS, "draft": draft, "cap": dq_fantasy.CAP,
             "spent": dq_fantasy.salary(draft), "open_slots": open_slots, "pool": (pool_pg := _bk_page(request, shown, BK_PAGE["pool"]))["rows"], "pool_pg": pool_pg,
             "pool_total": len(shown),
             "positions": dq_fantasy.SCORING_POSITIONS, "pos": pos, "groups": _bk_groups(teams), "grp": grp, "pos_ab": _BK_POS, "slot_ab": _BK_SLOT, "q": request.query_params.get("q") or "",
             "in_lineup": in_lineup, "contests": list(contests.values()), "entered": entered,
             "payouts": {c["key"]: dq_fantasy.payouts(c["fee"], c["size"], c["key"]) for c in contests.values()},
-            "scoring": dq_fantasy.SCORING, "legend": dq_fantasy.LEGEND, "sharp": dq_fantasy.SHARP, "contest_names": {k: n for k, n, _, _ in dq_fantasy.CONTESTS}, "past": past, "last_standings": last_standings}
+            "scoring": dq_fantasy.SCORING, "legend": dq_fantasy.LEGEND, "sharp": dq_fantasy.SHARP, "contest_names": {k: n for k, n, _, _ in dq_fantasy.CONTESTS}, "past": past, "last_standings": last_standings,
+            "pending": pending, "fview": fview, "slot": slot, "fit": fit, "sort": sort, "sorts": _BK_POOL_SORTS,
+            "open_list": open_list, "min_salary": dq_fantasy.MIN_SALARY,
+            "max_for_slot": (dq_fantasy.CAP - dq_fantasy.salary(draft) - left * dq_fantasy.MIN_SALARY) if open_list else 0,
+            "totals": my["totals"]}
 
 
 def zlib_seed(text):
@@ -7355,7 +7413,12 @@ async def college_book_fantasy(request: Request, session_id: str):
             p = players.get(str(form.get("add")))
             if p is None:
                 raise ValueError("That player isn't playing this week. Choose someone from the list.")
-            slot = dq_fantasy.add(draft, p)
+            want = str(form.get("slot") or "")
+            if want and want not in draft and dq_fantasy.slot_ok(want, p["pos"]) \
+                    and not any(x["pid"] == p["pid"] for x in draft.values()):
+                draft[want] = p
+            else:
+                dq_fantasy.add(draft, p)
             msg = f"{p['name']} added to your lineup"
         elif form.get("remove"):
             gone = draft.pop(str(form.get("remove")), None)
@@ -7363,6 +7426,18 @@ async def college_book_fantasy(request: Request, session_id: str):
         elif form.get("clear"):
             draft.clear()
             msg = "Lineup cleared"
+        elif form.get("fill") in ("best", "quick"):
+            mode = str(form.get("fill"))
+            if len(draft) >= len(dq_fantasy.SLOTS):
+                raise ValueError("Your lineup is full. Remove a player to fill that slot.")
+            players = dq_fantasy.pool(sess, season, games)
+            import time as _time
+            done = dq_fantasy.fill(draft, players, mode, seed=int(_time.time() * 1000))
+            names = ", ".join(draft[s_]["name"] for s_ in done)
+            verb = "Quick Pick filled" if mode == "quick" else "Filled"
+            msg = (f"{verb} {len(done)} slot{'s' if len(done) != 1 else ''}: {names}. "
+                   f"${dq_fantasy.CAP - dq_fantasy.salary(draft):,} left under the cap.")
+            dq_account.log("fantasy_fill", session_id, {"week": week, "mode": mode, "slots": len(done)})
         elif form.get("enter"):
             key = str(form.get("enter"))
             contest = next((c for c in dq_fantasy.CONTESTS if c[0] == key), None)
@@ -7480,18 +7555,59 @@ def college_book(request: Request, session_id: str):
             pos["price"] = round(100 * (dq_market.price_yes(c) if pos["side"] == "yes" else 1 - dq_market.price_yes(c))) if c else None
             pos["tradable"] = bool(c) and not c.get("resolved")
     entries_all = acct.entries(session_id)
+    positions_closed = acct.positions(session_id, status="closed")
+    # Results since the last visit, across bets, positions and fantasy.
+    seen_pos = int(sess.get("dq_seen_pos") or 0)
+    seen_ent = int(sess.get("dq_seen_entry") or 0)
+    new_pos = [p_ for p_ in positions_closed if p_["id"] > seen_pos and p_["status"] != "sold"]
+    new_ent = [e for e in entries_all if e["status"] == "settled" and e["id"] > seen_ent]
+    if positions_closed:
+        sess["dq_seen_pos"] = max(seen_pos, max(p_["id"] for p_ in positions_closed))
+    done_ent = [e["id"] for e in entries_all if e["status"] == "settled"]
+    if done_ent:
+        sess["dq_seen_entry"] = max(seen_ent, max(done_ent))
+    news = {"bets": len(fresh), "positions": len(new_pos), "entries": len(new_ent),
+            "paid": sum(b["payout"] for b in fresh) + sum(p_["payout"] for p_ in new_pos)
+            + sum(e["payout"] for e in new_ent),
+            "net": sum(b["payout"] - b["stake"] for b in fresh) + sum(p_["payout"] - p_["cost"] for p_ in new_pos)
+            + sum(e["payout"] - e["fee"] for e in new_ent)}
+    act = request.query_params.get("act") or "all"
+    if act not in ("all", "bets", "markets", "fantasy"):
+        act = "all"
+    results = []
+    if act in ("all", "bets"):
+        results += [{"kind": "bet", "ts": b.get("settled_at") or b["placed_at"], "b": b,
+                     "net": b["payout"] - b["stake"]} for b in settled]
+    if act in ("all", "markets"):
+        results += [{"kind": "pos", "ts": p_.get("closed_at") or p_["opened_at"], "p": p_,
+                     "net": p_["payout"] - p_["cost"]} for p_ in positions_closed]
+    if act in ("all", "fantasy"):
+        results += [{"kind": "entry", "ts": e.get("settled_at") or e["entered_at"], "e": e,
+                     "net": e["payout"] - e["fee"]} for e in entries_all if e["status"] == "settled"]
+    results.sort(key=lambda r: -(r["ts"] or 0))
+    res_sum = {"n": len(results), "won": sum(1 for r in results if r["net"] > 0),
+               "lost": sum(1 for r in results if r["net"] < 0),
+               "paid": sum((r.get("b") or r.get("p") or r.get("e"))["payout"] for r in results),
+               "net": sum(r["net"] for r in results)}
+    season_all = (sum(b["payout"] - b["stake"] for b in settled)
+                  + sum(p_["payout"] - p_["cost"] for p_ in positions_closed)
+                  + sum(e["payout"] - e["fee"] for e in entries_all if e["status"] == "settled"))
+    fx_names = {"main": "Main Slate", "high": "High Roller", "whale": "Whale Bowl", "boss": "Boss Battle"}
     report = book.report(week or 999) if book else []
     # Alpha: in the last closed block, which kinds of market the book priced worst.
     alpha = sorted(report[-1]["families"], key=lambda f: -f["value"]) if report else []
     return templates.TemplateResponse("college/book.html", _ctx(
-        request, section="college", session_id=session_id,
+        request, section="biscuit", session_id=session_id,
         season_name=getattr(season, "name", "Season"),
         week=week, board=board, view=view, game=game, mk=mk, fx=fx,
         teams=teams, team_groups=_bk_groups(teams),
         positions_open=positions_open,
-        settled_pg=_bk_page(request, [{"kind": "bet", "b": b} for b in settled]
-                            + [{"kind": "pos", "p": p} for p in acct.positions(session_id, status="closed")],
-                            BK_PAGE["settled"]),
+        settled_pg=_bk_page(request, results, BK_PAGE["settled"]), res_sum=res_sum, act=act,
+        news=news, fx_names=fx_names, season_all=season_all,
+        n_results=len(settled) + len(positions_closed) + sum(1 for e in entries_all if e["status"] == "settled"),
+        ledger_pg=(lambda pg: dict(pg, rows=acct.ledger(limit=BK_PAGE["settled"], offset=BK_PAGE["settled"] * (pg["page"] - 1))))(
+            _bk_page(request, [None] * acct.ledger_count(), BK_PAGE["settled"]))
+        if view == "bets" and request.query_params.get("tab") == "money" else None,
         entries=entries_all,
         account=acct.account(), open_bets=open_bets, settled=settled,
         fresh=fresh, fresh_won=fresh_won, fresh_total=sum(b["payout"] for b in fresh_won),
@@ -7788,8 +7904,22 @@ def book_account(request: Request):
     live = _get_api()["sessions"]
     for s in life["seasons"]:
         s["live"] = s["session_id"] in live
+    saves = _find_all_sessions()
+    saves.sort(key=lambda r: (r["session_id"] not in live, -(r.get("games_played") or 0)))
+    for r in saves:
+        r["live"] = r["session_id"] in live
+    open_by = {}
+    for b in dq_account.open_bets():
+        open_by[b["session_id"]] = open_by.get(b["session_id"], 0) + 1
+    for p_ in dq_account.positions(status="open"):
+        open_by[p_["session_id"]] = open_by.get(p_["session_id"], 0) + 1
+    for e in dq_account.entries(status="open"):
+        open_by[e["session_id"]] = open_by.get(e["session_id"], 0) + 1
+    for r in saves:
+        r["open"] = open_by.get(r["session_id"], 0)
+    led = dq_account.ledger(limit=12)
     return templates.TemplateResponse("book_account.html", _ctx(
-        request, section="college", life=life, curve_points=pts,
+        request, section="biscuit", life=life, curve_points=pts, saves=saves, ledger=led,
         since_text=__import__("datetime").datetime.fromtimestamp(life["since"]).strftime("%B %-d, %Y"),
         recent=dq_account.bets(limit=60), deposit_step=dq_account.DEPOSIT_STEP,
         hooks=dq_account.setting("hooks") == "1", logging_on=dq_account.setting("log") == "1",

@@ -493,6 +493,25 @@ def winnings(user_id: str = "default") -> int:
         conn.close()
 
 
+def ledger(user_id: str = "default", limit: int = 200, offset: int = 0) -> List[Dict]:
+    """Every change to the balance, newest first, with the balance after it."""
+    conn = _conn()
+    try:
+        return [dict(r) for r in conn.execute(
+            "SELECT id, ts, kind, amount, balance, bet_id, note FROM dq_ledger WHERE user_id=? "
+            "ORDER BY id DESC LIMIT ? OFFSET ?", (user_id, int(limit), int(offset))).fetchall()]
+    finally:
+        conn.close()
+
+
+def ledger_count(user_id: str = "default") -> int:
+    conn = _conn()
+    try:
+        return int(conn.execute("SELECT COUNT(*) FROM dq_ledger WHERE user_id=?", (user_id,)).fetchone()[0])
+    finally:
+        conn.close()
+
+
 # ── market positions ─────────────────────────────────────────────────────────
 
 def buy_position(session_id: str, season: str, contract: str, question: str, side: str,
@@ -579,6 +598,9 @@ def settle_positions(session_id: str, contract: str, answer: str, share: int,
         conn.close()
 
 
+#: Contest names for ledger notes (dq_fantasy.CONTESTS holds the rest).
+CONTEST_NAMES = {"main": "Main Slate", "high": "High Roller", "whale": "Whale Bowl", "boss": "Boss Battle"}
+
 # ── fantasy entries ──────────────────────────────────────────────────────────
 
 def enter_contest(session_id: str, season: str, week: int, contest: str, fee: int, lineup: List[Dict],
@@ -594,7 +616,8 @@ def enter_contest(session_id: str, season: str, week: int, contest: str, fee: in
                            (user_id, time.time(), session_id, season, int(week), contest, int(fee),
                             json.dumps(lineup)))
         eid = cur.lastrowid
-        _post(conn, user_id, "entry", -int(fee), None, note=f"Fantasy entry, week {week}")
+        _post(conn, user_id, "entry", -int(fee), None,
+              note=f"Fantasy {CONTEST_NAMES.get(contest, contest)} entry, week {week}")
         conn.commit()
         return eid
     except Exception:
@@ -634,7 +657,8 @@ def settle_entry(entry_id: int, points: float, place: int, field: int, payout: i
                  user_id: str = "default") -> None:
     conn = _conn()
     try:
-        r = conn.execute("SELECT status FROM dq_entries WHERE id=? AND user_id=?", (entry_id, user_id)).fetchone()
+        r = conn.execute("SELECT status, contest, week FROM dq_entries WHERE id=? AND user_id=?",
+                         (entry_id, user_id)).fetchone()
         if r is None or r["status"] != "open":
             return
         conn.execute("UPDATE dq_entries SET status='settled', points=?, place=?, field=?, payout=?, "
@@ -642,7 +666,8 @@ def settle_entry(entry_id: int, points: float, place: int, field: int, payout: i
                      (float(points), int(place), int(field), int(payout), time.time(), json.dumps(lineup),
                       entry_id))
         if payout:
-            _post(conn, user_id, "fantasy payout", int(payout), None, note=f"Fantasy: place {place} of {field}")
+            _post(conn, user_id, "fantasy payout", int(payout), None, note=f"Fantasy {CONTEST_NAMES.get(r['contest'], r['contest'])}, week {r['week']}: "
+                                                                   f"place {place} of {field}")
         conn.commit()
     finally:
         conn.close()

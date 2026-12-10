@@ -306,3 +306,19 @@ Checks: smoke only, 25 passed, with a new test for team groups (conference and T
 **Fixed on the way.** The logo map first loaded empty because a bare except hid a failed open; it now uses a full path and logs a warning. The season tabs still showed on phones because they sit in a tabs wrapper with a More menu; the shell now hides the wrapper too.
 
 Checks: smoke only, 26 passed, with a new test for logos and the phone shell. Phone screenshots of the board, Markets, a market's page and the player pool, and a desktop board, were looked at; no page is wider than the screen, no script errors, and the desktop layout is unchanged apart from the logos and the tighter scale.
+
+## Results, Activity and lineup tools
+
+**Ask.** Ron said Biscuit was hard to reach and needed its own way in across saves; that Activity made it hard to tell what had settled; that there was no way to see weekly contest results or to know whether a fantasy prize or a market win reached the account; and that the player pool, now 200 pages and more, needed a quick pick like a lottery ticket and a way to fill the rest of a half built lineup with the money left.
+
+**What was already true.** Prizes and payouts did reach the balance: a fantasy prize, a market payout and a won bet each post to the ledger when they settle. Nothing on screen said so, and settled fantasy entries did not appear in Activity at all.
+
+**Done.**
+- A Biscuit link in the site's main menu. It opens the account page, which now starts with a Play list of every season and saved dynasty, how much is in play in each, and a link to open another save. The season's own Biscuit pages light up the same menu link.
+- Activity in three segmented tabs. Open groups bets, market positions and fantasy entries in play, each with what it pays and when. Results is one list of everything settled across all three, newest first, with chips for each kind, a line counting won and lost and what was paid, and each card ending "Paid to Your Balance" or "Lost". Balance lists every ledger entry with the balance after it. Bet tickets say the same.
+- A New Results note at the top of Biscuit after anything settles: how many bets, markets and contests, what was paid and the net.
+- Fantasy has a Lobby and My Contests. My Contests shows live entries with their lineups and projection, and each result with place, points, the top five, the cash line, the lineup's points and the prize. It still shows after the season ends.
+- Lineup tools: Fill My Lineup (best projections for the money left, keeping your picks, then upgraded one swap at a time), Quick Pick (random, weighted toward better players), a Find link on each empty slot, a filter that starts on once a lineup is part built and shows only players who fit, and a sort menu (projection, value, FPPG, salary). The pool shows Value in place of Rost%, which moved to the value cell's tooltip. On phones the lineup and its buttons come first.
+- Ledger notes now name the contest (Fantasy Main Slate entry, week 4).
+
+Checks: smoke only, 27 passed, with a new test for Quick Pick, Fill, Find and slot placement, and the fantasy settlement test now checks My Contests, the Results chip and the Balance tab. Phone screenshots of the account page, Activity (Open, Results, Balance), the Fantasy lobby, Find for a defender, and My Contests, plus desktop shots of the lobby and the account page, were looked at; nothing is wider than the screen and there are no script errors.
