@@ -66,14 +66,14 @@
   <dl class="bk-sum sg-wide" style="max-width:640px">
     <div><dt>Product</dt><dd>A betting app inside a college sport sim</dd></div>
     <div><dt>Character</dt><dd>A ticket window: quick, counted, plain</dd></div>
-    <div><dt>World</dt><dd>Night games under lights: dark slate, with emerald, rose, and amber</dd></div>
+    <div><dt>World</dt><dd>The logo on white: logo navy, coin gold, and the outline's teal, with coral for No</dd></div>
     <div><dt>Moments</dt><dd>The slip's return; a settled win</dd></div>
     <div><dt>Signature</dt><dd>The gold and teal logo</dd></div>
   </dl>
-  <p class="dim bk-small">Why it is dark when the rest of the site is light: a betting app is a room of its own. The dark panel marks where the stats site stops and the book begins.</p>
+  <p class="dim bk-small">Biscuit is its own page under the site nav. A navy band carries the wordmark, where you are, the odds switch, the balance, status, and the four modes. Light is the default, as on the rest of the site; a dark look is on the account page.</p>
 
   <h2 id="color">Color</h2>
-  <p>One layered slate ramp, three text roles, and three accents that each mean one thing. Contrast is worked out from the values, not guessed. Text needs 4.5 to 1; control borders need 3 to 1.</p>
+  <p>White cards on a cool gray page, three text roles, and the logo's colors, each with one job. Contrast is worked out from the values, not guessed. Text needs 4.5 to 1; control borders need 3 to 1.</p>
   <div class="table-scroll"><table>
     <caption class="sr-only">Biscuit color tokens</caption>
     <thead><tr><th scope="col">Color</th><th scope="col">Token</th><th scope="col">Value</th><th scope="col">Use</th><th scope="col" class="num">On page</th><th scope="col" class="num">On card</th></tr></thead>
@@ -83,20 +83,30 @@
       <td class="num">{{ c.on_bg }}:1</td><td class="num">{{ c.on_panel }}:1</td></tr>{% endfor %}
     </tbody>
   </table></div>
-  <p class="dim bk-small">Hairlines between cards are white at 8 percent. Emerald means yes, go, and chosen: the main button, Yes shares, a price on your slip, money won, the focus ring. Rose means no and loss: No shares, money lost, a price that fell. Amber means a boost, a prize, or status progress. Tinted fills use the accent at 10 to 15 percent with a 45 percent border. Never use an accent for decoration.</p>
+  <p class="dim bk-small">Navy means chosen: a price on your slip turns solid navy with a gold check. Gold means go and money: the main button, the balance, boost prices, the current tab. Teal means yes and won. Coral means no and lost. Tinted fills pair a pale tint with a darker border of the same color. Never use an accent for decoration.</p>
+  <h3>Dark look</h3>
+  <div class="table-scroll"><table>
+    <caption class="sr-only">Biscuit color tokens in the dark look</caption>
+    <thead><tr><th scope="col">Color</th><th scope="col">Token</th><th scope="col">Value</th><th scope="col">Use</th><th scope="col" class="num">On page</th><th scope="col" class="num">On card</th></tr></thead>
+    <tbody>{% for c in colors_dark %}<tr>
+      <td><span class="sg-swatch" style="background: {{ c.hex }}" aria-hidden="true"></span></td>
+      <th scope="row"><code>{{ c.token }}</code></th><td><code>{{ c.hex }}</code></td><td>{{ c.use }}</td>
+      <td class="num">{{ c.on_bg }}:1</td><td class="num">{{ c.on_panel }}:1</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
 
   <h2 id="type">Type</h2>
   <div class="table-scroll"><table>
     <caption class="sr-only">Type styles</caption>
     <thead><tr><th scope="col">Style</th><th scope="col">Sample</th><th scope="col">Family, size, weight</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Logo</th><td>{{ bk.wordmark() }}</td><td>Ron's art: the round mascot badge and the wordmark, images 52 and 44 tall (42 and 34 on phones), on the ink panel only. Their gold and teal stay in the art.</td></tr>
-      <tr><th scope="row">Page heading</th><td><span style="font-size: var(--bk-type-title-s);font-weight: var(--bk-weight-strong)">Week 4: 141 games</span></td><td>System UI, 18, 600</td></tr>
-      <tr><th scope="row">Card heading</th><td><span style="font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">Moneyline</span></td><td>System UI, 15, 500</td></tr>
+      <tr><th scope="row">Logo</th><td>{{ bk.wordmark() }}</td><td>Ron's art: the wordmark, 40 tall in the band (26 on phones), and the round mascot badge beside the status. Always on the navy band.</td></tr>
+      <tr><th scope="row">Section title</th><td><span style="font-family: var(--bk-display);font-size: 32px;font-weight: 800">Week 4 • 141 Games</span></td><td>Big Shoulders Display, 32, 800</td></tr>
+      <tr><th scope="row">Card heading</th><td><span style="font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">Moneyline</span></td><td>Geist, 15, 500</td></tr>
       <tr><th scope="row">Body</th><td>Pick a price to add it to the slip.</td><td>System UI, 15, regular, line height 1.45</td></tr>
-      <tr><th scope="row">Label</th><td class="dim" style="font-size: var(--bk-type-label-l)">Profit if it wins</td><td>System UI, 13, regular, second text color</td></tr>
-      <tr><th scope="row">Lead figure</th><td><span class="bk-figs" style="display:inline;margin:0"><span style="font-variant-numeric:tabular-nums;font-size: var(--bk-type-display)">₳1,240,500</span></span></td><td>System UI, 32, regular, tabular figures</td></tr>
-      <tr><th scope="row">Price</th><td><span style="font-variant-numeric:tabular-nums;font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">−110 +245</span></td><td>System UI, 15, 500, tabular figures</td></tr>
+      <tr><th scope="row">Label</th><td class="dim" style="font-size: var(--bk-type-label-l)">Profit if it wins</td><td>Geist, 13, regular, muted text</td></tr>
+      <tr><th scope="row">Lead figure</th><td><span class="bk-figs" style="display:inline;margin:0"><span style="font-family: var(--bk-display);font-weight:800;font-size: 34px">₳1,240,500</span></span></td><td>Big Shoulders Display, 34, 800</td></tr>
+      <tr><th scope="row">Price</th><td><span style="font-variant-numeric:tabular-nums;font-size: var(--bk-type-body-l);font-weight: var(--bk-weight-medium)">−110 +245</span></td><td>Geist, 15, 500, tabular figures</td></tr>
     </tbody>
   </table></div>
   <p class="dim bk-small">System UI is each device's own interface face: SF Pro on Apple, Roboto on Android, Segoe UI on Windows. Those faces are drawn for small screens, which is why the big betting apps use them or something close. The licensed display faces stay in the repo but are not loaded.</p>
@@ -148,7 +158,7 @@
     <div class="sg-cell"><a class="bk-btn" href="#buttons">Account</a><span>Link styled as a button</span></div>
     <div class="sg-cell"><button class="bk-btn go" type="button" disabled>Place bet</button><span>Disabled</span></div>
   </div>
-  <p class="dim bk-small">The primary button is emerald with dark text. Hover lifts the surface one step. Focus is a 2 pixel emerald ring, 2 pixels out, on every control. Icon buttons (copy a table, remove a player) are 28 pixels and carry a spoken label.</p>
+  <p class="dim bk-small">The primary button is gold with navy text. Secondary buttons are white with a navy outline. Hover shifts the fill one step. Focus is a 2 pixel teal ring, 2 pixels out, on every control (gold on the band). Icon buttons (copy a table, remove a player) are 30 pixels and carry a spoken label.</p>
   <pre><code>&lt;button class="bk-btn go" type="submit"&gt;Place bet&lt;/button&gt;
 &lt;button class="bk-btn" type="submit"&gt;Deposit ₳100,000&lt;/button&gt;</code></pre>
 
@@ -161,7 +171,7 @@
   </div>
   <pre><code>&lt;label class="bk-odd"&gt;&lt;input type="checkbox" name="pick" value="market|selection"&gt;
   &lt;span&gt;&lt;small&gt;−3.75&lt;/small&gt;&lt;b&gt;−110&lt;/b&gt;&lt;/span&gt;&lt;/label&gt;</code></pre>
-  <p class="dim bk-small">Chosen shows a check mark in the corner as well as emerald, so it never relies on color alone. Prices use American odds. Spreads and totals end in .25 or .75.</p>
+  <p class="dim bk-small">Chosen turns solid navy with a gold check mark in the corner, so it never relies on color alone. A price you already hold has a gold outline. Spreads and totals end in .25 or .75.</p>
 
   <h2 id="odds">Odds format</h2>
   <p>Two formats, one price. Trading is the default and reads like a brokerage: the return multiplier in bold (1.92x pays ₳1.92 for every ₳1 staked, stake included), the implied chance under it (1 over the multiplier, 52%), and the American price smallest. American shows only -110 or +150. The switch sits in the top bar and on the account page, and Biscuit remembers it.</p>
@@ -178,7 +188,7 @@
   <fieldset class="sg-wide" style="border:0;padding:0;margin:16px 0 0"><legend class="dim bk-small">Bet type</legend>
     <div class="bk-mode"><label><input type="radio" name="sg-mode" checked><span>Singles</span></label><label><input type="radio" name="sg-mode"><span>Parlay</span></label></div>
   </fieldset>
-  <p class="dim bk-small">The modes sit in one segmented bar. The chosen item is a surface one step up with a hairline, and carries <code>aria-current</code> or a checked radio. A count sits in an emerald badge, with its meaning in hidden text for screen readers. Filter chips are pills; the chosen one is filled light.</p>
+  <p class="dim bk-small">The modes are tabs along the bottom of the navy band, with a gold underline on the current one and <code>aria-current</code>; on phones they become a tab bar pinned to the bottom. Kinds of market and Open or Settled use the same underline tabs on the page. A count sits in a gold badge, with its meaning in hidden text for screen readers. Filter chips are white pills; the chosen one is filled navy.</p>
 
   <h2 id="slip">Bet slip</h2>
   <div class="bk-slip sg-wide" style="position:static">
@@ -281,6 +291,7 @@
   <h2 id="history">Version history</h2>
   <ol>
     <li>December 10, 2026: Results and lineup tools. Biscuit in the site's main menu, opening a list of every season. Activity in three segmented tabs (Open, Results, Balance) with every bet, position and contest in one results list, and each win marked as paid to your balance. My Contests beside the Fantasy lobby. Fill My Lineup, Quick Pick, a Find link on each empty slot, a filter for players who fit the money left, and a sort menu. On phones the lineup comes before the contests, and a search or Find puts the players first.</li>
+    <li>December 10, 2026: Light redesign. Biscuit becomes its own page under the site nav on every screen size, with a logo navy band for the wordmark, the season and week, the odds switch, the balance in gold, status, and the four modes as tabs with a gold underline. White cards on a cool gray page. A picked price turns navy; the main button is gold; Yes and won are teal, No and lost are coral. Big Shoulders Display for section titles and big figures, Geist for the rest. Boosts are navy price blocks with the new price in gold. Markets become a list of rows with the chance, the week's move, Yes and No, and a plus for the combo ticket, which now sits beside the list. Contests become a table. The bet slip, trade ticket and lineup get navy headings. A dark look is on the account page.</li>
     <li>December 9, 2026: App shell and team logos. On phones Biscuit fills the screen like an app: the site header, breadcrumb, season tabs and footer are hidden, the top bar sticks with a back arrow to the season, and the four modes become a tab bar fixed to the bottom with icons and counts. A denser scale (11 to 28) and one radius of 8. Game rows lose their boxes for dividers. Boosts scroll sideways. Team logos from the tennis sim's art replace the letter badges for 336 of 344 schools.</li>
     <li>December 9, 2026: Phone pass. System UI type in place of the licensed faces; Top 25 and conference chips on the board, Markets and the player pool, in one row that scrolls sideways on phones; poll rank and record beside each team; a conference line on each game; phone game rows without badges and with the line and price only; player pool rows in three lines on phones; a one row top bar on phones; a market's page with even price boxes and Buy Yes and Buy No pinned to the bottom of a phone screen.</li>
     <li>December 9, 2026: Phase 2 markets. Program and H2H tabs in Markets, + Combo Yes and No buttons on every card, and a Combo Ticket above the cards with its legs, the multiplier chain, Max Payout and limits. The ticket header reads N-Leg Combo.</li>

@@ -14,14 +14,13 @@
 {% endblock %}
 
 {% block content %}
-<div class="page-header">
+<div class="bk bk-app{% if bk_look() == 'dark' %} dark{% endif %}">
   <h1 class="sr-only">Your Biscuit account</h1>
-  <div class="subtitle">Lifetime Account • All Seasons and Dynasties</div>
-</div>
-
-<div class="bk">
-  {{ bk.top(status, life.balance, deposit_step, '/stats/biscuit', note='Since ' ~ since_text, account=false, fmt=odds_fmt) }}
-
+  <div class="bk-band"><div class="bk-wrap">
+  {{ bk.top(status, life.balance, deposit_step, '/stats/biscuit', title='Lifetime Account', note='All seasons and dynasties since ' ~ since_text, account=false, fmt=odds_fmt) }}
+  <div class="bk-tabsrow"><nav class="bk-sub" aria-label="Account" style="margin-left:0"><a href="/stats/biscuit" aria-current="page">Account</a><a href="/stats/biscuit/style">Style Guide</a></nav></div>
+  </div></div>
+  <div class="bk-wrap bk-body">
   {% if err %}<p class="bk-note err" role="alert">{{ err }}</p>{% endif %}
   {% if ok %}<p class="bk-note ok" role="status">{{ ok }}</p>{% endif %}
 
@@ -39,7 +38,7 @@
 
   <div class="bk-hero">
   <div>
-  <h2 id="status-h">Status{{ bk.info('i-status', 'Winnings are your profit on won bets, market positions, and fantasy entries. Losses never reduce them. Each level raises your wager limits.', 'How status works') }}</h2>
+  <h2 id="status-h" style="margin-top:0">Status{{ bk.info('i-status', 'Winnings are your profit on won bets, market positions, and fantasy entries. Losses never reduce them. Each level raises your wager limits.', 'How status works') }}</h2>
   <p><strong>{{ status.tier }}</strong> • Lvl {{ status.level }}/{{ status.levels }} • {{ bk.money(status.winnings) }} Lifetime Winnings</p>
   {% if status.next %}
   <div class="bk-bar" role="img" aria-label="{{ status.progress }} percent of the way to {{ status.next }}"><span style="width: {{ status.progress }}%"></span></div>
@@ -89,7 +88,7 @@
   <p class="dim bk-small">Every prize, payout and sale goes straight to this balance. A season's Activity tab lists every change.</p>
 
   <h2>Recent Bets</h2>
-  {% for b in recent %}{{ bk.ticket(b, '', odds_fmt) }}{% else %}<p>No Bets Yet</p>{% endfor %}
+  {% if recent %}<div class="bk-tickets">{% for b in recent %}{{ bk.ticket(b, '', odds_fmt) }}{% endfor %}</div>{% else %}<p>No Bets Yet</p>{% endif %}
 
   <h2 id="study-h">Study Settings{{ bk.info('i-study', 'Biscuit is built to study how betting apps shape choices. These switches change the app, and the research log records how they were set.', 'About study settings') }}</h2>
   <form method="post" action="/stats/biscuit/settings" class="bk-settings">
@@ -97,6 +96,11 @@
       <legend>Odds Format{{ bk.info('i-odds', 'Trading shows each price as a return multiplier (1.92x pays ₳1.92 for every ₳1) with the chance it implies. American shows -110 and +150. Both describe the same price.', 'About odds formats') }}</legend>
       <label><input type="radio" name="odds" value="trade"{% if odds_fmt == 'trade' %} checked{% endif %}> Trading (Multiplier and %)</label>
       <label><input type="radio" name="odds" value="us"{% if odds_fmt == 'us' %} checked{% endif %}> American (-110 / +150)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Look</legend>
+      <label><input type="radio" name="look" value="light"{% if bk_look() == 'light' %} checked{% endif %}> Light</label>
+      <label><input type="radio" name="look" value="dark"{% if bk_look() == 'dark' %} checked{% endif %}> Dark</label>
     </fieldset>
     <fieldset>
       <legend>Persuasion Patterns{{ bk.info('i-hooks', 'On: a Winner banner that shows only wins, a wager filled in for you, quick amount buttons, and nudges on the slip. Off: settled bets show as a plain net result, you enter every wager, and boosts show their edge.', 'About persuasion patterns') }}</legend>
@@ -113,5 +117,6 @@
     <a class="bk-btn" href="/stats/biscuit/events.csv">Export CSV</a>
   </form>
   <p class="dim bk-small"><a href="/stats/biscuit/style">Style Guide</a></p>
+  </div>
 </div>
 {% endblock %}
