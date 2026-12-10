@@ -1148,6 +1148,8 @@ Teams maintain a **36-player active game-day roster**. All active players are el
 
 Biscuit is the league's betting, markets and fantasy app. It replaces DraftyQueenz, whose old contest stays on a classic page. Biscuit is for college seasons and has five modes: Sportsbook, Markets, Fantasy, Pick 'em and Activity. Open it from Biscuit in a season's menu; the old DraftyQueenz address leads there.
 
+**Playing the next week.** Biscuit's top bar has a sim button for the season's next step: the next week, then the bowls and the playoffs. It plays them like the season page does and brings you back to Biscuit's results when the games are final, so you never leave Biscuit to advance the season. On phones the button sits in the row under the logo.
+
 **The account.** You have one Biscuit account, kept across every season and dynasty you play. It is counted in bucks (₳), the same money as the NIL world, but nothing in it ever goes back into a team, a player or a program's budgets. It opens with ₳250,000. You can add ₳100,000 at a time whenever you like; the account counts what you added, so its net shows what you won against what you put in. The account page shows your balance, lifetime net, betting profit, record, return on stakes, a balance chart, your results by season and your recent bets.
 
 **Net.** Net is your balance plus everything still in play (open stakes, open market positions at cost, and open fantasy, Pick 'em and pool fees), minus what you put in. Buying a position or entering a contest moves bucks into play; it is not a loss until it settles.

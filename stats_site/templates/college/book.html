@@ -28,7 +28,7 @@
 <div class="bk bk-app{% if odds_fmt == 'trade' %} trade{% endif %}{% if bk_look() == 'dark' %} dark{% endif %}">
   <h1 class="sr-only">Biscuit</h1>
   <div class="bk-band"><div class="bk-wrap">
-  {{ bk.top(status, account.balance, deposit_step, request.url.path ~ ('?' ~ request.url.query if request.url.query else ''), fmt=odds_fmt, title=season_name, pill=('Postseason' if week and week >= 900 else 'Week ' ~ week if week else 'Season complete'), home='/stats/college/' ~ session_id ~ '/') }}
+  {{ bk.top(status, account.balance, deposit_step, request.url.path ~ ('?' ~ request.url.query if request.url.query else ''), fmt=odds_fmt, title=season_name, pill=('Postseason' if week and week >= 900 else 'Week ' ~ week if week else 'Season complete'), home='/stats/college/' ~ session_id ~ '/', sim=sim, sim_action='/stats/college/' ~ session_id ~ '/advance') }}
 
   {% set n_act = open_bets|length + positions_open|length + entries|selectattr('status', 'equalto', 'open')|list|length %}
   {% set modes = [('lines', 'Sportsbook'), ('markets', 'Markets'), ('fantasy', 'Fantasy'), ('pickem', "Pick 'em"), ('bets', 'Activity')] %}
@@ -56,6 +56,7 @@
     {% for v, label in [('fantasy', 'Salary cap'), ('bestball', 'Best ball')] %}<a href="{{ here }}?view={{ v }}"{% if view == v %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
   </nav>
   {% endif %}
+  {{ bk.sim_button(sim, '/stats/college/' ~ session_id ~ '/advance', '/stats/college/' ~ session_id ~ '/', 'phone') }}
   </div>
   </div></div>
 

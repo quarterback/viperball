@@ -2208,7 +2208,10 @@ async def college_advance(request: Request, session_id: str):
             return RedirectResponse(f"{back}?err={quote(_SAVE_FAILED)}", status_code=303)
     elif what in sim_jobs.LABELS:
         sim_jobs.clear(session_id)
-        sim_jobs.start(session_id, what)
+        job = sim_jobs.start(session_id, what)
+        # Sims started from Biscuit come back to Biscuit's new results.
+        if form.get("then") == "biscuit":
+            job.landing = f"/stats/college/{session_id}/biscuit?view=bets&tab=settled"
     return RedirectResponse(back, status_code=303)
 
 
@@ -2252,6 +2255,8 @@ def college_job(session_id: str):
 def _job_landing(session_id, job):
     """Where to go when a sim finishes: the scores of the last week played,
     like a scores page the morning after, not the season page."""
+    if getattr(job, "landing", None):
+        return job.landing
     try:
         sess = _get_api()["get_session"](session_id)
         season = sess.get("season")
@@ -2305,6 +2310,14 @@ async def retry_save(request: Request, session_id: str):
 @router.get("/college/{session_id}/", response_class=HTMLResponse)
 def college_season(request: Request, session_id: str):
     api = _get_api()
+    # A sim started from Biscuit that already finished (a small league can
+    # play a week in a second) goes straight back to Biscuit's results.
+    from api import sim_jobs
+    done = sim_jobs.get(session_id)
+    if done is not None and not done.running and not done.error and getattr(done, "landing", None):
+        sim_jobs.clear(session_id)
+        from starlette.responses import RedirectResponse
+        return RedirectResponse(done.landing, status_code=303)
     try:
         sess = api["get_session"](session_id)
     except HTTPException:
@@ -7373,6 +7386,25 @@ def _book_fantasy(request, session_id, sess, season, acct, week):
             "totals": my["totals"]}
 
 
+def _bk_sim(session_id, sess, season):
+    """The sim button in Biscuit's top bar: the next step for the season's
+    phase, so you can play the next week without leaving Biscuit. None when
+    there is nothing to play; running when a sim is under way."""
+    from api import sim_jobs
+    job = sim_jobs.get(session_id)
+    if job is not None and job.running:
+        return {"running": True, "label": job.label}
+    phase = (sess or {}).get("phase")
+    if phase == "regular":
+        nxt = season.get_last_completed_week() + 1
+        return {"what": "week", "label": f"Sim week {nxt}"}
+    if phase == "bowls_pending":
+        return {"what": "bowls", "label": "Play bowls"}
+    if phase == "playoffs_pending":
+        return {"what": "playoffs", "label": "Play playoffs"}
+    return None
+
+
 def zlib_seed(text):
     import zlib
     return zlib.crc32(str(text).encode())
@@ -7804,7 +7836,7 @@ def college_book(request: Request, session_id: str):
     # Alpha: in the last closed block, which kinds of market the book priced worst.
     alpha = sorted(report[-1]["families"], key=lambda f: -f["value"]) if report else []
     return templates.TemplateResponse("college/book.html", _ctx(
-        request, section="biscuit", session_id=session_id,
+        request, section="biscuit", session_id=session_id, sim=_bk_sim(session_id, sess, season),
         season_name=getattr(season, "name", "Season"),
         week=week, board=board, view=view, game=game, mk=mk, fx=fx, gm=gm,
         gdesc={e["id"]: _bk_gdesc(e, sess) for e in entries_all if e["contest"] in acct.GAME_NAMES},

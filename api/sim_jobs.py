@@ -47,6 +47,7 @@ class Job:
     progress: str = ""
     error: Optional[str] = None
     start_week: Optional[int] = None
+    landing: Optional[str] = None      # where the browser goes when it ends
 
     @property
     def running(self) -> bool:
