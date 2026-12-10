@@ -45,7 +45,9 @@ Ratings (0 to 100) exist before anyone plays, so early in the season weigh ratin
 stats. Pass through_week to see stats as they stood after a week. The book's prices carry a
 deliberate error and a margin; an edge is a price whose implied chance is below yours.
 Player and game IDs are stable for a season; game IDs read week|home|away.
-Fantasy tools can also build and enter lineups when the player asks.
+Fantasy tools can also build and enter lineups when the player asks, and place_bet books
+sportsbook singles and parlays (quote_parlay prices one first). Size every stake against the
+balance so a losing week leaves the player able to keep playing.
 Write results as W 34-17 or L 24-17 and records as 7-3."""
 
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
@@ -548,6 +550,74 @@ def get_prediction_markets(session_id: str = "", type: str = "", team: str = "",
     out["types"] = dq_market.TYPE_LABEL
     out["fee"] = dq_market.FEE
     return out
+
+
+def _slip(picks: List[Dict[str, str]]) -> List[tuple]:
+    out = []
+    for p in picks or []:
+        mid, sel = str(p.get("market_id") or "").strip(), str(p.get("sel") or "").strip()
+        if not mid or not sel:
+            raise ValueError('Each pick needs market_id and sel from get_betting_board, or market_id "BOOST" '
+                             "and sel set to the boost's id.")
+        if (mid, sel) not in out:
+            out.append((mid, sel))
+    if not out:
+        raise ValueError("Add at least one pick.")
+    return out
+
+
+@mcp.tool(annotations=READ)
+def quote_parlay(picks: List[Dict[str, str]], session_id: str = "") -> Dict:
+    """The price of these picks as one parlay, without placing it: a list of {"market_id": ...,
+    "sel": ...} from get_betting_board. Legs from one game are priced together (a same game
+    parlay). Boosts can't go in a parlay. Shows the stake cap and the most a parlay may return."""
+    sid, sess, season, week, board = _board(session_id)
+    from engine import dq_account, dq_service
+    from engine.dq_book import PARLAY_LIMIT, PARLAY_MAX_RETURN, american
+    legs = dq_service.legs_for(board, season, _slip(picks))
+    if len(legs) < 2:
+        raise ValueError("A parlay takes two picks or more.")
+    if any(l.get("boost") for l in legs):
+        raise ValueError("A boosted price can be bet only as a single.")
+    q = dq_service.quote(board, legs)
+    mult = dq_account.status()["mult"]
+    return {"week": week, "odds": q["odds"], "american": american(q["odds"]),
+            "legs": [{"market_id": l["market"], "sel": l["sel"], "label": l["label"], "odds": l["odds"]}
+                     for l in legs],
+            "stake_limit": int(PARLAY_LIMIT * mult), "max_return": int(PARLAY_MAX_RETURN * mult),
+            "balance": dq_account.balance()}
+
+
+@mcp.tool(annotations=SPEND)
+def place_bet(picks: List[Dict[str, str]], stake: int, as_parlay: bool = False,
+              session_id: str = "") -> Dict:
+    """Place sportsbook bets, as the slip on the Biscuit page does. picks is a list of
+    {"market_id": ..., "sel": ...} from get_betting_board (for a boost, market_id "BOOST" and sel
+    its id). As singles, each pick is its own bet at this stake. With as_parlay, all picks are one
+    parlay at this stake. Charges the balance; the bets settle when their games are played. Size
+    the stake against the balance (get_biscuit_account) so a losing week leaves the player able
+    to keep playing."""
+    sid, sess, season = _open(session_id)
+    from engine import dq_account, dq_service
+    slip = _slip(picks)
+    stake = int(stake)
+    if as_parlay and len(slip) < 2:
+        raise ValueError("A parlay takes two picks or more. Place one pick as a single.")
+    stakes = {("BOOST|" if mid == "BOOST" else f"{mid}|") + sel: stake for mid, sel in slip}
+    try:
+        ids = dq_service.place(sid, sess, season, slip, stakes, parlay_stake=stake if as_parlay else 0)
+    except ValueError as e:
+        dq_account.log("reject", sid, {"reason": str(e), "picks": len(slip), "stake": stake,
+                                       "as": "parlay" if as_parlay else "single", "via": "mcp"})
+        raise
+    dq_account.log("confirm", sid, {"bets": ids, "picks": len(slip), "stake": stake,
+                                    "as": "parlay" if as_parlay else "single", "via": "mcp"})
+    placed = [b for b in dq_account.bets(session_id=sid, status="open", limit=200) if b["id"] in ids]
+    for b in placed:
+        for leg in b.get("legs", []):
+            leg.pop("fair_p", None)
+    return {"placed": placed, "staked": sum(b["stake"] for b in placed),
+            "balance": dq_account.balance()}
 
 
 @mcp.tool(annotations=READ)

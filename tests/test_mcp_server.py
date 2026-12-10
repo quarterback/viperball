@@ -40,7 +40,8 @@ def test_mcp_tools_data_and_fantasy(client):
                                        "clientInfo": {"name": "test", "version": "1"}})
     assert init.status_code == 200 and init.json()["result"]["serverInfo"]["name"] == "viperball"
     names = {t["name"] for t in _rpc(client, "tools/list").json()["result"]["tools"]}
-    assert {"list_seasons", "search_players", "get_fantasy_slate", "enter_contest", "simulate_week"} <= names
+    assert {"list_seasons", "search_players", "get_fantasy_slate", "enter_contest", "simulate_week",
+            "place_bet", "quote_parlay"} <= names
 
     sid = client.post("/sessions", json={}).json()["session_id"]
     client.post(f"/sessions/{sid}/season", json={}).raise_for_status()
@@ -89,6 +90,20 @@ def test_mcp_tools_data_and_fantasy(client):
     _call(client, "record_recommendation", session_id=sid, kind="fantasy", player_id=zbs[0], line=10,
           side="over", probability=0.5, approach="ratings", reasoning="test")
     assert _call(client, "review_recommendations", session_id=sid)["open"] == 4
+
+    # Place bets: a single and a parlay, priced first, charged to the balance.
+    before_bal = _call(client, "get_biscuit_account")["balance"]
+    ml1 = board["rows"][1]["markets"][0]
+    picks = [{"market_id": ml["market_id"], "sel": ml["options"][0]["sel"]},
+             {"market_id": ml1["market_id"], "sel": ml1["options"][1]["sel"]}]
+    q = _call(client, "quote_parlay", session_id=sid, picks=picks)
+    assert q["odds"] > 1 and len(q["legs"]) == 2 and "fair_p" not in json.dumps(q)
+    single = _call(client, "place_bet", session_id=sid, picks=picks[:1], stake=1_000)
+    parlay = _call(client, "place_bet", session_id=sid, picks=picks, stake=500, as_parlay=True)
+    assert single["staked"] == 1_000 and parlay["placed"][0]["kind"] == "parlay"
+    assert parlay["balance"] == before_bal - 1_500 and "fair_p" not in json.dumps(parlay)
+    open_kinds = sorted(t["kind"] for t in _call(client, "get_my_bets", session_id=sid, status="open")["tickets"])
+    assert open_kinds == ["parlay", "single"]
 
     # Pick 'em and the pools.
     pk = _call(client, "get_pickem_lines", session_id=sid, stat="fpts", limit=200)
