@@ -332,9 +332,9 @@ def test_fantasy_lineup_entry_and_settlement(tmp_path, monkeypatch, fresh_db):
     res = client.get(page + "?view=bets&tab=settled&act=fantasy").text
     assert "Main Slate" in res
     money = client.get(page + "?view=bets&tab=money").text
-    assert "Fantasy Entry" in money
+    assert "Fantasy Main Slate entry" in money
     if done[0]["payout"]:
-        assert "Fantasy Prize" in money
+        assert "<b>Prize</b>" in money
 
 
 def test_same_game_parlays_boosts_and_cash_out(tmp_path, monkeypatch, fresh_db):
@@ -745,3 +745,73 @@ def test_light_look_by_default_and_dark_as_an_option(tmp_path, monkeypatch, fres
     client.post("/stats/biscuit/settings", data={"look": "light", "hooks": "1", "log": "1", "odds": "trade"})
     assert dq_account.setting("look") == "light"
     assert 'name="look" value="dark"' in client.get("/stats/biscuit").text
+
+
+def test_pickem_survivor_bracket_and_best_ball(tmp_path, monkeypatch, fresh_db):
+    """The four picking and pool games: enter through the page, settle from
+    the season's own results, and show in Activity and on the ledger."""
+    from engine import dq_games
+    import api.main as api
+    client, sid, base = _season(tmp_path, monkeypatch, n=8, games=3, playoff=4)
+    client.post(base + "/season/simulate-week", json={}).raise_for_status()
+    page = f"/stats/college/{sid}/biscuit"
+    play = page + "/play"
+    r = client.get(page + "?view=pickem").text
+    assert "Pick " in r and "Higher or lower" in r and 'aria-pressed="false"' in r
+    sess = api.sessions[sid]
+
+    def go(data, view):
+        r = client.post(play, data=dict(data, _back=page + "?view=" + view), follow_redirects=False)
+        return r.headers["location"]
+
+    # Higher or lower: two teams, two picks, Power.
+    week = min(int(l.split("|")[0]) for l in dq_games.state(sess)["pickem"]["lines"])
+    lines = dq_games.state(sess)["pickem"]["lines"][str(week)]
+    a = lines[0]
+    b = next(l for l in lines if l["team"] != a["team"])
+    assert "err=" in go({"game": "pickem", "action": "enter", "mode": "power", "stake": "1000"}, "pickem")
+    go({"game": "pickem", "action": "pick", "line": a["id"], "side": "higher"}, "pickem")
+    go({"game": "pickem", "action": "pick", "line": b["id"], "side": "lower"}, "pickem")
+    loc = go({"game": "pickem", "action": "enter", "mode": "flex", "stake": "1000"}, "pickem")
+    assert "Flex+needs+3" in loc or "Flex%20needs%203" in loc
+    before = dq_account.balance()
+    assert "ok=" in go({"game": "pickem", "action": "enter", "mode": "power", "stake": "1000"}, "pickem")
+    assert dq_account.balance() == before - 1000
+    assert dq_games.break_even(2) == pytest.approx(0.577, abs=0.001)
+
+    # Survivor and best ball.
+    assert "ok=" in go({"game": "survivor", "action": "join"}, "survivor")
+    assert "err=" in go({"game": "survivor", "action": "join"}, "survivor")
+    assert "ok=" in go({"game": "bestball", "action": "join"}, "bestball")
+    assert "ok=" in go({"game": "bestball", "action": "auto"}, "bestball")
+    roster = dq_games.bestball(sess)["rosters"]["You"]
+    assert len(roster) == dq_games.BESTBALL_ROUNDS
+    groups = [dq_games.GROUP_OF[p["pos"]] for p in roster]
+    assert all(groups.count(g) == n for g, _, _, n in dq_games.GROUPS)
+    act = client.get(page + "?view=bets").text
+    assert "and pools" in act and "Best ball league" in act
+
+    # Agents read the pools without the AI managers' settings.
+    assert "noise" not in json.dumps(dq_games.public_view(sess))
+
+    # Play the regular season, then fill in and enter the bracket.
+    client.post(base + "/season/simulate-rest", json={}).raise_for_status()
+    client.get(page + "?view=bracket")
+    st = dq_games.bracket_state(sess, sess["season"], sid)
+    assert st and st["open"] and len(st["seeds"]) == 4
+    assert "err=" in go({"game": "bracket", "action": "enter"}, "bracket")
+    for rd in dq_games.bracket_shape(4):
+        cur = dq_games.bracket_matchups(st["seeds"], st["picks"])[rd["round"]]
+        for m in cur["matchups"]:
+            go({"game": "bracket", "action": "pick", "key": m["key"], "team": m["a"]}, "bracket")
+    assert "ok=" in go({"game": "bracket", "action": "enter"}, "bracket")
+    client.post(base + "/season/playoffs").raise_for_status()
+    client.get(page + "?view=bracket")
+    done = {e["contest"]: e for e in dq_account.entries(sid)}
+    for k in ("pickem", "survivor", "bracket", "bestball"):
+        assert done[k]["status"] == "settled", k
+    assert done["bracket"]["field"] == dq_games.BRACKET_FIELD
+    res = client.get(page + "?view=bets&tab=settled&act=games").text
+    assert "Bracket challenge" in res and "Survivor" in res
+    money = client.get(page + "?view=bets&tab=money").text
+    assert "em entry" in money and "Best ball entry" in money

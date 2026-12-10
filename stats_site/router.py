@@ -7211,10 +7211,30 @@ _BK_POOL_SORTS = {"proj": "Projection", "value": "Value", "fppg": "FPPG",
                   "sal_hi": "Salary, high", "sal_lo": "Salary, low"}
 
 
+def _bk_gdesc(e, sess=None) -> dict:
+    """A title and short detail for a Pick 'em or pool entry. Open pool
+    entries read their picks and roster from the season, where they live."""
+    from engine import dq_games
+    d = dq_games.describe(e)
+    if e["status"] == "open" and sess is not None:
+        if e["contest"] == "survivor":
+            pool = dq_games.survivor_pool(sess) or {}
+            picks = (pool.get("you") or {}).get("picks") or {}
+            d["items"] = [f"Week {w}: {t}" for w, t in sorted(picks.items(), key=lambda x: int(x[0]))] or ["No pick yet"]
+        elif e["contest"] == "bestball":
+            lg = dq_games.bestball(sess) or {}
+            mine = (lg.get("rosters") or {}).get("You") or []
+            d["items"] = ([f"Draft in progress, {len(mine)} of {dq_games.BESTBALL_ROUNDS} drafted"]
+                          if len(mine) < dq_games.BESTBALL_ROUNDS else [p["name"] for p in mine])
+        elif e["contest"] == "bracket":
+            d["items"] = [f"Champion pick: {e['lineup'].get('champion')}"]
+    return d
+
+
 def _bk_fx_mine(st, acct, session_id) -> dict:
     """My Contests: live entries and results, each with the top of its standings."""
     from engine import dq_fantasy
-    mine = acct.entries(session_id)
+    mine = [e for e in acct.entries(session_id) if e["contest"] not in acct.GAME_NAMES]
     past = [e for e in mine if e["status"] == "settled"]
     pending = [e for e in mine if e["status"] == "open"]
     for e in mine:
@@ -7459,6 +7479,180 @@ async def college_book_fantasy(request: Request, session_id: str):
     return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
 
 
+#: Biscuit's picking games and pools, and the mode each one sits under.
+BK_GAME_VIEWS = {"pickem": "pickem", "survivor": "pickem", "bracket": "pickem", "bestball": "fantasy"}
+
+
+def _bk_games(request, session_id, sess, season, acct, view, board):
+    """Data for Pick 'em (higher or lower), Survivor, Bracket and Best ball."""
+    from engine import dq_games as G, dq_service
+    from engine.dq_book import next_games
+    book = dq_service.get_book(session_id, sess)
+    teams = _bk_teams(season)
+    out = {"view": view, "teams": teams}
+    if view == "pickem":
+        week, games = next_games(season)
+        out["week"] = week
+        if week is None:
+            return out
+        lines = G.pickem_lines(sess, season, book, week, games)
+        started = {f"{g.week}|{g.home_team}|{g.away_team}" for g in games if g.completed}
+        lines = [l for l in lines if l["game"] not in started]
+        slip = G.pickem_slip(sess, week)
+        by_id = {l["id"]: l for l in lines}
+        for k in [k for k in slip if k not in by_id]:
+            slip.pop(k)
+        stat = request.query_params.get("stat") or ""
+        if stat not in G.STAT_LABEL:
+            stat = ""
+        q = (request.query_params.get("q") or "").strip().lower()
+        shown = [l for l in lines if (not stat or l["stat"] == stat)
+                 and (not q or q in l["name"].lower() or q in l["team"].lower())]
+        for l in shown:
+            l["pos_ab"] = _BK_POS.get(l["pos"], l["pos"])
+            l["side"] = slip.get(l["id"])
+        picks = [dict(by_id[k], side=v, pos_ab=_BK_POS.get(by_id[k]["pos"], by_id[k]["pos"])) for k, v in slip.items()]
+        n = len(picks)
+        mine = [e for e in acct.entries(session_id, week=week) if e["contest"] == "pickem"]
+        out.update({
+            "lines": shown, "pg": _bk_page(request, shown, BK_PAGE["pool"]), "n_lines": len(lines),
+            "stat": stat, "q": q, "stats": G.PICKEM_STATS, "stat_label": G.STAT_LABEL, "stat_short": G.STAT_SHORT,
+            "picks": picks, "n": n, "teams_in": len({p["team"] for p in picks}),
+            "power": G.POWER, "flex": G.FLEX, "min": G.MIN_PICKS, "max": G.MAX_PICKS,
+            "pay_power": G.pickem_payout(n, "power") if n >= G.MIN_PICKS else None,
+            "pay_flex": G.pickem_payout(n, "flex") if n >= 3 else None,
+            "be_power": G.break_even(n, "power") if n >= G.MIN_PICKS else None,
+            "be_flex": G.break_even(n, "flex") if n >= 3 else None,
+            "limit": int(G.PICKEM_LIMIT * acct.status()["mult"]), "live": [e for e in mine if e["status"] == "open"]})
+    elif view == "survivor":
+        pool = G.survivor_pool(sess)
+        week = G.next_regular_week(season)
+        chance = {}
+        this_week = {(g.home_team, g.away_team) for g in (G.week_games(season, week) if week else [])}
+        for g in (board or {}).get("games", []):
+            if (g.get("home"), g.get("away")) not in this_week:
+                continue
+            for m in g["markets"]:
+                if m.get("kind") == "moneyline":
+                    z = sum(1 / o["odds"] for o in m["options"])
+                    for o in m["options"]:
+                        chance[o["sel"]] = round(100 / o["odds"] / z)
+        used = {}
+        if pool:
+            used = {t: int(w) for w, t in pool["you"]["picks"].items() if week is None or int(w) != week}
+        rows = []
+        for g in (G.week_games(season, week) if week else []):
+            rows.append({"home": g.home_team, "away": g.away_team, "done": g.completed})
+        # Biggest favorite first, the way survivor apps list a week.
+        rows.sort(key=lambda r: -max(chance.get(r["home"], 0), chance.get(r["away"], 0)))
+        history = []
+        if pool:
+            sched = {}
+            for g in getattr(season, "schedule", []) or []:
+                for t in (g.home_team, g.away_team):
+                    sched[(g.week, t)] = g
+            for w, t in sorted(pool["you"]["picks"].items(), key=lambda x: int(x[0])):
+                g = sched.get((int(w), t))
+                res = None
+                if g is not None and g.completed:
+                    res = "won" if G.winner(g) == t else "lost"
+                history.append({"week": int(w), "team": t, "result": res, "auto": w in pool["you"]["auto"],
+                                "score": (f"{g.away_team} {g.away_score:g}, {g.home_team} {g.home_score:g}"
+                                          if g is not None and g.completed else "")})
+            alive = sum(1 for m in [pool["you"]] + pool["ai"] if not m["out"])
+        else:
+            alive = None
+        pot = G.pool_payouts(G.SURVIVOR_FEE, G.SURVIVOR_FIELD, G.SURVIVOR_RAKE, (1.0,))[0]
+        out.update({"pool": pool, "week": week, "games": rows, "chance": chance, "used": used,
+                    "pick": (pool["you"]["picks"].get(str(week)) if pool and week else None),
+                    "history": history, "alive": alive, "fee": G.SURVIVOR_FEE, "field": G.SURVIVOR_FIELD,
+                    "pot": pot})
+    elif view == "bracket":
+        st = G.bracket_state(sess, season, session_id)
+        pays = G.pool_payouts(G.BRACKET_FEE, G.BRACKET_FIELD, G.BRACKET_RAKE, G.BRACKET_SHARES)
+        out.update({"st": st, "fee": G.BRACKET_FEE, "field": G.BRACKET_FIELD, "pays": pays})
+        if st:
+            rounds = G.bracket_matchups(st["seeds"], st["picks"])
+            results = G.bracket_results(season, st["seeds"])
+            for rd in rounds:
+                for m in rd["matchups"]:
+                    m["won"] = results.get(rd["round"], set())
+            need = sum(len(r["matchups"]) for r in rounds)
+            standings = None
+            if st.get("entry"):
+                mine = G.bracket_score(st["seeds"], st["picks"], results)
+                field = sorted([{"name": a["name"], "points": G.bracket_score(st["seeds"], a["picks"], results)}
+                                for a in st["ai"]] + [{"name": "You", "points": mine}], key=lambda r: -r["points"])
+                place = 1 + sum(1 for r in field if r["points"] > mine)
+                standings = {"top": field[:5], "place": place, "points": mine,
+                             "you_shown": any(r["name"] == "You" for r in field[:5])}
+            out.update({"rounds": rounds, "need": need, "made": len(st["picks"]),
+                        "champion": st["picks"].get(f"{len(rounds) - 1}|0"), "standings": standings,
+                        "max_points": sum(r["points"] * len(r["matchups"]) for r in rounds)})
+    elif view == "bestball":
+        lg = G.bestball(sess)
+        pays = G.pool_payouts(G.BESTBALL_FEE, G.BESTBALL_TEAMS, G.BESTBALL_RAKE, G.BESTBALL_SHARES)
+        out.update({"lg": lg, "fee": G.BESTBALL_FEE, "size": G.BESTBALL_TEAMS, "rounds": G.BESTBALL_ROUNDS,
+                    "pays": pays, "groups": G.GROUPS, "open": G.next_regular_week(season) is not None,
+                    "slot_ab": _BK_SLOT})
+        if lg:
+            oc = G._bb_on_clock(lg)
+            mine = lg["rosters"]["You"]
+            have = {}
+            for p in mine:
+                have[G.GROUP_OF[p["pos"]]] = have.get(G.GROUP_OF[p["pos"]], 0) + 1
+            out.update({"drafting": oc is not None, "on_clock": oc, "mine": mine, "have": have,
+                        "round": (len(lg["picks"]) // G.BESTBALL_TEAMS + 1) if oc else None,
+                        "recent": list(reversed(lg["picks"][-6:])),
+                        "standings": G.bestball_standings(lg) if lg["scores"] else None,
+                        "lineup": (lg.get("lineups") or {}).get(max(lg["scores"], key=int)) if lg["scores"] else None,
+                        "last_week": max((int(w) for w in lg["scores"]), default=None)})
+            if oc is not None:
+                need = G._needs(mine)
+                pos = request.query_params.get("pos") or ""
+                q = (request.query_params.get("q") or "").strip().lower()
+                avail = [p for p in G.bestball_available(sess, season)
+                         if (not pos or G.GROUP_OF[p["pos"]] == pos) and (not q or q in p["name"].lower()
+                                                                          or q in p["team"].lower())]
+                avail.sort(key=lambda p: -p["proj"])
+                for p in avail:
+                    p["pos_ab"] = _BK_POS.get(p["pos"], p["pos"])
+                    p["full"] = need.get(G.GROUP_OF[p["pos"]], 0) <= 0
+                out.update({"pg": _bk_page(request, avail, BK_PAGE["pool"]), "pos": pos, "q": q})
+    return out
+
+
+@router.post("/college/{session_id}/biscuit/play")
+async def college_book_play(request: Request, session_id: str):
+    """Pick 'em, Survivor, Bracket and Best ball. The rules live in
+    engine.dq_games.act, which an agent tool can call the same way."""
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_games, dq_service
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
+    form = await request.form()
+    game = str(form.get("game") or "")
+    home = f"/stats/college/{session_id}/biscuit"
+    back = str(form.get("_back") or f"{home}?view={game}")
+    if not back.startswith(home):
+        back = f"{home}?view={game}"
+    anchor = ""
+    if "#" in back:
+        back, anchor = back.split("#", 1)
+        anchor = "#" + anchor
+    sep = "&" if "?" in back else "?"
+    try:
+        msg = dq_games.act(session_id, sess, season, dq_service.get_book(session_id, sess), game,
+                           str(form.get("action") or ""), line=form.get("line"), side=form.get("side"),
+                           mode=form.get("mode"), stake=form.get("stake"), team=form.get("team"),
+                           game_key=form.get("key"), player=form.get("player"))
+    except ValueError as e:
+        return RedirectResponse(back + sep + "err=" + quote(str(e)) + anchor, status_code=303)
+    return RedirectResponse(back + sep + "ok=" + quote(msg) + anchor, status_code=303)
+
+
 @router.get("/college/{session_id}/draftyqueenz")
 def college_book_old_address(session_id: str):
     """DraftyQueenz is now Biscuit."""
@@ -7540,6 +7734,7 @@ def college_book(request: Request, session_id: str):
         f["won"] += 1 if b["status"] == "won" else 0
     mk = _book_markets(request, session_id, sess, season, acct) if view == "markets" else None
     fx = _book_fantasy(request, session_id, sess, season, acct, week) if view == "fantasy" else None
+    gm = _bk_games(request, session_id, sess, season, acct, view, board) if view in BK_GAME_VIEWS else None
     positions_open = acct.positions(session_id, status="open")
     if view == "bets" and positions_open:
         # Mark each open position to the market, as a brokerage does.
@@ -7572,7 +7767,7 @@ def college_book(request: Request, session_id: str):
             "net": sum(b["payout"] - b["stake"] for b in fresh) + sum(p_["payout"] - p_["cost"] for p_ in new_pos)
             + sum(e["payout"] - e["fee"] for e in new_ent)}
     act = request.query_params.get("act") or "all"
-    if act not in ("all", "bets", "markets", "fantasy"):
+    if act not in ("all", "bets", "markets", "fantasy", "games"):
         act = "all"
     results = []
     if act in ("all", "bets"):
@@ -7583,7 +7778,12 @@ def college_book(request: Request, session_id: str):
                      "net": p_["payout"] - p_["cost"]} for p_ in positions_closed]
     if act in ("all", "fantasy"):
         results += [{"kind": "entry", "ts": e.get("settled_at") or e["entered_at"], "e": e,
-                     "net": e["payout"] - e["fee"]} for e in entries_all if e["status"] == "settled"]
+                     "net": e["payout"] - e["fee"]} for e in entries_all if e["status"] == "settled"
+                    and e["contest"] not in acct.GAME_NAMES]
+    if act in ("all", "games"):
+        results += [{"kind": "game", "ts": e.get("settled_at") or e["entered_at"], "e": e,
+                     "net": e["payout"] - e["fee"]} for e in entries_all if e["status"] == "settled"
+                    and e["contest"] in acct.GAME_NAMES]
     results.sort(key=lambda r: -(r["ts"] or 0))
     res_sum = {"n": len(results), "won": sum(1 for r in results if r["net"] > 0),
                "lost": sum(1 for r in results if r["net"] < 0),
@@ -7599,7 +7799,9 @@ def college_book(request: Request, session_id: str):
     return templates.TemplateResponse("college/book.html", _ctx(
         request, section="biscuit", session_id=session_id,
         season_name=getattr(season, "name", "Season"),
-        week=week, board=board, view=view, game=game, mk=mk, fx=fx,
+        week=week, board=board, view=view, game=game, mk=mk, fx=fx, gm=gm,
+        gdesc={e["id"]: _bk_gdesc(e, sess) for e in entries_all if e["contest"] in acct.GAME_NAMES},
+        game_names=acct.GAME_NAMES, mode_of=BK_GAME_VIEWS,
         teams=teams, team_groups=_bk_groups(teams),
         positions_open=positions_open,
         settled_pg=_bk_page(request, results, BK_PAGE["settled"]), res_sum=res_sum, act=act,

@@ -31,20 +31,29 @@
   {{ bk.top(status, account.balance, deposit_step, request.url.path ~ ('?' ~ request.url.query if request.url.query else ''), fmt=odds_fmt, title=season_name, pill=('Postseason' if week and week >= 900 else 'Week ' ~ week if week else 'Season complete'), home='/stats/college/' ~ session_id ~ '/') }}
 
   {% set n_act = open_bets|length + positions_open|length + entries|selectattr('status', 'equalto', 'open')|list|length %}
-  {% set modes = [('lines', 'Sportsbook'), ('markets', 'Markets'), ('fantasy', 'Fantasy'), ('bets', 'Activity')] %}
+  {% set modes = [('lines', 'Sportsbook'), ('markets', 'Markets'), ('fantasy', 'Fantasy'), ('pickem', "Pick 'em"), ('bets', 'Activity')] %}
   {% set mode_ico = {
     'lines': '<path d="M3 7h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4z"/><path d="M14 7v12" stroke-dasharray="2 2"/>',
     'markets': '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
     'fantasy': '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    'pickem': '<path d="M7 9.5l5-5 5 5"/><path d="M7 14.5l5 5 5-5"/>',
     'bets': '<path d="M5 4h14v16H5z"/><path d="M9 9h6M9 13h6M9 17h3"/>'} %}
   <div class="bk-tabsrow">
   <nav class="bk-nav" aria-label="Biscuit modes">
-    {% for v, label in modes %}<a href="{{ here }}{% if v != 'lines' %}?view={{ v }}{% endif %}"{% if view == v or (v == 'lines' and view in ('game', 'report')) %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{{ mode_ico[v]|safe }}</svg>{{ label }}{% if v == 'bets' %}<span class="bk-count{% if not n_act %} zero{% endif %}">{{ n_act }}<span class="sr-only"> open</span></span>{% endif %}</a>{% endfor %}
+    {% for v, label in modes %}<a href="{{ here }}{% if v != 'lines' %}?view={{ v }}{% endif %}"{% if view == v or (v == 'lines' and view in ('game', 'report')) or mode_of.get(view) == v %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{{ mode_ico[v]|safe }}</svg>{{ label }}{% if v == 'bets' %}<span class="bk-count{% if not n_act %} zero{% endif %}">{{ n_act }}<span class="sr-only"> open</span></span>{% endif %}</a>{% endfor %}
   </nav>
   {% if view in ('lines', 'game', 'report') %}
   <nav class="bk-sub" aria-label="Sportsbook sections">
     <a href="{{ here }}"{% if view != 'report' %} aria-current="page"{% endif %}>Lines</a>
     <a href="{{ here }}?view=report"{% if view == 'report' %} aria-current="page"{% endif %}>Book Report</a>
+  </nav>
+  {% elif view in ('pickem', 'survivor', 'bracket') %}
+  <nav class="bk-sub" aria-label="Pick 'em games">
+    {% for v, label in [('pickem', 'Higher or lower'), ('survivor', 'Survivor'), ('bracket', 'Bracket')] %}<a href="{{ here }}?view={{ v }}"{% if view == v %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  {% elif view in ('fantasy', 'bestball') %}
+  <nav class="bk-sub" aria-label="Fantasy games">
+    {% for v, label in [('fantasy', 'Salary cap'), ('bestball', 'Best ball')] %}<a href="{{ here }}?view={{ v }}"{% if view == v %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
   </nav>
   {% endif %}
   </div>
@@ -712,11 +721,15 @@
     </div>
     {% if fx.past or fx.pending %}<p class="bk-meta-line"><a href="{{ fbase }}&fx=mine">My Contests</a> • {{ fx.pending|length }} Live • {{ fx.past|length }} Results • {{ bk.money(fx.totals.paid) }} Won</p>{% endif %}
     {% endif %}
+  {% elif view in mode_of %}
+    {% include "college/_book_games.html" %}
   {% elif view == 'bets' %}
     <div class="bk-layout bk-act">
     <div>
-    {% set fx_open = entries|selectattr('status', 'equalto', 'open')|list %}
-    {% set at_risk = open_bets|sum(attribute='stake') + positions_open|sum(attribute='cost') + fx_open|sum(attribute='fee') %}
+    {% set all_open = entries|selectattr('status', 'equalto', 'open')|list %}
+    {% set fx_open = all_open|rejectattr('contest', 'in', game_names)|list %}
+    {% set games_open = all_open|selectattr('contest', 'in', game_names)|list %}
+    {% set at_risk = open_bets|sum(attribute='stake') + positions_open|sum(attribute='cost') + all_open|sum(attribute='fee') %}
     <h2 class="sr-only">Activity</h2>
     <div class="bk-stake">
       <div class="lead"><span>At Risk</span><b>{{ bk.money(at_risk) }}</b></div>
@@ -734,7 +747,7 @@
     </nav>
 
     {% if tab == 'open' %}
-      {% if not n_act %}<p class="bk-empty">Nothing in play. <a href="{{ here }}">Bet a game</a>, <a href="{{ here }}?view=markets">trade a market</a> or <a href="{{ here }}?view=fantasy">enter a contest</a>.</p>{% endif %}
+      {% if not n_act %}<p class="bk-empty">Nothing in play. <a href="{{ here }}">Bet a game</a>, <a href="{{ here }}?view=markets">trade a market</a>, <a href="{{ here }}?view=fantasy">enter a contest</a> or <a href="{{ here }}?view=pickem">make your picks</a>.</p>{% endif %}
       {% if open_bets %}
       <h3 class="bk-sec"><span>Bets <span class="bk-n">{{ open_bets|length }}</span></span><span class="dim bk-small">{{ bk.money(open_bets|sum(attribute='stake')) }} Wagered</span></h3>
       <div class="bk-tickets">{% for b in open_bets %}{{ bk.ticket(b, session_id, odds_fmt) }}{% endfor %}</div>
@@ -760,10 +773,17 @@
         <p class="dim bk-small" style="margin:6px 0">{{ e.lineup|map(attribute='name')|join(' • ') }}</p>
         <footer><span>Entry {{ bk.money(e.fee) }}</span><span>Scores after the week's games, then any prize goes to your balance</span></footer></article>{% endfor %}
       {% endif %}
+      {% if games_open %}
+      <h3 class="bk-sec"><span>Pick 'em and pools <span class="bk-n">{{ games_open|length }}</span></span></h3>
+      {% for e in games_open %}{% set d = gdesc[e.id] %}<article class="bk-ticket"><header><span><a href="{{ here }}?view={{ e.contest }}">{{ d.title }}</a></span><span class="bk-tag open">Live</span></header>
+        {% if d.picks %}<ul class="bk-small">{% for p in d.picks %}<li>{{ p.name }}, {{ p.side }} than {{ '%g'|format(p.line) }} {{ {'fpts': 'fantasy points', 'apy': 'all purpose yards', 'kpy': 'kick pass yards', 'tackles': 'tackles'}[p.stat] }}</li>{% endfor %}</ul>
+        {% elif d['items'] %}<p class="dim bk-small" style="margin:6px 0">{{ d['items']|join(', ') }}</p>{% endif %}
+        <footer><span>Entry {{ bk.money(e.fee) }}</span><span>{{ {'pickem': 'Pays out once every game on it is final', 'survivor': 'Pays out when one manager is left or the regular season ends', 'bracket': 'Pays out after the championship', 'bestball': 'Pays out at the end of the regular season'}[e.contest] }}</span></footer></article>{% endfor %}
+      {% endif %}
 
     {% elif tab == 'settled' %}
       <nav class="bk-chips" aria-label="Kind of result">
-        {% for k, label in [('all', 'All'), ('bets', 'Bets'), ('markets', 'Markets'), ('fantasy', 'Fantasy')] %}<a href="{{ here }}?view=bets&tab=settled{% if k != 'all' %}&act={{ k }}{% endif %}"{% if act == k %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+        {% for k, label in [('all', 'All'), ('bets', 'Bets'), ('markets', 'Markets'), ('fantasy', 'Fantasy'), ('games', "Pick 'em and pools")] %}<a href="{{ here }}?view=bets&tab=settled{% if k != 'all' %}&act={{ k }}{% endif %}"{% if act == k %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
       </nav>
       {% if res_sum.n %}<p class="bk-meta-line">{{ res_sum.won }} Won • {{ res_sum.lost }} Lost • {{ bk.money(res_sum.paid) }} Paid to Your Balance • Net <span class="{{ 'up' if res_sum.net > 0 else 'down' if res_sum.net < 0 }}">{{ bk.signed(res_sum.net) }}</span></p>{% endif %}
       {% for it in settled_pg.rows %}
@@ -772,6 +792,11 @@
         <article class="bk-ticket"><header><span>{{ pos.question }}</span><span class="bk-tag {{ 'won' if pos.payout > pos.cost else 'lost' if pos.status == 'lost' else 'cashed' }}">{{ 'Sold' if pos.status == 'sold' else 'Won' if pos.status == 'won' else 'Lost' }}</span></header>
           <p class="dim bk-small" style="margin:6px 0">Market • {{ '{:,}'.format(pos.shares) }} {{ pos.side|capitalize }} Shares{% if pos.status != 'sold' %} • Resolved {{ pos.side|capitalize if pos.status == 'won' else ('No' if pos.side == 'yes' else 'Yes') }}{% endif %}</p>
           <footer><span>Cost {{ bk.money(pos.cost) }}</span>{% if pos.payout %}<span class="up">{{ bk.money(pos.payout) }} Paid to Your Balance</span>{% else %}<span class="down">Lost {{ bk.money(pos.cost) }}</span>{% endif %}</footer></article>
+        {% elif it.kind == 'game' %}{% set e = it.e %}{% set d = gdesc[e.id] %}
+        <article class="bk-ticket"><header><span>{{ d.title }}</span><span class="bk-tag {{ 'won' if e.payout > e.fee else 'cashed' if e.payout else 'lost' }}">{{ 'Refund' if e.contest == 'pickem' and e.lineup.paid_as == 'refund' else 'Won' if e.payout > e.fee else 'Cashed' if e.payout else 'Lost' }}</span></header>
+          <p class="bk-small" style="margin:6px 0">{% if e.contest == 'pickem' %}{{ e.points|int }} of {{ e.field }} picks won{% if e.lineup.paid_as and e.lineup.paid_as != 'refund' %}, paid as {{ e.lineup.paid_as }}{% endif %}{% elif e.contest == 'survivor' %}{% if e.lineup.out %}Out in week {{ e.lineup.out }}{% else %}Last standing{% if e.lineup.winners > 1 %}, split {{ e.lineup.winners }} ways{% endif %}{% endif %}{% elif e.contest == 'bracket' %}Place {{ e.place }} of {{ e.field }}, {{ e.points|int }} points{% else %}Place {{ e.place }} of {{ e.field }}, {{ '%.1f'|format(e.points) }} points{% endif %}</p>
+          {% if d.picks %}<ul class="bk-small">{% for p in d.picks %}<li>{{ p.name }}, {{ p.side }} {{ '%g'|format(p.line) }}: {% if p.result == 'void' %}did not play{% else %}{{ '%g'|format(p.value) }}, {{ 'won' if p.result == 'won' else 'lost' }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+          <footer><span>Entry {{ bk.money(e.fee) }}</span>{% if e.payout %}<span class="up">{{ bk.money(e.payout) }} Paid to Your Balance</span>{% else %}<span class="down">Lost {{ bk.money(e.fee) }}</span>{% endif %}</footer></article>
         {% else %}{% set e = it.e %}
         <article class="bk-ticket"><header><span>{{ fx_names.get(e.contest, e.contest) }} • {% if e.week >= 900 %}Postseason{% else %}Wk {{ e.week }}{% endif %}</span><span class="bk-tag {{ 'won' if e.payout > e.fee else 'cashed' if e.payout else 'lost' }}">{{ 'Won' if e.payout > e.fee else 'Cashed' if e.payout else 'No Cash' }}</span></header>
           <p class="bk-small" style="margin:6px 0"><b>{{ e.place }}{{ {1: 'st', 2: 'nd', 3: 'rd'}.get(e.place if e.place < 20 else e.place % 10, 'th') }}</b> of {{ e.field }} • {{ e.points }} <abbr title="Fantasy points">FPTS</abbr> • <a href="{{ here }}?view=fantasy&fx=mine">Standings</a></p>
@@ -782,7 +807,7 @@
 
     {% else %}
       <p class="bk-meta-line">Balance {{ bk.money(account.balance) }} • Every change to it, newest first. One account covers every season.</p>
-      {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Fantasy Entry', 'fantasy payout': 'Fantasy Prize'} %}
+      {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Entry', 'fantasy payout': 'Prize'} %}
       <ul class="bk-ledger">
       {% for r in ledger_pg.rows %}<li><span class="k"><b>{{ kinds.get(r.kind, r.kind|capitalize) }}</b><span class="dim">{{ r.note }}</span></span><span class="a {{ 'up' if r.amount > 0 else '' }}">{{ bk.signed(r.amount) }}<small class="dim">{{ bk.money(r.balance) }}</small></span></li>{% else %}<li>No transactions yet.</li>{% endfor %}
       </ul>

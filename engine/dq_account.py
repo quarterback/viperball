@@ -602,15 +602,23 @@ def settle_positions(session_id: str, contract: str, answer: str, share: int,
 
 #: Contest names for ledger notes (dq_fantasy.CONTESTS holds the rest).
 CONTEST_NAMES = {"main": "Main Slate", "high": "High Roller", "whale": "Whale Bowl", "boss": "Boss Battle"}
+#: Biscuit's other games keep their entries in the same table (dq_games).
+GAME_NAMES = {"pickem": "Pick 'em", "survivor": "Survivor", "bracket": "Bracket", "bestball": "Best ball"}
+
+
+def _entry_label(contest: str) -> str:
+    if contest in GAME_NAMES:
+        return GAME_NAMES[contest]
+    return f"Fantasy {CONTEST_NAMES.get(contest, contest)}"
 
 # ── fantasy entries ──────────────────────────────────────────────────────────
 
 def enter_contest(session_id: str, season: str, week: int, contest: str, fee: int, lineup: List[Dict],
-                  user_id: str = "default") -> int:
+                  user_id: str = "default", unique: bool = True) -> int:
     account(user_id)
     conn = _conn()
     try:
-        if conn.execute("SELECT 1 FROM dq_entries WHERE user_id=? AND session_id=? AND week=? AND contest=?",
+        if unique and conn.execute("SELECT 1 FROM dq_entries WHERE user_id=? AND session_id=? AND week=? AND contest=?",
                         (user_id, session_id, int(week), contest)).fetchone():
             raise ValueError("You've already entered this contest this week. Each contest takes one lineup.")
         cur = conn.execute("INSERT INTO dq_entries (user_id, entered_at, session_id, season, week, contest, "
@@ -619,7 +627,7 @@ def enter_contest(session_id: str, season: str, week: int, contest: str, fee: in
                             json.dumps(lineup)))
         eid = cur.lastrowid
         _post(conn, user_id, "entry", -int(fee), None,
-              note=f"Fantasy {CONTEST_NAMES.get(contest, contest)} entry, week {week}")
+              note=f"{_entry_label(contest)} entry, week {week}" if week < 900 else f"{_entry_label(contest)} entry")
         conn.commit()
         return eid
     except Exception:
@@ -668,8 +676,13 @@ def settle_entry(entry_id: int, points: float, place: int, field: int, payout: i
                      (float(points), int(place), int(field), int(payout), time.time(), json.dumps(lineup),
                       entry_id))
         if payout:
-            _post(conn, user_id, "fantasy payout", int(payout), None, note=f"Fantasy {CONTEST_NAMES.get(r['contest'], r['contest'])}, week {r['week']}: "
-                                                                   f"place {place} of {field}")
+            if r["contest"] == "pickem":
+                note = f"Pick 'em, week {r['week']}: {int(points)} of {field} picks won"
+            elif r["contest"] in GAME_NAMES:
+                note = f"{_entry_label(r['contest'])}: place {place} of {field}"
+            else:
+                note = f"{_entry_label(r['contest'])}, week {r['week']}: place {place} of {field}"
+            _post(conn, user_id, "fantasy payout", int(payout), None, note=note)
         conn.commit()
     finally:
         conn.close()
