@@ -924,7 +924,7 @@ def _game_benchmarks_from_season(season):
 
 # ── HOME ─────────────────────────────────────────────────────────────────
 
-@router.get("/export/sessions.json")
+@router.api_route("/export/sessions.json", methods=["GET", "HEAD"])
 def export_sessions():
     """Active session ids (college + pro). For the vroomtv hub: gives it
     handles to ask /export/<sid>/standings.json against."""
@@ -936,7 +936,7 @@ def export_sessions():
     }
 
 
-@router.get("/export/college/{session_id}/standings.json")
+@router.api_route("/export/college/{session_id}/standings.json", methods=["GET", "HEAD"])
 def export_college_standings(session_id: str):
     """Computed KenPom-style standings — adjusted offensive/defensive
     efficiency, tempo, luck. Pre-rolled the same way kenpom.html renders;
@@ -998,7 +998,7 @@ def _data_base(request, session_id):
     return f"{request.url.scheme}://{request.url.netloc}/stats/data/college/{session_id}"
 
 
-@router.get("/data/college/{session_id}/digest.md")
+@router.api_route("/data/college/{session_id}/digest.md", methods=["GET", "HEAD"])
 def data_digest(request: Request, session_id: str, week: str = "", team: str = ""):
     """A short readable summary of the season for an AI agent or a person:
     league numbers, standings, analytics, coaching decisions, the new roles,
@@ -1024,7 +1024,7 @@ def data_digest(request: Request, session_id: str, week: str = "", team: str = "
                     headers={**_DATA_HEADERS, "Content-Disposition": f'inline; filename="{name}"'})
 
 
-@router.get("/data/college/{session_id}/")
+@router.api_route("/data/college/{session_id}/", methods=["GET", "HEAD"])
 def data_index(request: Request, session_id: str):
     """Every data table for a season, with its CSV and JSON address."""
     from stats_site.data_export import TABLES
@@ -1040,17 +1040,71 @@ def data_index(request: Request, session_id: str):
         "season": getattr(season, "name", "Season"),
         "digest": f"{base}/digest.md",
         "filters": "Add ?week=N or ?team=Name to any table or the digest.",
+        "completed_games": _completed_games(season),
+        "note": ("No games have been played yet. Tables built from games (games, team_games, player_games, "
+                 "plays, drives and the analytics tables) are empty lists until the first week is simulated; "
+                 "players lists the rosters with no totals.") if not _completed_games(season) else "",
+        "fantasy": {"week": _fantasy_week_no(sess, season), "rules": f"{base}/fantasy_rules.json",
+                    "pool": f"{base}/fantasy_pool.json", "results": f"{base}/fantasy_results.json"},
+        "mcp": f"{request.url.scheme}://{request.url.netloc}/mcp",
         "tables": [{"name": k, "about": v, "csv": f"{base}/{k}.csv", "json": f"{base}/{k}.json"}
                    for k, v in TABLES.items()],
     }, headers=_DATA_HEADERS)
 
 
-@router.get("/data/college/{session_id}/{table}.{fmt}")
+def _fantasy_week_no(sess, season):
+    try:
+        from engine import dq_service
+        return dq_service.fantasy_week(sess, season)[0]
+    except Exception:
+        return None
+
+
+def _data_rows(api, season, session_id, table, week="", team=""):
+    """The rows of one export table. Shared by the data routes and the MCP server."""
+    from stats_site import data_export as dx
+    week, team = str(week or ""), str(team or "")
+    wk = week or None
+    if table.startswith("analytics_") and table[len("analytics_"):] in dx.ANALYTICS_TABLES:
+        from stats_site.analytics_portal import build_report, games_for
+        games = list(games_for(season, session_id))
+        view = table[len("analytics_"):]
+        filters = {"week": week, "team": team, "scope": "all"}
+        return build_report(games, view, filters, getattr(season, "team_conferences", {}) or {},
+                            _analytics_training(season, games))["rows"]
+    if table == "standings":
+        return [r for r in _standings_export_rows(api, season) if not team or r["team"] == team]
+    if table in ("rosters", "schedule", "fantasy_pool", "fantasy_results"):
+        from stats_site import league_data as ld
+        if table == "rosters":
+            return list(ld.roster_rows(season, team or None))
+        if table == "schedule":
+            return list(ld.schedule_rows(season, int(week) if week.isdigit() else None, team or None))
+        if table == "fantasy_results":
+            return [r for r in ld.fantasy_results_rows(session_id) if not week or str(r["week"]) == week]
+        sess = api["get_session"](session_id)
+        return [r for r in ld.fantasy_pool_rows(sess, season, session_id) if not team or r["team"] == team]
+    if table == "players":
+        rows = list(dx.players_rows(_cached_college_player_agg(season), team or None))
+        # Before any game is played there are no season totals yet: list the
+        # rosters, so the table is never empty for a season with teams.
+        return rows or list(dx.roster_rows(season, team or None))
+    return list(getattr(dx, table + "_rows")(season, session_id, wk, team or None))
+
+
+def _completed_games(season) -> int:
+    return sum(1 for g in getattr(season, "schedule", []) or [] if g.completed)
+
+
+@router.api_route("/data/college/{session_id}/{table}.{fmt}", methods=["GET", "HEAD"])
 def data_table(session_id: str, table: str, fmt: str, week: str = "", team: str = ""):
     """One flat season table as CSV or JSON. Built for Observable notebooks,
     spreadsheets and scripts: one row per record, one value per column."""
     from stats_site import data_export as dx
     from fastapi.responses import JSONResponse, Response
+    if table == "fantasy_rules" and fmt == "json":
+        from stats_site.league_data import fantasy_rules
+        return JSONResponse(fantasy_rules(), headers=_DATA_HEADERS)
     if table not in dx.TABLES or fmt not in ("csv", "json"):
         raise HTTPException(status_code=404)
     api = _get_api()
@@ -1058,20 +1112,7 @@ def data_table(session_id: str, table: str, fmt: str, week: str = "", team: str 
     if not sess:
         raise HTTPException(status_code=404)
     season = api["require_season"](sess)
-    wk = week or None
-    if table.startswith("analytics_") and table[len("analytics_"):] in dx.ANALYTICS_TABLES:
-        from stats_site.analytics_portal import build_report, games_for
-        games = list(games_for(season, session_id))
-        view = table[len("analytics_"):]
-        filters = {"week": week, "team": team, "scope": "all"}
-        rows = build_report(games, view, filters, getattr(season, "team_conferences", {}) or {},
-                            _analytics_training(season, games))["rows"]
-    elif table == "standings":
-        rows = [r for r in _standings_export_rows(api, season) if not team or r["team"] == team]
-    elif table == "players":
-        rows = list(dx.players_rows(_cached_college_player_agg(season), team or None))
-    else:
-        rows = list(getattr(dx, table + "_rows")(season, session_id, wk, team or None))
+    rows = _data_rows(api, season, session_id, table, week, team)
     if fmt == "json":
         return JSONResponse(rows, headers=_DATA_HEADERS)
     name = f"viperball-{table}" + (f"-week{week}" if week else "") + ".csv"
@@ -7406,52 +7447,18 @@ async def college_book_fantasy(request: Request, session_id: str):
     week, games = dq_service.fantasy_week(sess, season)
     if week is None:
         return RedirectResponse(back + sep + "err=" + quote("No games left this season"), status_code=303)
-    draft = st["draft"].setdefault(str(week), {})
+    from engine import dq_play
     try:
         if form.get("add"):
-            players = {p["pid"]: p for p in dq_fantasy.pool(sess, season, games)}
-            p = players.get(str(form.get("add")))
-            if p is None:
-                raise ValueError("That player isn't playing this week. Choose someone from the list.")
-            want = str(form.get("slot") or "")
-            if want and want not in draft and dq_fantasy.slot_ok(want, p["pos"]) \
-                    and not any(x["pid"] == p["pid"] for x in draft.values()):
-                draft[want] = p
-            else:
-                dq_fantasy.add(draft, p)
-            msg = f"{p['name']} added to your lineup"
+            msg = dq_play.add(session_id, sess, season, str(form.get("add")), str(form.get("slot") or ""))
         elif form.get("remove"):
-            gone = draft.pop(str(form.get("remove")), None)
-            msg = f"{gone['name']} removed from your lineup" if gone else "Lineup unchanged"
+            msg = dq_play.remove(session_id, sess, season, str(form.get("remove")))
         elif form.get("clear"):
-            draft.clear()
-            msg = "Lineup cleared"
+            msg = dq_play.clear(session_id, sess, season)
         elif form.get("fill") in ("best", "quick"):
-            mode = str(form.get("fill"))
-            if len(draft) >= len(dq_fantasy.SLOTS):
-                raise ValueError("Your lineup is full. Remove a player to fill that slot.")
-            players = dq_fantasy.pool(sess, season, games)
-            import time as _time
-            done = dq_fantasy.fill(draft, players, mode, seed=int(_time.time() * 1000))
-            names = ", ".join(draft[s_]["name"] for s_ in done)
-            verb = "Quick Pick filled" if mode == "quick" else "Filled"
-            msg = (f"{verb} {len(done)} slot{'s' if len(done) != 1 else ''}: {names}. "
-                   f"${dq_fantasy.CAP - dq_fantasy.salary(draft):,} left under the cap.")
-            dq_account.log("fantasy_fill", session_id, {"week": week, "mode": mode, "slots": len(done)})
+            msg = dq_play.fill(session_id, sess, season, str(form.get("fill")))
         elif form.get("enter"):
-            key = str(form.get("enter"))
-            contest = next((c for c in dq_fantasy.CONTESTS if c[0] == key), None)
-            if contest is None:
-                raise ValueError("Choose a contest.")
-            if len(draft) < len(dq_fantasy.SLOTS):
-                raise ValueError(f"Fill all {len(dq_fantasy.SLOTS)} slots before you enter. {len(dq_fantasy.SLOTS) - len(draft)} are still open.")
-            if dq_fantasy.salary(draft) > dq_fantasy.CAP:
-                raise ValueError(f"Your lineup is ${dq_fantasy.salary(draft) - dq_fantasy.CAP:,} over the cap. Swap a player for a cheaper one.")
-            lineup = [dict(draft[s], slot=s) for s, _, _ in dq_fantasy.SLOTS]
-            dq_account.enter_contest(session_id, getattr(season, "name", "Season"), week, key, contest[2], lineup)
-            dq_account.log("fantasy_entry", session_id, {"week": week, "contest": key, "fee": contest[2],
-                                                         "salary": dq_fantasy.salary(draft)})
-            msg = f"Entered the {contest[1]} for ₳{contest[2]:,}. You'll see results after the week's games."
+            msg = dq_play.enter(session_id, sess, season, str(form.get("enter")))
         else:
             raise ValueError("Nothing changed.")
     except ValueError as e:

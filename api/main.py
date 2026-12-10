@@ -282,6 +282,10 @@ _stats_app.mount("/static", _StaticFiles(directory=_STATIC_DIR), name="stats-sta
 
 app.mount("/stats", _stats_app)
 
+# ─── MCP: league data, ratings and Biscuit fantasy for AI agents (/mcp) ───
+from api import mcp_server as _mcp_server
+_mcp_server.mount(app)
+
 # ─── Unified Saves / Experiments API (powers the React Saves Library) ───
 from api.saves_api import router as _saves_router
 app.include_router(_saves_router)

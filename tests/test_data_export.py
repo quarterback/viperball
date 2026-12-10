@@ -26,7 +26,8 @@ def test_data_tables(tmp_path, monkeypatch):
         rows = js.json()
         # Expected points, decision value and Delta need a fitted model,
         # which one week of games cannot give; they may be empty this early.
-        if name in ("analytics_expected", "analytics_decisions", "analytics_delta"):
+        # No contest has been entered in this test, so no fantasy results.
+        if name in ("analytics_expected", "analytics_decisions", "analytics_delta", "fantasy_results"):
             if not rows:
                 continue
         assert rows, name
@@ -51,3 +52,23 @@ def test_data_tables(tmp_path, monkeypatch):
 
     page = client.get("/stats/export")
     assert f"{base}/plays.csv" in page.text
+
+
+def test_data_before_the_first_game_and_head_requests(tmp_path, monkeypatch):
+    """Before any game: the index says so, players lists the rosters, and
+    every data address answers HEAD as well as GET (fetchers check first)."""
+    monkeypatch.setenv("VIPERBALL_DB_PATH", str(tmp_path / "data.db"))
+    from fastapi.testclient import TestClient
+    import api.main as api
+    client = TestClient(api.app)
+    sid = client.post("/sessions", json={}).json()["session_id"]
+    client.post(f"/sessions/{sid}/season", json={}).raise_for_status()
+    base = f"/stats/data/college/{sid}"
+    index = client.get(base + "/").json()
+    assert index["completed_games"] == 0 and "No games have been played yet" in index["note"]
+    players = client.get(base + "/players.json").json()
+    assert players and {"name", "team", "position"} <= set(players[0])
+    assert client.get(base + "/games.json").json() == []
+    for path in ("/", "/standings.csv", "/players.json", "/digest.md"):
+        assert client.head(base + path).status_code == 200, path
+    assert client.head("/stats/export/sessions.json").status_code == 200

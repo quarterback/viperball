@@ -1211,6 +1211,33 @@ A Combo Ticket bundles 2 to 4 Yes or No contracts from any open markets. Each ca
 
 ---
 
+## Agents and data
+
+A college season can be read by scripts, spreadsheets and AI agents two ways. Both read the same numbers the site shows.
+
+**Data tables.** Each season lists its tables at `/stats/data/college/{season ID}/`, each as CSV and JSON, plus a short readable summary at `digest.md`. Add `?week=N` or `?team=Name` to filter. The tables are games, team_games, player_games, players, plays, drives, standings, the analytics tables, and these four for agents:
+
+* **rosters**: every player with every rating, profile and whether she can play this week. Full before the first game.
+* **schedule**: every game, played or not, with its game ID (week|home|away).
+* **fantasy_pool**: this week's Biscuit fantasy pool with salary, projection, ratings and the opponent's defense.
+* **fantasy_results**: every Biscuit fantasy entry in the save.
+
+`fantasy_rules.json` holds the cap, slots, scoring, contests and payouts. The index also gives the number of games played, the fantasy week and the MCP address. Every data address answers HEAD as well as GET. Before the first game the tables built from games are empty lists, and players lists the rosters.
+
+**MCP.** The site is an MCP server at `https://viperball.fly.dev/mcp` (streamable HTTP). An agent connected to it works as your analyst across Biscuit: it reads the league, ratings, the sportsbook, prediction markets, every game's lines for picking winners, and the fantasy slate; it recommends; and it logs each recommendation in a journal that grades the call when the result is in. You advance the season.
+
+* **League:** list_seasons, get_season_status, get_schedule, get_standings, get_team, get_matchup, search_players, get_player, get_player_game_log, get_leaders, get_game, export_table, get_digest. Player tools take `through_week` to show stats as they stood after a week (0 is before the first game).
+* **Betting and picks:** get_betting_board, get_pickem_slate, get_prediction_markets, get_my_bets. Prices are what the site shows. The book's own fair price stays private, so any edge an agent finds is its own.
+* **Fantasy:** get_fantasy_rules, get_fantasy_slate, get_lineup, validate_lineup, set_lineup, edit_lineup, fill_lineup, enter_contest, get_fantasy_results. Entering charges the fee from your balance.
+* **Journal:** record_recommendation logs a bet, a winner pick, a market side or a fantasy over or under, with the agent's probability and a tag for its approach. review_recommendations grades what has finished and scores each approach: hit rate, Brier score and units won at the recorded prices.
+* **Account and season:** get_biscuit_account, simulate_week.
+
+Tools that spend or change the save are marked as such, so a client asks before it runs them. Leave `session_id` empty to use the latest save.
+
+**Connecting.** In Claude Code: `claude mcp add --transport http viperball https://viperball.fly.dev/mcp`. In claude.ai or Claude Desktop: Settings, Connectors, Add custom connector, with that address. On your own machine, `python -m api.mcp_server` serves the same tools over stdio.
+
+**Access.** Set `VIPERBALL_MCP_TOKEN` on the server to require a token, sent as `Authorization: Bearer <token>` or added to the address as `?key=<token>` for clients that take only an address. With it unset the server is open, like the data tables. `VIPERBALL_MCP_HOSTS` adds host names the server answers for.
+
 ## Glossary
 
 **Ball Playing Deep End** — A Deep End who covers, catches and kicks, so her interception marks are real scoring chances. See [Defensive Positions](#defensive-positions) and [Defensive Kicking](#defensive-kicking).

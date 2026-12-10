@@ -1,0 +1,121 @@
+"""The MCP endpoint at /mcp: tools list, ratings before the first game,
+stats as of a week, and a full fantasy round trip (set, fill, enter, settle)."""
+import json
+
+import pytest
+
+HEADERS = {"accept": "application/json, text/event-stream", "content-type": "application/json"}
+
+
+def _rpc(client, method, params=None, rid=1, headers=None):
+    r = client.post("/mcp", headers={**HEADERS, **(headers or {})},
+                    json={"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}})
+    return r
+
+
+def _call(client, name, **args):
+    r = _rpc(client, "tools/call", {"name": name, "arguments": args})
+    assert r.status_code == 200, r.text
+    res = r.json()["result"]
+    assert not res.get("isError"), res["content"][0]["text"]
+    if res.get("structuredContent") is not None:
+        sc = res["structuredContent"]
+        return sc.get("result", sc) if set(sc) == {"result"} else sc
+    return json.loads(res["content"][0]["text"])
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("VIPERBALL_DB_PATH", str(tmp_path / "data.db"))
+    monkeypatch.setenv("VIPERBALL_MCP_HOSTS", "testserver")
+    monkeypatch.delenv("VIPERBALL_MCP_TOKEN", raising=False)
+    from fastapi.testclient import TestClient
+    import api.main as api
+    with TestClient(api.app) as c:
+        yield c
+
+
+def test_mcp_tools_data_and_fantasy(client):
+    init = _rpc(client, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                       "clientInfo": {"name": "test", "version": "1"}})
+    assert init.status_code == 200 and init.json()["result"]["serverInfo"]["name"] == "viperball"
+    names = {t["name"] for t in _rpc(client, "tools/list").json()["result"]["tools"]}
+    assert {"list_seasons", "search_players", "get_fantasy_slate", "enter_contest", "simulate_week"} <= names
+
+    sid = client.post("/sessions", json={}).json()["session_id"]
+    client.post(f"/sessions/{sid}/season", json={}).raise_for_status()
+
+    # Before any game: ratings are there and the slate is priced from them.
+    status = _call(client, "get_season_status", session_id=sid)
+    assert status["games_played"] == 0 and status["fantasy_week"] == status["next_week"]
+    top = _call(client, "search_players", session_id=sid, position="Zeroback", limit=5)
+    assert top["total"] > 0 and top["players"][0]["overall"] >= top["players"][-1]["overall"]
+    assert {"speed", "hands", "awareness", "player_id", "available"} <= set(top["players"][0])
+    slate = _call(client, "get_fantasy_slate", session_id=sid, limit=500)
+    assert slate["rows"] and {"salary", "projection", "overall", "opponent_defensive_strength"} <= set(slate["rows"][0])
+    rules = _call(client, "get_fantasy_rules")
+    assert rules["salary_cap"] == 50_000 and len(rules["slots"]) == 8
+
+    # Pick the two best zerobacks: one fits ZB, the other the Flex; fill the rest.
+    zbs = [r["player_id"] for r in slate["rows"] if r["position"] == "Zeroback"][:2]
+    bad = _call(client, "validate_lineup", session_id=sid, player_ids=zbs + [zbs[0]])
+    assert not bad["valid"] and bad["problems"]
+    lineup = _call(client, "set_lineup", session_id=sid, player_ids=zbs)
+    assert lineup["lineup"]["ZB"]["player_id"] in zbs and lineup["lineup"]["FLEX"]["player_id"] in zbs
+    full = _call(client, "fill_lineup", session_id=sid, mode="best")
+    assert not full["open_slots"] and full["cap_left"] >= 0
+    entered = _call(client, "enter_contest", session_id=sid, contest="main")
+    assert "balance" in entered
+    assert _call(client, "get_fantasy_results", session_id=sid)["open"] == 1
+
+    # The analyst's week: read the board, pick'em and markets, log calls.
+    board = _call(client, "get_betting_board", session_id=sid, limit=5)
+    g0 = board["rows"][0]
+    assert {m["kind"] for m in g0["markets"]} == {"moneyline", "spread", "total"}
+    assert "fair_p" not in json.dumps(board) and "edge" not in json.dumps(board["boosts"])
+    props = _call(client, "get_betting_board", session_id=sid, game_id=g0["game_id"], family="scoring")
+    assert props["rows"][0]["markets"] and all(m["family"] == "scoring" for m in props["rows"][0]["markets"])
+    slate_pk = _call(client, "get_pickem_slate", session_id=sid, limit=3)
+    assert slate_pk["rows"][0]["book"]["moneyline"] and "team_ratings" in slate_pk["rows"][0]["home"]
+    mk = _call(client, "get_prediction_markets", session_id=sid, limit=5)
+    assert mk["rows"] and 0 < mk["rows"][0]["price_yes"] < 1 and "model" not in mk["rows"][0]
+    ml = g0["markets"][0]
+    _call(client, "record_recommendation", session_id=sid, kind="bet", market_id=ml["market_id"],
+          sel=ml["options"][0]["sel"], probability=0.6, approach="ratings", reasoning="test")
+    _call(client, "record_recommendation", session_id=sid, kind="pick", game_id=g0["game_id"],
+          team=g0["home"], probability=0.55, approach="ratings", reasoning="test")
+    _call(client, "record_recommendation", session_id=sid, kind="market", contract_id=mk["rows"][0]["contract_id"],
+          side="yes", probability=0.3, approach="futures", reasoning="test")
+    _call(client, "record_recommendation", session_id=sid, kind="fantasy", player_id=zbs[0], line=10,
+          side="over", probability=0.5, approach="ratings", reasoning="test")
+    assert _call(client, "review_recommendations", session_id=sid)["open"] == 4
+
+    # Play the week: the contest settles and stats appear, but not before the week asked.
+    week = _call(client, "simulate_week", session_id=sid)
+    assert week["games_played"] > 0
+    res = _call(client, "get_fantasy_results", session_id=sid)
+    assert res["settled"] == 1 and res["entries"][0]["points"] is not None
+    leaders = _call(client, "get_leaders", session_id=sid, stat="fantasy_points", limit=3)["leaders"]
+    assert leaders and leaders[0]["rank"] == 1
+    pid = leaders[0]["player_id"]
+    player = _call(client, "get_player", session_id=sid, player_id=pid)
+    assert player["game_log"] and player["totals"]["games"] == 1
+    before = _call(client, "get_player", session_id=sid, player_id=pid, through_week=week["week"] - 1)
+    assert before["game_log"] == []
+    game = _call(client, "get_game", session_id=sid, game_id=player["game_log"][0]["game_id"])
+    assert game["completed"] and game["player_stats"]["home"]
+    page = _call(client, "export_table", session_id=sid, table="player_games", limit=10)
+    assert len(page["rows"]) == 10 and page["next_offset"] == 10
+    assert "#" in _call(client, "get_digest", session_id=sid)
+    review = _call(client, "review_recommendations", session_id=sid)
+    assert review["graded_now"] >= 3 and review["open"] <= 1
+    card = {(r["approach"], r["kind"]): r for r in review["scorecard"]}
+    assert card[("ratings", "all")]["graded"] >= 2 and card[("ratings", "all")]["brier"] is not None
+
+
+def test_mcp_token(client, monkeypatch):
+    monkeypatch.setenv("VIPERBALL_MCP_TOKEN", "s3cret")
+    assert _rpc(client, "tools/list").status_code == 401
+    assert _rpc(client, "tools/list", headers={"authorization": "Bearer s3cret"}).status_code == 200
+    r = client.post("/mcp?key=s3cret", headers=HEADERS, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    assert r.status_code == 200

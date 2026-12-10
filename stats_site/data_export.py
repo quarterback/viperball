@@ -17,6 +17,10 @@ TABLES = {
     "plays": "One row per play: down, distance, field position, call, result, EPA, and where the ball sat across the field.",
     "drives": "One row per drive: start, length, yards, result, points.",
     "standings": "One row per team: record and efficiency ratings.",
+    "rosters": "One row per player: every rating, profile and whether she can play this week. Full before the first game.",
+    "schedule": "One row per game, played or not: game ID, week, teams, score once final.",
+    "fantasy_pool": "One row per player in this week's Biscuit fantasy pool: salary, projection, ratings, opponent defense.",
+    "fantasy_results": "One row per Biscuit fantasy contest entry in this save: lineup, points, place, payout.",
     # The Analytics page's views as tables (stats_site/analytics_portal.py).
     "analytics_teams": "One row per team: points per game and per drive, turnover margin, kick share.",
     "analytics_scoring": "One row per team: points by scoring method, audited against drives.",
@@ -185,6 +189,19 @@ def players_rows(player_agg, team=None):
         if team and p.get("team") != team:
             continue
         yield {k: v for k, v in p.items() if _scalar(v)}
+
+
+def roster_rows(season, team=None):
+    """Every rostered player with no season totals: the players table before
+    the first game."""
+    confs = getattr(season, "team_conferences", {}) or {}
+    for t_name, t in sorted((getattr(season, "teams", {}) or {}).items()):
+        if team and t_name != team:
+            continue
+        for p in getattr(t, "players", []) or []:
+            yield {"name": p.name, "team": t_name, "conference": confs.get(t_name, ""),
+                   "position": getattr(p, "position", ""), "year": getattr(p, "year", ""),
+                   "overall": getattr(p, "overall", None), "games": 0}
 
 
 def to_csv(rows):
