@@ -1,0 +1,265 @@
+{# Pick 'em (higher or lower), Survivor, Bracket and Best ball. Included by
+   book.html with its context. Copy follows sentence case, one job for each
+   piece of text, and buttons that name what they do. #}
+{% set play = here ~ '/play' %}
+{% set keep = [] %}{% for k, v in request.query_params.multi_items() %}{% if k not in ('ok', 'err') %}{% set _ = keep.append(k ~ '=' ~ v|urlencode) %}{% endif %}{% endfor %}
+{% set backhere = request.url.path ~ ('?' ~ keep|join('&') if keep else '') %}
+{% macro back(anchor='') %}<input type="hidden" name="_back" value="{{ backhere }}{{ '#' ~ anchor if anchor }}">{% endmacro %}
+
+{% if view == 'pickem' %}
+  {% if not gm.week %}
+  <div class="bk-sec-h" style="margin-top:0"><h2>Pick 'em</h2></div>
+  <p class="bk-empty">No games left this season. Pick 'em opens again next season.</p>
+  {% else %}
+  <div class="bk-sec-h" style="margin-top:0"><h2>Pick 'em, {% if gm.week >= 900 %}postseason{% else %}week {{ gm.week }}{% endif %}</h2><p>Pick higher or lower on {{ gm.min }} to {{ gm.max }} players. Picks close at kickoff.</p></div>
+  <div class="bk-layout">
+    <div>
+      <nav class="bk-chips" aria-label="Stats">
+        <a href="{{ here }}?view=pickem{{ '&q=' ~ gm.q|urlencode if gm.q }}"{% if not gm.stat %} aria-current="true"{% endif %}>All stats</a>
+        {% for k, label, _ in gm.stats %}<a href="{{ here }}?view=pickem&stat={{ k }}{{ '&q=' ~ gm.q|urlencode if gm.q }}"{% if gm.stat == k %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+      </nav>
+      <form method="get" action="{{ here }}" class="bk-find">
+        <input type="hidden" name="view" value="pickem">{% if gm.stat %}<input type="hidden" name="stat" value="{{ gm.stat }}">{% endif %}
+        <label for="pk-q">Find a player or team</label>
+        <span><input id="pk-q" name="q" value="{{ gm.q }}" class="bk-field" autocomplete="off"><button class="bk-btn" type="submit">Search</button></span>
+      </form>
+      {% if gm.pg.rows %}
+      <ul class="bk-hls">
+        {% for l in gm.pg.rows %}{% set rid = 'l' ~ loop.index %}
+        <li class="bk-hl{% if l.side %} on{% endif %}" id="{{ rid }}">
+          <span class="who"><b>{{ l.name }}</b><span><abbr title="{{ l.pos }}">{{ l.pos_ab }}</abbr>, {{ l.team }} vs {{ l.opp }}</span></span>
+          <span class="line"><b>{{ '%g'|format(l.line) }}</b><span>{{ gm.stat_label[l.stat] }}</span></span>
+          <form method="post" action="{{ play }}" class="pick">{{ back(rid) }}<input type="hidden" name="game" value="pickem"><input type="hidden" name="action" value="pick"><input type="hidden" name="line" value="{{ l.id }}">
+            {% for s in ('higher', 'lower') %}<button type="submit" name="side" value="{{ s }}" class="{{ s }}" aria-pressed="{{ 'true' if l.side == s else 'false' }}" aria-label="{{ s|capitalize }} than {{ '%g'|format(l.line) }} {{ gm.stat_label[l.stat]|lower }} for {{ l.name }}">{{ s|capitalize }}</button>{% endfor %}
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {{ bk.pager(here ~ '?view=pickem' ~ ('&stat=' ~ gm.stat if gm.stat) ~ ('&q=' ~ gm.q|urlencode if gm.q), gm.pg, 'Players') }}
+      {% elif gm.q or gm.stat %}<p class="bk-empty">No lines match. <a href="{{ here }}?view=pickem">Show every line</a></p>
+      {% else %}<p class="bk-empty">Lines post once the week's matchups are set.</p>{% endif %}
+      <p class="bk-fine">Each line sits at the book's estimate for that player, on a half point so a pick can't tie. Fantasy points use the salary cap scoring. A player who doesn't play comes off your entry, and it pays as a smaller one.</p>
+    </div>
+
+    <aside class="bk-slip" aria-labelledby="pk-h">
+      <div class="bk-cardhead"><h2 id="pk-h">Your entry</h2><span class="r">{{ gm.n }} of {{ gm.max }} picks</span></div>
+      <div class="bk-cardbody">
+      {% if not gm.picks %}
+        <p class="bk-hint">Choose Higher or Lower on a player to start. An entry needs {{ gm.min }} picks from at least two teams.</p>
+      {% else %}
+        <ul class="bk-legs">{% for p in gm.picks %}<li class="leg"><span>{{ p.name }}<span class="why">{{ p.side|capitalize }} than {{ '%g'|format(p.line) }} {{ gm.stat_label[p.stat]|lower }}, {{ p.team }} vs {{ p.opp }}</span></span>
+          <form method="post" action="{{ play }}">{{ back() }}<input type="hidden" name="game" value="pickem"><input type="hidden" name="line" value="{{ p.id }}"><button class="bk-x" type="submit" name="action" value="remove" aria-label="Remove {{ p.name }}"><span aria-hidden="true">×</span></button></form></li>{% endfor %}</ul>
+        {% if gm.n < gm.min %}<p class="bk-hint">Add {{ gm.min - gm.n }} more pick to place an entry.</p>
+        {% elif gm.teams_in < 2 %}<p class="bk-hint">Add a player from another team. Picks must come from at least two teams.</p>
+        {% else %}
+        <form method="post" action="{{ play }}" class="bk-enter">{{ back() }}<input type="hidden" name="game" value="pickem"><input type="hidden" name="action" value="enter">
+          <fieldset><legend>How it pays</legend>
+            <div class="bk-mode">
+              <label><input type="radio" name="mode" value="power" checked><span>Power</span></label>
+              <label><input type="radio" name="mode" value="flex"{% if not gm.pay_flex %} disabled{% endif %}><span>Flex</span></label>
+            </div>
+          </fieldset>
+          <table class="bk-paytab">
+            <caption class="sr-only">What each way pays, times your entry</caption>
+            <tbody>
+              <tr class="hd"><th scope="col">Your picks</th><th scope="col" class="num">Power</th><th scope="col" class="num">Flex</th></tr>
+              <tr><th scope="row">All {{ gm.n }} win</th><td class="num">{{ '%g'|format(gm.pay_power[0]) }}x</td><td class="num">{% if gm.pay_flex %}{{ '%g'|format(gm.pay_flex[0]) }}x{% else %}Needs 3 picks{% endif %}</td></tr>
+              {% if gm.pay_flex %}<tr><th scope="row">{{ gm.n - 1 }} win</th><td class="num">0x</td><td class="num">{{ '%g'|format(gm.pay_flex[1]) }}x</td></tr>{% endif %}
+              {% if gm.pay_flex and gm.pay_flex|length > 2 %}<tr><th scope="row">{{ gm.n - 2 }} win</th><td class="num">0x</td><td class="num">{{ '%g'|format(gm.pay_flex[2]) }}x</td></tr>{% endif %}
+            </tbody>
+          </table>
+          <label for="pk-stake">Entry amount</label>
+          <input id="pk-stake" type="number" name="stake" min="1" max="{{ gm.limit }}" step="1" value="{{ [10000, gm.limit]|min }}" inputmode="numeric" aria-describedby="pk-max">
+          <p class="fine" id="pk-max">Up to {{ bk.money(gm.limit) }} at your status.</p>
+          {% if not hooks %}<p class="fine">To break even on Power, each pick needs to win about {{ (gm.be_power * 100)|round|int }}% of the time{% if gm.be_flex %}, or {{ (gm.be_flex * 100)|round|int }}% on Flex{% endif %}. A pick at the book's line wins about half the time.</p>{% endif %}
+          <button class="bk-btn go" type="submit">Place entry</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ play }}" class="bk-clear">{{ back() }}<input type="hidden" name="game" value="pickem"><button class="bk-btn" type="submit" name="action" value="clear">Clear picks</button></form>
+      {% endif %}
+      {% if gm.live %}<p class="fine">{{ gm.live|length }} {{ 'entry' if gm.live|length == 1 else 'entries' }} live this week. <a href="{{ here }}?view=bets">See them in Activity</a></p>{% endif %}
+      </div>
+    </aside>
+  </div>
+  {% endif %}
+
+{% elif view == 'survivor' %}
+  <div class="bk-sec-h" style="margin-top:0"><h2>Survivor</h2><p>Pick one winner a week. Outlast {{ gm.field - 1 }} AI managers to take the pot.</p></div>
+  {% if not gm.pool %}
+    <dl class="bk-figs bk-figs3 bk-poolfigs">
+      <div><dt>Entry</dt><dd>{{ bk.money(gm.fee) }}</dd></div>
+      <div><dt>Managers</dt><dd>{{ gm.field }}</dd></div>
+      <div><dt>Pot</dt><dd>{{ bk.money(gm.pot) }}</dd></div>
+    </dl>
+    <ul class="bk-rules">
+      <li>Pick one team to win each week{% if gm.week %}, starting in week {{ gm.week }}{% endif %}.</li>
+      <li>You can use each team once all season.</li>
+      <li>If your team loses or ties, you're out.</li>
+      <li>If you don't pick, we pick the highest rated team you haven't used.</li>
+      <li>The last manager standing wins the pot. Managers who go out together, or who all reach the end of the regular season, split it.</li>
+    </ul>
+    {% if gm.week %}<form method="post" action="{{ play }}">{{ back() }}<input type="hidden" name="game" value="survivor"><button class="bk-btn go bk-cta" type="submit" name="action" value="join">Join for {{ bk.money(gm.fee) }}</button></form>
+    {% else %}<p class="bk-empty">The regular season is over. Survivor opens again next season.</p>{% endif %}
+  {% else %}
+    {% set you = gm.pool.you %}
+    <dl class="bk-figs bk-figs3 bk-poolfigs">
+      <div><dt>You</dt><dd class="{{ 'down' if you.out else 'up' }}">{% if gm.pool.settled and not you.out %}Won{% elif you.out %}Out in week {{ you.out }}{% else %}Alive{% endif %}</dd></div>
+      <div><dt>Still alive</dt><dd>{{ gm.alive }} of {{ gm.field }}</dd></div>
+      <div><dt>Pot</dt><dd>{{ bk.money(gm.pot) }}</dd></div>
+    </dl>
+    {% if gm.pool.settled %}
+      <p class="bk-note {{ 'win' if 'you' in gm.pool.winners else '' }}">{% if 'you' in gm.pool.winners %}You won {{ bk.money(gm.pool.share) }}{% if gm.pool.winners|length > 1 %}, a split with {{ gm.pool.winners|length - 1 }} other manager{{ 's' if gm.pool.winners|length > 2 }}{% endif %}. It's in your balance.{% else %}The pool is over. {{ gm.pool.winners|length }} manager{{ 's' if gm.pool.winners|length != 1 }} split {{ bk.money(gm.pot) }}.{% endif %}</p>
+    {% elif not you.out and gm.week %}
+      <h3 class="bk-sec"><span>Week {{ gm.week }} pick</span></h3>
+      <p class="bk-hint">{% if gm.pick %}You picked {{ gm.pick }}. Change it any time before the week is played.{% else %}Choose a team to win. Your pick locks when the week is played.{% endif %}</p>
+      <ul class="bk-svgames">
+        {% for g in gm.games %}<li>
+          {% for t in (g.away, g.home) %}{% set tm = gm.teams.get(t, {}) %}
+          <form method="post" action="{{ play }}">{{ back() }}<input type="hidden" name="game" value="survivor"><input type="hidden" name="action" value="pick">
+            <button type="submit" name="team" value="{{ t }}" class="bk-svteam" aria-pressed="{{ 'true' if gm.pick == t else 'false' }}"{% if t in gm.used or g.done %} disabled{% endif %}>
+              <b>{% if tm.rank %}<span class="rk">{{ tm.rank }}</span> {% endif %}{{ t }}</b>
+              <span>{% if t in gm.used %}Used in week {{ gm.used[t] }}{% else %}{{ tm.rec }}{% if gm.chance.get(t) %}, {{ gm.chance[t] }}% to win{% endif %}{% endif %}</span>
+              {% if gm.pick == t %}<span class="mine">Your pick</span>{% endif %}
+            </button>
+          </form>{% if loop.first %}<span class="at" aria-hidden="true">at</span>{% endif %}
+          {% endfor %}
+        </li>{% endfor %}
+      </ul>
+      {% if gm.chance %}<p class="bk-fine">The chance to win is the book's moneyline price with its margin taken out.</p>{% endif %}
+    {% endif %}
+    <h3 class="bk-sec"><span>Your picks</span></h3>
+    {% if gm.history %}<ul class="bk-svhist">{% for h in gm.history %}<li><span>Week {{ h.week }}</span><b>{{ h.team }}</b>{% if h.result %}<span class="bk-tag {{ h.result }}">{{ h.result|capitalize }}</span>{% else %}<span class="bk-tag open">Pending</span>{% endif %}<span class="dim">{{ h.score }}{% if h.auto %}{{ ', ' if h.score }}picked for you{% endif %}</span></li>{% endfor %}</ul>
+    {% else %}<p class="bk-empty">No picks yet. Your first pick is for week {{ gm.pool.start }}.</p>{% endif %}
+  {% endif %}
+
+{% elif view == 'bracket' %}
+  <div class="bk-sec-h" style="margin-top:0"><h2>Bracket challenge</h2><p>Pick every playoff game before the first one starts. Each round is worth twice the last.</p></div>
+  {% set st = gm.st %}
+  {% if not st %}
+    <dl class="bk-figs bk-figs3 bk-poolfigs">
+      <div><dt>Entry</dt><dd>{{ bk.money(gm.fee) }}</dd></div>
+      <div><dt>Managers</dt><dd>{{ gm.field }}</dd></div>
+      <div><dt>First prize</dt><dd>{{ bk.money(gm.pays[0]) }}</dd></div>
+    </dl>
+    <p class="bk-empty">The bracket opens when the playoff field is set, after the last regular season week. <a href="/stats/college/{{ session_id }}/">Go to the season</a></p>
+  {% else %}
+  <div class="bk-layout">
+    <div class="bk-brwrap">
+      <div class="bk-bracket" style="--rounds:{{ gm.rounds|length }}">
+      {% for rd in gm.rounds %}{% set played = rd.won|length >= rd.matchups|length %}
+        <section aria-labelledby="rd{{ rd.round }}">
+          <h3 id="rd{{ rd.round }}">{{ rd.name }}<small>{{ rd.points }} points a pick</small></h3>
+          <div class="g">{% for m in rd.matchups %}<div class="bk-brgame">
+            {% for t, sd in ((m.a, m.seed_a), (m.b, m.seed_b)) %}
+              {% set state = ('right' if t in m.won else 'wrong') if (st.entry and m.pick == t and (played or t in m.won)) else '' %}
+              {% if t and st.open and not st.entry %}
+              <form method="post" action="{{ play }}">{{ back('rd' ~ rd.round) }}<input type="hidden" name="game" value="bracket"><input type="hidden" name="action" value="pick"><input type="hidden" name="key" value="{{ m.key }}">
+                <button type="submit" name="team" value="{{ t }}" aria-pressed="{{ 'true' if m.pick == t else 'false' }}"><span class="sd">{{ sd }}</span>{{ t }}</button></form>
+              {% elif t %}<span class="bk-brteam{% if m.pick == t %} picked{% endif %} {{ state }}"><span class="sd">{{ sd }}</span>{{ t }}{% if state == 'right' %}<span class="sr-only"> (right pick)</span>{% elif state == 'wrong' %}<span class="sr-only"> (missed)</span>{% elif m.pick == t %}<span class="sr-only"> (your pick)</span>{% endif %}</span>
+              {% else %}<span class="bk-brteam tbd">To be picked</span>{% endif %}
+            {% endfor %}
+          </div>{% endfor %}</div>
+        </section>
+      {% endfor %}
+      </div>
+    </div>
+    <aside class="bk-slip" aria-labelledby="br-h">
+      <div class="bk-cardhead"><h2 id="br-h">Your bracket</h2><span class="r">{{ gm.made }} of {{ gm.need }} picked</span></div>
+      <div class="bk-cardbody">
+        <dl class="bk-sum">
+          <div><dt>Champion</dt><dd>{{ gm.champion or 'Not picked yet' }}</dd></div>
+          <div><dt>Entry</dt><dd>{{ bk.money(gm.fee) }}</dd></div>
+          <div><dt>Prizes</dt><dd>{{ bk.money(gm.pays[0]) }}, {{ bk.money(gm.pays[1]) }}, {{ bk.money(gm.pays[2]) }}</dd></div>
+          {% if gm.standings %}<div><dt>Your score</dt><dd>{{ gm.standings.points }} of {{ gm.max_points }}</dd></div>{% endif %}
+        </dl>
+        {% if st.entry %}
+          {% if gm.standings %}<h3 class="bk-sec" style="margin-top:16px"><span>Standings</span></h3>
+          <ol class="bk-stand">{% for r in gm.standings.top %}<li{% if r.name == 'You' %} class="you"{% endif %}><span>{{ loop.index }}. {{ r.name }}</span><span>{{ r.points }}</span></li>{% endfor %}{% if not gm.standings.you_shown %}<li class="you"><span>{{ gm.standings.place }}. You</span><span>{{ gm.standings.points }}</span></li>{% endif %}</ol>{% endif %}
+          <p class="fine">{% if st.settled %}The bracket is final. Any prize is in your balance.{% else %}Entered. It scores as each playoff round is played.{% endif %}</p>
+        {% elif st.open %}
+          <form method="post" action="{{ play }}">{{ back() }}<input type="hidden" name="game" value="bracket"><input type="hidden" name="action" value="enter">
+            <button class="bk-btn go" type="submit"{% if gm.made < gm.need %} aria-disabled="true"{% endif %}>Enter for {{ bk.money(gm.fee) }}</button></form>
+          {% if gm.made < gm.need %}<p class="fine">Pick {{ gm.need - gm.made }} more game{{ 's' if gm.need - gm.made != 1 }} to enter.</p>{% endif %}
+          {% if gm.made %}<form method="post" action="{{ play }}" class="bk-clear">{{ back() }}<input type="hidden" name="game" value="bracket"><button class="bk-btn" type="submit" name="action" value="clear">Clear picks</button></form>{% endif %}
+          <p class="fine">Changing an early pick clears later picks that depended on it.</p>
+        {% else %}
+          <p class="fine">The bracket closed at the first playoff game. It opens again next postseason.</p>
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+  {% endif %}
+
+{% elif view == 'bestball' %}
+  {% set lg = gm.lg %}
+  {% if not lg %}
+    <div class="bk-sec-h" style="margin-top:0"><h2>Best ball</h2><p>Draft once and you're done. Your best scorers count each week, so there's no lineup to set.</p></div>
+    <dl class="bk-figs bk-figs3 bk-poolfigs">
+      <div><dt>Entry</dt><dd>{{ bk.money(gm.fee) }}</dd></div>
+      <div><dt>Managers</dt><dd>{{ gm.size }}</dd></div>
+      <div><dt>First prize</dt><dd>{{ bk.money(gm.pays[0]) }}</dd></div>
+    </dl>
+    <ul class="bk-rules">
+      <li>Draft {{ gm.rounds }} players against {{ gm.size - 1 }} AI managers. The order snakes, so it reverses each round.</li>
+      <li>A roster holds {% for g, name, _, n in gm.groups %}{{ n }} {{ name|lower }}{% if loop.revindex > 2 %}, {% elif loop.revindex == 2 %} and {% endif %}{% endfor %}.</li>
+      <li>Each week your best 8 fill the salary cap lineup slots on their own.</li>
+      <li>Most points at the end of the regular season wins. Prizes go to the top three: {{ bk.money(gm.pays[0]) }}, {{ bk.money(gm.pays[1]) }} and {{ bk.money(gm.pays[2]) }}.</li>
+    </ul>
+    {% if gm.open %}<form method="post" action="{{ play }}">{{ back() }}<input type="hidden" name="game" value="bestball"><button class="bk-btn go bk-cta" type="submit" name="action" value="join">Join and draft for {{ bk.money(gm.fee) }}</button></form>
+    {% else %}<p class="bk-empty">The regular season is over. Best ball opens again next season.</p>{% endif %}
+  {% elif gm.drafting %}
+    <div class="bk-sec-h" style="margin-top:0"><h2>Best ball draft</h2><p>Round {{ gm.round }} of {{ gm.rounds }}. It's your pick.</p></div>
+    <div class="bk-layout">
+      <div id="pool">
+        <nav class="bk-chips" aria-label="Positions">
+          <a href="{{ here }}?view=bestball"{% if not gm.pos %} aria-current="true"{% endif %}>All</a>
+          {% for g, name, _, n in gm.groups %}<a href="{{ here }}?view=bestball&pos={{ g }}"{% if gm.pos == g %} aria-current="true"{% endif %}>{{ name }} {{ gm.have.get(g, 0) }}/{{ n }}</a>{% endfor %}
+        </nav>
+        <form method="get" action="{{ here }}" class="bk-find">
+          <input type="hidden" name="view" value="bestball">{% if gm.pos %}<input type="hidden" name="pos" value="{{ gm.pos }}">{% endif %}
+          <label for="bb-q">Find a player or team</label>
+          <span><input id="bb-q" name="q" value="{{ gm.q }}" class="bk-field" autocomplete="off"><button class="bk-btn" type="submit">Search</button></span>
+        </form>
+        <div class="bk-panel"><div class="table-scroll"><table class="bk-pooltab">
+          <caption class="sr-only">Players still available, best projection first</caption>
+          <thead><tr><th scope="col">Player</th><th scope="col">Team</th><th scope="col" class="num"><abbr title="Projected fantasy points a game">Proj</abbr></th><th scope="col"><span class="sr-only">Draft</span></th></tr></thead>
+          <tbody>{% for p in gm.pg.rows %}<tr>
+            <th scope="row"><span class="who"><span class="bk-pos" title="{{ p.pos }}"><span class="sr-only">{{ p.pos }}: </span><span aria-hidden="true">{{ p.pos_ab }}</span></span><span>{{ p.name }}</span></span></th>
+            <td>{{ p.team }}</td><td class="num" data-l="Proj">{{ p.proj }}</td>
+            <td>{% if p.full %}<span class="bk-in">Position full</span>{% else %}<form method="post" action="{{ play }}">{{ back('pool') }}<input type="hidden" name="game" value="bestball"><input type="hidden" name="action" value="draft"><button class="bk-btn bk-add" type="submit" name="player" value="{{ p.pid }}" aria-label="Draft {{ p.name }}">Draft</button></form>{% endif %}</td>
+          </tr>{% else %}<tr><td colspan="4" class="bk-empty">No players match. <a href="{{ here }}?view=bestball">Show everyone</a></td></tr>{% endfor %}</tbody>
+        </table></div></div>
+        {{ bk.pager(here ~ '?view=bestball' ~ ('&pos=' ~ gm.pos if gm.pos) ~ ('&q=' ~ gm.q|urlencode if gm.q), gm.pg, 'Players') }}
+      </div>
+      <aside class="bk-slip" aria-labelledby="bb-h">
+        <div class="bk-cardhead"><h2 id="bb-h">Your roster</h2><span class="r">{{ gm.mine|length }} of {{ gm.rounds }}</span></div>
+        <div class="bk-cardbody">
+          <ul class="bk-legs">{% for p in gm.mine %}<li><span>{{ p.name }}<span class="dim"> {{ p.pos }}, {{ p.team }}</span></span><strong>{{ p.proj }}</strong></li>{% else %}<li class="bk-hint">Your first pick goes here.</li>{% endfor %}</ul>
+          <form method="post" action="{{ play }}">{{ back() }}<input type="hidden" name="game" value="bestball"><button class="bk-btn go" type="submit" name="action" value="auto">Draft the rest for me</button></form>
+          {% if gm.recent %}<h3 class="bk-sec" style="margin-top:18px"><span>Latest picks</span></h3>
+          <ol class="bk-stand">{% for p in gm.recent %}<li{% if p.mgr == 'You' %} class="you"{% endif %}><span>{{ p.n }}. {{ p.name }}</span><span>{{ p.mgr }}</span></li>{% endfor %}</ol>{% endif %}
+        </div>
+      </aside>
+    </div>
+  {% else %}
+    <div class="bk-sec-h" style="margin-top:0"><h2>Best ball</h2><p>{% if lg.settled %}The season is final. Any prize is in your balance.{% elif gm.standings %}Standings through week {{ gm.last_week }}.{% else %}Your roster is set. Scoring starts with week {{ lg.start }}.{% endif %}</p></div>
+    <div class="bk-layout">
+      <div>
+        {% if gm.standings %}
+        <div class="bk-panel"><div class="table-scroll"><table class="bk-pooltab">
+          <caption class="sr-only">League standings</caption>
+          <thead><tr><th scope="col" class="num">Place</th><th scope="col">Manager</th><th scope="col" class="num">Points</th><th scope="col" class="num">Week {{ gm.last_week }}</th></tr></thead>
+          <tbody>{% for r in gm.standings %}<tr{% if r.name == 'You' %} class="you"{% endif %}><td class="num">{{ loop.index }}</td><th scope="row">{{ r.name }}</th><td class="num">{{ '%.1f'|format(r.points) }}</td><td class="num">{{ '%.1f'|format(r.last or 0) }}</td></tr>{% endfor %}</tbody>
+        </table></div></div>
+        {% else %}<p class="bk-empty">Standings show after week {{ lg.start }} is played.</p>{% endif %}
+        {% if gm.lineup %}<h3 class="bk-sec" style="margin-top:28px"><span>Your best lineup, week {{ gm.last_week }}</span></h3>
+        <ul class="bk-legs">{% for s in gm.lineup %}<li><span>{{ s.name }}<span class="dim"> {{ gm.slot_ab.get(s.slot, s.slot) }}</span></span><strong>{{ '%.1f'|format(s.points) }}</strong></li>{% endfor %}</ul>{% endif %}
+      </div>
+      <aside class="bk-slip" aria-labelledby="bb-h">
+        <div class="bk-cardhead"><h2 id="bb-h">Your roster</h2><span class="r">{{ gm.mine|length }} players</span></div>
+        <div class="bk-cardbody"><ul class="bk-legs">{% for p in gm.mine %}<li><span>{{ p.name }}<span class="dim"> {{ p.pos }}, {{ p.team }}</span></span><strong>{{ p.proj }}</strong></li>{% endfor %}</ul>
+        <p class="fine">Projections are points a game at the draft.</p></div>
+      </aside>
+    </div>
+  {% endif %}
+{% endif %}

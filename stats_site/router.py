@@ -924,7 +924,7 @@ def _game_benchmarks_from_season(season):
 
 # ── HOME ─────────────────────────────────────────────────────────────────
 
-@router.get("/export/sessions.json")
+@router.api_route("/export/sessions.json", methods=["GET", "HEAD"])
 def export_sessions():
     """Active session ids (college + pro). For the vroomtv hub: gives it
     handles to ask /export/<sid>/standings.json against."""
@@ -936,7 +936,7 @@ def export_sessions():
     }
 
 
-@router.get("/export/college/{session_id}/standings.json")
+@router.api_route("/export/college/{session_id}/standings.json", methods=["GET", "HEAD"])
 def export_college_standings(session_id: str):
     """Computed KenPom-style standings — adjusted offensive/defensive
     efficiency, tempo, luck. Pre-rolled the same way kenpom.html renders;
@@ -998,7 +998,7 @@ def _data_base(request, session_id):
     return f"{request.url.scheme}://{request.url.netloc}/stats/data/college/{session_id}"
 
 
-@router.get("/data/college/{session_id}/digest.md")
+@router.api_route("/data/college/{session_id}/digest.md", methods=["GET", "HEAD"])
 def data_digest(request: Request, session_id: str, week: str = "", team: str = ""):
     """A short readable summary of the season for an AI agent or a person:
     league numbers, standings, analytics, coaching decisions, the new roles,
@@ -1024,7 +1024,7 @@ def data_digest(request: Request, session_id: str, week: str = "", team: str = "
                     headers={**_DATA_HEADERS, "Content-Disposition": f'inline; filename="{name}"'})
 
 
-@router.get("/data/college/{session_id}/")
+@router.api_route("/data/college/{session_id}/", methods=["GET", "HEAD"])
 def data_index(request: Request, session_id: str):
     """Every data table for a season, with its CSV and JSON address."""
     from stats_site.data_export import TABLES
@@ -1040,17 +1040,71 @@ def data_index(request: Request, session_id: str):
         "season": getattr(season, "name", "Season"),
         "digest": f"{base}/digest.md",
         "filters": "Add ?week=N or ?team=Name to any table or the digest.",
+        "completed_games": _completed_games(season),
+        "note": ("No games have been played yet. Tables built from games (games, team_games, player_games, "
+                 "plays, drives and the analytics tables) are empty lists until the first week is simulated; "
+                 "players lists the rosters with no totals.") if not _completed_games(season) else "",
+        "fantasy": {"week": _fantasy_week_no(sess, season), "rules": f"{base}/fantasy_rules.json",
+                    "pool": f"{base}/fantasy_pool.json", "results": f"{base}/fantasy_results.json"},
+        "mcp": f"{request.url.scheme}://{request.url.netloc}/mcp",
         "tables": [{"name": k, "about": v, "csv": f"{base}/{k}.csv", "json": f"{base}/{k}.json"}
                    for k, v in TABLES.items()],
     }, headers=_DATA_HEADERS)
 
 
-@router.get("/data/college/{session_id}/{table}.{fmt}")
+def _fantasy_week_no(sess, season):
+    try:
+        from engine import dq_service
+        return dq_service.fantasy_week(sess, season)[0]
+    except Exception:
+        return None
+
+
+def _data_rows(api, season, session_id, table, week="", team=""):
+    """The rows of one export table. Shared by the data routes and the MCP server."""
+    from stats_site import data_export as dx
+    week, team = str(week or ""), str(team or "")
+    wk = week or None
+    if table.startswith("analytics_") and table[len("analytics_"):] in dx.ANALYTICS_TABLES:
+        from stats_site.analytics_portal import build_report, games_for
+        games = list(games_for(season, session_id))
+        view = table[len("analytics_"):]
+        filters = {"week": week, "team": team, "scope": "all"}
+        return build_report(games, view, filters, getattr(season, "team_conferences", {}) or {},
+                            _analytics_training(season, games))["rows"]
+    if table == "standings":
+        return [r for r in _standings_export_rows(api, season) if not team or r["team"] == team]
+    if table in ("rosters", "schedule", "fantasy_pool", "fantasy_results"):
+        from stats_site import league_data as ld
+        if table == "rosters":
+            return list(ld.roster_rows(season, team or None))
+        if table == "schedule":
+            return list(ld.schedule_rows(season, int(week) if week.isdigit() else None, team or None))
+        if table == "fantasy_results":
+            return [r for r in ld.fantasy_results_rows(session_id) if not week or str(r["week"]) == week]
+        sess = api["get_session"](session_id)
+        return [r for r in ld.fantasy_pool_rows(sess, season, session_id) if not team or r["team"] == team]
+    if table == "players":
+        rows = list(dx.players_rows(_cached_college_player_agg(season), team or None))
+        # Before any game is played there are no season totals yet: list the
+        # rosters, so the table is never empty for a season with teams.
+        return rows or list(dx.roster_rows(season, team or None))
+    return list(getattr(dx, table + "_rows")(season, session_id, wk, team or None))
+
+
+def _completed_games(season) -> int:
+    return sum(1 for g in getattr(season, "schedule", []) or [] if g.completed)
+
+
+@router.api_route("/data/college/{session_id}/{table}.{fmt}", methods=["GET", "HEAD"])
 def data_table(session_id: str, table: str, fmt: str, week: str = "", team: str = ""):
     """One flat season table as CSV or JSON. Built for Observable notebooks,
     spreadsheets and scripts: one row per record, one value per column."""
     from stats_site import data_export as dx
     from fastapi.responses import JSONResponse, Response
+    if table == "fantasy_rules" and fmt == "json":
+        from stats_site.league_data import fantasy_rules
+        return JSONResponse(fantasy_rules(), headers=_DATA_HEADERS)
     if table not in dx.TABLES or fmt not in ("csv", "json"):
         raise HTTPException(status_code=404)
     api = _get_api()
@@ -1058,20 +1112,7 @@ def data_table(session_id: str, table: str, fmt: str, week: str = "", team: str 
     if not sess:
         raise HTTPException(status_code=404)
     season = api["require_season"](sess)
-    wk = week or None
-    if table.startswith("analytics_") and table[len("analytics_"):] in dx.ANALYTICS_TABLES:
-        from stats_site.analytics_portal import build_report, games_for
-        games = list(games_for(season, session_id))
-        view = table[len("analytics_"):]
-        filters = {"week": week, "team": team, "scope": "all"}
-        rows = build_report(games, view, filters, getattr(season, "team_conferences", {}) or {},
-                            _analytics_training(season, games))["rows"]
-    elif table == "standings":
-        rows = [r for r in _standings_export_rows(api, season) if not team or r["team"] == team]
-    elif table == "players":
-        rows = list(dx.players_rows(_cached_college_player_agg(season), team or None))
-    else:
-        rows = list(getattr(dx, table + "_rows")(season, session_id, wk, team or None))
+    rows = _data_rows(api, season, session_id, table, week, team)
     if fmt == "json":
         return JSONResponse(rows, headers=_DATA_HEADERS)
     name = f"viperball-{table}" + (f"-week{week}" if week else "") + ".csv"
@@ -7211,10 +7252,30 @@ _BK_POOL_SORTS = {"proj": "Projection", "value": "Value", "fppg": "FPPG",
                   "sal_hi": "Salary, high", "sal_lo": "Salary, low"}
 
 
+def _bk_gdesc(e, sess=None) -> dict:
+    """A title and short detail for a Pick 'em or pool entry. Open pool
+    entries read their picks and roster from the season, where they live."""
+    from engine import dq_games
+    d = dq_games.describe(e)
+    if e["status"] == "open" and sess is not None:
+        if e["contest"] == "survivor":
+            pool = dq_games.survivor_pool(sess) or {}
+            picks = (pool.get("you") or {}).get("picks") or {}
+            d["items"] = [f"Week {w}: {t}" for w, t in sorted(picks.items(), key=lambda x: int(x[0]))] or ["No pick yet"]
+        elif e["contest"] == "bestball":
+            lg = dq_games.bestball(sess) or {}
+            mine = (lg.get("rosters") or {}).get("You") or []
+            d["items"] = ([f"Draft in progress, {len(mine)} of {dq_games.BESTBALL_ROUNDS} drafted"]
+                          if len(mine) < dq_games.BESTBALL_ROUNDS else [p["name"] for p in mine])
+        elif e["contest"] == "bracket":
+            d["items"] = [f"Champion pick: {e['lineup'].get('champion')}"]
+    return d
+
+
 def _bk_fx_mine(st, acct, session_id) -> dict:
     """My Contests: live entries and results, each with the top of its standings."""
     from engine import dq_fantasy
-    mine = acct.entries(session_id)
+    mine = [e for e in acct.entries(session_id) if e["contest"] not in acct.GAME_NAMES]
     past = [e for e in mine if e["status"] == "settled"]
     pending = [e for e in mine if e["status"] == "open"]
     for e in mine:
@@ -7406,57 +7467,197 @@ async def college_book_fantasy(request: Request, session_id: str):
     week, games = dq_service.fantasy_week(sess, season)
     if week is None:
         return RedirectResponse(back + sep + "err=" + quote("No games left this season"), status_code=303)
-    draft = st["draft"].setdefault(str(week), {})
+    from engine import dq_play
     try:
         if form.get("add"):
-            players = {p["pid"]: p for p in dq_fantasy.pool(sess, season, games)}
-            p = players.get(str(form.get("add")))
-            if p is None:
-                raise ValueError("That player isn't playing this week. Choose someone from the list.")
-            want = str(form.get("slot") or "")
-            if want and want not in draft and dq_fantasy.slot_ok(want, p["pos"]) \
-                    and not any(x["pid"] == p["pid"] for x in draft.values()):
-                draft[want] = p
-            else:
-                dq_fantasy.add(draft, p)
-            msg = f"{p['name']} added to your lineup"
+            msg = dq_play.add(session_id, sess, season, str(form.get("add")), str(form.get("slot") or ""))
         elif form.get("remove"):
-            gone = draft.pop(str(form.get("remove")), None)
-            msg = f"{gone['name']} removed from your lineup" if gone else "Lineup unchanged"
+            msg = dq_play.remove(session_id, sess, season, str(form.get("remove")))
         elif form.get("clear"):
-            draft.clear()
-            msg = "Lineup cleared"
+            msg = dq_play.clear(session_id, sess, season)
         elif form.get("fill") in ("best", "quick"):
-            mode = str(form.get("fill"))
-            if len(draft) >= len(dq_fantasy.SLOTS):
-                raise ValueError("Your lineup is full. Remove a player to fill that slot.")
-            players = dq_fantasy.pool(sess, season, games)
-            import time as _time
-            done = dq_fantasy.fill(draft, players, mode, seed=int(_time.time() * 1000))
-            names = ", ".join(draft[s_]["name"] for s_ in done)
-            verb = "Quick Pick filled" if mode == "quick" else "Filled"
-            msg = (f"{verb} {len(done)} slot{'s' if len(done) != 1 else ''}: {names}. "
-                   f"${dq_fantasy.CAP - dq_fantasy.salary(draft):,} left under the cap.")
-            dq_account.log("fantasy_fill", session_id, {"week": week, "mode": mode, "slots": len(done)})
+            msg = dq_play.fill(session_id, sess, season, str(form.get("fill")))
         elif form.get("enter"):
-            key = str(form.get("enter"))
-            contest = next((c for c in dq_fantasy.CONTESTS if c[0] == key), None)
-            if contest is None:
-                raise ValueError("Choose a contest.")
-            if len(draft) < len(dq_fantasy.SLOTS):
-                raise ValueError(f"Fill all {len(dq_fantasy.SLOTS)} slots before you enter. {len(dq_fantasy.SLOTS) - len(draft)} are still open.")
-            if dq_fantasy.salary(draft) > dq_fantasy.CAP:
-                raise ValueError(f"Your lineup is ${dq_fantasy.salary(draft) - dq_fantasy.CAP:,} over the cap. Swap a player for a cheaper one.")
-            lineup = [dict(draft[s], slot=s) for s, _, _ in dq_fantasy.SLOTS]
-            dq_account.enter_contest(session_id, getattr(season, "name", "Season"), week, key, contest[2], lineup)
-            dq_account.log("fantasy_entry", session_id, {"week": week, "contest": key, "fee": contest[2],
-                                                         "salary": dq_fantasy.salary(draft)})
-            msg = f"Entered the {contest[1]} for ₳{contest[2]:,}. You'll see results after the week's games."
+            msg = dq_play.enter(session_id, sess, season, str(form.get("enter")))
         else:
             raise ValueError("Nothing changed.")
     except ValueError as e:
         return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
     return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
+
+
+#: Biscuit's picking games and pools, and the mode each one sits under.
+BK_GAME_VIEWS = {"pickem": "pickem", "survivor": "pickem", "bracket": "pickem", "bestball": "fantasy"}
+
+
+def _bk_games(request, session_id, sess, season, acct, view, board):
+    """Data for Pick 'em (higher or lower), Survivor, Bracket and Best ball."""
+    from engine import dq_games as G, dq_service
+    from engine.dq_book import next_games
+    book = dq_service.get_book(session_id, sess)
+    teams = _bk_teams(season)
+    out = {"view": view, "teams": teams}
+    if view == "pickem":
+        week, games = next_games(season)
+        out["week"] = week
+        if week is None:
+            return out
+        lines = G.pickem_lines(sess, season, book, week, games)
+        started = {f"{g.week}|{g.home_team}|{g.away_team}" for g in games if g.completed}
+        lines = [l for l in lines if l["game"] not in started]
+        slip = G.pickem_slip(sess, week)
+        by_id = {l["id"]: l for l in lines}
+        for k in [k for k in slip if k not in by_id]:
+            slip.pop(k)
+        stat = request.query_params.get("stat") or ""
+        if stat not in G.STAT_LABEL:
+            stat = ""
+        q = (request.query_params.get("q") or "").strip().lower()
+        shown = [l for l in lines if (not stat or l["stat"] == stat)
+                 and (not q or q in l["name"].lower() or q in l["team"].lower())]
+        for l in shown:
+            l["pos_ab"] = _BK_POS.get(l["pos"], l["pos"])
+            l["side"] = slip.get(l["id"])
+        picks = [dict(by_id[k], side=v, pos_ab=_BK_POS.get(by_id[k]["pos"], by_id[k]["pos"])) for k, v in slip.items()]
+        n = len(picks)
+        mine = [e for e in acct.entries(session_id, week=week) if e["contest"] == "pickem"]
+        out.update({
+            "lines": shown, "pg": _bk_page(request, shown, BK_PAGE["pool"]), "n_lines": len(lines),
+            "stat": stat, "q": q, "stats": G.PICKEM_STATS, "stat_label": G.STAT_LABEL, "stat_short": G.STAT_SHORT,
+            "picks": picks, "n": n, "teams_in": len({p["team"] for p in picks}),
+            "power": G.POWER, "flex": G.FLEX, "min": G.MIN_PICKS, "max": G.MAX_PICKS,
+            "pay_power": G.pickem_payout(n, "power") if n >= G.MIN_PICKS else None,
+            "pay_flex": G.pickem_payout(n, "flex") if n >= 3 else None,
+            "be_power": G.break_even(n, "power") if n >= G.MIN_PICKS else None,
+            "be_flex": G.break_even(n, "flex") if n >= 3 else None,
+            "limit": int(G.PICKEM_LIMIT * acct.status()["mult"]), "live": [e for e in mine if e["status"] == "open"]})
+    elif view == "survivor":
+        pool = G.survivor_pool(sess)
+        week = G.next_regular_week(season)
+        chance = {}
+        this_week = {(g.home_team, g.away_team) for g in (G.week_games(season, week) if week else [])}
+        for g in (board or {}).get("games", []):
+            if (g.get("home"), g.get("away")) not in this_week:
+                continue
+            for m in g["markets"]:
+                if m.get("kind") == "moneyline":
+                    z = sum(1 / o["odds"] for o in m["options"])
+                    for o in m["options"]:
+                        chance[o["sel"]] = round(100 / o["odds"] / z)
+        used = {}
+        if pool:
+            used = {t: int(w) for w, t in pool["you"]["picks"].items() if week is None or int(w) != week}
+        rows = []
+        for g in (G.week_games(season, week) if week else []):
+            rows.append({"home": g.home_team, "away": g.away_team, "done": g.completed})
+        # Biggest favorite first, the way survivor apps list a week.
+        rows.sort(key=lambda r: -max(chance.get(r["home"], 0), chance.get(r["away"], 0)))
+        history = []
+        if pool:
+            sched = {}
+            for g in getattr(season, "schedule", []) or []:
+                for t in (g.home_team, g.away_team):
+                    sched[(g.week, t)] = g
+            for w, t in sorted(pool["you"]["picks"].items(), key=lambda x: int(x[0])):
+                g = sched.get((int(w), t))
+                res = None
+                if g is not None and g.completed:
+                    res = "won" if G.winner(g) == t else "lost"
+                history.append({"week": int(w), "team": t, "result": res, "auto": w in pool["you"]["auto"],
+                                "score": (f"{g.away_team} {g.away_score:g}, {g.home_team} {g.home_score:g}"
+                                          if g is not None and g.completed else "")})
+            alive = sum(1 for m in [pool["you"]] + pool["ai"] if not m["out"])
+        else:
+            alive = None
+        pot = G.pool_payouts(G.SURVIVOR_FEE, G.SURVIVOR_FIELD, G.SURVIVOR_RAKE, (1.0,))[0]
+        out.update({"pool": pool, "week": week, "games": rows, "chance": chance, "used": used,
+                    "pick": (pool["you"]["picks"].get(str(week)) if pool and week else None),
+                    "history": history, "alive": alive, "fee": G.SURVIVOR_FEE, "field": G.SURVIVOR_FIELD,
+                    "pot": pot})
+    elif view == "bracket":
+        st = G.bracket_state(sess, season, session_id)
+        pays = G.pool_payouts(G.BRACKET_FEE, G.BRACKET_FIELD, G.BRACKET_RAKE, G.BRACKET_SHARES)
+        out.update({"st": st, "fee": G.BRACKET_FEE, "field": G.BRACKET_FIELD, "pays": pays})
+        if st:
+            rounds = G.bracket_matchups(st["seeds"], st["picks"])
+            results = G.bracket_results(season, st["seeds"])
+            for rd in rounds:
+                for m in rd["matchups"]:
+                    m["won"] = results.get(rd["round"], set())
+            need = sum(len(r["matchups"]) for r in rounds)
+            standings = None
+            if st.get("entry"):
+                mine = G.bracket_score(st["seeds"], st["picks"], results)
+                field = sorted([{"name": a["name"], "points": G.bracket_score(st["seeds"], a["picks"], results)}
+                                for a in st["ai"]] + [{"name": "You", "points": mine}], key=lambda r: -r["points"])
+                place = 1 + sum(1 for r in field if r["points"] > mine)
+                standings = {"top": field[:5], "place": place, "points": mine,
+                             "you_shown": any(r["name"] == "You" for r in field[:5])}
+            out.update({"rounds": rounds, "need": need, "made": len(st["picks"]),
+                        "champion": st["picks"].get(f"{len(rounds) - 1}|0"), "standings": standings,
+                        "max_points": sum(r["points"] * len(r["matchups"]) for r in rounds)})
+    elif view == "bestball":
+        lg = G.bestball(sess)
+        pays = G.pool_payouts(G.BESTBALL_FEE, G.BESTBALL_TEAMS, G.BESTBALL_RAKE, G.BESTBALL_SHARES)
+        out.update({"lg": lg, "fee": G.BESTBALL_FEE, "size": G.BESTBALL_TEAMS, "rounds": G.BESTBALL_ROUNDS,
+                    "pays": pays, "groups": G.GROUPS, "open": G.next_regular_week(season) is not None,
+                    "slot_ab": _BK_SLOT})
+        if lg:
+            oc = G._bb_on_clock(lg)
+            mine = lg["rosters"]["You"]
+            have = {}
+            for p in mine:
+                have[G.GROUP_OF[p["pos"]]] = have.get(G.GROUP_OF[p["pos"]], 0) + 1
+            out.update({"drafting": oc is not None, "on_clock": oc, "mine": mine, "have": have,
+                        "round": (len(lg["picks"]) // G.BESTBALL_TEAMS + 1) if oc else None,
+                        "recent": list(reversed(lg["picks"][-6:])),
+                        "standings": G.bestball_standings(lg) if lg["scores"] else None,
+                        "lineup": (lg.get("lineups") or {}).get(max(lg["scores"], key=int)) if lg["scores"] else None,
+                        "last_week": max((int(w) for w in lg["scores"]), default=None)})
+            if oc is not None:
+                need = G._needs(mine)
+                pos = request.query_params.get("pos") or ""
+                q = (request.query_params.get("q") or "").strip().lower()
+                avail = [p for p in G.bestball_available(sess, season)
+                         if (not pos or G.GROUP_OF[p["pos"]] == pos) and (not q or q in p["name"].lower()
+                                                                          or q in p["team"].lower())]
+                avail.sort(key=lambda p: -p["proj"])
+                for p in avail:
+                    p["pos_ab"] = _BK_POS.get(p["pos"], p["pos"])
+                    p["full"] = need.get(G.GROUP_OF[p["pos"]], 0) <= 0
+                out.update({"pg": _bk_page(request, avail, BK_PAGE["pool"]), "pos": pos, "q": q})
+    return out
+
+
+@router.post("/college/{session_id}/biscuit/play")
+async def college_book_play(request: Request, session_id: str):
+    """Pick 'em, Survivor, Bracket and Best ball. The rules live in
+    engine.dq_games.act, which an agent tool can call the same way."""
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_games, dq_service
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
+    form = await request.form()
+    game = str(form.get("game") or "")
+    home = f"/stats/college/{session_id}/biscuit"
+    back = str(form.get("_back") or f"{home}?view={game}")
+    if not back.startswith(home):
+        back = f"{home}?view={game}"
+    anchor = ""
+    if "#" in back:
+        back, anchor = back.split("#", 1)
+        anchor = "#" + anchor
+    sep = "&" if "?" in back else "?"
+    try:
+        msg = dq_games.act(session_id, sess, season, dq_service.get_book(session_id, sess), game,
+                           str(form.get("action") or ""), line=form.get("line"), side=form.get("side"),
+                           mode=form.get("mode"), stake=form.get("stake"), team=form.get("team"),
+                           game_key=form.get("key"), player=form.get("player"))
+    except ValueError as e:
+        return RedirectResponse(back + sep + "err=" + quote(str(e)) + anchor, status_code=303)
+    return RedirectResponse(back + sep + "ok=" + quote(msg) + anchor, status_code=303)
 
 
 @router.get("/college/{session_id}/draftyqueenz")
@@ -7540,6 +7741,7 @@ def college_book(request: Request, session_id: str):
         f["won"] += 1 if b["status"] == "won" else 0
     mk = _book_markets(request, session_id, sess, season, acct) if view == "markets" else None
     fx = _book_fantasy(request, session_id, sess, season, acct, week) if view == "fantasy" else None
+    gm = _bk_games(request, session_id, sess, season, acct, view, board) if view in BK_GAME_VIEWS else None
     positions_open = acct.positions(session_id, status="open")
     if view == "bets" and positions_open:
         # Mark each open position to the market, as a brokerage does.
@@ -7572,7 +7774,7 @@ def college_book(request: Request, session_id: str):
             "net": sum(b["payout"] - b["stake"] for b in fresh) + sum(p_["payout"] - p_["cost"] for p_ in new_pos)
             + sum(e["payout"] - e["fee"] for e in new_ent)}
     act = request.query_params.get("act") or "all"
-    if act not in ("all", "bets", "markets", "fantasy"):
+    if act not in ("all", "bets", "markets", "fantasy", "games"):
         act = "all"
     results = []
     if act in ("all", "bets"):
@@ -7583,7 +7785,12 @@ def college_book(request: Request, session_id: str):
                      "net": p_["payout"] - p_["cost"]} for p_ in positions_closed]
     if act in ("all", "fantasy"):
         results += [{"kind": "entry", "ts": e.get("settled_at") or e["entered_at"], "e": e,
-                     "net": e["payout"] - e["fee"]} for e in entries_all if e["status"] == "settled"]
+                     "net": e["payout"] - e["fee"]} for e in entries_all if e["status"] == "settled"
+                    and e["contest"] not in acct.GAME_NAMES]
+    if act in ("all", "games"):
+        results += [{"kind": "game", "ts": e.get("settled_at") or e["entered_at"], "e": e,
+                     "net": e["payout"] - e["fee"]} for e in entries_all if e["status"] == "settled"
+                    and e["contest"] in acct.GAME_NAMES]
     results.sort(key=lambda r: -(r["ts"] or 0))
     res_sum = {"n": len(results), "won": sum(1 for r in results if r["net"] > 0),
                "lost": sum(1 for r in results if r["net"] < 0),
@@ -7599,7 +7806,9 @@ def college_book(request: Request, session_id: str):
     return templates.TemplateResponse("college/book.html", _ctx(
         request, section="biscuit", session_id=session_id,
         season_name=getattr(season, "name", "Season"),
-        week=week, board=board, view=view, game=game, mk=mk, fx=fx,
+        week=week, board=board, view=view, game=game, mk=mk, fx=fx, gm=gm,
+        gdesc={e["id"]: _bk_gdesc(e, sess) for e in entries_all if e["contest"] in acct.GAME_NAMES},
+        game_names=acct.GAME_NAMES, mode_of=BK_GAME_VIEWS,
         teams=teams, team_groups=_bk_groups(teams),
         positions_open=positions_open,
         settled_pg=_bk_page(request, results, BK_PAGE["settled"]), res_sum=res_sum, act=act,
