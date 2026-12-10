@@ -28,14 +28,16 @@ from stats_site import league_data as ld
 
 INSTRUCTIONS = """Viperball is a simulated women's college sport. This server reads a league
 save and Biscuit, the site's play money app: a sportsbook, prediction markets, weekly fantasy
-contests, and every game's lines for picking winners. Your job is to be the player's analyst:
+contests, Pick 'em (Higher or lower player lines), a Survivor pool, a Bracket challenge, a Best
+ball league, and every game's lines for picking winners. Your job is to be the player's analyst:
 find good choices across all of it, explain why, and keep score of your own calls.
 
 Start with list_seasons and get_season_status. The player usually advances the season.
 Each week:
 1. review_recommendations: grade last week's calls and see which approaches are working.
-2. Read the week: get_pickem_slate (every game), get_betting_board (lines and props),
-   get_prediction_markets, get_fantasy_slate. Dig in with get_matchup, get_team, search_players,
+2. Read the week: get_game_slate (every game), get_betting_board (lines and props),
+   get_prediction_markets, get_pickem_lines (Higher or lower), get_pools (Survivor, Bracket,
+   Best ball) and get_fantasy_slate. Dig in with get_matchup, get_team, search_players,
    get_player and get_leaders.
 3. Recommend, and log each call with record_recommendation (a probability and an approach tag).
 
@@ -479,9 +481,10 @@ def get_betting_board(session_id: str = "", game_id: str = "", team: str = "", f
 
 
 @mcp.tool(annotations=READ)
-def get_pickem_slate(session_id: str = "", week: int = 0, conference: str = "", limit: int = 100,
+def get_game_slate(session_id: str = "", week: int = 0, conference: str = "", limit: int = 100,
                      offset: int = 0) -> Dict:
-    """Every game in the next week (or a week you name) for picking winners: both teams' records,
+    """Every game in the next week (or a week you name) for picking winners (Survivor, Bracket, or
+    a straight up call): both teams' records,
     scoring, team ratings and schemes, players out, and the book's moneyline, spread and total as a
     market view to agree with or beat."""
     sid, sess, season = _open(session_id)
@@ -560,6 +563,193 @@ def get_my_bets(session_id: str = "", status: str = "") -> Dict:
     return {"tickets": tickets, "positions": pos, "balance": dq_account.balance()}
 
 
+# ── Biscuit games: Pick 'em, Survivor, Bracket, Best ball ────────────────
+#
+# Every action goes through engine.dq_games.act, as the Biscuit page does.
+
+def _act(session_id: str, game: str, action: str, **kw) -> str:
+    sid, sess, season = _open(session_id)
+    from engine import dq_games, dq_service
+    return dq_games.act(sid, sess, season, dq_service.get_book(sid, sess), game, action, **kw)
+
+
+@mcp.tool(annotations=READ)
+def get_pickem_lines(session_id: str = "", stat: str = "", team: str = "", position: str = "",
+                     limit: int = 60, offset: int = 0) -> Dict:
+    """This week's Pick 'em (Higher or lower) lines: a player, a stat (fpts fantasy points, apy all
+    purpose yards, kpy kick pass yards, tackles) and a line. An entry takes 2 to 6 picks from at
+    least two teams, played Power (all must hit) or Flex (pays with one or two misses). Shows the
+    payout multipliers, the hit rate each needs to break even, and the entry being built."""
+    sid, sess, season = _open(session_id)
+    from engine import dq_games, dq_service
+    from engine.dq_book import next_games
+    week, games = next_games(season)
+    if week is None:
+        raise ValueError("No games left this season.")
+    lines = dq_games.pickem_lines(sess, season, dq_service.get_book(sid, sess), week, games)
+    rows = [{"line_id": l["id"], "player_id": l["pid"], "name": l["name"], "position": l["pos"],
+             "team": l["team"], "opponent": l["opp"], "game_id": l["game"], "stat": l["stat"],
+             "stat_label": dq_games.STAT_LABEL[l["stat"]], "line": l["line"]}
+            for l in lines if (not stat or l["stat"] == stat) and (not team or l["team"] == team)
+            and (not position or l["pos"] == position)]
+    out = _page(rows, limit, offset)
+    by_id = {l["id"]: l for l in lines}
+    slip = dq_games.pickem_slip(sess, week)
+    out.update(week=week, entry=[{"line_id": k, "side": v, "name": by_id[k]["name"], "stat": by_id[k]["stat"],
+                                  "line": by_id[k]["line"]} for k, v in slip.items() if k in by_id],
+               payouts={"power": {n: m for n, m in dq_games.POWER.items()},
+                        "flex": {n: list(m) for n, m in dq_games.FLEX.items()},
+                        "break_even_hit_rate": {f"{n} {mode}": round(dq_games.break_even(n, mode), 3)
+                                                for mode in ("power", "flex") for n in range(2, 7)
+                                                if mode == "power" or n >= 3}},
+               stake_limit=dq_games.PICKEM_LIMIT,
+               rules="Higher wins if the player's stat beats the line. A player who doesn't play drops off "
+                     "and the entry pays as the smaller one.")
+    return out
+
+
+@mcp.tool(annotations=DRAFT)
+def set_pickem_entry(picks: List[Dict[str, str]], session_id: str = "") -> Dict:
+    """Replace the Pick 'em entry being built with these picks: a list of {"line_id": ..., "side":
+    "higher" or "lower"}. Nothing is spent until enter_pickem."""
+    _act(session_id, "pickem", "clear")
+    msgs = [_act(session_id, "pickem", "pick", line=p.get("line_id"), side=p.get("side")) for p in picks]
+    return {"messages": msgs, "entry": get_pickem_lines(session_id, limit=1)["entry"]}
+
+
+@mcp.tool(annotations=SPEND)
+def enter_pickem(stake: int, mode: str = "power", session_id: str = "") -> Dict:
+    """Enter the Pick 'em entry being built: mode power or flex, stake in bucks. Charges the stake."""
+    from engine import dq_account
+    msg = _act(session_id, "pickem", "enter", mode=mode, stake=stake)
+    return {"message": msg, "balance": dq_account.balance()}
+
+
+@mcp.tool(annotations=READ)
+def get_pools(session_id: str = "") -> Dict:
+    """Survivor, Bracket challenge and Best ball: fees, payouts, whether you're in, your picks, who
+    is still alive, the bracket as your picks make it, and the best ball draft board and standings.
+    AI managers' settings are never shown."""
+    sid, sess, season = _open(session_id)
+    from engine import dq_games
+    view = dq_games.public_view(sess)
+    week = dq_games.next_regular_week(season)
+    surv = view.get("survivor")
+    used = list((surv or {}).get("you", {}).get("picks", {}).values()) if surv else []
+    out = {"week": week,
+           "survivor": dict(surv or {}, joined=bool(surv), fee=dq_games.SURVIVOR_FEE, field=dq_games.SURVIVOR_FIELD,
+                            payouts="last manager standing takes the pot (shared on a tie), less a "
+                                    f"{int(dq_games.SURVIVOR_RAKE * 100)} percent rake",
+                            teams_used=used,
+                            teams_this_week=sorted({t for g in dq_games.week_games(season, week or -1)
+                                                    for t in (g.home_team, g.away_team)} - set(used)) if week else []),
+           "bracket": {"fee": dq_games.BRACKET_FEE, "field": dq_games.BRACKET_FIELD,
+                       "payouts": dq_games.pool_payouts(dq_games.BRACKET_FEE, dq_games.BRACKET_FIELD,
+                                                        dq_games.BRACKET_RAKE, dq_games.BRACKET_SHARES),
+                       "scoring": "10 points a correct pick, doubling each round"},
+           "bestball": {"fee": dq_games.BESTBALL_FEE, "teams": dq_games.BESTBALL_TEAMS,
+                        "rounds": dq_games.BESTBALL_ROUNDS,
+                        "roster_limits": {dq_games.GROUP_NAME[g]: n for g, n in dq_games.GROUP_MAX.items()},
+                        "payouts": dq_games.pool_payouts(dq_games.BESTBALL_FEE, dq_games.BESTBALL_TEAMS,
+                                                         dq_games.BESTBALL_RAKE, dq_games.BESTBALL_SHARES)}}
+    st = dq_games.bracket_state(sess, season, sid)
+    if st:
+        out["bracket"].update(open=st["open"], entered=bool(st.get("entry")), seeds=st["seeds"],
+                              rounds=dq_games.bracket_matchups(st["seeds"], st.get("picks", {})))
+    else:
+        out["bracket"]["open"] = False
+        out["bracket"]["note"] = "Opens when the playoff field is set; closes at the first playoff game."
+    lg = dq_games.bestball(sess)
+    if lg:
+        oc = dq_games._bb_on_clock(lg)
+        out["bestball"].update(joined=True, managers=lg["managers"], your_roster=lg["rosters"].get("You", []),
+                               on_the_clock=oc[1] if oc else None, picks_made=len(lg["picks"]),
+                               recent_picks=lg["picks"][-12:], standings=dq_games.bestball_standings(lg),
+                               settled=lg["settled"])
+    else:
+        out["bestball"]["joined"] = False
+    return out
+
+
+@mcp.tool(annotations=SPEND)
+def join_pool(pool: str, session_id: str = "") -> Dict:
+    """Join survivor or bestball for this season. Charges the entry fee. (The bracket charges its
+    fee on enter_bracket.)"""
+    from engine import dq_account
+    if pool not in ("survivor", "bestball"):
+        raise ValueError("pool is survivor or bestball.")
+    return {"message": _act(session_id, pool, "join"), "balance": dq_account.balance()}
+
+
+@mcp.tool(annotations=DRAFT)
+def survivor_pick(team: str, session_id: str = "") -> Dict:
+    """Save this week's survivor pick. No team twice; a loss or tie puts you out. Can be changed
+    until the week is played."""
+    return {"message": _act(session_id, "survivor", "pick", team=team)}
+
+
+@mcp.tool(annotations=DRAFT)
+def bracket_pick(picks: Dict[str, str], session_id: str = "") -> Dict:
+    """Pick bracket winners: a map of matchup key (round|game, from get_pools) to team. Later rounds
+    open as earlier picks fill them. Nothing is spent until enter_bracket."""
+    msgs = [_act(session_id, "bracket", "pick", game_key=k, team=v) for k, v in picks.items()]
+    return {"messages": msgs}
+
+
+@mcp.tool(annotations=SPEND)
+def enter_bracket(session_id: str = "") -> Dict:
+    """Enter and lock the bracket. Charges the fee."""
+    from engine import dq_account
+    return {"message": _act(session_id, "bracket", "enter"), "balance": dq_account.balance()}
+
+
+@mcp.tool(annotations=READ)
+def get_bestball_available(session_id: str = "", position: str = "", team: str = "", limit: int = 40,
+                           offset: int = 0) -> Dict:
+    """Players still on the best ball draft board with Biscuit's per game projection and ratings."""
+    sid, sess, season = _open(session_id)
+    from engine import dq_games
+    if not dq_games.bestball(sess):
+        raise ValueError("Join the best ball league first (join_pool bestball).")
+    by_id = {}
+    for t_name, t in season.teams.items():
+        for pl in t.players:
+            by_id[getattr(pl, "player_id", pl.name)] = pl
+    rows = []
+    for p in dq_games.bestball_available(sess, season):
+        if (position and p["pos"] != position) or (team and p["team"] != team):
+            continue
+        row = {"player_id": p["pid"], "name": p["name"], "position": p["pos"], "team": p["team"],
+               "projection": p["proj"], "fppg": p.get("avg"), "games": p.get("games")}
+        if p["pid"] in by_id:
+            row.update(ld.ratings(by_id[p["pid"]]))
+        rows.append(row)
+    return _page(rows, limit, offset)
+
+
+@mcp.tool(annotations=DRAFT)
+def bestball_draft(player_id: str = "", auto: bool = False, session_id: str = "") -> Dict:
+    """Make your best ball pick (player_id), or let Biscuit pick for you (auto). The AI managers then
+    pick until it's your turn again."""
+    msg = _act(session_id, "bestball", "auto" if auto else "draft", player=player_id)
+    return {"message": msg}
+
+
+@mcp.tool(annotations=READ)
+def get_game_entries(session_id: str = "", game: str = "") -> Dict:
+    """Your Pick 'em, Survivor, Bracket and Best ball entries in a save: status, fee, payout and picks."""
+    sid, _, _ = _open(session_id)
+    from engine import dq_account, dq_games
+    rows = []
+    for e in dq_account.entries(sid):
+        if e["contest"] not in dq_games.GAME_NAMES or (game and e["contest"] != game):
+            continue
+        d = dq_games.describe(e)
+        rows.append({"entry_id": e["id"], "game": e["contest"], "week": e["week"], "status": e["status"],
+                     "fee": e["fee"], "payout": e["payout"], "title": d["title"], "items": d["items"]})
+    return {"entries": rows}
+
+
 # ── the analyst's journal ────────────────────────────────────────────────
 
 @mcp.tool(annotations=DRAFT)
@@ -573,6 +763,7 @@ def record_recommendation(kind: str, probability: float, approach: str, reasonin
     - pick: game_id and team (the winner you expect).
     - market: contract_id and side (yes or no). The price now is kept.
     - fantasy: player_id, line (fantasy points) and side (over or under), for this fantasy week.
+    - line: a Pick 'em line, market_id set to its line_id and side higher or lower.
     probability is your chance it hits (0 to 1). approach is a short tag for the method (ratings,
     recent form, matchup, book fade...), so review_recommendations can compare methods."""
     sid, sess, season = _open(session_id)
@@ -616,7 +807,17 @@ def record_recommendation(kind: str, probability: float, approach: str, reasonin
                                                        "side": side},
                                 f"{p.name} {side} {line:g} fantasy points", probability, None, approach, reasoning)
         return {"id": rid, "recorded": f"{p.name} {side} {line:g} fantasy points, week {week}"}
-    raise ValueError("kind is bet, pick, market or fantasy.")
+    if kind == "line":
+        lines = {r["line_id"]: r for r in get_pickem_lines(sid, limit=500)["rows"]}
+        l = lines.get(market_id)
+        if l is None or side not in ("higher", "lower"):
+            raise ValueError("Pass a line_id from get_pickem_lines as market_id, and side higher or lower.")
+        rid = dq_journal.record(sid, int(l["game_id"].split("|")[0]), "line",
+                                {"game": l["game_id"], "pid": l["player_id"], "stat": l["stat"], "line": l["line"],
+                                 "side": side}, f"{l['name']} {side} than {l['line']:g} {l['stat_label'].lower()}",
+                                probability, None, approach, reasoning)
+        return {"id": rid, "recorded": f"{l['name']} {side} than {l['line']:g} {l['stat_label'].lower()}"}
+    raise ValueError("kind is bet, pick, market, fantasy or line.")
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,

@@ -75,7 +75,7 @@ def test_mcp_tools_data_and_fantasy(client):
     assert "fair_p" not in json.dumps(board) and "edge" not in json.dumps(board["boosts"])
     props = _call(client, "get_betting_board", session_id=sid, game_id=g0["game_id"], family="scoring")
     assert props["rows"][0]["markets"] and all(m["family"] == "scoring" for m in props["rows"][0]["markets"])
-    slate_pk = _call(client, "get_pickem_slate", session_id=sid, limit=3)
+    slate_pk = _call(client, "get_game_slate", session_id=sid, limit=3)
     assert slate_pk["rows"][0]["book"]["moneyline"] and "team_ratings" in slate_pk["rows"][0]["home"]
     mk = _call(client, "get_prediction_markets", session_id=sid, limit=5)
     assert mk["rows"] and 0 < mk["rows"][0]["price_yes"] < 1 and "model" not in mk["rows"][0]
@@ -90,11 +90,36 @@ def test_mcp_tools_data_and_fantasy(client):
           side="over", probability=0.5, approach="ratings", reasoning="test")
     assert _call(client, "review_recommendations", session_id=sid)["open"] == 4
 
+    # Pick 'em and the pools.
+    pk = _call(client, "get_pickem_lines", session_id=sid, stat="fpts", limit=200)
+    assert pk["rows"] and pk["payouts"]["power"] and pk["payouts"]["break_even_hit_rate"]["2 power"] > 0.5
+    first = pk["rows"][0]
+    other = next(r for r in pk["rows"] if r["team"] != first["team"])
+    entry = _call(client, "set_pickem_entry", session_id=sid,
+                  picks=[{"line_id": first["line_id"], "side": "higher"}, {"line_id": other["line_id"], "side": "lower"}])
+    assert len(entry["entry"]) == 2
+    _call(client, "enter_pickem", session_id=sid, stake=10_000, mode="power")
+    _call(client, "record_recommendation", session_id=sid, kind="line", market_id=first["line_id"], side="higher",
+          probability=0.55, approach="ratings", reasoning="test")
+    pools = _call(client, "get_pools", session_id=sid)
+    assert pools["survivor"]["joined"] is False and pools["bracket"]["open"] is False
+    _call(client, "join_pool", session_id=sid, pool="survivor")
+    team = _call(client, "get_pools", session_id=sid)["survivor"]["teams_this_week"][0]
+    assert "saved" in _call(client, "survivor_pick", session_id=sid, team=team)["message"]
+    _call(client, "join_pool", session_id=sid, pool="bestball")
+    avail = _call(client, "get_bestball_available", session_id=sid, limit=5)
+    assert avail["rows"] and "overall" in avail["rows"][0]
+    _call(client, "bestball_draft", session_id=sid, player_id=avail["rows"][0]["player_id"])
+    assert _call(client, "get_pools", session_id=sid)["bestball"]["your_roster"][0]["pid"] == avail["rows"][0]["player_id"]
+    games_in = {e["game"] for e in _call(client, "get_game_entries", session_id=sid)["entries"]}
+    assert games_in == {"pickem", "survivor", "bestball"}
+
     # Play the week: the contest settles and stats appear, but not before the week asked.
     week = _call(client, "simulate_week", session_id=sid)
     assert week["games_played"] > 0
     res = _call(client, "get_fantasy_results", session_id=sid)
     assert res["settled"] == 1 and res["entries"][0]["points"] is not None
+    assert all(e["contest"] == "main" for e in res["entries"])
     leaders = _call(client, "get_leaders", session_id=sid, stat="fantasy_points", limit=3)["leaders"]
     assert leaders and leaders[0]["rank"] == 1
     pid = leaders[0]["player_id"]
@@ -108,7 +133,7 @@ def test_mcp_tools_data_and_fantasy(client):
     assert len(page["rows"]) == 10 and page["next_offset"] == 10
     assert "#" in _call(client, "get_digest", session_id=sid)
     review = _call(client, "review_recommendations", session_id=sid)
-    assert review["graded_now"] >= 3 and review["open"] <= 1
+    assert review["graded_now"] >= 4 and review["open"] <= 1
     card = {(r["approach"], r["kind"]): r for r in review["scorecard"]}
     assert card[("ratings", "all")]["graded"] >= 2 and card[("ratings", "all")]["brier"] is not None
 

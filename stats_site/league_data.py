@@ -439,6 +439,8 @@ def fantasy_results_rows(session_id: str) -> List[Dict]:
     from engine.dq_account import CONTEST_NAMES
     rows = []
     for e in dq_account.entries(session_id):
+        if e["contest"] not in CONTEST_NAMES:
+            continue          # Pick 'em and the pools keep their entries in the same table
         rows.append({"entry_id": e["id"], "week": e["week"], "contest": e["contest"],
                      "contest_name": CONTEST_NAMES.get(e["contest"], e["contest"]), "status": e["status"],
                      "fee": e["fee"], "points": e["points"], "place": e["place"] or None,

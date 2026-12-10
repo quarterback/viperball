@@ -38,9 +38,16 @@ Another agent's two proposals (tool lists, new export tables, notes on the proje
 * `tests/test_data_export.py`: every table including the new ones, and the before the first game and HEAD checks.
 * Smoke: `tests/test_biscuit.py`, `tests/test_nicegui_frozen.py`, `tests/test_root_opens_stats.py`.
 
+## Pick 'em and pools (pull request 490)
+
+Ron had another agent build Pick 'em (Higher or lower), Survivor, a Bracket challenge and Best ball in pull request 490, and pointed here. That branch was merged into this one, with both session steps kept (83 and 84). Every action in those games goes through `engine.dq_games.act`, so the new MCP tools call it the same way the page does: get_pickem_lines (with payouts and the hit rate each entry size needs to break even), set_pickem_entry, enter_pickem, get_pools, join_pool, survivor_pick, bracket_pick, enter_bracket, get_bestball_available, bestball_draft and get_game_entries. get_pools reads `public_view`, so AI managers' settings stay hidden.
+
+* The game winner tool was renamed get_game_slate, so it isn't confused with the Pick 'em game. It serves Survivor and Bracket calls too.
+* The journal takes a fifth kind, `line`, for a Pick 'em pick, graded from the player's box score.
+* The new games keep entries in the fantasy entries table, so the fantasy_results table now lists fantasy contests only.
+
 ## Left for later
 
-* A pick'em contest in Biscuit itself, if wanted.
 * Tools for the agent to place bets and trade markets. For now it recommends and you act, as asked.
 * The fantasy projection still ignores opponent, scheme and tempo. The slate now gives the agent those numbers to weigh itself.
 * Setting a token on the live server before sharing the address.

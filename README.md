@@ -1234,12 +1234,13 @@ A college season can be read by scripts, spreadsheets and AI agents two ways. Bo
 
 `fantasy_rules.json` holds the cap, slots, scoring, contests and payouts. The index also gives the number of games played, the fantasy week and the MCP address. Every data address answers HEAD as well as GET. Before the first game the tables built from games are empty lists, and players lists the rosters.
 
-**MCP.** The site is an MCP server at `https://viperball.fly.dev/mcp` (streamable HTTP). An agent connected to it works as your analyst across Biscuit: it reads the league, ratings, the sportsbook, prediction markets, every game's lines for picking winners, and the fantasy slate; it recommends; and it logs each recommendation in a journal that grades the call when the result is in. You advance the season.
+**MCP.** The site is an MCP server at `https://viperball.fly.dev/mcp` (streamable HTTP). An agent connected to it works as your analyst across Biscuit: it reads the league, ratings, the sportsbook, prediction markets, every game's lines for picking winners, Pick 'em lines, the Survivor, Bracket and Best ball pools, and the fantasy slate; it recommends; and it logs each recommendation in a journal that grades the call when the result is in. You advance the season.
 
 * **League:** list_seasons, get_season_status, get_schedule, get_standings, get_team, get_matchup, search_players, get_player, get_player_game_log, get_leaders, get_game, export_table, get_digest. Player tools take `through_week` to show stats as they stood after a week (0 is before the first game).
-* **Betting and picks:** get_betting_board, get_pickem_slate, get_prediction_markets, get_my_bets. Prices are what the site shows. The book's own fair price stays private, so any edge an agent finds is its own.
+* **Pick 'em and pools:** get_pickem_lines, set_pickem_entry, enter_pickem, get_pools, join_pool, survivor_pick, bracket_pick, enter_bracket, get_bestball_available, bestball_draft, get_game_entries. Each runs through the same engine call as the Biscuit page.
+* **Betting and picks:** get_betting_board, get_game_slate, get_prediction_markets, get_my_bets. Prices are what the site shows. The book's own fair price stays private, so any edge an agent finds is its own.
 * **Fantasy:** get_fantasy_rules, get_fantasy_slate, get_lineup, validate_lineup, set_lineup, edit_lineup, fill_lineup, enter_contest, get_fantasy_results. Entering charges the fee from your balance.
-* **Journal:** record_recommendation logs a bet, a winner pick, a market side or a fantasy over or under, with the agent's probability and a tag for its approach. review_recommendations grades what has finished and scores each approach: hit rate, Brier score and units won at the recorded prices.
+* **Journal:** record_recommendation logs a bet, a winner pick, a market side, a fantasy over or under, or a Pick 'em line, with the agent's probability and a tag for its approach. review_recommendations grades what has finished and scores each approach: hit rate, Brier score and units won at the recorded prices.
 * **Account and season:** get_biscuit_account, simulate_week.
 
 Tools that spend or change the save are marked as such, so a client asks before it runs them. Leave `session_id` empty to use the latest save.

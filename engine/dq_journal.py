@@ -8,6 +8,7 @@ A recommendation is one of four kinds:
 * ``pick``: a straight up winner for one game (pick'em).
 * ``market``: Yes or No on a prediction market contract, at the price then.
 * ``fantasy``: a player over or under a fantasy points line for a week.
+* ``line``: a Pick 'em line, higher or lower.
 
 Each carries the probability the agent gave it and an ``approach`` tag (for
 example ``ratings``, ``recent form``, ``book fade``). The review reports, per
@@ -22,7 +23,7 @@ from typing import Dict, List, Optional
 
 from engine import dq_account
 
-KINDS = ("bet", "pick", "market", "fantasy")
+KINDS = ("bet", "pick", "market", "fantasy", "line")
 _ready = ""
 
 
@@ -128,6 +129,20 @@ def _grade_one(r: Dict, season) -> Optional[tuple]:
             return None
         yes = bool(ans)
         return ("won" if yes == (ref.get("side") == "yes") else "lost", "Yes" if yes else "No")
+    if r["kind"] == "line":
+        from engine import dq_book, dq_games
+        g = dq_book.find_game(season, ref.get("game") or "")
+        if g is None:
+            return ("void", "Game not found.")
+        if not g.completed:
+            return None
+        row = dq_games._row(g, ref["pid"])
+        if not dq_games._played(row):
+            return ("void", "Did not play.")
+        v = dq_games._stat_value(row, ref["stat"])
+        if v == float(ref["line"]):
+            return ("push", f"{v:g}")
+        return ("won" if (v > float(ref["line"])) == (ref["side"] == "higher") else "lost", f"{v:g}")
     if r["kind"] == "fantasy":
         from stats_site import league_data as ld
         week = int(ref.get("week") or r["week"] or 0)
