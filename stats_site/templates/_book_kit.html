@@ -1,4 +1,6 @@
 {# Shared look for Biscuit, the book: its own page under the site nav, light by default with a dark option. #}
+{# A dollar value beside an amount in bucks, only with Show Dollars on. #}
+{% macro usd(v) %}{% if bk_usd_on() %}<small class="bk-usd">≈ ${{ '{:,.2f}'.format(v * bk_usd_rate()) }}</small>{% endif %}{% endmacro %}
 {% macro money(v) %}₳{{ '{:,.0f}'.format(v) }}{% endmacro %}
 {% macro signed(v) %}{% if v > 0 %}+{% elif v < 0 %}−{% endif %}₳{{ '{:,.0f}'.format(v|abs) }}{% endmacro %}
 
@@ -214,6 +216,8 @@ body:has(.bk-app) > footer { display: none; }
 .bk-filterrow .bk-chips { margin: 0; }
 .bk-find { margin: 0 0 0 auto; }
 .bk-find .bk-field { width: 240px; max-width: 100%; }
+.bk-usd { display: block; font-size: 12px; font-weight: 500; color: var(--bk-on-surface-muted); font-family: inherit; letter-spacing: 0; }
+.bk-wallet .bk-usd { color: inherit; opacity: .8; }
 .bk-toast-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 12px 0; }
 .bk-toast-forms form { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--bk-outline-variant); border-radius: var(--bk-shape-l); background: var(--bk-surface-container); }
 .bk-toast-forms label { font-weight: var(--bk-weight-medium); }
@@ -893,9 +897,9 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
     {% endfor %}
   </ul>
   <footer>
-    <span class="v"><span>Wager</span><b>{{ money(b.stake) }}</b></span>
-    {% if b.status == 'open' %}<span class="v"><span>To Win</span><b class="up">{{ money(b.to_win) }}</b></span><span class="v"><span>Payout</span><b>{{ money(b.stake + b.to_win) }}</b></span>
-    {% elif b.status == 'won' %}<span class="v"><span>Paid to Your Balance</span><b class="up">{{ money(b.payout) }}</b></span>
+    <span class="v"><span>Wager</span><b>{{ money(b.stake) }}{{ usd(b.stake) }}</b></span>
+    {% if b.status == 'open' %}<span class="v"><span>To Win</span><b class="up">{{ money(b.to_win) }}{{ usd(b.to_win) }}</b></span><span class="v"><span>Payout</span><b>{{ money(b.stake + b.to_win) }}{{ usd(b.stake + b.to_win) }}</b></span>
+    {% elif b.status == 'won' %}<span class="v"><span>Paid to Your Balance</span><b class="up">{{ money(b.payout) }}{{ usd(b.payout) }}</b></span>
     {% elif b.status == 'lost' %}<span class="v"><span>Lost</span><b class="down">{{ money(b.stake) }}</b></span>
     {% elif b.status == 'cashed' %}<span class="v"><span>Cashed Out to Your Balance</span><b>{{ money(b.payout) }}</b></span>
     {% else %}<span class="v"><span>Returned to Your Balance</span><b>{{ money(b.payout or b.stake) }}</b></span>{% endif %}
@@ -929,8 +933,12 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
   </div>
   <div class="bk-top-r">
     {{ fmt_toggle(fmt, back) }}
+    <form method="post" action="/stats/biscuit/usd" class="bk-fmt" aria-label="Show dollars">
+      <input type="hidden" name="_back" value="{{ back }}">
+      <button type="submit" name="usd" value="{{ '0' if bk_usd_on() else '1' }}" aria-pressed="{{ 'true' if bk_usd_on() else 'false' }}" title="Show a dollar value beside bucks, at today's rates">$</button>
+    </form>
     <div class="bk-wallet">
-      <span class="bk-lbl">Balance</span><span class="amt">{{ money(balance) }}</span>
+      <span class="bk-lbl">Balance</span><span class="amt">{{ money(balance) }}{{ usd(balance) }}</span>
       <form method="post" action="/stats/biscuit/deposit"><input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="amount" value="{{ step }}"><button type="submit" aria-label="Deposit {{ money(step) }}"><span aria-hidden="true">+</span><span class="lg" aria-hidden="true">Deposit {{ money(step) }}</span><span class="sm" aria-hidden="true">{% if step % 1000 == 0 %}₳{{ step // 1000 }}K{% else %}{{ money(step) }}{% endif %}</span></button></form>
     </div>
     {{ badge(status) }}

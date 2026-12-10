@@ -8004,6 +8004,7 @@ async def book_settings(request: Request):
             dq_account.set_setting(key, "1" if form.get(key) == "1" else "0")
     if form.get("clear_log") == "1":
         dq_account.clear_events()
+    _bk_usd_cache["at"] = 0.0
     return RedirectResponse("/stats/biscuit?ok=Settings%20saved", status_code=303)
 
 
@@ -8043,6 +8044,45 @@ def _bk_look() -> str:
 
 
 templates.env.globals["bk_look"] = _bk_look
+
+
+_bk_usd_cache = {"at": 0.0, "on": False, "rate": 0.0}
+
+
+def _bk_usd_state():
+    import time as _t
+    if _t.time() - _bk_usd_cache["at"] > 2:
+        from engine import dq_account, toast
+        on = dq_account.setting("usd") == "1"
+        _bk_usd_cache.update(at=_t.time(), on=on,
+                             rate=toast.rates()["usd_per_1000_chips"] / 1000 if on else 0.0)
+    return _bk_usd_cache
+
+
+def _bk_usd_on() -> bool:
+    """Whether Show Dollars is on."""
+    return _bk_usd_state()["on"]
+
+
+def _bk_usd_rate() -> float:
+    """Dollars per buck at today's rates (0 when Show Dollars is off)."""
+    return _bk_usd_state()["rate"]
+
+
+templates.env.globals["bk_usd_on"] = _bk_usd_on
+templates.env.globals["bk_usd_rate"] = _bk_usd_rate
+
+
+@router.post("/biscuit/usd")
+async def book_usd(request: Request):
+    """Show or hide dollar values beside bucks."""
+    from starlette.responses import RedirectResponse
+    from engine import dq_account
+    form = await request.form()
+    back, _ = _bk_back(form)
+    dq_account.set_setting("usd", "1" if form.get("usd") == "1" else "0")
+    _bk_usd_cache["at"] = 0.0
+    return RedirectResponse(back, status_code=303)
 
 
 @router.get("/biscuit/events.csv")
@@ -8224,6 +8264,7 @@ def book_account(request: Request):
     return templates.TemplateResponse("book_account.html", _ctx(
         request, section="biscuit",
         toast=toast.wallet(), usd=toast.report(), fx_hist=toast.history(8), jelly=toast.plans(),
+        usd_days=toast.usd_days(7), usd_mode=toast.FX_MODE, show_usd=dq_account.setting("usd") == "1",
         jelly_parts=toast.JELLY_PARTS, chips_per_toast=toast.CHIPS_PER_TOAST,
         fx_low=min([h["peg"] for h in toast.history(200)] or [1.0]), life=life, curve_points=pts, saves=saves, ledger=led,
         since_text=__import__("datetime").datetime.fromtimestamp(life["since"]).strftime("%B %-d, %Y"),

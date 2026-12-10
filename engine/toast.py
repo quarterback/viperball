@@ -8,7 +8,9 @@ Four layers of money, from the table to the scoreboard:
               climbs back.
     ₯ Bourse  floats against a basket of currencies, the same mean reverting
               walk the pro league uses (engine/bourse.py), stepped weekly.
-    $ USD     scorekeeping only: $1.35 per basket unit, fixed, so runs repeat.
+    $ USD     scorekeeping only. The basket is the IMF's SDR (dollar, euro,
+              yuan, yen, pound), priced in dollars once a day from published
+              rates. FX_MODE "fixed" holds it at $1.35 instead, so runs repeat.
 
 At launch ₶1 = ₯1 = 1 basket = $1.35, so ₳1,000 is about $1.00.
 
@@ -24,18 +26,30 @@ or booster ever sees a chip or a Toast.
 """
 from __future__ import annotations
 
+import datetime
+import json
+import os
 import random
 import time
+import urllib.request
 from typing import Dict, Iterable, List, Optional
 
 from engine import dq_account
 
 #: Chips per Toast. Fixed at launch.
 CHIPS_PER_TOAST = 1350
-#: Dollars per basket unit. "fixed" keeps runs repeatable; a live feed could
-#: replace usd_per_basket() later (FX_MODE = "live"), nothing else changes.
+#: Dollars per basket unit when FX_MODE is "fixed", and for ledger lines
+#: older than Toast.
 USD_PER_BASKET = 1.35
-FX_MODE = "fixed"
+#: "daily": the basket's dollar price is read once a day (UTC) from published
+#: rates and kept; a day the source can't be reached carries the last price.
+#: "fixed": always USD_PER_BASKET, for tests and repeatable study runs.
+FX_MODE = os.environ.get("TOAST_USD", "daily")
+#: The SDR basket: units of each currency in one SDR (IMF, August 2022).
+SDR_AMOUNTS = {"USD": 0.57813, "EUR": 0.37379, "CNY": 1.0993, "JPY": 13.452, "GBP": 0.08087}
+RATES_URL = "https://open.er-api.com/v6/latest/USD"
+#: How long a day that carried the last price waits before trying again.
+RETRY_SECONDS = 3600
 #: The book's cut when Toast buys chips. 0 means none; a knob for studies.
 SPREAD = 0.0
 #: JellyCash: pay in this many parts, one now and one each week after.
@@ -60,8 +74,75 @@ BET_KINDS = ("stake", "payout", "refund", "cashout", "trade", "sale", "market pa
              "entry", "fantasy payout")
 
 
-def usd_per_basket() -> float:
-    return USD_PER_BASKET
+def _fetch() -> Dict:
+    """Today's published rates, units per dollar. Raises on any failure."""
+    req = urllib.request.Request(RATES_URL, headers={"User-Agent": "viperball"})
+    with urllib.request.urlopen(req, timeout=4) as r:
+        data = json.load(r)
+    rates = data["rates"]
+    usd = sum(a / float(rates[c]) for c, a in SDR_AMOUNTS.items())
+    return {"usd": round(usd, 6), "as_of": data.get("time_last_update_utc", "")}
+
+
+def _today() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+
+
+def usd_per_basket(conn=None) -> float:
+    """Dollars per basket today. In daily mode the first ask of a day reads
+    the published rates and keeps them; later asks that day read the kept
+    price."""
+    if FX_MODE != "daily":
+        return USD_PER_BASKET
+    own = conn is None
+    conn = conn or dq_account._conn()
+    try:
+        day = _today()
+        row = conn.execute("SELECT * FROM dq_usd WHERE day=?", (day,)).fetchone()
+        if row and (row["source"] != "carried" or time.time() - row["fetched_at"] < RETRY_SECONDS):
+            return float(row["usd"])
+        try:
+            got = _fetch()
+            usd, source, as_of = got["usd"], "published", got["as_of"]
+        except Exception:
+            last = conn.execute("SELECT usd FROM dq_usd WHERE source='published' "
+                                "ORDER BY day DESC LIMIT 1").fetchone()
+            usd, source, as_of = (float(last["usd"]) if last else USD_PER_BASKET), "carried", ""
+        conn.execute("INSERT INTO dq_usd (day, usd, source, as_of, fetched_at) VALUES (?,?,?,?,?) "
+                     "ON CONFLICT(day) DO UPDATE SET usd=excluded.usd, source=excluded.source, "
+                     "as_of=excluded.as_of, fetched_at=excluded.fetched_at",
+                     (day, usd, source, as_of, time.time()))
+        if own:
+            conn.commit()
+        return usd
+    finally:
+        if own:
+            conn.close()
+
+
+def daily() -> None:
+    """Bring the rates up to today's dollar price: when it differs from the
+    rates in force, write a day step that keeps the peg and the Bourse."""
+    conn = dq_account._conn()
+    try:
+        usd = usd_per_basket(conn)
+        prev = _latest(conn)
+        if abs(prev["usd"] - usd) > 1e-9:
+            conn.execute("INSERT INTO dq_fx (ts, session_id, week, kind, bourse, peg, usd) "
+                         "VALUES (?,?,?,?,?,?,?)", (time.time(), _today(), 0, "day",
+                                                    prev["bourse"], prev["peg"], usd))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def usd_days(limit: int = 14) -> List[Dict]:
+    conn = dq_account._conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT day, usd, source, as_of FROM dq_usd "
+                                              "ORDER BY day DESC LIMIT ?", (int(limit),)).fetchall()]
+    finally:
+        conn.close()
 
 
 def fmt(units: int) -> str:
@@ -89,7 +170,7 @@ def _step(prev: Dict, n: int) -> Dict:
     else:
         p = 1.0 + rng.gauss(0, PEG_WOBBLE)
     p = min(1.02, max(0.50, p))
-    return {"bourse": round(b, 4), "peg": round(p, 4), "usd": usd_per_basket()}
+    return {"bourse": round(b, 4), "peg": round(p, 4), "usd": prev["usd"]}
 
 
 def _latest(conn) -> Dict:
@@ -99,6 +180,8 @@ def _latest(conn) -> Dict:
 
 def rates(fx_id: Optional[int] = None) -> Dict:
     """The rates in force now, or for one ledger line's fx id."""
+    if fx_id is None:
+        daily()
     conn = dq_account._conn()
     try:
         if fx_id is None:
@@ -114,6 +197,7 @@ def rates(fx_id: Optional[int] = None) -> Dict:
 def _describe(r: Dict) -> Dict:
     usd_toast = r["peg"] * r["bourse"] * r["usd"]
     return {"id": r.get("id"), "week": r.get("week"), "kind": r.get("kind", "launch"),
+            "session_id": r.get("session_id", ""),
             "ts": r.get("ts"), "peg": r["peg"], "bourse": r["bourse"], "usd_basket": r["usd"],
             "usd_per_toast": round(usd_toast, 4),
             "usd_per_1000_chips": round(usd_toast * 1000 / CHIPS_PER_TOAST, 4),
@@ -128,6 +212,7 @@ def tick(session_id: str, weeks: Iterable[int]) -> int:
     """Step the rates once for each finished week of this save not yet
     counted. Returns how many steps were taken. Collects JellyCash parts."""
     weeks = sorted({int(w) for w in weeks if w is not None})
+    daily()
     if not weeks:
         return 0
     conn = dq_account._conn()
@@ -199,6 +284,7 @@ def _move(conn, user_id: str, kind: str, units: int, chips: int, note: str = "")
 
 def cash_out(chips: int, user_id: str = "default") -> Dict:
     """Move chips off the table into the Toast Wallet."""
+    daily()
     chips = int(chips)
     if chips <= 0:
         raise ValueError("Enter how many bucks to move, ₳1 or more.")
@@ -217,6 +303,7 @@ def cash_out(chips: int, user_id: str = "default") -> Dict:
 
 def buy_chips(toast: float, user_id: str = "default") -> Dict:
     """Spend Toast from the wallet on chips."""
+    daily()
     units = to_units(toast)
     if units <= 0:
         raise ValueError("Enter how much Toast to spend, ₶0.01 or more.")
@@ -253,6 +340,7 @@ def jelly_buy(toast: float, user_id: str = "default") -> Dict:
     """Buy chips worth `toast` now; pay a quarter from the wallet today and a
     quarter each week the rates step. A part the wallet can't cover waits
     and counts as late."""
+    daily()
     units = to_units(toast)
     if units < JELLY_PARTS:
         raise ValueError("Enter how much Toast to split, ₶0.01 or more.")
@@ -348,6 +436,7 @@ def report(user_id: str = "default") -> Dict:
     result and the currency result. Lines older than Toast count at the
     launch rate."""
     life = dq_account.lifetime(user_id)
+    daily()
     conn = dq_account._conn()
     try:
         fx = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM dq_fx").fetchall()}

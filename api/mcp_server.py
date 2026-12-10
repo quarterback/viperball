@@ -415,11 +415,13 @@ def get_biscuit_account() -> Dict:
 @mcp.tool(annotations=READ)
 def get_toast_wallet() -> Dict:
     """The Toast Wallet (₶): what it holds, JellyCash owed, auto sweep, today's rates (₶ in ₯,
-    ₯ in basket, dollars per basket), the account in dollars, and the last rate steps."""
+    ₯ in basket, dollars per basket, read once a day), the account in dollars, and the last
+    rate steps."""
     from engine import toast
     w = toast.wallet()
     return {"wallet": w, "dollars": toast.report(), "rate_history": toast.history(12),
-            "jellycash": toast.plans(), "chips_per_toast": toast.CHIPS_PER_TOAST}
+            "jellycash": toast.plans(), "chips_per_toast": toast.CHIPS_PER_TOAST,
+            "dollar_rate": {"mode": toast.FX_MODE, "days": toast.usd_days(7)}}
 
 
 @mcp.tool(annotations=SPEND)

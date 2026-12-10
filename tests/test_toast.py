@@ -101,3 +101,43 @@ def test_account_page_shows_the_wallet_and_ads_follow_the_switch(fresh_db):
     r = c.post("/stats/biscuit/toast/cashout", data={"chips": "13500"}, follow_redirects=False)
     assert r.status_code == 303 and "ok=" in r.headers["location"]
     assert toast.wallet()["toast"] == 10.0
+
+
+def test_daily_dollar_rate_is_read_once_a_day_and_carried(fresh_db, monkeypatch):
+    calls = []
+
+    def fake():
+        calls.append(1)
+        return {"usd": 1.3382, "as_of": "Thu, 10 Dec 2026"}
+    monkeypatch.setattr(toast, "FX_MODE", "daily")
+    monkeypatch.setattr(toast, "_fetch", fake)
+    monkeypatch.setattr(toast, "_today", lambda: "2026-12-10")
+    assert toast.rates()["usd_basket"] == 1.3382
+    toast.rates()
+    assert len(calls) == 1                              # once a day
+    assert toast.history()[-1]["kind"] == "day"         # a day step keeps peg and Bourse
+    toast.tick("s1", [1])
+    assert toast.history()[-1]["usd_basket"] == 1.3382  # weekly steps use the day's price
+
+    def down():
+        raise OSError("offline")
+    monkeypatch.setattr(toast, "_fetch", down)
+    monkeypatch.setattr(toast, "_today", lambda: "2026-12-11")
+    assert toast.rates()["usd_basket"] == 1.3382        # carried from the last published day
+    assert toast.usd_days()[0]["source"] == "carried"
+
+
+def test_the_sdr_basket_prices_near_a_dollar_thirty_five():
+    rates = {"USD": 1.0, "EUR": 0.86, "CNY": 7.1, "JPY": 150.0, "GBP": 0.75}
+    usd = sum(a / rates[c] for c, a in toast.SDR_AMOUNTS.items())
+    assert 1.25 < usd < 1.45
+
+
+def test_show_dollars_puts_a_dollar_value_beside_bucks(fresh_db):
+    from fastapi.testclient import TestClient
+    import main
+    c = TestClient(main.fastapi_app)
+    assert "≈ $" not in c.get("/stats/biscuit").text
+    c.post("/stats/biscuit/usd", data={"usd": "1", "_back": "/stats/biscuit"}, follow_redirects=False)
+    html = c.get("/stats/biscuit").text
+    assert "≈ $250.00" in html                          # ₳250,000 at $1.35 per ₳1,350

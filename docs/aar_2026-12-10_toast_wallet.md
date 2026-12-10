@@ -36,3 +36,14 @@ While this was being built, Ron added that ads call it Toast or Toast Wallet, an
 * Not built yet: withdrawal friction, a show dollars switch on every page, and a live dollar feed (FX_MODE stays "fixed").
 * JellyCash has no late fee. It is a knob to add if the study wants one.
 * Not deployed. The live server is shared.
+
+## Show Dollars and the daily dollar rate
+
+Ron asked for the show dollars switch and a daily exchange rate in place of the fixed $1.35.
+
+* The basket is now the IMF's SDR, by its fixed currency amounts (dollar, euro, yuan, yen, pound). Its dollar price is read from open.er-api.com the first time it is needed each UTC day and kept in a new `dq_usd` table, so a day has one price. When it differs from the rates in force, a day step is written that keeps the peg and the Bourse, and every ledger line after it carries that day's price. A day the source can't be reached carries the last published price and tries again an hour later. On December 10, 2026 the SDR read $1.3382.
+* `TOAST_USD=fixed` (and `tests/conftest.py` for every test) keeps $1.35, so tests never touch the network and study runs repeat.
+* A new account reads the day's price before its opening grant, so it doesn't start with a currency result. Ledger lines from before Toast still count at the launch $1.35, so an older account shows a small currency result (about one percent) from the first daily read.
+* Show Dollars (setting `usd`, off at first) is a $ button in the top bar and a switch in Study Settings. With it on, a dollar value sits under the balance, on ticket wager, to win, payout and paid figures, on the slip's total payout, and on the account page's net and ledger. The rate line and the rate table now show the basket's dollar price, labeled Today.
+* get_toast_wallet now returns the daily dollar rate and the last week of daily prices.
+* Checks: three more tests in `tests/test_toast.py` (once a day and carried, the SDR near $1.35, Show Dollars rendering), the Biscuit and MCP tests, and a local server reading the real rate: the top bar showed ≈ $247.82 for ₳250,000.

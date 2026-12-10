@@ -286,7 +286,7 @@
     (function () {
       var form = document.getElementById('bk-form'); if (!form) return;
       var stake = document.getElementById('bk-stake'), legs = document.getElementById('bk-legs');
-      var bal = {{ account.balance }}, TRADE = {{ 'true' if odds_fmt == 'trade' else 'false' }};
+      var bal = {{ account.balance }}, TRADE = {{ 'true' if odds_fmt == 'trade' else 'false' }}, USD = {{ bk_usd_rate() if bk_usd_on() else 0 }};
       function $(id) { return document.getElementById(id); }
       function fmt(n) { return '₳' + Math.round(n).toLocaleString('en-US'); }
       function amer(d) { return d >= 2 ? '+' + Math.round((d - 1) * 100) : String(Math.round(-100 / (d - 1))); }
@@ -297,7 +297,7 @@
       function preview(cost, gross, odds, nLegs) {
         $('bk-cost').textContent = fmt(cost);
         $('bk-profit').textContent = (gross > cost ? '+' : '') + fmt(Math.max(0, gross - cost));
-        $('bk-ret').textContent = fmt(gross);
+        $('bk-ret').textContent = fmt(gross) + (USD ? ' ≈ $' + (gross * USD).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '');
         var d = odds || (cost ? gross / cost : 0);
         $('bk-imp-row').hidden = !odds;
         $('bk-imp').textContent = odds ? imp(odds) + (nLegs > 1 ? ' across ' + nLegs + ' legs' : '') : '';

@@ -141,6 +141,13 @@ def init_tables() -> None:
             );
             CREATE UNIQUE INDEX IF NOT EXISTS idx_dq_fx_week ON dq_fx(session_id, week, kind)
                 WHERE kind='week';
+            CREATE TABLE IF NOT EXISTS dq_usd (
+                day         TEXT PRIMARY KEY,
+                usd         REAL NOT NULL,
+                source      TEXT NOT NULL,
+                as_of       TEXT NOT NULL DEFAULT '',
+                fetched_at  REAL NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS dq_toast (
                 user_id     TEXT PRIMARY KEY,
                 units       INTEGER NOT NULL DEFAULT 0
@@ -221,6 +228,13 @@ def account(user_id: str = "default") -> Dict:
     try:
         row = conn.execute("SELECT * FROM dq_accounts WHERE user_id=?", (user_id,)).fetchone()
         if row is None:
+            # Read today's dollar rate first, so the opening grant is valued
+            # at it rather than at the launch rate.
+            from engine import toast
+            try:
+                toast.daily()
+            except Exception:
+                pass
             conn.execute("INSERT INTO dq_accounts (user_id, balance, created_at) VALUES (?,?,?)",
                          (user_id, 0, time.time()))
             _post(conn, user_id, "grant", OPENING_GRANT, note="Opening balance")
@@ -468,7 +482,8 @@ def lifetime(user_id: str = "default") -> Dict:
 #: books use (a winner banner, quick stake buttons, a filled in stake);
 #: "log" keeps the research event log; "look" is the app's theme; "sweep"
 #: moves the profit on every win to the Toast Wallet (off by default).
-SETTINGS = {"hooks": "1", "log": "1", "odds": "trade", "look": "light", "sweep": "0"}
+#: "usd" shows a dollar value beside bucks across Biscuit (off by default).
+SETTINGS = {"hooks": "1", "log": "1", "odds": "trade", "look": "light", "sweep": "0", "usd": "0"}
 #: How prices read: "trade" (return multiplier and implied chance) or "us"
 #: (American odds, -110 and +150).
 ODDS_FORMATS = ("trade", "us")
