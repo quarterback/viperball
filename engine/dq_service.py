@@ -212,6 +212,11 @@ def settle_session(session_id: str, sess: Dict, season=None, user_id: str = "def
         out += [dict(r, status="fantasy") for r in fantasy_settle(session_id, sess, season, user_id)]
     except Exception:
         logger.debug("market or fantasy settlement skipped", exc_info=True)
+    try:
+        from engine import dq_games
+        out += [dict(r, status="game") for r in dq_games.settle(session_id, sess, season, user_id)]
+    except Exception:
+        logger.debug("pick 'em and pool settlement skipped", exc_info=True)
     if out:
         after = dq_account.status(user_id)
         if after["level"] > before:
