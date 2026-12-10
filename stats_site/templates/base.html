@@ -1638,6 +1638,7 @@ button.th-sort:hover { color: var(--fg-bright); }
 })();
 </script>
 {% block head %}{% endblock %}
+{% import "_ads.html" as vbads %}{% set ads = vb_ads(request, section) %}{% if ads.on %}{{ vbads.css() }}{% endif %}
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -1697,7 +1698,9 @@ button.th-sort:hover { color: var(--fg-bright); }
 {% endif %}
 {% if request and request.query_params.get('err') and not save_error and not own_flash %}<div class="flash flash-err" role="alert">{{ request.query_params.get('err') }}</div>{% endif %}
 {% if request and request.query_params.get('ok') and not own_flash %}<div class="flash flash-ok" role="status">{{ request.query_params.get('ok') }}</div>{% endif %}
+{% if ads.on %}{{ vbads.slot(ads, 'top') }}{% endif %}
 {% block content %}{% endblock %}
+{% if ads.on %}{{ vbads.slot(ads, 'bottom') }}{% endif %}
 </main>
 
 <footer class="container">

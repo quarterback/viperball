@@ -280,6 +280,7 @@ button.tp-cell:hover { filter: brightness(.95); }
     <div class="gm-band-team home{% if done and not home_won and game.home_score != game.away_score %} lost{% endif %}"><span class="gm-band-score vb-state">{% if done %}{{ sc(game.home_score) }}{% endif %}</span><span class="gm-band-name">{{ game.home_team }}{% if records and records.home %}<span class="gm-band-rec vb-num">{{ records.home }}</span>{% endif %}</span></div>
   </div>
 </section>
+{% if biscuit_odds and ads.on %}{{ vbads.odds_strip(biscuit_odds) }}{% endif %}
 <div class="gm-hero">
   <div class="gm-hero-main">
     <h1 class="vb-h1 gm-title">{% if tp.recap and tp.recap.head %}{{ tp.recap.head }}{% elif done %}{% if home_won %}{{ game.home_team }} {{ sc(game.home_score) }}, {{ game.away_team }} {{ sc(game.away_score) }}{% else %}{{ game.away_team }} {{ sc(game.away_score) }}, {{ game.home_team }} {{ sc(game.home_score) }}{% endif %}{% else %}{{ game.away_team }} at {{ game.home_team }}{% endif %}</h1>

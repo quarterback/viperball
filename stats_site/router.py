@@ -4411,6 +4411,7 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
         team_colors={s_: (_team_colors(game_data.get(s_ + "_team", "")) or [])
                      for s_ in ("home", "away")} if isinstance(game_data, dict) else {},
         ladders=_game_ladders(season, game_data) if isinstance(game_data, dict) else [],
+        biscuit_odds=_game_odds_ad(session_id, sess, season, game, week),
     ))
 
 
@@ -8132,6 +8133,59 @@ async def book_personas_act(request: Request):
     except ValueError as e:
         return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
     return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
+
+
+def _vb_ads(request=None, section: str = "") -> dict:
+    """Which Biscuit and JellyCash ads a stats page carries. None on Biscuit's
+    own pages, and none with Biscuit's persuasion patterns off. The page
+    address picks the brand and the creative, so a page keeps its ads."""
+    import zlib
+    off = {"on": False}
+    try:
+        path = str(request.url.path) if request is not None else ""
+        if section == "biscuit" or "/biscuit" in path or path.startswith("/stats/editor"):
+            return off
+        from engine import dq_account
+        if dq_account.setting("hooks") != "1":
+            return off
+        h = zlib.crc32(path.encode())
+        first = "biscuit" if h % 2 == 0 else "jelly"
+        other = "jelly" if first == "biscuit" else "biscuit"
+        return {"on": True, "top": {"brand": first, "i": h // 2}, "bottom": {"brand": other, "i": h // 7}}
+    except Exception:
+        return off
+
+
+templates.env.globals["vb_ads"] = _vb_ads
+
+
+def _game_odds_ad(session_id, sess, season, game, week):
+    """The book's lines for a game not yet played, for an odds by Biscuit
+    strip on its page. None when the game isn't on this week's board."""
+    try:
+        if getattr(game, "completed", False):
+            return None
+        from engine import dq_service
+        wk, board = dq_service.current_board(session_id, sess, season)
+        if not board or wk != week:
+            return None
+        g = next((x for x in board["games"] if x.get("home") == game.home_team and x.get("away") == game.away_team), None)
+        if g is None:
+            return None
+        rows = []
+        names = {"spread": "Spread", "total": "Total", "moneyline": "Moneyline"}
+        for kind in ("spread", "total", "moneyline"):
+            m = next((m for m in g["markets"] if m.get("kind") == kind), None)
+            if m is None:
+                continue
+            cells = []
+            for o in m["options"]:
+                name = o.get("label") or o.get("sel")
+                cells.append({"name": name, "price": f"{float(o['odds']):.2f}x"})
+            rows.append({"label": names[kind], "cells": cells})
+        return {"week": wk, "rows": rows} if rows else None
+    except Exception:
+        return None
 
 
 def _bk_look() -> str:

@@ -900,3 +900,18 @@ def test_old_default_account_becomes_you(fresh_db):
     A._ready = None
     A._conn().close()
     assert A.balance() == 77
+
+
+def test_biscuit_and_jellycash_ads_on_the_stats_site(tmp_path, monkeypatch, fresh_db):
+    """Ads show on stats pages with persuasion patterns on, never on Biscuit's
+    own pages, and not at all with the switch off. A game on this week's board
+    carries odds by Biscuit."""
+    client, sid, base = _season(tmp_path, monkeypatch, n=8, games=3)
+    page = client.get(f"/stats/college/{sid}/standings").text
+    assert page.count('class="vb-ad ') == 2 and "Advertisement: " in page
+    assert "vb-ad " not in client.get(f"/stats/college/{sid}/biscuit").text
+    game = client.get(f"/stats/college/{sid}/game/1/0").text
+    assert "Advertisement: odds by Biscuit" in game
+    dq_account.set_setting("hooks", "0")
+    assert "vb-ad " not in client.get(f"/stats/college/{sid}/standings").text
+    dq_account.set_setting("hooks", "1")
