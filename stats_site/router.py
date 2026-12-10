@@ -7624,6 +7624,9 @@ async def book_settings(request: Request):
         if key == "odds":
             if form.get("odds") in dq_account.ODDS_FORMATS:
                 dq_account.set_setting("odds", form.get("odds"))
+        elif key == "look":
+            if form.get("look") in dq_account.LOOKS:
+                dq_account.set_setting("look", form.get("look"))
         elif key in form:
             dq_account.set_setting(key, "1" if form.get(key) == "1" else "0")
     if form.get("clear_log") == "1":
@@ -7643,6 +7646,30 @@ async def book_odds_format(request: Request):
     if form.get("odds") in dq_account.ODDS_FORMATS:
         dq_account.set_setting("odds", form.get("odds"))
     return RedirectResponse(back, status_code=303)
+
+
+@router.post("/biscuit/look")
+async def book_look(request: Request):
+    """Switch Biscuit between its light look (the default) and its dark one."""
+    from starlette.responses import RedirectResponse
+    from engine import dq_account
+    form = await request.form()
+    back = str(form.get("_back") or "/stats/biscuit")
+    if not back.startswith("/stats/"):
+        back = "/stats/biscuit"
+    if form.get("look") in dq_account.LOOKS:
+        dq_account.set_setting("look", form.get("look"))
+    return RedirectResponse(back, status_code=303)
+
+
+def _bk_look() -> str:
+    """The app's look for templates: 'dark' or 'light'."""
+    from engine import dq_account
+    v = dq_account.setting("look")
+    return v if v in dq_account.LOOKS else "light"
+
+
+templates.env.globals["bk_look"] = _bk_look
 
 
 @router.get("/biscuit/events.csv")
@@ -7674,17 +7701,33 @@ def _bk_contrast(a, b):
 
 #: Biscuit's color tokens, as set in templates/_book_kit.html.
 BISCUIT_COLORS = [
-    ("--bk-surface", "#0b0e14", "Page of the app; the inside of inputs and the slip summary"),
-    ("--bk-surface-container", "#131822", "Cards: games, markets, tickets, the slip"),
-    ("--bk-surface-container-high", "#1c2333", "Controls at rest: price buttons, secondary buttons"),
-    ("--bk-surface-container-highest", "#252d40", "Hover, and bar tracks"),
-    ("--bk-outline", "#6b7487", "Borders of text inputs (3 to 1 or more against the panel)"),
-    ("--bk-on-surface", "#eef0f5", "Main text"),
-    ("--bk-on-surface-variant", "#a3a9b8", "Second text: labels, notes, matchups on a ticket"),
-    ("--bk-on-surface-muted", "#8a91a3", "Column headings and small capital labels"),
-    ("--bk-primary", "#10b981", "Emerald: the main button, Yes, a chosen price, money won, focus ring"),
-    ("--bk-error", "#f43f5e", "Rose: No, money lost, a price that fell"),
-    ("--bk-boost", "#f59e0b", "Amber: boosts, prize pools, status progress"),
+    ("--bk-surface", "#edf1f6", "Page of the app: a cool light gray"),
+    ("--bk-surface-container", "#ffffff", "Cards: games, boosts, markets, tickets, the slip"),
+    ("--bk-surface-container-high", "#f3f6fa", "Price buttons at rest, table headings, quick amounts"),
+    ("--bk-surface-container-highest", "#e4eaf2", "Hover, and bar tracks"),
+    ("--bk-outline", "#6b7c91", "Borders of text inputs (3 to 1 or more on a card)"),
+    ("--bk-band", "#0b1b2e", "Logo navy: the band, card headings, a picked price"),
+    ("--bk-on-surface", "#0b1b2e", "Main text"),
+    ("--bk-on-surface-variant", "#33465c", "Second text: matchups, legs, notes"),
+    ("--bk-on-surface-muted", "#5a6c82", "Column headings, labels and fine print"),
+    ("--bk-gold", "#f5bc1c", "Coin gold: the main button, the balance, boost prices, the current tab. Navy text on it"),
+    ("--bk-primary", "#0b7a69", "Teal: Yes, money won, links, the focus ring"),
+    ("--bk-error", "#b23c27", "Coral: No, money lost, a price that fell"),
+    ("--bk-boost", "#8a5a00", "Gold text on white: boost tags and prize pools"),
+]
+#: The dark look, chosen on the account page.
+BISCUIT_COLORS_DARK = [
+    ("--bk-surface", "#08111d", "Page of the app"),
+    ("--bk-surface-container", "#0f1b2b", "Cards"),
+    ("--bk-surface-container-high", "#172638", "Price buttons at rest, table headings"),
+    ("--bk-band", "#050b14", "The band and card headings"),
+    ("--bk-selected", "#f5bc1c", "A picked price: gold, with navy text"),
+    ("--bk-on-surface", "#f2f5f9", "Main text"),
+    ("--bk-on-surface-variant", "#c3cfdd", "Second text"),
+    ("--bk-on-surface-muted", "#8c9db2", "Column headings, labels and fine print"),
+    ("--bk-primary", "#35d6b8", "Teal: Yes, money won, links"),
+    ("--bk-error", "#ff8b74", "Coral: No, money lost"),
+    ("--bk-boost", "#f5bc1c", "Gold: boost tags and prize pools"),
 ]
 
 
@@ -7760,14 +7803,16 @@ templates.env.globals["bk_imp"] = _bk_imp
 @router.get("/biscuit/style", response_class=HTMLResponse)
 def book_style(request: Request):
     """Biscuit's style guide, built from the same parts the app uses."""
-    colors = [{"token": t, "hex": h, "use": u, "on_bg": _bk_contrast(h, "#0b0e14"),
-               "on_panel": _bk_contrast(h, "#131822")} for t, h, u in BISCUIT_COLORS]
+    colors = [{"token": t, "hex": h, "use": u, "on_bg": _bk_contrast(h, "#edf1f6"),
+               "on_panel": _bk_contrast(h, "#ffffff")} for t, h, u in BISCUIT_COLORS]
+    colors_dark = [{"token": t, "hex": h, "use": u, "on_bg": _bk_contrast(h, "#08111d"),
+                    "on_panel": _bk_contrast(h, "#0f1b2b")} for t, h, u in BISCUIT_COLORS_DARK]
     sample = {"id": 0, "status": "won", "stake": 25_000, "to_win": 31_250, "payout": 56_250,
               "odds": 2.25, "legs": [{"label": "Cornell to win", "odds": 2.25, "result": "won",
                                       "matchup": "Arizona at Cornell", "final": "Arizona 31, Cornell 40.5"}]}
     from engine import dq_account
     return templates.TemplateResponse("book_style.html", _ctx(
-        request, section="college", colors=colors, sample=sample,
+        request, section="college", colors=colors, colors_dark=colors_dark, sample=sample,
         status=dq_account.status(won=6_200_000), tiers=dq_account.TIERS, odds_fmt="trade",
     ))
 
