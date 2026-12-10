@@ -284,7 +284,7 @@ def test_markets_trade_and_resolve(tmp_path, monkeypatch, fresh_db):
     # Hold a position to the end of the season; it settles at 100 or 0 a share.
     client.post(page + "/market", data={"market": cid, "side": "no", "amount": "10000"})
     bets = client.get(page + "?view=bets").text
-    assert "<h2>Positions</h2>" in bets and "Mkt Value" in bets and "Unrealized" in bets
+    assert "Market Positions" in bets and "Worth Now" in bets and "Unrealized" in bets
     for _ in range(6):
         if client.post(base + "/season/simulate-week", json={}).status_code != 200:
             break
@@ -325,7 +325,16 @@ def test_fantasy_lineup_entry_and_settlement(tmp_path, monkeypatch, fresh_db):
     client.get(page + "?view=fantasy")
     done = dq_account.entries(sid)
     assert done and done[0]["status"] != "open" and done[0]["field"] == 50
-    assert "<h2>Results</h2>" in client.get(page + "?view=fantasy").text
+    mine = client.get(page + "?view=fantasy&fx=mine").text
+    assert "My Contests" in mine and f"of {done[0]['field']}" in mine
+    assert ("Paid to Your Balance" in mine) == (done[0]["payout"] > 0)
+    # The result shows in Activity too, and any prize is on the balance ledger.
+    res = client.get(page + "?view=bets&tab=settled&act=fantasy").text
+    assert "Main Slate" in res
+    money = client.get(page + "?view=bets&tab=money").text
+    assert "Fantasy Entry" in money
+    if done[0]["payout"]:
+        assert "Fantasy Prize" in money
 
 
 def test_same_game_parlays_boosts_and_cash_out(tmp_path, monkeypatch, fresh_db):
@@ -658,6 +667,67 @@ def test_team_logos_and_the_phone_app_shell(tmp_path, monkeypatch, fresh_db):
     r = client.get(f"/stats/college/{sid}/biscuit").text
     assert 'class="bk bk-app' in r and 'class="bk-home"' in r and 'aria-label="Biscuit modes"' in r
     assert client.get(f"/stats/static/logos/{slug}.webp").status_code == 200
+
+
+def test_fantasy_quick_pick_fill_and_slot_finder(tmp_path, monkeypatch, fresh_db):
+    """Quick Pick builds a legal lineup; Fill keeps your picks and fills the
+    rest under the cap; Find shows only players who fit a slot with the
+    money left; the pool sorts by value."""
+    client, sid, base = _season(tmp_path, monkeypatch)
+    page = f"/stats/college/{sid}/biscuit"
+    from engine import dq_fantasy, dq_service
+    import api.main as api
+    sess = api.sessions[sid]
+    week, games = dq_service.fantasy_week(sess, sess["season"])
+    players = dq_fantasy.pool(sess, sess["season"], games)
+
+    # The engine: both modes fill every slot, legally and under the cap.
+    for mode in ("quick", "best"):
+        for seed in range(5):
+            d = {}
+            dq_fantasy.fill(d, players, mode, seed=seed)
+            assert len(d) == len(dq_fantasy.SLOTS) and dq_fantasy.salary(d) <= dq_fantasy.CAP
+            assert all(dq_fantasy.slot_ok(s, p["pos"]) for s, p in d.items())
+            assert len({p["pid"] for p in d.values()}) == len(d)
+    # Quick picks differ from one ticket to the next.
+    picks = set()
+    for seed in range(6):
+        d = {}
+        dq_fantasy.fill(d, players, "quick", seed=seed)
+        picks.add(tuple(sorted(p["pid"] for p in d.values())))
+    assert len(picks) > 1
+
+    # Through the page: pick the priciest Zeroback, then fill the rest.
+    zb = max((p for p in players if p["pos"] == "Zeroback"), key=lambda p: p["salary"])
+    client.post(page + "/fantasy", data={"add": zb["pid"], "_back": page + "?view=fantasy"})
+    # With a lineup part built, the pool shows only players who fit.
+    html = client.get(page + "?view=fantasy").text
+    assert "Fill My Lineup" in html and "Quick Pick" in html and "who fit your 7 open slots" in html
+    # Find for a slot: only players who can take it and leave the minimum for the rest.
+    html = client.get(page + "?view=fantasy&slot=D1&sort=value").text
+    assert "Players for <b>DEF</b>" in html
+    left = dq_fantasy.CAP - zb["salary"] - 6 * dq_fantasy.MIN_SALARY
+    assert f"up to <b>${left:,}</b>" in html
+    # Adding from a slot's list puts her in that slot.
+    dl = next(p for p in sorted(players, key=lambda p: p["salary"]) if dq_fantasy.slot_ok("D2", p["pos"]))
+    client.post(page + "/fantasy", data={"add": dl["pid"], "slot": "D2", "_back": page + "?view=fantasy"})
+    draft = dq_fantasy.state(sess)["draft"][str(week)]
+    assert draft["D2"]["pid"] == dl["pid"]
+    r = client.post(page + "/fantasy", data={"fill": "best", "_back": page + "?view=fantasy"},
+                    follow_redirects=False)
+    assert "ok=" in r.headers["location"], r.headers["location"]
+    draft = dq_fantasy.state(sess)["draft"][str(week)]
+    assert len(draft) == len(dq_fantasy.SLOTS) and dq_fantasy.salary(draft) <= dq_fantasy.CAP
+    assert draft["ZB"]["pid"] == zb["pid"] and draft["D2"]["pid"] == dl["pid"]
+    # A full lineup can't be filled again.
+    r = client.post(page + "/fantasy", data={"fill": "quick", "_back": page + "?view=fantasy"},
+                    follow_redirects=False)
+    assert "err=" in r.headers["location"]
+    client.post(page + "/fantasy", data={"clear": "1", "_back": page + "?view=fantasy"})
+    r = client.post(page + "/fantasy", data={"fill": "quick", "_back": page + "?view=fantasy"},
+                    follow_redirects=False)
+    assert "Quick+Pick" in r.headers["location"] or "Quick%20Pick" in r.headers["location"]
+    assert len(dq_fantasy.state(sess)["draft"][str(week)]) == len(dq_fantasy.SLOTS)
 
 
 def test_light_look_by_default_and_dark_as_an_option(tmp_path, monkeypatch, fresh_db):

@@ -737,6 +737,51 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
 @media (prefers-reduced-motion: no-preference) {
   .bk-odd > span, .bk-nav a, .bk-mode span, .bk-btn, .bk-card, .bk-x, .bk-wallet button, .bk-chips a, .bk-chips button { transition: background-color 140ms var(--bk-ease), border-color 140ms var(--bk-ease), color 140ms var(--bk-ease), transform 90ms var(--bk-ease); }
 }
+
+/* Activity and fantasy: segmented tabs, counts, empty states, the balance ledger. */
+.bk-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; margin: 12px 0; background: var(--bk-surface-container); border: 1px solid var(--bk-outline-variant); border-radius: var(--bk-shape-m); }
+.bk-seg a { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 4px 8px; border-radius: var(--bk-shape-s); color: var(--bk-on-surface-variant); font-size: var(--bk-type-body-m); font-weight: var(--bk-weight-medium); text-decoration: none; }
+.bk-seg a[aria-current] { background: var(--bk-surface-container-highest); color: var(--bk-on-surface); }
+.bk-n { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--bk-surface-container-highest); color: var(--bk-on-surface-variant); font-size: var(--bk-type-label-s); line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.bk-seg a[aria-current] .bk-n { background: var(--bk-primary); color: var(--bk-on-primary); }
+.bk-empty { padding: 20px 16px; text-align: center; color: var(--bk-on-surface-variant); background: var(--bk-surface-container); border-radius: var(--bk-shape-m); }
+.bk-ledger { list-style: none; margin: 0; padding: 0; }
+.bk-ledger li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--bk-outline-variant); font-size: var(--bk-type-body-m); }
+.bk-ledger .k { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bk-ledger .k .dim { font-size: var(--bk-type-label-l); overflow-wrap: anywhere; }
+.bk-ledger .a { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; font-weight: var(--bk-weight-medium); white-space: nowrap; }
+.bk-ledger .a small { font-weight: 400; font-size: var(--bk-type-label-s); }
+.bk-fill { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; padding: 0 18px; }
+.bk-fill .bk-btn { width: 100%; min-height: 40px; }
+.bk-slot a.who.find { grid-column: 2 / -1; justify-content: space-between; color: var(--bk-on-surface-muted); text-decoration: none; }
+.bk-slot a.who.find span { font-size: var(--bk-type-label-l); color: var(--bk-primary); font-weight: var(--bk-weight-strong); }
+.bk-slot a.who.find:hover { border-color: var(--bk-primary); }
+.bk-slot.pick { outline: 2px solid var(--bk-primary); outline-offset: -2px; }
+.bk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.bk-tools .bk-field { flex: 1 1 160px; min-width: 0; }
+.bk-tools select { min-height: 36px; }
+.bk-slotbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 8px; border-radius: var(--bk-shape-m); background: var(--bk-surface-container-high, var(--bk-surface-container)); font-size: var(--bk-type-body-m); }
+.bk-mine-sum { margin: 8px 0 12px; }
+.bk-stand { list-style: none; margin: 6px 0; padding: 0; font-size: var(--bk-type-body-m); }
+.bk-stand li { display: flex; justify-content: space-between; padding: 3px 0; }
+.bk-stand li.you { font-weight: var(--bk-weight-medium); color: var(--bk-primary); }
+.bk-saves { list-style: none; margin: 0 0 8px; padding: 0; border: 1px solid var(--bk-outline-variant); border-radius: var(--bk-shape-m); overflow: hidden; }
+.bk-saves li + li { border-top: 1px solid var(--bk-outline-variant); }
+.bk-saves a { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 52px; color: var(--bk-on-surface); text-decoration: none; background: var(--bk-surface-container); }
+.bk-saves a:hover { background: var(--bk-surface-container-highest); }
+.bk-saves .n { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+@media (max-width: 700px) {
+  /* Fantasy lobby on phones: your lineup and the fill buttons first, then
+     the contests, then the pool. A search or a slot's Find puts the pool first. */
+  .bk-fxlobby { display: flex; flex-direction: column; }
+  .bk-fxlobby .bk-layout { display: contents; }
+  .bk-fxlobby .bk-slip { order: 1; margin-bottom: 16px; }
+  .bk-fxlobby .bk-fxc { order: 2; }
+  .bk-fxlobby .bk-poolcol { order: 3; }
+  .bk-fxlobby.finding .bk-poolcol { order: 0; }
+  .bk-fxlobby.finding .bk-slip { order: 2; }
+  .bk-fxlobby.finding .bk-fxc { order: 3; }
+}
 </style>
 {% endmacro %}
 
@@ -753,10 +798,10 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
   <footer>
     <span class="v"><span>Wager</span><b>{{ money(b.stake) }}</b></span>
     {% if b.status == 'open' %}<span class="v"><span>To Win</span><b class="up">{{ money(b.to_win) }}</b></span><span class="v"><span>Payout</span><b>{{ money(b.stake + b.to_win) }}</b></span>
-    {% elif b.status == 'won' %}<span class="v"><span>Paid</span><b class="up">{{ money(b.payout) }}</b></span>
+    {% elif b.status == 'won' %}<span class="v"><span>Paid to Your Balance</span><b class="up">{{ money(b.payout) }}</b></span>
     {% elif b.status == 'lost' %}<span class="v"><span>Lost</span><b class="down">{{ money(b.stake) }}</b></span>
-    {% elif b.status == 'cashed' %}<span class="v"><span>Cashed</span><b>{{ money(b.payout) }}</b></span>
-    {% else %}<span class="v"><span>Wager Returned</span><b>{{ money(b.stake) }}</b></span>{% endif %}
+    {% elif b.status == 'cashed' %}<span class="v"><span>Cashed Out to Your Balance</span><b>{{ money(b.payout) }}</b></span>
+    {% else %}<span class="v"><span>Returned to Your Balance</span><b>{{ money(b.payout or b.stake) }}</b></span>{% endif %}
     {% if sid and b.status == 'open' and b.cash %}
     <form method="post" action="/stats/college/{{ sid }}/biscuit/cashout">
       <input type="hidden" name="bet" value="{{ b.id }}">

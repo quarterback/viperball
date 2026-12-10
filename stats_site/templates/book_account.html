@@ -5,7 +5,7 @@
 
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide">
-  <a href="/stats/">Home</a><span class="sep">/</span>Biscuit account
+  <a href="/stats/">Home</a><span class="sep">/</span>Biscuit
 </div></div>
 {% endblock %}
 
@@ -23,6 +23,18 @@
   <div class="bk-wrap bk-body">
   {% if err %}<p class="bk-note err" role="alert">{{ err }}</p>{% endif %}
   {% if ok %}<p class="bk-note ok" role="status">{{ ok }}</p>{% endif %}
+
+  <h2 id="play-h">Play</h2>
+  {% if saves %}
+  <ul class="bk-saves" aria-labelledby="play-h">
+    {% for r in saves %}<li><a href="/stats/college/{{ r.session_id }}/biscuit">
+      <span class="n"><b>{{ r.dynasty_name ~ ' • ' ~ r.dynasty_year if r.is_dynasty and r.dynasty_name else r.name }}</b>
+      <span class="dim bk-small">{% if r.champion %}Season over • {{ r.champion }} won{% elif r.total_games %}{{ r.games_played }} of {{ r.total_games }} games played{% endif %}{% if not r.live %} • Saved{% endif %}</span></span>
+      {% if r.open %}<span class="bk-n" title="Bets, positions and entries in play">{{ r.open }} Open</span>{% endif %}
+      <span aria-hidden="true">›</span></a></li>{% endfor %}
+  </ul>
+  {% else %}<p class="bk-empty">No seasons yet. <a href="/stats/college/new">Start a season</a> or <a href="/stats/saves">open a save</a>, then come back to bet it.</p>{% endif %}
+  <p class="dim bk-small">One balance covers every season and dynasty. <a href="/stats/saves">Open another save</a></p>
 
   <div class="bk-hero">
   <div>
@@ -69,6 +81,11 @@
       <td class="num {{ 'up' if s.profit > 0 else 'down' if s.profit < 0 }}">{{ bk.signed(s.profit) }}</td></tr>{% endfor %}</tbody>
   </table></div>
   {% else %}<p>No Bets Yet</p>{% endif %}
+
+  <h2>Balance Changes</h2>
+  {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Fantasy Entry', 'fantasy payout': 'Fantasy Prize'} %}
+  <ul class="bk-ledger">{% for r in ledger %}<li><span class="k"><b>{{ kinds.get(r.kind, r.kind|capitalize) }}</b><span class="dim">{{ r.note }}</span></span><span class="a {{ 'up' if r.amount > 0 else '' }}">{{ bk.signed(r.amount) }}<small class="dim">{{ bk.money(r.balance) }}</small></span></li>{% endfor %}</ul>
+  <p class="dim bk-small">Every prize, payout and sale goes straight to this balance. A season's Activity tab lists every change.</p>
 
   <h2>Recent Bets</h2>
   {% if recent %}<div class="bk-tickets">{% for b in recent %}{{ bk.ticket(b, '', odds_fmt) }}{% endfor %}</div>{% else %}<p>No Bets Yet</p>{% endif %}
