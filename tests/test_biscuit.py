@@ -223,10 +223,14 @@ def test_style_guide_draws_the_real_parts(fresh_db):
     for part in ("bk-odd", "bk-slip", "bk-ticket", "bk-tier", "Version history"):
         assert part in r.text
     # Every text color clears 4.5 to 1 on the cards it sits on.
-    from stats_site.router import BISCUIT_COLORS, _bk_contrast as _contrast
+    from stats_site.router import BISCUIT_COLORS, BISCUIT_COLORS_DARK, _bk_contrast as _contrast
+    text = ("--bk-on-surface", "--bk-on-surface-variant", "--bk-on-surface-muted", "--bk-primary", "--bk-error", "--bk-boost")
     for token, hexv, _ in BISCUIT_COLORS:
-        if token in ("--bk-on-surface", "--bk-on-surface-variant", "--bk-on-surface-muted", "--bk-primary", "--bk-error", "--bk-boost"):
-            assert _contrast(hexv, "#131822") >= 4.5, token
+        if token in text:
+            assert _contrast(hexv, "#ffffff") >= 4.5 and _contrast(hexv, "#edf1f6") >= 4.5, token
+    for token, hexv, _ in BISCUIT_COLORS_DARK:
+        if token in text:
+            assert _contrast(hexv, "#0f1b2b") >= 4.5, token
 
 
 def _season(tmp_path, monkeypatch, n=8, games=3, playoff=0):
@@ -654,3 +658,20 @@ def test_team_logos_and_the_phone_app_shell(tmp_path, monkeypatch, fresh_db):
     r = client.get(f"/stats/college/{sid}/biscuit").text
     assert 'class="bk bk-app' in r and 'class="bk-home"' in r and 'aria-label="Biscuit modes"' in r
     assert client.get(f"/stats/static/logos/{slug}.webp").status_code == 200
+
+
+def test_light_look_by_default_and_dark_as_an_option(tmp_path, monkeypatch, fresh_db):
+    """Biscuit is its own light page under the site nav; dark is chosen on the account page."""
+    client, sid, base = _season(tmp_path, monkeypatch)
+    page = f"/stats/college/{sid}/biscuit"
+    assert dq_account.setting("look") == "light"
+    r = client.get(page).text
+    assert 'class="bk-band"' in r and " dark\"" not in r.split('class="bk bk-app', 1)[1].split(">", 1)[0]
+    client.post("/stats/biscuit/look", data={"look": "dark", "_back": page})
+    assert dq_account.setting("look") == "dark"
+    assert 'trade dark"' in client.get(page).text
+    client.post("/stats/biscuit/look", data={"look": "purple", "_back": page})
+    assert dq_account.setting("look") == "dark"
+    client.post("/stats/biscuit/settings", data={"look": "light", "hooks": "1", "log": "1", "odds": "trade"})
+    assert dq_account.setting("look") == "light"
+    assert 'name="look" value="dark"' in client.get("/stats/biscuit").text
