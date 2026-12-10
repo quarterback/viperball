@@ -129,7 +129,48 @@ def init_tables() -> None:
                 hooks       INTEGER NOT NULL DEFAULT 0,
                 data        TEXT NOT NULL DEFAULT '{}'
             );
+            CREATE TABLE IF NOT EXISTS dq_fx (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts          REAL NOT NULL,
+                session_id  TEXT NOT NULL DEFAULT '',
+                week        INTEGER NOT NULL DEFAULT 0,
+                kind        TEXT NOT NULL DEFAULT 'week',
+                bourse      REAL NOT NULL,
+                peg         REAL NOT NULL,
+                usd         REAL NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_dq_fx_week ON dq_fx(session_id, week, kind)
+                WHERE kind='week';
+            CREATE TABLE IF NOT EXISTS dq_toast (
+                user_id     TEXT PRIMARY KEY,
+                units       INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS dq_toast_ledger (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     TEXT NOT NULL,
+                ts          REAL NOT NULL,
+                kind        TEXT NOT NULL,
+                units       INTEGER NOT NULL,
+                chips       INTEGER NOT NULL DEFAULT 0,
+                balance     INTEGER NOT NULL,
+                fx_id       INTEGER,
+                note        TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS dq_jelly (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     TEXT NOT NULL,
+                opened_at   REAL NOT NULL,
+                chips       INTEGER NOT NULL,
+                units       INTEGER NOT NULL,
+                paid        INTEGER NOT NULL DEFAULT 1,
+                late        INTEGER NOT NULL DEFAULT 0,
+                last_fx     INTEGER,
+                status      TEXT NOT NULL DEFAULT 'open'
+            );
         """)
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(dq_ledger)").fetchall()}
+        if "fx_id" not in cols:
+            conn.execute("ALTER TABLE dq_ledger ADD COLUMN fx_id INTEGER")
         conn.commit()
     finally:
         conn.close()
@@ -152,15 +193,25 @@ def bucks(n: int) -> str:
 
 
 def _post(conn, user_id: str, kind: str, amount: int, bet_id: Optional[int] = None,
-          note: str = "") -> int:
+          note: str = "", profit: Optional[int] = None) -> int:
+    """Move bucks and write the ledger line. Every line keeps the id of the
+    exchange rates in force (dq_fx), so its dollar value can be rebuilt.
+    `profit` marks winnings that auto sweep may move to the Toast Wallet."""
     row = conn.execute("SELECT balance FROM dq_accounts WHERE user_id=?", (user_id,)).fetchone()
     balance = int(row["balance"]) + int(amount)
     if balance < 0:
         raise ValueError("Your balance is too low for this. Lower the amount, or deposit more at the top of the page.")
     conn.execute("UPDATE dq_accounts SET balance=? WHERE user_id=?", (balance, user_id))
-    conn.execute("INSERT INTO dq_ledger (user_id, ts, kind, amount, balance, bet_id, note) "
-                 "VALUES (?,?,?,?,?,?,?)", (user_id, time.time(), kind, int(amount), balance,
-                                           bet_id, note))
+    fx = conn.execute("SELECT MAX(id) FROM dq_fx").fetchone()[0]
+    conn.execute("INSERT INTO dq_ledger (user_id, ts, kind, amount, balance, bet_id, note, fx_id) "
+                 "VALUES (?,?,?,?,?,?,?,?)", (user_id, time.time(), kind, int(amount), balance,
+                                             bet_id, note, fx))
+    if profit and profit > 0:
+        row = conn.execute("SELECT value FROM dq_settings WHERE user_id=? AND key='sweep'",
+                           (user_id,)).fetchone()
+        if (row["value"] if row else SETTINGS["sweep"]) == "1":
+            from engine import toast
+            balance = toast.sweep_in(conn, user_id, int(profit), note)
     return balance
 
 
@@ -296,7 +347,7 @@ def settle(bet_id: int, legs: List[Dict], user_id: str = "default") -> Dict:
                      (status, payout, time.time(), json.dumps(legs), bet_id))
         if payout:
             _post(conn, user_id, "payout" if status == "won" else "refund", payout, bet_id,
-                  note=_describe(legs))
+                  note=_describe(legs), profit=payout - stake)
         conn.commit()
         return {"id": bet_id, "status": status, "payout": payout, "stake": stake}
     finally:
@@ -336,7 +387,8 @@ def cash_out(bet_id: int, amount: int, user_id: str = "default") -> Dict:
             raise ValueError("This bet is already settled.")
         conn.execute("UPDATE dq_bets SET status='cashed', payout=?, settled_at=? WHERE id=?",
                      (int(amount), time.time(), bet_id))
-        _post(conn, user_id, "cashout", int(amount), bet_id, note="Cash out")
+        _post(conn, user_id, "cashout", int(amount), bet_id, note="Cash out",
+              profit=int(amount) - int(row["stake"]))
         conn.commit()
         return {"id": bet_id, "status": "cashed", "payout": int(amount), "stake": int(row["stake"])}
     finally:
@@ -368,6 +420,11 @@ def lifetime(user_id: str = "default") -> Dict:
                                     (user_id,)).fetchone()[0] or 0)
         curve = conn.execute("SELECT id, ts, kind, amount, balance FROM dq_ledger "
                              "WHERE user_id=? ORDER BY id", (user_id,)).fetchall()
+        # Bucks moved to the Toast Wallet are still the player's (at the fixed
+        # ₳1,350 per ₶), less any JellyCash parts still owed.
+        from engine import toast
+        tw = conn.execute("SELECT units FROM dq_toast WHERE user_id=?", (user_id,)).fetchone()
+        in_toast = (int(tw["units"]) if tw else 0) - toast.owed_units(user_id, conn)
     finally:
         conn.close()
     settled = [s for s in ("won", "lost", "push", "void", "cashed") if s in by]
@@ -384,8 +441,9 @@ def lifetime(user_id: str = "default") -> Dict:
         "deposits": sums.get("deposit", 0),
         "put_in": put_in,
         # Money still riding on open bets counts as the account's until settled.
-        "net": int(acct["balance"]) + int(by.get("open", {}).get("st", 0) or 0) + in_play - put_in,
+        "net": int(acct["balance"]) + int(by.get("open", {}).get("st", 0) or 0) + in_play + in_toast - put_in,
         "in_play": in_play,
+        "in_toast": in_toast,
         "bets": sum(int(by[s]["n"]) for s in by),
         "open": int(by.get("open", {}).get("n", 0) or 0),
         "open_stake": int(by.get("open", {}).get("st", 0) or 0),
@@ -408,8 +466,9 @@ def lifetime(user_id: str = "default") -> Dict:
 
 #: Settings and their defaults. "hooks" turns on the persuasion patterns real
 #: books use (a winner banner, quick stake buttons, a filled in stake);
-#: "log" keeps the research event log; "look" is the app's theme.
-SETTINGS = {"hooks": "1", "log": "1", "odds": "trade", "look": "light"}
+#: "log" keeps the research event log; "look" is the app's theme; "sweep"
+#: moves the profit on every win to the Toast Wallet (off by default).
+SETTINGS = {"hooks": "1", "log": "1", "odds": "trade", "look": "light", "sweep": "0"}
 #: How prices read: "trade" (return multiplier and implied chance) or "us"
 #: (American odds, -110 and +150).
 ODDS_FORMATS = ("trade", "us")
@@ -573,7 +632,8 @@ def close_position(position_id: int, proceeds: int, user_id: str = "default") ->
             raise ValueError("This position is already sold or settled.")
         conn.execute("UPDATE dq_positions SET status='sold', payout=?, closed_at=? WHERE id=?",
                      (int(proceeds), time.time(), position_id))
-        _post(conn, user_id, "sale", int(proceeds), None, note=f"Sold: {r['question']}")
+        _post(conn, user_id, "sale", int(proceeds), None, note=f"Sold: {r['question']}",
+              profit=int(proceeds) - int(r["cost"]))
         conn.commit()
     finally:
         conn.close()
@@ -592,7 +652,8 @@ def settle_positions(session_id: str, contract: str, answer: str, share: int,
             conn.execute("UPDATE dq_positions SET status=?, payout=?, closed_at=? WHERE id=?",
                          ("won" if won else "lost", payout, time.time(), r["id"]))
             if payout:
-                _post(conn, user_id, "market payout", payout, None, note=f"Resolved: {r['question']}")
+                _post(conn, user_id, "market payout", payout, None, note=f"Resolved: {r['question']}",
+                      profit=payout - int(r["cost"]))
             out.append({"id": r["id"], "won": won, "payout": payout, "cost": int(r["cost"])})
         conn.commit()
         return out
@@ -667,7 +728,7 @@ def settle_entry(entry_id: int, points: float, place: int, field: int, payout: i
                  user_id: str = "default") -> None:
     conn = _conn()
     try:
-        r = conn.execute("SELECT status, contest, week FROM dq_entries WHERE id=? AND user_id=?",
+        r = conn.execute("SELECT status, contest, week, fee FROM dq_entries WHERE id=? AND user_id=?",
                          (entry_id, user_id)).fetchone()
         if r is None or r["status"] != "open":
             return
@@ -682,7 +743,8 @@ def settle_entry(entry_id: int, points: float, place: int, field: int, payout: i
                 note = f"{_entry_label(r['contest'])}: place {place} of {field}"
             else:
                 note = f"{_entry_label(r['contest'])}, week {r['week']}: place {place} of {field}"
-            _post(conn, user_id, "fantasy payout", int(payout), None, note=note)
+            _post(conn, user_id, "fantasy payout", int(payout), None, note=note,
+                  profit=int(payout) - int(r["fee"]))
         conn.commit()
     finally:
         conn.close()

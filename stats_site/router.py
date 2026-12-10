@@ -7939,6 +7939,54 @@ async def book_deposit(request: Request):
     return RedirectResponse(back + sep + "ok=" + quote(f"₳{amount:,} added to your balance"), status_code=303)
 
 
+def _bk_back(form, default="/stats/biscuit"):
+    back = str(form.get("_back") or default)
+    if not back.startswith("/stats/"):
+        back = default
+    return back, ("&" if "?" in back else "?")
+
+
+def _toast_amount(form, key):
+    try:
+        return float(str(form.get(key) or "0").replace(",", "").replace("₶", "").strip())
+    except ValueError:
+        return 0.0
+
+
+@router.post("/biscuit/toast/{action}")
+async def book_toast(request: Request, action: str):
+    """Toast Wallet: move bucks in, buy bucks back, split a buy with
+    JellyCash, turn auto sweep on or off, or (a study control) break the peg."""
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_account, toast
+    form = await request.form()
+    back, sep = _bk_back(form, "/stats/biscuit#toast-h")
+    try:
+        if action == "cashout":
+            res = toast.cash_out(_form_int(form, "chips", 0))
+            msg = f"₳{res['chips']:,} moved to your Toast Wallet as ₶{res['toast']:,.2f}"
+        elif action == "buy":
+            res = toast.buy_chips(_toast_amount(form, "toast"))
+            msg = f"₶{res['toast']:,.2f} bought ₳{res['chips']:,}"
+        elif action == "jelly":
+            res = toast.jelly_buy(_toast_amount(form, "toast"))
+            msg = (f"JellyCash: ₳{res['chips']:,} added now. ₶{res['paid_now']:,.2f} paid today, "
+                   f"₶{res['owed']:,.2f} owed over the next {toast.JELLY_PARTS - 1} weeks")
+        elif action == "sweep":
+            on = form.get("sweep") == "1"
+            dq_account.set_setting("sweep", "1" if on else "0")
+            msg = "Auto sweep is on: the profit on every win goes to your Toast Wallet" if on else "Auto sweep is off"
+        elif action == "depeg":
+            r = toast.depeg(_toast_amount(form, "peg") or 0.85)
+            msg = f"Peg broken for the study: ₶1 = ₯{r['peg']:.2f}"
+        else:
+            raise ValueError("Unknown Toast action.")
+    except ValueError as e:
+        return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
+    return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
+
+
 @router.post("/biscuit/settings")
 async def book_settings(request: Request):
     """Turn the persuasion patterns or the research log on or off."""
@@ -8172,8 +8220,12 @@ def book_account(request: Request):
     for r in saves:
         r["open"] = open_by.get(r["session_id"], 0)
     led = dq_account.ledger(limit=12)
+    from engine import toast
     return templates.TemplateResponse("book_account.html", _ctx(
-        request, section="biscuit", life=life, curve_points=pts, saves=saves, ledger=led,
+        request, section="biscuit",
+        toast=toast.wallet(), usd=toast.report(), fx_hist=toast.history(8), jelly=toast.plans(),
+        jelly_parts=toast.JELLY_PARTS, chips_per_toast=toast.CHIPS_PER_TOAST,
+        fx_low=min([h["peg"] for h in toast.history(200)] or [1.0]), life=life, curve_points=pts, saves=saves, ledger=led,
         since_text=__import__("datetime").datetime.fromtimestamp(life["since"]).strftime("%B %-d, %Y"),
         recent=dq_account.bets(limit=60), deposit_step=dq_account.DEPOSIT_STEP,
         hooks=dq_account.setting("hooks") == "1", logging_on=dq_account.setting("log") == "1",

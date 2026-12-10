@@ -171,6 +171,11 @@ def settle_session(session_id: str, sess: Dict, season=None, user_id: str = "def
     if sess.get("dq_fantasy") is not None:
         from engine import dq_fantasy
         dq_fantasy.learn(dq_fantasy.state(sess), [g for g in all_games(season) if g.completed])
+    try:
+        from engine import toast
+        toast.tick(session_id, [g.week for g in all_games(season) if g.completed])
+    except Exception:
+        logger.debug("toast rate step skipped", exc_info=True)
     out = []
     before = dq_account.status(user_id)["level"]
     from engine import dq_market

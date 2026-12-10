@@ -65,6 +65,11 @@
   {% if ok %}<p class="bk-note ok" role="status">{{ ok }}</p>{% endif %}
   {% if fresh_won and hooks %}
   <p class="bk-note win" role="status">Winner! <strong>{{ bk.money(fresh_total) }}</strong> Paid to Your Balance • {{ fresh_won|length }} Bet{{ 's' if fresh_won|length != 1 }}</p>
+  {% if fresh_total and account.balance >= fresh_total %}<form method="post" action="/stats/biscuit/toast/cashout" class="bk-note bk-toast-sweep">
+    <input type="hidden" name="_back" value="{{ request.url.path }}"><input type="hidden" name="chips" value="{{ fresh_total }}">
+    <p><strong>Keep your winnings warm.</strong> Move chips to Toast Wallet (₶1.00 = ₯1.00) in one tap.</p>
+    <button class="bk-btn go" type="submit">Move {{ bk.money(fresh_total) }} to Toast</button>
+  </form>{% endif %}
   {% elif news.bets or news.positions or news.entries %}
   <p class="bk-note" role="status">New Results • {% set bits = [] %}{% if news.bets %}{% set _ = bits.append(news.bets ~ ' Bet' ~ ('s' if news.bets != 1 else '')) %}{% endif %}{% if news.positions %}{% set _ = bits.append(news.positions ~ ' Market' ~ ('s' if news.positions != 1 else '')) %}{% endif %}{% if news.entries %}{% set _ = bits.append(news.entries ~ ' Contest' ~ ('s' if news.entries != 1 else '')) %}{% endif %}{{ bits|join(', ') }} Settled • {{ bk.money(news.paid) }} Paid to Your Balance • Net {{ bk.signed(news.net) }} • <a href="{{ here }}?view=bets&tab=settled">See Results</a></p>
   {% endif %}
@@ -822,7 +827,7 @@
 
     {% else %}
       <p class="bk-meta-line">Balance {{ bk.money(account.balance) }} • Every change to it, newest first. One account covers every season.</p>
-      {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Entry', 'fantasy payout': 'Prize'} %}
+      {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Entry', 'fantasy payout': 'Prize', 'to toast': 'To Toast Wallet', 'from toast': 'From Toast Wallet', 'sweep': 'Auto Sweep to Toast', 'jellycash': 'JellyCash'} %}
       <ul class="bk-ledger">
       {% for r in ledger_pg.rows %}<li><span class="k"><b>{{ kinds.get(r.kind, r.kind|capitalize) }}</b><span class="dim">{{ r.note }}</span></span><span class="a {{ 'up' if r.amount > 0 else '' }}">{{ bk.signed(r.amount) }}<small class="dim">{{ bk.money(r.balance) }}</small></span></li>{% else %}<li>No transactions yet.</li>{% endfor %}
       </ul>

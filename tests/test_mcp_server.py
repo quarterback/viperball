@@ -27,6 +27,10 @@ def _call(client, name, **args):
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("VIPERBALL_DB_PATH", str(tmp_path / "data.db"))
+    # The env var is read when engine.db is first imported; an earlier test
+    # may have imported it already, so point the live path here as well.
+    from engine import db as vdb
+    monkeypatch.setattr(vdb, "_db_path", tmp_path / "data.db")
     monkeypatch.setenv("VIPERBALL_MCP_HOSTS", "testserver")
     monkeypatch.delenv("VIPERBALL_MCP_TOKEN", raising=False)
     from fastapi.testclient import TestClient
@@ -41,7 +45,8 @@ def test_mcp_tools_data_and_fantasy(client):
     assert init.status_code == 200 and init.json()["result"]["serverInfo"]["name"] == "viperball"
     names = {t["name"] for t in _rpc(client, "tools/list").json()["result"]["tools"]}
     assert {"list_seasons", "search_players", "get_fantasy_slate", "enter_contest", "simulate_week",
-            "place_bet", "quote_parlay"} <= names
+            "place_bet", "quote_parlay", "get_toast_wallet", "move_to_toast",
+            "buy_bucks_with_toast", "set_auto_sweep"} <= names
 
     sid = client.post("/sessions", json={}).json()["session_id"]
     client.post(f"/sessions/{sid}/season", json={}).raise_for_status()
@@ -107,6 +112,14 @@ def test_mcp_tools_data_and_fantasy(client):
     assert parlay["balance"] == before_bal - 1_500 and "fair_p" not in json.dumps(parlay)
     open_kinds = sorted(t["kind"] for t in _call(client, "get_my_bets", session_id=sid, status="open")["tickets"])
     assert open_kinds == ["parlay", "single"]
+
+    # Toast Wallet: move bucks in, buy some back, read the dollar report.
+    moved = _call(client, "move_to_toast", chips=13_500)
+    assert moved["toast"] == 10.0 and moved["balance"] == parlay["balance"] - 13_500
+    back = _call(client, "buy_bucks_with_toast", toast_amount=4)
+    assert back["chips"] == 5_400 and back["wallet"] == 6.0
+    tw = _call(client, "get_toast_wallet")
+    assert tw["wallet"]["toast"] == 6.0 and {"put_in", "betting", "currency", "net"} <= set(tw["dollars"])
 
     # Pick 'em and the pools.
     pk = _call(client, "get_pickem_lines", session_id=sid, stat="fpts", limit=200)

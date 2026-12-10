@@ -48,6 +48,9 @@ Player and game IDs are stable for a season; game IDs read week|home|away.
 Fantasy tools can also build and enter lineups when the player asks, and place_bet books
 sportsbook singles and parlays (quote_parlay prices one first). Size every stake against the
 balance so a losing week leaves the player able to keep playing.
+The Toast Wallet (₶) holds money off the table: get_toast_wallet shows it, the exchange rates
+and the account in dollars (put in, worth now, and the split between the betting result and
+the currency result). move_to_toast and buy_bucks_with_toast move money at ₳1,350 per ₶.
 Write results as W 34-17 or L 24-17 and records as 7-3."""
 
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
@@ -407,6 +410,38 @@ def get_biscuit_account() -> Dict:
     return {"balance": dq_account.balance(), "status": dq_account.status(),
             "lifetime": dq_account.lifetime(), "ledger": dq_account.ledger(limit=25),
             "account": {k: v for k, v in acct.items() if ld._scalar(v)}}
+
+
+@mcp.tool(annotations=READ)
+def get_toast_wallet() -> Dict:
+    """The Toast Wallet (₶): what it holds, JellyCash owed, auto sweep, today's rates (₶ in ₯,
+    ₯ in basket, dollars per basket), the account in dollars, and the last rate steps."""
+    from engine import toast
+    w = toast.wallet()
+    return {"wallet": w, "dollars": toast.report(), "rate_history": toast.history(12),
+            "jellycash": toast.plans(), "chips_per_toast": toast.CHIPS_PER_TOAST}
+
+
+@mcp.tool(annotations=SPEND)
+def move_to_toast(chips: int) -> Dict:
+    """Move bucks (₳) off the betting balance into the Toast Wallet at ₳1,350 per ₶."""
+    from engine import toast
+    return toast.cash_out(int(chips))
+
+
+@mcp.tool(annotations=SPEND)
+def buy_bucks_with_toast(toast_amount: float) -> Dict:
+    """Spend Toast (₶) from the wallet on bucks (₳) at ₳1,350 per ₶."""
+    from engine import toast
+    return toast.buy_chips(float(toast_amount))
+
+
+@mcp.tool(annotations=DRAFT)
+def set_auto_sweep(on: bool) -> Dict:
+    """Turn auto sweep on or off. On: the profit on every win moves to the Toast Wallet as it pays."""
+    from engine import dq_account
+    dq_account.set_setting("sweep", "1" if on else "0")
+    return {"auto_sweep": bool(on)}
 
 
 @mcp.tool(annotations=SPEND)

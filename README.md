@@ -1152,6 +1152,14 @@ Biscuit is the league's betting, markets and fantasy app. It replaces DraftyQuee
 
 **Net.** Net is your balance plus everything still in play (open stakes, open market positions at cost, and open fantasy, Pick 'em and pool fees), minus what you put in. Buying a position or entering a contest moves bucks into play; it is not a loss until it settles.
 
+**Toast Wallet.** Toast (₶) is the wallet coin that sits between your bucks and dollars. Ads call it Toast or the Toast Wallet. ₳1,350 moves in as ₶1 and ₶1 buys ₳1,350 back, with no fee. Toast aims to be worth ₯1.00 against the Bourse: it wobbles a little each week, and about one week in 25 the peg breaks (Toast drops to between ₯0.82 and ₯0.92) and climbs back over the next few weeks. The Bourse floats against a basket of currencies, a weekly version of the pro league's walk, and a basket is $1.35 (fixed, so runs repeat). At launch ₳1,000 is $1.00. The rates step once for each college week played, in any save, and each step is seeded by its number, so the same run of weeks gives the same rates. A Break the Peg control in Study Settings drops Toast to a value you choose for a study run.
+
+Money moves to Toast only when you move it. Auto sweep, off at first, moves the profit on every win to Toast as it pays (the stake stays as bucks). With persuasion patterns off, the auto sweep switch sits in the Toast Wallet; with them on, it is only in Study Settings. JellyCash buys bucks now and pays for them in Toast in four parts: one today and one each week the rates step. A part the wallet can't cover waits and counts as late; the debt stays in Toast. Net counts Toast at ₳1,350 per ₶, less any JellyCash still owed, so moving money never changes it.
+
+With persuasion patterns on, the Toast Wallet carries its ads ("Keep your winnings warm", "Backed 1:1 by Pro League Bourse Reserves. Zero volatility. Pure Toast." and the JellyCash line), the move field is filled with your whole balance, and a win on a season page offers to move it to Toast in one tap. With them off, the wallet says what Toast is worth today and how low it has been, and how JellyCash parts and late parts work. The rate line under the wallet shows the true rates either way.
+
+**In Dollars.** Every ledger line keeps the rates in force when it was written, so the account page can count in dollars: what you put in (each deposit at its own day's rates), what bucks, Toast and money in play are worth now, and net. Net splits into Betting (what bets, markets and contests did, each at its own day's rates) and Currency (what the peg and the Bourse did). Lines from before Toast count at the launch rate.
+
 **Status.** Lifetime winnings, the profit on every bet, market position and fantasy entry you have won, set your status. Losses never take winnings back. Each level multiplies what the book lets you stake:
 
 | Status | Lifetime winnings | Limits |
@@ -1242,6 +1250,7 @@ A college season can be read by scripts, spreadsheets and AI agents two ways. Bo
 * **Fantasy:** get_fantasy_rules, get_fantasy_slate, get_lineup, validate_lineup, set_lineup, edit_lineup, fill_lineup, enter_contest, get_fantasy_results. Entering charges the fee from your balance.
 * **Journal:** record_recommendation logs a bet, a winner pick, a market side, a fantasy over or under, or a Pick 'em line, with the agent's probability and a tag for its approach. review_recommendations grades what has finished and scores each approach: hit rate, Brier score and units won at the recorded prices.
 * **Account and season:** get_biscuit_account, simulate_week.
+* **Toast Wallet:** get_toast_wallet (the wallet, rates, JellyCash owed and the account in dollars), move_to_toast, buy_bucks_with_toast, set_auto_sweep. JellyCash and the peg shock are on the page only.
 
 Tools that spend or change the save are marked as such, so a client asks before it runs them. Leave `session_id` empty to use the latest save.
 

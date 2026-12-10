@@ -61,6 +61,77 @@
   </dl>
   <p class="dim bk-small">{{ bk.money(life.staked) }} Wagered • {{ life.win_rate }}% Win Rate • {{ life.open }} Open ({{ bk.money(life.open_stake) }}){% if life.in_play %} • {{ bk.money(life.in_play) }} in Positions and Entries{% endif %} • {{ bk.money(life.put_in) }} Deposited</p>
 
+  {% set r = toast.rates %}
+  <h2 id="toast-h">Toast Wallet{{ bk.info('i-toast', 'Toast (₶) holds money off the betting table. ₳' ~ '{:,}'.format(chips_per_toast) ~ ' moves in as ₶1, and ₶1 buys ₳' ~ '{:,}'.format(chips_per_toast) ~ ' back. Toast aims for ₯1.00 against the Bourse, which floats. Both move each week a season plays.', 'About the Toast Wallet') }}</h2>
+  <div class="bk-toast">
+  {% if hooks %}
+    <p class="bk-toast-ad"><strong>Keep your winnings warm.</strong> Move chips to Toast Wallet (₶1.00 = ₯1.00) in one tap.</p>
+    <p class="bk-toast-ad">Backed 1:1 by Pro League Bourse Reserves. Zero volatility. Pure Toast.</p>
+    <p class="bk-toast-ad">Need chips now? Buy ₳ instantly with Toast—or split it 4 ways with JellyCash.</p>
+  {% else %}
+    <p>Toast aims for ₯1.00 but it moves. Today ₶1 = ₯{{ '%.4f'|format(r.peg) }}{% if fx_low < 0.99 %}, and it has been as low as ₯{{ '%.2f'|format(fx_low) }}{% endif %}. The Bourse floats too, so what Toast is worth in dollars changes every week.</p>
+  {% endif %}
+  <dl class="bk-figs bk-toast-figs">
+    <div><dt>In Toast</dt><dd>₶{{ '{:,.2f}'.format(toast.toast) }}</dd></div>
+    <div><dt>In Dollars</dt><dd>${{ '{:,.2f}'.format(toast.usd) }}</dd></div>
+    <div><dt>JellyCash Owed</dt><dd class="{{ 'down' if toast.owed }}">₶{{ '{:,.2f}'.format(toast.owed) }}</dd></div>
+    <div><dt>₳1,000 Is</dt><dd>${{ '%.2f'|format(r.usd_per_1000_chips) }}</dd></div>
+  </dl>
+  <p class="dim bk-small">₶1 = ₯{{ '%.4f'|format(r.peg) }}{% if not r.pegged %} <span class="bk-tag lost">Off Peg</span>{% endif %} • ₯1 = {{ '%.4f'|format(r.bourse) }} Basket • $1.35 per Basket • ₶1 = ${{ '%.4f'|format(r.usd_per_toast) }}</p>
+  <div class="bk-toast-forms">
+    <form method="post" action="/stats/biscuit/toast/cashout">
+      <label for="tw-chips">Move Bucks to Toast</label>
+      <input class="bk-field" type="number" id="tw-chips" name="chips" min="1" max="{{ life.balance }}" step="1" inputmode="numeric" required{% if hooks %} value="{{ life.balance }}"{% endif %}>
+      <button class="bk-btn go" type="submit">Move to Toast</button>
+      <p class="dim bk-small">₳{{ '{:,}'.format(chips_per_toast) }} = ₶1. Buy bucks back any time.</p>
+    </form>
+    <form method="post" action="/stats/biscuit/toast/buy">
+      <label for="tw-buy">Buy Bucks with Toast</label>
+      <input class="bk-field" type="number" id="tw-buy" name="toast" min="0.01" max="{{ toast.toast }}" step="0.01" inputmode="decimal" required>
+      <button class="bk-btn" type="submit">Buy Bucks</button>
+      <p class="dim bk-small">₶1 = ₳{{ '{:,}'.format(chips_per_toast) }}.</p>
+    </form>
+    <form method="post" action="/stats/biscuit/toast/jelly">
+      <label for="tw-jelly">JellyCash: Pay in {{ jelly_parts }}</label>
+      <input class="bk-field" type="number" id="tw-jelly" name="toast" min="0.04" step="0.01" inputmode="decimal" required>
+      <button class="bk-btn" type="submit">Split with JellyCash</button>
+      <p class="dim bk-small">{% if hooks %}Get every buck today. Pay a quarter now.{% else %}You get the bucks now and pay a quarter of the Toast today and a quarter each week after. A part your wallet can't cover waits and counts as late. The debt is in Toast.{% endif %}</p>
+    </form>
+  </div>
+  {% if not hooks %}
+  <form method="post" action="/stats/biscuit/toast/sweep" class="bk-toast-sweep">
+    <input type="hidden" name="_back" value="/stats/biscuit#toast-h">
+    <p><strong>Auto Sweep • {{ 'On' if toast.sweep else 'Off' }}</strong> Move the profit on every win to Toast as it pays, so it stays off the table.</p>
+    <button class="bk-btn" type="submit" name="sweep" value="{{ '0' if toast.sweep else '1' }}">Turn Auto Sweep {{ 'Off' if toast.sweep else 'On' }}</button>
+  </form>
+  {% endif %}
+  {% if jelly %}
+  <h3>JellyCash Plans</h3>
+  <ul class="bk-ledger">{% for p in jelly %}<li><span class="k"><b>Plan {{ p.id }} • {{ p.paid }} of {{ p.parts }} Paid{% if p.late %} • Late {{ p.late }}x{% endif %}</b><span class="dim">₳{{ '{:,}'.format(p.chips) }} for ₶{{ '{:,.2f}'.format(p.toast) }}</span></span><span class="a">{% if p.status == 'paid' %}Paid{% else %}₶{{ '{:,.2f}'.format(p.owed) }} Owed{% endif %}</span></li>{% endfor %}</ul>
+  {% endif %}
+  {% if toast.ledger %}
+  <h3>Toast Changes</h3>
+  {% set tk = {'cash out': 'From Bucks', 'buy chips': 'Bought Bucks', 'sweep': 'Auto Sweep', 'jellycash': 'JellyCash Part'} %}
+  <ul class="bk-ledger">{% for x in toast.ledger %}<li><span class="k"><b>{{ tk.get(x.kind, x.kind|capitalize) }}</b><span class="dim">{{ x.note }}</span></span><span class="a {{ 'up' if x.units > 0 else '' }}">{{ '+' if x.units > 0 else '−' }}₶{{ '{:,.2f}'.format(x.toast|abs) }}<small class="dim">₶{{ '{:,.2f}'.format(x.wallet) }}</small></span></li>{% endfor %}</ul>
+  {% endif %}
+  </div>
+
+  <h2 id="usd-h">In Dollars{{ bk.info('i-usd', 'Each deposit counts at the rates on the day it went in. Worth Now counts bucks, Toast and money in play at today\'s rates, less JellyCash owed. Betting is what bets, markets and contests did, each at its own day\'s rates. Currency is the rest: what the Toast peg and the Bourse did.', 'How the dollar figures work') }}</h2>
+  <dl class="bk-figs">
+    <div><dt>Net in Dollars</dt><dd class="{{ 'up' if usd.net > 0 else 'down' if usd.net < 0 }}">{{ '+' if usd.net > 0 else '−' if usd.net < 0 }}${{ '{:,.2f}'.format(usd.net|abs) }}</dd></div>
+    <div><dt>Betting</dt><dd class="{{ 'up' if usd.betting > 0 else 'down' if usd.betting < 0 }}">{{ '+' if usd.betting > 0 else '−' if usd.betting < 0 }}${{ '{:,.2f}'.format(usd.betting|abs) }}</dd></div>
+    <div><dt>Currency</dt><dd class="{{ 'up' if usd.currency > 0 else 'down' if usd.currency < 0 }}">{{ '+' if usd.currency > 0 else '−' if usd.currency < 0 }}${{ '{:,.2f}'.format(usd.currency|abs) }}</dd></div>
+    <div><dt>Worth Now</dt><dd>${{ '{:,.2f}'.format(usd.now) }}</dd></div>
+  </dl>
+  <p class="dim bk-small">${{ '{:,.2f}'.format(usd.put_in) }} Put In • ${{ '{:,.2f}'.format(usd.chips_usd) }} in Bucks • ${{ '{:,.2f}'.format(usd.toast_usd) }} in Toast{% if usd.owed_usd %} • ${{ '{:,.2f}'.format(usd.owed_usd) }} JellyCash Owed{% endif %}</p>
+  {% if fx_hist %}
+  <div class="table-scroll"><table>
+    <caption class="sr-only">The last {{ fx_hist|length }} rate steps</caption>
+    <thead><tr><th scope="col">Step</th><th scope="col" class="num">₶ in ₯</th><th scope="col" class="num">₯ in Basket</th><th scope="col" class="num">₳1,000 in $</th></tr></thead>
+    <tbody>{% for h in fx_hist|reverse %}<tr><th scope="row">{% if h.kind == 'week' %}Week {{ h.week }}{% else %}Study Shock{% endif %}</th><td class="num {{ 'down' if not h.pegged }}">{{ '%.4f'|format(h.peg) }}</td><td class="num">{{ '%.4f'|format(h.bourse) }}</td><td class="num">{{ '%.3f'|format(h.usd_per_1000_chips) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+
   {% if curve_points %}
   <h2>Balance History</h2>
   <figure class="bk-curve">
@@ -83,7 +154,7 @@
   {% else %}<p>No Bets Yet</p>{% endif %}
 
   <h2>Balance Changes</h2>
-  {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Fantasy Entry', 'fantasy payout': 'Fantasy Prize'} %}
+  {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Fantasy Entry', 'fantasy payout': 'Fantasy Prize', 'to toast': 'To Toast Wallet', 'from toast': 'From Toast Wallet', 'sweep': 'Auto Sweep to Toast', 'jellycash': 'JellyCash'} %}
   <ul class="bk-ledger">{% for r in ledger %}<li><span class="k"><b>{{ kinds.get(r.kind, r.kind|capitalize) }}</b><span class="dim">{{ r.note }}</span></span><span class="a {{ 'up' if r.amount > 0 else '' }}">{{ bk.signed(r.amount) }}<small class="dim">{{ bk.money(r.balance) }}</small></span></li>{% endfor %}</ul>
   <p class="dim bk-small">Every prize, payout and sale goes straight to this balance. A season's Activity tab lists every change.</p>
 
@@ -108,6 +179,11 @@
       <label><input type="radio" name="hooks" value="1"{% if hooks %} checked{% endif %}> On</label>
     </fieldset>
     <fieldset>
+      <legend>Auto Sweep to Toast{{ bk.info('i-sweep', 'On: the profit on every win moves to the Toast Wallet as it pays. Off: winnings stay as bucks until you move them.', 'About auto sweep') }}</legend>
+      <label><input type="radio" name="sweep" value="0"{% if not toast.sweep %} checked{% endif %}> Off</label>
+      <label><input type="radio" name="sweep" value="1"{% if toast.sweep %} checked{% endif %}> On</label>
+    </fieldset>
+    <fieldset>
       <legend>Research Log • {{ event_count }} Entries{{ bk.info('i-log', 'Logs pages viewed, slips placed and rejected, and settled results, with the time and the persuasion setting. Stored on this computer only. No names.', 'About the research log') }}</legend>
       <label><input type="radio" name="log" value="1"{% if logging_on %} checked{% endif %}> On</label>
       <label><input type="radio" name="log" value="0"{% if not logging_on %} checked{% endif %}> Off</label>
@@ -115,6 +191,14 @@
     </fieldset>
     <button class="bk-btn go" type="submit">Save</button>
     <a class="bk-btn" href="/stats/biscuit/events.csv">Export CSV</a>
+  </form>
+  <form method="post" action="/stats/biscuit/toast/depeg" class="bk-settings">
+    <fieldset>
+      <legend>Toast Peg Shock{{ bk.info('i-depeg', 'A study control. Drops Toast to the value you set against the Bourse now. The weekly walk then climbs back toward ₯1.00.', 'About the peg shock') }}</legend>
+      <label for="tw-peg">₶1 in ₯</label>
+      <input class="bk-field" type="number" id="tw-peg" name="peg" min="0.5" max="1" step="0.01" value="0.85">
+    </fieldset>
+    <button class="bk-btn" type="submit">Break the Peg</button>
   </form>
   <p class="dim bk-small"><a href="/stats/biscuit/style">Style Guide</a></p>
   </div>
