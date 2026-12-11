@@ -45,7 +45,7 @@ def test_mcp_tools_data_and_fantasy(client):
     assert init.status_code == 200 and init.json()["result"]["serverInfo"]["name"] == "viperball"
     names = {t["name"] for t in _rpc(client, "tools/list").json()["result"]["tools"]}
     assert {"list_seasons", "search_players", "get_fantasy_slate", "enter_contest", "simulate_week",
-            "place_bet", "quote_parlay", "get_toast_wallet", "move_to_toast",
+            "place_bet", "quote_bet", "get_toast_wallet", "move_to_toast",
             "buy_bucks_with_toast", "set_auto_sweep"} <= names
 
     sid = client.post("/sessions", json={}).json()["session_id"]
@@ -99,23 +99,10 @@ def test_mcp_tools_data_and_fantasy(client):
           side="over", probability=0.5, approach="ratings", reasoning="test")
     assert _call(client, "review_recommendations", session_id=sid)["open"] == 4
 
-    # Place bets: a single and a parlay, priced first, charged to the balance.
-    before_bal = _call(client, "get_biscuit_account")["balance"]
-    ml1 = board["rows"][1]["markets"][0]
-    picks = [{"market_id": ml["market_id"], "sel": ml["options"][0]["sel"]},
-             {"market_id": ml1["market_id"], "sel": ml1["options"][1]["sel"]}]
-    q = _call(client, "quote_parlay", session_id=sid, picks=picks)
-    assert q["odds"] > 1 and len(q["legs"]) == 2 and "fair_p" not in json.dumps(q)
-    single = _call(client, "place_bet", session_id=sid, picks=picks[:1], stake=1_000)
-    parlay = _call(client, "place_bet", session_id=sid, picks=picks, stake=500, as_parlay=True)
-    assert single["staked"] == 1_000 and parlay["placed"][0]["kind"] == "parlay"
-    assert parlay["balance"] == before_bal - 1_500 and "fair_p" not in json.dumps(parlay)
-    open_kinds = sorted(t["kind"] for t in _call(client, "get_my_bets", session_id=sid, status="open")["tickets"])
-    assert open_kinds == ["parlay", "single"]
-
     # Toast Wallet: move bucks in, buy some back, read the dollar report.
+    before_bal = _call(client, "get_biscuit_account")["balance"]
     moved = _call(client, "move_to_toast", chips=13_500)
-    assert moved["toast"] == 10.0 and moved["balance"] == parlay["balance"] - 13_500
+    assert moved["toast"] == 10.0 and moved["balance"] == before_bal - 13_500
     back = _call(client, "buy_bucks_with_toast", toast_amount=4)
     assert back["chips"] == 5_400 and back["wallet"] == 6.0
     tw = _call(client, "get_toast_wallet")
@@ -142,6 +129,40 @@ def test_mcp_tools_data_and_fantasy(client):
     assert avail["rows"] and "overall" in avail["rows"][0]
     _call(client, "bestball_draft", session_id=sid, player_id=avail["rows"][0]["player_id"])
     assert _call(client, "get_pools", session_id=sid)["bestball"]["your_roster"][0]["pid"] == avail["rows"][0]["player_id"]
+    # Concierge: place a single and a parlay, cash one out, trade a market, place a combo.
+    assert _call(client, "add_funds", amount=500_000)["added"] == 500_000
+    g1 = board["rows"][1]
+    ml1 = next(m for m in g1["markets"] if m["kind"] == "moneyline")
+    q = _call(client, "quote_bet", session_id=sid, picks=[{"market_id": ml["market_id"], "sel": ml["options"][0]["sel"]},
+                                                         {"market_id": ml1["market_id"], "sel": ml1["options"][1]["sel"]}],
+              parlay=True)
+    assert q["odds"] > 1 and q["max_stake"] > 0
+    single = _call(client, "place_bet", session_id=sid, picks=[{"market_id": ml["market_id"],
+                                                                "sel": ml["options"][0]["sel"], "stake": 2_000}])
+    assert single["placed"][0]["stake"] == 2_000
+    par = _call(client, "place_bet", session_id=sid, parlay_stake=1_000, board_version=q["board_version"],
+                picks=[{"market_id": ml["market_id"], "sel": ml["options"][0]["sel"]},
+                       {"market_id": ml1["market_id"], "sel": ml1["options"][1]["sel"]}])
+    assert len(par["placed"]) == 1 and len(par["placed"][0]["legs"]) == 2
+    mine = _call(client, "get_my_bets", session_id=sid, status="open")
+    assert len(mine["tickets"]) == 2 and all(t["cash_out"] for t in mine["tickets"])
+    cashed = _call(client, "cash_out_bet", session_id=sid, bet_id=single["placed"][0]["bet_id"])
+    assert cashed["status"] == "cashed"
+    c0 = mk["rows"][0]["contract_id"]
+    bought = _call(client, "buy_market", session_id=sid, contract_id=c0, side="yes", bucks=5_000)
+    assert bought["shares"] >= 1
+    pos = _call(client, "get_my_bets", session_id=sid, status="open")["positions"][0]
+    assert _call(client, "sell_market", session_id=sid, position_id=pos["id"])["proceeds"] > 0
+    teams_seen, legs = set(), []
+    for r in mk["rows"] + _call(client, "get_prediction_markets", session_id=sid, limit=200)["rows"]:
+        if r["team"] not in teams_seen and r["type"] in ("title", "playoff", "conf", "wins"):
+            teams_seen.add(r["team"])
+            legs.append({"contract_id": r["contract_id"], "side": "no"})
+        if len(legs) == 2:
+            break
+    assert _call(client, "quote_combo", session_id=sid, picks=legs)["odds"] > 1
+    assert _call(client, "place_combo", session_id=sid, picks=legs, stake=1_000)["bet_id"]
+
     games_in = {e["game"] for e in _call(client, "get_game_entries", session_id=sid)["entries"]}
     assert games_in == {"pickem", "survivor", "bestball"}
 

@@ -100,8 +100,10 @@ def test_playbook_library_team_setup_and_simulated_week(tmp_path, monkeypatch):
     page = client.get(f"/stats/college/{sid}/game/{number}/{games.index(game)}")
     assert page.status_code == 200
     assert "Custom playbook usage" in page.text and "Selected snaps" in page.text
-    snapshot = db.load_blob("season_archive", f"college_{sid}")
-    assert snapshot["playbook_assignments"][controlled]["offense"] == draft
+    from engine import live_saves
+    saved = live_saves.load(sid)["season"]
+    assert saved.playbook_assignments[controlled]["offense"] == draft
+    assert db.load_blob("season_archive", f"college_{sid}") is None
 
     ai_styles = {team: {"offense_style": "ghost", "defense_style": "fortress"} for team in teams}
     config = {"games_per_team": 2, "conferences": {"Test": teams},

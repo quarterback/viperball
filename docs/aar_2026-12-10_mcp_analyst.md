@@ -46,8 +46,13 @@ Ron had another agent build Pick 'em (Higher or lower), Survivor, a Bracket chal
 * The journal takes a fifth kind, `line`, for a Pick 'em pick, graded from the player's box score.
 * The new games keep entries in the fantasy entries table, so the fantasy_results table now lists fantasy contests only.
 
+## Placing bets for the player
+
+Ron uses the agent as a concierge that places bets, not only an analyst, and the first build stopped short of that: it could enter fantasy, Pick 'em and pools, but sportsbook and market tickets came back as a card for Ron to type in, which is the self filed ticket behavior Ron wants to study and remove. Ron shared another agent's week by week transcript showing it.
+
+Added: quote_bet, place_bet (singles, parlays, boosts, with an optional board version that refuses a ticket if prices moved), cash_out_bet, buy_market, sell_market, quote_combo, place_combo and add_funds, plus the cash out offer on each open ticket in get_my_bets. All go through the engine calls the site uses, with the same limits. Each is logged with `via: mcp` in the event log so Ron's research can compare agent placed and self placed tickets. 49 tools in all.
+
 ## Left for later
 
-* Tools for the agent to place bets and trade markets. For now it recommends and you act, as asked.
 * The fantasy projection still ignores opponent, scheme and tempo. The slate now gives the agent those numbers to weigh itself.
 * Setting a token on the live server before sharing the address.

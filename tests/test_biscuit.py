@@ -847,3 +847,29 @@ def test_postseason_games_carry_their_bowl_or_round_name():
     assert _bk_week_title(1001, [{"key": "1001|A|B"}], names) == "Citrus Bowl"
     assert _bk_week_title(1001, [{"key": "1001|A|B"}, {"key": "1002|C|D"}], names) == "Bowl Games"
     assert _bk_week_title(7, [], names) == "Week 7"
+
+
+def test_sim_from_biscuit_comes_back_to_results(tmp_path, monkeypatch, fresh_db):
+    """Biscuit's top bar plays the next week; when the sim ends the browser
+    lands on Biscuit's results, not the season page."""
+    import time
+    from api import sim_jobs
+    vdb.init_db()
+    client, sid, base = _season(tmp_path, monkeypatch)
+    page = f"/stats/college/{sid}/biscuit"
+    html = client.get(page).text
+    assert 'name="then" value="biscuit"' in html and "Sim week 1" in html
+    r = client.post(f"/stats/college/{sid}/advance", data={"what": "week", "then": "biscuit"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    for _ in range(600):
+        job = sim_jobs.get(sid)
+        if job is None or not job.running:
+            break
+        time.sleep(0.2)
+    assert job is not None and not job.error, job and job.error
+    landing = page + "?view=bets&tab=settled"
+    assert client.get(f"/stats/college/{sid}/job.json").json()["next"] == landing
+    r = client.get(f"/stats/college/{sid}/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == landing
+    assert "Sim week 2" in client.get(page).text

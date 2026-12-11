@@ -81,6 +81,17 @@ body:has(.bk-app) > footer { display: none; }
 .bk-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; min-height: 76px; padding: 10px 0; }
 .bk-top-l, .bk-top-r { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
 .bk-top-r { margin-left: auto; }
+.bk-simform { margin: 0; }
+.bk-sim { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border: 0;
+  border-radius: var(--bk-shape-full); background: var(--bk-gold); color: var(--bk-on-gold); font: inherit;
+  font-weight: 700; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.bk-sim:hover { background: var(--bk-gold-hover); }
+.bk-sim:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.bk-sim.running { background: rgba(255,255,255,.14); color: inherit; font-weight: 600; }
+.bk-sim-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: bk-pulse 1.2s ease-in-out infinite; }
+@keyframes bk-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .bk-sim-dot { animation: none; } }
+.bk-sim.phone, .bk-simform.phone { display: none; }
 .bk-ctx { display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
 .bk-ctx a { text-decoration: none; }
 .bk-ctx a:hover { text-decoration: underline; }
@@ -648,8 +659,13 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
   .bk-wallet button { width: 32px; height: 32px; min-height: 32px; padding: 0; justify-content: center; }
   .bk-wallet button > span[aria-hidden]:first-child { display: inline; font-size: 18px; }
   .bk-wallet .lg, .bk-wallet .sm { display: none !important; }
+  .bk-sim.desk, .bk-simform.desk { display: none; }
+  .bk-sim.phone, .bk-simform.phone { display: block; margin: 0 0 10px auto; align-self: center; }
+  a.bk-sim.phone { display: inline-flex; }
+  .bk-sim { min-height: 34px; padding: 0 14px; font-size: 14px; }
+  .bk-sub a { white-space: nowrap; }
   .bk-tier img { width: 36px; height: 36px; }
-  .bk-tabsrow { min-height: 0; }
+  .bk-tabsrow { min-height: 0; flex-wrap: wrap; column-gap: 16px; row-gap: 0; align-items: center; }
   .bk-sub { margin: 0; padding: 0 0 10px; }
   /* Tab bar */
   .bk-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0; display: grid; grid-template-columns: repeat(5, 1fr);
@@ -924,7 +940,14 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
 
 {# The band's top row: back (phones), wordmark and where you are on the left; odds format,
    balance with deposit, and the account with status on the right. #}
-{% macro top(status, balance, step, back, pill='', note='', account=true, fmt='trade', home='', title='') -%}
+{# The sim button: plays the next week (or the bowls or playoffs) and comes
+   back to Biscuit's results. `where` is desk (top bar) or phone (tab row). #}
+{% macro sim_button(sim, sim_action, home, where) -%}
+{% if sim and sim.running %}<a class="bk-sim running {{ where }}" href="{{ home }}" role="status"><span class="bk-sim-dot" aria-hidden="true"></span><span>{{ sim.label }}</span></a>
+{% elif sim and sim_action %}<form method="post" action="{{ sim_action }}" class="bk-simform {{ where }}"><input type="hidden" name="what" value="{{ sim.what }}"><input type="hidden" name="then" value="biscuit"><button type="submit" class="bk-sim" aria-label="{{ sim.label }}, then come back to Biscuit's results"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M7 5v14l11-7z"/></svg><span aria-hidden="true">{{ sim.label }}</span></button></form>{% endif %}
+{%- endmacro %}
+
+{% macro top(status, balance, step, back, pill='', note='', account=true, fmt='trade', home='', title='', sim=none, sim_action='') -%}
 <div class="bk-top">
   <div class="bk-top-l">
     {% if home %}<a class="bk-home" href="{{ home }}" aria-label="Back to the season"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg></a>{% endif %}
@@ -932,6 +955,7 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
     {% if title or pill or note %}<div class="bk-ctx">{% if title %}<b>{% if home %}<a href="{{ home }}">{{ title }}</a>{% else %}{{ title }}{% endif %}</b>{% endif %}{% if pill %}<span>{{ pill }}</span>{% endif %}{% if note %}<span>{{ note }}</span>{% endif %}</div>{% endif %}
   </div>
   <div class="bk-top-r">
+    {{ sim_button(sim, sim_action, home, 'desk') }}
     {{ fmt_toggle(fmt, back) }}
     <form method="post" action="/stats/biscuit/usd" class="bk-fmt" aria-label="Show dollars">
       <input type="hidden" name="_back" value="{{ back }}">
