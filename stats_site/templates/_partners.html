@@ -151,12 +151,12 @@
   {% elif kind == 'jelly' %}<span class="jelly-mark">JellyCash.</span>
   {% else %}<span class="butter-mark">Butter</span>{% endif %}
   <span class="pt-link">Connected to Biscuit</span>
-  <a class="pt-close" href="{{ back }}" aria-label="Close {{ mark }} and go back to Biscuit">×</a>
+  <a class="pt-close" href="{{ back }}" aria-label="Close {{ mark }} and return to Biscuit">×</a>
 </div>
 {% endmacro %}
 
 {% macro steps(at) %}
-<ol class="pt-steps" aria-label="Steps">
+<ol class="pt-steps" aria-label="Progress">
   {% for s in ['Amount', 'Review', 'Done'] %}<li{% if loop.index == at %} aria-current="step"{% elif loop.index < at %} class="done"{% endif %}>{{ loop.index }}. {{ s }}</li>{% endfor %}
 </ol>
 {% endmacro %}
@@ -179,20 +179,20 @@
   <a class="pt-tile t-toast" href="/stats/biscuit/toast">
     <span class="t-top"><span class="toast-mark" style="font-size:20px"><i aria-hidden="true"></i>toast</span><span class="t-sub">Wallet</span></span>
     <span class="t-big">₶{{ '{:,.2f}'.format(ps.toast.toast) }}</span>
-    <span class="t-sub">${{ '{:,.2f}'.format(ps.toast.usd) }} today • ₶1 = ₯{{ '%.4f'|format(ps.toast.rates.peg) }}{% if not ps.toast.rates.pegged %} • Off peg{% endif %}</span>
+    <span class="t-sub">${{ '{:,.2f}'.format(ps.toast.usd) }} today{% if not ps.toast.rates.pegged %}, off its peg{% endif %}</span>
     {% if hooks %}<span class="t-ad"><strong>Keep your winnings warm.</strong> Move chips to Toast Wallet (₶1.00 = ₯1.00) in one tap.</span>{% endif %}
     <span class="t-go">Open Toast ›</span>
   </a>
   <a class="pt-tile t-jelly" href="/stats/biscuit/jellycash">
     <span class="t-top"><span class="jelly-mark" style="font-size:17px">JellyCash.</span><span class="t-sub">Pay later</span></span>
     <span class="t-big">{% if ps.jelly_owed %}₳{{ '{:,}'.format(ps.jelly_owed) }}{% elif ps.jelly_toast %}₶{{ '{:,.2f}'.format(ps.jelly_toast) }}{% else %}No plans{% endif %}</span>
-    <span class="t-sub">{% if ps.jelly_owed or ps.jelly_toast %}Owed on {{ ps.jelly_n }} plan{{ 's' if ps.jelly_n != 1 }}{% if ps.jelly_toast and ps.jelly_owed %} • ₶{{ '{:,.2f}'.format(ps.jelly_toast) }} in Toast{% endif %}{% elif hooks %}Pay in 4 • 0% interest{% else %}Pay in 4 • 4% fee • Monthly at APR{% endif %}</span>
+    <span class="t-sub">{% if ps.jelly_owed or ps.jelly_toast %}Owed on {{ ps.jelly_n }} plan{{ 's' if ps.jelly_n != 1 }}{% if ps.jelly_toast and ps.jelly_owed %}, plus ₶{{ '{:,.2f}'.format(ps.jelly_toast) }} in Toast{% endif %}{% elif hooks %}Pay in 4 with 0% interest{% else %}Pay in 4 for a 4% fee, or Monthly with interest{% endif %}</span>
     <span class="t-go">Open JellyCash ›</span>
   </a>
   <a class="pt-tile t-butter" href="/stats/biscuit/butter">
     <span class="t-top"><span class="butter-mark" style="font-size:20px">Butter</span><span class="t-sub">Card</span></span>
     <span class="t-big">₳{{ '{:,}'.format(ps.butter_avail) }}</span>
-    <span class="t-sub">Available of ₳{{ '{:,}'.format(ps.butter_limit) }}{% if ps.butter_used %} • ₳{{ '{:,}'.format(ps.butter_used) }} balance{% endif %}</span>
+    <span class="t-sub">Available of your ₳{{ '{:,}'.format(ps.butter_limit) }} limit{% if ps.butter_used %}, ₳{{ '{:,}'.format(ps.butter_used) }} owed{% endif %}</span>
     <span class="t-go">Open Butter ›</span>
   </a>
 </div>

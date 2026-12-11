@@ -96,10 +96,10 @@ def test_account_page_shows_the_wallet_and_ads_follow_the_switch(fresh_db):
     assert "Open Toast" in html and "Keep your winnings warm." in html
     html = c.get("/stats/biscuit/toast").text
     assert "Zero volatility. Pure Toast." in html
-    assert "Turn Auto Sweep" not in html               # tucked into settings when patterns are on
+    assert "auto sweep</button>" not in html               # tucked into settings when patterns are on
     dq_account.set_setting("hooks", "0")
     html = c.get("/stats/biscuit/toast").text
-    assert "Zero volatility" not in html and "Turn Auto Sweep On" in html
+    assert "Zero volatility" not in html and "Turn on auto sweep" in html
     r = c.post("/stats/biscuit/toast/cashout", data={"chips": "13500"}, follow_redirects=False)
     assert r.status_code == 303 and "ok=" in r.headers["location"]
     assert toast.wallet()["toast"] == 10.0
@@ -174,16 +174,16 @@ def test_partner_apps_review_then_confirm(fresh_db):
     assert "₶20.00" in html and dq_account.balance() == bal
     r = c.post("/stats/biscuit/toast/cashout", data={"chips": "27000", "_back": "/stats/biscuit/toast?do=add&step=done"},
                follow_redirects=False)
-    assert "Money moved" in c.get(r.headers["location"]).text
+    assert "Moved to Toast" in c.get(r.headers["location"]).text
     html = c.get("/stats/biscuit/toast?do=send&step=review&pay=jelly&amount=8").text
     assert "Payment schedule" in html and "₶2.00" in html
-    assert "Your Toast balance is" in c.get("/stats/biscuit/toast?do=send&step=review&pay=toast&amount=999").text
+    assert "which is your Toast balance" in c.get("/stats/biscuit/toast?do=send&step=review&pay=toast&amount=999").text
     html = c.get("/stats/biscuit/jellycash?step=review&plan=pay4&amount=100000").text
     assert "₳104,000" in html and "APR" in html and not dq_credit.loans()
     r = c.post("/stats/biscuit/credit", data={"action": "pay4", "amount": "100000", "_back": "/stats/biscuit/jellycash?step=done"},
                follow_redirects=False)
     assert "all set" in c.get(r.headers["location"]).text
-    assert "Monthly lends" in c.get("/stats/biscuit/jellycash?step=review&plan=monthly&amount=5").text
+    assert "for Monthly" in c.get("/stats/biscuit/jellycash?step=review&plan=monthly&amount=5").text
     html = c.get("/stats/biscuit/butter?do=draw&step=review&amount=50000").text
     assert "Review your cash draw" in html
     c.post("/stats/biscuit/credit", data={"action": "butter", "amount": "50000", "_back": "/stats/biscuit/butter"})

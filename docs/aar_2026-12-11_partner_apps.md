@@ -33,3 +33,21 @@ Toast, JellyCash and Butter were three bare forms in a row on the account page (
 
 * The MCP tools still call the engine directly with no review step, as before.
 * The win banner's one tap move to Toast on the season page still posts straight away.
+
+## Copy pass: Microsoft, 18F and red pen
+
+Ron asked for the partner sheets' copy to follow the Microsoft Writing Style Guide's UI rules, the 18F content guide and his red pen editorial standard (quarterback/red-pen-editor: cut what repeats, announces or over explains; keep every fact, number and limit; keep the voice).
+
+Every visible string, label for screen readers, error and receipt was pulled from each sheet and step with persuasion patterns on and off, then rewritten:
+
+* Sentence case for the one Title Case button left ("Turn Auto Sweep On" is now "Turn on auto sweep"), and no end punctuation on labels.
+* Words in place of symbols in sentences ("₶1 is worth ₯1.0000", "₳1,350 for each ₶1"), commas in place of bullets inside a line, and one APR format (19%, not 19.0% in one place and 19% in another).
+* Errors now say what to enter: "Enter ₳190,000 or less. That's what Butter has available." and "Enter an amount from ₳100,000 to ₳2,000,000 for Monthly."
+* Red pen cuts: "Check the numbers." before "Nothing moves until you confirm."; the "From your bucks" note under "Added from Biscuit"; the "Butter: Draw" note under "Charge" (now "Cash draw" or "Paid at checkout"); "JellyCash" repeated in front of each plan name inside JellyCash; a footer that said weekly twice.
+* Claims made true: "Split any amount" is now "Split up to ₳500,000", and "No hard credit check" is "No credit check", since JellyCash runs none.
+* Receipts and buttons name the result: "Moved to Toast", "Sent to Biscuit", "Move more", "View your plans", "Edit amount".
+* Ron's three Toast ad lines stay word for word: they are the studied pattern.
+
+The style guide's shared partner rules now list these rules and their sources, and the README says the sheets follow them.
+
+Checks: `tests/test_toast.py` (13 passed), with its expected strings updated.

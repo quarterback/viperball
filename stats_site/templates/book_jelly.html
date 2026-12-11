@@ -28,7 +28,7 @@
     <div class="pt-body">
 
     {% if step == 'done' and ok and not err %}
-      {{ pt.receipt("You're all set", ok, '/stats/biscuit', 'Back to Biscuit', home, 'See my plans') }}
+      {{ pt.receipt("You're all set", ok, '/stats/biscuit', 'Back to Biscuit', home, 'View your plans') }}
 
     {% elif review %}
       {{ pt.steps(2) }}
@@ -38,24 +38,24 @@
       <ol class="pt-sched">
         {% for i in range(review.n if review.n <= 4 else 4) %}<li><i aria-hidden="true"></i><b>₳{{ '{:,}'.format(review.inst) }}</b><span>{% if loop.first %}Next week{% else %}In {{ loop.index }} weeks{% endif %}</span></li>{% endfor %}
       </ol>
-      {% if review.n > 4 %}<p class="pt-fine" style="text-align:center;margin-top:8px">and {{ review.n - 4 }} more weekly payments of ₳{{ '{:,}'.format(review.inst) }}</p>{% endif %}
+      {% if review.n > 4 %}<p class="pt-fine" style="text-align:center;margin-top:8px">Plus {{ review.n - 4 }} more weekly payments of ₳{{ '{:,}'.format(review.inst) }}</p>{% endif %}
       <dl class="pt-rows" style="margin-top:16px">
         <div><dt>You get now</dt><dd>₳{{ '{:,}'.format(review.amount) }}</dd></div>
         <div><dt>{{ 'Fee' if review.kind == 'fee' else 'Interest' }}</dt><dd>₳{{ '{:,}'.format(review.cost) }}</dd></div>
         <div><dt>APR</dt><dd>{{ '%g'|format(review.apr) }}%</dd></div>
         <div class="total"><dt>Total you repay</dt><dd>₳{{ '{:,}'.format(review.total) }}</dd></div>
       </dl>
-      <p class="pt-fine" style="margin-top:10px">Payments come out of your Biscuit payouts first, then your balance, once a week as the games are played. A missed payment costs ₳{{ '{:,}'.format(terms.late_fee) }}, and two misses send the plan to collections.</p>
+      <p class="pt-fine" style="margin-top:10px">Each week of games, the payment comes out of your Biscuit payouts first, then your balance. A missed payment costs ₳{{ '{:,}'.format(terms.late_fee) }}. Two missed payments in a row send the plan to collections.</p>
       <form method="post" action="/stats/biscuit/credit" class="pt-actions">
         <input type="hidden" name="action" value="{{ plan }}"><input type="hidden" name="amount" value="{{ review.amount }}">
         <input type="hidden" name="_back" value="{{ home }}?step=done">
         <button class="pt-btn" type="submit">Agree and get ₳{{ '{:,}'.format(review.amount) }}</button>
-        <a class="pt-btn ghost" href="{{ home }}?plan={{ plan }}&amount={{ review.amount }}">Edit</a>
+        <a class="pt-btn ghost" href="{{ home }}?plan={{ plan }}&amount={{ review.amount }}">Edit amount</a>
       </form>
 
     {% else %}
       <h2 id="jc-title">{% if hooks %}Get it now. Pay later. 0% interest.{% else %}Borrow now, pay back weekly{% endif %}</h2>
-      <p class="pt-sub">{% if hooks %}Split any amount into 4 easy weekly payments. No hard credit check.{% else %}Pay in 4 has a {{ (terms.fee * 100)|int }}% fee ({{ terms.pay4_apr }}% APR). Monthly charges {{ terms.mo_apr }}% APR at your Biscuit Score.{% endif %}</p>
+      <p class="pt-sub">{% if hooks %}Split up to ₳{{ '{:,}'.format(terms.pay4_max) }} into 4 easy weekly payments. No credit check.{% else %}Pay in 4 has a {{ (terms.fee * 100)|int }}% fee, which works out to {{ '%g'|format(terms.pay4_apr) }}% APR. Monthly charges {{ terms.mo_apr }}% APR at your Biscuit Score.{% endif %}</p>
       {% if collections %}<p class="pt-error" role="alert">Your Biscuit account is in collections, so JellyCash can't open a new plan. Pay down what you owe on the Credit page first.</p>{% endif %}
       {{ pt.steps(1) }}
       {% if err %}<p class="pt-error" role="alert">{{ err }}</p>{% endif %}
@@ -68,8 +68,8 @@
         </div>
         <fieldset class="pt-opts">
           <legend>Choose a plan</legend>
-          <label class="pt-opt"><input type="radio" name="plan" value="pay4"{% if plan == 'pay4' %} checked{% endif %}><span><b>Pay in 4</b><b>{% if hooks %}0% interest{% else %}{{ (terms.fee * 100)|int }}% fee{% endif %}</b><small>4 weekly payments{% if not hooks %} • {{ terms.pay4_apr }}% APR{% endif %}</small></span></label>
-          <label class="pt-opt"><input type="radio" name="plan" value="monthly"{% if plan == 'monthly' %} checked{% endif %}><span><b>Monthly</b><b>{{ terms.mo_apr }}% APR</b><small>{{ terms.mo_term }} weekly payments{% if hooks %} • smaller payments{% endif %}</small></span></label>
+          <label class="pt-opt"><input type="radio" name="plan" value="pay4"{% if plan == 'pay4' %} checked{% endif %}><span><b>Pay in 4</b><b>{% if hooks %}0% interest{% else %}{{ (terms.fee * 100)|int }}% fee{% endif %}</b><small>4 weekly payments{% if not hooks %}, {{ '%g'|format(terms.pay4_apr) }}% APR{% endif %}</small></span></label>
+          <label class="pt-opt"><input type="radio" name="plan" value="monthly"{% if plan == 'monthly' %} checked{% endif %}><span><b>Monthly</b><b>{{ terms.mo_apr }}% APR</b><small>{{ terms.mo_term }} {% if hooks %}smaller {% endif %}weekly payments</small></span></label>
         </fieldset>
         <button class="pt-btn" type="submit"{% if collections %} disabled{% endif %}>Review</button>
       </form>
@@ -77,16 +77,16 @@
       <h3>Your plans</h3>
       {% if loans or toast_plans %}
       <ul class="pt-list">
-        {% for l in loans %}<li><span class="k"><b>{{ l.name }}</b><span>{{ l.note }} • {% if l.status == 'collections' %}<span class="pt-down">In collections</span>{% elif l.missed %}<span class="pt-down">Missed {{ l.missed }}</span>{% else %}₳{{ '{:,}'.format(l.due) }} due this week{% endif %}</span></span>
+        {% for l in loans %}<li><span class="k"><b>{{ l.name|replace('JellyCash ', '')|capitalize }}</b><span>{{ l.note }}, {% if l.status == 'collections' %}<span class="pt-down">In collections</span>{% elif l.missed %}<span class="pt-down">{{ l.missed }} missed payment{{ 's' if l.missed != 1 }}</span>{% else %}₳{{ '{:,}'.format(l.due) }} due this week{% endif %}</span></span>
           <form method="post" action="/stats/biscuit/credit" style="display:flex;gap:8px;align-items:center"><input type="hidden" name="action" value="pay"><input type="hidden" name="loan" value="{{ l.id }}"><input type="hidden" name="amount" value="{{ l.due or l.balance }}"><input type="hidden" name="_back" value="{{ home }}">
             <span class="a">₳{{ '{:,}'.format(l.balance) }} left</span><button class="pt-btn ghost" style="width:auto;min-height:36px;font-size:13px" type="submit">Pay ₳{{ '{:,}'.format(l.due or l.balance) }}</button></form></li>{% endfor %}
-        {% for p in toast_plans %}<li><span class="k"><b>Paid with Toast • plan {{ p.id }}</b><span>₳{{ '{:,}'.format(p.chips) }} for ₶{{ '{:,.2f}'.format(p.toast) }} • {{ p.paid }} of {{ p.parts }} paid{% if p.late %} • <span class="pt-down">late {{ p.late }}x</span>{% endif %}</span></span><span class="a">{% if p.status == 'paid' %}Paid off{% else %}₶{{ '{:,.2f}'.format(p.owed) }} left{% endif %}</span></li>{% endfor %}
+        {% for p in toast_plans %}<li><span class="k"><b>Pay in 4 with Toast</b><span>₳{{ '{:,}'.format(p.chips) }} for ₶{{ '{:,.2f}'.format(p.toast) }}, {{ p.paid }} of {{ p.parts }} paid{% if p.late %}, <span class="pt-down">late {{ p.late }} time{{ 's' if p.late != 1 }}</span>{% endif %}</span></span><span class="a">{% if p.status == 'paid' %}Paid off{% else %}₶{{ '{:,.2f}'.format(p.owed) }} left{% endif %}</span></li>{% endfor %}
       </ul>
       {% else %}<p class="pt-sub">No plans yet.</p>{% endif %}
-      <p class="pt-fine" style="margin-top:12px">JellyCash also offers advances on open parlays from Biscuit's Activity tab: {{ (terms.advance_share * 100)|int }}% of the return now for a {{ (terms.advance_fee * 100)|int }}% fee.</p>
+      <p class="pt-fine" style="margin-top:12px">Advances: get {{ (terms.advance_share * 100)|int }}% of an open parlay's return now for a {{ (terms.advance_fee * 100)|int }}% fee. Find them on open parlays in Biscuit's Activity tab.</p>
     {% endif %}
     </div>
-    <p class="pt-foot">JellyCash is play money credit inside Viperball. Plans are paid weekly, one payment for each week of games. <a href="/stats/biscuit/credit">See everything you owe</a></p>
+    <p class="pt-foot">JellyCash is play money credit inside Viperball. You make one payment for each week of games. <a href="/stats/biscuit/credit">See everything you owe</a></p>
   </section>
   </div>
 </div>

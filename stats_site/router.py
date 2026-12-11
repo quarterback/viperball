@@ -8047,11 +8047,11 @@ async def book_toast(request: Request, action: str):
             msg = f"₳{res['chips']:,} moved to your Toast Wallet as ₶{res['toast']:,.2f}"
         elif action == "buy":
             res = toast.buy_chips(_toast_amount(form, "toast"))
-            msg = f"₶{res['toast']:,.2f} bought ₳{res['chips']:,}"
+            msg = f"₳{res['chips']:,} added to Biscuit for ₶{res['toast']:,.2f}"
         elif action == "jelly":
             res = toast.jelly_buy(_toast_amount(form, "toast"))
-            msg = (f"JellyCash: ₳{res['chips']:,} added now. ₶{res['paid_now']:,.2f} paid today, "
-                   f"₶{res['owed']:,.2f} owed over the next {toast.JELLY_PARTS - 1} weeks")
+            msg = (f"₳{res['chips']:,} added to Biscuit. You paid ₶{res['paid_now']:,.2f} today and owe "
+                   f"₶{res['owed']:,.2f} over the next {toast.JELLY_PARTS - 1} weeks.")
         elif action == "sweep":
             on = form.get("sweep") == "1"
             dq_account.set_setting("sweep", "1" if on else "0")
@@ -8282,7 +8282,7 @@ def book_toast_app(request: Request):
             if chips < 1:
                 ctx["err"] = "Enter an amount of ₳1 or more."
             elif chips > bal:
-                ctx["err"] = f"Your Biscuit balance is ₳{bal:,}. Enter that much or less."
+                ctx["err"] = f"Enter ₳{bal:,} or less. That's your Biscuit balance."
             else:
                 t = chips / toast.CHIPS_PER_TOAST
                 review = {"chips": chips, "toast": t, "usd": t * r["usd_per_toast"]}
@@ -8292,7 +8292,7 @@ def book_toast_app(request: Request):
             if units < toast.JELLY_PARTS:
                 ctx["err"] = "Enter ₶0.01 or more."
             elif ctx["pay"] == "toast" and units > w["units"]:
-                ctx["err"] = f"Your Toast balance is ₶{w['toast']:,.2f}. Enter that much or less, or pay with JellyCash."
+                ctx["err"] = f"Enter ₶{w['toast']:,.2f} or less, which is your Toast balance, or pay with JellyCash."
             else:
                 review = {"toast": amt, "chips": int(units * (1 - toast.SPREAD)), "usd": amt * r["usd_per_toast"]}
                 if ctx["pay"] == "jelly":
@@ -8323,7 +8323,7 @@ def book_jelly_app(request: Request):
         amt = _pt_num(q.get("amount"))
         lo, hi = (terms["pay4_min"], terms["pay4_max"]) if plan == "pay4" else (terms["mo_min"], terms["mo_max"])
         if not lo <= amt <= hi:
-            ctx["err"] = f"{'Pay in 4' if plan == 'pay4' else 'Monthly'} lends ₳{lo:,} to ₳{hi:,}. Change the amount."
+            ctx["err"] = f"Enter an amount from ₳{lo:,} to ₳{hi:,} for {'Pay in 4' if plan == 'pay4' else 'Monthly'}."
         elif plan == "pay4":
             fee = int(round(amt * dq_credit.JELLY_FEE))
             inst = int(math.ceil((amt + fee) / 4))
@@ -8364,7 +8364,7 @@ def book_butter_app(request: Request):
         if amt < 1:
             ctx["err"] = "Enter an amount of ₳1 or more."
         elif amt > sm["butter_avail"]:
-            ctx["err"] = f"Butter has ₳{sm['butter_avail']:,} available. Lower the amount."
+            ctx["err"] = f"Enter ₳{sm['butter_avail']:,} or less. That's what Butter has available."
         else:
             nb = used + amt
             review = {"amount": amt, "new_balance": nb, "week_interest": int(round(nb * apr / 1200)),
