@@ -183,7 +183,11 @@ def test_partner_apps_review_then_confirm(fresh_db):
     r = c.post("/stats/biscuit/credit", data={"action": "pay4", "amount": "100000", "_back": "/stats/biscuit/jellycash?step=done"},
                follow_redirects=False)
     assert "all set" in c.get(r.headers["location"]).text
-    assert "for Monthly" in c.get("/stats/biscuit/jellycash?step=review&plan=monthly&amount=5").text
+    assert "Monthly approval" in c.get("/stats/biscuit/jellycash?step=review&plan=monthly&amount=5").text
+    # Amounts are preset blocks, not a typed field. With hooks off nothing is picked.
+    html = c.get("/stats/biscuit/jellycash?plan=pay4").text
+    blocks = html[html.index('class="pt-blocks"'):html.index("</fieldset>", html.index('class="pt-blocks"'))]
+    assert 'class="pt-block' in blocks and 'type="text"' not in blocks and " checked" not in blocks
     html = c.get("/stats/biscuit/butter?do=draw&step=review&amount=50000").text
     assert "Review your cash draw" in html
     c.post("/stats/biscuit/credit", data={"action": "butter", "amount": "50000", "_back": "/stats/biscuit/butter"})
@@ -194,3 +198,12 @@ def test_partner_apps_review_then_confirm(fresh_db):
                                               "_back": "/stats/biscuit/butter?do=pay&step=done"}, follow_redirects=False)
     assert "Payment sent" in c.get(r.headers["location"]).text
     assert all(x in c.get("/stats/biscuit/credit").text for x in ("Open Toast", "Open JellyCash", "Open Butter"))
+    html = c.get("/stats/biscuit/butter?do=draw").text
+    assert "All available" in html and "required checked" not in html
+    # With hooks on, the app picks the whole line for you.
+    dq_account.set_setting("hooks", "1")
+    html = c.get("/stats/biscuit/jellycash?plan=pay4").text
+    assert "You're approved for" in html
+    assert re.search(r'value="(\d+)" required checked', html).group(1) == re.findall(r'value="(\d+)" required', html)[-1]
+    html = c.get("/stats/biscuit/butter?do=draw").text
+    assert re.search(r'value="(\d+)" required checked', html).group(1) == re.findall(r'value="(\d+)" required', html)[-1]

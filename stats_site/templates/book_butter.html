@@ -93,11 +93,14 @@
         {{ pt.steps(1) }}
         <form method="get" action="{{ home }}" class="pt-form">
           <input type="hidden" name="do" value="draw"><input type="hidden" name="step" value="review">
-          <div>
-            <label class="pt-label" for="bt-amt">How much cash to draw?</label>
-            <div class="pt-amount"><span aria-hidden="true">₳</span><input id="bt-amt" name="amount" type="text" inputmode="numeric" autocomplete="off" required value="{{ amount or ([100000, avail]|min if hooks else '') }}" aria-describedby="bt-amt-hint"></div>
-            <span class="pt-hint" id="bt-amt-hint">You can draw up to ₳{{ '{:,}'.format(avail) }}. It goes straight to your Biscuit balance.</span>
-          </div>
+          <fieldset class="pt-blocks">
+            <legend>How much cash to draw?</legend>
+            {% set pick = (amount|replace(',', '')|int) if amount else (avail if hooks else 0) %}
+            {% for v in blocks %}
+            <label class="pt-block{% if loop.last %} pt-full{% endif %}"><input type="radio" name="amount" value="{{ v }}" required{% if v == pick %} checked{% endif %}><span>{% if loop.last %}<small>All available</small>{% endif %}₳{{ '{:,}'.format(v) }}</span></label>
+            {% endfor %}
+          </fieldset>
+          <p class="pt-hint">It goes straight to your Biscuit balance and charges {{ '%g'|format(apr) }}% APR.</p>
           <button class="pt-btn" type="submit"{% if not avail %} disabled{% endif %}>Review</button>
         </form>
       {% endif %}

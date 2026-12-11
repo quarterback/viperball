@@ -59,17 +59,23 @@
       {% if collections %}<p class="pt-error" role="alert">Your Biscuit account is in collections, so JellyCash can't open a new plan. Pay down what you owe on the Credit page first.</p>{% endif %}
       {{ pt.steps(1) }}
       {% if err %}<p class="pt-error" role="alert">{{ err }}</p>{% endif %}
+      <nav class="pt-seg" aria-label="Choose a plan">
+        <a href="{{ home }}?plan=pay4"{% if plan == 'pay4' %} aria-current="page"{% endif %}>Pay in 4</a>
+        <a href="{{ home }}?plan=monthly"{% if plan == 'monthly' %} aria-current="page"{% endif %}>Monthly</a>
+      </nav>
+      <div class="pt-line">
+        <span>{% if hooks %}You're approved for{% else %}Your limit{% endif %}</span>
+        <strong>₳{{ '{:,}'.format(approved) }}</strong>
+        <small>{% if plan == 'pay4' %}4 weekly payments, {% if hooks %}0% interest{% else %}{{ (terms.fee * 100)|int }}% fee, {{ '%g'|format(terms.pay4_apr) }}% APR{% endif %}{% else %}{{ terms.mo_term }} {% if hooks %}smaller {% endif %}weekly payments, {{ terms.mo_apr }}% APR{% endif %}. Set by your Biscuit Score ({{ sc.band }}).</small>
+      </div>
       <form method="get" action="{{ home }}" class="pt-form">
-        <input type="hidden" name="step" value="review">
-        <div>
-          <label class="pt-label" for="jc-amt">How much do you need?</label>
-          <div class="pt-amount"><span aria-hidden="true">₳</span><input id="jc-amt" name="amount" type="text" inputmode="numeric" autocomplete="off" required value="{{ amount or ('100,000' if hooks else '') }}" aria-describedby="jc-amt-hint"></div>
-          <span class="pt-hint" id="jc-amt-hint">Pay in 4: ₳{{ '{:,}'.format(terms.pay4_min) }} to ₳{{ '{:,}'.format(terms.pay4_max) }}. Monthly: ₳{{ '{:,}'.format(terms.mo_min) }} to ₳{{ '{:,}'.format(terms.mo_max) }}.</span>
-        </div>
-        <fieldset class="pt-opts">
-          <legend>Choose a plan</legend>
-          <label class="pt-opt"><input type="radio" name="plan" value="pay4"{% if plan == 'pay4' %} checked{% endif %}><span><b>Pay in 4</b><b>{% if hooks %}0% interest{% else %}{{ (terms.fee * 100)|int }}% fee{% endif %}</b><small>4 weekly payments{% if not hooks %}, {{ '%g'|format(terms.pay4_apr) }}% APR{% endif %}</small></span></label>
-          <label class="pt-opt"><input type="radio" name="plan" value="monthly"{% if plan == 'monthly' %} checked{% endif %}><span><b>Monthly</b><b>{{ terms.mo_apr }}% APR</b><small>{{ terms.mo_term }} {% if hooks %}smaller {% endif %}weekly payments</small></span></label>
+        <input type="hidden" name="step" value="review"><input type="hidden" name="plan" value="{{ plan }}">
+        <fieldset class="pt-blocks">
+          <legend>How much do you need?</legend>
+          {% set pick = (amount|replace(',', '')|int) if amount else (approved if hooks else 0) %}
+          {% for v in blocks %}
+          <label class="pt-block{% if loop.last %} pt-full{% endif %}"><input type="radio" name="amount" value="{{ v }}" required{% if v == pick %} checked{% endif %}><span>{% if loop.last %}<small>{% if hooks %}Your full approval{% else %}Full limit{% endif %}</small>{% endif %}₳{{ '{:,}'.format(v) }}</span></label>
+          {% endfor %}
         </fieldset>
         <button class="pt-btn" type="submit"{% if collections %} disabled{% endif %}>Review</button>
       </form>

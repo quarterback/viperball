@@ -8232,6 +8232,22 @@ def _pt_ctx(request: Request, **kw) -> dict:
         err=q.get("err"), ok=q.get("ok"), step=q.get("step") or "", **kw)
 
 
+#: Share of the full cap JellyCash approves at each Biscuit Score band.
+_PT_APPROVE = {"Excellent": 1.0, "Good": 0.8, "Fair": 0.6, "Poor": 0.4, "Very poor": 0.2}
+_PT_STEPS = (10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_000_000)
+
+
+def _pt_blocks(lo: int, hi: int, n: int = 5) -> list:
+    """ATM style amounts from lo up to hi. The last block is always hi, the
+    full line, so an app can preselect it."""
+    if hi < lo:
+        return []
+    out = [v for v in _PT_STEPS if lo <= v < hi][-(n - 1):]
+    if lo < hi and lo not in out and len(out) < n - 1:
+        out.insert(0, lo)
+    return out + [hi]
+
+
 def _pt_summary() -> dict:
     """What the partner tiles show: the Toast wallet, JellyCash owed, Butter."""
     from engine import dq_credit, toast
@@ -8317,13 +8333,18 @@ def book_jelly_app(request: Request):
              "mo_min": 100_000, "mo_max": int(dq_credit.MONTHLY_MAX * mult), "mo_term": dq_credit.MONTHLY_TERM,
              "mo_apr": sc["monthly_apr"], "pay4_apr": dq_credit.apr_of(100_000, int(100_000 * (1 + dq_credit.JELLY_FEE) / 4), 4),
              "late_fee": dq_credit.LATE_FEE, "advance_share": dq_credit.ADVANCE_SHARE, "advance_fee": dq_credit.ADVANCE_FEE}
-    ctx = _pt_ctx(request, plan=plan, terms=terms, sc=sc)
+    # JellyCash extends a line: what the band approves, never under the plan minimum.
+    share = _PT_APPROVE.get(sc["band"], 0.2)
+    for k in ("pay4", "mo"):
+        cap = terms[f"{k}_max"]
+        terms[f"{k}_approved"] = max(terms[f"{k}_min"], int(cap * share) // 10_000 * 10_000)
+    lo, hi = (terms["pay4_min"], terms["pay4_approved"]) if plan == "pay4" else (terms["mo_min"], terms["mo_approved"])
+    ctx = _pt_ctx(request, plan=plan, terms=terms, sc=sc, blocks=_pt_blocks(lo, hi), approved=hi)
     review = None
     if ctx["step"] == "review" and not ctx["err"]:
         amt = _pt_num(q.get("amount"))
-        lo, hi = (terms["pay4_min"], terms["pay4_max"]) if plan == "pay4" else (terms["mo_min"], terms["mo_max"])
         if not lo <= amt <= hi:
-            ctx["err"] = f"Enter an amount from ₳{lo:,} to ₳{hi:,} for {'Pay in 4' if plan == 'pay4' else 'Monthly'}."
+            ctx["err"] = f"Choose an amount from ₳{lo:,} to ₳{hi:,}. That's your {'Pay in 4' if plan == 'pay4' else 'Monthly'} approval."
         elif plan == "pay4":
             fee = int(round(amt * dq_credit.JELLY_FEE))
             inst = int(math.ceil((amt + fee) / 4))
@@ -8362,14 +8383,15 @@ def book_butter_app(request: Request):
     if ctx["step"] == "review" and do == "draw" and not ctx["err"]:
         amt = _pt_num(q.get("amount"))
         if amt < 1:
-            ctx["err"] = "Enter an amount of ₳1 or more."
+            ctx["err"] = "Choose an amount."
         elif amt > sm["butter_avail"]:
-            ctx["err"] = f"Enter ₳{sm['butter_avail']:,} or less. That's what Butter has available."
+            ctx["err"] = f"Choose ₳{sm['butter_avail']:,} or less. That's what Butter has available."
         else:
             nb = used + amt
             review = {"amount": amt, "new_balance": nb, "week_interest": int(round(nb * apr / 1200)),
                       "min_due": max(dq_credit.MIN_DUE, int(nb * dq_credit.MIN_DUE_PCT))}
     acts = [r for r in dq_account.ledger(limit=300) if str(r.get("note") or "").startswith("Butter")][:15]
+    ctx["blocks"] = _pt_blocks(min(10_000, sm["butter_avail"]), sm["butter_avail"]) if sm["butter_avail"] > 0 else []
     ctx.update(review=review, amount=q.get("amount") or "", acts=acts)
     return templates.TemplateResponse("book_butter.html", _ctx(request, **ctx))
 
