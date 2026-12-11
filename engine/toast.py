@@ -467,3 +467,9 @@ def report(user_id: str = "default") -> Dict:
 
 def _latest_from(fx: Dict) -> Dict:
     return fx[max(fx)] if fx else dict(LAUNCH)
+
+
+# "default" means the active persona here too, as in dq_account.
+for _name, _fn in list(globals().items()):
+    if callable(_fn) and not _name.startswith("_") and getattr(_fn, "__module__", "") == __name__:
+        globals()[_name] = dq_account._persona_aware(_fn)

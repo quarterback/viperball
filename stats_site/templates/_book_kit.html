@@ -899,6 +899,75 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
   .bk-svgames .at { display: none; }
   .bk-poolfigs dd, .bk-figs.bk-figs3.bk-poolfigs div:first-child dd { font-size: 19px !important; }
 }
+
+/* ── Credit: Butter, JellyCash, the host, personas ──────────────────────── */
+.bk-credlink { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: var(--bk-shape-m); color: var(--bk-on-band); text-decoration: none; font-weight: 600; border: 1px solid rgba(255,255,255,.22); }
+.bk-credlink:hover { border-color: var(--bk-gold); color: var(--bk-gold); }
+.bk-credlink .n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--bk-error); color: #fff; font-size: 12px; display: inline-grid; place-items: center; }
+.bk .bk-owed { color: #ff9c87; font-weight: 700; text-decoration: none; font-size: 14px; white-space: nowrap; }
+.bk-owed:hover { text-decoration: underline; }
+.bk-persona { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 14px; background: var(--bk-gold); color: var(--bk-on-gold); font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.bk-host { margin: 0 0 24px; padding: 16px 20px; border-radius: var(--bk-shape-xl); background: var(--bk-band); color: var(--bk-on-band); }
+.bk-host h2 { margin: 0 0 8px !important; color: var(--bk-gold) !important; font-size: 18px; }
+.bk-host h2 .dim { color: var(--bk-on-band-variant); font-weight: 400; font-size: 14px; }
+.bk-host ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.bk-host li { line-height: 1.45; color: var(--bk-on-band-variant); }
+.bk-host li.new { color: var(--bk-on-band); font-weight: 600; }
+.bk-host .bk-btn { margin-top: 10px; }
+.bk-credfigs { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 980px; }
+.bk-credfigs .band { font-family: inherit; font-size: 14px; font-weight: 600; color: var(--bk-on-surface-muted); margin-left: 6px; }
+.bk-credgrid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px 48px; margin: 28px 0 8px; align-items: start; }
+.bk-credgrid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bk-credgrid h2 { margin-top: 0 !important; }
+.bk-lead { margin: 0 0 12px; color: var(--bk-on-surface-variant); line-height: 1.5; max-width: 60ch; }
+.bk-lead b { color: var(--bk-on-surface); }
+.bk-butter { position: relative; display: grid; grid-template-rows: auto 1fr auto; aspect-ratio: 1.586; max-width: 380px; padding: 20px 22px; margin: 0 0 18px;
+  border-radius: 18px; background: #ffd84d; color: #3a2a00; box-shadow: 0 1px 0 rgba(11,27,46,.08), 0 14px 30px -18px rgba(11,27,46,.55); overflow: hidden; }
+.bk-butter::after { content: ""; position: absolute; right: -40px; top: -50px; width: 200px; height: 200px; border-radius: 50%; background: #ffe58a; opacity: .7; }
+.bk-butter .mark { position: relative; z-index: 1; font-family: var(--bk-display); font-weight: 900; font-size: 40px; line-height: 1; letter-spacing: .01em; }
+.bk-butter .avail { position: relative; z-index: 1; align-self: end; font-family: var(--bk-display); font-weight: 800; font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.bk-butter .avail small { display: block; font-family: var(--bk-ui); font-size: 13px; font-weight: 600; margin-bottom: 4px; opacity: .8; }
+.bk-butter .lim { position: relative; z-index: 1; margin-top: 10px; font-size: 13px; font-weight: 600; opacity: .85; }
+.bk-jelly .jm { font-family: var(--bk-display); font-weight: 900; font-size: 34px; color: #7b2d8e; letter-spacing: .01em; }
+.bk.dark .bk-jelly .jm { color: #d99be8; }
+.bk-offer { padding: 14px 0 6px; border-top: 1px solid var(--bk-outline-variant); }
+.bk-offer h3 { margin: 0 0 6px !important; font-size: 17px; }
+.bk-credform { display: grid; gap: 6px; margin: 10px 0 8px; max-width: 520px; }
+.bk-credform label { font-weight: 600; font-size: 14px; color: var(--bk-on-surface-variant); }
+.bk-credform > span { display: flex; gap: 8px; }
+.bk-credform input { flex: 1; min-width: 0; }
+.bk-credform .bk-btn { white-space: nowrap; }
+.bk-payrow { display: flex; gap: 6px; justify-content: flex-end; }
+.bk-payrow input { width: 120px; }
+.bk-radio { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; line-height: 1.4; cursor: pointer; }
+.bk-radio input { margin-top: 4px; }
+.bk-radio > span { display: grid; gap: 2px; }
+.bk-newp { display: grid; gap: 8px; max-width: 640px; }
+.bk-newp fieldset, .bk-credgrid fieldset { margin: 8px 0; padding: 0; border: 0; min-width: 0; }
+.bk-newp legend { font-weight: 600; font-size: 14px; color: var(--bk-on-surface-variant); margin-bottom: 4px; padding: 0; }
+.bk-newp .bk-btn { justify-self: start; }
+.bk .bk-btn.jelly { background: #7b2d8e; border-color: #7b2d8e; color: #fff; }
+.bk .bk-btn.jelly:hover { background: #64227a; color: #fff; }
+.bk-adv { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; margin-top: 6px; }
+.bk-adv .fine { font-size: 12px; color: var(--bk-on-surface-muted); }
+.bk-slipcred { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--bk-shape-m); background: var(--bk-surface-container-high); font-size: 13px; line-height: 1.45; }
+.bk-slipcred label { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; color: var(--bk-on-surface); }
+.bk-slipcred p { margin: 4px 0 0; color: var(--bk-on-surface-variant); }
+.bk-hostcard { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0 0 18px; padding: 12px 16px; border-radius: var(--bk-shape-l); background: var(--bk-band); color: var(--bk-on-band); }
+.bk-hostcard p { margin: 0; line-height: 1.45; max-width: 80ch; }
+.bk-hostcard b { color: var(--bk-gold); }
+.bk-hostcard .acts { display: flex; gap: 8px; }
+.bk-hostcard .acts a, .bk-hostcard .acts button { min-height: 36px; }
+@media (max-width: 900px) {
+  .bk-credgrid, .bk-credgrid.two { grid-template-columns: 1fr; }
+  .bk-credfigs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .bk-credlink { display: none; }
+  .bk-persona { font-size: 11px; min-height: 22px; padding: 0 8px; }
+  .bk-owed { display: none; }
+  .bk-credform > span { flex-direction: column; }
+}
 </style>
 {% endmacro %}
 
@@ -906,7 +975,7 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
 <article class="bk-ticket">
   <header>
     <span>{% if b.legs and b.legs[0].kind == 'future' %}{{ b.legs|length }}-Leg Combo{% elif b.legs|length > 1 %}{{ b.legs|length }}-Leg {% if b.legs|selectattr('sgp')|list %}SGP{% else %}Parlay{% endif %}{% else %}Single{% endif %} {{ bk_px(b.odds, fmt) }}{% if fmt == 'trade' %} <span class="dim">{{ bk_imp(b.odds, 1) }} Implied</span>{% endif %}</span>
-    <span class="bk-tag {{ b.status }}">{{ {'open': 'Open', 'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void', 'cashed': 'Cashed Out'}[b.status] }}</span>
+    <span>{% if b.funding == 'bonus' %}<span class="bk-tag boost">Bonus bet</span> {% endif %}<span class="bk-tag {{ b.status }}">{{ {'open': 'Open', 'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void', 'cashed': 'Cashed Out'}[b.status] }}</span></span>
   </header>
   <ul>
     {% for leg in b.legs %}<li><strong>{{ leg.label }}</strong> <span class="dim">{{ bk_px(leg.odds, fmt) }} • {{ leg.matchup }}{% if leg.final %} • Final {{ leg.final }}{% endif %}</span>{% if leg.result %} <span class="{{ 'up' if leg.result == 'won' else 'down' if leg.result == 'lost' else 'dim' }}">{{ {'won': 'Won', 'lost': 'Lost', 'push': 'Push', 'void': 'Void'}.get(leg.result, leg.result|capitalize) }}</span>{% endif %}</li>
@@ -914,7 +983,8 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
   </ul>
   <footer>
     <span class="v"><span>Wager</span><b>{{ money(b.stake) }}{{ usd(b.stake) }}</b></span>
-    {% if b.status == 'open' %}<span class="v"><span>To Win</span><b class="up">{{ money(b.to_win) }}{{ usd(b.to_win) }}</b></span><span class="v"><span>Payout</span><b>{{ money(b.stake + b.to_win) }}{{ usd(b.stake + b.to_win) }}</b></span>
+    {% if b.status == 'open' and b.funding == 'bonus' %}<span class="v"><span>Pays (stake not returned)</span><b class="up">{{ money(b.to_win) }}{{ usd(b.to_win) }}</b></span>
+    {% elif b.status == 'open' %}<span class="v"><span>To Win</span><b class="up">{{ money(b.to_win) }}{{ usd(b.to_win) }}</b></span><span class="v"><span>Payout</span><b>{{ money(b.stake + b.to_win) }}{{ usd(b.stake + b.to_win) }}</b></span>
     {% elif b.status == 'won' %}<span class="v"><span>Paid to Your Balance</span><b class="up">{{ money(b.payout) }}{{ usd(b.payout) }}</b></span>
     {% elif b.status == 'lost' %}<span class="v"><span>Lost</span><b class="down">{{ money(b.stake) }}</b></span>
     {% elif b.status == 'cashed' %}<span class="v"><span>Cashed Out to Your Balance</span><b>{{ money(b.payout) }}</b></span>
@@ -923,6 +993,13 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
     <form method="post" action="/stats/college/{{ sid }}/biscuit/cashout">
       <input type="hidden" name="bet" value="{{ b.id }}">
       <button class="bk-btn" type="submit" title="6% fee included. Final.">Cash Out {{ money(b.cash) }}</button>
+    </form>
+    {% endif %}
+    {% if sid and b.status == 'open' and b.adv and b.adv.amount %}
+    <form method="post" action="/stats/biscuit/credit" class="bk-adv">
+      <input type="hidden" name="_back" value="/stats/college/{{ sid }}/biscuit?view=bets"><input type="hidden" name="action" value="advance"><input type="hidden" name="bet" value="{{ b.id }}">
+      <button class="bk-btn jelly" type="submit">Get {{ money(b.adv.amount) }} now</button>
+      <span class="fine">JellyCash advance with a {{ money(b.adv.fee) }} fee. If the parlay loses, you repay it in 4 weekly payments.</span>
     </form>
     {% endif %}
   </footer>
@@ -952,6 +1029,7 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
   <div class="bk-top-l">
     {% if home %}<a class="bk-home" href="{{ home }}" aria-label="Back to the season"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg></a>{% endif %}
     {{ wordmark(40) }}
+    {% set crp = bk_credit() %}{% if crp.persona != 'you' %}<a class="bk-persona" href="/stats/biscuit/personas">Playing as {{ crp.persona_name }}</a>{% endif %}
     {% if title or pill or note %}<div class="bk-ctx">{% if title %}<b>{% if home %}<a href="{{ home }}">{{ title }}</a>{% else %}{{ title }}{% endif %}</b>{% endif %}{% if pill %}<span>{{ pill }}</span>{% endif %}{% if note %}<span>{{ note }}</span>{% endif %}</div>{% endif %}
   </div>
   <div class="bk-top-r">
@@ -961,8 +1039,11 @@ img.bk-mono { object-fit: contain; padding: 0; background: none !important; bord
       <input type="hidden" name="_back" value="{{ back }}">
       <button type="submit" name="usd" value="{{ '0' if bk_usd_on() else '1' }}" aria-pressed="{{ 'true' if bk_usd_on() else 'false' }}" title="Show a dollar value beside bucks, at today's rates">$</button>
     </form>
+    {% set cr = bk_credit() %}
     <div class="bk-wallet">
-      <span class="bk-lbl">Balance</span><span class="amt">{{ money(balance) }}{{ usd(balance) }}</span>
+      {% if cr.hooks and cr.butter_avail %}<span class="bk-lbl">Spending power</span><span class="amt" title="Balance {{ money(balance) }} plus Butter {{ money(cr.butter_avail) }}">{{ money(balance + cr.butter_avail) }}{{ usd(balance + cr.butter_avail) }}</span>
+      {% else %}<span class="bk-lbl">Balance</span><span class="amt">{{ money(balance) }}{{ usd(balance) }}</span>{% if cr.owed %}<a class="bk-owed" href="/stats/biscuit/credit">You owe {{ money(cr.owed) }}</a>{% endif %}{% endif %}
+      <a class="bk-credlink" href="/stats/biscuit/credit">Credit{% if cr.unseen and cr.hooks %} <span class="n" aria-label="{{ cr.unseen }} new from your host">{{ cr.unseen }}</span>{% endif %}</a>
       <form method="post" action="/stats/biscuit/deposit"><input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="amount" value="{{ step }}"><button type="submit" aria-label="Deposit {{ money(step) }}"><span aria-hidden="true">+</span><span class="lg" aria-hidden="true">Deposit {{ money(step) }}</span><span class="sm" aria-hidden="true">{% if step % 1000 == 0 %}₳{{ step // 1000 }}K{% else %}{{ money(step) }}{% endif %}</span></button></form>
     </div>
     {{ badge(status) }}

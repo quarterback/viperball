@@ -141,3 +141,18 @@ def test_show_dollars_puts_a_dollar_value_beside_bucks(fresh_db):
     c.post("/stats/biscuit/usd", data={"usd": "1", "_back": "/stats/biscuit"}, follow_redirects=False)
     html = c.get("/stats/biscuit").text
     assert "≈ $250.00" in html                          # ₳250,000 at $1.35 per ₳1,350
+
+
+def test_each_persona_has_its_own_toast_wallet(fresh_db):
+    """"default" is the active persona, so Toast follows a switch."""
+    toast.cash_out(13_500)
+    uid = dq_account.add_persona("Chase", "manual")
+    dq_account.switch(uid)
+    try:
+        assert toast.wallet()["units"] == 0
+        toast.cash_out(2_700)
+        assert toast.wallet()["units"] == 2_700
+    finally:
+        dq_account.switch("you")
+    assert toast.wallet()["units"] == 13_500
+    assert dq_account.lifetime()["net"] == 0

@@ -74,6 +74,17 @@
   {% elif news.bets or news.positions or news.entries %}
   <p class="bk-note" role="status">New Results • {% set bits = [] %}{% if news.bets %}{% set _ = bits.append(news.bets ~ ' Bet' ~ ('s' if news.bets != 1 else '')) %}{% endif %}{% if news.positions %}{% set _ = bits.append(news.positions ~ ' Market' ~ ('s' if news.positions != 1 else '')) %}{% endif %}{% if news.entries %}{% set _ = bits.append(news.entries ~ ' Contest' ~ ('s' if news.entries != 1 else '')) %}{% endif %}{{ bits|join(', ') }} Settled • {{ bk.money(news.paid) }} Paid to Your Balance • Net {{ bk.signed(news.net) }} • <a href="{{ here }}?view=bets&tab=settled">See Results</a></p>
   {% endif %}
+  {% set crh = bk_credit() %}
+  {% if crh.hooks and crh.host %}{% set hm = crh.host[0] %}
+  <div class="bk-hostcard" role="status">
+    <p><b>Dale, your VIP host (AI):</b> {{ hm.text }}</p>
+    <div class="acts">
+      {% if hm.kind == 'match' %}<form method="post" action="/stats/biscuit/deposit"><input type="hidden" name="_back" value="{{ request.url.path }}?{{ request.url.query }}"><input type="hidden" name="amount" value="{{ deposit_step }}"><button class="bk-btn go" type="submit">Deposit {{ bk.money(deposit_step) }} and claim the match</button></form>
+      {% else %}<a class="bk-btn go" href="/stats/biscuit/credit">Go to credit</a>{% endif %}
+      <form method="post" action="/stats/biscuit/credit"><input type="hidden" name="_back" value="{{ request.url.path }}?{{ request.url.query }}"><button class="bk-btn" type="submit" name="action" value="seen">Dismiss</button></form>
+    </div>
+  </div>
+  {% endif %}
 
   {% if view in ('lines', 'game') %}
     {% if not board %}
@@ -263,6 +274,14 @@
           {% if hooks %}<div class="bk-quick" role="group" aria-label="Quick stakes">
             <button type="button" data-add="10000">+₳10K</button><button type="button" data-add="50000">+₳50K</button><button type="button" data-add="100000">+₳100K</button><button type="button" data-max="1">Max</button>
           </div>{% endif %}
+          {% set cr = bk_credit() %}
+          {% if cr.bonus or (cr.hooks and cr.butter_avail) or cr.match.locked %}
+          <div class="bk-slipcred">
+            {% if cr.bonus %}<label><input type="checkbox" name="bonus" value="1"> Use bonus bets ({{ bk.money(cr.bonus) }})</label><p>A bonus bet pays its winnings only. The stake isn't returned.</p>{% endif %}
+            {% if cr.hooks and cr.butter_avail %}<p>Butter covers anything over your balance, up to {{ bk.money(cr.butter_avail) }}.</p>{% endif %}
+            {% if cr.match.locked %}<p>Every cash bet counts toward unlocking your {{ bk.money(cr.match.locked) }} match: {{ bk.money(cr.match.played) }} of {{ bk.money(cr.match.target) }} played.</p>{% endif %}
+          </div>
+          {% endif %}
           <div class="bk-ret" aria-live="polite">
             <dl class="bk-sum">
               <div><dt>Cost</dt><dd id="bk-cost">₳0</dd></div>
@@ -484,6 +503,12 @@
         {% if hooks %}<div class="bk-quick four" role="group" aria-label="Quick amounts">
           <button type="button" data-set="10000">₳10K</button><button type="button" data-set="50000">₳50K</button><button type="button" data-set="100000">₳100K</button><button type="button" data-set="{{ [account.balance, mk.order_limit]|min }}">Max</button>
         </div>{% endif %}
+        <fieldset class="bk-lev"><legend>Margin</legend>
+          <div class="bk-mode">
+            {% for x in (1, 2, 3) %}<label><input type="radio" name="leverage" value="{{ x }}"{% if x == 1 %} checked{% endif %}><span>{{ x }}x</span></label>{% endfor %}
+          </div>
+        </fieldset>
+        <p class="fine">At 2x or 3x the order is that many times your amount, and the rest is a margin loan at {{ '%g'|format(credit_terms.margin_apr) }}% APR. If your share of the position's value falls under {{ (credit_terms.maintenance * 100)|int }}%, it's sold to repay the loan.</p>
         <div aria-live="polite">
           <div class="bk-ret"><dl class="bk-sum">
             <div><dt>Cost</dt><dd id="mk-cost">₳0</dd></div>
@@ -508,7 +533,8 @@
         function cost(side, x) { return 100 * (side === 'yes' ? C(qy + x, qn) - C(qy, qn) : C(qy, qn + x) - C(qy, qn)); }
         function fmt(n) { return '₳' + Math.round(n).toLocaleString('en-US'); }
         function upd() {
-          var side = f.querySelector('input[name=side]:checked').value, amt = parseFloat(document.getElementById('mk-amt').value || '0') / (1 + fee);
+          var lev = parseFloat((f.querySelector('input[name=leverage]:checked') || {value: '1'}).value);
+          var side = f.querySelector('input[name=side]:checked').value, amt = parseFloat(document.getElementById('mk-amt').value || '0') * lev / (1 + fee);
           var lo = 0, hi = amt / 100 * 200 + 1;
           for (var i = 0; i < 60; i++) { var mid = (lo + hi) / 2; if (cost(side, mid) > amt) hi = mid; else lo = mid; }
           var sh = Math.floor(lo), c = cost(side, sh);
@@ -829,7 +855,7 @@
 
     {% else %}
       <p class="bk-meta-line">Balance {{ bk.money(account.balance) }} • Every change to it, newest first. One account covers every season.</p>
-      {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Entry', 'fantasy payout': 'Prize', 'to toast': 'To Toast Wallet', 'from toast': 'From Toast Wallet', 'sweep': 'Auto Sweep to Toast', 'jellycash': 'JellyCash'} %}
+      {% set kinds = {'grant': 'Opening Balance', 'deposit': 'Deposit', 'stake': 'Bet', 'payout': 'Bet Won', 'refund': 'Bet Returned', 'cashout': 'Cash Out', 'trade': 'Market Buy', 'sale': 'Market Sale', 'market payout': 'Market Won', 'entry': 'Entry', 'fantasy payout': 'Prize', 'borrow': 'Borrowed', 'repay': 'Repaid', 'bonus release': 'Match Unlocked', 'to toast': 'To Toast Wallet', 'from toast': 'From Toast Wallet', 'sweep': 'Auto Sweep to Toast', 'jellycash': 'JellyCash Toast'} %}
       <ul class="bk-ledger">
       {% for r in ledger_pg.rows %}<li><span class="k"><b>{{ kinds.get(r.kind, r.kind|capitalize) }}</b><span class="dim">{{ r.note }}</span></span><span class="a {{ 'up' if r.amount > 0 else '' }}">{{ bk.signed(r.amount) }}<small class="dim">{{ bk.money(r.balance) }}</small></span></li>{% else %}<li>No transactions yet.</li>{% endfor %}
       </ul>

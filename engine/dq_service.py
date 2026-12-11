@@ -52,7 +52,7 @@ def current_board(session_id: str, sess: Dict, season) -> Tuple[Optional[int], O
 
 
 def place(session_id: str, sess: Dict, season, picks: List[Tuple[str, str]], stakes: Dict[str, int],
-          parlay_stake: int = 0, user_id: str = "default", ver: str = "") -> List[int]:
+          parlay_stake: int = 0, user_id: str = "default", ver: str = "", bonus: bool = False) -> List[int]:
     """Book the slip. `picks` is a list of (market id, selection). Singles take
     their own stake from `stakes` (keyed "market|sel"); a parlay stake books
     every pick as one parlay."""
@@ -75,7 +75,7 @@ def place(session_id: str, sess: Dict, season, picks: List[Tuple[str, str]], sta
         if stake * q["odds"] > PARLAY_MAX_RETURN * mult:
             raise ValueError(f"This parlay would return more than {dq_account.bucks(PARLAY_MAX_RETURN * mult)}, the most at your status. Lower the stake or remove a leg.")
         placed.append(dq_account.place(q["legs"], stake, q["odds"], session_id=session_id,
-                                       league="college", season=name, week=week, user_id=user_id))
+                                       league="college", season=name, week=week, user_id=user_id, bonus=bonus))
     else:
         for leg in legs:
             key = f"BOOST|{leg['boost_id']}" if leg.get("boost") else f"{leg['market']}|{leg['sel']}"
@@ -86,7 +86,7 @@ def place(session_id: str, sess: Dict, season, picks: List[Tuple[str, str]], sta
             if stake > cap:
                 raise ValueError(f"The most you can stake on {leg['label']} is {dq_account.bucks(cap)}. Lower the stake.")
             placed.append(dq_account.place([leg], stake, leg["odds"], session_id=session_id,
-                                           league="college", season=name, week=week, user_id=user_id))
+                                           league="college", season=name, week=week, user_id=user_id, bonus=bonus))
         if not placed:
             raise ValueError("Enter a stake of ₳1 or more.")
     return placed
@@ -160,7 +160,33 @@ def quote(board: Dict, legs: List[Dict]) -> Dict:
 
 def settle_session(session_id: str, sess: Dict, season=None, user_id: str = "default") -> List[Dict]:
     """Learn from finished games and settle every open bet whose games are
-    all final."""
+    all final, for you and every persona. Then the credit side: payouts go to
+    what each account owes, each finished sim week closes a billing cycle,
+    margin calls are made, and personas on autopilot play the next board."""
+    if user_id != "default":
+        return _settle_session(session_id, sess, season, user_id)
+    season = season or (sess or {}).get("season")
+    out = []
+    for uid in dq_account.everyone():
+        res = _settle_session(session_id, sess, season, uid)
+        if uid == dq_account.active():
+            out = res
+    if sess is None or season is None:
+        return out
+    try:
+        from engine import dq_credit, dq_personas
+        weeks = sorted({g.week for g in all_games(season) if g.completed})
+        for uid in dq_account.everyone():
+            dq_personas.margin_calls(session_id, sess, season, uid)
+            dq_credit.sweep(uid)
+            dq_credit.cycles(session_id, weeks, uid)
+        dq_personas.act(session_id, sess, season)
+    except Exception:
+        logger.debug("credit cycle or autopilot skipped", exc_info=True)
+    return out
+
+
+def _settle_session(session_id: str, sess: Dict, season=None, user_id: str = "default") -> List[Dict]:
     if sess is None:
         return []
     season = season or sess.get("season")
