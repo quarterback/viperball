@@ -832,3 +832,18 @@ def test_no_kick_pass_line_for_a_player_who_has_never_thrown():
     mu, _ = book.player_mean("kicker", "kpy")
     assert mu > 40                       # the prior alone would have posted a line
     assert book.throws("star") and not book.throws("kicker")
+
+
+def test_postseason_games_carry_their_bowl_or_round_name():
+    from types import SimpleNamespace as NS
+    from stats_site.router import _bk_post_names, _bk_week_title
+    g = lambda w, h, a: NS(week=w, home_team=h, away_team=a)
+    season = NS(bowl_games=[NS(name="Citrus Bowl", game=g(1001, "A", "B")),
+                            NS(name="Peach Bowl", game=g(1002, "C", "D"))],
+                playoff_bracket=[g(996, "E", "F"), g(996, "G", "H")])
+    names = _bk_post_names(season)
+    assert names["1001|A|B"] == "Citrus Bowl" and names["996|E|F"] == "First Round"
+    assert _bk_week_title(996, [{"key": "996|E|F"}, {"key": "996|G|H"}], names) == "First Round"
+    assert _bk_week_title(1001, [{"key": "1001|A|B"}], names) == "Citrus Bowl"
+    assert _bk_week_title(1001, [{"key": "1001|A|B"}, {"key": "1002|C|D"}], names) == "Bowl Games"
+    assert _bk_week_title(7, [], names) == "Week 7"

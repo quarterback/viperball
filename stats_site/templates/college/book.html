@@ -28,7 +28,7 @@
 <div class="bk bk-app{% if odds_fmt == 'trade' %} trade{% endif %}{% if bk_look() == 'dark' %} dark{% endif %}">
   <h1 class="sr-only">Biscuit</h1>
   <div class="bk-band"><div class="bk-wrap">
-  {{ bk.top(status, account.balance, deposit_step, request.url.path ~ ('?' ~ request.url.query if request.url.query else ''), fmt=odds_fmt, title=season_name, pill=('Postseason' if week and week >= 900 else 'Week ' ~ week if week else 'Season complete'), home='/stats/college/' ~ session_id ~ '/') }}
+  {{ bk.top(status, account.balance, deposit_step, request.url.path ~ ('?' ~ request.url.query if request.url.query else ''), fmt=odds_fmt, title=season_name, pill=(week_title if week and week >= 900 else 'Week ' ~ week if week else 'Season complete'), home='/stats/college/' ~ session_id ~ '/') }}
 
   {% set n_act = open_bets|length + positions_open|length + entries|selectattr('status', 'equalto', 'open')|list|length %}
   {% set modes = [('lines', 'Sportsbook'), ('markets', 'Markets'), ('fantasy', 'Fantasy'), ('pickem', "Pick 'em"), ('bets', 'Activity')] %}
@@ -85,6 +85,7 @@
         <div>
         {% if game %}
           <a class="bk-back" href="{{ here }}">All Games</a>
+          {% if post_names.get(game.key) %}<p class="bk-meta-line" style="margin:0"><strong>{{ post_names[game.key] }}</strong></p>{% endif %}
           <h2 style="margin-top:0">{{ game.away }} at {{ game.home }}{% if game.neutral %} <span class="dim">({{ game.neutral }})</span>{% endif %}</h2>
           {% set groups = [('main', 'Main', ['moneyline', 'spread', 'total']), ('alt', 'Alt Lines', ['alt_spread', 'alt_total']),
                            ('team', 'Team Totals', ['team_total']), ('players', 'Players', ['player_yards', 'player_td', 'player_td2', 'player_ms', 'player_kp', 'player_tackles']),
@@ -154,7 +155,7 @@
             {% endfor %}
           </div>
           {% endif %}
-          <div class="bk-sec-h"{% if not board.boosts %} style="margin-top:0"{% endif %}><h2>{% if week >= 900 %}Postseason{% else %}Week {{ week }}{% endif %} • {{ board.games|length }} Game{{ 's' if board.games|length != 1 }}</h2></div>
+          <div class="bk-sec-h"{% if not board.boosts %} style="margin-top:0"{% endif %}><h2>{{ week_title }} • {{ board.games|length }} Game{{ 's' if board.games|length != 1 }}</h2></div>
           <div class="bk-filterrow">
           {% if team_groups %}<nav class="bk-chips bk-groups" id="bk-gf" aria-label="Show games">
             <button type="button" data-f="">All</button>{% for k, v in team_groups %}<button type="button" data-f="{{ k }}">{{ v }}</button>{% endfor %}
@@ -183,7 +184,7 @@
                 {{ odd(tot, tot.options[1], 'U ' ~ '%g'|format(tot.options[1].line)) }}
                 {{ odd(ml, ml.options[0]) }}
               </div>
-              <div class="bk-meta">{% if ta.conf or th.conf %}<span class="conf">{% if ta.conf and ta.conf == th.conf %}{{ ta.conf }}{% else %}{{ ta.conf or '' }}{% if ta.conf and th.conf %} vs {% endif %}{{ th.conf or '' }}{% endif %}{% if g.neutral %} • Neutral Site{% endif %}</span>{% endif %}<a href="{{ here }}?game={{ g.key|urlencode }}" title="Alt lines, milestones and props">+{{ g.markets|length - 3 }} Markets<span class="sr-only"> for {{ g.away }} at {{ g.home }}</span></a></div>
+              <div class="bk-meta">{% if post_names.get(g.key) %}<span class="conf"><strong>{{ post_names[g.key] }}</strong></span>{% endif %}{% if ta.conf or th.conf %}<span class="conf">{% if ta.conf and ta.conf == th.conf %}{{ ta.conf }}{% else %}{{ ta.conf or '' }}{% if ta.conf and th.conf %} vs {% endif %}{{ th.conf or '' }}{% endif %}{% if g.neutral %} • Neutral Site{% endif %}</span>{% endif %}<a href="{{ here }}?game={{ g.key|urlencode }}" title="Alt lines, milestones and props">+{{ g.markets|length - 3 }} Markets<span class="sr-only"> for {{ g.away }} at {{ g.home }}</span></a></div>
             </section>
           {% endfor %}
           </div>

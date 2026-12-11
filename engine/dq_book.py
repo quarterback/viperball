@@ -101,6 +101,9 @@ PLAYER_PRIOR_GAMES = 3
 #: a backup or a kicker who has never thrown a starter's line.
 PASSER_MIN_GAMES = 2
 PASSER_MIN_KPY = 25.0
+#: A regular in a stat: at least PASSER_MIN_GAMES games and this much of it a
+#: game of her own. Only regulars get a line in that stat.
+REGULAR_MIN = {"apy": 20.0, "kpy": PASSER_MIN_KPY, "tackles": 2.0, "tds": 0.0}
 OFFENSE = ("Zeroback", "Viper", "Halfback", "Wingback", "Slotback", "Upback", "Split End")
 DEFENSE = ("Wide Monitor", "Rover", "Keeper", "Defensive Line")
 COUNT_STATS = ("bells", "pindowns", "discounts", "touchdowns", "snap_kicks", "flags")
@@ -322,6 +325,12 @@ class Book:
                     pp["sum"][k] += vals[k]
                     pp["sq"][k] += vals[k] ** 2
 
+    def regular(self, pid: str, stat: str) -> bool:
+        """Whether a player has enough of a stat of her own to be priced in it."""
+        pl = getattr(self, "players", {}).get(pid)
+        return (bool(pl) and pl["n"] >= PASSER_MIN_GAMES
+                and pl["sum"][stat] / pl["n"] >= REGULAR_MIN.get(stat, 0.0))
+
     def player_mean(self, pid: str, stat: str) -> Tuple[float, float]:
         """A player's expected stat and its spread, blended with her position."""
         pl = self.players[pid]
@@ -342,8 +351,7 @@ class Book:
 
     def throws(self, pid: str) -> bool:
         """Whether a player has thrown enough kick passes of her own to price."""
-        pl = getattr(self, "players", {}).get(pid)
-        return bool(pl) and pl["n"] >= PASSER_MIN_GAMES and pl["sum"]["kpy"] / pl["n"] >= PASSER_MIN_KPY
+        return self.regular(pid, "kpy")
 
     def team_players(self, team: str) -> List[str]:
         return [pid for pid, pl in getattr(self, "players", {}).items() if pl["team"] == team and pl["n"] >= 1]
@@ -532,7 +540,7 @@ class Book:
                 return self.player_mean(pid, stat)[0]
             offense = [p for p in pids if self.players[p]["pos"] in OFFENSE]
             defense = [p for p in pids if self.players[p]["pos"] in DEFENSE]
-            for pid in sorted(offense, key=lambda p: -mean(p, "apy"))[:2]:
+            for pid in sorted([p for p in offense if self.regular(p, "apy")], key=lambda p: -mean(p, "apy"))[:2]:
                 mu_p, sd_p = self.player_mean(pid, "apy")
                 if mu_p < 15:
                     continue
@@ -572,7 +580,7 @@ class Book:
                 mu_p, sd_p = self.player_mean(pid, "kpy")
                 if mu_p >= 40:
                     out.append(self._ou_player(key, pid, "player_kp", "kick pass yards", mu_p, sd_p, err, model))
-            for pid in sorted(defense, key=lambda p: -mean(p, "tackles"))[:1]:
+            for pid in sorted([p for p in defense if self.regular(p, "tackles")], key=lambda p: -mean(p, "tackles"))[:1]:
                 mu_p, sd_p = self.player_mean(pid, "tackles")
                 if mu_p >= 2:
                     out.append(self._ou_player(key, pid, "player_tackles", "tackles", mu_p, sd_p, err, model))

@@ -6997,6 +6997,42 @@ def college_draftyqueenz_classic(request: Request, session_id: str):
 
 # ── BISCUIT (the sportsbook, formerly DraftyQueenz) ───────────────────────────────────
 
+#: Biscuit's names for playoff rounds, by schedule week (Title Case, the
+#: book's voice); _ROUND_LABELS keeps the stats site's sentence case.
+BK_ROUNDS = {995: "Play-In Round", 996: "First Round", 997: "Octofinals",
+             998: "Quarterfinals", 999: "National Semifinals", 1000: "National Championship"}
+
+
+def _bk_post_names(season) -> dict:
+    """Each postseason game's name for the book: its bowl's name, or its
+    playoff round. Keyed by the book's game key (week|home|away)."""
+    from engine.dq_book import game_key
+    out = {}
+    for bg in (getattr(season, "bowl_games", None) or []):
+        try:
+            out[game_key(bg.game)] = bg.name
+        except Exception:
+            continue
+    for g in (getattr(season, "playoff_bracket", None) or []):
+        if g.week in BK_ROUNDS:
+            out[game_key(g)] = BK_ROUNDS[g.week]
+    return out
+
+
+def _bk_week_title(week, games, names) -> str:
+    """The board's heading: the round's name when every game shares one,
+    Bowl Games when they are all bowls, else Postseason or Week N."""
+    if not week or week < 900:
+        return f"Week {week}" if week else "Season Complete"
+    labels = {names.get(g["key"]) for g in games}
+    if len(labels) == 1 and None not in labels:
+        lab = labels.pop()
+        return lab if lab in BK_ROUNDS.values() else "Bowl Games" if len(games) > 1 else lab
+    if labels and None not in labels and not (labels & set(BK_ROUNDS.values())):
+        return "Bowl Games"
+    return BK_ROUNDS.get(week, "Postseason")
+
+
 def _book_page(session_id, sess, season):
     """Settle what can be settled, then gather the board and the bets."""
     from engine import dq_account, dq_service
@@ -7803,8 +7839,11 @@ def college_book(request: Request, session_id: str):
     report = book.report(week or 999) if book else []
     # Alpha: in the last closed block, which kinds of market the book priced worst.
     alpha = sorted(report[-1]["families"], key=lambda f: -f["value"]) if report else []
+    post_names = _bk_post_names(season)
     return templates.TemplateResponse("college/book.html", _ctx(
         request, section="biscuit", session_id=session_id,
+        post_names=post_names,
+        week_title=_bk_week_title(week, (board or {}).get("games") or [], post_names),
         season_name=getattr(season, "name", "Season"),
         week=week, board=board, view=view, game=game, mk=mk, fx=fx, gm=gm,
         gdesc={e["id"]: _bk_gdesc(e, sess) for e in entries_all if e["contest"] in acct.GAME_NAMES},

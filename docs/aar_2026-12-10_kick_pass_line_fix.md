@@ -23,3 +23,10 @@ The book estimates a player by blending her own games with her position's averag
 ## Not changed
 
 Yards lines use the same blend. A backup with few touches could in principle get an inflated yards line too; it needs 20 yards of mean and is ranked against her own team's runners, so it has not shown up. Worth watching.
+
+## Follow up, December 11: yards and tackles, and postseason names
+
+* Yards and tackles lines now follow the same rule as kick pass yards: only a regular in the stat gets a line (two games, and 20 all purpose yards or 2 tackles a game of her own), in Pick 'em and in the sportsbook's player props.
+* Tried and backed out: blending a regular toward other regulars instead of her whole position. A local season's backtest showed it puts lines at the true average (kick pass yards off by 0.1, tackles by 0.02, where the old way set lines 6 to 7 yards and 0.6 tackles low), but these stats are lopsided, so a line at the average goes over only 35 to 42 percent of the time. That swaps Higher's edge for Lower's. The right fix sets each line at the point she clears half the time; it needs a backtest on line players only, stopped for time. Known: the live season's Higher picks on regulars clear 54 to 63 percent.
+* Postseason names: the board, its heading, the top bar and a game's page name each bowl or playoff round, and get_betting_board and get_game_slate return it as `postseason`.
+* Ron noted the playoff is simulated in one shot by the game, so Biscuit can't take bets round by round without holding results back from the app. Left as is.

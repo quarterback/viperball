@@ -499,7 +499,7 @@ def get_betting_board(session_id: str = "", game_id: str = "", team: str = "", f
     week's boosts. With game_id: every market for that game (sides, totals, scoring props, player
     props, officiating), filtered by family if given. sort: empty keeps the site's order (ranked
     games first), longest_odds puts the biggest moneyline price first, closest puts the most even
-    games first. odds are decimal; implied_p is 1/odds; no_vig_p is the book's price with its
+    games first. postseason names a game's bowl or playoff round. odds are decimal; implied_p is 1/odds; no_vig_p is the book's price with its
     margin taken out. Use market_id and sel to record or place a bet."""
     _, _, season, week, board = _board(session_id)
     games = [g for g in board["games"] if (not game_id or g["key"] == game_id)
@@ -515,11 +515,14 @@ def get_betting_board(session_id: str = "", game_id: str = "", team: str = "", f
         games.sort(key=lambda g: abs(_ml(g)[0] - _ml(g)[-1]))
     elif sort:
         raise ValueError("sort takes longest_odds or closest, or leave it empty.")
+    from stats_site.router import _bk_post_names
+    post = _bk_post_names(season)
     rows = []
     for g in games:
         ms = [m for m in g["markets"] if (game_id and (not family or m["family"] == family))
               or (not game_id and m["kind"] in MAIN)]
         rows.append({"game_id": g["key"], "week": g["week"], "home": g["home"], "away": g["away"],
+                     "postseason": post.get(g["key"], ""),
                      "neutral_site": g.get("neutral") or "", "markets": [_market_view(m) for m in ms]})
     out = _page(rows, limit, offset)
     out["week"] = week
@@ -542,6 +545,8 @@ def get_game_slate(session_id: str = "", week: int = 0, conference: str = "", li
     bweek, board = dq_service.current_board(sid, sess, season)
     wk = week or bweek
     lines = {g["key"]: g for g in (board or {}).get("games", [])} if wk == bweek else {}
+    from stats_site.router import _bk_post_names
+    post = _bk_post_names(season)
     rows = []
     for r in ld.schedule_rows(season, wk):
         if conference and conference not in (r["home_conference"], r["away_conference"]):
@@ -559,7 +564,8 @@ def get_game_slate(session_id: str = "", week: int = 0, conference: str = "", li
             for m in g["markets"]:
                 if m["kind"] in MAIN:
                     book[m["kind"]] = [_option(o) for o in m["options"]]
-        rows.append({"game_id": r["game_id"], "week": r["week"], "completed": r["completed"],
+        rows.append({"game_id": r["game_id"], "week": r["week"], "postseason": post.get(r["game_id"], ""),
+                     "completed": r["completed"],
                      "home_score": r["home_score"], "away_score": r["away_score"],
                      "conference_game": r["conference_game"], "rivalry": r["rivalry"],
                      "neutral_site": r["neutral_site"], "home": side["home"], "away": side["away"], "book": book})
