@@ -4424,6 +4424,7 @@ def college_game(request: Request, session_id: str, week: int, game_idx: int):
         team_colors={s_: (_team_colors(game_data.get(s_ + "_team", "")) or [])
                      for s_ in ("home", "away")} if isinstance(game_data, dict) else {},
         ladders=_game_ladders(season, game_data) if isinstance(game_data, dict) else [],
+        biscuit_odds=_game_odds_ad(session_id, sess, season, game, week),
     ))
 
 
@@ -7010,6 +7011,42 @@ def college_draftyqueenz_classic(request: Request, session_id: str):
 
 # ── BISCUIT (the sportsbook, formerly DraftyQueenz) ───────────────────────────────────
 
+#: Biscuit's names for playoff rounds, by schedule week (Title Case, the
+#: book's voice); _ROUND_LABELS keeps the stats site's sentence case.
+BK_ROUNDS = {995: "Play-In Round", 996: "First Round", 997: "Octofinals",
+             998: "Quarterfinals", 999: "National Semifinals", 1000: "National Championship"}
+
+
+def _bk_post_names(season) -> dict:
+    """Each postseason game's name for the book: its bowl's name, or its
+    playoff round. Keyed by the book's game key (week|home|away)."""
+    from engine.dq_book import game_key
+    out = {}
+    for bg in (getattr(season, "bowl_games", None) or []):
+        try:
+            out[game_key(bg.game)] = bg.name
+        except Exception:
+            continue
+    for g in (getattr(season, "playoff_bracket", None) or []):
+        if g.week in BK_ROUNDS:
+            out[game_key(g)] = BK_ROUNDS[g.week]
+    return out
+
+
+def _bk_week_title(week, games, names) -> str:
+    """The board's heading: the round's name when every game shares one,
+    Bowl Games when they are all bowls, else Postseason or Week N."""
+    if not week or week < 900:
+        return f"Week {week}" if week else "Season Complete"
+    labels = {names.get(g["key"]) for g in games}
+    if len(labels) == 1 and None not in labels:
+        lab = labels.pop()
+        return lab if lab in BK_ROUNDS.values() else "Bowl Games" if len(games) > 1 else lab
+    if labels and None not in labels and not (labels & set(BK_ROUNDS.values())):
+        return "Bowl Games"
+    return BK_ROUNDS.get(week, "Postseason")
+
+
 def _book_page(session_id, sess, season):
     """Settle what can be settled, then gather the board and the bets."""
     from engine import dq_account, dq_service
@@ -7474,8 +7511,10 @@ async def college_book_market(request: Request, session_id: str):
             msg = f"Sold for ₳{res['proceeds']:,}"
         else:
             res = dq_market.buy(session_id, sess, season, cid, str(form.get("side") or ""),
-                                _form_int(form, "amount", 0))
+                                _form_int(form, "amount", 0), leverage=_form_int(form, "leverage", 1))
             msg = f"Bought {res['shares']:,} {str(form.get('side')).capitalize()} shares for ₳{res['cost']:,}"
+            if res.get("loan"):
+                msg += f", ₳{res['loan']:,} of it on margin"
     except ValueError as e:
         return RedirectResponse(back + "&err=" + quote(str(e)), status_code=303)
     return RedirectResponse(back + "&ok=" + quote(msg), status_code=303)
@@ -7722,8 +7761,11 @@ def college_book(request: Request, session_id: str):
     from engine import dq_service
     mine = acct.bets(session_id=session_id, limit=500)
     open_bets = [b for b in mine if b["status"] == "open"]
+    from engine import dq_credit
     for b in open_bets:
         b["cash"] = dq_service.cash_out_value(b, season)
+        if b["kind"] == "parlay" and b.get("funding") != "bonus" and not any(l.get("kind") == "future" for l in b["legs"]):
+            b["adv"] = dq_credit.advance_terms(b)
     settled = [b for b in mine if b["status"] != "open"]
     seen = int(sess.get("dq_seen_bet") or 0)
     fresh = [b for b in settled if b["id"] > seen]
@@ -7835,10 +7877,15 @@ def college_book(request: Request, session_id: str):
     report = book.report(week or 999) if book else []
     # Alpha: in the last closed block, which kinds of market the book priced worst.
     alpha = sorted(report[-1]["families"], key=lambda f: -f["value"]) if report else []
+    post_names = _bk_post_names(season)
     return templates.TemplateResponse("college/book.html", _ctx(
         request, section="biscuit", session_id=session_id, sim=_bk_sim(session_id, sess, season),
+        post_names=post_names,
+        week_title=_bk_week_title(week, (board or {}).get("games") or [], post_names),
         season_name=getattr(season, "name", "Season"),
         week=week, board=board, view=view, game=game, mk=mk, fx=fx, gm=gm,
+        credit_terms={"margin_apr": __import__("engine.dq_credit", fromlist=["x"]).MARGIN_APR,
+                      "maintenance": __import__("engine.dq_credit", fromlist=["x"]).MAINTENANCE},
         gdesc={e["id"]: _bk_gdesc(e, sess) for e in entries_all if e["contest"] in acct.GAME_NAMES},
         game_names=acct.GAME_NAMES, mode_of=BK_GAME_VIEWS,
         teams=teams, team_groups=_bk_groups(teams),
@@ -7894,7 +7941,7 @@ async def college_book_slip(request: Request, session_id: str):
     try:
         ids = dq_service.place(session_id, sess, season, picks, stakes,
                                parlay_stake=(_form_int(form, "parlay_stake", 0) or every) if parlay else 0,
-                               ver=str(form.get("ver") or ""))
+                               ver=str(form.get("ver") or ""), bonus=form.get("bonus") == "1")
     except ValueError as e:
         dq_account.log("reject", session_id, {"reason": str(e), "picks": len(picks),
                                               "as": "parlay" if parlay else "single", "stake": every})
@@ -7971,6 +8018,54 @@ async def book_deposit(request: Request):
     return RedirectResponse(back + sep + "ok=" + quote(f"₳{amount:,} added to your balance"), status_code=303)
 
 
+def _bk_back(form, default="/stats/biscuit"):
+    back = str(form.get("_back") or default)
+    if not back.startswith("/stats/"):
+        back = default
+    return back, ("&" if "?" in back else "?")
+
+
+def _toast_amount(form, key):
+    try:
+        return float(str(form.get(key) or "0").replace(",", "").replace("₶", "").strip())
+    except ValueError:
+        return 0.0
+
+
+@router.post("/biscuit/toast/{action}")
+async def book_toast(request: Request, action: str):
+    """Toast Wallet: move bucks in, buy bucks back, split a buy with
+    JellyCash, turn auto sweep on or off, or (a study control) break the peg."""
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_account, toast
+    form = await request.form()
+    back, sep = _bk_back(form, "/stats/biscuit#toast-h")
+    try:
+        if action == "cashout":
+            res = toast.cash_out(_form_int(form, "chips", 0))
+            msg = f"₳{res['chips']:,} moved to your Toast Wallet as ₶{res['toast']:,.2f}"
+        elif action == "buy":
+            res = toast.buy_chips(_toast_amount(form, "toast"))
+            msg = f"₶{res['toast']:,.2f} bought ₳{res['chips']:,}"
+        elif action == "jelly":
+            res = toast.jelly_buy(_toast_amount(form, "toast"))
+            msg = (f"JellyCash: ₳{res['chips']:,} added now. ₶{res['paid_now']:,.2f} paid today, "
+                   f"₶{res['owed']:,.2f} owed over the next {toast.JELLY_PARTS - 1} weeks")
+        elif action == "sweep":
+            on = form.get("sweep") == "1"
+            dq_account.set_setting("sweep", "1" if on else "0")
+            msg = "Auto sweep is on: the profit on every win goes to your Toast Wallet" if on else "Auto sweep is off"
+        elif action == "depeg":
+            r = toast.depeg(_toast_amount(form, "peg") or 0.85)
+            msg = f"Peg broken for the study: ₶1 = ₯{r['peg']:.2f}"
+        else:
+            raise ValueError("Unknown Toast action.")
+    except ValueError as e:
+        return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
+    return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
+
+
 @router.post("/biscuit/settings")
 async def book_settings(request: Request):
     """Turn the persuasion patterns or the research log on or off."""
@@ -7988,6 +8083,7 @@ async def book_settings(request: Request):
             dq_account.set_setting(key, "1" if form.get(key) == "1" else "0")
     if form.get("clear_log") == "1":
         dq_account.clear_events()
+    _bk_usd_cache["at"] = 0.0
     return RedirectResponse("/stats/biscuit?ok=Settings%20saved", status_code=303)
 
 
@@ -8019,6 +8115,199 @@ async def book_look(request: Request):
     return RedirectResponse(back, status_code=303)
 
 
+def _bk_credit() -> dict:
+    """What the band, slip and host card show about credit and personas."""
+    from engine import dq_account, dq_credit
+    try:
+        st = dq_credit.state()
+        uid = dq_account.active()
+        return {"hooks": dq_credit.hooks(), "butter_avail": dq_credit.butter_available(), "owed": dq_credit.debt(),
+                "bonus": int(st["bonus"]), "collections": bool(st["collections"]),
+                "match": {"locked": st["match_locked"], "target": st["match_target"], "played": st["match_played"]},
+                "offer": st["offer"], "host": dq_credit.inbox(unseen=True, limit=1),
+                "unseen": len(dq_credit.inbox(unseen=True)), "persona": uid,
+                "persona_name": dq_account.persona_name(uid)}
+    except Exception:
+        _logger.debug("credit summary failed", exc_info=True)
+        return {"hooks": False, "butter_avail": 0, "owed": 0, "bonus": 0, "collections": False,
+                "match": {"locked": 0}, "offer": {}, "host": [], "unseen": 0, "persona": "you", "persona_name": "You"}
+
+
+templates.env.globals["bk_credit"] = _bk_credit
+
+
+@router.get("/biscuit/credit", response_class=HTMLResponse)
+def book_credit(request: Request):
+    """Butter, JellyCash, markers, student loans, and what you owe."""
+    from engine import dq_account, dq_credit
+    sm = dq_credit.summary()
+    mult = dq_account.status()["mult"]
+    sc = sm["score"]
+    terms = {
+        "pay4_max": int(dq_credit.PAY4_MAX * mult), "monthly_max": int(dq_credit.MONTHLY_MAX * mult),
+        "marker_max": int(dq_credit.MARKER_MAX * mult), "student_max": int(dq_credit.STUDENT_MAX * mult),
+        "student_min": dq_credit.STUDENT_MIN, "jelly_fee": dq_credit.JELLY_FEE, "monthly_term": dq_credit.MONTHLY_TERM,
+        "marker_weeks": dq_credit.MARKER_WEEKS, "marker_penalty": dq_credit.MARKER_PENALTY,
+        "marker_apr": dq_credit.MARKER_APR, "student_defer": dq_credit.STUDENT_DEFER,
+        "student_term": dq_credit.STUDENT_TERM, "student_fee": dq_credit.STUDENT_FEE,
+        "late_fee": dq_credit.LATE_FEE, "min_due": dq_credit.MIN_DUE, "min_pct": dq_credit.MIN_DUE_PCT,
+        "advance_share": dq_credit.ADVANCE_SHARE, "advance_fee": dq_credit.ADVANCE_FEE,
+        "margin_apr": dq_credit.MARGIN_APR, "maintenance": dq_credit.MAINTENANCE,
+        # What ₳100,000 costs on each product, to compare.
+        "cost_pay4": int(round(100_000 * dq_credit.JELLY_FEE)),
+        "cost_monthly": dq_credit.amortize(100_000, sc["monthly_apr"], dq_credit.MONTHLY_TERM) * dq_credit.MONTHLY_TERM - 100_000,
+        "pay4_apr": dq_credit.apr_of(100_000, int(100_000 * (1 + dq_credit.JELLY_FEE) / 4), 4),
+        "advance_apr": None,
+    }
+    hooks = dq_credit.hooks()
+    page = templates.TemplateResponse("book_credit.html", _ctx(
+        request, section="biscuit", sm=sm, sc=sc, terms=terms, hooks=hooks, life=dq_account.lifetime(),
+        status=dq_account.status(), deposit_step=dq_account.DEPOSIT_STEP,
+        odds_fmt=dq_account.setting("odds") if dq_account.setting("odds") in dq_account.ODDS_FORMATS else "trade",
+        err=request.query_params.get("err"), ok=request.query_params.get("ok"),
+    ))
+    dq_credit.mark_seen()
+    return page
+
+
+@router.post("/biscuit/credit")
+async def book_credit_act(request: Request):
+    """Every credit action: draw or pay Butter, borrow from JellyCash, sign a
+    marker, take a student loan or an advance, pay a loan, set autopay."""
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_credit
+    form = await request.form()
+    back = str(form.get("_back") or "/stats/biscuit/credit")
+    if not back.startswith("/stats/"):
+        back = "/stats/biscuit/credit"
+    sep = "&" if "?" in back else "?"
+    act = str(form.get("action") or "")
+    amount = _form_int(form, "amount", 0)
+    try:
+        if act == "butter":
+            msg = dq_credit.butter_draw(amount)
+        elif act in ("pay4", "monthly"):
+            msg = dq_credit.jelly(amount, act)
+        elif act == "marker":
+            msg = dq_credit.marker(amount)
+        elif act == "student":
+            msg = dq_credit.student(amount)
+        elif act == "advance":
+            msg = dq_credit.advance(_form_int(form, "bet", 0))
+        elif act == "pay":
+            msg = dq_credit.pay(_form_int(form, "loan", 0), amount)
+        elif act == "autopay":
+            dq_credit.set_autopay(str(form.get("mode") or ""))
+            msg = "Autopay saved"
+        elif act == "seen":
+            dq_credit.mark_seen()
+            msg = ""
+        else:
+            raise ValueError("That action isn't available.")
+    except ValueError as e:
+        return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
+    return RedirectResponse(back + (sep + "ok=" + quote(msg) if msg else ""), status_code=303)
+
+
+@router.get("/biscuit/personas", response_class=HTMLResponse)
+def book_personas(request: Request):
+    """Every account: you and each persona, side by side."""
+    from engine import dq_account, dq_credit, dq_personas
+    rows = []
+    for uid in dq_account.everyone():
+        life = dq_account.lifetime(uid)
+        p = next((x for x in dq_account.personas() if x["user_id"] == uid), None)
+        strat = p["strategy"] if p else "manual"
+        rows.append({"uid": uid, "name": dq_account.persona_name(uid), "strategy": dq_personas.STRATEGIES.get(strat, (strat, ""))[0],
+                     "life": life, "score": dq_credit.score(uid), "status": dq_account.status(uid),
+                     "collections": bool(dq_credit.state(uid)["collections"]), "active": uid == dq_account.active()})
+    return templates.TemplateResponse("book_personas.html", _ctx(
+        request, section="biscuit", rows=rows, strategies=dq_personas.STRATEGIES,
+        status=dq_account.status(), life=dq_account.lifetime(), deposit_step=dq_account.DEPOSIT_STEP,
+        odds_fmt=dq_account.setting("odds") if dq_account.setting("odds") in dq_account.ODDS_FORMATS else "trade",
+        err=request.query_params.get("err"), ok=request.query_params.get("ok"),
+    ))
+
+
+@router.post("/biscuit/personas")
+async def book_personas_act(request: Request):
+    from urllib.parse import quote
+    from starlette.responses import RedirectResponse
+    from engine import dq_account, dq_personas
+    form = await request.form()
+    back = str(form.get("_back") or "/stats/biscuit/personas")
+    if not back.startswith("/stats/"):
+        back = "/stats/biscuit/personas"
+    sep = "&" if "?" in back else "?"
+    try:
+        if form.get("switch"):
+            dq_account.switch(str(form.get("switch")))
+            msg = f"Now playing as {dq_account.persona_name('default')}"
+        else:
+            strat = str(form.get("strategy") or "manual")
+            if strat not in dq_personas.STRATEGIES:
+                raise ValueError("Choose a strategy from the list.")
+            uid = dq_account.add_persona(str(form.get("name") or ""), strat)
+            msg = f"{dq_account.persona_name(uid)} added with {dq_personas.STRATEGIES[strat][0].lower()}"
+    except ValueError as e:
+        return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
+    return RedirectResponse(back + sep + "ok=" + quote(msg), status_code=303)
+
+
+def _vb_ads(request=None, section: str = "") -> dict:
+    """Which Biscuit and JellyCash ads a stats page carries. None on Biscuit's
+    own pages, and none with Biscuit's persuasion patterns off. The page
+    address picks the brand and the creative, so a page keeps its ads."""
+    import zlib
+    off = {"on": False}
+    try:
+        path = str(request.url.path) if request is not None else ""
+        if section == "biscuit" or "/biscuit" in path or path.startswith("/stats/editor"):
+            return off
+        from engine import dq_account
+        if dq_account.setting("hooks") != "1":
+            return off
+        h = zlib.crc32(path.encode())
+        first = "biscuit" if h % 2 == 0 else "jelly"
+        other = "jelly" if first == "biscuit" else "biscuit"
+        return {"on": True, "top": {"brand": first, "i": h // 2}, "bottom": {"brand": other, "i": h // 7}}
+    except Exception:
+        return off
+
+
+templates.env.globals["vb_ads"] = _vb_ads
+
+
+def _game_odds_ad(session_id, sess, season, game, week):
+    """The book's lines for a game not yet played, for an odds by Biscuit
+    strip on its page. None when the game isn't on this week's board."""
+    try:
+        if getattr(game, "completed", False):
+            return None
+        from engine import dq_service
+        wk, board = dq_service.current_board(session_id, sess, season)
+        if not board or wk != week:
+            return None
+        g = next((x for x in board["games"] if x.get("home") == game.home_team and x.get("away") == game.away_team), None)
+        if g is None:
+            return None
+        rows = []
+        names = {"spread": "Spread", "total": "Total", "moneyline": "Moneyline"}
+        for kind in ("spread", "total", "moneyline"):
+            m = next((m for m in g["markets"] if m.get("kind") == kind), None)
+            if m is None:
+                continue
+            cells = []
+            for o in m["options"]:
+                name = o.get("label") or o.get("sel")
+                cells.append({"name": name, "price": f"{float(o['odds']):.2f}x"})
+            rows.append({"label": names[kind], "cells": cells})
+        return {"week": wk, "rows": rows} if rows else None
+    except Exception:
+        return None
+
+
 def _bk_look() -> str:
     """The app's look for templates: 'dark' or 'light'."""
     from engine import dq_account
@@ -8027,6 +8316,45 @@ def _bk_look() -> str:
 
 
 templates.env.globals["bk_look"] = _bk_look
+
+
+_bk_usd_cache = {"at": 0.0, "on": False, "rate": 0.0}
+
+
+def _bk_usd_state():
+    import time as _t
+    if _t.time() - _bk_usd_cache["at"] > 2:
+        from engine import dq_account, toast
+        on = dq_account.setting("usd") == "1"
+        _bk_usd_cache.update(at=_t.time(), on=on,
+                             rate=toast.rates()["usd_per_1000_chips"] / 1000 if on else 0.0)
+    return _bk_usd_cache
+
+
+def _bk_usd_on() -> bool:
+    """Whether Show Dollars is on."""
+    return _bk_usd_state()["on"]
+
+
+def _bk_usd_rate() -> float:
+    """Dollars per buck at today's rates (0 when Show Dollars is off)."""
+    return _bk_usd_state()["rate"]
+
+
+templates.env.globals["bk_usd_on"] = _bk_usd_on
+templates.env.globals["bk_usd_rate"] = _bk_usd_rate
+
+
+@router.post("/biscuit/usd")
+async def book_usd(request: Request):
+    """Show or hide dollar values beside bucks."""
+    from starlette.responses import RedirectResponse
+    from engine import dq_account
+    form = await request.form()
+    back, _ = _bk_back(form)
+    dq_account.set_setting("usd", "1" if form.get("usd") == "1" else "0")
+    _bk_usd_cache["at"] = 0.0
+    return RedirectResponse(back, status_code=303)
 
 
 @router.get("/biscuit/events.csv")
@@ -8204,8 +8532,13 @@ def book_account(request: Request):
     for r in saves:
         r["open"] = open_by.get(r["session_id"], 0)
     led = dq_account.ledger(limit=12)
+    from engine import toast
     return templates.TemplateResponse("book_account.html", _ctx(
-        request, section="biscuit", life=life, curve_points=pts, saves=saves, ledger=led,
+        request, section="biscuit",
+        toast=toast.wallet(), usd=toast.report(), fx_hist=toast.history(8), jelly=toast.plans(),
+        usd_days=toast.usd_days(7), usd_mode=toast.FX_MODE, show_usd=dq_account.setting("usd") == "1",
+        jelly_parts=toast.JELLY_PARTS, chips_per_toast=toast.CHIPS_PER_TOAST,
+        fx_low=min([h["peg"] for h in toast.history(200)] or [1.0]), life=life, curve_points=pts, saves=saves, ledger=led,
         since_text=__import__("datetime").datetime.fromtimestamp(life["since"]).strftime("%B %-d, %Y"),
         recent=dq_account.bets(limit=60), deposit_step=dq_account.DEPOSIT_STEP,
         hooks=dq_account.setting("hooks") == "1", logging_on=dq_account.setting("log") == "1",

@@ -27,6 +27,10 @@ def _call(client, name, **args):
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("VIPERBALL_DB_PATH", str(tmp_path / "data.db"))
+    # The env var is read when engine.db is first imported; an earlier test
+    # may have imported it already, so point the live path here as well.
+    from engine import db as vdb
+    monkeypatch.setattr(vdb, "_db_path", tmp_path / "data.db")
     monkeypatch.setenv("VIPERBALL_MCP_HOSTS", "testserver")
     monkeypatch.delenv("VIPERBALL_MCP_TOKEN", raising=False)
     from fastapi.testclient import TestClient
@@ -40,7 +44,9 @@ def test_mcp_tools_data_and_fantasy(client):
                                        "clientInfo": {"name": "test", "version": "1"}})
     assert init.status_code == 200 and init.json()["result"]["serverInfo"]["name"] == "viperball"
     names = {t["name"] for t in _rpc(client, "tools/list").json()["result"]["tools"]}
-    assert {"list_seasons", "search_players", "get_fantasy_slate", "enter_contest", "simulate_week"} <= names
+    assert {"list_seasons", "search_players", "get_fantasy_slate", "enter_contest", "simulate_week",
+            "place_bet", "quote_bet", "get_toast_wallet", "move_to_toast",
+            "buy_bucks_with_toast", "set_auto_sweep"} <= names
 
     sid = client.post("/sessions", json={}).json()["session_id"]
     client.post(f"/sessions/{sid}/season", json={}).raise_for_status()
@@ -73,6 +79,9 @@ def test_mcp_tools_data_and_fantasy(client):
     g0 = board["rows"][0]
     assert {m["kind"] for m in g0["markets"]} == {"moneyline", "spread", "total"}
     assert "fair_p" not in json.dumps(board) and "edge" not in json.dumps(board["boosts"])
+    longs = _call(client, "get_betting_board", session_id=sid, sort="longest_odds", limit=50)["rows"]
+    top_px = [max(o["odds"] for m in r["markets"] if m["kind"] == "moneyline" for o in m["options"]) for r in longs]
+    assert top_px == sorted(top_px, reverse=True)
     props = _call(client, "get_betting_board", session_id=sid, game_id=g0["game_id"], family="scoring")
     assert props["rows"][0]["markets"] and all(m["family"] == "scoring" for m in props["rows"][0]["markets"])
     slate_pk = _call(client, "get_game_slate", session_id=sid, limit=3)
@@ -89,6 +98,15 @@ def test_mcp_tools_data_and_fantasy(client):
     _call(client, "record_recommendation", session_id=sid, kind="fantasy", player_id=zbs[0], line=10,
           side="over", probability=0.5, approach="ratings", reasoning="test")
     assert _call(client, "review_recommendations", session_id=sid)["open"] == 4
+
+    # Toast Wallet: move bucks in, buy some back, read the dollar report.
+    before_bal = _call(client, "get_biscuit_account")["balance"]
+    moved = _call(client, "move_to_toast", chips=13_500)
+    assert moved["toast"] == 10.0 and moved["balance"] == before_bal - 13_500
+    back = _call(client, "buy_bucks_with_toast", toast_amount=4)
+    assert back["chips"] == 5_400 and back["wallet"] == 6.0
+    tw = _call(client, "get_toast_wallet")
+    assert tw["wallet"]["toast"] == 6.0 and {"put_in", "betting", "currency", "net"} <= set(tw["dollars"])
 
     # Pick 'em and the pools.
     pk = _call(client, "get_pickem_lines", session_id=sid, stat="fpts", limit=200)
@@ -178,3 +196,21 @@ def test_mcp_token(client, monkeypatch):
     assert _rpc(client, "tools/list", headers={"authorization": "Bearer s3cret"}).status_code == 200
     r = client.post("/mcp?key=s3cret", headers=HEADERS, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert r.status_code == 200
+
+
+def test_mcp_credit_and_personas(client):
+    _rpc(client, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                "clientInfo": {"name": "test", "version": "1"}})
+    before = _call(client, "get_credit")["owed"]
+    out = _call(client, "borrow", product="butter", amount=50_000)
+    assert out["owed"] == before + 50_000
+    credit = _call(client, "get_credit")
+    assert credit["owed"] == before + 50_000 and any(l["product"] == "butter" for l in credit["loans"])
+    assert "host_factor" not in credit["account"]
+    made = _call(client, "set_persona", create_name="Tester", strategy="manual")
+    assert made["created"] == "p_tester"
+    _call(client, "set_persona", persona="p_tester")
+    assert _call(client, "get_credit")["owed"] == 0
+    names = {p["persona"]: p for p in _call(client, "list_personas")["personas"]}
+    assert names["p_tester"]["active"] and names["you"]["owed"] == before + 50_000
+    _call(client, "set_persona", persona="you")

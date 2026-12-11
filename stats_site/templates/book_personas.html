@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% set own_flash = true %}
+{% import "_book_kit.html" as bk %}
+{% block title %}Personas · Biscuit · Viperball Stats{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide">
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/biscuit">Biscuit</a><span class="sep">/</span>Personas
+</div></div>
+{% endblock %}
+
+{% block head %}
+{{ bk.css() }}
+{% endblock %}
+
+{% block content %}
+{% set back = '/stats/biscuit/personas' %}
+<div class="bk bk-app{% if bk_look() == 'dark' %} dark{% endif %}">
+  <h1 class="sr-only">Biscuit personas</h1>
+  <div class="bk-band"><div class="bk-wrap">
+  {{ bk.top(status, life.balance, deposit_step, back, title='Personas', account=false, fmt=odds_fmt) }}
+  <div class="bk-tabsrow"><nav class="bk-sub" aria-label="Account" style="margin-left:0"><a href="/stats/biscuit">Account</a><a href="/stats/biscuit/credit">Credit</a><a href="/stats/biscuit/personas" aria-current="page">Personas</a><a href="/stats/biscuit/style">Style Guide</a></nav></div>
+  </div></div>
+  <div class="bk-wrap bk-body">
+  {% if err %}<p class="bk-note err" role="alert">{{ err }}</p>{% endif %}
+  {% if ok %}<p class="bk-note ok" role="status">{{ ok }}</p>{% endif %}
+  <p class="bk-lead" style="max-width:66ch">Each persona is its own account with its own balance, bets, credit and settings. One on autopilot plays the board each time a week's results come in, so play the season a week at a time to let it act every week. Switch to any persona to play it yourself; the whole site then bets as that persona.</p>
+
+  <div class="bk-panel"><div class="table-scroll"><table class="bk-pooltab">
+    <caption class="sr-only">Every account side by side</caption>
+    <thead><tr><th scope="col">Account</th><th scope="col">Plays as</th><th scope="col" class="num">Balance</th><th scope="col" class="num">Owes</th><th scope="col" class="num">Net</th><th scope="col" class="num">Record</th><th scope="col" class="num">Score</th><th scope="col"><span class="sr-only">Switch</span></th></tr></thead>
+    <tbody>{% for r in rows %}<tr{% if r.active %} class="you"{% endif %}>
+      <th scope="row">{{ r.name }}{% if r.collections %} <span class="bk-tag lost">Collections</span>{% endif %}</th>
+      <td>{{ r.strategy }}</td>
+      <td class="num">{{ bk.money(r.life.balance) }}</td>
+      <td class="num{{ ' down' if r.life.owed }}">{{ bk.money(r.life.owed) }}</td>
+      <td class="num {{ 'up' if r.life.net > 0 else 'down' if r.life.net < 0 }}">{{ bk.signed(r.life.net) }}</td>
+      <td class="num">{{ r.life.won }}-{{ r.life.lost }}</td>
+      <td class="num">{{ r.score.score }}</td>
+      <td>{% if r.active %}<span class="bk-in">Playing now</span>{% else %}<form method="post" action="/stats/biscuit/personas"><input type="hidden" name="_back" value="{{ back }}"><button class="bk-btn" type="submit" name="switch" value="{{ r.uid }}">Play as {{ r.name }}</button></form>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div></div>
+
+  <h2 id="new-h">Add a persona</h2>
+  <form method="post" action="/stats/biscuit/personas" class="bk-newp">
+    <input type="hidden" name="_back" value="{{ back }}">
+    <label for="np-name">Name</label>
+    <input id="np-name" name="name" class="bk-field" maxlength="40" required autocomplete="off">
+    <fieldset><legend>How it plays</legend>
+      {% for k, v in strategies.items() %}<label class="bk-radio"><input type="radio" name="strategy" value="{{ k }}"{% if loop.first %} checked{% endif %}> <span><b>{{ v[0] }}</b><span class="dim bk-small">{{ v[1] }}</span></span></label>{% endfor %}
+    </fieldset>
+    <button class="bk-btn go" type="submit">Add persona</button>
+  </form>
+  </div>
+</div>
+{% endblock %}

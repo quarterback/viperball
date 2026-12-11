@@ -169,9 +169,9 @@ Sign, used in-universe for the Bourse). Locations updated in `wvl_mode.py`:
 - Scorecard (club value, bankroll)
 - Offseason financial step (all four summary cards + breakdown tables)
 
-DQ$ betting balances in `dq_mode.py` and `pro_leagues.py` now show a cosmetic ₯ equivalent
-at a fixed flavor rate of **1 DQ$ = ₯10 Bourses**, e.g. `10,000 DQ$ (≈₯100,000)`. DQ$ itself
-is not renamed — it remains the in-game betting token.
+Retired December 10, 2026: the fixed flavor rate of 1 DQ$ = ₯10 no longer holds. Biscuit bucks
+now reach the Bourse through Toast (₶): ₳1,350 per ₶, and ₶1 aims for ₯1.00. See the Toast Wallet
+in the README and `engine/toast.py`.
 
 ### 3.2 Bourse Exchange Rate Engine (`engine/bourse.py`)
 
@@ -329,9 +329,9 @@ already implemented but not wired.
 
 ### 4.3 DQ$ Cosmetic Rate is Fixed
 
-The 1 DQ$ = ₯10 Bourse conversion shown on DQ$ balance displays is cosmetic lore flavor only.
-It does not fluctuate with the Bourse rate and has no gameplay effect. DQ$ is a sealed in-game
-betting currency; conflating it with the Bourse rate would add complexity with no gameplay benefit.
+Retired December 10, 2026. Bucks now float with the Bourse through Toast (README, Toast Wallet),
+which is what the betting study needs. Bets, wallets and rates still never reach a team, budget or
+booster.
 
 ### 4.4 Infrastructure Maintenance Scales Infra Investment ROI
 

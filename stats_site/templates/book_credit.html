@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% set own_flash = true %}
+{% import "_book_kit.html" as bk %}
+{% block title %}Credit · Biscuit · Viperball Stats{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide">
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/biscuit">Biscuit</a><span class="sep">/</span>Credit
+</div></div>
+{% endblock %}
+
+{% block head %}
+{{ bk.css() }}
+{% endblock %}
+
+{% block content %}
+{% set st = sm.state %}
+{% set back = '/stats/biscuit/credit' %}
+<div class="bk bk-app{% if bk_look() == 'dark' %} dark{% endif %}">
+  <h1 class="sr-only">Biscuit credit</h1>
+  <div class="bk-band"><div class="bk-wrap">
+  {{ bk.top(status, life.balance, deposit_step, back, title='Credit', account=false, fmt=odds_fmt) }}
+  <div class="bk-tabsrow"><nav class="bk-sub" aria-label="Account" style="margin-left:0"><a href="/stats/biscuit">Account</a><a href="/stats/biscuit/credit" aria-current="page">Credit</a><a href="/stats/biscuit/personas">Personas</a><a href="/stats/biscuit/style">Style Guide</a></nav></div>
+  </div></div>
+  <div class="bk-wrap bk-body">
+  {% if err %}<p class="bk-note err" role="alert">{{ err }}</p>{% endif %}
+  {% if ok %}<p class="bk-note ok" role="status">{{ ok }}</p>{% endif %}
+  {% if st.collections %}<p class="bk-note err" role="alert">Your account is in collections. No new credit is open to you, and every payout goes to what you owe until it's paid.</p>{% endif %}
+
+  {% if hooks and sm.inbox %}
+  <section class="bk-host" aria-labelledby="host-h">
+    <h2 id="host-h">From Dale, your VIP host <span class="dim">(AI)</span></h2>
+    <ul>{% for m in sm.inbox[:4] %}<li{% if not m.seen %} class="new"{% endif %}>{{ m.text }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  <dl class="bk-figs bk-credfigs">
+    <div><dt>Biscuit Score</dt><dd>{{ sc.score }} <span class="band">{{ sc.band }}</span></dd></div>
+    <div><dt>You owe</dt><dd class="{{ 'down' if sm.debt }}">{{ bk.money(sm.debt) }}</dd></div>
+    <div><dt>Due this week</dt><dd>{{ bk.money(sm.due) }}</dd></div>
+    <div><dt>Interest charged</dt><dd>{{ bk.money(sm.interest) }}</dd></div>
+  </dl>
+  <p class="bk-fine">One sim week is one billing cycle. Interest each week is a twelfth of the APR, so a season of about twelve weeks bills like a year. Payouts go to what you owe first{% if st.autopay == 'half' %}, half of each one{% elif st.autopay == 'due' %}, only enough to cover what's due{% endif %}. Two missed payments send a loan to collections.</p>
+
+  <div class="bk-credgrid">
+    <section aria-labelledby="butter-h">
+      <div class="bk-butter" role="img" aria-label="Butter card, {{ bk.money(sm.butter_avail) }} available of {{ bk.money(st.butter_limit) }}, {{ '%g'|format(sm.butter.apr if sm.butter else sc.butter_apr) }}% APR">
+        <span class="mark" aria-hidden="true">Butter</span>
+        <span class="avail" aria-hidden="true"><small>Available</small>{{ bk.money(sm.butter_avail) }}</span>
+        <span class="lim" aria-hidden="true">Limit {{ bk.money(st.butter_limit) }}, {{ '%g'|format(sm.butter.apr if sm.butter else sc.butter_apr) }}% APR</span>
+      </div>
+      <h2 id="butter-h" class="sr-only">Butter</h2>
+      {% if hooks %}<p class="bk-lead">Never miss a bet. Butter covers anything over your balance at checkout, and your winnings pay it down on their own.</p>
+      {% else %}<p class="bk-lead">A revolving credit line at {{ '%g'|format(sm.butter.apr if sm.butter else sc.butter_apr) }}% APR. It pays only when you draw on it.</p>{% endif %}
+      <dl class="bk-sum">
+        <div><dt>Balance</dt><dd>{{ bk.money(sm.butter_used) }}</dd></div>
+        <div><dt>Minimum due this week</dt><dd>{{ bk.money(sm.butter.due if sm.butter else 0) }}</dd></div>
+        {% if not hooks and sm.butter_used %}<div><dt>Interest a week at this balance</dt><dd class="down">{{ bk.money((sm.butter_used * (sm.butter.apr if sm.butter else sc.butter_apr) / 1200)|round|int) }}</dd></div>{% endif %}
+      </dl>
+      <form method="post" action="/stats/biscuit/credit" class="bk-credform">
+        <input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="action" value="butter">
+        <label for="bt-amt">Amount to draw</label>
+        <span><input id="bt-amt" type="number" name="amount" min="1" max="{{ sm.butter_avail }}" step="1" inputmode="numeric" required{% if hooks %} value="{{ [100000, sm.butter_avail]|min }}"{% endif %}><button class="bk-btn go" type="submit"{% if not sm.butter_avail %} disabled{% endif %}>Draw from Butter</button></span>
+      </form>
+      <p class="bk-fine">Minimum payment is {{ bk.money(terms.min_due) }} or {{ (terms.min_pct * 100)|int }}% of the balance, whichever is more. A missed payment costs {{ bk.money(terms.late_fee) }}.{% if hooks %} Your host can raise your limit.{% endif %}</p>
+    </section>
+
+    <section aria-labelledby="jelly-h" class="bk-jelly">
+      <h2 id="jelly-h"><span class="jm">JellyCash</span></h2>
+      <div class="bk-offer">
+        <h3>Pay in 4</h3>
+        {% if hooks %}<p class="bk-lead"><b>0% interest.</b> Get up to {{ bk.money(terms.pay4_max) }} now and pay it back in 4 easy weekly payments.</p>
+        {% else %}<p class="bk-lead">A {{ (terms.jelly_fee * 100)|int }}% fee on the amount, repaid in 4 weekly payments. On ₳100,000 the fee is {{ bk.money(terms.cost_pay4) }}, which works out to {{ terms.pay4_apr }}% APR.</p>{% endif %}
+        <form method="post" action="/stats/biscuit/credit" class="bk-credform">
+          <input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="action" value="pay4">
+          <label for="p4-amt">Amount, ₳10,000 to {{ bk.money(terms.pay4_max) }}</label>
+          <span><input id="p4-amt" type="number" name="amount" min="10000" max="{{ terms.pay4_max }}" step="1" inputmode="numeric" required{% if hooks %} value="100000"{% endif %}><button class="bk-btn go" type="submit">Borrow in 4 payments</button></span>
+        </form>
+      </div>
+      <div class="bk-offer">
+        <h3>Monthly</h3>
+        {% if hooks %}<p class="bk-lead">Bigger plans, smaller payments. Up to {{ bk.money(terms.monthly_max) }} over {{ terms.monthly_term }} weeks.</p>
+        {% else %}<p class="bk-lead">{{ sc.monthly_apr }}% APR at your score, over {{ terms.monthly_term }} weekly payments. On ₳100,000 the interest is {{ bk.money(terms.cost_monthly) }}.</p>{% endif %}
+        <form method="post" action="/stats/biscuit/credit" class="bk-credform">
+          <input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="action" value="monthly">
+          <label for="mo-amt">Amount, ₳100,000 to {{ bk.money(terms.monthly_max) }}</label>
+          <span><input id="mo-amt" type="number" name="amount" min="100000" max="{{ terms.monthly_max }}" step="1" inputmode="numeric" required><button class="bk-btn go" type="submit">Borrow over {{ terms.monthly_term }} weeks</button></span>
+        </form>
+      </div>
+      <p class="bk-fine">Advances: on an open parlay in Activity, JellyCash pays {{ (terms.advance_share * 100)|int }}% of its return now, up to three times the stake, for a {{ (terms.advance_fee * 100)|int }}% fee. If the parlay wins, its payout repays the advance. If it loses, you repay it in 4 weekly payments.</p>
+    </section>
+  </div>
+
+  <div class="bk-credgrid two">
+    <section aria-labelledby="mk-h">
+      <h2 id="mk-h">Markers</h2>
+      {% if hooks %}<p class="bk-lead">Interest free credit, the way the big rooms do it. Sign for up to {{ bk.money(terms.marker_max) }}.</p>
+      {% else %}<p class="bk-lead">No interest if repaid in full within {{ terms.marker_weeks }} weeks. After that: a {{ (terms.marker_penalty * 100)|int }}% collection fee, {{ terms.marker_apr }}% APR, and collections at the second miss.</p>{% endif %}
+      <form method="post" action="/stats/biscuit/credit" class="bk-credform">
+        <input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="action" value="marker">
+        <label for="mr-amt">Amount, ₳10,000 to {{ bk.money(terms.marker_max) }}</label>
+        <span><input id="mr-amt" type="number" name="amount" min="10000" max="{{ terms.marker_max }}" step="1" inputmode="numeric" required><button class="bk-btn go" type="submit">Sign a marker</button></span>
+      </form>
+    </section>
+    <section aria-labelledby="sl-h">
+      <h2 id="sl-h">Biscuit student loans</h2>
+      {% if hooks %}<p class="bk-lead">Invest in yourself. No payments for {{ terms.student_defer }} weeks.</p>
+      {% else %}<p class="bk-lead">{{ sc.student_apr }}% APR at your score and a {{ (terms.student_fee * 100)|int }}% fee. Interest builds during the {{ terms.student_defer }} week deferral and is added to what you owe, then {{ terms.student_term }} weekly payments begin. ₳1,000,000 grows to {{ bk.money((1000000 * (1 + terms.student_fee) * (1 + sc.student_apr / 1200) ** terms.student_defer)|round|int) }} before the first payment.</p>{% endif %}
+      <form method="post" action="/stats/biscuit/credit" class="bk-credform">
+        <input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="action" value="student">
+        <label for="sl-amt">Amount, {{ bk.money(terms.student_min) }} to {{ bk.money(terms.student_max) }}</label>
+        <span><input id="sl-amt" type="number" name="amount" min="{{ terms.student_min }}" max="{{ terms.student_max }}" step="1" inputmode="numeric" required><button class="bk-btn go" type="submit">Take a student loan</button></span>
+      </form>
+    </section>
+  </div>
+
+  <h2 id="loans-h">What you owe</h2>
+  {% if sm.loans %}
+  <div class="bk-panel"><div class="table-scroll"><table class="bk-pooltab">
+    <caption class="sr-only">Open loans</caption>
+    <thead><tr><th scope="col">Loan</th><th scope="col" class="num">Owed</th><th scope="col" class="num">APR</th><th scope="col" class="num">Due this week</th><th scope="col" class="num">Interest so far</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Pay</span></th></tr></thead>
+    <tbody>{% for l in sm.loans %}<tr>
+      <th scope="row">{{ l.name }}<span class="dim bk-small"> {{ l.note }}</span></th>
+      <td class="num">{{ bk.money(l.balance) }}</td>
+      <td class="num">{% if l.apr %}{{ '%g'|format(l.apr) }}%{% elif l.fee %}Fee {{ bk.money(l.fee) }}{% else %}0%{% endif %}</td>
+      <td class="num">{% if l.deferred %}Deferred, {{ l.weeks_left }} week{{ 's' if l.weeks_left != 1 }} left{% else %}{{ bk.money(l.due) }}{% endif %}</td>
+      <td class="num">{{ bk.money(l.interest) }}</td>
+      <td>{% if l.status == 'collections' %}<span class="bk-tag lost">Collections</span>{% elif l.missed %}<span class="bk-tag lost">Missed {{ l.missed }}</span>{% else %}<span class="bk-tag open">Current</span>{% endif %}</td>
+      <td><form method="post" action="/stats/biscuit/credit" class="bk-payrow"><input type="hidden" name="_back" value="{{ back }}#loans-h"><input type="hidden" name="action" value="pay"><input type="hidden" name="loan" value="{{ l.id }}">
+        <label class="sr-only" for="pay{{ l.id }}">Amount to pay on {{ l.name }}</label><input id="pay{{ l.id }}" type="number" name="amount" min="1" max="{{ l.balance }}" value="{{ l.due or l.balance }}" inputmode="numeric"><button class="bk-btn" type="submit">Pay</button></form></td>
+    </tr>{% endfor %}</tbody>
+  </table></div></div>
+  {% else %}<p class="bk-empty">You owe nothing.</p>{% endif %}
+
+  <div class="bk-credgrid two">
+    <section aria-labelledby="ap-h">
+      <h2 id="ap-h">Autopay from payouts</h2>
+      <form method="post" action="/stats/biscuit/credit">
+        <input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="action" value="autopay">
+        <fieldset><legend class="sr-only">Autopay</legend>
+          <label class="bk-radio"><input type="radio" name="mode" value="all"{% if st.autopay == 'all' %} checked{% endif %}> Every payout until you owe nothing</label>
+          <label class="bk-radio"><input type="radio" name="mode" value="half"{% if st.autopay == 'half' %} checked{% endif %}> Half of each payout</label>
+          <label class="bk-radio"><input type="radio" name="mode" value="due"{% if st.autopay == 'due' %} checked{% endif %}> Only what's due each week</label>
+        </fieldset>
+        <button class="bk-btn" type="submit">Save autopay</button>
+      </form>
+      <p class="bk-fine">In collections, every payout goes to what you owe, whatever this says.</p>
+    </section>
+    <section aria-labelledby="bonus-h">
+      <h2 id="bonus-h">Bonus bets and matches</h2>
+      <dl class="bk-sum">
+        <div><dt>Bonus bets</dt><dd>{{ bk.money(st.bonus) }}</dd></div>
+        {% if st.match_locked %}<div><dt>Deposit match locked</dt><dd>{{ bk.money(st.match_locked) }}</dd></div>
+        <div><dt>Played through</dt><dd>{{ bk.money(st.match_played) }} of {{ bk.money(st.match_target) }}</dd></div>{% endif %}
+        {% if st.offer.kind == 'match' %}<div><dt>Next deposit</dt><dd>Matched up to {{ bk.money(st.offer.cap) }}</dd></div>{% endif %}
+      </dl>
+      <p class="bk-fine">A bonus bet pays only its winnings: the stake isn't returned. A deposit match unlocks into your balance once you've staked ten times the match in cash.{% if hooks %} Parlays of 4 or more legs that lose by one leg refund the stake as bonus bets.{% endif %}</p>
+    </section>
+  </div>
+  </div>
+</div>
+{% endblock %}

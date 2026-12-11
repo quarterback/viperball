@@ -840,12 +840,14 @@ def settle(session_id: str, sess: Dict, season, user_id: str = "default") -> Lis
         c["resolved"] = "yes" if a else "no"
         c["history"].append({"t": time.time(), "week": current_week(season), "p": 1.0 if a else 0.0,
                              "by": "Resolved", "side": c["resolved"], "shares": 0})
-        out += dq_account.settle_positions(session_id, cid, c["resolved"], SHARE, user_id)
+        out += dq_account.settle_positions(session_id, cid, c["resolved"], SHARE, "*")
     return out
 
 
 def buy(session_id: str, sess: Dict, season, cid: str, side: str, bucks: int,
-        user_id: str = "default") -> Dict:
+        user_id: str = "default", leverage: int = 1) -> Dict:
+    """Buy contracts. With leverage 2 or 3 the order is that many times the
+    bucks you put up, and the rest is a margin loan (see dq_credit)."""
     m = get_market(sess)
     c = m["contracts"].get(cid)
     if c is None or c.get("resolved"):
@@ -855,19 +857,33 @@ def buy(session_id: str, sess: Dict, season, cid: str, side: str, bucks: int,
     cap = order_limit(user_id)
     if bucks > cap:
         raise ValueError(f"The most one order can spend at your status is {dq_account.bucks(cap)}. Lower the amount.")
-    shares = shares_for(c, side, bucks)
+    leverage = int(leverage or 1)
+    if leverage not in (1, 2, 3):
+        raise ValueError("Choose 1x, 2x or 3x margin.")
+    shares = shares_for(c, side, bucks * leverage)
     if shares < 1:
         raise ValueError("That amount won't buy one share. Enter a larger amount.")
     cost = cost_to_buy(c, side, shares)
     fee = cost * FEE
     total = int(math.ceil(cost + fee))
-    dq_account.buy_position(session_id, getattr(season, "name", "Season"), cid, c["question"], side,
-                            int(shares), total, user_id)
+    loan, lid = max(0, total - int(bucks)), None
+    from engine import dq_credit
+    if leverage > 1 and loan:
+        lid = dq_credit.borrow_for_margin(loan, user_id)
+    try:
+        pid = dq_account.buy_position(session_id, getattr(season, "name", "Season"), cid, c["question"], side,
+                                      int(shares), total, user_id)
+    except ValueError:
+        if lid:
+            dq_credit.pay(lid, loan, user_id)
+        raise
+    if lid:
+        dq_credit.margin_open(lid, pid)
     _apply(c, side, shares)
     c["history"].append({"t": time.time(), "week": current_week(season), "p": round(price_yes(c), 4),
                          "by": "You", "side": side, "shares": int(shares)})
     dq_account.log("trade", session_id, {"market": cid, "side": side, "shares": int(shares), "cost": total})
-    return {"shares": int(shares), "cost": total, "fee": int(round(fee)), "price": price_yes(c)}
+    return {"shares": int(shares), "cost": total, "fee": int(round(fee)), "price": price_yes(c), "loan": loan if lid else 0}
 
 
 def order_limit(user_id: str = "default") -> int:

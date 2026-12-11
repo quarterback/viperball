@@ -1,0 +1,123 @@
+{# Biscuit and JellyCash ads across the stats site, after the way sportsbook
+   and pay later brands sit inside real sports media: a leaderboard at the top
+   of a page, a second unit before the footer, and odds by the sponsor on
+   game pages. They link nowhere. They show only with Biscuit's persuasion
+   patterns on, and never on Biscuit's own pages. Copy follows sentence case
+   with one job for each line: the headline sells, the line under it says
+   what the product does, and the small print says what it costs. #}
+
+{% set BISCUIT_ADS = [
+  {"head": "Parlay your way to Saturday.", "sub": "Up to 12 legs on one ticket. Same game parlays priced in seconds.", "fine": "Play bucks only. Prices can change before you place a bet. Parlays lose if any leg loses."},
+  {"head": "One leg away? We've got you.", "sub": "Parlays of 4 or more legs that miss by one come back as bonus bets.", "fine": "Up to ₳25,000 times your status. Bonus bets don't return the stake."},
+  {"head": "Three boosts. Every week.", "sub": "Upset special, scorer boost and points boost, each paying 30% more.", "fine": "Singles only. Most you can stake on a boost is ₳50,000 times your status."},
+  {"head": "Cash out before the final whistle.", "sub": "Lock in part of a winning ticket any time before its games end.", "fine": "Cash out pays the book's chance your bet still wins, less 6%. It can't be undone."},
+  {"head": "Rise from Walk-on to Hall of Fame.", "sub": "Every win raises your status, and every status raises your limits.", "fine": "Status counts lifetime winnings. Losses never lower it."},
+  {"head": "Never miss kickoff.", "sub": "The Butter card covers anything over your balance when you place a bet.", "fine": "Butter is a revolving line at 21.99% to 35.99% APR. A minimum payment is due each week."},
+] %}
+{% set JELLY_ADS = [
+  {"head": "Pay in 4. 0% interest.", "sub": "Get up to ₳500,000 now and pay it back in 4 weekly payments.", "fine": "4% Jelly fee. Payments come out of your payouts first. Late fees apply."},
+  {"head": "Your parlay's still alive. Get paid now.", "sub": "JellyCash advances up to 25% of an open parlay's return.", "fine": "10% fee. If the parlay loses, you repay the advance in 4 weekly payments."},
+  {"head": "Big week ahead? Spread it out.", "sub": "JellyCash Monthly lends up to ₳2,000,000 over 8 weekly payments.", "fine": "9.99% to 35.99% APR, set by your Biscuit Score. Missed payments go to collections."},
+] %}
+
+{% macro jelly_mark(size=30) -%}
+<span class="vb-ad-jm" style="font-size:{{ size }}px">JellyCash</span>
+{%- endmacro %}
+
+{% macro biscuit_ad(i, place='top') -%}
+{% set a = BISCUIT_ADS[i % BISCUIT_ADS|length] %}
+<aside class="vb-ad vb-ad-biscuit {{ place }}" aria-label="Advertisement: Biscuit">
+  <span class="vb-ad-tag">Ad</span>
+  <img class="vb-ad-mascot" src="/stats/static/biscuit/mascot.webp" width="96" height="96" alt="" loading="lazy" decoding="async">
+  <div class="vb-ad-copy">
+    <p class="vb-ad-head">{{ a.head }}</p>
+    <p class="vb-ad-sub">{{ a.sub }}</p>
+    <p class="vb-ad-fine">{{ a.fine }}</p>
+  </div>
+  <img class="vb-ad-logo" src="/stats/static/biscuit/wordmark.webp" srcset="/stats/static/biscuit/wordmark.webp 1x, /stats/static/biscuit/wordmark@2x.webp 2x" width="170" height="40" alt="Biscuit" loading="lazy" decoding="async">
+</aside>
+{%- endmacro %}
+
+{% macro jelly_ad(i, place='top') -%}
+{% set a = JELLY_ADS[i % JELLY_ADS|length] %}
+<aside class="vb-ad vb-ad-jelly {{ place }}" aria-label="Advertisement: JellyCash">
+  <span class="vb-ad-tag">Ad</span>
+  <span class="vb-ad-blob" aria-hidden="true"></span>
+  <div class="vb-ad-copy">
+    <p class="vb-ad-head">{{ a.head }}</p>
+    <p class="vb-ad-sub">{{ a.sub }}</p>
+    <p class="vb-ad-fine">{{ a.fine }}</p>
+  </div>
+  <span class="vb-ad-logo">{{ jelly_mark(34) }}<small>from Biscuit</small></span>
+</aside>
+{%- endmacro %}
+
+{# A page's ad: the brand and creative come from the page address, so each
+   page keeps the same ad and the site shows a mix. #}
+{% macro slot(ads, place='top') -%}
+{% set pick = ads.top if place == 'top' else ads.bottom %}
+{% if pick.brand == 'biscuit' %}{{ biscuit_ad(pick.i, place) }}{% else %}{{ jelly_ad(pick.i, place) }}{% endif %}
+{%- endmacro %}
+
+{# Odds on a game page, the way box scores carry a sportsbook's line. #}
+{% macro odds_strip(o) -%}
+<aside class="vb-ad vb-ad-odds" aria-label="Advertisement: odds by Biscuit">
+  <span class="vb-ad-tag">Ad</span>
+  <p class="vb-ad-oddsh">Odds by <img src="/stats/static/biscuit/wordmark.webp" srcset="/stats/static/biscuit/wordmark.webp 1x, /stats/static/biscuit/wordmark@2x.webp 2x" width="102" height="24" alt="Biscuit" loading="lazy"></p>
+  <dl class="vb-ad-lines">
+    {% for row in o.rows %}<div><dt>{{ row.label }}</dt>{% for c in row.cells %}<dd><span>{{ c.name }}</span><b>{{ c.price }}</b></dd>{% endfor %}</div>{% endfor %}
+  </dl>
+  <p class="vb-ad-fine">Week {{ o.week }} lines in play bucks. Prices can change before you place a bet.</p>
+</aside>
+{%- endmacro %}
+
+{% macro css() -%}
+<style>
+@font-face { font-family: "Big Shoulders Display"; font-weight: 800; font-display: swap; src: url("/stats/static/fonts/big-shoulders/big-shoulders-display-latin-800-normal.woff2") format("woff2"); }
+@font-face { font-family: "Big Shoulders Display"; font-weight: 900; font-display: swap; src: url("/stats/static/fonts/big-shoulders/big-shoulders-display-latin-900-normal.woff2") format("woff2"); }
+.vb-ad { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 22px;
+  margin: 16px 0 24px; padding: 16px 24px; border-radius: 14px; overflow: hidden; font-family: "Geist", system-ui, sans-serif; line-height: 1.35; }
+.vb-ad.bottom { margin: 40px 0 8px; }
+.vb-ad p { margin: 0; }
+.vb-ad-tag { position: absolute; top: 8px; right: 12px; font-size: 11px; font-weight: 600; letter-spacing: .02em; opacity: .7; }
+.vb-ad-head { font-family: "Big Shoulders Display", Impact, sans-serif; font-weight: 900; font-size: 34px; line-height: 1; letter-spacing: .005em; }
+.vb-ad-sub { margin-top: 6px !important; font-size: 15px; font-weight: 500; }
+.vb-ad-fine { margin-top: 6px !important; font-size: 11px; opacity: .72; }
+.vb-ad-biscuit { background: #0b1b2e; color: #fff; }
+.vb-ad-biscuit .vb-ad-head { color: #f5bc1c; }
+.vb-ad-biscuit .vb-ad-sub { color: #dfe7f1; }
+.vb-ad-biscuit .vb-ad-tag, .vb-ad-biscuit .vb-ad-fine { color: #b7c5d6; }
+.vb-ad-mascot { width: 96px; height: 96px; margin: -8px 0; border-radius: 12px; object-fit: cover; }
+.vb-ad-biscuit .vb-ad-logo { height: 40px; width: auto; }
+.vb-ad-jelly { background: #7b2d8e; color: #fff; }
+.vb-ad-jelly::before { content: ""; position: absolute; right: -60px; bottom: -90px; width: 260px; height: 260px; border-radius: 50%; background: #9b47b0; }
+.vb-ad-jelly > :not(.vb-ad-tag) { position: relative; }
+.vb-ad-jelly .vb-ad-head { color: #ffe066; }
+.vb-ad-jelly .vb-ad-sub { color: #f6e9fa; }
+.vb-ad-jelly .vb-ad-tag, .vb-ad-jelly .vb-ad-fine { color: #e7cff0; }
+.vb-ad-blob { width: 72px; height: 72px; border-radius: 46% 54% 42% 58% / 55% 45% 55% 45%; background: #ffe066; box-shadow: inset -10px -12px 0 #f5bc1c; }
+.vb-ad-jm { font-family: "Big Shoulders Display", Impact, sans-serif; font-weight: 900; line-height: 1; color: #fff; letter-spacing: .01em; }
+.vb-ad-jelly .vb-ad-logo { display: grid; justify-items: end; gap: 2px; }
+.vb-ad-jelly .vb-ad-logo small { font-size: 11px; color: #e7cff0; }
+.vb-ad-odds { grid-template-columns: auto minmax(0, 1fr); background: #0b1b2e; color: #fff; padding: 14px 20px; }
+.vb-ad-oddsh { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #b7c5d6; white-space: nowrap; }
+.vb-ad-oddsh img { height: 24px; width: auto; }
+.vb-ad-lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 18px; margin: 0; }
+.vb-ad-lines > div { display: grid; gap: 4px; }
+.vb-ad-lines dt { font-size: 12px; color: #b7c5d6; }
+.vb-ad-lines dd { margin: 0; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: #dfe7f1; }
+.vb-ad-lines dd b { color: #f5bc1c; font-variant-numeric: tabular-nums; }
+.vb-ad-odds .vb-ad-fine { grid-column: 1 / -1; color: #b7c5d6; }
+@media (max-width: 760px) {
+  .vb-ad { grid-template-columns: minmax(0, 1fr) auto; padding: 16px 18px 14px; gap: 10px 14px; }
+  .vb-ad-mascot, .vb-ad-blob { display: none; }
+  .vb-ad-head { font-size: 28px; }
+  .vb-ad-copy { grid-column: 1 / -1; grid-row: 2; }
+  .vb-ad-logo { grid-row: 1; grid-column: 1; justify-self: start; }
+  .vb-ad-biscuit .vb-ad-logo { height: 30px; }
+  .vb-ad-odds { grid-template-columns: minmax(0, 1fr); }
+  .vb-ad-lines { grid-template-columns: minmax(0, 1fr); }
+}
+@media print { .vb-ad { display: none; } }
+</style>
+{%- endmacro %}

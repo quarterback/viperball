@@ -49,6 +49,11 @@ The player may ask you to act as their concierge: place_bet (singles, parlays, b
 cash_out_bet, buy_market, sell_market, place_combo, Pick 'em, fantasy and pool entries all
 place real play money tickets under the site's limits. Quote first, keep stakes sized to the
 balance, and log your reasoning with record_recommendation.
+The Toast Wallet (₶) holds money off the table: get_toast_wallet shows it, the exchange rates
+and the account in dollars (put in, worth now, and the split between the betting result and
+the currency result). move_to_toast and buy_bucks_with_toast move money at ₳1,350 per ₶.
+Biscuit also lends play bucks (get_credit, borrow, repay) and runs personas, extra accounts that play
+a set way (list_personas, set_persona). Every Biscuit tool plays as the active persona.
 Write results as W 34-17 or L 24-17 and records as 7-3."""
 
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
@@ -410,6 +415,116 @@ def get_biscuit_account() -> Dict:
             "account": {k: v for k, v in acct.items() if ld._scalar(v)}}
 
 
+@mcp.tool(annotations=READ)
+def get_toast_wallet() -> Dict:
+    """The Toast Wallet (₶): what it holds, JellyCash owed, auto sweep, today's rates (₶ in ₯,
+    ₯ in basket, dollars per basket, read once a day), the account in dollars, and the last
+    rate steps."""
+    from engine import toast
+    w = toast.wallet()
+    return {"wallet": w, "dollars": toast.report(), "rate_history": toast.history(12),
+            "jellycash": toast.plans(), "chips_per_toast": toast.CHIPS_PER_TOAST,
+            "dollar_rate": {"mode": toast.FX_MODE, "days": toast.usd_days(7)}}
+
+
+@mcp.tool(annotations=SPEND)
+def move_to_toast(chips: int) -> Dict:
+    """Move bucks (₳) off the betting balance into the Toast Wallet at ₳1,350 per ₶."""
+    from engine import toast
+    return toast.cash_out(int(chips))
+
+
+@mcp.tool(annotations=SPEND)
+def buy_bucks_with_toast(toast_amount: float) -> Dict:
+    """Spend Toast (₶) from the wallet on bucks (₳) at ₳1,350 per ₶."""
+    from engine import toast
+    return toast.buy_chips(float(toast_amount))
+
+
+@mcp.tool(annotations=DRAFT)
+def set_auto_sweep(on: bool) -> Dict:
+    """Turn auto sweep on or off. On: the profit on every win moves to the Toast Wallet as it pays."""
+    from engine import dq_account
+    dq_account.set_setting("sweep", "1" if on else "0")
+    return {"auto_sweep": bool(on)}
+
+
+@mcp.tool(annotations=READ)
+def get_credit() -> Dict:
+    """Butter, JellyCash, markers, student loans and margin: the Biscuit Score, every open loan with
+    what's due this week, Butter's limit and what's left, bonus bets, any deposit match, autopay and
+    the VIP host's messages. One sim week is one billing cycle; payouts repay loans first."""
+    from engine import dq_credit
+    sm = dq_credit.summary()
+    st = sm["state"]
+    keep = ("tick", "butter_limit", "bonus", "match_locked", "match_target", "match_played", "autopay",
+            "ontime", "misses", "collections", "offer")
+    return {"score": sm["score"], "owed": sm["debt"], "due_this_week": sm["due"], "interest_charged": sm["interest"],
+            "butter_available": sm["butter_avail"], "account": {k: st[k] for k in keep},
+            "loans": [{k: l[k] for k in ("id", "name", "product", "principal", "balance", "apr", "fee", "due",
+                                         "installment", "missed", "interest", "status", "note")} for l in sm["loans"]],
+            "host": [{"text": m["text"], "kind": m["kind"], "amount": m["amount"]} for m in sm["inbox"][:10]]}
+
+
+@mcp.tool(annotations=SPEND)
+def borrow(product: str, amount: int = 0, bet_id: int = 0) -> Dict:
+    """Borrow play bucks into the balance. product: butter (draw on the card), pay4 (JellyCash, 4 weekly
+    payments plus a 4% fee), monthly (JellyCash, 8 payments with interest), marker (no interest if repaid
+    in 3 weeks), student (deferred 8 weeks while interest builds), or advance (pass bet_id of an open parlay)."""
+    from engine import dq_credit
+    if product == "butter":
+        msg = dq_credit.butter_draw(int(amount))
+    elif product in ("pay4", "monthly"):
+        msg = dq_credit.jelly(int(amount), product)
+    elif product == "marker":
+        msg = dq_credit.marker(int(amount))
+    elif product == "student":
+        msg = dq_credit.student(int(amount))
+    elif product == "advance":
+        msg = dq_credit.advance(int(bet_id))
+    else:
+        raise ValueError("product is butter, pay4, monthly, marker, student or advance.")
+    return {"message": msg, "owed": dq_credit.debt()}
+
+
+@mcp.tool(annotations=SPEND)
+def repay(loan_id: int, amount: int) -> Dict:
+    """Pay toward a loan from the balance. get_credit lists loan ids."""
+    from engine import dq_credit
+    return {"message": dq_credit.pay(int(loan_id), int(amount)), "owed": dq_credit.debt()}
+
+
+@mcp.tool(annotations=READ)
+def list_personas() -> Dict:
+    """Every Biscuit account: you and each persona, with how it plays, balance, what it owes and net.
+    The active one is who every Biscuit tool plays as."""
+    from engine import dq_account, dq_credit, dq_personas
+    out = []
+    for uid in dq_account.everyone():
+        life = dq_account.lifetime(uid)
+        p = next((x for x in dq_account.personas() if x["user_id"] == uid), None)
+        out.append({"persona": uid, "name": dq_account.persona_name(uid),
+                    "strategy": (p or {}).get("strategy", "manual"), "balance": life["balance"],
+                    "owed": life["owed"], "net": life["net"], "score": dq_credit.score(uid)["score"],
+                    "active": uid == dq_account.active()})
+    return {"personas": out, "strategies": {k: v[1] for k, v in dq_personas.STRATEGIES.items()}}
+
+
+@mcp.tool(annotations=DRAFT)
+def set_persona(persona: str = "", create_name: str = "", strategy: str = "manual") -> Dict:
+    """Switch which account Biscuit plays as (persona id from list_personas, or "you"), or create one
+    with create_name and a strategy (manual, chaser, grinder, whale, lottery, trader). Personas on a
+    strategy other than manual play the board on their own each time a week is played."""
+    from engine import dq_account, dq_personas
+    if create_name:
+        if strategy not in dq_personas.STRATEGIES:
+            raise ValueError("strategy is " + ", ".join(dq_personas.STRATEGIES) + ".")
+        persona = dq_account.add_persona(create_name, strategy)
+        return {"created": persona, "active": dq_account.active()}
+    dq_account.switch(persona)
+    return {"active": dq_account.active(), "name": dq_account.persona_name("default")}
+
+
 @mcp.tool(annotations=SPEND)
 async def simulate_week(session_id: str = "") -> Dict:
     """Play the next week of the regular season. Settles Biscuit bets and contests on those games.
@@ -458,21 +573,35 @@ MAIN = ("moneyline", "spread", "total")
 
 @mcp.tool(annotations=READ)
 def get_betting_board(session_id: str = "", game_id: str = "", team: str = "", family: str = "",
-                      limit: int = 20, offset: int = 0) -> Dict:
+                      sort: str = "", limit: int = 20, offset: int = 0) -> Dict:
     """This week's sportsbook. Without game_id: each game's moneyline, spread and total, plus the
     week's boosts. With game_id: every market for that game (sides, totals, scoring props, player
-    props, officiating), filtered by family if given. odds are decimal; implied_p is 1/odds;
-    no_vig_p is the book's price with its margin taken out. Use market_id and sel to record a bet."""
+    props, officiating), filtered by family if given. sort: empty keeps the site's order (ranked
+    games first), longest_odds puts the biggest moneyline price first, closest puts the most even
+    games first. postseason names a game's bowl or playoff round. odds are decimal; implied_p is 1/odds; no_vig_p is the book's price with its
+    margin taken out. Use market_id and sel to record or place a bet."""
     _, _, season, week, board = _board(session_id)
     games = [g for g in board["games"] if (not game_id or g["key"] == game_id)
              and (not team or team in (g["home"], g["away"]))]
     if game_id and not games:
         raise ValueError(f"No game {game_id} on this week's board.")
+    def _ml(g):
+        m = next((m for m in g["markets"] if m["kind"] == "moneyline"), None)
+        return [o["odds"] for o in m["options"]] if m else [1.0, 1.0]
+    if sort == "longest_odds":
+        games.sort(key=lambda g: -max(_ml(g)))
+    elif sort == "closest":
+        games.sort(key=lambda g: abs(_ml(g)[0] - _ml(g)[-1]))
+    elif sort:
+        raise ValueError("sort takes longest_odds or closest, or leave it empty.")
+    from stats_site.router import _bk_post_names
+    post = _bk_post_names(season)
     rows = []
     for g in games:
         ms = [m for m in g["markets"] if (game_id and (not family or m["family"] == family))
               or (not game_id and m["kind"] in MAIN)]
         rows.append({"game_id": g["key"], "week": g["week"], "home": g["home"], "away": g["away"],
+                     "postseason": post.get(g["key"], ""),
                      "neutral_site": g.get("neutral") or "", "markets": [_market_view(m) for m in ms]})
     out = _page(rows, limit, offset)
     out["week"] = week
@@ -495,6 +624,8 @@ def get_game_slate(session_id: str = "", week: int = 0, conference: str = "", li
     bweek, board = dq_service.current_board(sid, sess, season)
     wk = week or bweek
     lines = {g["key"]: g for g in (board or {}).get("games", [])} if wk == bweek else {}
+    from stats_site.router import _bk_post_names
+    post = _bk_post_names(season)
     rows = []
     for r in ld.schedule_rows(season, wk):
         if conference and conference not in (r["home_conference"], r["away_conference"]):
@@ -512,7 +643,8 @@ def get_game_slate(session_id: str = "", week: int = 0, conference: str = "", li
             for m in g["markets"]:
                 if m["kind"] in MAIN:
                     book[m["kind"]] = [_option(o) for o in m["options"]]
-        rows.append({"game_id": r["game_id"], "week": r["week"], "completed": r["completed"],
+        rows.append({"game_id": r["game_id"], "week": r["week"], "postseason": post.get(r["game_id"], ""),
+                     "completed": r["completed"],
                      "home_score": r["home_score"], "away_score": r["away_score"],
                      "conference_game": r["conference_game"], "rivalry": r["rivalry"],
                      "neutral_site": r["neutral_site"], "home": side["home"], "away": side["away"], "book": book})

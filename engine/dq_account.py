@@ -129,7 +129,69 @@ def init_tables() -> None:
                 hooks       INTEGER NOT NULL DEFAULT 0,
                 data        TEXT NOT NULL DEFAULT '{}'
             );
+            CREATE TABLE IF NOT EXISTS dq_fx (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts          REAL NOT NULL,
+                session_id  TEXT NOT NULL DEFAULT '',
+                week        INTEGER NOT NULL DEFAULT 0,
+                kind        TEXT NOT NULL DEFAULT 'week',
+                bourse      REAL NOT NULL,
+                peg         REAL NOT NULL,
+                usd         REAL NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_dq_fx_week ON dq_fx(session_id, week, kind)
+                WHERE kind='week';
+            CREATE TABLE IF NOT EXISTS dq_usd (
+                day         TEXT PRIMARY KEY,
+                usd         REAL NOT NULL,
+                source      TEXT NOT NULL,
+                as_of       TEXT NOT NULL DEFAULT '',
+                fetched_at  REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS dq_toast (
+                user_id     TEXT PRIMARY KEY,
+                units       INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS dq_toast_ledger (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     TEXT NOT NULL,
+                ts          REAL NOT NULL,
+                kind        TEXT NOT NULL,
+                units       INTEGER NOT NULL,
+                chips       INTEGER NOT NULL DEFAULT 0,
+                balance     INTEGER NOT NULL,
+                fx_id       INTEGER,
+                note        TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS dq_jelly (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     TEXT NOT NULL,
+                opened_at   REAL NOT NULL,
+                chips       INTEGER NOT NULL,
+                units       INTEGER NOT NULL,
+                paid        INTEGER NOT NULL DEFAULT 1,
+                late        INTEGER NOT NULL DEFAULT 0,
+                last_fx     INTEGER,
+                status      TEXT NOT NULL DEFAULT 'open'
+            );
+            CREATE TABLE IF NOT EXISTS dq_personas (
+                user_id     TEXT PRIMARY KEY,
+                name        TEXT NOT NULL,
+                strategy    TEXT NOT NULL DEFAULT 'manual',
+                created_at  REAL NOT NULL
+            );
         """)
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(dq_ledger)").fetchall()}
+        if "fx_id" not in cols:
+            conn.execute("ALTER TABLE dq_ledger ADD COLUMN fx_id INTEGER")
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(dq_bets)").fetchall()}
+        if "funding" not in cols:
+            conn.execute("ALTER TABLE dq_bets ADD COLUMN funding TEXT NOT NULL DEFAULT 'cash'")
+        # Personas: the account that was "default" becomes "you", and
+        # "default" now means whichever persona is active.
+        for t in ("dq_accounts", "dq_ledger", "dq_bets", "dq_positions", "dq_entries", "dq_settings", "dq_events",
+                  "dq_toast", "dq_toast_ledger", "dq_jelly"):
+            conn.execute(f"UPDATE {t} SET user_id='you' WHERE user_id='default'")
         conn.commit()
     finally:
         conn.close()
@@ -137,9 +199,97 @@ def init_tables() -> None:
 
 
 def _conn():
+    global _active
     if _ready != str(vdb.get_db_path()):
         init_tables()
+        _active = None
+        from engine import dq_credit
+        dq_credit._conn().close()
     return vdb._connect()
+
+
+# ── personas ─────────────────────────────────────────────────────────────────
+
+YOU = "you"
+_active = None
+
+
+def resolve(user_id: str) -> str:
+    """"default" means the active persona; every other id is itself."""
+    if user_id != "default":
+        return user_id
+    return active()
+
+
+def active() -> str:
+    global _active
+    if _active is None or _active[0] != str(vdb.get_db_path()):
+        conn = _conn()
+        try:
+            r = conn.execute("SELECT value FROM dq_settings WHERE user_id='__site__' AND key='persona'").fetchone()
+        finally:
+            conn.close()
+        _active = (str(vdb.get_db_path()), r["value"] if r else YOU)
+    return _active[1]
+
+
+def switch(persona: str) -> None:
+    global _active
+    if persona != YOU and persona not in {p["user_id"] for p in personas()}:
+        raise ValueError("There's no persona with that name. Choose one from the list.")
+    conn = _conn()
+    try:
+        conn.execute("INSERT INTO dq_settings (user_id, key, value) VALUES ('__site__','persona',?) "
+                     "ON CONFLICT(user_id, key) DO UPDATE SET value=excluded.value", (persona,))
+        conn.commit()
+    finally:
+        conn.close()
+    _active = None
+
+
+def personas() -> List[Dict]:
+    conn = _conn()
+    try:
+        return [dict(r) for r in conn.execute("SELECT * FROM dq_personas ORDER BY created_at").fetchall()]
+    finally:
+        conn.close()
+
+
+def everyone() -> List[str]:
+    """Every account id: you, then each persona."""
+    return [YOU] + [p["user_id"] for p in personas()]
+
+
+def add_persona(name: str, strategy: str = "manual") -> str:
+    import re
+    name = " ".join(str(name).split())[:40]
+    if not name:
+        raise ValueError("Give the persona a name.")
+    slug = "p_" + re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+    if slug == "p_" or slug in everyone():
+        raise ValueError("That name is taken. Choose another.")
+    conn = _conn()
+    try:
+        conn.execute("INSERT INTO dq_personas (user_id, name, strategy, created_at) VALUES (?,?,?,?)",
+                     (slug, name, strategy, time.time()))
+        conn.commit()
+    finally:
+        conn.close()
+    account(slug)
+    conn = _conn()
+    try:
+        conn.execute("UPDATE dq_accounts SET name=? WHERE user_id=?", (name, slug))
+        conn.commit()
+    finally:
+        conn.close()
+    return slug
+
+
+def persona_name(user_id: str) -> str:
+    user_id = resolve(user_id)
+    if user_id == YOU:
+        return "You"
+    return next((p["name"] for p in personas() if p["user_id"] == user_id), user_id)
 
 
 def bucks(n: int) -> str:
@@ -152,15 +302,30 @@ def bucks(n: int) -> str:
 
 
 def _post(conn, user_id: str, kind: str, amount: int, bet_id: Optional[int] = None,
-          note: str = "") -> int:
+          note: str = "", profit: Optional[int] = None) -> int:
+    """Move bucks and write the ledger line. Every line keeps the id of the
+    exchange rates in force (dq_fx), so its dollar value can be rebuilt.
+    `profit` marks winnings that auto sweep may move to the Toast Wallet."""
     row = conn.execute("SELECT balance FROM dq_accounts WHERE user_id=?", (user_id,)).fetchone()
     balance = int(row["balance"]) + int(amount)
+    if balance < 0 and kind in ("stake", "trade", "entry"):
+        from engine import dq_credit
+        if dq_credit.cover(conn, user_id, -balance):
+            row = conn.execute("SELECT balance FROM dq_accounts WHERE user_id=?", (user_id,)).fetchone()
+            balance = int(row["balance"]) + int(amount)
     if balance < 0:
         raise ValueError("Your balance is too low for this. Lower the amount, or deposit more at the top of the page.")
     conn.execute("UPDATE dq_accounts SET balance=? WHERE user_id=?", (balance, user_id))
-    conn.execute("INSERT INTO dq_ledger (user_id, ts, kind, amount, balance, bet_id, note) "
-                 "VALUES (?,?,?,?,?,?,?)", (user_id, time.time(), kind, int(amount), balance,
-                                           bet_id, note))
+    fx = conn.execute("SELECT MAX(id) FROM dq_fx").fetchone()[0]
+    conn.execute("INSERT INTO dq_ledger (user_id, ts, kind, amount, balance, bet_id, note, fx_id) "
+                 "VALUES (?,?,?,?,?,?,?,?)", (user_id, time.time(), kind, int(amount), balance,
+                                             bet_id, note, fx))
+    if profit and profit > 0:
+        row = conn.execute("SELECT value FROM dq_settings WHERE user_id=? AND key='sweep'",
+                           (user_id,)).fetchone()
+        if (row["value"] if row else SETTINGS["sweep"]) == "1":
+            from engine import toast
+            balance = toast.sweep_in(conn, user_id, int(profit), note)
     return balance
 
 
@@ -170,6 +335,13 @@ def account(user_id: str = "default") -> Dict:
     try:
         row = conn.execute("SELECT * FROM dq_accounts WHERE user_id=?", (user_id,)).fetchone()
         if row is None:
+            # Read today's dollar rate first, so the opening grant is valued
+            # at it rather than at the launch rate.
+            from engine import toast
+            try:
+                toast.daily()
+            except Exception:
+                pass
             conn.execute("INSERT INTO dq_accounts (user_id, balance, created_at) VALUES (?,?,?)",
                          (user_id, 0, time.time()))
             _post(conn, user_id, "grant", OPENING_GRANT, note="Opening balance")
@@ -189,9 +361,13 @@ def deposit(amount: int = DEPOSIT_STEP, user_id: str = "default") -> int:
     if amount <= 0 or amount > MAX_DEPOSIT:
         raise ValueError(f"Enter a deposit between ₳1 and {bucks(MAX_DEPOSIT)}.")
     account(user_id)
+    from engine import dq_credit
+    dq_credit.state(user_id)
     conn = _conn()
     try:
         bal = _post(conn, user_id, "deposit", amount, note="Deposit")
+        from engine import dq_credit
+        dq_credit.on_deposit(conn, user_id, amount)
         conn.commit()
         return bal
     finally:
@@ -199,7 +375,7 @@ def deposit(amount: int = DEPOSIT_STEP, user_id: str = "default") -> int:
 
 
 def place(legs: List[Dict], stake: int, odds: float, *, session_id: str, league: str,
-          season: str, week: int, user_id: str = "default") -> int:
+          season: str, week: int, user_id: str = "default", bonus: bool = False) -> int:
     """Take a stake and book the bet. `odds` is decimal (stake times odds is
     the total return). Returns the bet id."""
     stake = int(stake)
@@ -208,17 +384,24 @@ def place(legs: List[Dict], stake: int, odds: float, *, session_id: str, league:
     if not legs:
         raise ValueError("Your slip is empty. Select a price to add it.")
     account(user_id)
+    from engine import dq_credit
+    dq_credit.state(user_id)
+    # A bonus bet keeps only its winnings: the stake is not returned.
     to_win = int(round(stake * odds)) - stake
     conn = _conn()
     try:
         cur = conn.execute(
             "INSERT INTO dq_bets (user_id, placed_at, session_id, league, season, week, kind, "
-            "stake, odds, to_win, legs) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "stake, odds, to_win, legs, funding) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (user_id, time.time(), session_id, league, season, int(week),
              "parlay" if len(legs) > 1 else "single", stake, round(odds, 4), to_win,
-             json.dumps(legs)))
+             json.dumps(legs), "bonus" if bonus else "cash"))
         bet_id = cur.lastrowid
-        _post(conn, user_id, "stake", -stake, bet_id, note=_describe(legs))
+        if bonus:
+            dq_credit.use_bonus(conn, user_id, stake)
+        else:
+            _post(conn, user_id, "stake", -stake, bet_id, note=_describe(legs))
+            dq_credit.played_through(conn, user_id, stake)
         conn.commit()
         return bet_id
     except Exception:
@@ -292,11 +475,19 @@ def settle(bet_id: int, legs: List[Dict], user_id: str = "default") -> Dict:
             status, payout = ("void" if "void" in results else "push"), stake
         else:
             status, payout = "won", int(round(stake * paid_odds(legs)))
+        bonus = row["funding"] == "bonus"
+        if bonus and status == "won":
+            payout -= stake
         conn.execute("UPDATE dq_bets SET status=?, payout=?, settled_at=?, legs=? WHERE id=?",
                      (status, payout, time.time(), json.dumps(legs), bet_id))
-        if payout:
+        from engine import dq_credit
+        if bonus and status in ("push", "void"):
+            dq_credit.return_bonus(conn, user_id, stake)
+        elif payout:
             _post(conn, user_id, "payout" if status == "won" else "refund", payout, bet_id,
-                  note=_describe(legs))
+                  note=_describe(legs), profit=payout - stake)
+        if status == "lost" and row["kind"] == "parlay":
+            dq_credit.near_miss(conn, user_id, stake, legs, bet_id)
         conn.commit()
         return {"id": bet_id, "status": status, "payout": payout, "stake": stake}
     finally:
@@ -334,9 +525,12 @@ def cash_out(bet_id: int, amount: int, user_id: str = "default") -> Dict:
         row = conn.execute("SELECT * FROM dq_bets WHERE id=? AND user_id=?", (bet_id, user_id)).fetchone()
         if row is None or row["status"] != "open":
             raise ValueError("This bet is already settled.")
+        if row["funding"] == "bonus":
+            raise ValueError("Bonus bets can't be cashed out. This one settles after its games.")
         conn.execute("UPDATE dq_bets SET status='cashed', payout=?, settled_at=? WHERE id=?",
                      (int(amount), time.time(), bet_id))
-        _post(conn, user_id, "cashout", int(amount), bet_id, note="Cash out")
+        _post(conn, user_id, "cashout", int(amount), bet_id, note="Cash out",
+              profit=int(amount) - int(row["stake"]))
         conn.commit()
         return {"id": bet_id, "status": "cashed", "payout": int(amount), "stake": int(row["stake"])}
     finally:
@@ -368,6 +562,11 @@ def lifetime(user_id: str = "default") -> Dict:
                                     (user_id,)).fetchone()[0] or 0)
         curve = conn.execute("SELECT id, ts, kind, amount, balance FROM dq_ledger "
                              "WHERE user_id=? ORDER BY id", (user_id,)).fetchall()
+        # Bucks moved to the Toast Wallet are still the player's (at the fixed
+        # ₳1,350 per ₶), less any JellyCash parts still owed.
+        from engine import toast
+        tw = conn.execute("SELECT units FROM dq_toast WHERE user_id=?", (user_id,)).fetchone()
+        in_toast = (int(tw["units"]) if tw else 0) - toast.owed_units(user_id, conn)
     finally:
         conn.close()
     settled = [s for s in ("won", "lost", "push", "void", "cashed") if s in by]
@@ -376,6 +575,8 @@ def lifetime(user_id: str = "default") -> Dict:
     won = int(by.get("won", {}).get("n", 0) or 0)
     lost = int(by.get("lost", {}).get("n", 0) or 0)
     put_in = sums.get("grant", 0) + sums.get("deposit", 0)
+    from engine import dq_credit
+    owed = dq_credit.debt(user_id)
     return {
         "name": acct["name"],
         "balance": int(acct["balance"]),
@@ -384,8 +585,13 @@ def lifetime(user_id: str = "default") -> Dict:
         "deposits": sums.get("deposit", 0),
         "put_in": put_in,
         # Money still riding on open bets counts as the account's until settled.
-        "net": int(acct["balance"]) + int(by.get("open", {}).get("st", 0) or 0) + in_play - put_in,
+        # What you owe counts against you.
+        "net": int(acct["balance"]) + int(by.get("open", {}).get("st", 0) or 0) + in_play + in_toast - put_in - owed,
+        "owed": owed,
+        "borrowed": sums.get("borrow", 0),
+        "repaid": -sums.get("repay", 0),
         "in_play": in_play,
+        "in_toast": in_toast,
         "bets": sum(int(by[s]["n"]) for s in by),
         "open": int(by.get("open", {}).get("n", 0) or 0),
         "open_stake": int(by.get("open", {}).get("st", 0) or 0),
@@ -408,8 +614,10 @@ def lifetime(user_id: str = "default") -> Dict:
 
 #: Settings and their defaults. "hooks" turns on the persuasion patterns real
 #: books use (a winner banner, quick stake buttons, a filled in stake);
-#: "log" keeps the research event log; "look" is the app's theme.
-SETTINGS = {"hooks": "1", "log": "1", "odds": "trade", "look": "light"}
+#: "log" keeps the research event log; "look" is the app's theme; "sweep"
+#: moves the profit on every win to the Toast Wallet (off by default).
+#: "usd" shows a dollar value beside bucks across Biscuit (off by default).
+SETTINGS = {"hooks": "1", "log": "1", "odds": "trade", "look": "light", "sweep": "0", "usd": "0"}
 #: How prices read: "trade" (return multiplier and implied chance) or "us"
 #: (American odds, -110 and +150).
 ODDS_FORMATS = ("trade", "us")
@@ -573,7 +781,8 @@ def close_position(position_id: int, proceeds: int, user_id: str = "default") ->
             raise ValueError("This position is already sold or settled.")
         conn.execute("UPDATE dq_positions SET status='sold', payout=?, closed_at=? WHERE id=?",
                      (int(proceeds), time.time(), position_id))
-        _post(conn, user_id, "sale", int(proceeds), None, note=f"Sold: {r['question']}")
+        _post(conn, user_id, "sale", int(proceeds), None, note=f"Sold: {r['question']}",
+              profit=int(proceeds) - int(r["cost"]))
         conn.commit()
     finally:
         conn.close()
@@ -584,15 +793,22 @@ def settle_positions(session_id: str, contract: str, answer: str, share: int,
     conn = _conn()
     out = []
     try:
-        rows = conn.execute("SELECT * FROM dq_positions WHERE user_id=? AND session_id=? AND contract=? "
-                            "AND status='open'", (user_id, session_id, contract)).fetchall()
+        # "*" settles every persona's positions on the contract.
+        if user_id == "*":
+            rows = conn.execute("SELECT * FROM dq_positions WHERE session_id=? AND contract=? AND status='open'",
+                                (session_id, contract)).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM dq_positions WHERE user_id=? AND session_id=? AND contract=? "
+                                "AND status='open'", (user_id, session_id, contract)).fetchall()
         for r in rows:
+            user_id_r = r["user_id"]
             won = r["side"] == answer
             payout = int(r["shares"]) * share if won else 0
             conn.execute("UPDATE dq_positions SET status=?, payout=?, closed_at=? WHERE id=?",
                          ("won" if won else "lost", payout, time.time(), r["id"]))
             if payout:
-                _post(conn, user_id, "market payout", payout, None, note=f"Resolved: {r['question']}")
+                _post(conn, user_id_r, "market payout", payout, None, note=f"Resolved: {r['question']}",
+                      profit=payout - int(r["cost"]))
             out.append({"id": r["id"], "won": won, "payout": payout, "cost": int(r["cost"])})
         conn.commit()
         return out
@@ -667,10 +883,13 @@ def settle_entry(entry_id: int, points: float, place: int, field: int, payout: i
                  user_id: str = "default") -> None:
     conn = _conn()
     try:
-        r = conn.execute("SELECT status, contest, week FROM dq_entries WHERE id=? AND user_id=?",
-                         (entry_id, user_id)).fetchone()
+        # An entry id names one entry, whoever holds it: a pool can settle while
+        # another persona is active.
+        r = conn.execute("SELECT status, contest, week, fee, user_id FROM dq_entries WHERE id=?",
+                         (entry_id,)).fetchone()
         if r is None or r["status"] != "open":
             return
+        user_id = r["user_id"]
         conn.execute("UPDATE dq_entries SET status='settled', points=?, place=?, field=?, payout=?, "
                      "settled_at=?, lineup=? WHERE id=?",
                      (float(points), int(place), int(field), int(payout), time.time(), json.dumps(lineup),
@@ -682,7 +901,8 @@ def settle_entry(entry_id: int, points: float, place: int, field: int, payout: i
                 note = f"{_entry_label(r['contest'])}: place {place} of {field}"
             else:
                 note = f"{_entry_label(r['contest'])}, week {r['week']}: place {place} of {field}"
-            _post(conn, user_id, "fantasy payout", int(payout), None, note=note)
+            _post(conn, user_id, "fantasy payout", int(payout), None, note=note,
+                  profit=int(payout) - int(r["fee"]))
         conn.commit()
     finally:
         conn.close()
@@ -696,8 +916,36 @@ def status(user_id: str = "default", won: Optional[int] = None) -> Dict:
         if won >= floor:
             idx = i
     name, floor, mult = TIERS[idx]
+    from engine import dq_credit
+    host = dq_credit.host_factor(user_id)
+    mult = round(mult * host, 2)
     nxt = TIERS[idx + 1] if idx + 1 < len(TIERS) else None
-    return {"tier": name, "level": idx + 1, "levels": len(TIERS), "mult": mult,
+    return {"tier": name, "level": idx + 1, "levels": len(TIERS), "mult": mult, "host": host,
             "winnings": won, "next": nxt[0] if nxt else None, "next_at": nxt[1] if nxt else None,
             "to_next": (nxt[1] - won) if nxt else 0,
             "progress": round(100 * (won - floor) / (nxt[1] - floor), 1) if nxt else 100.0}
+
+
+def _persona_aware(fn):
+    """Read user_id "default" as the active persona."""
+    import functools
+    import inspect
+    sig = inspect.signature(fn)
+    if "user_id" not in sig.parameters:
+        return fn
+
+    @functools.wraps(fn)
+    def run(*args, **kw):
+        b = sig.bind(*args, **kw)
+        b.apply_defaults()
+        if b.arguments.get("user_id") == "default":
+            b.arguments["user_id"] = active()
+        return fn(*b.args, **b.kwargs)
+    return run
+
+
+for _name, _fn in list(globals().items()):
+    if callable(_fn) and not _name.startswith("_") and getattr(_fn, "__module__", "") == __name__ \
+            and _name not in ("resolve", "active", "switch", "personas", "everyone", "add_persona", "bucks",
+                              "init_tables", "paid_odds"):
+        globals()[_name] = _persona_aware(_fn)
