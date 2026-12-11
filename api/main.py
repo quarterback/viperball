@@ -2812,16 +2812,24 @@ def archive_college_season(session_id: str):
 
 
 def _autosave_college(session_id: str):
-    """Persist the live college season as a durable, reloadable save (upsert).
+    """Persist a college season that has no live save as a stats snapshot.
 
-    Keeps experiments from vanishing on restart/deploy and surfaces them in the
-    Saves Library. Uses a stable key per session so it overwrites rather than
-    piling up snapshots. Light (no embedded play-by-play; box scores live in
-    their own table), so it's cheap to write after every sim.
+    A season you can play has a live save, written after every sim, and the
+    Saves page hides this snapshot whenever that save exists. Writing a full
+    copy of the league every week as well made each sim slower and the
+    database bigger as the season went on, so a playable season skips it and
+    drops any copy left from before.
     """
-    from engine.db import save_season_archive
+    from engine.db import save_season_archive, delete_season_archive
+    from engine import live_saves
     session = sessions.get(session_id)
     if not session or session.get("season") is None:
+        return
+    if live_saves.has_game(session):
+        try:
+            delete_season_archive(f"college_{session_id}")
+        except Exception:
+            logger.debug("old autosave not removed", exc_info=True)
         return
     try:
         snapshot = _build_college_archive(session, session_id, include_full_result=False)
