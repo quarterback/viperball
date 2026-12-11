@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% set own_flash = true %}
 {% import "_book_kit.html" as bk %}
+{% import "_partners.html" as pt %}
 {% block title %}Credit · Biscuit · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
@@ -11,6 +12,7 @@
 
 {% block head %}
 {{ bk.css() }}
+{{ pt.css() }}
 {% endblock %}
 
 {% block content %}
@@ -42,54 +44,8 @@
   </dl>
   <p class="bk-fine">One sim week is one billing cycle. Interest each week is a twelfth of the APR, so a season of about twelve weeks bills like a year. Payouts go to what you owe first{% if st.autopay == 'half' %}, half of each one{% elif st.autopay == 'due' %}, only enough to cover what's due{% endif %}. Two missed payments send a loan to collections.</p>
 
-  <div class="bk-credgrid">
-    <section aria-labelledby="butter-h">
-      <div class="bk-butter" role="img" aria-label="Butter card, {{ bk.money(sm.butter_avail) }} available of {{ bk.money(st.butter_limit) }}, {{ '%g'|format(sm.butter.apr if sm.butter else sc.butter_apr) }}% APR">
-        <span class="mark" aria-hidden="true">Butter</span>
-        <span class="avail" aria-hidden="true"><small>Available</small>{{ bk.money(sm.butter_avail) }}</span>
-        <span class="lim" aria-hidden="true">Limit {{ bk.money(st.butter_limit) }}, {{ '%g'|format(sm.butter.apr if sm.butter else sc.butter_apr) }}% APR</span>
-      </div>
-      <h2 id="butter-h" class="sr-only">Butter</h2>
-      {% if hooks %}<p class="bk-lead">Never miss a bet. Butter covers anything over your balance at checkout, and your winnings pay it down on their own.</p>
-      {% else %}<p class="bk-lead">A revolving credit line at {{ '%g'|format(sm.butter.apr if sm.butter else sc.butter_apr) }}% APR. It pays only when you draw on it.</p>{% endif %}
-      <dl class="bk-sum">
-        <div><dt>Balance</dt><dd>{{ bk.money(sm.butter_used) }}</dd></div>
-        <div><dt>Minimum due this week</dt><dd>{{ bk.money(sm.butter.due if sm.butter else 0) }}</dd></div>
-        {% if not hooks and sm.butter_used %}<div><dt>Interest a week at this balance</dt><dd class="down">{{ bk.money((sm.butter_used * (sm.butter.apr if sm.butter else sc.butter_apr) / 1200)|round|int) }}</dd></div>{% endif %}
-      </dl>
-      <form method="post" action="/stats/biscuit/credit" class="bk-credform">
-        <input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="action" value="butter">
-        <label for="bt-amt">Amount to draw</label>
-        <span><input id="bt-amt" type="number" name="amount" min="1" max="{{ sm.butter_avail }}" step="1" inputmode="numeric" required{% if hooks %} value="{{ [100000, sm.butter_avail]|min }}"{% endif %}><button class="bk-btn go" type="submit"{% if not sm.butter_avail %} disabled{% endif %}>Draw from Butter</button></span>
-      </form>
-      <p class="bk-fine">Minimum payment is {{ bk.money(terms.min_due) }} or {{ (terms.min_pct * 100)|int }}% of the balance, whichever is more. A missed payment costs {{ bk.money(terms.late_fee) }}.{% if hooks %} Your host can raise your limit.{% endif %}</p>
-    </section>
-
-    <section aria-labelledby="jelly-h" class="bk-jelly">
-      <h2 id="jelly-h"><span class="jm">JellyCash</span></h2>
-      <div class="bk-offer">
-        <h3>Pay in 4</h3>
-        {% if hooks %}<p class="bk-lead"><b>0% interest.</b> Get up to {{ bk.money(terms.pay4_max) }} now and pay it back in 4 easy weekly payments.</p>
-        {% else %}<p class="bk-lead">A {{ (terms.jelly_fee * 100)|int }}% fee on the amount, repaid in 4 weekly payments. On ₳100,000 the fee is {{ bk.money(terms.cost_pay4) }}, which works out to {{ terms.pay4_apr }}% APR.</p>{% endif %}
-        <form method="post" action="/stats/biscuit/credit" class="bk-credform">
-          <input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="action" value="pay4">
-          <label for="p4-amt">Amount, ₳10,000 to {{ bk.money(terms.pay4_max) }}</label>
-          <span><input id="p4-amt" type="number" name="amount" min="10000" max="{{ terms.pay4_max }}" step="1" inputmode="numeric" required{% if hooks %} value="100000"{% endif %}><button class="bk-btn go" type="submit">Borrow in 4 payments</button></span>
-        </form>
-      </div>
-      <div class="bk-offer">
-        <h3>Monthly</h3>
-        {% if hooks %}<p class="bk-lead">Bigger plans, smaller payments. Up to {{ bk.money(terms.monthly_max) }} over {{ terms.monthly_term }} weeks.</p>
-        {% else %}<p class="bk-lead">{{ sc.monthly_apr }}% APR at your score, over {{ terms.monthly_term }} weekly payments. On ₳100,000 the interest is {{ bk.money(terms.cost_monthly) }}.</p>{% endif %}
-        <form method="post" action="/stats/biscuit/credit" class="bk-credform">
-          <input type="hidden" name="_back" value="{{ back }}"><input type="hidden" name="action" value="monthly">
-          <label for="mo-amt">Amount, ₳100,000 to {{ bk.money(terms.monthly_max) }}</label>
-          <span><input id="mo-amt" type="number" name="amount" min="100000" max="{{ terms.monthly_max }}" step="1" inputmode="numeric" required><button class="bk-btn go" type="submit">Borrow over {{ terms.monthly_term }} weeks</button></span>
-        </form>
-      </div>
-      <p class="bk-fine">Advances: on an open parlay in Activity, JellyCash pays {{ (terms.advance_share * 100)|int }}% of its return now, up to three times the stake, for a {{ (terms.advance_fee * 100)|int }}% fee. If the parlay wins, its payout repays the advance. If it loses, you repay it in 4 weekly payments.</p>
-    </section>
-  </div>
+  <h2 id="partners-h">Connected Services</h2>
+  {{ pt.tiles(ps, hooks) }}
 
   <div class="bk-credgrid two">
     <section aria-labelledby="mk-h">
