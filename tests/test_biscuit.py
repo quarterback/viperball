@@ -973,3 +973,14 @@ def test_biscuit_and_jellycash_ads_on_the_stats_site(tmp_path, monkeypatch, fres
     dq_account.set_setting("hooks", "0")
     assert "vb-ad " not in client.get(f"/stats/college/{sid}/standings").text
     dq_account.set_setting("hooks", "1")
+
+
+def test_postseason_games_close_one_billing_cycle_together(fresh_db):
+    """Each bowl has its own week number; a sim that plays them all used to
+    run a billing cycle per bowl."""
+    from engine import dq_credit as C
+    assert C.cycles("s", [1, 2, 3]) == 3
+    assert C.cycles("s", [1, 2, 3]) == 0
+    assert C.cycles("s", [1, 2, 3] + list(range(1001, 1017))) == 1
+    assert C.cycles("s", list(range(995, 1001)) + list(range(1001, 1017))) == 1
+    assert C.state()["tick"] == 5

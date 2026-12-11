@@ -637,8 +637,12 @@ def sweep(user_id: str = "default") -> int:
 
 # ── the weekly cycle ────────────────────────────────────────────────────────
 
+POSTSEASON_WEEK = 900      # playoff rounds are 995 to 1000, bowls 1001 on
+
+
 def cycles(session_id: str, weeks: List[int], user_id: str = "default") -> int:
-    """Run one billing cycle for each finished sim week not yet counted."""
+    """Run one billing cycle for each finished regular season week not yet
+    counted, and one for any postseason games newly finished."""
     user_id = _uid(user_id)
     state(user_id)
     conn = _conn()
@@ -652,9 +656,12 @@ def cycles(session_id: str, weeks: List[int], user_id: str = "default") -> int:
         conn.commit()
     finally:
         conn.close()
-    for _ in new:
+    # Postseason games carry a week number each (every bowl has its own), and
+    # a sim can play many of them at once: they close one cycle together.
+    n = len([w for w in new if w < POSTSEASON_WEEK]) + (1 if any(w >= POSTSEASON_WEEK for w in new) else 0)
+    for _ in range(n):
         cycle(user_id)
-    return len(new)
+    return n
 
 
 def cycle(user_id: str = "default") -> Dict:
