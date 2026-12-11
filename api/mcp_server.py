@@ -45,7 +45,10 @@ Ratings (0 to 100) exist before anyone plays, so early in the season weigh ratin
 stats. Pass through_week to see stats as they stood after a week. The book's prices carry a
 deliberate error and a margin; an edge is a price whose implied chance is below yours.
 Player and game IDs are stable for a season; game IDs read week|home|away.
-Fantasy tools can also build and enter lineups when the player asks.
+The player may ask you to act as their concierge: place_bet (singles, parlays, boosts),
+cash_out_bet, buy_market, sell_market, place_combo, Pick 'em, fantasy and pool entries all
+place real play money tickets under the site's limits. Quote first, keep stakes sized to the
+balance, and log your reasoning with record_recommendation.
 Write results as W 34-17 or L 24-17 and records as 7-3."""
 
 READ = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
@@ -552,15 +555,163 @@ def get_prediction_markets(session_id: str = "", type: str = "", team: str = "",
 
 @mcp.tool(annotations=READ)
 def get_my_bets(session_id: str = "", status: str = "") -> Dict:
-    """Your sportsbook tickets and prediction market positions in a save. status: open or settled."""
-    sid, _, _ = _open(session_id)
+    """Your sportsbook tickets (open ones with the book's cash_out offer) and prediction market
+    positions in a save. status: open or settled."""
+    sid, _, season = _open(session_id)
     from engine import dq_account
     tickets = dq_account.bets(status=status or None, session_id=sid, limit=100)
+    from engine import dq_service
     for t in tickets:
+        if t["status"] == "open":
+            try:
+                t["cash_out"] = dq_service.cash_out_value(t, season)
+            except Exception:
+                t["cash_out"] = None
         for leg in t.get("legs", []):
             leg.pop("fair_p", None)
     pos = dq_account.positions(sid, status={"settled": "closed"}.get(status, status) or None, limit=100)
     return {"tickets": tickets, "positions": pos, "balance": dq_account.balance()}
+
+
+# ── placing bets, trades and combos ──────────────────────────────────────
+#
+# The same engine calls as the Biscuit slip and trade ticket, with the same
+# limits. Each action is logged with via=mcp so agent placed tickets can be
+# told apart from ones placed on the site.
+
+def _picks(picks: List[Dict]) -> List[tuple]:
+    out = []
+    for p in picks:
+        if p.get("boost_id"):
+            out.append(("BOOST", str(p["boost_id"])))
+        else:
+            if not p.get("market_id") or not p.get("sel"):
+                raise ValueError('Each pick needs market_id and sel from get_betting_board, or boost_id.')
+            out.append((str(p["market_id"]), str(p["sel"])))
+    return out
+
+
+def _leg_view(leg: Dict) -> Dict:
+    return {k: leg.get(k) for k in ("label", "matchup", "kind", "line", "odds", "game", "market", "sel")
+            if leg.get(k) is not None}
+
+
+@mcp.tool(annotations=READ)
+def quote_bet(picks: List[Dict[str, Any]], parlay: bool = False, session_id: str = "") -> Dict:
+    """Price picks before placing them. picks: [{"market_id": ..., "sel": ...}] or [{"boost_id": 1}].
+    Singles show each price and the most you can stake on it; parlay=True prices them together
+    (legs from one game price as a same game parlay) with the stake and payout limits."""
+    sid, sess, season, week, board = _board(session_id)
+    from engine import dq_account, dq_book, dq_service
+    legs = dq_service.legs_for(board, season, _picks(picks))
+    mult = dq_account.status()["mult"]
+    if parlay:
+        q = dq_service.quote(board, legs)
+        return {"week": week, "odds": q["odds"], "american": dq_book.american(q["odds"]),
+                "same_game_groups": [{k: g[k] for k in ("matchup", "legs", "odds") if k in g} for g in q["sgp"]],
+                "max_stake": int(dq_book.PARLAY_LIMIT * mult),
+                "max_return": int(dq_book.PARLAY_MAX_RETURN * mult),
+                "legs": [_leg_view(l) for l in q["legs"]], "balance": dq_account.balance(),
+                "board_version": board.get("ver")}
+    return {"week": week, "balance": dq_account.balance(), "board_version": board.get("ver"),
+            "singles": [dict(_leg_view(l), max_stake=int((dq_book.BOOST_LIMIT if l.get("boost")
+                                                           else dq_book.LIMITS[l["family"]]) * mult))
+                        for l in legs]}
+
+
+@mcp.tool(annotations=SPEND)
+def place_bet(picks: List[Dict[str, Any]], parlay_stake: int = 0, stake: int = 0, session_id: str = "",
+              board_version: str = "") -> Dict:
+    """Place sportsbook bets. Charges the stakes from the Biscuit balance.
+
+    Singles: picks [{"market_id": ..., "sel": ..., "stake": 1000}, ...] (or one `stake` for all).
+    Boosts: {"boost_id": 1, "stake": ...}, singles only.
+    Parlay: the picks without stakes and parlay_stake set; every leg must win.
+    Pass board_version from quote_bet to refuse the bet if any price has moved since."""
+    sid, sess, season, week, board = _board(session_id)
+    from engine import dq_account, dq_service
+    pairs = _picks(picks)
+    stakes = {}
+    for p, (mid, sel) in zip(picks, pairs):
+        stakes[f"BOOST|{sel}" if mid == "BOOST" else f"{mid}|{sel}"] = int(p.get("stake") or stake or 0)
+    try:
+        ids = dq_service.place(sid, sess, season, pairs, stakes, parlay_stake=int(parlay_stake or 0),
+                               ver=board_version)
+    except ValueError as e:
+        dq_account.log("reject", sid, {"reason": str(e), "picks": len(pairs), "via": "mcp",
+                                       "as": "parlay" if parlay_stake else "single"})
+        raise
+    dq_account.log("confirm", sid, {"bets": ids, "picks": len(pairs), "via": "mcp",
+                                    "as": "parlay" if parlay_stake else "single",
+                                    "stake": int(parlay_stake or sum(stakes.values()))})
+    placed = [b for b in dq_account.open_bets(sid) if b["id"] in ids]
+    return {"placed": [{"bet_id": b["id"], "stake": b["stake"], "odds": b["odds"], "to_win": b["to_win"],
+                        "legs": [_leg_view(l) for l in b["legs"]]} for b in placed],
+            "balance": dq_account.balance()}
+
+
+@mcp.tool(annotations=SPEND)
+def cash_out_bet(bet_id: int, session_id: str = "") -> Dict:
+    """Close an open ticket now for the book's cash out offer (shown as cash_out on get_my_bets)."""
+    sid, sess, season = _open(session_id)
+    from engine import dq_account, dq_service
+    res = dq_service.cash_out(sid, sess, season, int(bet_id))
+    dq_account.log("cash_out_mcp", sid, {"bet": int(bet_id), "via": "mcp"})
+    return dict(res if isinstance(res, dict) else {"result": res}, balance=dq_account.balance())
+
+
+@mcp.tool(annotations=SPEND)
+def buy_market(contract_id: str, side: str, bucks: int, session_id: str = "") -> Dict:
+    """Buy Yes or No shares on a prediction market contract for up to `bucks` (fee included). A
+    share pays 100 if your side is right. The order moves the price."""
+    sid, sess, season = _open(session_id)
+    from engine import dq_account, dq_market
+    res = dq_market.buy(sid, sess, season, contract_id, side.lower(), int(bucks))
+    dq_account.log("trade_mcp", sid, {"market": contract_id, "side": side, "via": "mcp"})
+    return dict(res, price_yes_now=round(res["price"], 4), balance=dq_account.balance())
+
+
+@mcp.tool(annotations=SPEND)
+def sell_market(position_id: int, session_id: str = "") -> Dict:
+    """Sell a whole open market position back at the current price (positions are on get_my_bets)."""
+    sid, sess, season = _open(session_id)
+    from engine import dq_account, dq_market
+    res = dq_market.sell(sid, sess, season, int(position_id))
+    dq_account.log("trade_mcp", sid, {"position": int(position_id), "side": "sell", "via": "mcp"})
+    return dict(res, balance=dq_account.balance())
+
+
+@mcp.tool(annotations=READ)
+def quote_combo(picks: List[Dict[str, str]], session_id: str = "") -> Dict:
+    """Price a combo ticket: 2 to 4 prediction market legs, [{"contract_id": ..., "side": "yes"}].
+    Legs that move together (one team in two legs) are refused."""
+    _, sess, _ = _open(session_id)
+    from engine import dq_account, dq_market
+    q = dq_market.combo_quote(sess, [(p["contract_id"], p["side"].lower()) for p in picks])
+    return {"odds": q["odds"], "chance": q["p"], "limits": dq_market.combo_limits(),
+            "legs": [{k: l[k] for k in ("label", "odds", "sel", "market")} for l in q["legs"]],
+            "balance": dq_account.balance()}
+
+
+@mcp.tool(annotations=SPEND)
+def place_combo(picks: List[Dict[str, str]], stake: int, session_id: str = "") -> Dict:
+    """Place a combo ticket of 2 to 4 prediction market legs. Charges the stake. Every leg must win."""
+    sid, sess, season = _open(session_id)
+    from engine import dq_account, dq_market
+    bet = dq_market.place_combo(sid, sess, season, [(p["contract_id"], p["side"].lower()) for p in picks],
+                                int(stake))
+    dq_account.log("combo_mcp", sid, {"bet": bet, "via": "mcp"})
+    return {"bet_id": bet, "balance": dq_account.balance()}
+
+
+@mcp.tool(annotations=SPEND)
+def add_funds(amount: int = 100_000) -> Dict:
+    """Add play money bucks to the Biscuit account, as the account page's Add button does. The
+    account counts what was added, so net stays honest."""
+    from engine import dq_account
+    bal = dq_account.deposit(int(amount))
+    dq_account.log("deposit_mcp", "", {"amount": int(amount), "via": "mcp"})
+    return {"balance": bal, "added": int(amount)}
 
 
 # ── Biscuit games: Pick 'em, Survivor, Bracket, Best ball ────────────────
