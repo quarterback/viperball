@@ -33,3 +33,37 @@ Toast, JellyCash and Butter were three bare forms in a row on the account page (
 
 * The MCP tools still call the engine directly with no review step, as before.
 * The win banner's one tap move to Toast on the season page still posts straight away.
+
+## Copy pass: Microsoft, 18F and red pen
+
+Ron asked for the partner sheets' copy to follow the Microsoft Writing Style Guide's UI rules, the 18F content guide and his red pen editorial standard (quarterback/red-pen-editor: cut what repeats, announces or over explains; keep every fact, number and limit; keep the voice).
+
+Every visible string, label for screen readers, error and receipt was pulled from each sheet and step with persuasion patterns on and off, then rewritten:
+
+* Sentence case for the one Title Case button left ("Turn Auto Sweep On" is now "Turn on auto sweep"), and no end punctuation on labels.
+* Words in place of symbols in sentences ("₶1 is worth ₯1.0000", "₳1,350 for each ₶1"), commas in place of bullets inside a line, and one APR format (19%, not 19.0% in one place and 19% in another).
+* Errors now say what to enter: "Enter ₳190,000 or less. That's what Butter has available." and "Enter an amount from ₳100,000 to ₳2,000,000 for Monthly."
+* Red pen cuts: "Check the numbers." before "Nothing moves until you confirm."; the "From your bucks" note under "Added from Biscuit"; the "Butter: Draw" note under "Charge" (now "Cash draw" or "Paid at checkout"); "JellyCash" repeated in front of each plan name inside JellyCash; a footer that said weekly twice.
+* Claims made true: "Split any amount" is now "Split up to ₳500,000", and "No hard credit check" is "No credit check", since JellyCash runs none.
+* Receipts and buttons name the result: "Moved to Toast", "Sent to Biscuit", "Move more", "View your plans", "Edit amount".
+* Ron's three Toast ad lines stay word for word: they are the studied pattern.
+
+The style guide's shared partner rules now list these rules and their sources, and the README says the sheets follow them.
+
+Checks: `tests/test_toast.py` (13 passed), with its expected strings updated.
+
+## Preset amounts and approved lines
+
+Ron's note: no real app makes you type any amount you like for credit. A lender extends a line, or an ATM shows a block of fast cash amounts. Typing is friction, and picking the amount for the user is itself a dark pattern, a way to make sure they take it.
+
+* JellyCash now opens on an approved line: "You're approved for ₳300,000" (or "Your limit" with persuasion patterns off). The line is the plan's cap times a share set by the Biscuit Score band: 100% Excellent, 80% Good, 60% Fair, 40% Poor, 20% Very poor, rounded down to ₳10,000 and never under the plan minimum. The plan is a tab (Pay in 4, Monthly) instead of a radio pair.
+* Under it, a grid of up to five preset amounts from ₳10,000, ₳25,000, ₳50,000, ₳100,000, ₳250,000 and so on, with the whole line as the last, full width block ("Your full approval" or "Full limit").
+* Butter's Draw cash is the same grid, up to what is available, with "All available" last.
+* With persuasion patterns on, the whole line is picked for you on both. With them off, nothing is picked, and Review asks you to choose one.
+* Review now checks against the approved line, not the plan cap. Errors read "Choose an amount from ₳10,000 to ₳300,000. That's your Pay in 4 approval."
+* Toast transfers keep a typed amount, since wallets such as PayPal and Cash App take any amount.
+* The last block first used a class named `wide`, which the site already pads; it is now `pt-full`.
+
+Not done: the credit page form and the MCP tools still post any amount up to the plan cap, since they skip the sheets.
+
+Checks: `tests/test_toast.py` checks the grid has no typed field, nothing is picked with persuasion patterns off, and the last block is picked on both apps with them on. Screenshots on iPhone 13 of both grids with the patterns on and off: no overflow, no page errors. Smoke plus `tests/test_toast.py`: 51 passed.
