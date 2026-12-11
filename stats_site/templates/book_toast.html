@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% set own_flash = true %}
+{% import "_book_kit.html" as bk %}
+{% import "_partners.html" as pt %}
+{% block title %}Toast · Biscuit · Viperball Stats{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide">
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/biscuit">Biscuit</a><span class="sep">/</span>Toast
+</div></div>
+{% endblock %}
+
+{% block head %}
+{{ bk.css() }}
+{{ pt.css() }}
+{% endblock %}
+
+{% block content %}
+{% set r = w.rates %}
+{% set home = '/stats/biscuit/toast' %}
+<div class="bk bk-app{% if bk_look() == 'dark' %} dark{% endif %}">
+  <h1 class="sr-only">Toast wallet</h1>
+  <div class="bk-band"><div class="bk-wrap">
+  {{ bk.top(status, life.balance, deposit_step, home, title='Toast', account=false, fmt=odds_fmt) }}
+  </div></div>
+  <div class="bk-wrap bk-body">
+  <section class="pt pt-toast" aria-labelledby="tw-title">
+    {{ pt.head('toast', 'Toast') }}
+    <div class="pt-body">
+
+    {% if step == 'done' and ok and not err %}
+      {{ pt.receipt('Money moved' if do == 'add' else 'Bucks are in Biscuit', ok, '/stats/biscuit', 'Back to Biscuit', home ~ '?do=' ~ do, 'Open Toast') }}
+
+    {% elif review %}
+      {{ pt.steps(2) }}
+      <h2 id="tw-title">{% if do == 'add' %}Review your transfer{% elif pay == 'jelly' %}Review your JellyCash plan{% else %}Review your purchase{% endif %}</h2>
+      <p class="pt-sub">Check the numbers. Nothing moves until you confirm.</p>
+      {% if do == 'add' %}
+      <dl class="pt-rows">
+        <div><dt>From</dt><dd>Biscuit balance</dd></div>
+        <div><dt>You send</dt><dd>₳{{ '{:,}'.format(review.chips) }}</dd></div>
+        <div><dt>Rate</dt><dd>₳{{ '{:,}'.format(cpt) }} = ₶1</dd></div>
+        <div><dt>Fee</dt><dd>₶0.00</dd></div>
+        <div class="total"><dt>You get</dt><dd>₶{{ '{:,.2f}'.format(review.toast) }}</dd></div>
+        <div><dt>Worth today</dt><dd>${{ '{:,.2f}'.format(review.usd) }}</dd></div>
+      </dl>
+      <p class="pt-fine">Toast aims for ₯1.00 but can move. Today ₶1 = ₯{{ '%.4f'|format(r.peg) }}.</p>
+      <form method="post" action="/stats/biscuit/toast/cashout" class="pt-actions">
+        <input type="hidden" name="chips" value="{{ review.chips }}">
+        <input type="hidden" name="_back" value="{{ home }}?do=add&step=done">
+        <button class="pt-btn" type="submit">Move ₳{{ '{:,}'.format(review.chips) }} to Toast</button>
+        <a class="pt-btn ghost" href="{{ home }}?do=add&amount={{ review.chips }}">Edit amount</a>
+      </form>
+      {% elif pay == 'jelly' %}
+      <dl class="pt-rows">
+        <div><dt>You get in Biscuit</dt><dd>₳{{ '{:,}'.format(review.chips) }} now</dd></div>
+        <div><dt>Paid with</dt><dd>JellyCash, {{ parts }} parts from your Toast</dd></div>
+        <div class="total"><dt>Total you pay</dt><dd>₶{{ '{:,.2f}'.format(review.toast) }}</dd></div>
+      </dl>
+      <h3>Payment schedule</h3>
+      <ol class="pt-sched">
+        {% for p in review.parts %}<li><i aria-hidden="true"></i><b>₶{{ '{:,.2f}'.format(p) }}</b><span>{% if loop.first %}Today{% elif loop.index == 2 %}Next week{% else %}In {{ loop.index - 1 }} weeks{% endif %}</span></li>{% endfor %}
+      </ol>
+      <p class="pt-fine" style="margin-top:12px">Each part comes out of your Toast wallet as the week's games are played. A part your wallet can't cover waits a week and counts as late.{% if review.now_short %} <strong>Your wallet can't cover today's part, so it starts late.</strong>{% endif %}</p>
+      <form method="post" action="/stats/biscuit/toast/jelly" class="pt-actions">
+        <input type="hidden" name="toast" value="{{ review.toast }}">
+        <input type="hidden" name="_back" value="{{ home }}?do=send&step=done">
+        <button class="pt-btn" type="submit">Agree and pay in {{ parts }}</button>
+        <a class="pt-btn ghost" href="{{ home }}?do=send&pay=jelly&amount={{ review.toast }}">Edit</a>
+      </form>
+      {% else %}
+      <dl class="pt-rows">
+        <div><dt>From</dt><dd>Toast balance</dd></div>
+        <div><dt>You pay</dt><dd>₶{{ '{:,.2f}'.format(review.toast) }}</dd></div>
+        <div><dt>Rate</dt><dd>₶1 = ₳{{ '{:,}'.format(cpt) }}</dd></div>
+        <div><dt>Fee</dt><dd>₶0.00</dd></div>
+        <div class="total"><dt>You get in Biscuit</dt><dd>₳{{ '{:,}'.format(review.chips) }}</dd></div>
+      </dl>
+      <form method="post" action="/stats/biscuit/toast/buy" class="pt-actions">
+        <input type="hidden" name="toast" value="{{ review.toast }}">
+        <input type="hidden" name="_back" value="{{ home }}?do=send&step=done">
+        <button class="pt-btn" type="submit">Send ₳{{ '{:,}'.format(review.chips) }} to Biscuit</button>
+        <a class="pt-btn ghost" href="{{ home }}?do=send&pay=toast&amount={{ review.toast }}">Edit amount</a>
+      </form>
+      {% endif %}
+
+    {% else %}
+      <div class="pt-hero">
+        <h2 id="tw-title" class="sr-only">Your Toast balance</h2>
+        <span class="pt-sub">Toast balance</span>
+        <span class="pt-big">₶{{ '{:,.2f}'.format(w.toast) }}</span>
+        <span class="pt-sub">${{ '{:,.2f}'.format(w.usd) }} today{% if w.owed %} • <span class="pt-down">₶{{ '{:,.2f}'.format(w.owed) }} owed to JellyCash</span>{% endif %}</span>
+      </div>
+
+      {% if hooks %}
+      <div class="pt-ad">
+        <p><strong>Keep your winnings warm.</strong> Move chips to Toast Wallet (₶1.00 = ₯1.00) in one tap.</p>
+        <p>Backed 1:1 by Pro League Bourse Reserves. Zero volatility. Pure Toast.</p>
+        <p>Need chips now? Buy ₳ instantly with Toast—or split it 4 ways with JellyCash.</p>
+      </div>
+      {% endif %}
+
+      {% if chart %}
+      <figure class="pt-chart">
+        <svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Price of ₶1 in ₯ over the last {{ chart_n }} rate steps, from ₯{{ '%.2f'|format(chart_lo) }} to ₯{{ '%.2f'|format(chart_hi) }}. Today ₯{{ '%.4f'|format(r.peg) }}.">
+          <line x1="0" x2="600" y1="{{ chart_one }}" y2="{{ chart_one }}" stroke="#c9b08c" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+          <polyline points="{{ chart }}" fill="none" stroke="{{ '#1a7f4b' if r.pegged else '#c0392b' }}" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <figcaption><span>₶1 = ₯{{ '%.4f'|format(r.peg) }}{% if not r.pegged %} • <span class="pt-down">Off peg</span>{% endif %}</span><span>Low ₯{{ '%.2f'|format(chart_lo) }} • dashed line ₯1.00</span></figcaption>
+      </figure>
+      {% endif %}
+
+      <nav class="pt-seg" aria-label="What do you want to do?">
+        <a href="{{ home }}?do=add"{% if do == 'add' %} aria-current="page"{% endif %}>Add from Biscuit</a>
+        <a href="{{ home }}?do=send"{% if do == 'send' %} aria-current="page"{% endif %}>Send to Biscuit</a>
+      </nav>
+      {{ pt.steps(1) }}
+      {% if err %}<p class="pt-error" role="alert">{{ err }}</p>{% endif %}
+
+      {% if do == 'add' %}
+      <form method="get" action="{{ home }}" class="pt-form">
+        <input type="hidden" name="do" value="add"><input type="hidden" name="step" value="review">
+        <div>
+          <label class="pt-label" for="tw-amt">How many bucks to move?</label>
+          <div class="pt-amount"><span aria-hidden="true">₳</span><input id="tw-amt" name="amount" type="text" inputmode="numeric" autocomplete="off" required
+            value="{{ amount or (life.balance if hooks else '') }}" aria-describedby="tw-amt-hint"></div>
+          <span class="pt-hint" id="tw-amt-hint">You have ₳{{ '{:,}'.format(life.balance) }} in Biscuit. ₳{{ '{:,}'.format(cpt) }} becomes ₶1.</span>
+        </div>
+        <button class="pt-btn" type="submit">Review</button>
+      </form>
+      {% else %}
+      <form method="get" action="{{ home }}" class="pt-form">
+        <input type="hidden" name="do" value="send"><input type="hidden" name="step" value="review">
+        <div>
+          <label class="pt-label" for="tw-send">How much Toast to spend?</label>
+          <div class="pt-amount"><span aria-hidden="true">₶</span><input id="tw-send" name="amount" type="text" inputmode="decimal" autocomplete="off" required value="{{ amount }}" aria-describedby="tw-send-hint"></div>
+          <span class="pt-hint" id="tw-send-hint">₶1 buys ₳{{ '{:,}'.format(cpt) }} in Biscuit. You have ₶{{ '{:,.2f}'.format(w.toast) }}.</span>
+        </div>
+        <fieldset class="pt-opts">
+          <legend>Pay with</legend>
+          <label class="pt-opt"><input type="radio" name="pay" value="toast"{% if pay == 'toast' %} checked{% endif %}><span><b>Toast balance</b><b>₶{{ '{:,.2f}'.format(w.toast) }}</b><small>Paid in full now. No fee.</small></span></label>
+          <label class="pt-opt"><input type="radio" name="pay" value="jelly"{% if pay == 'jelly' %} checked{% endif %}><span><b><span class="jelly-mark" style="font-size:14px;padding:2px 8px">JellyCash.</span> Pay in {{ parts }}</b><b></b><small>{% if hooks %}Get every buck today. Pay a quarter now.{% else %}A quarter today, then a quarter each week from your Toast. Short weeks count as late.{% endif %}</small></span></label>
+        </fieldset>
+        <button class="pt-btn" type="submit">Review</button>
+      </form>
+      {% endif %}
+
+      {% if w.ledger %}
+      <h3>Activity</h3>
+      {% set tk = {'cash out': 'Added from Biscuit', 'buy chips': 'Sent to Biscuit', 'sweep': 'Auto sweep', 'jellycash': 'JellyCash'} %}
+      <ul class="pt-list">{% for x in w.ledger %}<li><span class="k"><b>{{ tk.get(x.kind, x.kind|capitalize) }}</b><span>{{ x.note }}</span></span><span class="a {{ 'pt-up' if x.units > 0 }}">{{ '+' if x.units > 0 else '−' }}₶{{ '{:,.2f}'.format(x.toast|abs) }}</span></li>{% endfor %}</ul>
+      {% endif %}
+
+      {% if not hooks %}
+      <form method="post" action="/stats/biscuit/toast/sweep" class="pt-switch">
+        <input type="hidden" name="_back" value="{{ home }}">
+        <p><strong>Auto sweep is {{ 'on' if w.sweep else 'off' }}.</strong><br><span class="pt-sub">Moves the profit on every Biscuit win here as it pays.</span></p>
+        <button class="pt-btn ghost" type="submit" name="sweep" value="{{ '0' if w.sweep else '1' }}">Turn Auto Sweep {{ 'Off' if w.sweep else 'On' }}</button>
+      </form>
+      {% endif %}
+    {% endif %}
+    </div>
+    <p class="pt-foot">Toast is play money inside Viperball. ₶1 = ₯{{ '%.4f'|format(r.peg) }} • ₯1 = {{ '%.4f'|format(r.bourse) }} basket • ${{ '%.4f'|format(r.usd_basket) }} per basket. Toast aims for ₯1.00 and both rates move each week a season plays.</p>
+  </section>
+  </div>
+</div>
+{% endblock %}

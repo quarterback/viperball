@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% set own_flash = true %}
+{% import "_book_kit.html" as bk %}
+{% import "_partners.html" as pt %}
+{% block title %}Butter · Biscuit · Viperball Stats{% endblock %}
+
+{% block breadcrumb %}
+<div class="breadcrumb"><div class="container wide">
+  <a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/biscuit">Biscuit</a><span class="sep">/</span>Butter
+</div></div>
+{% endblock %}
+
+{% block head %}
+{{ bk.css() }}
+{{ pt.css() }}
+{% endblock %}
+
+{% block content %}
+{% set home = '/stats/biscuit/butter' %}
+<div class="bk bk-app{% if bk_look() == 'dark' %} dark{% endif %}">
+  <h1 class="sr-only">Butter card</h1>
+  <div class="bk-band"><div class="bk-wrap">
+  {{ bk.top(status, life.balance, deposit_step, home, title='Butter', account=false, fmt=odds_fmt) }}
+  </div></div>
+  <div class="bk-wrap bk-body">
+  <section class="pt pt-butter" aria-labelledby="bt-title">
+    {{ pt.head('butter', 'Butter') }}
+    <div class="pt-body">
+
+    {% if step == 'done' and ok and not err %}
+      {{ pt.receipt('Payment sent' if do == 'pay' else 'Cash added', ok, '/stats/biscuit', 'Back to Biscuit', home, 'View card') }}
+
+    {% elif review %}
+      {{ pt.steps(2) }}
+      <h2 id="bt-title">Review your cash draw</h2>
+      <p class="pt-sub">This goes on your Butter card and into your Biscuit balance.</p>
+      <dl class="pt-rows">
+        <div><dt>Cash to Biscuit</dt><dd>₳{{ '{:,}'.format(review.amount) }}</dd></div>
+        <div><dt>New card balance</dt><dd>₳{{ '{:,}'.format(review.new_balance) }}</dd></div>
+        <div><dt>APR</dt><dd>{{ '%g'|format(apr) }}%</dd></div>
+        <div><dt>Interest a week at that balance</dt><dd>₳{{ '{:,}'.format(review.week_interest) }}</dd></div>
+        <div class="total"><dt>Minimum due next week</dt><dd>₳{{ '{:,}'.format(review.min_due) }}</dd></div>
+      </dl>
+      <p class="pt-fine" style="margin-top:10px">Interest starts at once. Paying only the minimum keeps the rest charging {{ '%g'|format(apr) }}% APR, billed a twelfth each week.</p>
+      <form method="post" action="/stats/biscuit/credit" class="pt-actions">
+        <input type="hidden" name="action" value="butter"><input type="hidden" name="amount" value="{{ review.amount }}">
+        <input type="hidden" name="_back" value="{{ home }}?do=draw&step=done">
+        <button class="pt-btn" type="submit">Draw ₳{{ '{:,}'.format(review.amount) }}</button>
+        <a class="pt-btn ghost" href="{{ home }}?do=draw&amount={{ review.amount }}">Edit amount</a>
+      </form>
+
+    {% else %}
+      <h2 id="bt-title" class="sr-only">Your Butter card</h2>
+      <div class="butter-card" role="img" aria-label="Butter card. ₳{{ '{:,}'.format(avail) }} available of a ₳{{ '{:,}'.format(limit) }} limit at {{ '%g'|format(apr) }}% APR.">
+        <span class="bc-m" aria-hidden="true">Butter</span>
+        <span class="bc-v" aria-hidden="true"><small>Available</small>₳{{ '{:,}'.format(avail) }}</span>
+        <span class="bc-l" aria-hidden="true">Limit ₳{{ '{:,}'.format(limit) }} • {{ '%g'|format(apr) }}% APR</span>
+      </div>
+      {% if hooks %}<p class="pt-sub" style="text-align:center">Never miss a bet. Butter covers anything over your balance at checkout, and your winnings pay it down on their own.</p>{% endif %}
+      {% if st.collections %}<p class="pt-error" role="alert">Butter is closed while your Biscuit account is in collections. Every payout goes to what you owe.</p>{% endif %}
+
+      <h3>Statement</h3>
+      <div class="butter-meter" role="img" aria-label="₳{{ '{:,}'.format(used) }} used of ₳{{ '{:,}'.format(limit) }}"><span style="width: {{ ((used / limit * 100) if limit else 0)|round(1) }}%"></span></div>
+      <dl class="pt-rows">
+        <div><dt>Card balance</dt><dd>₳{{ '{:,}'.format(used) }}</dd></div>
+        <div><dt>Minimum due this week</dt><dd>₳{{ '{:,}'.format(b.due if b else 0) }}</dd></div>
+        <div><dt>Interest a week at this balance</dt><dd{% if used %} class="pt-down"{% endif %}>₳{{ '{:,}'.format(week_interest) }}</dd></div>
+        <div><dt>Biscuit Score</dt><dd>{{ sc.score }} • {{ sc.band }}</dd></div>
+      </dl>
+
+      <nav class="pt-seg" aria-label="What do you want to do?">
+        <a href="{{ home }}?do=pay"{% if do == 'pay' %} aria-current="page"{% endif %}>Pay card</a>
+        <a href="{{ home }}?do=draw"{% if do == 'draw' %} aria-current="page"{% endif %}>Draw cash</a>
+      </nav>
+      {% if err %}<p class="pt-error" role="alert">{{ err }}</p>{% endif %}
+
+      {% if do == 'pay' %}
+        {% if b and used %}
+        {% set minimum = [b.due or min_due, used]|min %}
+        <form method="post" action="/stats/biscuit/credit" class="pt-form">
+          <input type="hidden" name="action" value="pay"><input type="hidden" name="loan" value="{{ b.id }}">
+          <input type="hidden" name="_back" value="{{ home }}?do=pay&step=done">
+          <fieldset class="pt-opts">
+            <legend>How much to pay from your Biscuit balance?</legend>
+            <label class="pt-opt"><input type="radio" name="amount" value="{{ used }}"{% if not hooks %} checked{% endif %}><span><b>Full balance</b><b>₳{{ '{:,}'.format(used) }}</b><small>No more interest on this card</small></span></label>
+            <label class="pt-opt"><input type="radio" name="amount" value="{{ minimum }}"{% if hooks %} checked{% endif %}><span><b>Minimum</b><b>₳{{ '{:,}'.format(minimum) }}</b><small>The rest keeps charging {{ '%g'|format(apr) }}% APR</small></span></label>
+          </fieldset>
+          <span class="pt-hint">You have ₳{{ '{:,}'.format(life.balance) }} in Biscuit.</span>
+          <button class="pt-btn" type="submit">Pay now</button>
+        </form>
+        {% else %}<p class="pt-sub">Nothing to pay. Your card balance is ₳0.</p>{% endif %}
+      {% else %}
+        {{ pt.steps(1) }}
+        <form method="get" action="{{ home }}" class="pt-form">
+          <input type="hidden" name="do" value="draw"><input type="hidden" name="step" value="review">
+          <div>
+            <label class="pt-label" for="bt-amt">How much cash to draw?</label>
+            <div class="pt-amount"><span aria-hidden="true">₳</span><input id="bt-amt" name="amount" type="text" inputmode="numeric" autocomplete="off" required value="{{ amount or ([100000, avail]|min if hooks else '') }}" aria-describedby="bt-amt-hint"></div>
+            <span class="pt-hint" id="bt-amt-hint">Up to ₳{{ '{:,}'.format(avail) }}. It goes straight to your Biscuit balance.</span>
+          </div>
+          <button class="pt-btn" type="submit"{% if not avail %} disabled{% endif %}>Review</button>
+        </form>
+      {% endif %}
+
+      {% if acts %}
+      <h3>Card activity</h3>
+      <ul class="pt-list">{% for r in acts %}<li><span class="k"><b>{{ 'Payment' if r.amount < 0 else 'Charge' }}</b><span>{{ r.note }}</span></span><span class="a">{{ '+' if r.amount > 0 else '−' }}₳{{ '{:,}'.format(r.amount|abs) }}</span></li>{% endfor %}</ul>
+      {% endif %}
+    {% endif %}
+    </div>
+    <p class="pt-foot">Butter is a play money card inside Viperball. Each week of games is one billing cycle. Minimum due is ₳{{ '{:,}'.format(min_floor) }} or {{ (min_pct * 100)|int }}% of the balance, whichever is more. A missed payment costs ₳{{ '{:,}'.format(late_fee) }}.{% if hooks %} Your host can raise your limit.{% endif %}</p>
+  </section>
+  </div>
+</div>
+{% endblock %}

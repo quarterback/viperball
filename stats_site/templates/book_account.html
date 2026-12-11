@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% set own_flash = true %}{# Biscuit shows its own notes #}
 {% import "_book_kit.html" as bk %}
+{% import "_partners.html" as pt %}
 {% block title %}Your account · Biscuit · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
@@ -11,6 +12,7 @@
 
 {% block head %}
 {{ bk.css() }}
+{{ pt.css() }}
 {% endblock %}
 
 {% block content %}
@@ -62,60 +64,8 @@
   </dl>
   <p class="dim bk-small">{{ bk.money(life.staked) }} Wagered • {{ life.win_rate }}% Win Rate • {{ life.open }} Open ({{ bk.money(life.open_stake) }}){% if life.in_play %} • {{ bk.money(life.in_play) }} in Positions and Entries{% endif %} • {{ bk.money(life.put_in) }} Deposited</p>
 
-  {% set r = toast.rates %}
-  <h2 id="toast-h">Toast Wallet{{ bk.info('i-toast', 'Toast (₶) holds money off the betting table. ₳' ~ '{:,}'.format(chips_per_toast) ~ ' moves in as ₶1, and ₶1 buys ₳' ~ '{:,}'.format(chips_per_toast) ~ ' back. Toast aims for ₯1.00 against the Bourse, which floats. Both move each week a season plays.', 'About the Toast Wallet') }}</h2>
-  <div class="bk-toast">
-  {% if hooks %}
-    <p class="bk-toast-ad"><strong>Keep your winnings warm.</strong> Move chips to Toast Wallet (₶1.00 = ₯1.00) in one tap.</p>
-    <p class="bk-toast-ad">Backed 1:1 by Pro League Bourse Reserves. Zero volatility. Pure Toast.</p>
-    <p class="bk-toast-ad">Need chips now? Buy ₳ instantly with Toast—or split it 4 ways with JellyCash.</p>
-  {% else %}
-    <p>Toast aims for ₯1.00 but it moves. Today ₶1 = ₯{{ '%.4f'|format(r.peg) }}{% if fx_low < 0.99 %}, and it has been as low as ₯{{ '%.2f'|format(fx_low) }}{% endif %}. The Bourse floats too, so what Toast is worth in dollars changes every week.</p>
-  {% endif %}
-  <dl class="bk-figs bk-toast-figs">
-    <div><dt>In Toast</dt><dd>₶{{ '{:,.2f}'.format(toast.toast) }}</dd></div>
-    <div><dt>In Dollars</dt><dd>${{ '{:,.2f}'.format(toast.usd) }}</dd></div>
-    <div><dt>JellyCash Owed</dt><dd class="{{ 'down' if toast.owed }}">₶{{ '{:,.2f}'.format(toast.owed) }}</dd></div>
-    <div><dt>₳1,000 Is</dt><dd>${{ '%.2f'|format(r.usd_per_1000_chips) }}</dd></div>
-  </dl>
-  <p class="dim bk-small">₶1 = ₯{{ '%.4f'|format(r.peg) }}{% if not r.pegged %} <span class="bk-tag lost">Off Peg</span>{% endif %} • ₯1 = {{ '%.4f'|format(r.bourse) }} Basket • ${{ '%.4f'|format(r.usd_basket) }} per Basket{% if usd_mode == 'daily' %} (Today){% endif %} • ₶1 = ${{ '%.4f'|format(r.usd_per_toast) }}</p>
-  <div class="bk-toast-forms">
-    <form method="post" action="/stats/biscuit/toast/cashout">
-      <label for="tw-chips">Move Bucks to Toast</label>
-      <input class="bk-field" type="number" id="tw-chips" name="chips" min="1" max="{{ life.balance }}" step="1" inputmode="numeric" required{% if hooks %} value="{{ life.balance }}"{% endif %}>
-      <button class="bk-btn go" type="submit">Move to Toast</button>
-      <p class="dim bk-small">₳{{ '{:,}'.format(chips_per_toast) }} = ₶1. Buy bucks back any time.</p>
-    </form>
-    <form method="post" action="/stats/biscuit/toast/buy">
-      <label for="tw-buy">Buy Bucks with Toast</label>
-      <input class="bk-field" type="number" id="tw-buy" name="toast" min="0.01" max="{{ toast.toast }}" step="0.01" inputmode="decimal" required>
-      <button class="bk-btn" type="submit">Buy Bucks</button>
-      <p class="dim bk-small">₶1 = ₳{{ '{:,}'.format(chips_per_toast) }}.</p>
-    </form>
-    <form method="post" action="/stats/biscuit/toast/jelly">
-      <label for="tw-jelly">JellyCash: Pay in {{ jelly_parts }}</label>
-      <input class="bk-field" type="number" id="tw-jelly" name="toast" min="0.04" step="0.01" inputmode="decimal" required>
-      <button class="bk-btn" type="submit">Split with JellyCash</button>
-      <p class="dim bk-small">{% if hooks %}Get every buck today. Pay a quarter now.{% else %}You get the bucks now and pay a quarter of the Toast today and a quarter each week after. A part your wallet can't cover waits and counts as late. The debt is in Toast.{% endif %}</p>
-    </form>
-  </div>
-  {% if not hooks %}
-  <form method="post" action="/stats/biscuit/toast/sweep" class="bk-toast-sweep">
-    <input type="hidden" name="_back" value="/stats/biscuit#toast-h">
-    <p><strong>Auto Sweep • {{ 'On' if toast.sweep else 'Off' }}</strong> Move the profit on every win to Toast as it pays, so it stays off the table.</p>
-    <button class="bk-btn" type="submit" name="sweep" value="{{ '0' if toast.sweep else '1' }}">Turn Auto Sweep {{ 'Off' if toast.sweep else 'On' }}</button>
-  </form>
-  {% endif %}
-  {% if jelly %}
-  <h3>JellyCash Plans</h3>
-  <ul class="bk-ledger">{% for p in jelly %}<li><span class="k"><b>Plan {{ p.id }} • {{ p.paid }} of {{ p.parts }} Paid{% if p.late %} • Late {{ p.late }}x{% endif %}</b><span class="dim">₳{{ '{:,}'.format(p.chips) }} for ₶{{ '{:,.2f}'.format(p.toast) }}</span></span><span class="a">{% if p.status == 'paid' %}Paid{% else %}₶{{ '{:,.2f}'.format(p.owed) }} Owed{% endif %}</span></li>{% endfor %}</ul>
-  {% endif %}
-  {% if toast.ledger %}
-  <h3>Toast Changes</h3>
-  {% set tk = {'cash out': 'From Bucks', 'buy chips': 'Bought Bucks', 'sweep': 'Auto Sweep', 'jellycash': 'JellyCash Part'} %}
-  <ul class="bk-ledger">{% for x in toast.ledger %}<li><span class="k"><b>{{ tk.get(x.kind, x.kind|capitalize) }}</b><span class="dim">{{ x.note }}</span></span><span class="a {{ 'up' if x.units > 0 else '' }}">{{ '+' if x.units > 0 else '−' }}₶{{ '{:,.2f}'.format(x.toast|abs) }}<small class="dim">₶{{ '{:,.2f}'.format(x.wallet) }}</small></span></li>{% endfor %}</ul>
-  {% endif %}
-  </div>
+  <h2 id="toast-h">Wallets and Pay{{ bk.info('i-toast', 'Toast, JellyCash and Butter are separate services connected to your Biscuit account. Toast holds money off the betting table, JellyCash splits what you borrow into weekly payments, and Butter is a credit card. All of it is play money.', 'About connected services') }}</h2>
+  {{ pt.tiles(ps, hooks) }}
 
   <h2 id="usd-h">In Dollars{{ bk.info('i-usd', 'Each deposit counts at the rates on the day it went in. Worth Now counts bucks, Toast and money in play at today\'s rates, less JellyCash owed. Betting is what bets, markets and contests did, each at its own day\'s rates. Currency is the rest: what the Toast peg and the Bourse did.', 'How the dollar figures work') }}</h2>
   <dl class="bk-figs">

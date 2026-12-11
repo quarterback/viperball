@@ -8040,7 +8040,7 @@ async def book_toast(request: Request, action: str):
     from starlette.responses import RedirectResponse
     from engine import dq_account, toast
     form = await request.form()
-    back, sep = _bk_back(form, "/stats/biscuit#toast-h")
+    back, sep = _bk_back(form, "/stats/biscuit/toast")
     try:
         if action == "cashout":
             res = toast.cash_out(_form_int(form, "chips", 0))
@@ -8161,7 +8161,7 @@ def book_credit(request: Request):
     }
     hooks = dq_credit.hooks()
     page = templates.TemplateResponse("book_credit.html", _ctx(
-        request, section="biscuit", sm=sm, sc=sc, terms=terms, hooks=hooks, life=dq_account.lifetime(),
+        request, section="biscuit", sm=sm, sc=sc, terms=terms, hooks=hooks, life=dq_account.lifetime(), ps=_pt_summary(),
         status=dq_account.status(), deposit_step=dq_account.DEPOSIT_STEP,
         odds_fmt=dq_account.setting("odds") if dq_account.setting("odds") in dq_account.ODDS_FORMATS else "trade",
         err=request.query_params.get("err"), ok=request.query_params.get("ok"),
@@ -8208,6 +8208,170 @@ async def book_credit_act(request: Request):
     except ValueError as e:
         return RedirectResponse(back + sep + "err=" + quote(str(e)), status_code=303)
     return RedirectResponse(back + (sep + "ok=" + quote(msg) if msg else ""), status_code=303)
+
+
+# ── Partner apps: Toast, JellyCash and Butter ───────────────────────────────
+# Each is drawn as its own service connected to Biscuit. Money moves take two
+# steps: the amount, then a review of exactly what happens, then a receipt.
+
+def _pt_num(raw, as_float=False):
+    try:
+        s = str(raw or "").replace(",", "").replace("₳", "").replace("₶", "").strip()
+        return float(s) if as_float else int(float(s))
+    except ValueError:
+        return 0
+
+
+def _pt_ctx(request: Request, **kw) -> dict:
+    from engine import dq_account
+    q = request.query_params
+    return dict(
+        section="biscuit", life=dq_account.lifetime(), status=dq_account.status(),
+        deposit_step=dq_account.DEPOSIT_STEP, hooks=dq_account.setting("hooks") == "1",
+        odds_fmt=dq_account.setting("odds") if dq_account.setting("odds") in dq_account.ODDS_FORMATS else "trade",
+        err=q.get("err"), ok=q.get("ok"), step=q.get("step") or "", **kw)
+
+
+def _pt_summary() -> dict:
+    """What the partner tiles show: the Toast wallet, JellyCash owed, Butter."""
+    from engine import dq_credit, toast
+    w = toast.wallet()
+    try:
+        sm = dq_credit.summary()
+        jl = [l for l in sm["loans"] if l["product"] in ("pay4", "monthly", "advance")]
+        return {"toast": w, "jelly_owed": sum(l["balance"] for l in jl), "jelly_n": len(jl) + sum(1 for p in toast.plans() if p["status"] == "open"),
+                "jelly_toast": w["owed"], "butter_avail": sm["butter_avail"],
+                "butter_limit": sm["state"]["butter_limit"], "butter_used": sm["butter_used"]}
+    except Exception:
+        _logger.debug("partner summary failed", exc_info=True)
+        return {"toast": w, "jelly_owed": 0, "jelly_n": 0, "jelly_toast": w["owed"], "butter_avail": 0,
+                "butter_limit": 0, "butter_used": 0}
+
+
+@router.get("/biscuit/toast", response_class=HTMLResponse)
+def book_toast_app(request: Request):
+    """The Toast Wallet: add bucks, send them back to Biscuit (with Toast or
+    with JellyCash), the price of Toast, and the wallet's activity."""
+    from engine import toast, dq_account
+    q = request.query_params
+    do = q.get("do") if q.get("do") in ("add", "send") else "add"
+    pay = q.get("pay") if q.get("pay") in ("toast", "jelly") else None
+    w = toast.wallet()
+    hist = list(reversed(toast.history(30)))
+    pts, lo, hi = "", 1.0, 1.0
+    if len(hist) > 1:
+        vals = [h["peg"] for h in hist]
+        lo, hi = min(vals + [1.0]), max(vals + [1.0])
+        span = (hi - lo) or 0.01
+        n = len(vals) - 1
+        pts = " ".join(f"{i * 600 / n:.1f},{110 - (v - lo) * 100 / span:.1f}" for i, v in enumerate(vals))
+        one = 110 - (1.0 - lo) * 100 / span
+    else:
+        one = 60
+    ctx = _pt_ctx(request, w=w, do=do, chart=pts, chart_one=round(one, 1), chart_lo=lo, chart_hi=hi,
+                  chart_n=len(hist), cpt=toast.CHIPS_PER_TOAST, parts=toast.JELLY_PARTS)
+    if ctx["hooks"] and pay is None:
+        pay = "jelly"           # the studied default: split it
+    ctx["pay"] = pay or "toast"
+    r = w["rates"]
+    review = None
+    if ctx["step"] == "review" and not ctx["err"]:
+        if do == "add":
+            chips = _pt_num(q.get("amount"))
+            bal = ctx["life"]["balance"]
+            if chips < 1:
+                ctx["err"] = "Enter an amount of ₳1 or more."
+            elif chips > bal:
+                ctx["err"] = f"Your Biscuit balance is ₳{bal:,}. Enter that much or less."
+            else:
+                t = chips / toast.CHIPS_PER_TOAST
+                review = {"chips": chips, "toast": t, "usd": t * r["usd_per_toast"]}
+        else:
+            amt = round(_pt_num(q.get("amount"), True), 2)
+            units = toast.to_units(amt)
+            if units < toast.JELLY_PARTS:
+                ctx["err"] = "Enter ₶0.01 or more."
+            elif ctx["pay"] == "toast" and units > w["units"]:
+                ctx["err"] = f"Your Toast balance is ₶{w['toast']:,.2f}. Enter that much or less, or pay with JellyCash."
+            else:
+                review = {"toast": amt, "chips": int(units * (1 - toast.SPREAD)), "usd": amt * r["usd_per_toast"]}
+                if ctx["pay"] == "jelly":
+                    review["parts"] = [p / toast.CHIPS_PER_TOAST for p in toast._parts(units)]
+                    review["now_short"] = toast._parts(units)[0] > w["units"]
+    ctx["review"] = review
+    ctx["amount"] = q.get("amount") or ""
+    return templates.TemplateResponse("book_toast.html", _ctx(request, **ctx))
+
+
+@router.get("/biscuit/jellycash", response_class=HTMLResponse)
+def book_jelly_app(request: Request):
+    """JellyCash: pay later plans, a review with the full schedule and cost,
+    and every plan you have open."""
+    import math
+    from engine import dq_account, dq_credit, toast
+    q = request.query_params
+    mult = dq_account.status()["mult"]
+    sc = dq_credit.score()
+    plan = q.get("plan") if q.get("plan") in ("pay4", "monthly") else "pay4"
+    terms = {"fee": dq_credit.JELLY_FEE, "pay4_min": 10_000, "pay4_max": int(dq_credit.PAY4_MAX * mult),
+             "mo_min": 100_000, "mo_max": int(dq_credit.MONTHLY_MAX * mult), "mo_term": dq_credit.MONTHLY_TERM,
+             "mo_apr": sc["monthly_apr"], "pay4_apr": dq_credit.apr_of(100_000, int(100_000 * (1 + dq_credit.JELLY_FEE) / 4), 4),
+             "late_fee": dq_credit.LATE_FEE, "advance_share": dq_credit.ADVANCE_SHARE, "advance_fee": dq_credit.ADVANCE_FEE}
+    ctx = _pt_ctx(request, plan=plan, terms=terms, sc=sc)
+    review = None
+    if ctx["step"] == "review" and not ctx["err"]:
+        amt = _pt_num(q.get("amount"))
+        lo, hi = (terms["pay4_min"], terms["pay4_max"]) if plan == "pay4" else (terms["mo_min"], terms["mo_max"])
+        if not lo <= amt <= hi:
+            ctx["err"] = f"{'Pay in 4' if plan == 'pay4' else 'Monthly'} lends ₳{lo:,} to ₳{hi:,}. Change the amount."
+        elif plan == "pay4":
+            fee = int(round(amt * dq_credit.JELLY_FEE))
+            inst = int(math.ceil((amt + fee) / 4))
+            review = {"amount": amt, "n": 4, "inst": inst, "cost": fee, "total": inst * 4,
+                      "apr": dq_credit.apr_of(amt, inst, 4), "kind": "fee"}
+        else:
+            inst = dq_credit.amortize(amt, sc["monthly_apr"], dq_credit.MONTHLY_TERM)
+            review = {"amount": amt, "n": dq_credit.MONTHLY_TERM, "inst": inst, "total": inst * dq_credit.MONTHLY_TERM,
+                      "cost": inst * dq_credit.MONTHLY_TERM - amt, "apr": sc["monthly_apr"], "kind": "interest"}
+    open_ = [l for l in dq_credit.loans() if l["product"] in ("pay4", "monthly", "advance")]
+    for l in open_:
+        l["paid_n"] = max(0, int(l["term"] or 0) - math.ceil(l["balance"] / l["installment"])) if l.get("installment") else 0
+    ctx.update(review=review, amount=q.get("amount") or "", loans=open_, toast_plans=toast.plans(),
+               collections=bool(dq_credit.state()["collections"]))
+    return templates.TemplateResponse("book_jelly.html", _ctx(request, **ctx))
+
+
+@router.get("/biscuit/butter", response_class=HTMLResponse)
+def book_butter_app(request: Request):
+    """Butter: the card, its statement, paying it and drawing on it."""
+    from engine import dq_account, dq_credit
+    q = request.query_params
+    sm = dq_credit.summary()
+    sc = sm["score"]
+    st = sm["state"]
+    b = sm["butter"]
+    apr = b["apr"] if b else sc["butter_apr"]
+    used = sm["butter_used"]
+    do = q.get("do") if q.get("do") in ("pay", "draw") else "draw"
+    ctx = _pt_ctx(request, sm=sm, sc=sc, st=st, b=b, apr=apr, used=used, do=do,
+                  limit=st["butter_limit"], avail=sm["butter_avail"],
+                  min_due=(max(dq_credit.MIN_DUE, int(used * dq_credit.MIN_DUE_PCT)) if used else 0),
+                  week_interest=int(round(used * apr / 1200)), late_fee=dq_credit.LATE_FEE,
+                  min_pct=dq_credit.MIN_DUE_PCT, min_floor=dq_credit.MIN_DUE)
+    review = None
+    if ctx["step"] == "review" and do == "draw" and not ctx["err"]:
+        amt = _pt_num(q.get("amount"))
+        if amt < 1:
+            ctx["err"] = "Enter an amount of ₳1 or more."
+        elif amt > sm["butter_avail"]:
+            ctx["err"] = f"Butter has ₳{sm['butter_avail']:,} available. Lower the amount."
+        else:
+            nb = used + amt
+            review = {"amount": amt, "new_balance": nb, "week_interest": int(round(nb * apr / 1200)),
+                      "min_due": max(dq_credit.MIN_DUE, int(nb * dq_credit.MIN_DUE_PCT))}
+    acts = [r for r in dq_account.ledger(limit=300) if str(r.get("note") or "").startswith("Butter")][:15]
+    ctx.update(review=review, amount=q.get("amount") or "", acts=acts)
+    return templates.TemplateResponse("book_butter.html", _ctx(request, **ctx))
 
 
 @router.get("/biscuit/personas", response_class=HTMLResponse)
@@ -8535,7 +8699,7 @@ def book_account(request: Request):
     from engine import toast
     return templates.TemplateResponse("book_account.html", _ctx(
         request, section="biscuit",
-        toast=toast.wallet(), usd=toast.report(), fx_hist=toast.history(8), jelly=toast.plans(),
+        toast=toast.wallet(), usd=toast.report(), ps=_pt_summary(), fx_hist=toast.history(8), jelly=toast.plans(),
         usd_days=toast.usd_days(7), usd_mode=toast.FX_MODE, show_usd=dq_account.setting("usd") == "1",
         jelly_parts=toast.JELLY_PARTS, chips_per_toast=toast.CHIPS_PER_TOAST,
         fx_low=min([h["peg"] for h in toast.history(200)] or [1.0]), life=life, curve_points=pts, saves=saves, ledger=led,

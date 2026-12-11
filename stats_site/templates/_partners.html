@@ -1,0 +1,199 @@
+{# Partner apps inside Biscuit: Toast, JellyCash and Butter.
+
+   Each one is drawn as a separate service connected to Biscuit, the way
+   PayPal, Klarna, a card issuer or Robinhood appear inside another app:
+   its own mark, colors, type and voice, inside a sheet with a close button
+   back to Biscuit. Every money move takes two steps, Review and Confirm,
+   and ends on a receipt. #}
+
+{% macro css() %}
+<style>
+.pt { --pt-bg: #ffffff; --pt-ink: #111111; --pt-sub: #555555; --pt-line: #e6e6e6; --pt-soft: #f6f6f6;
+  --pt-accent: #111111; --pt-on-accent: #ffffff; --pt-radius: 16px; --pt-btn-radius: 999px;
+  --pt-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--pt-font); color: var(--pt-ink); background: var(--pt-bg); border: 1px solid var(--pt-line);
+  border-radius: 24px; max-width: 560px; margin: 24px auto 40px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.08); }
+.pt * { box-sizing: border-box; }
+.pt a { color: var(--pt-accent-text, var(--pt-accent)); }
+.pt-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--pt-line); }
+.pt-head .pt-close { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%;
+  color: var(--pt-ink); text-decoration: none; font-size: 22px; line-height: 1; background: var(--pt-soft); }
+.pt-head .pt-close:hover { background: var(--pt-line); }
+.pt-link { font-size: 12px; color: var(--pt-sub); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--pt-soft); }
+.pt-link::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #1a9e5c; }
+.pt-body { padding: 20px 22px 24px; }
+.pt-foot { padding: 12px 22px 16px; border-top: 1px solid var(--pt-line); font-size: 12px; color: var(--pt-sub); }
+.bk .pt h2, .pt h2 { font-family: var(--pt-font) !important; color: var(--pt-ink) !important; font-size: 20px !important; margin: 0 0 6px !important; font-weight: 600 !important; letter-spacing: -.01em !important; text-transform: none !important; line-height: 1.25 !important; }
+.bk .pt h3, .pt h3 { font-family: var(--pt-font) !important; color: var(--pt-ink) !important; font-size: 15px !important; margin: 22px 0 8px !important; font-weight: 600 !important; text-transform: none !important; letter-spacing: 0 !important; }
+.pt p { margin: 0 0 10px; line-height: 1.45; }
+.pt .pt-sub { color: var(--pt-sub); font-size: 14px; }
+.pt .pt-fine { color: var(--pt-sub); font-size: 12px; line-height: 1.45; }
+.pt-hero { text-align: center; padding: 8px 0 14px; }
+.pt-hero .pt-big { display: block; font-size: 44px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.pt-hero .pt-sub { display: block; margin-top: 4px; }
+.pt-up { color: #1a7f4b; } .pt-down { color: #c0392b; }
+.pt-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; background: var(--pt-soft); border-radius: 999px; margin: 14px 0 18px; }
+.pt-seg a { text-align: center; padding: 9px 10px; border-radius: 999px; text-decoration: none; color: var(--pt-sub); font-size: 14px; font-weight: 600; }
+.pt-seg a[aria-current="page"] { background: var(--pt-bg); color: var(--pt-ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.pt-form { display: grid; gap: 14px; }
+.pt-label { font-size: 14px; font-weight: 600; display: block; margin-bottom: 6px; }
+.pt-hint { font-size: 13px; color: var(--pt-sub); margin-top: 6px; display: block; }
+.pt-amount { display: flex; align-items: baseline; gap: 6px; border: 2px solid var(--pt-line); border-radius: var(--pt-radius); padding: 10px 16px; background: var(--pt-bg); }
+.pt-amount:focus-within { border-color: var(--pt-accent); }
+.pt-amount span { font-size: 28px; font-weight: 600; color: var(--pt-sub); }
+.pt-amount input { border: 0; outline: 0; font: inherit; font-size: 32px; font-weight: 600; width: 100%; background: transparent; color: var(--pt-ink); font-variant-numeric: tabular-nums; }
+.pt-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.pt-chips button { border: 1px solid var(--pt-line); background: var(--pt-bg); color: var(--pt-ink); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.pt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; padding: 12px 18px; border-radius: var(--pt-btn-radius);
+  border: 0; background: var(--pt-accent); color: var(--pt-on-accent); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none; }
+.pt a.pt-btn, .bk .pt a.pt-btn { color: var(--pt-on-accent); text-decoration: none; }
+.pt a.pt-btn.ghost, .bk .pt a.pt-btn.ghost { color: var(--pt-ink); }
+.pt-btn:hover { filter: brightness(1.08); }
+.pt-btn:focus-visible, .pt-seg a:focus-visible, .pt-close:focus-visible, .pt-opt input:focus-visible + span { outline: 3px solid var(--pt-focus, #2563eb); outline-offset: 2px; }
+.pt-btn.ghost { background: transparent; color: var(--pt-ink); border: 1px solid var(--pt-line); }
+.pt-btn[disabled] { opacity: .45; cursor: not-allowed; }
+.pt-actions { display: grid; gap: 10px; margin-top: 18px; }
+.pt-opts { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.pt-opts legend { font-size: 14px; font-weight: 600; margin-bottom: 6px; padding: 0; }
+.pt-opt { display: block; position: relative; cursor: pointer; }
+.pt-opt input { position: absolute; opacity: 0; }
+.pt-opt > span { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 14px 16px; border: 2px solid var(--pt-line); border-radius: var(--pt-radius); }
+.pt-opt b { font-weight: 600; }
+.pt-opt small { grid-column: 1 / -1; color: var(--pt-sub); font-size: 13px; }
+.pt-opt input:checked + span { border-color: var(--pt-accent); background: var(--pt-soft); }
+.pt-rows { margin: 0; border: 1px solid var(--pt-line); border-radius: var(--pt-radius); overflow: hidden; }
+.pt-rows div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--pt-line); font-size: 15px; }
+.pt-rows div:first-child { border-top: 0; }
+.pt-rows dt { color: var(--pt-sub); }
+.pt-rows dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.pt-rows .total { background: var(--pt-soft); }
+.pt-rows .total dt { color: var(--pt-ink); font-weight: 600; }
+.pt-steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 16px; font-size: 12px; color: var(--pt-sub); }
+.pt-steps li { flex: 1; padding-top: 8px; border-top: 3px solid var(--pt-line); }
+.pt-steps li[aria-current="step"], .pt-steps li.done { border-top-color: var(--pt-accent); color: var(--pt-ink); font-weight: 600; }
+.pt-sched { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; position: relative; }
+.pt-sched::before { content: ""; position: absolute; left: 12%; right: 12%; top: 13px; height: 2px; background: var(--pt-line); }
+.pt-sched li { position: relative; text-align: center; font-size: 13px; }
+.pt-sched i { display: block; width: 28px; height: 28px; margin: 0 auto 6px; border-radius: 50%; border: 2px solid var(--pt-accent); background: var(--pt-bg); }
+.pt-sched li.paid i { background: var(--pt-accent); }
+.pt-sched b { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pt-sched span { color: var(--pt-sub); font-size: 12px; }
+.pt-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--pt-line); }
+.pt-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--pt-line); font-size: 14px; }
+.pt-list .k { display: grid; gap: 2px; min-width: 0; }
+.pt-list .k span { color: var(--pt-sub); font-size: 12px; }
+.pt-list .a { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.pt-receipt { text-align: center; padding: 8px 0 4px; }
+.pt-receipt .pt-check { width: 64px; height: 64px; border-radius: 50%; margin: 4px auto 14px; display: flex; align-items: center; justify-content: center; background: var(--pt-accent); color: var(--pt-on-accent); font-size: 30px; }
+.pt-error { padding: 12px 14px; border-radius: 12px; background: #fdecea; color: #8a1c12; font-size: 14px; margin: 0 0 14px; }
+.pt-ad { padding: 14px 16px; border-radius: var(--pt-radius); background: var(--pt-ad-bg, var(--pt-soft)); margin: 0 0 16px; }
+.pt-ad p { margin: 0 0 4px; }
+.pt-ad p:last-child { margin: 0; }
+.pt-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid var(--pt-line); }
+.pt-switch p { margin: 0; font-size: 14px; }
+.pt-switch .pt-btn { width: auto; min-height: 40px; font-size: 14px; }
+.pt-chart { margin: 6px 0 4px; }
+.pt-chart svg { width: 100%; height: 120px; display: block; }
+.pt-chart figcaption { display: flex; justify-content: space-between; font-size: 12px; color: var(--pt-sub); }
+.pt-back { display: inline-block; margin-top: 12px; font-size: 14px; }
+
+/* Toast: a wallet. Warm crust brown on cream, a rounded face, lowercase mark. */
+.pt.pt-toast { --pt-bg: #fffaf2; --pt-soft: #f6ebda; --pt-line: #ead9bf; --pt-ink: #2a1709; --pt-sub: #6e5643;
+  --pt-accent: #8a4513; --pt-on-accent: #fffaf2; --pt-ad-bg: #fbe3bd; --pt-focus: #8a4513;
+  --pt-font: ui-rounded, "SF Pro Rounded", "Nunito", -apple-system, "Segoe UI", sans-serif; }
+.toast-mark { font-family: ui-rounded, "SF Pro Rounded", "Nunito", sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -.02em; color: #8a4513; display: inline-flex; align-items: center; gap: 8px; }
+.toast-mark i { width: 26px; height: 24px; border-radius: 12px 12px 5px 5px; background: #d9822b; box-shadow: inset 0 0 0 4px #f6c27a; display: inline-block; }
+
+/* JellyCash: pay later. Pink, black pill buttons, a period after the name. */
+.pt.pt-jelly { --pt-bg: #ffffff; --pt-soft: #fff0f6; --pt-line: #f1dbe5; --pt-ink: #17120f; --pt-sub: #5b5157;
+  --pt-accent: #17120f; --pt-on-accent: #ffffff; --pt-ad-bg: #ffd1e3; --pt-focus: #c2185b; --pt-accent-text: #a3134e; }
+.jelly-mark { font-weight: 800; font-size: 22px; letter-spacing: -.03em; color: #17120f; background: #ffb3cf; padding: 4px 12px; border-radius: 10px; }
+
+/* Butter: a card issuer. White, quiet, serif italic mark, the card as the one bold thing. */
+.pt.pt-butter { --pt-bg: #ffffff; --pt-soft: #f7f6f1; --pt-line: #e8e5da; --pt-ink: #1b1a16; --pt-sub: #5e5b50;
+  --pt-accent: #1b1a16; --pt-on-accent: #fffbe6; --pt-radius: 12px; --pt-btn-radius: 12px; --pt-focus: #b8860b; }
+.butter-mark { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700; font-size: 24px; color: #1b1a16; }
+.butter-card { position: relative; overflow: hidden; aspect-ratio: 1.586; max-width: 340px; margin: 0 auto 18px; border-radius: 18px; padding: 18px 20px;
+  background: #ffd84d; color: #2b2200; display: grid; grid-template-rows: auto 1fr auto; box-shadow: 0 10px 30px rgba(120,90,0,.25); }
+.butter-card::after { content: ""; position: absolute; right: -50px; top: -60px; width: 210px; height: 210px; border-radius: 50%; background: #ffe98f; }
+.butter-card > * { position: relative; z-index: 1; }
+.butter-card .bc-m { font-family: Georgia, serif; font-style: italic; font-weight: 700; font-size: 28px; }
+.butter-card .bc-v { align-self: end; font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.butter-card .bc-v small { display: block; font-size: 12px; font-weight: 600; opacity: .75; }
+.butter-card .bc-l { font-size: 12px; font-weight: 600; opacity: .8; margin-top: 6px; }
+.butter-meter { height: 8px; border-radius: 999px; background: var(--pt-soft); overflow: hidden; margin: 6px 0 4px; }
+.butter-meter span { display: block; height: 100%; background: #e0a800; }
+
+/* Tiles that open each partner from Biscuit's account and credit pages. */
+.pt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 12px 0 8px; }
+.pt-tile { display: grid; gap: 6px; padding: 16px 18px; border-radius: 16px; text-decoration: none; color: inherit; border: 1px solid var(--bk-outline-variant); background: var(--bk-surface-container); }
+.pt-tile:hover { border-color: var(--bk-outline-strong); }
+.pt-tile .t-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pt-tile .t-big { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pt-tile .t-sub { font-size: 13px; color: var(--bk-on-surface-muted); }
+.pt-tile .t-go { font-size: 14px; font-weight: 600; color: var(--bk-link); }
+.pt-tile.t-toast { background: #fffaf2; border-color: #ead9bf; color: #2a1709; }
+.pt-tile.t-jelly { background: #fff0f6; border-color: #f1dbe5; color: #17120f; }
+.pt-tile.t-butter { background: #fffbe6; border-color: #efe2a6; color: #1b1a16; }
+.pt-tile.t-toast .t-sub, .pt-tile.t-jelly .t-sub, .pt-tile.t-butter .t-sub { color: #5e5348; }
+.pt-tile.t-toast .t-go { color: #8a4513; } .pt-tile.t-jelly .t-go { color: #a3134e; } .pt-tile.t-butter .t-go { color: #6b5200; }
+.pt-tile .t-ad { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.05); }
+@media (max-width: 600px) {
+  .pt { margin: 0 -12px 24px; border-radius: 0; border-left: 0; border-right: 0; box-shadow: none; }
+  .pt-hero .pt-big { font-size: 38px; }
+}
+</style>
+{% endmacro %}
+
+{% macro head(kind, mark, back='/stats/biscuit') %}
+<div class="pt-head">
+  {% if kind == 'toast' %}<span class="toast-mark"><i aria-hidden="true"></i>toast</span>
+  {% elif kind == 'jelly' %}<span class="jelly-mark">JellyCash.</span>
+  {% else %}<span class="butter-mark">Butter</span>{% endif %}
+  <span class="pt-link">Connected to Biscuit</span>
+  <a class="pt-close" href="{{ back }}" aria-label="Close {{ mark }} and go back to Biscuit">×</a>
+</div>
+{% endmacro %}
+
+{% macro steps(at) %}
+<ol class="pt-steps" aria-label="Steps">
+  {% for s in ['Amount', 'Review', 'Done'] %}<li{% if loop.index == at %} aria-current="step"{% elif loop.index < at %} class="done"{% endif %}>{{ loop.index }}. {{ s }}</li>{% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro receipt(title, msg, primary_href, primary_label, again_href, again_label) %}
+{{ steps(3) }}
+<div class="pt-receipt" role="status">
+  <div class="pt-check" aria-hidden="true">✓</div>
+  <h2>{{ title }}</h2>
+  <p class="pt-sub">{{ msg }}</p>
+</div>
+<div class="pt-actions">
+  <a class="pt-btn" href="{{ primary_href }}">{{ primary_label }}</a>
+  <a class="pt-btn ghost" href="{{ again_href }}">{{ again_label }}</a>
+</div>
+{% endmacro %}
+
+{% macro tiles(ps, hooks) %}
+<div class="pt-tiles">
+  <a class="pt-tile t-toast" href="/stats/biscuit/toast">
+    <span class="t-top"><span class="toast-mark" style="font-size:20px"><i aria-hidden="true"></i>toast</span><span class="t-sub">Wallet</span></span>
+    <span class="t-big">₶{{ '{:,.2f}'.format(ps.toast.toast) }}</span>
+    <span class="t-sub">${{ '{:,.2f}'.format(ps.toast.usd) }} today • ₶1 = ₯{{ '%.4f'|format(ps.toast.rates.peg) }}{% if not ps.toast.rates.pegged %} • Off peg{% endif %}</span>
+    {% if hooks %}<span class="t-ad"><strong>Keep your winnings warm.</strong> Move chips to Toast Wallet (₶1.00 = ₯1.00) in one tap.</span>{% endif %}
+    <span class="t-go">Open Toast ›</span>
+  </a>
+  <a class="pt-tile t-jelly" href="/stats/biscuit/jellycash">
+    <span class="t-top"><span class="jelly-mark" style="font-size:17px">JellyCash.</span><span class="t-sub">Pay later</span></span>
+    <span class="t-big">{% if ps.jelly_owed %}₳{{ '{:,}'.format(ps.jelly_owed) }}{% elif ps.jelly_toast %}₶{{ '{:,.2f}'.format(ps.jelly_toast) }}{% else %}No plans{% endif %}</span>
+    <span class="t-sub">{% if ps.jelly_owed or ps.jelly_toast %}Owed on {{ ps.jelly_n }} plan{{ 's' if ps.jelly_n != 1 }}{% if ps.jelly_toast and ps.jelly_owed %} • ₶{{ '{:,.2f}'.format(ps.jelly_toast) }} in Toast{% endif %}{% elif hooks %}Pay in 4 • 0% interest{% else %}Pay in 4 • 4% fee • Monthly at APR{% endif %}</span>
+    <span class="t-go">Open JellyCash ›</span>
+  </a>
+  <a class="pt-tile t-butter" href="/stats/biscuit/butter">
+    <span class="t-top"><span class="butter-mark" style="font-size:20px">Butter</span><span class="t-sub">Card</span></span>
+    <span class="t-big">₳{{ '{:,}'.format(ps.butter_avail) }}</span>
+    <span class="t-sub">Available of ₳{{ '{:,}'.format(ps.butter_limit) }}{% if ps.butter_used %} • ₳{{ '{:,}'.format(ps.butter_used) }} balance{% endif %}</span>
+    <span class="t-go">Open Butter ›</span>
+  </a>
+</div>
+{% endmacro %}

@@ -1,0 +1,35 @@
+# After action record: Toast, JellyCash and Butter as partner apps
+
+Date: December 11, 2026
+
+## What was asked
+
+Ron sent a phone screenshot of the account page's Toast Wallet and said the Toast, JellyCash and Butter experiences felt underbaked. The idea had been to borrow from real tools like PayPal, Stripe, Klarna and Robinhood so each feels like a separate service connected to Biscuit, not tacked on. The screen gave no idea what to do, and followed no design system's microcopy or UI rules.
+
+## What was found
+
+Toast, JellyCash and Butter were three bare forms in a row on the account page (Move Bucks to Toast, Buy Bucks with Toast, JellyCash: Pay in 4), each an input and a button with a one line note. Butter and JellyCash loans sat as more forms on the credit page. A form posted straight away with no review, and the only feedback was a note at the top of the page. Nothing set the three services apart from Biscuit or from each other.
+
+## What was built
+
+* `stats_site/templates/_partners.html`: a partner kit. A sheet with the partner's mark, a "Connected to Biscuit" chip and a close button; a three step indicator (Amount, Review, Done); a big amount field; option cards; review rows with the total set apart; a payment schedule timeline; a receipt; and tiles that open each partner. Each partner has its own colors, type, shapes and voice.
+* Three pages, each a sheet in Biscuit:
+  * `/stats/biscuit/toast`, modeled on PayPal and Cash App wallets with Robinhood's price chart. A big balance with its dollar value, the price of ₶1 in ₯ over the last rate steps against a dashed ₯1.00 line, Add from Biscuit and Send to Biscuit, and its activity. Sending to Biscuit offers JellyCash Pay in 4 as a way to pay, the way pay later appears at checkout.
+  * `/stats/biscuit/jellycash`, modeled on Klarna and Affirm. Pick an amount and a plan (Pay in 4 or Monthly); review shows each payment on a dot timeline, the fee or interest, the APR and the total; your plans list the bucks loans and the plans paid with Toast, with a Pay button.
+  * `/stats/biscuit/butter`, modeled on a card issuer's app. The card, a statement (balance, minimum due, interest a week, Biscuit Score), Pay card with Full balance or Minimum, Draw cash with a review of the new balance, weekly interest and next minimum, and card activity.
+* Every money move goes Amount, Review, Done. Review is a GET page that moves nothing; Confirm posts to the same engine calls as before; Done is a receipt with Back to Biscuit.
+* The account page's Toast Wallet section is now Wallets and Pay: three tiles. The credit page's Butter and JellyCash sections are now the same tiles under Connected Services; markers, student loans, what you owe, autopay and bonus bets stay.
+* Persuasion patterns follow the account switch inside the sheets: Ron's three Toast ad lines, "0% interest" headlines, filled in amounts, JellyCash picked as the way to pay and Butter's minimum payment picked. With them off, paying in full is picked, the cost comes first, and the auto sweep switch is in the Toast sheet.
+* The style guide has a Partner apps section with each partner's look and voice and the shared rules. Inside a sheet the services use sentence case, as the real ones do; Biscuit's Title Case stops at the sheet's edge.
+* The partner classes are prefixed (`pt-toast`, not `toast`), since the site already uses `.toast` for its hidden pop up notices and the first Toast sheet rendered blank.
+
+## Checks
+
+* `tests/test_toast.py::test_partner_apps_review_then_confirm`: each partner's review moves nothing, confirm moves it and lands on the receipt, limits give a plain error, and the credit page shows the tiles. The account page test now finds the ads on the tile and the sheet.
+* Screenshots on iPhone 13 and a 1280 wide desktop of each sheet, each review and a receipt: no page wider than the screen, no page errors.
+* Smoke: `tests/test_biscuit.py`, `tests/test_nicegui_frozen.py`, `tests/test_root_opens_stats.py`, plus `tests/test_toast.py`.
+
+## Not done
+
+* The MCP tools still call the engine directly with no review step, as before.
+* The win banner's one tap move to Toast on the season page still posts straight away.
