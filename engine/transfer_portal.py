@@ -312,9 +312,11 @@ class TransferPortal:
         team_regions: Dict[str, str],
         rng: Optional[random.Random] = None,
         world=None,
+        ready=None,
     ) -> Dict[str, List[PortalEntry]]:
         """
-        Resolve all portal entries (dynasty mode).
+        Resolve all portal entries (dynasty mode). With `ready`, only the
+        players ready(entry) says are deciding now choose; the rest wait.
 
         Each player with offers picks the best team based on prestige,
         NIL, and geography. With a `world` (engine/motivation.py) she uses
@@ -333,6 +335,8 @@ class TransferPortal:
 
         # Sort by overall (best players decide first)
         sorted_entries = sorted(self.get_available(), key=lambda e: -e.overall)
+        if ready is not None:
+            sorted_entries = [e for e in sorted_entries if ready(e)]
 
         for entry in sorted_entries:
             if not entry.offers:
@@ -1237,6 +1241,30 @@ _PORTAL_DEPTH = {"Viper": 3, "Zeroback": 3, "Halfback": 4, "Wingback": 4,
                  **_XIII_DEPTH}
 
 
+def later_round_offers(portal, teams, world, team_prestige, year, round_no, pricer=None,
+                       staffs=None, styles=None, budgets=None, intake: int = PORTAL_INTAKE):
+    """One later round of offers: programs still short offer to players
+    still looking. Returns the round's random stream, for its decisions."""
+    rng = random.Random(f"portal-round:{year}:{round_no}")
+    landed: Dict[str, int] = {}
+    for e in portal.entries:
+        if e.committed_to and e.committed_to != e.origin_team:
+            landed[e.committed_to] = landed.get(e.committed_to, 0) + 1
+    order = sorted(teams)
+    rng.shuffle(order)
+    for team in order:
+        room = intake - landed.get(team, 0)
+        if room <= 0:
+            continue
+        auto_portal_offers(
+            portal=portal, team_name=team, team_prestige=team_prestige.get(team, 50),
+            needs=[], nil_budget=(budgets or {}).get(team, 0.0), max_targets=room,
+            rng=rng, coaching_staff=(staffs or {}).get(team),
+            style_config=(styles or {}).get(team), pricer=pricer, world=world,
+            crowd=PORTAL_CROWD)
+    return rng
+
+
 def later_portal_rounds(portal, teams, world, team_prestige, team_regions, year,
                         pricer=None, staffs=None, styles=None, budgets=None,
                         rounds: int = PORTAL_ROUNDS - 1, intake: int = PORTAL_INTAKE) -> int:
@@ -1247,28 +1275,32 @@ def later_portal_rounds(portal, teams, world, team_prestige, team_regions, year,
     for r in range(rounds):
         if not any(not e.offers for e in portal.get_available()):
             break
-        rng = random.Random(f"portal-round:{year}:{r + 2}")
-        landed: Dict[str, int] = {}
-        for e in portal.entries:
-            if e.committed_to and e.committed_to != e.origin_team:
-                landed[e.committed_to] = landed.get(e.committed_to, 0) + 1
-        order = sorted(teams)
-        rng.shuffle(order)
-        for team in order:
-            room = intake - landed.get(team, 0)
-            if room <= 0:
-                continue
-            auto_portal_offers(
-                portal=portal, team_name=team, team_prestige=team_prestige.get(team, 50),
-                needs=[], nil_budget=(budgets or {}).get(team, 0.0), max_targets=room,
-                rng=rng, coaching_staff=(staffs or {}).get(team),
-                style_config=(styles or {}).get(team), pricer=pricer, world=world,
-                crowd=PORTAL_CROWD)
+        rng = later_round_offers(portal, teams, world, team_prestige, year, r + 2, pricer=pricer,
+                                 staffs=staffs, styles=styles, budgets=budgets, intake=intake)
         before = len(portal.transfers_completed)
         portal.resolve_all(team_prestige=team_prestige, team_regions=team_regions,
                            rng=rng, world=world)
         made += len(portal.transfers_completed) - before
     return made
+
+
+def assign_decide_rounds(portal, year: int, rounds: int = PORTAL_ROUNDS) -> None:
+    """Each player picks the round she will decide in, the way free agents
+    pick a signing day: the best go early, the rest later. Offers made
+    before her round don't end her wait; she weighs every offer she holds
+    when her round comes. A player still unsigned after her round decides
+    in the first round she holds an offer. Set once; a draw of its own."""
+    todo = [e for e in portal.entries if getattr(e, "decide_round", None) is None]
+    if not todo:
+        return
+    ranked = sorted(portal.entries, key=lambda e: (-e.overall, e.player_name))
+    n = max(1, len(ranked))
+    for i, e in enumerate(ranked):
+        if getattr(e, "decide_round", None) is not None:
+            continue
+        rng = random.Random(f"portal-decide:{year}:{e.player_name}:{e.origin_team}")
+        base = 1 + int(rounds * i / n)
+        e.decide_round = max(1, min(rounds, base + rng.choice((-1, 0, 0, 1))))
 
 
 #: Rounds in the draft of portal players nobody offered.

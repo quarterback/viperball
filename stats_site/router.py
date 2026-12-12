@@ -2101,44 +2101,74 @@ PORTAL_SORTS = {
     "ovr": lambda e: e.get("overall") or 0, "pot": lambda e: e.get("potential") or 0,
     "offers": lambda e: e.get("offers_count") or 0, "ask": lambda e: e.get("asking") or 0,
     "name": lambda e: (e.get("player_name") or "").lower(), "pos": lambda e: e.get("position") or "",
+    "round": lambda e: e.get("decide_round") or 0,
     "spd": lambda e: e.get("speed") or 0, "agi": lambda e: e.get("agility") or 0,
     "pwr": lambda e: e.get("power") or 0, "awr": lambda e: e.get("awareness") or 0,
     "hnd": lambda e: e.get("hands") or 0, "tkl": lambda e: e.get("tackling") or 0,
     "kck": lambda e: e.get("kicking") or 0,
 }
+#: Rating minimums the portal search takes: query key, entry field, label.
+PORTAL_MINS = (("ovr", "overall", "OVR"), ("pot", "potential", "POT"), ("spd", "speed", "SPD"),
+               ("agi", "agility", "AGI"), ("pwr", "power", "PWR"), ("awr", "awareness", "AWR"),
+               ("hnd", "hands", "HND"), ("tkl", "tackling", "TKL"), ("kck", "kicking", "KCK"))
 
 
 def _portal_screen(request, sess, status, ctx):
-    """The transfer portal as a search screen: filter by name, position and
-    who fits you, sort any column, 25 to a page."""
+    """The transfer portal as a search screen: filter by name, position,
+    rating minimums, who fits you and who you can afford (on unless you
+    turn it off), sort any column, 25 to a page."""
     q = request.query_params
     portal = ctx["portal"]
     entries = portal.get("entries", [])
     team = ((status or {}).get("coach") or {}).get("team") or ""
     raw = ((sess.get("offseason") or {}).get("portal"))
+    rnd = portal.get("round") or 1
     for e in entries:
         e["reason_tag"] = PORTAL_REASON_TAGS.get(e.get("reason"), (e.get("reason") or "").replace("_", " ").capitalize())
-        e["starts"] = "would start" in (e.get("outlook") or "") and "would not start" not in (e.get("outlook") or "")
-        gi = e.get("global_index", -1)
-        e["offered"] = bool(raw is not None and 0 <= gi < len(raw.entries) and team in raw.entries[gi].offers)
+        if "starts" not in e:
+            e["starts"] = "would start" in (e.get("outlook") or "") and "would not start" not in (e.get("outlook") or "")
+        if "offered" not in e:
+            gi = e.get("global_index", -1)
+            e["offered"] = bool(raw is not None and 0 <= gi < len(raw.entries) and team in raw.entries[gi].offers)
+        e.setdefault("in_budget", True)
+        dr = e.get("decide_round") or 1
+        e["decides_now"] = dr <= rnd
     positions = sorted({e.get("position") for e in entries if e.get("position")})
     pos = q.get("pos") or ""
     show = q.get("show") or ""
     name = (q.get("q") or "").strip().lower()
+    budget = q.get("budget") != "all"
+    mins = {}
+    for key, field, _ in PORTAL_MINS:
+        try:
+            v = int(q.get("min_" + key) or 0)
+        except ValueError:
+            v = 0
+        if v > 0:
+            mins[field] = v
+    over = sum(1 for e in entries if not e["in_budget"])
     rows = [e for e in entries
             if (not pos or e.get("position") == pos)
             and (not name or name in (e.get("player_name") or "").lower() or name in (e.get("origin_team") or "").lower())
             and (show != "starts" or e["starts"])
             and (show != "money" or e.get("money_move"))
-            and (show != "offered" or e["offered"])]
+            and (show != "offered" or e["offered"])
+            and (show != "now" or e["decides_now"])
+            and (not budget or e["in_budget"] or e["offered"])
+            and all((e.get(f) or 0) >= v for f, v in mins.items())]
     sort = q.get("sort") if q.get("sort") in PORTAL_SORTS else "ovr"
-    d = q.get("dir") if q.get("dir") in ("asc", "desc") else ("asc" if sort in ("name", "pos") else "desc")
+    d = q.get("dir") if q.get("dir") in ("asc", "desc") else ("asc" if sort in ("name", "pos", "round") else "desc")
     rows.sort(key=PORTAL_SORTS[sort], reverse=(d == "desc"))
     page, pager = _paginate(rows, request, per_page=25, anchor="#portal")
     portal["entries"] = page
+    log = portal.get("log") or []
     ctx.update(pt_pager=pager, pt_positions=positions, pt_pos=pos, pt_show=show, pt_q=q.get("q") or "",
                pt_sort=sort, pt_dir=d, pt_total=len(entries), pt_shown=len(rows),
-               pt_offered=sum(1 for e in entries if e["offered"]))
+               pt_offered=sum(1 for e in entries if e["offered"]), pt_budget=budget, pt_over=over,
+               pt_mins={k: q.get("min_" + k) or "" for k, _, _ in PORTAL_MINS}, pt_min_fields=PORTAL_MINS,
+               pt_mins_on=bool(mins), pt_round=rnd, pt_rounds=portal.get("rounds") or 4,
+               pt_now=sum(1 for e in entries if e["decides_now"]), pt_brief=portal.get("brief"),
+               pt_last=log[-1] if log else None, pt_money=portal.get("money_left"))
 
 
 _DYNASTY_JOBS = {"advance": "?view=command#offseason", "finalize": ""}

@@ -31,3 +31,25 @@ The router does the filtering and sorting (`_portal_screen` in `stats_site/route
 
 * The rest of the dynasty page (program card, ads, tabs) still sits above the portal. 
 * The recruiting market page was not changed.
+
+## The portal in rounds, a staff brief and a budget filter
+
+Ron's next notes: he needs to search the portal by ratings and by what he can afford (Football Manager hides players you can't afford, with a switch to show them), he wants to hand offers to his GM or a coaching staff member instead of searching or ignoring the portal, and the portal should play in rounds the way Front Office Football runs free agency, not all at once.
+
+Research first (Football Manager, Out of the Park Baseball, Hattrick, Civilization VI, Papers, Please, Front Office Football). The patterns taken:
+
+* Football Manager: a search starts from position, age and budget; an assistant option hides players you could not afford, and you can turn it off; a Recruitment Focus is a brief your scouts work on their own, reported back as recommended and near matches; any task can be delegated or taken back.
+* Front Office Football: each top free agent picks the day he signs, the best go early, and an early offer does not end his wait.
+* Civilization VI: put the answer where you are looking, not one click away.
+
+What changed:
+
+* The engine already ran four rounds of offers and decisions inside Close the portal. They now play one at a time. `assign_decide_rounds` gives each player her round (by rank, best first, with a small draw of its own) and `resolve_all` takes a `ready` rule so only players whose round it is choose. The last round settles everyone holding an offer, then the portal draft runs as before.
+* `POST /offseason/portal/round` plays one round; `POST /offseason/portal/resolve` now plays every round left; `POST /offseason/portal/brief` hands the portal to the GM or the coaching staff, or takes it back.
+* `_staff_portal_offers` makes the brief's offers at the start of each round, through the same offer path as the Offer button, so the GM still prices them.
+* `nil_economy.gm_would_pay` answers whether the GM would meet a money mover's asking without spending anything (the GM's pricer takes the money as it prices, so the old check could not be used to filter a list).
+* The page: a round tracker with Play round N and Play every round left, a line on how rounds work, the last round's results (how many signed, the biggest moves, who you signed, who you lost and who your staff offered), the staff brief form, a Decides column (This round or Round N), Decides this round in Show, a Ratings at least panel for OVR, POT and the seven ratings, and the budget filter on by default with a count of who it hides.
+
+Results change: players now decide by their round, not all in the first round they hold an offer.
+
+Checks: `tests/test_portal_screen.py` (budget on by default, rating minimums, decides this round, decision rounds best first and set once, only players whose round it is decide). A 16 program dynasty: brief to the GM, round 1 played through the API, screenshots.

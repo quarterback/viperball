@@ -4385,11 +4385,16 @@ def offseason_portal(
         indexed = [(i, e) for i, e in indexed if e.overall >= min_overall]
 
     # How your program looks to each player (engine/motivation.py).
+    from engine.transfer_portal import assign_decide_rounds, PORTAL_ROUNDS
+    from engine import nil_economy
     world = None
     human_team = ""
+    dynasty = session.get("dynasty")
+    year = dynasty.current_year if dynasty else 0
+    if dynasty is not None:
+        assign_decide_rounds(portal, year)
     try:
         from engine import motivation
-        dynasty = session.get("dynasty")
         human_team = dynasty.coach.team_name
         cards = offseason.get("player_cards") or {}
         world = motivation.portal_world(dynasty, {human_team: cards.get(human_team, [])},
@@ -4400,46 +4405,55 @@ def offseason_portal(
     for gi, e in indexed:
         d = _serialize_portal_entry(e)
         d["global_index"] = gi
+        d["decide_round"] = getattr(e, "decide_round", None)
+        d["offered"] = bool(human_team) and human_team in (e.offers or [])
+        d["in_budget"] = True
+        if dynasty is not None and human_team:
+            try:
+                d["in_budget"] = nil_economy.gm_would_pay(dynasty, human_team, e, year)
+            except Exception:
+                d["in_budget"] = True
         if world is not None and e.origin_team != human_team:
             d["outlook"] = motivation.portal_outlook(e, human_team, world)
+            d["starts"] = world.starts(e.overall, e.position, human_team)
         result_entries.append(d)
 
+    money_left = None
+    if dynasty is not None and human_team:
+        money_left = nil_economy.portal_money_left(dynasty, human_team, year)
+    nil_prog = offseason.get("nil_program")
+    if money_left is None and nil_prog is not None:
+        money_left = nil_prog.portal_remaining
     return {
         "entries": result_entries,
         "total_available": len(indexed),
         "total_entries": len(portal.entries),
+        "round": int(offseason.get("portal_round") or 1),
+        "rounds": PORTAL_ROUNDS,
+        "brief": offseason.get("portal_brief"),
+        "log": offseason.get("portal_log") or [],
+        "money_left": money_left,
     }
 
 
-@app.post("/sessions/{session_id}/offseason/portal/offer")
-def offseason_portal_offer(session_id: str, req: PortalOfferRequest):
-    session = _get_session(session_id)
+def _human_portal_offer(session: dict, entry, nil_amount: float = 0.0) -> float:
+    """Offer from the user's program. The head coach (or the staff the
+    portal was handed to) picks the player; the general manager decides
+    the money. Returns the NIL amount offered."""
     dynasty = _require_dynasty(session)
     offseason = _require_offseason(session)
-    portal = offseason.get("portal")
-    if portal is None:
-        raise HTTPException(status_code=400, detail="No portal found")
-
-    if req.entry_index < 0 or req.entry_index >= len(portal.entries):
-        raise HTTPException(status_code=400, detail="Invalid entry index")
-
+    portal = offseason["portal"]
     nil_prog = offseason.get("nil_program")
-    entry = portal.entries[req.entry_index]
     human_team = dynasty.coach.team_name
-    # The head coach picks the player; the general manager decides the money.
     from engine import nil_economy
-    nil_amount = req.nil_amount
     if nil_economy.gm_for(dynasty, human_team) is not None:
         made = sum(1 for e in portal.entries if human_team in (e.offers or []))
         base = (nil_prog.portal_pool if nil_prog else 0.0) * (0.35 if made == 0 else 0.15 / made)
         nil_amount = nil_economy.portal_pricer(dynasty, dynasty.current_year)(human_team, entry, made, base)
     elif nil_prog and nil_amount > nil_prog.portal_remaining:
         raise HTTPException(status_code=400, detail="NIL offer exceeds remaining portal budget")
-    success = portal.make_offer(human_team, entry, nil_amount=nil_amount)
-    if not success:
+    if not portal.make_offer(human_team, entry, nil_amount=nil_amount):
         raise HTTPException(status_code=400, detail="Cannot make offer to this player")
-
-    # Track NIL spend in the budget
     if nil_prog and nil_amount > 0:
         nil_prog.make_deal(
             pool="portal",
@@ -4448,7 +4462,22 @@ def offseason_portal_offer(session_id: str, req: PortalOfferRequest):
             amount=nil_amount,
             year=dynasty.current_year,
         )
+    return nil_amount
 
+
+@app.post("/sessions/{session_id}/offseason/portal/offer")
+def offseason_portal_offer(session_id: str, req: PortalOfferRequest):
+    session = _get_session(session_id)
+    _require_dynasty(session)
+    offseason = _require_offseason(session)
+    portal = offseason.get("portal")
+    if portal is None:
+        raise HTTPException(status_code=400, detail="No portal found")
+    if req.entry_index < 0 or req.entry_index >= len(portal.entries):
+        raise HTTPException(status_code=400, detail="Invalid entry index")
+    entry = portal.entries[req.entry_index]
+    nil_amount = _human_portal_offer(session, entry, req.nil_amount)
+    nil_prog = offseason.get("nil_program")
     return {
         "offered": True,
         "nil_amount": nil_amount,
@@ -4500,80 +4529,202 @@ def offseason_portal_commit(session_id: str, req: PortalCommitRequest):
     }
 
 
-@app.post("/sessions/{session_id}/offseason/portal/resolve")
-def offseason_portal_resolve(session_id: str):
-    from engine.transfer_portal import auto_portal_offers
-    session = _get_session(session_id)
-    dynasty = _require_dynasty(session)
-    offseason = _require_offseason(session)
-    portal = offseason.get("portal")
-    if portal is None:
-        raise HTTPException(status_code=400, detail="No portal found")
+class PortalBriefRequest(BaseModel):
+    """Hand the portal to staff: they make offers each round."""
+    by: str = ""                 # "gm" or "coach"; empty turns it off
+    positions: List[str] = []    # short tags; empty means any position
+    min_overall: int = 0
+    starters_only: bool = True
+    per_round: int = 2
 
-    human_team = dynasty.coach.team_name
-    rng = random.Random(dynasty.current_year + 11)
-    team_regions = dynasty._estimate_team_regions()
 
-    retired = set(getattr(dynasty, "retired_programs", []) or [])
-    from engine import nil_economy, motivation
-    from engine.transfer_portal import later_portal_rounds
-    pricer = nil_economy.portal_pricer(dynasty, dynasty.current_year)
-    # What every school looks like to a portal player: where it is, its
-    # scheme, its depth chart (engine/motivation.py).
+def _portal_world(session: dict):
+    """What every school looks like to portal players, with the transfers
+    already made moved onto their new depth charts."""
+    from engine import motivation
+    dynasty = session["dynasty"]
+    offseason = session["offseason"]
     year = dynasty.current_year
     world = motivation.portal_world(dynasty, offseason.get("player_cards") or {}, year,
                                     dynasty.seasons.get(year - 1))
+    for e in offseason["portal"].entries:
+        if e.committed_to and e.committed_to != e.origin_team:
+            world.remove(e.origin_team, e.position, e.overall)
+            world.add(e.committed_to, e.position, e.overall,
+                      young=e.player_card.year in ("Freshman", "Sophomore"))
+    return world
+
+
+def _staff_portal_offers(session: dict, world) -> List[str]:
+    """The staff the portal was handed to make this round's offers from the
+    brief. The head coach's pick is fit first: would she start, does she
+    fit the scheme. The GM's pick is value first: rating and potential
+    for the money, and never a player the GM won't pay. Returns names."""
+    from engine import nil_economy
+    dynasty = session["dynasty"]
+    offseason = session["offseason"]
+    brief = offseason.get("portal_brief") or {}
+    if brief.get("by") not in ("gm", "coach"):
+        return []
+    portal = offseason["portal"]
+    team = dynasty.coach.team_name
+    year = dynasty.current_year
+    room = portal.transfers_remaining(team)
+    pending = sum(1 for e in portal.get_available() if team in e.offers)
+    k = int(brief.get("per_round") or 0)
+    if room >= 0:
+        k = min(k, max(0, room - pending))
+    if k <= 0:
+        return []
+    positions = set(brief.get("positions") or [])
+    cands = []
+    for e in portal.get_available():
+        if e.origin_team == team or team in e.offers:
+            continue
+        tag = POSITION_TAGS.get(e.position, e.position[:2].upper())
+        if positions and tag not in positions:
+            continue
+        if e.overall < int(brief.get("min_overall") or 0):
+            continue
+        starts = world.starts(e.overall, e.position, team)
+        if brief.get("starters_only", True) and not starts:
+            continue
+        if not nil_economy.gm_would_pay(dynasty, team, e, year):
+            continue
+        if brief["by"] == "coach":
+            score = e.overall + (20 if starts else 0) + (world.scheme(e.player_card, team) - 50.0) * 0.15
+        else:
+            score = (e.overall + 3 * (e.player_card.potential or 0)
+                     + (3 if e.player_card.year in ("Freshman", "Sophomore") else 0)
+                     - (e.asking or 0) / 50_000)
+        cands.append((score, e.player_name, e))
+    cands.sort(key=lambda x: (-x[0], x[1]))
+    made = []
+    for _, _, e in cands[:k]:
+        try:
+            _human_portal_offer(session, e)
+            made.append(e.player_name)
+        except HTTPException:
+            continue
+    return made
+
+
+def _portal_round(session: dict) -> dict:
+    """Play one round of the portal, the way a free agency stage plays:
+    staff offers from your brief, the other programs offer, then the
+    players whose round it is choose. The last round settles everyone who
+    holds an offer, then the players nobody offered are drafted."""
+    from engine.transfer_portal import (auto_portal_offers, assign_decide_rounds, later_round_offers,
+                                        portal_draft, PORTAL_ROUNDS)
+    from engine import nil_economy
+    dynasty = _require_dynasty(session)
+    offseason = _require_offseason(session)
+    portal = offseason.get("portal")
+    if portal is None or offseason.get("phase") != "portal":
+        raise HTTPException(status_code=400, detail="The portal is not open")
+    human_team = dynasty.coach.team_name
+    year = dynasty.current_year
+    r = int(offseason.get("portal_round") or 1)
+    assign_decide_rounds(portal, year)
+    retired = set(getattr(dynasty, "retired_programs", []) or [])
     ai_teams = [t for t in dynasty.team_histories if t != human_team and t not in retired]
-    portal_budgets = {}
-    for team_name in ai_teams:
-        prestige = dynasty.team_prestige.get(team_name, 50)
-        nil_prog = dynasty._nil_programs.get(team_name)
-        portal_budget = nil_prog.portal_pool if nil_prog else 150_000
-        portal_budgets[team_name] = portal_budget
-        auto_portal_offers(
-            portal=portal,
-            team_name=team_name,
-            team_prestige=prestige,
-            needs=["Viper", "Halfback", "Lineman"],
-            nil_budget=portal_budget,
-            max_targets=4,
-            rng=rng,
-            coaching_staff=(dynasty._coaching_staffs or {}).get(team_name),
-            pricer=pricer,
-            world=world,
-        )
+    team_regions = dynasty._estimate_team_regions()
+    pricer = nil_economy.portal_pricer(dynasty, year)
+    world = _portal_world(session)
+    before = len(portal.transfers_completed)
+    staff = _staff_portal_offers(session, world)
 
-    # GMs with money left go after players who left their school for money.
-    nil_economy.gm_money_offers(dynasty, portal, offseason.get("player_cards") or {},
-                                dynasty.current_year, skip={human_team} | retired)
-    # Boosters at the smaller programs go after one franchise player each.
-    nil_economy.franchise_portal_offers(dynasty, portal, year, world, human=human_team)
+    budgets = offseason.get("portal_budgets") or {}
+    if r == 1:
+        rng = random.Random(year + 11)
+        for team_name in ai_teams:
+            nil_prog = dynasty._nil_programs.get(team_name)
+            budgets[team_name] = nil_prog.portal_pool if nil_prog else 150_000
+            auto_portal_offers(
+                portal=portal, team_name=team_name,
+                team_prestige=dynasty.team_prestige.get(team_name, 50),
+                needs=["Viper", "Halfback", "Lineman"], nil_budget=budgets[team_name],
+                max_targets=4, rng=rng,
+                coaching_staff=(dynasty._coaching_staffs or {}).get(team_name),
+                pricer=pricer, world=world)
+        offseason["portal_budgets"] = budgets
+        # GMs with money left go after players who left their school for money.
+        nil_economy.gm_money_offers(dynasty, portal, offseason.get("player_cards") or {},
+                                    year, skip={human_team} | retired)
+        # Boosters at the smaller programs go after one franchise player each.
+        nil_economy.franchise_portal_offers(dynasty, portal, year, world, human=human_team)
+    else:
+        rng = later_round_offers(portal, ai_teams, world, dynasty.team_prestige, year, r,
+                                 pricer=pricer, staffs=dynasty._coaching_staffs, budgets=budgets)
 
-    # Discard stale offers from programs frozen since the board was created.
     for entry in portal.entries:
         entry.offers = [t for t in entry.offers if t not in retired]
         entry.nil_offers = {t: v for t, v in entry.nil_offers.items() if t not in retired}
-    portal_result = portal.resolve_all(
-        team_prestige=dynasty.team_prestige,
-        team_regions=team_regions,
-        rng=rng,
-        world=world,
-    )
-    # Programs that missed offer again to the players still looking.
-    later_portal_rounds(portal, ai_teams, world, dynasty.team_prestige, team_regions, year,
-                        pricer=pricer, staffs=dynasty._coaching_staffs, budgets=portal_budgets)
-    # Players nobody offered are drafted, weakest programs first, at slotted pay.
-    from engine.transfer_portal import portal_draft
-    portal_draft(portal, ai_teams, world, dynasty.team_prestige, skip={human_team})
-    portal_result = {}
-    for e in portal.entries:
-        if e.committed_to and e.committed_to != e.origin_team:
-            portal_result.setdefault(e.committed_to, []).append(e)
-    nil_economy.record_portal(dynasty, portal, dynasty.current_year, world=world)
 
-    offseason["phase"] = "recruiting"
+    last = r >= PORTAL_ROUNDS
+    portal.resolve_all(team_prestige=dynasty.team_prestige, team_regions=team_regions,
+                       rng=random.Random(f"portal-resolve:{year}:{r}"), world=world,
+                       ready=None if last else (lambda e: (getattr(e, "decide_round", 1) or 1) <= r))
+    new = portal.transfers_completed[before:]
+    names = {t["player"] for t in new}
+    report = {
+        "round": r,
+        "signed": len(new),
+        "yours": [t for t in new if t["to"] == human_team],
+        "lost": [{"player": e.player_name, "to": e.committed_to} for e in portal.entries
+                 if e.player_name in names and e.committed_to != human_team and human_team in e.offers],
+        "staff_offers": staff,
+        "best": sorted(new, key=lambda t: -t["overall"])[:5],
+    }
+    if last:
+        portal_draft(portal, ai_teams, world, dynasty.team_prestige, skip={human_team})
+        nil_economy.record_portal(dynasty, portal, year, world=world)
+        offseason["phase"] = "recruiting"
+    else:
+        offseason["portal_round"] = r + 1
+    offseason.setdefault("portal_log", []).append(report)
+    return report
 
-    human_transfers = portal_result.get(human_team, [])
+
+@app.post("/sessions/{session_id}/offseason/portal/round")
+def offseason_portal_round(session_id: str):
+    """Play the next round of the portal."""
+    session = _get_session(session_id)
+    report = _portal_round(session)
+    return {"report": report, "offseason_phase": session["offseason"]["phase"],
+            "portal_round": session["offseason"].get("portal_round")}
+
+
+@app.post("/sessions/{session_id}/offseason/portal/brief")
+def offseason_portal_brief(session_id: str, req: PortalBriefRequest):
+    """Hand the portal to the GM or the head coach, or take it back."""
+    session = _get_session(session_id)
+    _require_dynasty(session)
+    offseason = _require_offseason(session)
+    if req.by not in ("gm", "coach"):
+        offseason["portal_brief"] = None
+        return {"brief": None}
+    brief = {"by": req.by, "positions": [p.upper() for p in req.positions if p],
+             "min_overall": max(0, min(99, int(req.min_overall))), "starters_only": bool(req.starters_only),
+             "per_round": max(1, min(6, int(req.per_round)))}
+    offseason["portal_brief"] = brief
+    return {"brief": brief}
+
+
+@app.post("/sessions/{session_id}/offseason/portal/resolve")
+def offseason_portal_resolve(session_id: str):
+    """Play every round left in the portal."""
+    session = _get_session(session_id)
+    dynasty = _require_dynasty(session)
+    offseason = _require_offseason(session)
+    if offseason.get("portal") is None:
+        raise HTTPException(status_code=400, detail="No portal found")
+    while offseason.get("phase") == "portal":
+        _portal_round(session)
+    portal = offseason["portal"]
+    human_team = dynasty.coach.team_name
+    human_transfers = [e for e in portal.entries
+                       if e.committed_to == human_team and e.origin_team != human_team]
     return {
         "resolved": True,
         "total_transfers": len(portal.transfers_completed),

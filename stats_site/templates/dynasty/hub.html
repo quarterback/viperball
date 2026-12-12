@@ -80,6 +80,33 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
 .pp-tag.ok { background: #dcfce7; color: #166534; }
 .pp-tag.on { background: #ede9fe; color: #5b21b6; }
 .pp-tag.money { background: #fef3c7; color: #92400e; }
+.pp-round { display: grid; gap: 4px; }
+.pp-rounds { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.pp-rounds li { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--fg-mid); }
+.pp-rounds li.done { background: transparent; text-decoration: line-through; }
+.pp-rounds li.on { background: var(--fg-bright); color: var(--bg); }
+.pp-go { display: flex; gap: 8px; flex-wrap: wrap; }
+.pp-how { margin: 8px 0; font-size: 13px; }
+.pp-report { border: 1px solid var(--line, var(--border)); border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
+.pp-report h3 { margin: 0 0 4px; font-size: 15px; }
+.pp-report p { margin: 2px 0; }
+.pp-report .ok b { color: #15803d; }
+.pp-report .bad b { color: #b91c1c; }
+.pp-brief { border: 1px solid var(--line, var(--border)); border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
+.pp-brief summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.pp-brief-f { display: grid; gap: 10px; margin-top: 10px; font-size: 14px; }
+.pp-brief-f fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.pp-brief-f legend { font-weight: 600; font-size: 13px; margin-bottom: 4px; padding: 0; }
+.pp-who { flex-direction: column; }
+.pp-brief-f small { color: var(--fg-mid); }
+.pp-brief-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; }
+.pp-chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+.pp-mins { flex-basis: 100%; }
+.pp-mins summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.pp-mins-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; margin-top: 6px; }
+.pp-mins-g input { width: 100%; }
+.pp-tag.now { background: #fee2e2; color: #991b1b; }
+.pp-now { color: #b91c1c; }
 .pp-m { display: none; }
 .pp-from { white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .pp-act { white-space: nowrap; }
@@ -189,20 +216,67 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
     
     <div class="pp" id="portal">
       <div class="pp-bar">
-        <p class="pp-sum"><strong>{{ '{:,}'.format(pt_total) }}</strong> in the portal{% if offseason.transfers_remaining >= 0 %}<span aria-hidden="true"> · </span><strong>{{ offseason.transfers_remaining }}</strong> transfer spots left{% endif %}<span aria-hidden="true"> · </span><strong>{{ pt_offered }}</strong> offered</p>
-        {{ action('/sessions/' ~ session_id ~ '/offseason/portal/resolve', 'Close the portal', here, cls='vb-btn vb-btn-primary vb-btn-sm') }}
+        <div class="pp-round">
+          <ol class="pp-rounds" aria-label="Portal rounds">{% for i in range(1, pt_rounds + 1) %}<li class="{{ 'done' if i < pt_round else 'on' if i == pt_round else '' }}"{% if i == pt_round %} aria-current="step"{% endif %}>Round {{ i }}</li>{% endfor %}</ol>
+          <p class="pp-sum"><strong>{{ pt_now }}</strong> decide this round<span aria-hidden="true"> · </span><strong>{{ '{:,}'.format(pt_total) }}</strong> in the portal{% if offseason.transfers_remaining >= 0 %}<span aria-hidden="true"> · </span><strong>{{ offseason.transfers_remaining }}</strong> transfer spots left{% endif %}<span aria-hidden="true"> · </span><strong>{{ pt_offered }}</strong> offered{% if pt_money is not none %}<span aria-hidden="true"> · </span><strong>{{ pt_money|bucks(true) }}</strong> portal money left{% endif %}</p>
+        </div>
+        <div class="pp-go">
+          {{ action('/sessions/' ~ session_id ~ '/offseason/portal/round', 'Play round ' ~ pt_round if pt_round < pt_rounds else 'Play the last round', here ~ '?view=command#portal', cls='vb-btn vb-btn-primary vb-btn-sm') }}
+          {% if pt_round < pt_rounds %}{{ action('/sessions/' ~ session_id ~ '/offseason/portal/resolve', 'Play every round left', here, cls='vb-btn vb-btn-sm') }}{% endif %}
+        </div>
       </div>
+      <p class="vb-meta pp-how">Each player picks the round she decides in; the best go early. Offers you make before her round don't end her wait: she weighs every offer she holds when her round comes. In the last round everyone holding an offer decides, and the players nobody offered are drafted.</p>
+
+      {% if pt_last %}
+      <section class="pp-report" aria-labelledby="pp-rep-h">
+        <h3 id="pp-rep-h">Round {{ pt_last.round }} results</h3>
+        <p>{{ pt_last.signed }} player{{ '' if pt_last.signed == 1 else 's' }} signed.{% if pt_last.best %} Biggest moves: {% for t in pt_last.best %}{{ t.player }} ({{ t.overall }}) to {{ t.to }}{{ ', ' if not loop.last else '.' }}{% endfor %}{% endif %}</p>
+        {% if pt_last.yours %}<p class="ok"><b>You signed:</b> {% for t in pt_last.yours %}{{ t.player }} ({{ t.position }}, {{ t.overall }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+        {% if pt_last.lost %}<p class="bad"><b>You lost:</b> {% for t in pt_last.lost %}{{ t.player }} to {{ t.to }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+        {% if pt_last.staff_offers %}<p><b>Your staff offered:</b> {{ pt_last.staff_offers|join(', ') }}</p>{% endif %}
+      </section>
+      {% endif %}
+
+      <details class="pp-brief"{% if pt_brief %} open{% endif %}>
+        <summary>{% if pt_brief %}Your {{ 'GM' if pt_brief.by == 'gm' else 'coaching staff' }} make{{ 's' if pt_brief.by == 'gm' }} up to {{ pt_brief.per_round }} offer{{ '' if pt_brief.per_round == 1 else 's' }} each round{% else %}Hand the portal to your staff{% endif %}</summary>
+        <form class="pp-brief-f" method="post" action="/stats/do">
+          <input type="hidden" name="_path" value="/sessions/{{ session_id }}/offseason/portal/brief">
+          <input type="hidden" name="_back" value="{{ here }}?view=command#portal">
+          <input type="hidden" name="_ok" value="Portal brief saved">
+          <fieldset class="pp-who"><legend>Who makes offers</legend>
+            <label><input type="radio" name="by" value=""{% if not pt_brief %} checked{% endif %}> You</label>
+            <label><input type="radio" name="by" value="gm"{% if pt_brief and pt_brief.by == 'gm' %} checked{% endif %}> Your GM{% if front_gm %}, {{ front_gm.name }}{% endif %} <small>(value first: rating and potential for the money)</small></label>
+            <label><input type="radio" name="by" value="coach"{% if pt_brief and pt_brief.by == 'coach' %} checked{% endif %}> Your coaching staff <small>(fit first: would she start, does she fit the scheme)</small></label>
+          </fieldset>
+          <fieldset class="pp-poss"><legend>Positions of need <small>(none checked means any)</small></legend>
+            {% for p in pt_positions %}<label><input type="checkbox" name="positions[]" value="{{ p }}"{% if pt_brief and p in pt_brief.positions %} checked{% endif %}> {{ p }}</label>{% endfor %}
+          </fieldset>
+          <div class="pp-brief-row">
+            <label class="pp-f"><span>OVR at least</span><input type="number" name="min_overall:int" min="0" max="99" value="{{ pt_brief.min_overall if pt_brief else 0 }}"></label>
+            <label class="pp-f"><span>Offers each round</span><select name="per_round:int">{% for n in range(1, 7) %}<option{% if (pt_brief.per_round if pt_brief else 2) == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+            <label class="pp-chk"><input type="hidden" name="starters_only:bool" value="0"><input type="checkbox" name="starters_only:bool" value="1"{% if not pt_brief or pt_brief.starters_only %} checked{% endif %}> Only players who would start</label>
+          </div>
+          <p class="vb-meta">Staff never offer a player your GM won't pay, and never more than your transfer spots allow. You can still offer and sign anyone yourself.</p>
+          <button class="vb-btn vb-btn-sm" type="submit">Save brief</button>
+        </form>
+      </details>
+
       <form class="pp-filters" method="get" action="{{ here }}#portal" role="search">
         <input type="hidden" name="view" value="command">
         {% if pt_sort != 'ovr' %}<input type="hidden" name="sort" value="{{ pt_sort }}"><input type="hidden" name="dir" value="{{ pt_dir }}">{% endif %}
         <label class="pp-f pp-q"><span>Name or school</span><input type="search" name="q" value="{{ pt_q }}" autocomplete="off"></label>
         <label class="pp-f"><span>Position</span><select name="pos" onchange="this.form.submit()"><option value="">All</option>{% for p in pt_positions %}<option{% if p == pt_pos %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
         <label class="pp-f"><span>Show</span><select name="show" onchange="this.form.submit()">
-          {% for v, t in [('', 'Everyone'), ('starts', 'Would start for you'), ('money', 'Left for money'), ('offered', 'You offered')] %}<option value="{{ v }}"{% if v == pt_show %} selected{% endif %}>{{ t }}</option>{% endfor %}
+          {% for v, t in [('', 'Everyone'), ('now', 'Decides this round'), ('starts', 'Would start for you'), ('money', 'Left for money'), ('offered', 'You offered')] %}<option value="{{ v }}"{% if v == pt_show %} selected{% endif %}>{{ t }}</option>{% endfor %}
         </select></label>
+        <label class="pp-chk"><input type="checkbox" name="budget" value="all"{% if not pt_budget %} checked{% endif %} onchange="this.form.submit()"> Show players you can't afford{% if pt_over %} ({{ pt_over }}){% endif %}</label>
+        <details class="pp-mins"{% if pt_mins_on %} open{% endif %}>
+          <summary>Ratings at least</summary>
+          <div class="pp-mins-g">{% for key, field, label in pt_min_fields %}<label class="pp-f"><span>{{ label }}</span><input type="number" inputmode="numeric" name="min_{{ key }}" min="0" max="{{ 5 if key == 'pot' else 99 }}" value="{{ pt_mins[key] }}"></label>{% endfor %}</div>
+        </details>
         <button class="vb-btn vb-btn-sm" type="submit">Search</button>
       </form>
-      <p class="pp-count vb-meta">{% if pt_shown != pt_total %}{{ '{:,}'.format(pt_shown) }} match. {% endif %}Tap a name for her profile: why she left, what she wants and every rating. <a href="/stats/nil/{{ session_id }}/#why">Why players left</a></p>
+      <p class="pp-count vb-meta">{% if pt_shown != pt_total %}{{ '{:,}'.format(pt_shown) }} match. {% endif %}{% if pt_budget and pt_over %}Hiding {{ pt_over }} your GM won't pay. {% endif %}Tap a name for her profile: why she left, what she wants and every rating. <a href="/stats/nil/{{ session_id }}/#why">Why players left</a></p>
       <div class="table-scroll pp-scroll"><table class="vb-table pp-t">
         <thead><tr>
           {{ pg.th('Player', 'name', pt_sort, pt_dir, num=False, first='asc', cls='pp-name', anchor='#portal') }}
@@ -212,6 +286,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
           {% for k, l, t in [('spd', 'SPD', 'Speed'), ('agi', 'AGI', 'Agility'), ('pwr', 'PWR', 'Power'), ('awr', 'AWR', 'Awareness'), ('hnd', 'HND', 'Hands'), ('tkl', 'TKL', 'Tackling'), ('kck', 'KCK', 'Kicking')] %}{{ pg.th(l, k, pt_sort, pt_dir, title=t, cls='pp-x', anchor='#portal') }}{% endfor %}
           <th class="pp-x">From</th><th class="pp-x">Left for</th>
           {{ pg.th('Offers', 'offers', pt_sort, pt_dir, cls='pp-x', anchor='#portal') }}
+          {{ pg.th('Decides', 'round', pt_sort, pt_dir, first='asc', cls='pp-x', anchor='#portal') }}
           <th class="pp-act"><span class="sr-only">Actions</span></th>
         </tr></thead>
         <tbody>
@@ -231,7 +306,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
                 </dl>
               </div>
             </details>
-            <span class="pp-m">{{ e.year }} · {{ e.origin_team }} · {{ e.reason_tag }}{% if e.money_move %} · asks {{ e.asking|bucks(true) }}{% endif %} · {{ e.offers_count }} offer{{ '' if e.offers_count == 1 else 's' }}</span>
+            <span class="pp-m">{% if e.decides_now %}<b class="pp-now">Decides now</b>{% else %}Round {{ e.decide_round }}{% endif %} · {{ e.year }} · {{ e.origin_team }} · {{ e.reason_tag }}{% if e.money_move %} · asks {{ e.asking|bucks(true) }}{% endif %} · {{ e.offers_count }} offer{{ '' if e.offers_count == 1 else 's' }}</span>
           </td>
           <td class="pp-pos"><span class="ck-pos">{{ e.position }}</span></td>
           <td class="num pp-ovr">{{ attr(e.overall) }}</td>
@@ -240,6 +315,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
           <td class="pp-x pp-from">{{ e.origin_team }}</td>
           <td class="pp-x"><span class="pp-tag{% if e.money_move %} money{% endif %}"{% if e.money_move %} title="Asking {{ e.asking|bucks }}"{% endif %}>{{ e.reason_tag }}</span></td>
           <td class="num pp-x">{{ e.offers_count }}</td>
+          <td class="pp-x">{% if e.decides_now %}<span class="pp-tag now">This round</span>{% else %}Round {{ e.decide_round }}{% endif %}</td>
           <td class="pp-act">
             {% if not e.offered %}
             <form class="ck-inline" method="post" action="/stats/do">
@@ -254,7 +330,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="16" class="vb-meta">No one in the portal matches. Clear the search or pick another position.</td></tr>
+        <tr><td colspan="17" class="vb-meta">No one in the portal matches. Clear the search, lower a rating, or show players you can't afford.</td></tr>
         {% endfor %}
         </tbody>
       </table></div>
