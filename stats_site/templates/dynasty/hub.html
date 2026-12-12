@@ -205,7 +205,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
     {% if ph == 'nil' and nil %}
     <p class="vb-body">Your general manager{% if front_gm %}, <a href="/stats/nil/{{ session_id }}/gm/{{ front_gm.id }}">{{ front_gm.name }}</a>,{% endif %} set this year's NIL budget at <strong class="vb-num">{{ nil.annual_budget|bucks }}</strong>: {{ nil.retention_pool|bucks }} to keep players, {{ nil.portal_pool|bucks }} for the portal and {{ nil.recruiting_pool|bucks }} for recruits. The rest pays the roster.</p>
     {% if nil.retention_spent %}<p class="vb-body">The GM has already spent {{ nil.retention_spent|bucks }} on raises for players who asked for more.</p>{% endif %}
-    <p class="vb-meta">The GM runs the money on their own. You choose who you want in the portal and on signing day; the GM decides what gets funded. <a href="/stats/nil/{{ session_id }}/#portal">See who left for money</a>.</p>
+    <p class="vb-meta">The GM runs the money on their own. You choose who you want in the portal and on signing day; the GM decides what gets funded. <a href="/stats/nil/{{ session_id }}/#portal">See who entered the portal for NIL</a>.</p>
     <form class="ck-form" method="post" action="/stats/do">
       <input type="hidden" name="_path" value="/sessions/{{ session_id }}/offseason/nil/allocate">
       <input type="hidden" name="_back" value="{{ here }}">
@@ -268,7 +268,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
         <label class="pp-f pp-q"><span>Name or school</span><input type="search" name="q" value="{{ pt_q }}" autocomplete="off"></label>
         <label class="pp-f"><span>Position</span><select name="pos" onchange="this.form.submit()"><option value="">All</option>{% for p in pt_positions %}<option{% if p == pt_pos %} selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
         <label class="pp-f"><span>Show</span><select name="show" onchange="this.form.submit()">
-          {% for v, t in [('', 'Everyone'), ('now', 'Decides this round'), ('starts', 'Would start for you'), ('money', 'Left for money'), ('offered', 'You offered')] %}<option value="{{ v }}"{% if v == pt_show %} selected{% endif %}>{{ t }}</option>{% endfor %}
+          {% for v, t in [('', 'Everyone'), ('now', 'Decides this round'), ('starts', 'Would start for you'), ('money', 'Entered for NIL'), ('offered', 'You offered')] %}<option value="{{ v }}"{% if v == pt_show %} selected{% endif %}>{{ t }}</option>{% endfor %}
         </select></label>
         <label class="pp-chk"><input type="checkbox" name="budget" value="all"{% if not pt_budget %} checked{% endif %} onchange="this.form.submit()"> Show players you can't afford{% if pt_over %} ({{ pt_over }}){% endif %}</label>
         <details class="pp-mins"{% if pt_mins_on %} open{% endif %}>
@@ -285,7 +285,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
           {{ pg.th('OVR', 'ovr', pt_sort, pt_dir, cls='pp-ovr', anchor='#portal') }}
           {{ pg.th('POT', 'pot', pt_sort, pt_dir, cls='pp-pot', anchor='#portal') }}
           {% for k, l, t in [('spd', 'SPD', 'Speed'), ('agi', 'AGI', 'Agility'), ('pwr', 'PWR', 'Power'), ('awr', 'AWR', 'Awareness'), ('hnd', 'HND', 'Hands'), ('tkl', 'TKL', 'Tackling'), ('kck', 'KCK', 'Kicking')] %}{{ pg.th(l, k, pt_sort, pt_dir, title=t, cls='pp-x', anchor='#portal') }}{% endfor %}
-          <th class="pp-x">From</th><th class="pp-x">Left for</th>
+          <th class="pp-x">Previous school</th><th class="pp-x">Reason</th>
           {{ pg.th('Offers', 'offers', pt_sort, pt_dir, cls='pp-x', anchor='#portal') }}
           {{ pg.th('Decides', 'round', pt_sort, pt_dir, first='asc', cls='pp-x', anchor='#portal') }}
           <th class="pp-act"><span class="sr-only">Actions</span></th>
@@ -327,7 +327,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
               <button class="vb-btn vb-btn-xs" type="submit">Offer<span class="sr-only"> to {{ e.player_name }}</span></button>
             </form>
             {% endif %}
-            {{ action('/sessions/' ~ session_id ~ '/offseason/portal/commit', 'Sign', request.url.path ~ '?' ~ request.url.query ~ '#portal', ok='Signed ' ~ e.player_name, hidden={'entry_index:int': e.global_index}, cls='vb-btn vb-btn-xs vb-btn-ink') }}
+            {{ action('/sessions/' ~ session_id ~ '/offseason/portal/commit', 'Sign', request.url.path ~ '?' ~ request.url.query ~ '#portal', ok=e.player_name ~ ' committed to ' ~ c.team, hidden={'entry_index:int': e.global_index}, cls='vb-btn vb-btn-xs vb-btn-ink') }}
           </td>
         </tr>
         {% else %}

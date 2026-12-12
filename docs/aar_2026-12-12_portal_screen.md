@@ -86,3 +86,8 @@ What changed and why:
 * The last round's results on the portal step link to the full results screen.
 
 Checks: the smoke tests and the portal and step job tests; phone screenshots of the loading and results screens.
+
+Ron then asked for the same words across all recruiting copy. The recruiting pages already used tracker terms (committed to, signed with on signing day, signing day tracker, class rankings, offers, stars), so the changes were in the transfer copy outside the round screens:
+
+* The NIL moves page: "Left" became "Previous school", "Signed with" became "Committed to", "Why she left" became "Why she entered", "Left for money, 2027 portal" became "Entered the portal for NIL, 2027", "left for the portal" became "entered the portal", and "Stayed, not drafted" became "Returned to school".
+* The portal step: the From and Left for columns became "Previous school" and "Reason", the "Left for money" filter became "Entered for NIL", the link reads "See who entered the portal for NIL", and signing a player confirms "Name committed to Team".
