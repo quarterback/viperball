@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% set here = '/stats/dynasty/' ~ session_id ~ '/' %}
+{% block title %}Portal results · Viperball Stats{% endblock %}
+{% block head %}
+<style>
+.pr { max-width: 720px; margin: 0 auto; }
+.pr-crumb { font-size: 13px; color: var(--fg-mid); margin: 0; }
+.pr-crumb a { color: inherit; }
+.pr h1 { margin: 4px 0 6px; font-size: 24px; }
+.pr-sum { margin: 0 0 18px; font-size: 15px; }
+.pr section { margin: 0 0 22px; }
+.pr h2 { font-size: 15px; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--fg-bright); }
+.pr table { display: table; width: 100%; border-collapse: collapse; font-size: 14px; white-space: normal; overflow: visible; }
+.pr td, .pr th { padding: 6px 6px 6px 0; border-bottom: 1px solid var(--line, var(--border)); text-align: left; vertical-align: top; }
+.pr th { font-size: 12px; font-weight: 600; color: var(--fg-mid); }
+.pr .n { text-align: right; font-family: var(--font-num); font-variant-numeric: tabular-nums; padding-right: 0; width: 3.5em; }
+.pr .mid { color: var(--fg-mid); }
+.pr-tag { font-size: 12px; color: var(--fg-mid); white-space: nowrap; }
+.pr-closed { margin: 0 0 10px; font-weight: 600; }
+.pr-go { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 28px; }
+.pr-go form { margin: 0; }
+@media (max-width: 560px) { .pr .wide { display: none; } .pr table { font-size: 13px; } }
+.pr td, .pr th { white-space: normal; }
+</style>
+{% endblock %}
+{% block content %}
+{% include "_wait_overlay.html" %}
+<div class="vb-page pr">
+  <p class="pr-crumb"><a href="{{ here }}?view=command#portal">Transfer portal</a></p>
+  {% if reports|length == 1 %}<h1>Round {{ reports[0].round }} results</h1>{% elif reports %}<h1>Rounds {{ reports[0].round }} to {{ reports[-1].round }} results</h1>{% else %}<h1>No rounds played yet</h1>{% endif %}
+
+  {% set ns = namespace(signed=0, yours=[], lost=[], staff=[], best=[]) %}
+  {% for r in reports %}{% set ns.signed = ns.signed + r.signed %}{% set ns.yours = ns.yours + r.yours %}{% set ns.lost = ns.lost + r.lost %}{% set ns.staff = ns.staff + r.staff_offers %}{% set ns.best = ns.best + r.best %}{% endfor %}
+  {% macro by_staff(name) %}{% if name in ns.staff %} <span class="pr-tag">Staff offer</span>{% endif %}{% endmacro %}
+
+  {% if reports %}
+  <p class="pr-sum">{{ ns.signed }} player{{ '' if ns.signed == 1 else 's' }} committed. {{ team }} landed {{ ns.yours|length }} and missed on {{ ns.lost|length }}.{% if spots >= 0 %} You have {{ spots }} transfer spot{{ '' if spots == 1 else 's' }} left.{% endif %}</p>
+  {% endif %}
+
+  {% if ns.yours %}
+  <section aria-labelledby="pr-yes"><h2 id="pr-yes">{{ team }} commitments</h2>
+    <table class="no-sort no-copy"><thead><tr><th>Player</th><th>Pos</th><th class="wide">Previous school</th><th class="n">OVR</th></tr></thead><tbody>
+    {% for t in ns.yours %}<tr><td><b>{{ t.player }}</b>{{ by_staff(t.player) }}</td><td class="mid">{{ t.position }}</td><td class="mid wide">{{ t.from }}</td><td class="n"><b>{{ t.overall }}</b></td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  {% endif %}
+  {% if ns.lost %}
+  <section aria-labelledby="pr-no"><h2 id="pr-no">Targets who committed elsewhere</h2>
+    <table class="no-sort no-copy"><thead><tr><th>Player</th><th>Committed to</th></tr></thead><tbody>
+    {% for t in ns.lost %}<tr><td><b>{{ t.player }}</b>{{ by_staff(t.player) }}</td><td class="mid">{{ t.to }}</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  {% endif %}
+  {% if waiting %}
+  <section aria-labelledby="pr-wait"><h2 id="pr-wait">Uncommitted targets</h2>
+    <table class="no-sort no-copy"><thead><tr><th>Player</th><th>Pos</th><th>Offers</th><th>Decides</th><th class="n">OVR</th></tr></thead><tbody>
+    {% for w in waiting %}<tr><td><b>{{ w.player }}</b></td><td class="mid">{{ w.position }}</td><td class="mid">{{ w.offers }}</td><td class="mid">{% if w.round and next_round and w.round <= next_round %}Next round{% else %}Round {{ w.round }}{% endif %}</td><td class="n"><b>{{ w.overall }}</b></td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  {% endif %}
+  {% if ns.best %}
+  <section aria-labelledby="pr-top"><h2 id="pr-top">Top commitments</h2>
+    <table class="no-sort no-copy"><thead><tr><th>Player</th><th>Pos</th><th class="wide">Previous school</th><th>New school</th><th class="n">OVR</th></tr></thead><tbody>
+    {% for t in (ns.best|sort(attribute='overall', reverse=true))[:8] %}<tr><td><b>{{ t.player }}</b></td><td class="mid">{{ t.position }}</td><td class="mid wide">{{ t.from }}</td><td class="mid">{{ t.to }}</td><td class="n"><b>{{ t.overall }}</b></td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  {% endif %}
+
+  {% if closed %}<p class="pr-closed">The portal is closed.</p>{% endif %}
+  <div class="pr-go">
+    {% if closed %}
+      <a class="vb-btn vb-btn-primary" href="{{ here }}?view=command#offseason">Go to recruiting</a>
+    {% else %}
+      <form method="post" action="{{ here }}step" data-wait="Playing round {{ next_round }}"><button class="vb-btn vb-btn-primary" name="what" value="portal_round">{{ 'Play round ' ~ next_round if next_round < rounds else 'Play the last round' }}</button></form>
+      <a class="vb-btn" href="{{ here }}?view=command#portal">Back to portal</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

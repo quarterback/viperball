@@ -1,26 +1,65 @@
 {% extends "base.html" %}
 {% block title %}{{ job.label }} · Viperball Stats{% endblock %}
+{% block head %}
+<style>
+.wk { min-height: 60vh; display: grid; place-items: center; text-align: center; padding: 32px 16px; }
+.wk-card { max-width: 460px; width: 100%; }
+.wk h1 { font-size: 24px; margin: 0 0 8px; }
+.wk-bar { position: relative; height: 6px; border-radius: 999px; background: var(--chip); overflow: hidden; margin: 18px 0; }
+.wk-bar span { position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: inherit; background: var(--accent, #6d28d9); animation: wk-slide 1.4s ease-in-out infinite; }
+@keyframes wk-slide { 0% { left: -35%; } 100% { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .wk-bar span { animation: none; width: 100%; opacity: .5; } }
+.wk-step { min-height: 1.4em; font-size: 16px; font-weight: 700; color: var(--fg-bright); margin: 0; font-variant-numeric: tabular-nums; }
+.wk-list { text-align: left; margin: 12px auto 0; padding-left: 20px; max-width: 360px; font-size: 14px; color: var(--fg-mid); }
+.wk-list li { margin: 4px 0; }
+.wk-time { font-size: 13px; color: var(--fg-mid); margin: 14px 0 0; font-variant-numeric: tabular-nums; }
+.wk-note { font-size: 13px; color: var(--fg-mid); margin-top: 18px; }
+</style>
+{% endblock %}
+{# What each job does, shown as a plain list. It does not claim which part
+   is running: the engine doesn't report that, and a list that ticks along
+   on a timer would be guessing. Real progress, when a job has it, shows
+   on its own line. #}
+{% set steps = {
+  'advance': ['Seniors graduate', 'Programs hire and fire coaches', 'General managers set NIL budgets', 'Players decide whether to transfer', 'The high school season is played', 'Next year\'s recruiting class is built'],
+  'finalize': ['Seniors graduate', 'The new class joins', 'Next season\'s rosters are set'],
+  'portal_round': ['Your staff make offers, if you set a brief', 'Other programs make offers', 'Players whose round it is pick a school'],
+  'portal_rest': ['Every round left is played', 'Players nobody offered go to the portal draft', 'The portal closes and recruiting opens'],
+} %}
+{% set my = steps.get(job.what, []) %}
 {% block content %}
-<div class="vb-page">
-<div class="flash sim-job season-job" role="status" id="sim-job" data-session="{{ session_id }}">
-  <strong>{{ job.label }}</strong><span id="sim-job-progress"></span>
-  <div class="sim-job-note">Every program graduates, transfers and hires at once, so this can take a few minutes. You can leave this page or lock your phone. It keeps going, and this page opens the offseason when it finishes.</div>
-  <noscript><meta http-equiv="refresh" content="10"></noscript>
-</div>
+<div class="vb-page wk">
+  <div class="wk-card sim-job" role="status" aria-live="polite" id="sim-job" data-session="{{ session_id }}">
+    <h1>{{ job.label }}</h1>
+    <div class="wk-bar" aria-hidden="true"><span></span></div>
+    <p class="wk-step" id="wk-step">{{ job.progress }}</p>
+    {% if my %}<ul class="wk-list">{% for s in my %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+    <p class="wk-time">Time so far: <span id="wk-time">0:00</span></p>
+    <p class="wk-note">You can leave this page. The work keeps going, and this page updates when it's done.</p>
+    <noscript><meta http-equiv="refresh" content="5"></noscript>
+  </div>
 </div>
 <script>
 (function () {
   var box = document.getElementById('sim-job');
   var url = '/stats/college/' + box.dataset.session + '/job.json';
+  var stepEl = document.getElementById('wk-step'), timeEl = document.getElementById('wk-time');
+  var started = Date.now() - {{ (job.elapsed or 0) * 1000 }};
+  function tick() {
+    var s = Math.max(0, Math.round((Date.now() - started) / 1000));
+    timeEl.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  tick(); setInterval(tick, 1000);
   var timer = null;
   function later(ms) { clearTimeout(timer); timer = setTimeout(check, ms); }
   function check() {
     fetch(url, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
       if (!job.running) { window.location.replace(job.next || '/stats/dynasty/' + box.dataset.session + '/'); return; }
-      later(3000);
-    }).catch(function () { later(5000); });
+      stepEl.textContent = job.progress || '';
+      later(1500);
+    }).catch(function () { later(4000); });
   }
-  later(3000);
+  later(800);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') later(0);
   });

@@ -1238,6 +1238,35 @@ def gm_will_pay(dynasty, team: str, entry, year: int) -> Optional[float]:
     return amount if amount >= asking else None
 
 
+def gm_would_pay(dynasty, team: str, entry, year: int) -> bool:
+    """Whether the GM would meet a money mover's asking, without spending
+    anything (portal_pricer takes the money as it prices). For the portal
+    list's Within budget filter. A player who asks for nothing is always
+    in budget: the GM prices her offer from the portal money."""
+    asking = getattr(entry, "asking", 0.0) or 0.0
+    if asking <= 0:
+        return True
+    st = state(dynasty)
+    gm = st["gms"].get(team)
+    ctx = st["open"].get(str(year)) or {}
+    curve = ctx.get("curve") or []
+    if gm is None or not curve:
+        return True
+    have = (ctx.get("portal_left") or {}).get(team, asking * 3)
+    worth = gm_price(gm, curve, getattr(entry, "quality", None) or 0.5, team, pkey(entry.player_card), year,
+                     "portal", young=getattr(entry.player_card, "year", "") in YOUNG) * position_value(
+                         entry.position, team, year, _pos_view(st, team, year))
+    return asking <= have and worth >= GM_ACCEPT * asking
+
+
+def portal_money_left(dynasty, team: str, year: int) -> Optional[float]:
+    """What the GM has left for portal offers this year, or None before the
+    GM has priced any."""
+    ctx = state(dynasty)["open"].get(str(year)) or {}
+    left = ctx.get("portal_left") or {}
+    return left.get(team)
+
+
 def gm_recruit_offers(dynasty, team: str, recruits: list, scholarships: int,
                       pool: float) -> Dict[str, float]:
     """The GM's NIL offers on the recruits the head coach chose, best first,

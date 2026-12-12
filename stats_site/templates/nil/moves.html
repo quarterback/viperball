@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Offseason moves · Finances & NIL · {{ dynasty_name }} · Viperball Stats{% endblock %}
-{% block description %}Franchise players, why players left, who left for money, who was kept with a raise, the coaching carousel and front office moves.{% endblock %}
+{% block description %}Franchise players, why players left, who entered the portal for NIL, who was kept with a raise, the coaching carousel and front office moves.{% endblock %}
 {% block breadcrumb %}
 <div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>Offseason moves</div></div>
 {% endblock %}
@@ -52,12 +52,12 @@
     <h3>The {{ why_rows|length }} best players in the portal</h3>
     <div class="fin-scroll short">
     <table class="fin-table">
-      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col">Left</th><th scope="col">Signed with</th><th scope="col">Why she left</th></tr></thead>
+      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col">Previous school</th><th scope="col">Committed to</th><th scope="col">Why she entered</th></tr></thead>
       <tbody>
       {% for r in why_rows %}
       <tr><th scope="row" class="vb-name">{{ r.player }}</th><td>{{ r.pos }}</td><td class="num">{{ r.ovr }}</td>
         <td><a href="/stats/nil/{{ session_id }}/team/{{ r['from']|urlencode }}">{{ r['from'] }}</a></td>
-        <td>{% if r.to %}<a href="/stats/nil/{{ session_id }}/team/{{ r.to|urlencode }}">{{ r.to }}</a>{% if r.starts %} <span class="vb-meta">starter</span>{% endif %}{% if r.draft %} <span class="vb-meta">drafted, pick {{ r.draft }}, {{ r.slot|bucks }}</span>{% endif %}{% elif r.open %}<span class="vb-meta">In the portal</span>{% else %}<span class="vb-meta">Stayed, not drafted</span>{% endif %}</td>
+        <td>{% if r.to %}<a href="/stats/nil/{{ session_id }}/team/{{ r.to|urlencode }}">{{ r.to }}</a>{% if r.starts %} <span class="vb-meta">starter</span>{% endif %}{% if r.draft %} <span class="vb-meta">drafted, pick {{ r.draft }}, {{ r.slot|bucks }}</span>{% endif %}{% elif r.open %}<span class="vb-meta">In the portal</span>{% else %}<span class="vb-meta">Returned to school</span>{% endif %}</td>
         <td style="white-space:normal">{{ r.why }}</td></tr>
       {% endfor %}
       </tbody>
@@ -68,12 +68,12 @@
 
   {% if move_year %}
   <section aria-labelledby="moves-h" id="portal">
-    <h2 id="moves-h">Left for money, {{ move_year }} portal</h2>
-    {% if off.asked %}<p class="fin-note">This offseason {{ off.asked }} players asked for more, {{ off.kept }} were kept with a raise and {{ off.left }} left for the portal.</p>{% endif %}
+    <h2 id="moves-h">Entered the portal for NIL, {{ move_year }}</h2>
+    {% if off.asked %}<p class="fin-note">This offseason {{ off.asked }} players asked for more, {{ off.kept }} were kept with a raise and {{ off.left }} entered the portal.</p>{% endif %}
     {% if moves %}
     <div class="fin-scroll short">
     <table class="fin-table">
-      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col">Left</th><th scope="col" class="num">Was paid</th><th scope="col" class="num">Asking</th><th scope="col">Signed with</th><th scope="col" class="num">For</th></tr></thead>
+      <thead><tr><th scope="col">Player</th><th scope="col">Pos</th><th scope="col" class="num">Overall</th><th scope="col">Previous school</th><th scope="col" class="num">Was paid</th><th scope="col" class="num">Asking</th><th scope="col">Committed to</th><th scope="col" class="num">For</th></tr></thead>
       <tbody>
       {% for m in moves %}
       <tr>
@@ -81,7 +81,7 @@
         <td><a href="/stats/nil/{{ session_id }}/team/{{ m['from']|urlencode }}">{{ m['from'] }}</a></td>
         <td class="num" data-sort="{{ m.was }}">{{ m.was|bucks }}</td>
         <td class="num" data-sort="{{ m.asking }}">{{ m.asking|bucks }}</td>
-        <td>{% if m.to %}<a href="/stats/nil/{{ session_id }}/team/{{ m.to|urlencode }}">{{ m.to }}</a>{% elif portal_open %}<span class="vb-meta">In the portal, {{ m.offers }} {{ 'offer' if m.offers == 1 else 'offers' }}</span>{% else %}<span class="vb-meta">Stayed, not drafted</span>{% endif %}</td>
+        <td>{% if m.to %}<a href="/stats/nil/{{ session_id }}/team/{{ m.to|urlencode }}">{{ m.to }}</a>{% elif portal_open %}<span class="vb-meta">In the portal, {{ m.offers }} {{ 'offer' if m.offers == 1 else 'offers' }}</span>{% else %}<span class="vb-meta">Returned to school</span>{% endif %}</td>
         <td class="num" data-sort="{{ m.signed_for }}">{% if m.to %}{{ m.signed_for|bucks }}{% endif %}</td>
       </tr>
       {% endfor %}
@@ -89,7 +89,7 @@
     </table>
     </div>
     {% else %}
-    <p class="vb-meta">Nobody left for money this offseason.</p>
+    <p class="vb-meta">Nobody entered the portal for NIL this offseason.</p>
     {% endif %}
   </section>
   {% endif %}

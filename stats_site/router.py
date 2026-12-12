@@ -2091,7 +2091,88 @@ def _scouted_offseason_rows(sess, ctx):
         pass
 
 
-_DYNASTY_JOBS = {"advance": "?view=command#offseason", "finalize": ""}
+#: Short reason tags for the portal list. The full sentence is in the profile.
+PORTAL_REASON_TAGS = {
+    "seeking_playing_time": "Playing time", "scheme_fit": "Scheme", "coaching_change": "Coach left",
+    "closer_to_home": "Home", "nil_opportunity": "Money", "fresh_start": "Fresh start",
+    "program_direction": "Better program", "graduate_transfer": "Grad transfer",
+}
+PORTAL_SORTS = {
+    "ovr": lambda e: e.get("overall") or 0, "pot": lambda e: e.get("potential") or 0,
+    "offers": lambda e: e.get("offers_count") or 0, "ask": lambda e: e.get("asking") or 0,
+    "name": lambda e: (e.get("player_name") or "").lower(), "pos": lambda e: e.get("position") or "",
+    "round": lambda e: e.get("decide_round") or 0,
+    "spd": lambda e: e.get("speed") or 0, "agi": lambda e: e.get("agility") or 0,
+    "pwr": lambda e: e.get("power") or 0, "awr": lambda e: e.get("awareness") or 0,
+    "hnd": lambda e: e.get("hands") or 0, "tkl": lambda e: e.get("tackling") or 0,
+    "kck": lambda e: e.get("kicking") or 0,
+}
+#: Rating minimums the portal search takes: query key, entry field, label.
+PORTAL_MINS = (("ovr", "overall", "OVR"), ("pot", "potential", "POT"), ("spd", "speed", "SPD"),
+               ("agi", "agility", "AGI"), ("pwr", "power", "PWR"), ("awr", "awareness", "AWR"),
+               ("hnd", "hands", "HND"), ("tkl", "tackling", "TKL"), ("kck", "kicking", "KCK"))
+
+
+def _portal_screen(request, sess, status, ctx):
+    """The transfer portal as a search screen: filter by name, position,
+    rating minimums, who fits you and who you can afford (on unless you
+    turn it off), sort any column, 25 to a page."""
+    q = request.query_params
+    portal = ctx["portal"]
+    entries = portal.get("entries", [])
+    team = ((status or {}).get("coach") or {}).get("team") or ""
+    raw = ((sess.get("offseason") or {}).get("portal"))
+    rnd = portal.get("round") or 1
+    for e in entries:
+        e["reason_tag"] = PORTAL_REASON_TAGS.get(e.get("reason"), (e.get("reason") or "").replace("_", " ").capitalize())
+        if "starts" not in e:
+            e["starts"] = "would start" in (e.get("outlook") or "") and "would not start" not in (e.get("outlook") or "")
+        if "offered" not in e:
+            gi = e.get("global_index", -1)
+            e["offered"] = bool(raw is not None and 0 <= gi < len(raw.entries) and team in raw.entries[gi].offers)
+        e.setdefault("in_budget", True)
+        dr = e.get("decide_round") or 1
+        e["decides_now"] = dr <= rnd
+    positions = sorted({e.get("position") for e in entries if e.get("position")})
+    pos = q.get("pos") or ""
+    show = q.get("show") or ""
+    name = (q.get("q") or "").strip().lower()
+    budget = q.get("budget") != "all"
+    mins = {}
+    for key, field, _ in PORTAL_MINS:
+        try:
+            v = int(q.get("min_" + key) or 0)
+        except ValueError:
+            v = 0
+        if v > 0:
+            mins[field] = v
+    over = sum(1 for e in entries if not e["in_budget"])
+    rows = [e for e in entries
+            if (not pos or e.get("position") == pos)
+            and (not name or name in (e.get("player_name") or "").lower() or name in (e.get("origin_team") or "").lower())
+            and (show != "starts" or e["starts"])
+            and (show != "money" or e.get("money_move"))
+            and (show != "offered" or e["offered"])
+            and (show != "now" or e["decides_now"])
+            and (not budget or e["in_budget"] or e["offered"])
+            and all((e.get(f) or 0) >= v for f, v in mins.items())]
+    sort = q.get("sort") if q.get("sort") in PORTAL_SORTS else "ovr"
+    d = q.get("dir") if q.get("dir") in ("asc", "desc") else ("asc" if sort in ("name", "pos", "round") else "desc")
+    rows.sort(key=PORTAL_SORTS[sort], reverse=(d == "desc"))
+    page, pager = _paginate(rows, request, per_page=25, anchor="#portal")
+    portal["entries"] = page
+    log = portal.get("log") or []
+    ctx.update(pt_pager=pager, pt_positions=positions, pt_pos=pos, pt_show=show, pt_q=q.get("q") or "",
+               pt_sort=sort, pt_dir=d, pt_total=len(entries), pt_shown=len(rows),
+               pt_offered=sum(1 for e in entries if e["offered"]), pt_budget=budget, pt_over=over,
+               pt_mins={k: q.get("min_" + k) or "" for k, _, _ in PORTAL_MINS}, pt_min_fields=PORTAL_MINS,
+               pt_mins_on=bool(mins), pt_round=rnd, pt_rounds=portal.get("rounds") or 4,
+               pt_now=sum(1 for e in entries if e["decides_now"]), pt_brief=portal.get("brief"),
+               pt_last=log[-1] if log else None, pt_last_i=max(len(log) - 1, 0), pt_money=portal.get("money_left"))
+
+
+_DYNASTY_JOBS = {"advance": "?view=command#offseason", "finalize": "",
+                 "portal_round": "portal-results", "portal_rest": "portal-results"}
 
 
 @router.post("/dynasty/{session_id}/step")
@@ -2105,12 +2186,51 @@ async def dynasty_step(request: Request, session_id: str):
     what = form.get("what")
     if what not in _DYNASTY_JOBS:
         raise HTTPException(400, "Unknown step")
-    await run_in_threadpool(A._get_session, session_id)
+    sess = await run_in_threadpool(A._get_session, session_id)
     if not sim_jobs.running(session_id):
+        off = sess.get("offseason") or {}
+        seen = len(off.get("portal_log") or [])
+        rnd = int(off.get("portal_round") or 1)
         sim_jobs.clear(session_id)
         job = sim_jobs.start(session_id, what)
         job.landing = f"/stats/dynasty/{session_id}/{_DYNASTY_JOBS[what]}"
+        if what.startswith("portal"):
+            job.landing += f"?from={seen}"
+            if what == "portal_round":
+                job.label = f"Playing round {rnd} of the portal"
     return RedirectResponse(f"/stats/dynasty/{session_id}/", status_code=303)
+
+
+@router.get("/dynasty/{session_id}/portal-results", response_class=HTMLResponse)
+def dynasty_portal_results(request: Request, session_id: str):
+    """The screen between portal rounds: what just happened, then the next
+    round or back to the list."""
+    import api.main as A
+    from engine.transfer_portal import PORTAL_ROUNDS
+    sess = A._get_session(session_id)
+    off = sess.get("offseason") or {}
+    log = off.get("portal_log") or []
+    try:
+        start = max(0, min(int(request.query_params.get("from", len(log) - 1)), len(log) - 1))
+    except ValueError:
+        start = max(0, len(log) - 1)
+    reports = log[start:]
+    dyn = sess.get("dynasty")
+    portal = off.get("portal")
+    team = dyn.coach.team_name if dyn else ""
+    waiting = []
+    if portal is not None and off.get("phase") == "portal":
+        rnd = int(off.get("portal_round") or 1)
+        waiting = sorted(({"player": e.player_name, "position": A.POSITION_TAGS.get(e.position, e.position[:2].upper()),
+                           "overall": e.overall, "round": getattr(e, "decide_round", None), "offers": len(e.offers)}
+                          for e in portal.get_available() if team in e.offers),
+                         key=lambda w: ((w["round"] or 9), -w["overall"]))
+    else:
+        rnd = None
+    return templates.TemplateResponse("dynasty/portal_results.html", _ctx(
+        request, section="dynasty", session_id=session_id, reports=reports, waiting=waiting,
+        next_round=rnd, rounds=PORTAL_ROUNDS, closed=off.get("phase") != "portal",
+        team=team, spots=(portal.transfers_remaining(team) if portal is not None and team else -1)))
 
 
 @router.get("/dynasty/{session_id}/step", include_in_schema=False)
@@ -2169,8 +2289,7 @@ async def dynasty_hub(request: Request, session_id: str):
         elif ph == "portal":
             _, ctx["portal"] = await _api_call("GET", f"/sessions/{session_id}/offseason/portal")
             if isinstance(ctx["portal"], dict):
-                ctx["portal"]["entries"] = sorted(ctx["portal"].get("entries", []),
-                                                  key=lambda e: -(e.get("overall") or 0))
+                _portal_screen(request, sess, status, ctx)
         elif ph == "recruiting":
             if request.query_params.get("legacy_recruiting") == "1":
                 _, ctx["recruiting"] = await _api_call("GET", f"/sessions/{session_id}/offseason/recruiting")

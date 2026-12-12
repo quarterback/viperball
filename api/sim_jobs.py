@@ -38,6 +38,8 @@ LABELS = {
     # minutes, long enough for a phone to drop the request and retry it.
     "advance": "Moving to the offseason",
     "finalize": "Finalizing the offseason",
+    "portal_round": "Playing a portal round",
+    "portal_rest": "Playing the rest of the portal",
 }
 
 
@@ -159,3 +161,13 @@ async def _steps(job: Job, session: dict):
         A.dynasty_advance(sid)
     elif job.what == "finalize":
         A.offseason_complete(sid)
+    elif job.what == "portal_round":
+        A._portal_round(session)
+    elif job.what == "portal_rest":
+        # Round by round, so the page can say which round is playing.
+        off = session.get("offseason") or {}
+        from engine.transfer_portal import PORTAL_ROUNDS as total
+        while off.get("phase") == "portal":
+            job.progress = f"Round {off.get('portal_round', 1)} of {total}"
+            A._portal_round(session)
+        job.progress = ""
