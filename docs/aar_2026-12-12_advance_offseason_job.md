@@ -25,6 +25,10 @@ Sims already avoided this with background jobs (`api/sim_jobs.py`), added after 
 * Smoke: `tests/test_biscuit.py`, `tests/test_nicegui_frozen.py`, `tests/test_root_opens_stats.py`, plus the new tests.
 * A 16 program dynasty run end to end on a dev machine, with a profile of the advance (the profiler slows it, so these are high): the advance took 191 seconds. Of that, 172 seconds was the high school feeder: 136 seconds for the full engine title games and about 28 seconds turning the new class into recruits. The high school league is the same size whatever the number of programs, so a full league pays at least this much, plus the college side for 344 programs.
 
-## Not done
+## High school title games on the quick model
 
-* The advance itself is no faster. The high school title games could move to the quick model the way the pre dynasty backstory season does, but that changes results, so it is Ron's call.
+Ron chose to run the live high school season on the quick model too, title games included, as the season before a dynasty already did. `_isolated_sim` in `engine/college_feeder.py` now passes an empty set of engine rounds. High school results change from here on: title games are decided by the fitted model, not by full games, so they keep no play by play.
+
+A whole high school season now takes 2.6 seconds on a dev machine. The title games alone took 136 seconds in the profiled advance before. The README's engine paragraph says high school games, title games included, use the quick model.
+
+Checks: `tests/test_college_feeder_identity.py`, `tests/test_high_school_pages.py`, `tests/test_dynasty_step_jobs.py` (11 passed), plus smoke.
