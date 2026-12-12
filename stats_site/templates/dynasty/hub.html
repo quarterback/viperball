@@ -46,7 +46,9 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
 }
 /* Transfer portal: a search screen like a management sim's scouting list.
    Short rows, colored ratings, the full profile one tap away. */
-.pp-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 8px 0; border-bottom: 1px solid var(--line, var(--border)); }
+.pp-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line, var(--border)); }
+.pp-stars { color: #d97706; letter-spacing: -1px; font-size: 15px; white-space: nowrap; }
+.pp-stars .off { color: var(--line, #d4d4d8); }
 .pp-sum { margin: 0; font-size: 14px; color: var(--fg-mid); }
 .pp-sum strong { color: var(--fg-bright); font-family: var(--font-num); }
 .pp-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 12px 0 4px; }
@@ -85,7 +87,6 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
 @media (max-width: 760px) {
   .pp-scroll { overflow: visible; }
   .pp-t thead .pp-x, .pp-t td.pp-x { display: none; }
-  .pp-t thead { position: sticky; top: 44px; background: var(--bg); z-index: 2; }
   .pp-name { min-width: 0; width: 100%; }
   .pp-m { display: block; font-size: 12px; color: var(--fg-mid); margin-top: 2px; }
   .pp-t td.pp-act { display: block; }
@@ -93,7 +94,9 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
   .pp-t thead tr { display: grid; grid-template-columns: 1fr auto auto auto; column-gap: 4px; }
   .pp-t thead th.pp-act { display: none; }
   .pp-t tbody td { border: 0; }
-  .pp-t tbody td.pp-act { grid-column: 1 / -1; padding-top: 0; }
+  .pp-t tbody td.pp-act { grid-column: 1 / -1; padding-top: 2px; }
+  .pp-act .vb-btn { min-height: 30px; padding: 0 12px; font-size: 13px; }
+  .pp-act form:first-child { margin-left: 0; }
   .pp-t tbody td.pp-name { grid-column: 1; }
 }
 </style>
@@ -232,7 +235,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
           </td>
           <td class="pp-pos"><span class="ck-pos">{{ e.position }}</span></td>
           <td class="num pp-ovr">{{ attr(e.overall) }}</td>
-          <td class="num pp-pot">{{ attr(e.potential) }}</td>
+          <td class="num pp-pot"><span class="pp-stars" aria-label="{{ e.potential }} of 5">{{ "★" * (e.potential or 0) }}<span class="off">{{ "★" * (5 - (e.potential or 0)) }}</span></span></td>
           {% for k in ['speed', 'agility', 'power', 'awareness', 'hands', 'tackling', 'kicking'] %}<td class="num pp-x">{{ attr(e[k] or 0) }}</td>{% endfor %}
           <td class="pp-x pp-from">{{ e.origin_team }}</td>
           <td class="pp-x"><span class="pp-tag{% if e.money_move %} money{% endif %}"{% if e.money_move %} title="Asking {{ e.asking|bucks }}"{% endif %}>{{ e.reason_tag }}</span></td>

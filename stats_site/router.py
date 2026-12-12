@@ -2095,7 +2095,7 @@ def _scouted_offseason_rows(sess, ctx):
 PORTAL_REASON_TAGS = {
     "seeking_playing_time": "Playing time", "scheme_fit": "Scheme", "coaching_change": "Coach left",
     "closer_to_home": "Home", "nil_opportunity": "Money", "fresh_start": "Fresh start",
-    "program_direction": "Program", "graduate_transfer": "Grad transfer",
+    "program_direction": "Better program", "graduate_transfer": "Grad transfer",
 }
 PORTAL_SORTS = {
     "ovr": lambda e: e.get("overall") or 0, "pot": lambda e: e.get("potential") or 0,
