@@ -113,19 +113,23 @@ def pipeline_from_league(league, size_per_class, team_names, prestige=None, prev
 
 
 def _isolated_sim(league):
-    # Full-engine postseason games seed Python's global random stream.
-    # Never let a scouting-page visit change the college schedule or RNG.
+    # Every round runs on the quick model, title games included. Full engine
+    # title games (about 101 of them) made Advance to offseason take minutes.
+    # The quick model draws only from its own seeded stream; the global
+    # random state is still saved so a scouting-page visit never changes
+    # the college schedule or RNG.
     state = random.getstate()
     try:
-        return simulate_hs_season(league, rng=random.Random(f"hs-games:{league.year}"))
+        return simulate_hs_season(league, rng=random.Random(f"hs-games:{league.year}"),
+                                  engine_rounds=set())
     finally:
         random.setstate(state)
 
 
 def _backstory_sim(league):
     """The high school season before a dynasty starts. It happened before the
-    player arrived, so every round runs on the quick model; live seasons
-    (advance_college_feeder) keep full engine title games. The quick model
+    player arrived, so every round runs on the quick model, as live seasons
+    (advance_college_feeder) now do too. The quick model
     draws only from its own seeded stream, never Python's global one, so this
     is safe to run on a background thread."""
     return simulate_hs_season(league, rng=random.Random(f"hs-games:{league.year}"),

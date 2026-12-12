@@ -34,6 +34,10 @@ LABELS = {
     "rest": "Simulating the rest of the regular season",
     "bowls": "Playing the bowls",
     "playoffs": "Playing the playoffs",
+    # Dynasty steps that touch every program. On a full league they take
+    # minutes, long enough for a phone to drop the request and retry it.
+    "advance": "Moving to the offseason",
+    "finalize": "Finalizing the offseason",
 }
 
 
@@ -151,3 +155,7 @@ async def _steps(job: Job, session: dict):
         await A.run_bowls(sid)
     elif job.what == "playoffs":
         await A.run_playoffs(sid)
+    elif job.what == "advance":
+        A.dynasty_advance(sid)
+    elif job.what == "finalize":
+        A.offseason_complete(sid)

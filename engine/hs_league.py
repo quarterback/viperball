@@ -520,9 +520,9 @@ def simulate_hs_season(league: HSLeague, rng: Optional[random.Random] = None,
     """Run a full HS season: conference play → state → regional → national.
 
     Title rounds run on the full engine (HS_ENGINE_ROUNDS) unless
-    engine_rounds says otherwise. Dynasty creation passes an empty set for the
-    season before the dynasty starts, which is backstory: its 101 title games
-    took about 33 seconds on the full engine."""
+    engine_rounds says otherwise. The dynasty passes an empty set for every
+    season, backstory and live: 101 title games took about 33 seconds on the
+    full engine, and made Advance to offseason take minutes."""
     global _STRENGTH_CACHE
     outer = _STRENGTH_CACHE
     _STRENGTH_CACHE = {}
