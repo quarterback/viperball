@@ -2091,8 +2091,58 @@ def _scouted_offseason_rows(sess, ctx):
         pass
 
 
+_DYNASTY_JOBS = {"advance": "?view=command#offseason", "finalize": ""}
+
+
+@router.post("/dynasty/{session_id}/step")
+async def dynasty_step(request: Request, session_id: str):
+    """Advance to the offseason, or finalize it, as a background job
+    (api/sim_jobs.py). On a full league each takes minutes, and a phone
+    that held the request open dropped it and retried it as a GET."""
+    import api.main as A
+    from api import sim_jobs
+    form = await request.form()
+    what = form.get("what")
+    if what not in _DYNASTY_JOBS:
+        raise HTTPException(400, "Unknown step")
+    await run_in_threadpool(A._get_session, session_id)
+    if not sim_jobs.running(session_id):
+        sim_jobs.clear(session_id)
+        job = sim_jobs.start(session_id, what)
+        job.landing = f"/stats/dynasty/{session_id}/{_DYNASTY_JOBS[what]}"
+    return RedirectResponse(f"/stats/dynasty/{session_id}/", status_code=303)
+
+
+@router.get("/dynasty/{session_id}/step", include_in_schema=False)
+def dynasty_step_get(session_id: str):
+    # A dropped form post can leave this address in the browser.
+    return RedirectResponse(f"/stats/dynasty/{session_id}/", status_code=303)
+
+
+@router.get("/do", include_in_schema=False)
+def stats_do_get(request: Request):
+    """A phone that loses a slow form post can retry it as a GET, which
+    showed "Method Not Allowed". Send it back where it came from instead."""
+    ref = request.headers.get("referer") or ""
+    from urllib.parse import urlparse
+    u = urlparse(ref)
+    target = u.path + (f"?{u.query}" if u.query else "") if u.path.startswith("/stats/") else "/stats/"
+    return RedirectResponse(target, status_code=303)
+
+
 @router.get("/dynasty/{session_id}/", response_class=HTMLResponse)
 async def dynasty_hub(request: Request, session_id: str):
+    from api import sim_jobs
+    job = sim_jobs.get(session_id)
+    if job is not None and job.what in _DYNASTY_JOBS:
+        if job.running:
+            return templates.TemplateResponse("dynasty/working.html", _ctx(
+                request, session_id=session_id, job=job.to_dict()))
+        err = job.error
+        sim_jobs.clear(session_id)
+        if err:
+            from urllib.parse import quote
+            return RedirectResponse(f"/stats/dynasty/{session_id}/?err={quote(err)}", status_code=303)
     code, status = await _api_call("GET", f"/sessions/{session_id}/dynasty/status")
     if code >= 400:
         detail = status.get("detail") if isinstance(status, dict) else None

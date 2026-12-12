@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ job.label }} · Viperball Stats{% endblock %}
+{% block content %}
+<div class="vb-page">
+<div class="flash sim-job season-job" role="status" id="sim-job" data-session="{{ session_id }}">
+  <strong>{{ job.label }}</strong><span id="sim-job-progress"></span>
+  <div class="sim-job-note">Every program graduates, transfers and hires at once, so this can take a few minutes. You can leave this page or lock your phone. It keeps going, and this page opens the offseason when it finishes.</div>
+  <noscript><meta http-equiv="refresh" content="10"></noscript>
+</div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('sim-job');
+  var url = '/stats/college/' + box.dataset.session + '/job.json';
+  var timer = null;
+  function later(ms) { clearTimeout(timer); timer = setTimeout(check, ms); }
+  function check() {
+    fetch(url, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
+      if (!job.running) { window.location.replace(job.next || '/stats/dynasty/' + box.dataset.session + '/'); return; }
+      later(3000);
+    }).catch(function () { later(5000); });
+  }
+  later(3000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') later(0);
+  });
+})();
+</script>
+{% endblock %}
