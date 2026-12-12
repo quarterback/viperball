@@ -223,23 +223,23 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
         </div>
         <div class="pp-go">
           <form class="inline-form" method="post" action="{{ here }}step"><button class="vb-btn vb-btn-primary vb-btn-sm" name="what" value="portal_round">{{ 'Play round ' ~ pt_round if pt_round < pt_rounds else 'Play the last round' }}</button></form>
-          {% if pt_round < pt_rounds %}<form class="inline-form" method="post" action="{{ here }}step"><button class="vb-btn vb-btn-sm" name="what" value="portal_rest">Play every round left</button></form>{% endif %}
+          {% if pt_round < pt_rounds %}<form class="inline-form" method="post" action="{{ here }}step"><button class="vb-btn vb-btn-sm" name="what" value="portal_rest">Play the rest</button></form>{% endif %}
         </div>
       </div>
-      <p class="vb-meta pp-how">Each player picks the round she decides in; the best go early. Offers you make before her round don't end her wait: she weighs every offer she holds when her round comes. In the last round everyone holding an offer decides, and the players nobody offered are drafted.</p>
+      <p class="vb-meta pp-how">Each player decides in one round, and the best players tend to go first. She weighs every offer she holds when her round comes, so an early offer doesn't end her wait. In the last round, everyone with an offer decides, and players with none go to the draft.</p>
 
       {% if pt_last %}
       <section class="pp-report" aria-labelledby="pp-rep-h">
-        <h3 id="pp-rep-h">Round {{ pt_last.round }} results</h3>
-        <p>{{ pt_last.signed }} player{{ '' if pt_last.signed == 1 else 's' }} signed.{% if pt_last.best %} Biggest moves: {% for t in pt_last.best %}{{ t.player }} ({{ t.overall }}) to {{ t.to }}{{ ', ' if not loop.last else '.' }}{% endfor %}{% endif %}</p>
-        {% if pt_last.yours %}<p class="ok"><b>You signed:</b> {% for t in pt_last.yours %}{{ t.player }} ({{ t.position }}, {{ t.overall }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-        {% if pt_last.lost %}<p class="bad"><b>You lost:</b> {% for t in pt_last.lost %}{{ t.player }} to {{ t.to }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+        <h3 id="pp-rep-h">Round {{ pt_last.round }} results <a class="vb-meta" href="{{ here }}portal-results?from={{ pt_last_i }}">Full results</a></h3>
+        <p>{{ pt_last.signed }} player{{ '' if pt_last.signed == 1 else 's' }} committed.{% if pt_last.best %} Top commitments: {% for t in pt_last.best %}{{ t.player }} ({{ t.overall }}) to {{ t.to }}{{ ', ' if not loop.last else '.' }}{% endfor %}{% endif %}</p>
+        {% if pt_last.yours %}<p class="ok"><b>Commitments:</b> {% for t in pt_last.yours %}{{ t.player }} ({{ t.position }}, {{ t.overall }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+        {% if pt_last.lost %}<p class="bad"><b>Committed elsewhere:</b> {% for t in pt_last.lost %}{{ t.player }} to {{ t.to }}{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
         {% if pt_last.staff_offers %}<p><b>Your staff offered:</b> {{ pt_last.staff_offers|join(', ') }}</p>{% endif %}
       </section>
       {% endif %}
 
       <details class="pp-brief"{% if pt_brief %} open{% endif %}>
-        <summary>{% if pt_brief %}Your {{ 'GM' if pt_brief.by == 'gm' else 'coaching staff' }} make{{ 's' if pt_brief.by == 'gm' }} up to {{ pt_brief.per_round }} offer{{ '' if pt_brief.per_round == 1 else 's' }} each round{% else %}Hand the portal to your staff{% endif %}</summary>
+        <summary>{% if pt_brief %}Your {{ 'GM' if pt_brief.by == 'gm' else 'coaching staff' }} make{{ 's' if pt_brief.by == 'gm' }} up to {{ pt_brief.per_round }} offer{{ '' if pt_brief.per_round == 1 else 's' }} each round{% else %}Let your staff make offers{% endif %}</summary>
         <form class="pp-brief-f" method="post" action="/stats/do">
           <input type="hidden" name="_path" value="/sessions/{{ session_id }}/offseason/portal/brief">
           <input type="hidden" name="_back" value="{{ here }}?view=command#portal">
@@ -249,11 +249,11 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
             <label><input type="radio" name="by" value="gm"{% if pt_brief and pt_brief.by == 'gm' %} checked{% endif %}> Your GM{% if front_gm %}, {{ front_gm.name }}{% endif %} <small>(value first: rating and potential for the money)</small></label>
             <label><input type="radio" name="by" value="coach"{% if pt_brief and pt_brief.by == 'coach' %} checked{% endif %}> Your coaching staff <small>(fit first: would she start, does she fit the scheme)</small></label>
           </fieldset>
-          <fieldset class="pp-poss"><legend>Positions of need <small>(none checked means any)</small></legend>
+          <fieldset class="pp-poss"><legend>Positions you need <small>(leave all clear for any)</small></legend>
             {% for p in pt_positions %}<label><input type="checkbox" name="positions[]" value="{{ p }}"{% if pt_brief and p in pt_brief.positions %} checked{% endif %}> {{ p }}</label>{% endfor %}
           </fieldset>
           <div class="pp-brief-row">
-            <label class="pp-f"><span>OVR at least</span><input type="number" name="min_overall:int" min="0" max="99" value="{{ pt_brief.min_overall if pt_brief else 0 }}"></label>
+            <label class="pp-f"><span>Minimum OVR</span><input type="number" name="min_overall:int" min="0" max="99" value="{{ pt_brief.min_overall if pt_brief else 0 }}"></label>
             <label class="pp-f"><span>Offers each round</span><select name="per_round:int">{% for n in range(1, 7) %}<option{% if (pt_brief.per_round if pt_brief else 2) == n %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
             <label class="pp-chk"><input type="hidden" name="starters_only:bool" value="0"><input type="checkbox" name="starters_only:bool" value="1"{% if not pt_brief or pt_brief.starters_only %} checked{% endif %}> Only players who would start</label>
           </div>
@@ -272,12 +272,12 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
         </select></label>
         <label class="pp-chk"><input type="checkbox" name="budget" value="all"{% if not pt_budget %} checked{% endif %} onchange="this.form.submit()"> Show players you can't afford{% if pt_over %} ({{ pt_over }}){% endif %}</label>
         <details class="pp-mins"{% if pt_mins_on %} open{% endif %}>
-          <summary>Ratings at least</summary>
+          <summary>Minimum ratings</summary>
           <div class="pp-mins-g">{% for key, field, label in pt_min_fields %}<label class="pp-f"><span>{{ label }}</span><input type="number" inputmode="numeric" name="min_{{ key }}" min="0" max="{{ 5 if key == 'pot' else 99 }}" value="{{ pt_mins[key] }}"></label>{% endfor %}</div>
         </details>
         <button class="vb-btn vb-btn-sm" type="submit">Search</button>
       </form>
-      <p class="pp-count vb-meta">{% if pt_shown != pt_total %}{{ '{:,}'.format(pt_shown) }} match. {% endif %}{% if pt_budget and pt_over %}Hiding {{ pt_over }} your GM won't pay. {% endif %}Tap a name for her profile: why she left, what she wants and every rating. <a href="/stats/nil/{{ session_id }}/#why">Why players left</a></p>
+      <p class="pp-count vb-meta">{% if pt_shown != pt_total %}{{ '{:,}'.format(pt_shown) }} match. {% endif %}{% if pt_budget and pt_over %}Hiding {{ pt_over }} your GM won't pay. {% endif %}Select a name to see why she left, what she wants and all her ratings. <a href="/stats/nil/{{ session_id }}/#why">Why players left</a></p>
       <div class="table-scroll pp-scroll"><table class="vb-table pp-t">
         <thead><tr>
           {{ pg.th('Player', 'name', pt_sort, pt_dir, num=False, first='asc', cls='pp-name', anchor='#portal') }}

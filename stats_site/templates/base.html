@@ -1998,7 +1998,7 @@ function copyTableText(btn, table) {
 (function() {
   var tables = document.querySelectorAll('table');
   tables.forEach(function(table) {
-    if (!table.querySelector('thead')) return;
+    if (!table.querySelector('thead') || table.classList.contains('no-copy')) return;
     var btn = document.createElement('button');
     btn.className = 'copy-table-btn';
     btn.textContent = table.dataset.copyLabel || 'Copy';

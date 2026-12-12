@@ -9,26 +9,33 @@
 .wk-bar span { position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: inherit; background: var(--accent, #6d28d9); animation: wk-slide 1.4s ease-in-out infinite; }
 @keyframes wk-slide { 0% { left: -35%; } 100% { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .wk-bar span { animation: none; width: 100%; opacity: .5; } }
-.wk-step { min-height: 3em; font-size: 16px; color: var(--fg-bright); margin: 0; }
-.wk-time { font-size: 13px; color: var(--fg-mid); margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.wk-step { min-height: 1.4em; font-size: 16px; font-weight: 700; color: var(--fg-bright); margin: 0; font-variant-numeric: tabular-nums; }
+.wk-list { text-align: left; margin: 12px auto 0; padding-left: 20px; max-width: 360px; font-size: 14px; color: var(--fg-mid); }
+.wk-list li { margin: 4px 0; }
+.wk-time { font-size: 13px; color: var(--fg-mid); margin: 14px 0 0; font-variant-numeric: tabular-nums; }
 .wk-note { font-size: 13px; color: var(--fg-mid); margin-top: 18px; }
 </style>
 {% endblock %}
+{# What each job does, shown as a plain list. It does not claim which part
+   is running: the engine doesn't report that, and a list that ticks along
+   on a timer would be guessing. Real progress, when a job has it, shows
+   on its own line. #}
 {% set steps = {
-  'advance': ['Graduating the seniors', 'Running the coaching carousel', 'General managers setting budgets', 'Players deciding whether to leave', 'Playing the high school season', 'Building next year\'s recruiting class', 'Opening the offseason'],
-  'finalize': ['Graduating the seniors', 'Bringing in the new class', 'Setting next season\'s rosters', 'Opening the season setup'],
-  'portal_round': ['Your staff are making their offers', 'Other programs are making offers', 'General managers are pricing offers', 'Players whose round it is are weighing their offers', 'Signings coming in'],
-  'portal_rest': ['Programs are making offers', 'Players are weighing their offers', 'The next round is starting', 'Players nobody offered go into the portal draft', 'Closing the portal'],
+  'advance': ['Seniors graduate', 'Programs hire and fire coaches', 'General managers set NIL budgets', 'Players decide whether to transfer', 'The high school season is played', 'Next year\'s recruiting class is built'],
+  'finalize': ['Seniors graduate', 'The new class joins', 'Next season\'s rosters are set'],
+  'portal_round': ['Your staff make offers, if you set a brief', 'Other programs make offers', 'Players whose round it is pick a school'],
+  'portal_rest': ['Every round left is played', 'Players nobody offered go to the portal draft', 'The portal closes and recruiting opens'],
 } %}
-{% set my = steps.get(job.what, ['Working']) %}
+{% set my = steps.get(job.what, []) %}
 {% block content %}
 <div class="vb-page wk">
   <div class="wk-card sim-job" role="status" aria-live="polite" id="sim-job" data-session="{{ session_id }}">
     <h1>{{ job.label }}</h1>
     <div class="wk-bar" aria-hidden="true"><span></span></div>
-    <p class="wk-step" id="wk-step">{{ my[0] }}</p>
-    <p class="wk-time" id="wk-time"></p>
-    <p class="wk-note">You can leave this page or lock your phone. It keeps going, and this page moves on by itself when it's done.</p>
+    <p class="wk-step" id="wk-step">{{ job.progress }}</p>
+    {% if my %}<ul class="wk-list">{% for s in my %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+    <p class="wk-time">Time so far: <span id="wk-time">0:00</span></p>
+    <p class="wk-note">You can leave this page. The work keeps going, and this page updates when it's done.</p>
     <noscript><meta http-equiv="refresh" content="5"></noscript>
   </div>
 </div>
@@ -36,21 +43,19 @@
 (function () {
   var box = document.getElementById('sim-job');
   var url = '/stats/college/' + box.dataset.session + '/job.json';
-  var steps = {{ my|tojson }};
   var stepEl = document.getElementById('wk-step'), timeEl = document.getElementById('wk-time');
-  var i = 0, started = Date.now() - {{ (job.elapsed or 0) * 1000 }};
-  setInterval(function () {
-    if (i < steps.length - 1) { i += 1; stepEl.textContent = steps[i]; }
-  }, 2500);
-  setInterval(function () {
-    var s = Math.round((Date.now() - started) / 1000);
-    timeEl.textContent = s < 60 ? s + ' seconds' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s';
-  }, 1000);
+  var started = Date.now() - {{ (job.elapsed or 0) * 1000 }};
+  function tick() {
+    var s = Math.max(0, Math.round((Date.now() - started) / 1000));
+    timeEl.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  tick(); setInterval(tick, 1000);
   var timer = null;
   function later(ms) { clearTimeout(timer); timer = setTimeout(check, ms); }
   function check() {
     fetch(url, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
       if (!job.running) { window.location.replace(job.next || '/stats/dynasty/' + box.dataset.session + '/'); return; }
+      stepEl.textContent = job.progress || '';
       later(1500);
     }).catch(function () { later(4000); });
   }

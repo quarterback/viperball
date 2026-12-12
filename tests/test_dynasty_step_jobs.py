@@ -78,12 +78,12 @@ def test_portal_round_runs_as_a_job_and_lands_on_results(client, monkeypatch):
     r = client.post(f"/stats/dynasty/{sid}/step", data={"what": "portal_round"}, follow_redirects=False)
     assert r.status_code == 303
     page = client.get(f"/stats/dynasty/{sid}/").text
-    assert "Playing round 2 of the portal" in page and "weighing their offers" in page
+    assert "Playing round 2 of the portal" in page and "Other programs make offers" in page and "Time so far" in page
     while sim_jobs.running(sid):
         time.sleep(0.05)
     nxt = client.get(f"/stats/college/{sid}/job.json").json()["next"]
     assert nxt == f"/stats/dynasty/{sid}/portal-results?from=1"
     res = client.get(nxt).text
-    assert "Round 2 is over" in res and "New Star" in res and "Gone Girl" in res
+    assert "Round 2 results" in res and "New Star" in res and "Gone Girl" in res
     assert "Wait Here" in res and "Play round 3" in res and 'id="wo"' in res
     sim_jobs.clear(sid)

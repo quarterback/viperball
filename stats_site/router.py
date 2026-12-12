@@ -2168,7 +2168,7 @@ def _portal_screen(request, sess, status, ctx):
                pt_mins={k: q.get("min_" + k) or "" for k, _, _ in PORTAL_MINS}, pt_min_fields=PORTAL_MINS,
                pt_mins_on=bool(mins), pt_round=rnd, pt_rounds=portal.get("rounds") or 4,
                pt_now=sum(1 for e in entries if e["decides_now"]), pt_brief=portal.get("brief"),
-               pt_last=log[-1] if log else None, pt_money=portal.get("money_left"))
+               pt_last=log[-1] if log else None, pt_last_i=max(len(log) - 1, 0), pt_money=portal.get("money_left"))
 
 
 _DYNASTY_JOBS = {"advance": "?view=command#offseason", "finalize": "",

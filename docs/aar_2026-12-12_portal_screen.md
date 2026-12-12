@@ -64,3 +64,25 @@ Ron: between offseason rounds there must be a loading screen or an interstitial,
 * Every other offseason form (Open the portal, Offer, Sign, Save brief, signing day and the rest) shows a full screen working layer the moment it is sent, named for the button, and Advance to offseason shows one too. Coming back with the Back button clears it.
 
 Checks: `tests/test_dynasty_step_jobs.py` plays a round through the job: the loading screen shows, the job lands on the results screen, and the screen lists who signed, who was lost, who is still waiting and the next round's button.
+
+## Plain UI and microcopy pass on the round screens
+
+Ron asked for the loading screen, the results screen and the portal step to be checked against plain UI rules (no decoration that does no work) and the Microsoft Writing Style Guide's UI rules. No skill for the first was installed, so the rules were applied by hand.
+
+What changed and why:
+
+* **The loading screen no longer pretends.** Its step line ticked through a list every 2.5 seconds, whatever the engine was doing. That is fake progress. It now shows a plain list of what the step does, without claiming which part is running, and a real progress line when there is one: playing the rest of the portal now runs round by round and says "Round 2 of 4". The time reads 0:12, the same way at every length.
+* **The results screen is tables, not cards.** Green and red tinted cards gave way to sections with a heading rule and a table each (player, position, previous school, new school, OVR), as a text sim lays out a news report. On a phone the From column drops out. The row of big numbers became one sentence. The separate "Your staff offered" card only repeated names already shown, so those rows now carry a small "Staff offer" tag instead.
+* **The working layer is flatter.** The blurred backdrop and drop shadow are gone; the card has a plain border.
+* **Copy, to the Microsoft rules** (sentence case, verb first buttons, short, no sentence on a button, device neutral words):
+  * "Round 1 is over" became "Round 1 results"; the all caps kicker became a sentence case link back to the portal.
+  * "The portal is closed. Go to recruiting" was a sentence on a button. It is now a line of text and a "Go to recruiting" button.
+  * "Back to the portal list" became "Back to portal"; "Play every round left" became "Play the rest".
+  * Ron's follow up: use the words sports sites use for transfers, as ESPN's and On3's portal trackers do. "You lost" became "Targets who committed elsewhere" with a "Committed to" column, "Signed with Air Force" became "Air Force commitments", "Still weighing your offer" became "Uncommitted targets", "Biggest moves" became "Top commitments", From and To became "Previous school" and "New school", and the summary reads "7 players committed. Air Force landed 1 and missed on 1." The portal step's short report uses "Commitments" and "Committed elsewhere".
+  * "Hand the portal to your staff" became "Let your staff make offers"; "Positions of need (none checked means any)" became "Positions you need (leave all clear for any)"; "OVR at least" and "Ratings at least" became "Minimum OVR" and "Minimum ratings".
+  * "Tap a name" became "Select a name", which works for touch and mouse.
+  * "You can leave this page or lock your phone. It keeps going, and this page moves on by itself when it's done." became "You can leave this page. The work keeps going, and this page updates when it's done."
+  * The how rounds work line was cut to three short sentences.
+* The last round's results on the portal step link to the full results screen.
+
+Checks: the smoke tests and the portal and step job tests; phone screenshots of the loading and results screens.

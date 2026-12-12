@@ -164,4 +164,10 @@ async def _steps(job: Job, session: dict):
     elif job.what == "portal_round":
         A._portal_round(session)
     elif job.what == "portal_rest":
-        A.offseason_portal_resolve(sid)
+        # Round by round, so the page can say which round is playing.
+        off = session.get("offseason") or {}
+        from engine.transfer_portal import PORTAL_ROUNDS as total
+        while off.get("phase") == "portal":
+            job.progress = f"Round {off.get('portal_round', 1)} of {total}"
+            A._portal_round(session)
+        job.progress = ""
