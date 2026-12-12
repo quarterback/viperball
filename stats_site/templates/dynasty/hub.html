@@ -132,6 +132,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
 <div class="breadcrumb"><div class="container wide"><a href="/stats/dynasty/">Dynasty</a> / {{ status.dynasty_name }}</div></div>
 {% endblock %}
 {% block content %}
+{% include "_wait_overlay.html" %}
 <div class="ck-head">
   <div class="page-header">
     <h1>{{ status.dynasty_name }}</h1>
@@ -169,7 +170,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
       <p class="vb-meta" style="font-size:16px">{% if season.champion %}Finished. {{ season.champion }} won the title.{% else %}{{ season.games_played }} of {{ season.total_games }} games played.{% endif %}</p>
       <div class="ck-actions">
         <a class="vb-btn vb-btn-primary" href="/stats/college/{{ session_id }}/">Play the season</a>
-        {% if season.champion %}<form class="inline-form" method="post" action="{{ here }}step"><button class="vb-btn vb-btn-ink" name="what" value="advance">Advance to offseason</button></form>{% endif %}
+        {% if season.champion %}<form class="inline-form" method="post" action="{{ here }}step" data-wait="Moving to the offseason"><button class="vb-btn vb-btn-ink" name="what" value="advance">Advance to offseason</button></form>{% endif %}
       </div>
     {% else %}
       <p class="vb-label" id="next-h">Next up</p>
@@ -191,7 +192,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
 
   {% if offseason %}
     {% set ph = offseason.phase %}
-    <section class="ck-sec" id="offseason" aria-labelledby="off-h">
+    <section class="ck-sec" id="offseason" aria-labelledby="off-h" data-wait-scope>
       <h2 id="off-h">{{ status.current_year }} offseason</h2>
       <ol class="ck-steps" aria-label="Offseason steps">
         {% set ns = namespace(past=true) %}
@@ -221,8 +222,8 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
           <p class="pp-sum"><strong>{{ pt_now }}</strong> decide this round<span aria-hidden="true"> · </span><strong>{{ '{:,}'.format(pt_total) }}</strong> in the portal{% if offseason.transfers_remaining >= 0 %}<span aria-hidden="true"> · </span><strong>{{ offseason.transfers_remaining }}</strong> transfer spots left{% endif %}<span aria-hidden="true"> · </span><strong>{{ pt_offered }}</strong> offered{% if pt_money is not none %}<span aria-hidden="true"> · </span><strong>{{ pt_money|bucks(true) }}</strong> portal money left{% endif %}</p>
         </div>
         <div class="pp-go">
-          {{ action('/sessions/' ~ session_id ~ '/offseason/portal/round', 'Play round ' ~ pt_round if pt_round < pt_rounds else 'Play the last round', here ~ '?view=command#portal', cls='vb-btn vb-btn-primary vb-btn-sm') }}
-          {% if pt_round < pt_rounds %}{{ action('/sessions/' ~ session_id ~ '/offseason/portal/resolve', 'Play every round left', here, cls='vb-btn vb-btn-sm') }}{% endif %}
+          <form class="inline-form" method="post" action="{{ here }}step"><button class="vb-btn vb-btn-primary vb-btn-sm" name="what" value="portal_round">{{ 'Play round ' ~ pt_round if pt_round < pt_rounds else 'Play the last round' }}</button></form>
+          {% if pt_round < pt_rounds %}<form class="inline-form" method="post" action="{{ here }}step"><button class="vb-btn vb-btn-sm" name="what" value="portal_rest">Play every round left</button></form>{% endif %}
         </div>
       </div>
       <p class="vb-meta pp-how">Each player picks the round she decides in; the best go early. Offers you make before her round don't end her wait: she weighs every offer she holds when her round comes. In the last round everyone holding an offer decides, and the players nobody offered are drafted.</p>
@@ -421,7 +422,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
       <div class="ck-actions">
         <a class="vb-btn vb-btn-primary" href="/stats/college/{{ session_id }}/">Play the season</a>
         <a class="vb-btn" href="/stats/college/{{ session_id }}/analytics">Analytics portal</a>
-        {% if season.champion %}<form class="inline-form" method="post" action="{{ here }}step"><button class="vb-btn vb-btn-ink" name="what" value="advance">Advance to offseason</button></form>{% endif %}
+        {% if season.champion %}<form class="inline-form" method="post" action="{{ here }}step" data-wait="Moving to the offseason"><button class="vb-btn vb-btn-ink" name="what" value="advance">Advance to offseason</button></form>{% endif %}
       </div>
       {% if not season.champion %}<p class="vb-meta">Finish the season, including the playoffs, to advance.</p>{% endif %}
     </section>

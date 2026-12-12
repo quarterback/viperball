@@ -38,6 +38,8 @@ LABELS = {
     # minutes, long enough for a phone to drop the request and retry it.
     "advance": "Moving to the offseason",
     "finalize": "Finalizing the offseason",
+    "portal_round": "Playing a portal round",
+    "portal_rest": "Playing the rest of the portal",
 }
 
 
@@ -159,3 +161,7 @@ async def _steps(job: Job, session: dict):
         A.dynasty_advance(sid)
     elif job.what == "finalize":
         A.offseason_complete(sid)
+    elif job.what == "portal_round":
+        A._portal_round(session)
+    elif job.what == "portal_rest":
+        A.offseason_portal_resolve(sid)

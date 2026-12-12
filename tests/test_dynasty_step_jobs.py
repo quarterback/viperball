@@ -52,3 +52,38 @@ def test_step_runs_in_the_background(client, monkeypatch, what, fn):
 
 def test_unknown_step_is_refused(client):
     assert client.post("/stats/dynasty/abc/step", data={"what": "nope"}).status_code == 400
+
+
+def test_portal_round_runs_as_a_job_and_lands_on_results(client, monkeypatch):
+    import api.main as A
+    from api import sim_jobs
+    from types import SimpleNamespace
+    sid = TestClient(A.app).post("/sessions", json={}).json()["session_id"]
+    sess = A.sessions[sid]
+    entry = SimpleNamespace(player_name="Wait Here", position="Halfback", overall=81, decide_round=3, offers=["Us"],
+                            committed_to=None, withdrawn=False)
+    portal = SimpleNamespace(get_available=lambda: [entry], transfers_remaining=lambda t: 4)
+    sess["dynasty"] = SimpleNamespace(coach=SimpleNamespace(team_name="Us"))
+    sess["offseason"] = {"phase": "portal", "portal_round": 2, "portal": portal, "portal_log": [
+        {"round": 1, "signed": 3, "yours": [], "lost": [], "staff_offers": [], "best": []}]}
+
+    def round_(session):
+        time.sleep(0.3)
+        session["offseason"]["portal_log"].append(
+            {"round": 2, "signed": 5, "yours": [{"player": "New Star", "from": "Old U", "to": "Us", "overall": 88, "position": "Slotback"}],
+             "lost": [{"player": "Gone Girl", "to": "Rival"}], "staff_offers": ["New Star"], "best": []})
+        session["offseason"]["portal_round"] = 3
+    monkeypatch.setattr(A, "_portal_round", round_)
+    monkeypatch.setattr(sim_jobs, "_save", lambda *a: True)
+    r = client.post(f"/stats/dynasty/{sid}/step", data={"what": "portal_round"}, follow_redirects=False)
+    assert r.status_code == 303
+    page = client.get(f"/stats/dynasty/{sid}/").text
+    assert "Playing round 2 of the portal" in page and "weighing their offers" in page
+    while sim_jobs.running(sid):
+        time.sleep(0.05)
+    nxt = client.get(f"/stats/college/{sid}/job.json").json()["next"]
+    assert nxt == f"/stats/dynasty/{sid}/portal-results?from=1"
+    res = client.get(nxt).text
+    assert "Round 2 is over" in res and "New Star" in res and "Gone Girl" in res
+    assert "Wait Here" in res and "Play round 3" in res and 'id="wo"' in res
+    sim_jobs.clear(sid)

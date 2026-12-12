@@ -1,26 +1,60 @@
 {% extends "base.html" %}
 {% block title %}{{ job.label }} · Viperball Stats{% endblock %}
+{% block head %}
+<style>
+.wk { min-height: 60vh; display: grid; place-items: center; text-align: center; padding: 32px 16px; }
+.wk-card { max-width: 460px; width: 100%; }
+.wk h1 { font-size: 24px; margin: 0 0 8px; }
+.wk-bar { position: relative; height: 6px; border-radius: 999px; background: var(--chip); overflow: hidden; margin: 18px 0; }
+.wk-bar span { position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: inherit; background: var(--accent, #6d28d9); animation: wk-slide 1.4s ease-in-out infinite; }
+@keyframes wk-slide { 0% { left: -35%; } 100% { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .wk-bar span { animation: none; width: 100%; opacity: .5; } }
+.wk-step { min-height: 3em; font-size: 16px; color: var(--fg-bright); margin: 0; }
+.wk-time { font-size: 13px; color: var(--fg-mid); margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.wk-note { font-size: 13px; color: var(--fg-mid); margin-top: 18px; }
+</style>
+{% endblock %}
+{% set steps = {
+  'advance': ['Graduating the seniors', 'Running the coaching carousel', 'General managers setting budgets', 'Players deciding whether to leave', 'Playing the high school season', 'Building next year\'s recruiting class', 'Opening the offseason'],
+  'finalize': ['Graduating the seniors', 'Bringing in the new class', 'Setting next season\'s rosters', 'Opening the season setup'],
+  'portal_round': ['Your staff are making their offers', 'Other programs are making offers', 'General managers are pricing offers', 'Players whose round it is are weighing their offers', 'Signings coming in'],
+  'portal_rest': ['Programs are making offers', 'Players are weighing their offers', 'The next round is starting', 'Players nobody offered go into the portal draft', 'Closing the portal'],
+} %}
+{% set my = steps.get(job.what, ['Working']) %}
 {% block content %}
-<div class="vb-page">
-<div class="flash sim-job season-job" role="status" id="sim-job" data-session="{{ session_id }}">
-  <strong>{{ job.label }}</strong><span id="sim-job-progress"></span>
-  <div class="sim-job-note">Every program graduates, transfers and hires at once, so this can take a few minutes. You can leave this page or lock your phone. It keeps going, and this page opens the offseason when it finishes.</div>
-  <noscript><meta http-equiv="refresh" content="10"></noscript>
-</div>
+<div class="vb-page wk">
+  <div class="wk-card sim-job" role="status" aria-live="polite" id="sim-job" data-session="{{ session_id }}">
+    <h1>{{ job.label }}</h1>
+    <div class="wk-bar" aria-hidden="true"><span></span></div>
+    <p class="wk-step" id="wk-step">{{ my[0] }}</p>
+    <p class="wk-time" id="wk-time"></p>
+    <p class="wk-note">You can leave this page or lock your phone. It keeps going, and this page moves on by itself when it's done.</p>
+    <noscript><meta http-equiv="refresh" content="5"></noscript>
+  </div>
 </div>
 <script>
 (function () {
   var box = document.getElementById('sim-job');
   var url = '/stats/college/' + box.dataset.session + '/job.json';
+  var steps = {{ my|tojson }};
+  var stepEl = document.getElementById('wk-step'), timeEl = document.getElementById('wk-time');
+  var i = 0, started = Date.now() - {{ (job.elapsed or 0) * 1000 }};
+  setInterval(function () {
+    if (i < steps.length - 1) { i += 1; stepEl.textContent = steps[i]; }
+  }, 2500);
+  setInterval(function () {
+    var s = Math.round((Date.now() - started) / 1000);
+    timeEl.textContent = s < 60 ? s + ' seconds' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s';
+  }, 1000);
   var timer = null;
   function later(ms) { clearTimeout(timer); timer = setTimeout(check, ms); }
   function check() {
     fetch(url, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
       if (!job.running) { window.location.replace(job.next || '/stats/dynasty/' + box.dataset.session + '/'); return; }
-      later(3000);
-    }).catch(function () { later(5000); });
+      later(1500);
+    }).catch(function () { later(4000); });
   }
-  later(3000);
+  later(800);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') later(0);
   });

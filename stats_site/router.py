@@ -2171,7 +2171,8 @@ def _portal_screen(request, sess, status, ctx):
                pt_last=log[-1] if log else None, pt_money=portal.get("money_left"))
 
 
-_DYNASTY_JOBS = {"advance": "?view=command#offseason", "finalize": ""}
+_DYNASTY_JOBS = {"advance": "?view=command#offseason", "finalize": "",
+                 "portal_round": "portal-results", "portal_rest": "portal-results"}
 
 
 @router.post("/dynasty/{session_id}/step")
@@ -2185,12 +2186,51 @@ async def dynasty_step(request: Request, session_id: str):
     what = form.get("what")
     if what not in _DYNASTY_JOBS:
         raise HTTPException(400, "Unknown step")
-    await run_in_threadpool(A._get_session, session_id)
+    sess = await run_in_threadpool(A._get_session, session_id)
     if not sim_jobs.running(session_id):
+        off = sess.get("offseason") or {}
+        seen = len(off.get("portal_log") or [])
+        rnd = int(off.get("portal_round") or 1)
         sim_jobs.clear(session_id)
         job = sim_jobs.start(session_id, what)
         job.landing = f"/stats/dynasty/{session_id}/{_DYNASTY_JOBS[what]}"
+        if what.startswith("portal"):
+            job.landing += f"?from={seen}"
+            if what == "portal_round":
+                job.label = f"Playing round {rnd} of the portal"
     return RedirectResponse(f"/stats/dynasty/{session_id}/", status_code=303)
+
+
+@router.get("/dynasty/{session_id}/portal-results", response_class=HTMLResponse)
+def dynasty_portal_results(request: Request, session_id: str):
+    """The screen between portal rounds: what just happened, then the next
+    round or back to the list."""
+    import api.main as A
+    from engine.transfer_portal import PORTAL_ROUNDS
+    sess = A._get_session(session_id)
+    off = sess.get("offseason") or {}
+    log = off.get("portal_log") or []
+    try:
+        start = max(0, min(int(request.query_params.get("from", len(log) - 1)), len(log) - 1))
+    except ValueError:
+        start = max(0, len(log) - 1)
+    reports = log[start:]
+    dyn = sess.get("dynasty")
+    portal = off.get("portal")
+    team = dyn.coach.team_name if dyn else ""
+    waiting = []
+    if portal is not None and off.get("phase") == "portal":
+        rnd = int(off.get("portal_round") or 1)
+        waiting = sorted(({"player": e.player_name, "position": A.POSITION_TAGS.get(e.position, e.position[:2].upper()),
+                           "overall": e.overall, "round": getattr(e, "decide_round", None), "offers": len(e.offers)}
+                          for e in portal.get_available() if team in e.offers),
+                         key=lambda w: ((w["round"] or 9), -w["overall"]))
+    else:
+        rnd = None
+    return templates.TemplateResponse("dynasty/portal_results.html", _ctx(
+        request, section="dynasty", session_id=session_id, reports=reports, waiting=waiting,
+        next_round=rnd, rounds=PORTAL_ROUNDS, closed=off.get("phase") != "portal",
+        team=team, spots=(portal.transfers_remaining(team) if portal is not None and team else -1)))
 
 
 @router.get("/dynasty/{session_id}/step", include_in_schema=False)

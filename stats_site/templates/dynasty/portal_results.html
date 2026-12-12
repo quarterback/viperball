@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set here = '/stats/dynasty/' ~ session_id ~ '/' %}
+{% block title %}Portal results · Viperball Stats{% endblock %}
+{% block head %}
+<style>
+.pr { max-width: 720px; margin: 0 auto; }
+.pr-kicker { font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-mid); margin: 0; }
+.pr h1 { margin: 4px 0 14px; font-size: 26px; }
+.pr-card { border: 1px solid var(--line, var(--border)); border-radius: 10px; padding: 14px 16px; margin: 0 0 12px; }
+.pr-card h2 { font-size: 16px; margin: 0 0 8px; }
+.pr-big { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 4px; }
+.pr-big div { display: grid; }
+.pr-big b { font-size: 28px; font-family: var(--font-num); line-height: 1.1; }
+.pr-big span { font-size: 12px; color: var(--fg-mid); }
+.pr ul { margin: 0; padding: 0; list-style: none; }
+.pr li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line, var(--border)); font-size: 14px; }
+.pr li:first-child { border-top: 0; }
+.pr li small { color: var(--fg-mid); }
+.pr-yes { border-color: #16a34a; background: color-mix(in srgb, #16a34a 6%, transparent); }
+.pr-no { border-color: #dc2626; background: color-mix(in srgb, #dc2626 5%, transparent); }
+.pr-go { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 28px; position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; }
+.pr-go form { margin: 0; }
+</style>
+{% endblock %}
+{% block content %}
+{% include "_wait_overlay.html" %}
+<div class="vb-page pr">
+  <p class="pr-kicker">Transfer portal</p>
+  {% if reports|length == 1 %}<h1>Round {{ reports[0].round }} is over</h1>{% elif reports %}<h1>Rounds {{ reports[0].round }} to {{ reports[-1].round }} are over</h1>{% else %}<h1>No rounds played yet</h1>{% endif %}
+
+  {% set ns = namespace(signed=0, yours=[], lost=[], staff=[], best=[]) %}
+  {% for r in reports %}{% set ns.signed = ns.signed + r.signed %}{% set ns.yours = ns.yours + r.yours %}{% set ns.lost = ns.lost + r.lost %}{% set ns.staff = ns.staff + r.staff_offers %}{% set ns.best = ns.best + r.best %}{% endfor %}
+
+  <div class="pr-big">
+    <div><b>{{ ns.signed }}</b><span>players signed</span></div>
+    <div><b>{{ ns.yours|length }}</b><span>signed with you</span></div>
+    <div><b>{{ ns.lost|length }}</b><span>you lost</span></div>
+    {% if spots >= 0 %}<div><b>{{ spots }}</b><span>transfer spots left</span></div>{% endif %}
+  </div>
+
+  {% if ns.yours %}
+  <section class="pr-card pr-yes"><h2>Signed with {{ team }}</h2><ul>
+    {% for t in ns.yours %}<li><span><b>{{ t.player }}</b> <small>{{ t.position }}, from {{ t.from }}</small></span><b>{{ t.overall }}</b></li>{% endfor %}
+  </ul></section>
+  {% endif %}
+  {% if ns.lost %}
+  <section class="pr-card pr-no"><h2>You lost</h2><ul>
+    {% for t in ns.lost %}<li><span><b>{{ t.player }}</b></span><small>signed with {{ t.to }}</small></li>{% endfor %}
+  </ul></section>
+  {% endif %}
+  {% if ns.staff %}<section class="pr-card"><h2>Your staff offered</h2><p style="margin:0">{{ ns.staff|join(', ') }}</p></section>{% endif %}
+  {% if waiting %}
+  <section class="pr-card"><h2>Still weighing your offer</h2><ul>
+    {% for w in waiting %}<li><span><b>{{ w.player }}</b> <small>{{ w.position }}, {{ w.offers }} offer{{ '' if w.offers == 1 else 's' }}</small></span><small>{% if w.round and next_round and w.round <= next_round %}decides next round{% else %}decides in round {{ w.round }}{% endif %} · <b>{{ w.overall }}</b></small></li>{% endfor %}
+  </ul></section>
+  {% endif %}
+  {% if ns.best %}
+  <section class="pr-card"><h2>Biggest moves</h2><ul>
+    {% for t in (ns.best|sort(attribute='overall', reverse=true))[:8] %}<li><span><b>{{ t.player }}</b> <small>{{ t.position }}, {{ t.from }} to {{ t.to }}</small></span><b>{{ t.overall }}</b></li>{% endfor %}
+  </ul></section>
+  {% endif %}
+
+  <div class="pr-go">
+    {% if closed %}
+      <a class="vb-btn vb-btn-primary" href="{{ here }}?view=command#offseason">The portal is closed. Go to recruiting</a>
+    {% else %}
+      <form method="post" action="{{ here }}step" data-wait="Playing round {{ next_round }}"><button class="vb-btn vb-btn-primary" name="what" value="portal_round">{{ 'Play round ' ~ next_round if next_round < rounds else 'Play the last round' }}</button></form>
+      <a class="vb-btn" href="{{ here }}?view=command#portal">Back to the portal list</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

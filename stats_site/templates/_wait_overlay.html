@@ -1,0 +1,32 @@
+{# A full screen "working" layer the moment a slow form is sent, so a tap
+   never looks like nothing happened. Any POST form inside an element with
+   data-wait-scope, or a form with data-wait="message", shows it. The
+   message is the form's data-wait or its button's label. #}
+<div class="wo" id="wo" hidden role="status" aria-live="assertive">
+  <div class="wo-card"><div class="wo-spin" aria-hidden="true"></div><p class="wo-msg" id="wo-msg">Working</p><p class="wo-sub">This can take a few seconds.</p></div>
+</div>
+<style>
+.wo { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: color-mix(in srgb, var(--bg, #fff) 82%, transparent); backdrop-filter: blur(2px); }
+.wo[hidden] { display: none; }
+.wo-card { text-align: center; padding: 24px 28px; border-radius: 14px; background: var(--bg, #fff); box-shadow: 0 10px 40px rgba(0,0,0,.18); max-width: 320px; }
+.wo-spin { width: 36px; height: 36px; margin: 0 auto 12px; border-radius: 50%; border: 4px solid var(--chip, #e5e7eb); border-top-color: var(--accent, #6d28d9); animation: wo-r .8s linear infinite; }
+@keyframes wo-r { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wo-spin { animation-duration: 3s; } }
+.wo-msg { margin: 0; font-weight: 700; font-size: 17px; color: var(--fg-bright); }
+.wo-sub { margin: 4px 0 0; font-size: 13px; color: var(--fg-mid); }
+</style>
+<script>
+(function () {
+  var wo = document.getElementById('wo'), msg = document.getElementById('wo-msg');
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target;
+    if (ev.defaultPrevented || (f.method || '').toLowerCase() !== 'post') return;
+    if (!f.hasAttribute('data-wait') && !f.closest('[data-wait-scope]')) return;
+    var b = ev.submitter || f.querySelector('button[type=submit], button:not([type])');
+    msg.textContent = f.getAttribute('data-wait') || (b ? b.textContent.trim() : 'Working');
+    wo.hidden = false;
+  });
+  // Coming back with the Back button shows the page as it was: hide the layer.
+  window.addEventListener('pageshow', function () { wo.hidden = true; });
+})();
+</script>
