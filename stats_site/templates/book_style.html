@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_book_kit.html" as bk %}
+{% import "_brand_marks.html" as bm %}
 {% block title %}Style guide · Biscuit · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
@@ -10,9 +11,12 @@
 
 {% block head %}
 {{ bk.css() }}
+{{ bm.css() }}
 <style>
 .sg-toc ol { columns: 2; margin: 0; padding-left: 20px; }
 .sg-toc li { padding: 4px 0; }
+.sg-partners td, .sg-partners th { white-space: normal; vertical-align: top; min-width: 140px; }
+.sg-partners th .bm-lock { white-space: nowrap; }
 .sg-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
 .sg-swatch { width: 40px; height: 40px; border-radius: var(--bk-shape-s); border: 1px solid var(--bk-outline-variant); display: inline-block; vertical-align: middle; }
 .sg-cell { display: grid; gap: 4px; justify-items: start; min-width: 120px; }
@@ -259,13 +263,13 @@
 
   <h2 id="partners">Partner apps</h2>
   <p>Toast, JellyCash and Butter are drawn as separate services connected to Biscuit, the way PayPal, Klarna, a card issuer or Robinhood show up inside another app. Each one opens as a sheet with its own mark, colors, type and voice, and a close button back to Biscuit. Biscuit's own rules (Title Case, labels over sentences) stop at the sheet's edge.</p>
-  <div class="table-scroll"><table>
+  <div class="table-scroll"><table class="sg-partners">
     <caption class="sr-only">Partner app rules</caption>
     <thead><tr><th scope="col">Partner</th><th scope="col">Modeled on</th><th scope="col">Look</th><th scope="col">Voice</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Toast</th><td>PayPal and Cash App wallets, Robinhood's price chart</td><td>Cream and crust brown, rounded type, lowercase mark, a big centered balance, brown pill buttons</td><td>Friendly, short questions: "How many bucks to move?"</td></tr>
-      <tr><th scope="row">JellyCash</th><td>Klarna and Affirm</td><td>White and pink, black pill buttons, the name ends in a period, a dot timeline for payments</td><td>Plain and upbeat. Every plan shows its schedule, fee or interest, APR and total before you agree.</td></tr>
-      <tr><th scope="row">Butter</th><td>Card issuers such as Apple Card</td><td>White and quiet, serif italic mark, the yellow card as the one bold thing, square buttons</td><td>Calm statement language: card balance, minimum due, interest a week</td></tr>
+      <tr><th scope="row">{{ bm.lockup('toast', 18) }}</th><td>PayPal and Cash App wallets, Robinhood's price chart</td><td>Hot orange #ff5a1f. The mark is a bread slice with the ₶ coin sign cut into it. Unbounded Bold for the name and the balance. An orange header bar, ember #c73a0a pill buttons so white text passes contrast</td><td>Friendly, short questions: "How many bucks to move?"</td></tr>
+      <tr><th scope="row">{{ bm.lockup('jelly', 20) }}</th><td>Klarna and Affirm</td><td>Grape #3d0f6e and lime #c6f432. The mark is four jelly cubes for four payments, with the paid one in lime. Lowercase Baloo 2 ExtraBold for the name. Grape pill buttons, and paid payments turn lime on the timeline</td><td>Plain and upbeat. Every plan shows its schedule, fee or interest, APR and total before you agree.</td></tr>
+      <tr><th scope="row">{{ bm.lockup('butter', 17) }}</th><td>Card issuers such as Apple Card</td><td>Cobalt #1f3bff and butter yellow #ffe14d. The mark is a B that melts at the bottom. Wide Syne ExtraBold for the name. The cobalt card with a faint melt B behind it is the loud thing; buttons are cobalt and square</td><td>Calm statement language: card balance, minimum due, interest a week</td></tr>
     </tbody>
   </table></div>
   <h3>Shared rules</h3>
@@ -323,6 +327,7 @@
 
   <h2 id="history">Version history</h2>
   <ol>
+    <li>December 12, 2026: Partner brands. Toast, JellyCash and Butter get drawn marks and their own typefaces in place of system fonts and borrowed trade dress. Toast is hot orange with a bread slice that carries the ₶ coin sign, set in Unbounded. JellyCash is grape and lime with four jelly cubes for four payments, set in lowercase Baloo 2. Butter is cobalt and butter yellow with a melting B, set in Syne. The partner sheets, tiles, the Butter card and the JellyCash ad use them. The fonts are self hosted under fonts/partners with their licenses.</li>
     <li>December 10, 2026: Ads on the stats site. A Biscuit banner (navy, the mascot, a gold Big Shoulders headline, the wordmark) and a JellyCash banner (grape, a gold jelly mark, a white wordmark with "from Biscuit") sit under each page header and before each footer, with an "Ad" tag and small print. Game pages on this week's board get an "Odds by Biscuit" strip. On phones the banners stack with the logo on top.</li>
     <li>December 10, 2026: Credit and personas. A credit page with the Butter card (butter yellow, the name and what's available in Big Shoulders), JellyCash in grape, markers, student loans, a table of what you owe with a pay field on each row, autopay and bonus bets. The band shows spending power with persuasion patterns on, or the balance and what you owe with them off, and a Credit link with a red count. The host card is a navy strip on the board. Open parlays get a grape "Get ₳X now" button. The trade ticket gets a 1x, 2x, 3x margin switch. A personas page compares every account and adds new ones.</li>
     <li>December 10, 2026: Pick 'em and pools. A fifth mode, Pick 'em, with Higher or lower, Survivor and Bracket under it, and Best ball under Fantasy. Higher or lower rows carry the line in Big Shoulders with teal Higher and coral Lower buttons; the entry card shows a Power and Flex payout table. Survivor teams are full width buttons with record and chance; the bracket reads left to right by round with seeds. These screens use sentence case and one job for each piece of text, after the 18F content guide and the 3 I's of microcopy. The phone tab bar holds five tabs.</li>

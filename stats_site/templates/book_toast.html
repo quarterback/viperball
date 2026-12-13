@@ -2,6 +2,7 @@
 {% set own_flash = true %}
 {% import "_book_kit.html" as bk %}
 {% import "_partners.html" as pt %}
+{% import "_brand_marks.html" as bm %}
 {% block title %}Toast · Biscuit · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
@@ -139,7 +140,7 @@
         <fieldset class="pt-opts">
           <legend>Pay with</legend>
           <label class="pt-opt"><input type="radio" name="pay" value="toast"{% if pay == 'toast' %} checked{% endif %}><span><b>Toast balance</b><b>₶{{ '{:,.2f}'.format(w.toast) }}</b><small>Pay in full now. No fee.</small></span></label>
-          <label class="pt-opt"><input type="radio" name="pay" value="jelly"{% if pay == 'jelly' %} checked{% endif %}><span><b><span class="jelly-mark" style="font-size:14px;padding:2px 8px">JellyCash.</span> Pay in {{ parts }}</b><b></b><small>{% if hooks %}Get every buck today. Pay a quarter now.{% else %}Pay a quarter today and a quarter each week after. A part your wallet can't cover counts as late.{% endif %}</small></span></label>
+          <label class="pt-opt"><input type="radio" name="pay" value="jelly"{% if pay == 'jelly' %} checked{% endif %}><span><b>{{ bm.lockup('jelly', 15) }} Pay in {{ parts }}</b><b></b><small>{% if hooks %}Get every buck today. Pay a quarter now.{% else %}Pay a quarter today and a quarter each week after. A part your wallet can't cover counts as late.{% endif %}</small></span></label>
         </fieldset>
         <button class="pt-btn" type="submit">Review</button>
       </form>
