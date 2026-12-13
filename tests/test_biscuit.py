@@ -984,3 +984,14 @@ def test_postseason_games_close_one_billing_cycle_together(fresh_db):
     assert C.cycles("s", [1, 2, 3] + list(range(1001, 1017))) == 1
     assert C.cycles("s", list(range(995, 1001)) + list(range(1001, 1017))) == 1
     assert C.state()["tick"] == 5
+
+
+def test_a_dynasty_save_can_enter_each_contest_again_next_season(fresh_db):
+    """A dynasty keeps one save id; week 1 of a new season is a new week."""
+    from types import SimpleNamespace as NS
+    from engine import dq_service
+    dq_account.enter_contest("s", "1991 CVL Season", 1, "main", 1000, [])
+    with pytest.raises(ValueError, match="already entered"):
+        dq_account.enter_contest("s", "1991 CVL Season", 1, "main", 1000, [])
+    dq_account.enter_contest("s", "1993 CVL Season", 1, "main", 1000, [])
+    assert dq_service.season_key("s", NS(name="1993 CVL Season")) != dq_service.season_key("s", NS(name="1991 CVL Season"))
