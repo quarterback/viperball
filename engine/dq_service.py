@@ -158,6 +158,13 @@ def quote(board: Dict, legs: List[Dict]) -> Dict:
     return {"odds": round(odds, 4), "legs": out_legs, "sgp": sgps}
 
 
+def season_key(session_id: str, season) -> str:
+    """A dynasty keeps one save id across seasons, so weekly records (rate
+    steps, billing cycles) are kept per save and season."""
+    name = getattr(season, "name", "") or ""
+    return f"{session_id}|{name}" if name else session_id
+
+
 def settle_session(session_id: str, sess: Dict, season=None, user_id: str = "default") -> List[Dict]:
     """Learn from finished games and settle every open bet whose games are
     all final, for you and every persona. Then the credit side: payouts go to
@@ -179,7 +186,7 @@ def settle_session(session_id: str, sess: Dict, season=None, user_id: str = "def
         for uid in dq_account.everyone():
             dq_personas.margin_calls(session_id, sess, season, uid)
             dq_credit.sweep(uid)
-            dq_credit.cycles(session_id, weeks, uid)
+            dq_credit.cycles(season_key(session_id, season), weeks, uid)
         dq_personas.act(session_id, sess, season)
     except Exception:
         logger.debug("credit cycle or autopilot skipped", exc_info=True)
@@ -199,7 +206,7 @@ def _settle_session(session_id: str, sess: Dict, season=None, user_id: str = "de
         dq_fantasy.learn(dq_fantasy.state(sess), [g for g in all_games(season) if g.completed])
     try:
         from engine import toast
-        toast.tick(session_id, [g.week for g in all_games(season) if g.completed])
+        toast.tick(season_key(session_id, season), [g.week for g in all_games(season) if g.completed])
     except Exception:
         logger.debug("toast rate step skipped", exc_info=True)
     out = []
