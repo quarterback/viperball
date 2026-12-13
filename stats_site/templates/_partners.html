@@ -4,9 +4,12 @@
    PayPal, Klarna, a card issuer or Robinhood appear inside another app:
    its own mark, colors, type and voice, inside a sheet with a close button
    back to Biscuit. Every money move takes two steps, Review and Confirm,
-   and ends on a receipt. #}
+   and ends on a receipt. The marks live in _brand_marks.html. #}
+
+{% import "_brand_marks.html" as bm %}
 
 {% macro css() %}
+{{ bm.css() }}
 <style>
 .pt { --pt-bg: #ffffff; --pt-ink: #111111; --pt-sub: #555555; --pt-line: #e6e6e6; --pt-soft: #f6f6f6;
   --pt-accent: #111111; --pt-on-accent: #ffffff; --pt-radius: 16px; --pt-btn-radius: 999px;
@@ -111,32 +114,35 @@
 .pt-chart figcaption { display: flex; justify-content: space-between; font-size: 12px; color: var(--pt-sub); }
 .pt-back { display: inline-block; margin-top: 12px; font-size: 14px; }
 
-/* Toast: a wallet. Warm crust brown on cream, a rounded face, lowercase mark. */
-.pt.pt-toast { --pt-bg: #fffaf2; --pt-soft: #f6ebda; --pt-line: #ead9bf; --pt-ink: #2a1709; --pt-sub: #6e5643;
-  --pt-accent: #8a4513; --pt-on-accent: #fffaf2; --pt-ad-bg: #fbe3bd; --pt-focus: #8a4513;
-  --pt-font: ui-rounded, "SF Pro Rounded", "Nunito", -apple-system, "Segoe UI", sans-serif; }
-.toast-mark { font-family: ui-rounded, "SF Pro Rounded", "Nunito", sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -.02em; color: #8a4513; display: inline-flex; align-items: center; gap: 8px; }
-.toast-mark i { width: 26px; height: 24px; border-radius: 12px 12px 5px 5px; background: #d9822b; box-shadow: inset 0 0 0 4px #f6c27a; display: inline-block; }
+/* Toast: a wallet. Hot orange, the slice and coin sign, Unbounded. Buttons use the
+   deeper ember orange so white text passes contrast. */
+.pt.pt-toast { --pt-bg: #ffffff; --pt-soft: #fff0ea; --pt-line: #ffd0bb; --pt-ink: #3a1200; --pt-sub: #6e3418;
+  --pt-accent: #c73a0a; --pt-on-accent: #ffffff; --pt-ad-bg: #ffe2d4; --pt-focus: #c73a0a; --pt-accent-text: #b8360a; }
+.pt.pt-toast .pt-head { background: #ff5a1f; border-bottom-color: #ff5a1f; }
+.pt.pt-toast .pt-head .pt-link { background: rgba(255,255,255,.9); color: #3a1200; }
+.pt.pt-toast .pt-head .pt-close { background: rgba(255,255,255,.9); }
+.pt.pt-toast .pt-head .pt-close:hover { background: #ffffff; }
+.pt.pt-toast .pt-big { font-family: "Unbounded", system-ui, sans-serif; font-weight: 700; letter-spacing: -.03em; }
 
-/* JellyCash: pay later. Pink, black pill buttons, a period after the name. */
-.pt.pt-jelly { --pt-bg: #ffffff; --pt-soft: #fff0f6; --pt-line: #f1dbe5; --pt-ink: #17120f; --pt-sub: #5b5157;
-  --pt-accent: #17120f; --pt-on-accent: #ffffff; --pt-ad-bg: #ffd1e3; --pt-focus: #c2185b; --pt-accent-text: #a3134e; }
-.jelly-mark { font-weight: 800; font-size: 22px; letter-spacing: -.03em; color: #17120f; background: #ffb3cf; padding: 4px 12px; border-radius: 10px; }
+/* JellyCash: pay later. Grape and lime, four cubes, lowercase Baloo 2. */
+.pt.pt-jelly { --pt-bg: #ffffff; --pt-soft: #f3ebfc; --pt-line: #e2d3f5; --pt-ink: #2a0a4d; --pt-sub: #5a4874;
+  --pt-accent: #3d0f6e; --pt-on-accent: #ffffff; --pt-ad-bg: #ecdffb; --pt-focus: #a447ff; --pt-accent-text: #6b1fc4; --pt-radius: 18px; }
+.pt.pt-jelly .pt-sched li.paid i { background: #c6f432; border-color: #3d0f6e; }
+.pt.pt-jelly .pt-btn:not(.ghost) { box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
 
-/* Butter: a card issuer. White, quiet, serif italic mark, the card as the one bold thing. */
-.pt.pt-butter { --pt-bg: #ffffff; --pt-soft: #f7f6f1; --pt-line: #e8e5da; --pt-ink: #1b1a16; --pt-sub: #5e5b50;
-  --pt-accent: #1b1a16; --pt-on-accent: #fffbe6; --pt-radius: 12px; --pt-btn-radius: 12px; --pt-focus: #b8860b; }
-.butter-mark { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700; font-size: 24px; color: #1b1a16; }
+/* Butter: a card issuer. Cobalt and butter yellow, the melt B, wide Syne, the card as the loud thing. */
+.pt.pt-butter { --pt-bg: #ffffff; --pt-soft: #eef0ff; --pt-line: #d4dafc; --pt-ink: #101a66; --pt-sub: #3c447a;
+  --pt-accent: #1f3bff; --pt-on-accent: #ffffff; --pt-radius: 12px; --pt-btn-radius: 12px; --pt-focus: #1f3bff; }
 .butter-card { position: relative; overflow: hidden; aspect-ratio: 1.586; max-width: 340px; margin: 0 auto 18px; border-radius: 18px; padding: 18px 20px;
-  background: #ffd84d; color: #2b2200; display: grid; grid-template-rows: auto 1fr auto; box-shadow: 0 10px 30px rgba(120,90,0,.25); }
-.butter-card::after { content: ""; position: absolute; right: -50px; top: -60px; width: 210px; height: 210px; border-radius: 50%; background: #ffe98f; }
-.butter-card > * { position: relative; z-index: 1; }
-.butter-card .bc-m { font-family: Georgia, serif; font-style: italic; font-weight: 700; font-size: 28px; }
+  background: #1f3bff; color: #ffffff; display: grid; grid-template-rows: auto 1fr auto; box-shadow: 0 14px 30px rgba(16,26,102,.35); }
+.butter-card > .bm-sym { position: absolute; right: -48px; top: -30px; width: 230px; height: 230px; }
+.butter-card > :not(.bm-sym) { position: relative; z-index: 1; }
+.butter-card .bc-m { font-family: "Syne", system-ui, sans-serif; font-weight: 800; font-size: 28px; line-height: 1; color: #ffe14d; }
 .butter-card .bc-v { align-self: end; font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.butter-card .bc-v small { display: block; font-size: 12px; font-weight: 600; opacity: .75; }
-.butter-card .bc-l { font-size: 12px; font-weight: 600; opacity: .8; margin-top: 6px; }
+.butter-card .bc-v small { display: block; font-size: 12px; font-weight: 600; opacity: .85; }
+.butter-card .bc-l { font-size: 12px; font-weight: 600; opacity: .9; margin-top: 6px; }
 .butter-meter { height: 8px; border-radius: 999px; background: var(--pt-soft); overflow: hidden; margin: 6px 0 4px; }
-.butter-meter span { display: block; height: 100%; background: #e0a800; }
+.butter-meter span { display: block; height: 100%; background: #1f3bff; }
 
 /* Tiles that open each partner from Biscuit's account and credit pages. */
 .pt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 12px 0 8px; }
@@ -146,12 +152,12 @@
 .pt-tile .t-big { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pt-tile .t-sub { font-size: 13px; color: var(--bk-on-surface-muted); }
 .pt-tile .t-go { font-size: 14px; font-weight: 600; color: var(--bk-link); }
-.pt-tile.t-toast { background: #fffaf2; border-color: #ead9bf; color: #2a1709; }
-.pt-tile.t-jelly { background: #fff0f6; border-color: #f1dbe5; color: #17120f; }
-.pt-tile.t-butter { background: #fffbe6; border-color: #efe2a6; color: #1b1a16; }
-.pt-tile.t-toast .t-sub, .pt-tile.t-jelly .t-sub, .pt-tile.t-butter .t-sub { color: #5e5348; }
-.pt-tile.t-toast .t-go { color: #8a4513; } .pt-tile.t-jelly .t-go { color: #a3134e; } .pt-tile.t-butter .t-go { color: #6b5200; }
-.pt-tile .t-ad { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.05); }
+.pt-tile.t-toast { background: #fff0ea; border-color: #ffd0bb; color: #3a1200; }
+.pt-tile.t-jelly { background: #f3ebfc; border-color: #e2d3f5; color: #2a0a4d; }
+.pt-tile.t-butter { background: #eef0ff; border-color: #d4dafc; color: #101a66; }
+.pt-tile.t-toast .t-sub { color: #6e3418; } .pt-tile.t-jelly .t-sub { color: #5a4874; } .pt-tile.t-butter .t-sub { color: #3c447a; }
+.pt-tile.t-toast .t-go { color: #b8360a; } .pt-tile.t-jelly .t-go { color: #6b1fc4; } .pt-tile.t-butter .t-go { color: #1f3bff; }
+.pt-tile .t-ad { font-size: 13px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.75); }
 @media (max-width: 600px) {
   .pt { margin: 0 -12px 24px; border-radius: 0; border-left: 0; border-right: 0; box-shadow: none; }
   .pt-hero .pt-big { font-size: 38px; }
@@ -161,9 +167,8 @@
 
 {% macro head(kind, mark, back='/stats/biscuit') %}
 <div class="pt-head">
-  {% if kind == 'toast' %}<span class="toast-mark"><i aria-hidden="true"></i>toast</span>
-  {% elif kind == 'jelly' %}<span class="jelly-mark">JellyCash.</span>
-  {% else %}<span class="butter-mark">Butter</span>{% endif %}
+  {% if kind == 'toast' %}{{ bm.lockup('toast', 22, 'light', '#ffffff') }}
+  {% else %}{{ bm.lockup(kind, 22) }}{% endif %}
   <span class="pt-link">Connected to Biscuit</span>
   <a class="pt-close" href="{{ back }}" aria-label="Close {{ mark }} and return to Biscuit">×</a>
 </div>
@@ -191,23 +196,23 @@
 {% macro tiles(ps, hooks) %}
 <div class="pt-tiles">
   <a class="pt-tile t-toast" href="/stats/biscuit/toast">
-    <span class="t-top"><span class="toast-mark" style="font-size:20px"><i aria-hidden="true"></i>toast</span><span class="t-sub">Wallet</span></span>
+    <span class="t-top">{{ bm.lockup('toast', 18) }}<span class="t-sub">Wallet</span></span>
     <span class="t-big">₶{{ '{:,.2f}'.format(ps.toast.toast) }}</span>
     <span class="t-sub">${{ '{:,.2f}'.format(ps.toast.usd) }} today{% if not ps.toast.rates.pegged %}, off its peg{% endif %}</span>
     {% if hooks %}<span class="t-ad"><strong>Keep your winnings warm.</strong> Move chips to Toast Wallet (₶1.00 = ₯1.00) in one tap.</span>{% endif %}
-    <span class="t-go">Open Toast ›</span>
+    <span class="t-go">Open Toast</span>
   </a>
   <a class="pt-tile t-jelly" href="/stats/biscuit/jellycash">
-    <span class="t-top"><span class="jelly-mark" style="font-size:17px">JellyCash.</span><span class="t-sub">Pay later</span></span>
+    <span class="t-top">{{ bm.lockup('jelly', 20) }}<span class="t-sub">Pay later</span></span>
     <span class="t-big">{% if ps.jelly_owed %}₳{{ '{:,}'.format(ps.jelly_owed) }}{% elif ps.jelly_toast %}₶{{ '{:,.2f}'.format(ps.jelly_toast) }}{% else %}No plans{% endif %}</span>
     <span class="t-sub">{% if ps.jelly_owed or ps.jelly_toast %}Owed on {{ ps.jelly_n }} plan{{ 's' if ps.jelly_n != 1 }}{% if ps.jelly_toast and ps.jelly_owed %}, plus ₶{{ '{:,.2f}'.format(ps.jelly_toast) }} in Toast{% endif %}{% elif hooks %}Pay in 4 with 0% interest{% else %}Pay in 4 for a 4% fee, or Monthly with interest{% endif %}</span>
-    <span class="t-go">Open JellyCash ›</span>
+    <span class="t-go">Open JellyCash</span>
   </a>
   <a class="pt-tile t-butter" href="/stats/biscuit/butter">
-    <span class="t-top"><span class="butter-mark" style="font-size:20px">Butter</span><span class="t-sub">Card</span></span>
+    <span class="t-top">{{ bm.lockup('butter', 17) }}<span class="t-sub">Card</span></span>
     <span class="t-big">₳{{ '{:,}'.format(ps.butter_avail) }}</span>
     <span class="t-sub">Available of your ₳{{ '{:,}'.format(ps.butter_limit) }} limit{% if ps.butter_used %}, ₳{{ '{:,}'.format(ps.butter_used) }} owed{% endif %}</span>
-    <span class="t-go">Open Butter ›</span>
+    <span class="t-go">Open Butter</span>
   </a>
 </div>
 {% endmacro %}

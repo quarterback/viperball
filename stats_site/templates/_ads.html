@@ -20,9 +20,7 @@
   {"head": "Big week ahead? Spread it out.", "sub": "JellyCash Monthly lends up to ₳2,000,000 over 8 weekly payments.", "fine": "9.99% to 35.99% APR, set by your Biscuit Score. Missed payments go to collections."},
 ] %}
 
-{% macro jelly_mark(size=30) -%}
-<span class="vb-ad-jm" style="font-size:{{ size }}px">JellyCash</span>
-{%- endmacro %}
+{% import "_brand_marks.html" as bm %}
 
 {% macro biscuit_ad(i, place='top') -%}
 {% set a = BISCUIT_ADS[i % BISCUIT_ADS|length] %}
@@ -42,13 +40,13 @@
 {% set a = JELLY_ADS[i % JELLY_ADS|length] %}
 <aside class="vb-ad vb-ad-jelly {{ place }}" aria-label="Advertisement: JellyCash">
   <span class="vb-ad-tag">Ad</span>
-  <span class="vb-ad-blob" aria-hidden="true"></span>
+  <span class="vb-ad-cubes">{{ bm.symbol('jelly', 96, 'bare') }}</span>
   <div class="vb-ad-copy">
     <p class="vb-ad-head">{{ a.head }}</p>
     <p class="vb-ad-sub">{{ a.sub }}</p>
     <p class="vb-ad-fine">{{ a.fine }}</p>
   </div>
-  <span class="vb-ad-logo">{{ jelly_mark(34) }}<small>from Biscuit</small></span>
+  <span class="vb-ad-logo">{{ bm.word('jelly', 36, '#ffffff') }}<small>from Biscuit</small></span>
 </aside>
 {%- endmacro %}
 
@@ -72,6 +70,7 @@
 {%- endmacro %}
 
 {% macro css() -%}
+{{ bm.css() }}
 <style>
 @font-face { font-family: "Big Shoulders Display"; font-weight: 800; font-display: swap; src: url("/stats/static/fonts/big-shoulders/big-shoulders-display-latin-800-normal.woff2") format("woff2"); }
 @font-face { font-family: "Big Shoulders Display"; font-weight: 900; font-display: swap; src: url("/stats/static/fonts/big-shoulders/big-shoulders-display-latin-900-normal.woff2") format("woff2"); }
@@ -89,16 +88,13 @@
 .vb-ad-biscuit .vb-ad-tag, .vb-ad-biscuit .vb-ad-fine { color: #b7c5d6; }
 .vb-ad-mascot { width: 96px; height: 96px; margin: -8px 0; border-radius: 12px; object-fit: cover; }
 .vb-ad-biscuit .vb-ad-logo { height: 40px; width: auto; }
-.vb-ad-jelly { background: #7b2d8e; color: #fff; }
-.vb-ad-jelly::before { content: ""; position: absolute; right: -60px; bottom: -90px; width: 260px; height: 260px; border-radius: 50%; background: #9b47b0; }
-.vb-ad-jelly > :not(.vb-ad-tag) { position: relative; }
-.vb-ad-jelly .vb-ad-head { color: #ffe066; }
-.vb-ad-jelly .vb-ad-sub { color: #f6e9fa; }
-.vb-ad-jelly .vb-ad-tag, .vb-ad-jelly .vb-ad-fine { color: #e7cff0; }
-.vb-ad-blob { width: 72px; height: 72px; border-radius: 46% 54% 42% 58% / 55% 45% 55% 45%; background: #ffe066; box-shadow: inset -10px -12px 0 #f5bc1c; }
-.vb-ad-jm { font-family: "Big Shoulders Display", Impact, sans-serif; font-weight: 900; line-height: 1; color: #fff; letter-spacing: .01em; }
-.vb-ad-jelly .vb-ad-logo { display: grid; justify-items: end; gap: 2px; }
-.vb-ad-jelly .vb-ad-logo small { font-size: 11px; color: #e7cff0; }
+.vb-ad-jelly { background: #3d0f6e; color: #fff; }
+.vb-ad-jelly .vb-ad-head { font-family: "Baloo 2", system-ui, sans-serif; font-weight: 800; font-size: 36px; line-height: 1; letter-spacing: -.02em; color: #c6f432; }
+.vb-ad-jelly .vb-ad-sub { color: #f1e9fb; }
+.vb-ad-jelly .vb-ad-tag, .vb-ad-jelly .vb-ad-fine { color: #dccbf2; }
+.vb-ad-cubes .bm-sym { margin: -12px -6px; }
+.vb-ad-jelly .vb-ad-logo { display: grid; justify-items: end; gap: 4px; }
+.vb-ad-jelly .vb-ad-logo small { font-size: 11px; color: #dccbf2; }
 .vb-ad-odds { grid-template-columns: auto minmax(0, 1fr); background: #0b1b2e; color: #fff; padding: 14px 20px; }
 .vb-ad-oddsh { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #b7c5d6; white-space: nowrap; }
 .vb-ad-oddsh img { height: 24px; width: auto; }
@@ -110,11 +106,12 @@
 .vb-ad-odds .vb-ad-fine { grid-column: 1 / -1; color: #b7c5d6; }
 @media (max-width: 760px) {
   .vb-ad { grid-template-columns: minmax(0, 1fr) auto; padding: 16px 18px 14px; gap: 10px 14px; }
-  .vb-ad-mascot, .vb-ad-blob { display: none; }
+  .vb-ad-mascot, .vb-ad-cubes { display: none; }
   .vb-ad-head { font-size: 28px; }
   .vb-ad-copy { grid-column: 1 / -1; grid-row: 2; }
   .vb-ad-logo { grid-row: 1; grid-column: 1; justify-self: start; }
   .vb-ad-biscuit .vb-ad-logo { height: 30px; }
+  .vb-ad-jelly .vb-ad-logo { justify-items: start; }
   .vb-ad-odds { grid-template-columns: minmax(0, 1fr); }
   .vb-ad-lines { grid-template-columns: minmax(0, 1fr); }
 }

@@ -2,6 +2,7 @@
 {% set own_flash = true %}
 {% import "_book_kit.html" as bk %}
 {% import "_partners.html" as pt %}
+{% import "_brand_marks.html" as bm %}
 {% block title %}Butter · Biscuit · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
@@ -52,6 +53,7 @@
     {% else %}
       <h2 id="bt-title" class="sr-only">Your Butter card</h2>
       <div class="butter-card" role="img" aria-label="Butter card. ₳{{ '{:,}'.format(avail) }} available of a ₳{{ '{:,}'.format(limit) }} limit at {{ '%g'|format(apr) }}% APR.">
+        {{ bm.symbol('butter', 230, 'ghost') }}
         <span class="bc-m" aria-hidden="true">Butter</span>
         <span class="bc-v" aria-hidden="true"><small>Available</small>₳{{ '{:,}'.format(avail) }}</span>
         <span class="bc-l" aria-hidden="true">₳{{ '{:,}'.format(limit) }} limit, {{ '%g'|format(apr) }}% APR</span>
