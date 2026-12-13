@@ -272,6 +272,22 @@
       <tr><th scope="row">{{ bm.lockup('butter', 17) }}</th><td>Card issuers such as Apple Card</td><td>Cobalt #1f3bff and butter yellow #ffe14d. The mark is a B that melts at the bottom. Wide Syne ExtraBold for the name. The cobalt card with a faint melt B behind it is the loud thing; buttons are cobalt and square</td><td>Calm statement language: card balance, minimum due, interest a week</td></tr>
     </tbody>
   </table></div>
+  <h3>Marks</h3>
+  <p>Each mark starts from what the product does, with a drawn symbol and a real typeface, so it works as an app icon and reads at a glance.</p>
+  <div class="sg-row" style="gap:28px">{{ bm.symbol('toast', 72) }}{{ bm.symbol('jelly', 72) }}{{ bm.symbol('butter', 72) }}{{ bm.symbol('toast', 72, 'light') }}{{ bm.symbol('jelly', 72, 'light') }}{{ bm.symbol('butter', 72, 'light') }}</div>
+  <ul>
+    <li><strong>Toast</strong> is a wallet that holds your winnings at a steady value. The mark is a bread slice with the ₶ sign cut into it, so the mark is also the coin's symbol. Hot orange, set in Unbounded, which fits the ad line "Keep your winnings warm."</li>
+    <li><strong>JellyCash</strong> is pay in 4 and parlay advances. The mark is four jelly cubes for four payments: the lime one is paid and the purple ones are still owed, so the mark shows the plan. Grape and lime, set in lowercase Baloo 2.</li>
+    <li><strong>Butter</strong> is the revolving card. The mark is a B that drips at the bottom, in cobalt and yellow, set in wide Syne. It matches the ad line "Spreads easy."</li>
+  </ul>
+  <p>Each symbol comes in four versions from <code>_brand_marks.html</code>: the app icon, a white icon with a hairline for white grounds, the symbol alone for brand colored grounds, and Butter's faint B behind its card. The symbol is hidden from screen readers and the wordmark beside it carries the name.</p>
+  <p><strong>Don't</strong></p>
+  <ul>
+      <li>Don't set a partner's name in a default or system font with a CSS shape beside it in place of a mark.</li>
+      <li>Don't borrow a real company's trade dress, such as Klarna's pink and trailing period or the Toast register app's lowercase name beside a bread slice.</li>
+      <li>Don't take a brand's colors from the food in its name. Cream and crust brown for Toast was the warm paper look this game avoids.</li>
+      <li>Don't put white text on Toast's hot orange. It passes only for large type; use the ember orange for buttons and small text.</li>
+  </ul>
   <h3>Shared rules</h3>
   <p>Copy inside a sheet follows the Microsoft Writing Style Guide for UI text, the 18F content guide, and Ron's red pen editorial standard (quarterback/red-pen-editor).</p>
   <ul>

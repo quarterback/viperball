@@ -49,3 +49,7 @@ Ron picked:
 
 - Ron's Toast ad copy, including its dash, stays word for word, as the style guide's rule on studied persuasion copy says.
 - The Butter ad still runs inside the Biscuit rotation under Biscuit's wordmark, as built on December 10.
+
+## Follow up: the brand language in the style guide
+
+Ron asked for the descriptions from my reply to go into the work. The style guide's Partner apps section now has a Marks part: all six icon versions, what each product is and the idea behind its mark, the four versions in `_brand_marks.html`, and a Don't list drawn from why the old logos failed (system font names, borrowed trade dress, colors from the food name, white on hot orange).
