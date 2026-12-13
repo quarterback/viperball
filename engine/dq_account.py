@@ -834,8 +834,8 @@ def enter_contest(session_id: str, season: str, week: int, contest: str, fee: in
     account(user_id)
     conn = _conn()
     try:
-        if unique and conn.execute("SELECT 1 FROM dq_entries WHERE user_id=? AND session_id=? AND week=? AND contest=?",
-                        (user_id, session_id, int(week), contest)).fetchone():
+        if unique and conn.execute("SELECT 1 FROM dq_entries WHERE user_id=? AND session_id=? AND season=? AND week=? "
+                        "AND contest=?", (user_id, session_id, season, int(week), contest)).fetchone():
             raise ValueError("You've already entered this contest this week. Each contest takes one lineup.")
         cur = conn.execute("INSERT INTO dq_entries (user_id, entered_at, session_id, season, week, contest, "
                            "fee, lineup) VALUES (?,?,?,?,?,?,?,?)",
