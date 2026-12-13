@@ -45,7 +45,7 @@ def test_mcp_tools_data_and_fantasy(client):
     assert init.status_code == 200 and init.json()["result"]["serverInfo"]["name"] == "viperball"
     names = {t["name"] for t in _rpc(client, "tools/list").json()["result"]["tools"]}
     assert {"list_seasons", "search_players", "get_fantasy_slate", "enter_contest", "simulate_week",
-            "place_bet", "quote_bet", "get_toast_wallet", "move_to_toast",
+            "place_bet", "quote_bet", "get_closing_lines", "get_toast_wallet", "move_to_toast",
             "buy_bucks_with_toast", "set_auto_sweep"} <= names
 
     sid = client.post("/sessions", json={}).json()["session_id"]

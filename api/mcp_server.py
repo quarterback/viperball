@@ -686,6 +686,25 @@ def get_prediction_markets(session_id: str = "", type: str = "", team: str = "",
 
 
 @mcp.tool(annotations=READ)
+def get_closing_lines(session_id: str = "", week: int = 0, team: str = "", upsets_only: bool = False,
+                      season: str = "", limit: int = 200, offset: int = 0) -> Dict:
+    """Past games with the book's closing line and the final score: moneylines, each side's chance
+    (vig removed), spread, total, winner, the winner's price and whether it was an upset. Kept from
+    the week a season's games settle. upsets_only lists games the underdog won, longest price first.
+    season defaults to the save's current season. Also saved as a CSV: see csv_file."""
+    sid, sess, cur = _open(session_id)
+    from engine import dq_lines
+    name = season or getattr(cur, "name", "")
+    rows = dq_lines.lines(sid, name, week, team, upsets_only)
+    if upsets_only:
+        rows.sort(key=lambda r: r.get("winner_chance") or 1)
+    out = _page(rows, limit, offset)
+    out["season"] = name
+    out["csv_file"] = str(dq_lines.csv_path(sid))
+    return out
+
+
+@mcp.tool(annotations=READ)
 def get_my_bets(session_id: str = "", status: str = "") -> Dict:
     """Your sportsbook tickets (open ones with the book's cash_out offer) and prediction market
     positions in a save. status: open or settled."""

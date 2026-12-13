@@ -995,3 +995,23 @@ def test_a_dynasty_save_can_enter_each_contest_again_next_season(fresh_db):
         dq_account.enter_contest("s", "1991 CVL Season", 1, "main", 1000, [])
     dq_account.enter_contest("s", "1993 CVL Season", 1, "main", 1000, [])
     assert dq_service.season_key("s", NS(name="1993 CVL Season")) != dq_service.season_key("s", NS(name="1991 CVL Season"))
+
+
+def test_closing_lines_are_kept_with_the_final_score(tmp_path, monkeypatch, fresh_db):
+    """Each finished game keeps the line the book posted, in the database and
+    in a CSV beside it, so past long shots can be looked up later."""
+    import csv as _csv
+    from engine import dq_lines
+    client, sid, base = _season(tmp_path, monkeypatch, n=8, games=3)
+    client.get(f"/stats/college/{sid}/biscuit")          # the board is posted
+    client.post(base + "/season/simulate-week", json={}).raise_for_status()
+    client.get(f"/stats/college/{sid}/biscuit")
+    rows = dq_lines.lines(sid)
+    assert rows and all(r["home_ml"] and r["away_ml"] and r["home_score"] is not None for r in rows)
+    assert all(abs(r["home_chance"] + r["away_chance"] - 1) < 0.01 for r in rows)
+    assert {r["upset"] for r in rows if r.get("winner")} <= {"yes", "no"}
+    with dq_lines.csv_path(sid).open() as f:
+        assert len(list(_csv.DictReader(f))) == len(rows)
+    n = len(rows)
+    client.get(f"/stats/college/{sid}/biscuit")
+    assert len(dq_lines.lines(sid)) == n                 # nothing kept twice

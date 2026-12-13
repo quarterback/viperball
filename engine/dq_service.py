@@ -201,6 +201,11 @@ def _settle_session(session_id: str, sess: Dict, season=None, user_id: str = "de
         return []
     if sess.get("dq_book") is not None:
         learn(get_book(session_id, sess), season)
+        try:
+            from engine import dq_lines
+            dq_lines.record(session_id, season, get_book(session_id, sess))
+        except Exception:
+            logger.debug("closing lines skipped", exc_info=True)
     if sess.get("dq_fantasy") is not None:
         from engine import dq_fantasy
         dq_fantasy.learn(dq_fantasy.state(sess), [g for g in all_games(season) if g.completed])
