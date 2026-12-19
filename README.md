@@ -1,6 +1,10 @@
 # Viperball
 
-Viperball is a fictional gridiron sport and a playable sports simulation universe. Manage a women's college program across generations, follow professional and international competitions, or study the game through its play-by-play and analytics.
+Viperball grew out of a Reddit question about football before 1906. In this fictional sport, you can manage a women's college program for decades, follow professional and international competitions or study each play.
+
+Suppose you lead by five. A snap kick adds five points and gives your opponent a starting spot at its own 30. A touchdown adds nine points and gives your opponent the 34. Those four extra points also buy the other team four yards on its next drive.
+
+The [Delta Yards rule](docs/DELTA_YARDS.md) sets limits on that trade. When the rules allow it, the receiving team can give up that spot and ask for a punt. The [restart study](reports/elect_study/README.md) looks at when that gamble pays off.
 
 ## Start playing
 
