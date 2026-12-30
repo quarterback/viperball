@@ -3,7 +3,7 @@
 One Markdown page, usually 20 to 50 KB, that gives the shape of a sim run
 without screenshots or a large download: league numbers, standings, the
 analytics portal's views (team efficiency, expected points, decision value,
-Delta and bonus, Deserve to Win, player WAR), the head coach's game
+Delta and bonus, Deserve to Win, player leaders), the head coach's game
 management decisions, the thirteen a side roles, outliers, and the addresses
 of the full tables for anything deeper.
 
@@ -17,9 +17,11 @@ from collections import Counter, defaultdict
 from statistics import mean
 from typing import Dict, Iterable, List, Optional
 
+from stats_site.player_stats import GROUPS
 from stats_site.analytics_portal import build_report, games_for, matching_games
 
-NEW_ROLES = ("Concierge", "Upback", "Split End", "Rover", "Wide Monitor")
+NEW_ROLES = {"Concierge": "blocks", "Upback": "conversions", "Split End": "yards",
+             "Rover": "run_stuffs", "Wide Monitor": "def_ints"}
 
 
 def _f(x, nd=1):
@@ -116,7 +118,7 @@ def _standings(standings_rows, n=12) -> str:
 
 def _analytics(games, filters, conferences, training, player_agg) -> str:
     parts = ["## Analytics", "",
-             "The same numbers as the Analytics page. PPD counts audited drive points only, excluding non-drive scoring; it is not simply Raw O/D divided by ten. Leaders need at least 3 games.", ""]
+             "The same numbers as the Analytics page. PPD counts audited drive points only, excluding non-drive scoring; it is not simply Raw O/D divided by ten. Team leaders need at least 3 games.", ""]
 
     teams = build_report(games, "teams", filters, conferences)["rows"]
     if teams:
@@ -183,24 +185,26 @@ def _analytics(games, filters, conferences, training, player_agg) -> str:
     else:
         parts += ["_Expected points, decision value, Delta and Deserve to Win need a few completed weeks to fit; they appear once the season has enough games._", ""]
 
-    players = [p for p in (player_agg or []) if (_num(p.get("games_played")) or 0) >= 3]
-    if players:
-        cols = ["name", "team", "tag", "games_played", "war", "owar", "dwar", "conversions", "stops", "yards", "tds", "tackles"]
-        parts += ["### Players: WAR leaders", "",
-                  _table(cols, ([p.get(c) for c in cols] for p in _top(players, "war", 10)))]
-        by_pos = defaultdict(list)
-        for p in players:
-            by_pos[p.get("position") or p.get("tag")].append(p)
-        rows = []
-        for pos in sorted(by_pos):
-            best = _top(by_pos[pos], "war", 1)
-            if best:
-                b = best[0]
-                rows.append((pos, b.get("name"), b.get("team"), b.get("war"), len(by_pos[pos])))
-        parts += ["### Best WAR at each position", "",
-                  "WAR is wins above a replacement at the position, scaled by the league's own points per win. It adds oWAR (yards, half of each completed kick pass to the passer and half to the receiver, and turnovers) and blocking, and dWAR (yards saved against an average defender at the position on every tackle, coverage snap, rush, option read and return covered).", "",
-                  _table(["position", "player", "team", "war", "players"], rows)]
+    parts.extend(_player_leaders(player_agg))
     return "\n".join(parts) + "\n"
+
+
+def _player_leaders(players):
+    """Rank production in each part of the game. Show the workload beside each rate."""
+    if not players:
+        return []
+    parts = ["### Player leaders by category", "",
+             "Each table lists up to five players by its first stat after games played. "
+             "Series plays add conversions and stops. All purpose yards include rushing, receiving and returns.", ""]
+    for title, fields in GROUPS.items():
+        key = fields[0][0]
+        leaders = _top((p for p in players if (p.get(key) or 0) > 0), key)
+        if not leaders:
+            continue
+        cols = [("name", "Player"), ("team", "Team"), ("tag", "Pos"), ("games_played", "G"), *fields]
+        parts.extend([f"#### {title}", "",
+                      _table([label for _, label in cols], ([p.get(k) for k, _ in cols] for p in leaders))])
+    return parts
 
 
 def _coaching(games) -> str:
@@ -254,7 +258,7 @@ def _roles(games, player_agg) -> str:
         tot = sum(flex.values())
         lines += [f"Flex slot on charted snaps: Upback {_pct(flex.get('Upback', 0), tot)}, Split End {_pct(flex.get('Split End', 0), tot)} ({tot} snaps with a full play log).", ""]
     if players:
-        stats = ("yards", "tds", "blocks", "pancakes", "tackles", "run_stuffs", "kick_pass_ints", "marks")
+        stats = ("yards", "tds", "blocks", "pancakes", "tackles", "run_stuffs", "def_ints", "marks")
         rows, leaders = [], []
         for role in NEW_ROLES:
             group = [p for p in players if p.get("position") == role]
@@ -262,26 +266,19 @@ def _roles(games, player_agg) -> str:
             if not group or not gp:
                 continue
             rows.append([role, len(group)] + [sum(_num(p.get(k)) or 0 for p in group) / gp for k in stats])
-            best = max(group, key=lambda p: _role_score(role, p))
-            leaders.append((role, best.get("name"), best.get("team"), best.get("games_played"),
-                            _role_line(role, best)))
+            key = NEW_ROLES[role]
+            best = _top(group, key, 1)
+            if best and best[0][key] > 0:
+                b = best[0]
+                label = {"run_stuffs": "run stuffs", "def_ints": "interceptions"}.get(key, key)
+                leaders.append((role, b.get("name"), b.get("team"), b.get("games_played"),
+                                label, b[key], _role_line(role, b)))
         lines += ["Per player game, everyone who played the role:", "",
                   _table(["role", "players", "yards", "TD", "blocks", "pancakes", "tackles",
                           "run stuffs", "INT", "marks"], rows),
-                  "Leader at each role, by what the role is for:", "",
-                  _table(["role", "player", "team", "games", "line"], leaders)]
+                  "Leaders by role and stat", "",
+                  _table(["role", "player", "team", "games", "stat", "total", "line"], leaders)]
     return "\n".join(lines) + "\n"
-
-
-def _role_score(role, p):
-    g = lambda k: _num(p.get(k)) or 0
-    return {
-        "Concierge": g("blocks") * 2 + g("pancakes") * 6,
-        "Upback": g("yards") * 0.8 + g("tds") * 15 + g("blocks") * 3 + g("pancakes") * 8,
-        "Split End": g("yards") + g("tds") * 15,
-        "Rover": g("tackles") * 2.5 + g("sacks") * 10 + g("tfl") * 5 + g("run_stuffs") * 3 + g("kick_pass_ints") * 15,
-        "Wide Monitor": g("tackles") * 2 + g("kick_pass_ints") * 18 + g("marks") * 8,
-    }.get(role, g("war"))
 
 
 def _role_line(role, p):
@@ -291,8 +288,8 @@ def _role_line(role, p):
     if role in ("Upback", "Split End"):
         return f"{g('yards')} yards, {g('tds')} TD, {g('blocks')} blocks"
     if role == "Rover":
-        return f"{g('tackles')} tackles, {g('tfl')} TFL, {g('run_stuffs')} run stuffs, {g('kick_pass_ints')} INT"
-    return f"{g('tackles')} tackles, {g('kick_pass_ints')} INT, {g('marks')} marks"
+        return f"{g('tackles')} tackles, {g('tfl')} TFL, {g('run_stuffs')} run stuffs, {g('def_ints')} INT"
+    return f"{g('tackles')} tackles, {g('def_ints')} INT, {g('marks')} marks"
 
 
 def _outliers(games) -> str:
@@ -342,7 +339,7 @@ def build_digest(season, session_id: str, *, week: Optional[str] = None, team: O
         + (f" (weeks {weeks[0]} to {weeks[-1]} played)" if weeks else "") + ".",
         "",
         "This is a summary of a Viperball simulation built for reading by a person or an AI agent. "
-        "Viperball is a gridiron code with six downs to gain 20 yards, a 9 point touchdown, a 5 point snap kick, "
+        "Viperball is a gridiron code with six downs to gain 20 yards, a 9 point offensive touchdown, a 6 point return touchdown, a 5 point snap kick, "
         "a 3 point field goal, kick passes instead of forward passes, and (in this version) thirteen players a side. "
         "Season totals for players come from the Players page; team analytics come from the Analytics page.",
         "",

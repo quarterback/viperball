@@ -7,9 +7,9 @@ The college season's **Analytics** tab opens the Viperball analytics portal. Thi
 | View | What to inspect |
 |---|---|
 | Overview | Completed-game coverage and team leaders |
-| Players | WAR, oWAR, dWAR, yards saved, block yards, ZBR, VPR, conversions, stops, yards, touchdowns, kicking and defensive statistics |
+| Players | Category leaders, totals, workload and rates for each part of the game |
 | Teams | Points for/against, drive efficiency, turnovers and kicking |
-| Scoring | Six scoring channels, return TD splits, drive/non-drive totals, unaudited points |
+| Scoring | Scoring methods, return TD splits, drive/non-drive totals, unaudited points |
 | Expected points | Experimental exchange EP/EPA, matched realized net points and down/field-zone heatmap |
 | Decision value | Observed conditional outcomes for continue offense, snap kick, field goal and punt |
 | Delta & bonus | Drive buckets, scoring incidence, supported context contrasts |
@@ -22,18 +22,20 @@ The college season's **Analytics** tab opens the Viperball analytics portal. Thi
 
 Use team/opponent, conference, week, game scope and situational filters where applicable. Play searches support down, field zone, distance, period, margin, family, school, pressure and restart context. Change Group by to compare splits or individual records. Click a heatmap cell or split to drill down. Tables support sorting, column selection and CSV export. Player totals use the whole selected season rather than play filters. The portal is currently college-session scoped, not a cross-era or all-league database.
 
-## Six scoring channels
+## Scoring methods
 
 | Method | Points |
 |---|---:|
-| Touchdown (rush, lateral, kick pass or return) | 9 |
+| Touchdown on offense | 9 |
+| Discount (any return touchdown) | 6 |
+| Interception free kick | 5 |
 | Snap kick (drop kick) | 5 |
 | Field goal (place kick) | 3 |
 | Safety | 2 |
 | Pindown | 1 |
 | Bell | 0.5 |
 
-A blocked kick returned for a touchdown may also carry a bell, for 9.5 points. Snap possession identifies the side that started the play; actual score changes identify who scored. A return TD belongs to the scoring defense or special teams as applicable. Do not use mutable possession to assign a score. The score ledger (engine/box_score_ledger.py) uses final play snapshots and half-open drive spans. Unknown methods, units and players remain unknown. Do not infer missing categories from residual score arithmetic.
+A blocked kick returned for a touchdown may also carry a bell, for 6.5 points. Snap possession identifies the side that started the play; actual score changes identify who scored. A return TD belongs to the scoring defense or special teams as applicable. Do not use mutable possession to assign a score. The score ledger (engine/box_score_ledger.py) uses final play snapshots and half-open drive spans. Unknown methods, units and players remain unknown. Do not infer missing categories from residual score arithmetic.
 
 **Offensive PPD** = eligible offensive drive points / drive segments. The engine excludes non-drive return TDs, bells and safeties, and includes pindown points when the kicking side owns the drive. Sum drive and non-drive points to reconcile to the scoreboard. A pindown alone does not count toward TD/made-kick incidence. Rates use summed denominators, not an average of individual game percentages.
 
@@ -49,7 +51,23 @@ A blocked kick returned for a touchdown may also carry a bell, for 9.5 points. S
 | Defensive interceptions | Kick-pass plus lateral interceptions. Interception return TDs are separate from offensive touchdowns. |
 | Workload | Snap participation, shifts, carries, touches and fatigue; do not treat these as interchangeable. |
 
-Player WAR is wins above a replacement at the same position, with the ball in the player's hands (rebalanced December 7, 2026; record in docs/aar_2026-12-07_war_rebalance.md). Yards count beyond what a replacement gets on the same touches, and a replacement gets 80 percent of the league average at the position. Each completed kick pass is split: half of its yards go to the receiver and half to the passer, who is measured against 80 percent of the league's yards per kick pass. Thrown interceptions and lost fumbles beyond the league rate cost two average drives of points each. Yards become points at the league's points per yard, and points become wins at 4 times points per team game divided by 2.7, which a fit of 160 simulated team seasons supports (about 44 points a win). The league values are measured from the season on the page; a single game or an old export uses the sample's values. That ball-in-hand part is oWAR. dWAR adds defense (December 7, 2026; record in docs/aar_2026-12-07_defensive_war.md): on every run contest, tackle after contact, coverage snap, interception chance and pass rush, the engine works out with the same roll what an average defender at her position would have done, and credits her the yards she saved (engine/defense_credit.py). Yards saved are measured against the league's yards saved per snap at her position, so they sum to zero like Outs Above Average, and become points at the league's points per yard. Each defensive snap also carries an equal replacement credit, sized so defense holds 42 percent of the league's wins above replacement, its share of the variance in points scored and allowed. The same counterfactual covers the option read defender and the cover player who meets a punt or missed kick returner. Blocking is measured the same way against offensive averages, on the run front, pass protection and kick protection (block yards), and goes into oWAR with a per snap replacement credit for linemen and Concierges equal to the defensive one (record in docs/aar_2026-12-07_blocking_reads_coverage.md). WAR is oWAR plus dWAR. ZBR and VPR are position-specific composites; see the player aggregation and glossary for their calculation. Player WPA was removed in favor of series stats, conversions and stops (docs/aar_2026-12-06_series_stats.md). Keepers are judged on KPR and PAC (points allowed in coverage per 9 coverage snaps), Wide Monitors on tackles, interceptions and marks. Do not describe WAR as a causal player-impact model.
+## Comparing players
+
+The Players page and the season digest rank players separately for each stat. In Analytics, select a category to see its leaders and their opportunities. You can limit the table by team, conference, position and games played. A defender or blocker can appear without touching the ball.
+
+| Stat | What it counts |
+|---|---|
+| All purpose yards | Rushing, receiving and return yards. Lateral yards already count as rushing yards. |
+| Kick passing | Completions, attempts, percentage, yards, yards per attempt, touchdowns and passes intercepted. The receiver also gets the full receiving yards. Count each gain once in the team total. |
+| Series plays | Conversions plus stops. Check both columns to see how a player contributed. |
+| Kicking points | Five per snap kick or interception free kick made and three per place kick made. |
+| Pressures | Sacks plus hurries. |
+| Disruption | The sum of each game's weighted defensive plays. The glossary gives the weights. A tackle for loss earns no second credit as a run stuff. |
+| Yards saved and block yards | Estimated yards relative to players at the same position, adjusted for snaps. The comparison uses the whole league even when you filter the table. |
+
+Season rates divide total yards by total attempts, carries or catches. Player compare shows percentiles within a position when at least three players qualify. Ties share the midpoint. Rate comparisons require 10 carries, 10 kick pass attempts, five catches or five kicks, depending on the stat. Totals remain available before a player meets a rate minimum.
+
+The MCP tool `get_leaders` accepts the field names in the player export, including `series_plays`, `all_purpose_yards`, `kick_pass_yards_per_attempt`, `def_ints` and `kicking_points`. Use `through_week` to limit results to completed games through that week. The `per_game` option applies to totals only. For category leaders, `season_stats` shows the supporting totals and rates through that week.
 
 ## Delta Yards and bonus possessions
 

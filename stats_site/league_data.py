@@ -11,23 +11,15 @@ from __future__ import annotations
 
 from typing import Dict, Iterable, List, Optional
 
+from engine.viperball_metrics import apply_position_yards
+from stats_site import player_stats as player_totals
+
 #: Ratings a player carries, 0 to 100 (potential is 1 to 5).
 RATINGS = ("overall", "speed", "stamina", "agility", "power", "awareness", "hands", "lateral_skill",
            "kicking", "kick_power", "kick_accuracy", "tackling", "run_stop", "pass_rush_technique",
            "pass_rush_strength", "pass_block", "run_block", "work_rate")
 PROFILE = ("year", "height", "weight", "potential", "development", "archetype", "variance_archetype",
            "redshirt", "nationality", "hometown_state")
-#: Box score fields summed into season totals.
-SUM_FIELDS = ("touches", "rush_carries", "yards", "rushing_yards", "rushing_tds", "lateral_yards", "tds",
-              "all_purpose_yards", "fumbles", "laterals_thrown", "lateral_receptions", "lateral_tds",
-              "kick_att", "kick_made", "pk_att", "pk_made", "dk_att", "dk_made", "keeper_bells",
-              "kick_returns", "kick_return_yards", "kick_return_tds", "punt_returns", "punt_return_yards",
-              "punt_return_tds", "kick_passes_thrown", "kick_passes_completed", "kick_pass_yards",
-              "kick_pass_tds", "kick_pass_receptions", "kick_pass_receiving_yards", "kick_pass_receiving_tds",
-              "kick_pass_interceptions_thrown", "tackles", "tfl", "run_stuffs", "sacks", "hurries",
-              "blocks", "pancakes", "def_ints", "kick_pass_ints", "lateral_ints", "int_return_tds",
-              "discounts", "free_kicks_attempted", "free_kicks_made", "offensive_snaps",
-              "defensive_snaps", "wpa", "vpa")
 
 
 def _scalar(v):
@@ -138,7 +130,7 @@ def game_log(season, player_id: str, through_week: Optional[int] = None) -> List
                 "team_score": g.home_score if home else g.away_score,
                 "opponent_score": g.away_score if home else g.home_score,
                 "fantasy_points": round(dq_fantasy.points(row), 2)}
-        line.update({k: v for k, v in row.items() if _scalar(v) and k not in ("name", "player_id")})
+        line.update({k: v for k, v in player_totals.player_box(row).items() if _scalar(v) and k not in ("name", "player_id")})
         out.append(line)
     return out
 
@@ -162,20 +154,20 @@ def season_totals(season, through_week: Optional[int] = None) -> Dict[str, Dict]
         pid = row.get("player_id")
         if not pid:
             continue
-        t = tot.setdefault(pid, {"player_id": pid, "name": row.get("name"), "team": team, "games": 0,
-                                 "fantasy_points": 0.0})
+        if pid not in tot:
+            tot[pid] = dict(player_totals.new_totals(), player_id=pid, name=row.get("name"), team=team,
+                            position=row.get("position", ""), games=0, fantasy_points=0.0)
+        t = tot[pid]
         t["games"] += 1
         t["fantasy_points"] += dq_fantasy.points(row)
-        for k in SUM_FIELDS:
-            v = row.get(k)
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
-                t[k] = t.get(k, 0) + v
+        player_totals.add_box(t, player_totals.player_box(row))
     for t in tot.values():
+        player_totals.finish_totals(t, t["games"])
         t["fantasy_points"] = round(t["fantasy_points"], 2)
         t["fantasy_ppg"] = round(t["fantasy_points"] / t["games"], 2) if t["games"] else 0.0
-        for k in ("wpa", "vpa"):
-            if k in t:
-                t[k] = round(t[k], 3)
+    apply_position_yards(list(tot.values()))
+    for t in tot.values():
+        del t["position"]
     if len(cache) > 8:
         cache.clear()
     cache[cache_key] = tot
@@ -224,18 +216,31 @@ def leaders(season, stat: str, *, position: str = "", conference: str = "", min_
             pos_of[getattr(p, "player_id", p.name)] = getattr(p, "position", "")
             conf_of[getattr(p, "player_id", p.name)] = confs.get(t_name, "")
     rows = []
+    # Prefer the group led by this stat, then a group that includes it.
+    groups = [[key for key, _ in fields] for fields in player_totals.GROUPS.values()]
+    fields = next((keys for keys in groups if keys[0] == stat), None)
+    if not fields:
+        fields = next((keys for keys in groups if stat in keys), [])
+    counting_stats = set(player_totals.SUM_FIELDS).union(
+        {"fantasy_points", "total_return_yards", "block_yards_above_avg", "def_yards_above_avg"})
     for pid, t in totals.items():
-        if t["games"] < min_games or stat not in t:
+        if t["games"] < min_games or type(t.get(stat)) not in (int, float):
             continue
         if position and pos_of.get(pid) != position:
             continue
         if conference and conf_of.get(pid) != conference:
             continue
-        val = t[stat] / t["games"] if per_game else t[stat]
+        val = t[stat] / t["games"] if per_game and stat in counting_stats else t[stat]
         rows.append({"player_id": pid, "name": t["name"], "team": t["team"], "position": pos_of.get(pid, ""),
                      "games": t["games"], "value": round(val, 2)})
     rows.sort(key=lambda r: -r["value"])
-    return [dict(r, rank=i + 1) for i, r in enumerate(rows[:limit])]
+    leaders = rows[:limit]
+    for rank, leader in enumerate(leaders, 1):
+        leader["rank"] = rank
+        if fields:
+            line = totals[leader["player_id"]]
+            leader["season_stats"] = {k: line[k] for k in fields}
+    return leaders
 
 
 # ── schedule, teams, games ───────────────────────────────────────────────
@@ -327,7 +332,7 @@ def game_detail(season, gid: str, plays: int = 0) -> Optional[Dict]:
     from engine import dq_fantasy
     box = {}
     for side in ("home", "away"):
-        box[side] = [dict({k: v for k, v in r.items() if _scalar(v)},
+        box[side] = [dict({k: v for k, v in player_totals.player_box(r).items() if _scalar(v)},
                           fantasy_points=round(dq_fantasy.points(r), 2))
                      for r in (fr.get("player_stats") or {}).get(side) or []]
     team_stats = {side: {k: v for k, v in ((fr.get("stats") or {}).get(side) or {}).items() if _scalar(v)}

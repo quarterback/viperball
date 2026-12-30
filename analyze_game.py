@@ -35,12 +35,10 @@ from engine.viperball_metrics import (
     calculate_scoring_profile,
     calculate_comprehensive_rating,
     calculate_team_rating,
-    calculate_war,
-    calculate_zbr,
-    calculate_vpr,
     calculate_conversion_by_field_zone,
     calculate_delta_profile,
 )
+from engine.kick_pass_stats import with_split
 from engine.epa import calculate_game_epa
 
 
@@ -58,16 +56,16 @@ SPORT CONTEXT (for readers unfamiliar with Viperball):
   on a 100-yard field with 6 downs to gain 20 yards.
 
   SCORING:
-    TD = 9 pts | Snap Kick = 5 pts | Field Goal = 3 pts | Safety = 2 pts
+    Offensive TD = 9 pts | Return TD (discount) = 6 pts
+    Snap kick or interception free kick = 5 pts | Field goal = 3 pts | Safety = 2 pts
     Pindown (rouge) = 1 pt — awarded when a kicked ball enters the end zone
       and the receiving team fails to return it out. Like the CFL single.
     Bell = ½ pt — awarded on any loose-ball recovery (fumble, muffed punt,
       blocked kick). Play continues after the bell; it's a live-ball score.
 
   KEY POSITIONS:
-  - Zeroback (ZB): The most important player on the field. Receives the
-    snap, serves as the primary ball carrier AND the team's kicker (snap
-    kicks, kick passes). Everything flows through the Zeroback.
+  - Zeroback (ZB): Takes the snap and can run, distribute the ball,
+    kick a pass or attempt a snap kick.
   - Viper (VP): A versatile skill player who lines up anywhere and moves
     pre-snap — Viperball's mismatch creator. Think slot receiver meets
     rugby utility back.
@@ -86,7 +84,7 @@ SPORT CONTEXT (for readers unfamiliar with Viperball):
     drives while leading from a pushed-back position is a "penalty kill."
   - BONUS POSSESSIONS: When a team intercepts a kick pass, the intercepting
     team runs their drive, then the original team gets the ball back as a
-    bonus possession — unless the intercepting team throws an INT back
+    bonus possession — unless the other team intercepts the next kick pass
     (which cancels the bonus). This is one of the most important stats for
     understanding dominant teams: a strong secondary generates extra drives
     that the opponent never gets to match. Inspired by pesäpallo.
@@ -96,8 +94,6 @@ METRIC BENCHMARKS:
   Conversion %:          Elite 55%+ | Good 45-55%   | Avg 35-45%  | Poor <35%
   Explosive Plays/Game:  Dominant 10+ | Good 6-9 | Average 3-5
   TO Margin:             +3 is significant (4-8 total TOs per game is normal)
-  ZBR (Zeroback Rating): 0-158.3 scale (like NFL passer rating)
-  VPR (Viper Rating):    0-158.3 scale (same scale as ZBR, emphasizes explosiveness)
 ================================================================================
 """.strip()
 
@@ -123,7 +119,6 @@ def _grade(value, thresholds):
 
 PPD_GRADES = [(5.0, "ELITE"), (3.5, "Good"), (2.5, "Average"), (0, "Poor")]
 CONV_GRADES = [(55, "ELITE"), (45, "Good"), (35, "Average"), (0, "Poor")]
-ZBR_GRADES = [(130, "ELITE"), (100, "Great"), (80, "Solid"), (60, "Average"), (0, "Struggling")]
 
 
 def analyze_game_data(game_data: dict) -> str:
@@ -352,7 +347,6 @@ def analyze_game_data(game_data: dict) -> str:
 
     # ── Key Player Performances ──
     lines.append("─── KEY PLAYERS ───")
-    lines.append("(ZBR = Zeroback Rating, 0-158.3 scale like NFL passer rating)")
     lines.append("")
 
     for side, label in [('home', home['team']), ('away', away['team'])]:
@@ -362,43 +356,36 @@ def analyze_game_data(game_data: dict) -> str:
 
         lines.append(f"  {label}:")
 
-        # player_list is a list of dicts sorted by activity
-        for ps in player_list[:5]:
-            name = ps.get('name', ps.get('tag', '??'))
-            pos = ps.get('position', '??')
-            total_yards = ps.get('yards', 0)
-            if total_yards <= 0 and ps.get('tackles', 0) <= 0:
-                continue
-
-            rush_yds = ps.get('rushing_yards', 0)
-            lat_yds = ps.get('lateral_yards', 0)
-            tds = ps.get('tds', 0)
-            fumbles = ps.get('fumbles', 0)
-            tackles = ps.get('tackles', 0)
-
+        boxes = [with_split(raw) for raw in player_list]
+        # Give each category a line, even when the leader never carried the ball.
+        leaders = []
+        for field in ("kick_pass_yards", "rushing_yards", "kick_pass_receiving_yards",
+                      "tackles", "sacks", "def_ints", "blocks", "dk_made", "pk_made"):
+            best = max(boxes, key=lambda box: box.get(field) or 0)
+            if (best.get(field) or 0) > 0 and best not in leaders:
+                leaders.append(best)
+        for ps in leaders:
+            name = ps.get("name", ps.get("tag", "??"))
+            pos = ps.get("position", "??")
             stat_parts = []
-            if rush_yds:
-                stat_parts.append(f"{round(rush_yds)} rush yds")
-            if lat_yds:
-                stat_parts.append(f"{round(lat_yds)} lat yds")
-            if tds:
-                stat_parts.append(f"{tds} TD")
-            if fumbles:
-                stat_parts.append(f"{fumbles} fumble")
-            if tackles:
-                stat_parts.append(f"{tackles} tackles")
-
-            # ZBR for zerobacks
-            rating_str = ""
-            if pos in ("ZB", "Zeroback"):
-                zbr = calculate_zbr(ps)
-                rating_str = f" [ZBR: {_fmt(zbr)}]"
-            elif pos in ("VP", "Viper"):
-                vpr = calculate_vpr(ps)
-                rating_str = f" [VPR: {_fmt(vpr)}]"
-
-            stat_line = ", ".join(stat_parts) if stat_parts else "no offensive stats"
-            lines.append(f"    {name} ({pos}): {stat_line}{rating_str}")
+            attempts = ps.get("kick_passes_thrown", 0)
+            if attempts:
+                stat_parts.append(
+                    f"{ps.get('kick_passes_completed', 0)}/{attempts} kick passes, "
+                    f"{ps['kick_pass_yards']} yards, {ps['kick_pass_tds']} TD, "
+                    f"{ps.get('kick_pass_interceptions_thrown', 0)} intercepted"
+                )
+            for key, stat_label in (("rushing_yards", "rush yds"), ("kick_pass_receiving_yards", "receiving yds"),
+                               ("tds", "TD scored"), ("fumbles", "fumbles"), ("conversions", "conversions"),
+                               ("stops", "stops"), ("tackles", "tackles"), ("tfl", "TFL"),
+                               ("sacks", "sacks"), ("def_ints", "interceptions"), ("blocks", "blocks"),
+                               ("dk_made", "snap kicks"), ("pk_made", "field goals")):
+                if ps.get(key):
+                    if ps[key] == 1:
+                        stat_label = stat_label.removesuffix("s")
+                    stat_parts.append(f"{ps[key]} {stat_label}")
+            if stat_parts:
+                lines.append(f"    {name} ({pos}): {', '.join(stat_parts)}")
 
         lines.append("")
 

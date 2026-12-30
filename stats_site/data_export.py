@@ -8,6 +8,7 @@ import csv
 import io
 
 from stats_site.analytics_portal import games_for
+from stats_site.player_stats import player_box
 
 TABLES = {
     "games": "One row per game: teams, score, conferences, schemes, weather.",
@@ -123,7 +124,7 @@ def player_games_rows(season, session_id, week=None, team=None):
                 continue
             for p in (fr.get("player_stats") or {}).get(side) or []:
                 row = {"game_id": g["id"], "week": g["week"], "team": name, "opponent": opp}
-                row.update(_flatten(p))
+                row.update(_flatten(player_box(p)))
                 yield row
 
 

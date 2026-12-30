@@ -24,17 +24,18 @@ def game_fixture():
         play(state(),"kick_pass","touchdown",9,0),
         play(state("away",segment=1,home=9),"drop_kick","successful_kick",9,5),
         play(state("home",segment=2,home=9,away=5),"place_kick","successful_kick",12,5),
-        play(state("away",segment=3,home=12,away=5),"punt","blocked_kick",21.5,5),
-        play(state("away",segment=4,home=21.5,away=5),"run","safety",23.5,5),
-        play(state("away",segment=5,home=23.5,away=5),"punt","pindown",23.5,6),
-        {"play_type":"bonus_possession","result":"bonus_possession","home_score":23.5,"away_score":6,"quarter":1},
-        play(state("home",segment=6,home=23.5,away=6),"penalty","penalty",23.5,6,penalty={"nullified":True}),
-        play(state("home",segment=6,home=23.5,away=6,down=5),"run","turnover_on_downs",23.5,6),
+        # A blocked kick returned for a discount earns six points plus the recovery bell.
+        play(state("away",segment=3,home=12,away=5),"punt","blocked_kick",18.5,5),
+        play(state("away",segment=4,home=18.5,away=5),"run","safety",20.5,5),
+        play(state("away",segment=5,home=20.5,away=5),"punt","pindown",20.5,6),
+        {"play_type":"bonus_possession","result":"bonus_possession","home_score":20.5,"away_score":6,"quarter":1},
+        play(state("home",segment=6,home=20.5,away=6),"penalty","penalty",20.5,6,penalty={"nullified":True}),
+        play(state("home",segment=6,home=20.5,away=6,down=5),"run","turnover_on_downs",20.5,6),
     ]
     drives=[{"team":p["snap_possession"],"play_log_start":i,"play_log_end":i+1,"delta_cost":0}
             for i,p in enumerate(plays) if p.get("snap_possession")]
     return {"play_by_play":plays,"drive_summary":drives,"analytics_restart_baseline":20,
-            "final_score":{"home":{"score":23.5},"away":{"score":6}}}
+            "final_score":{"home":{"score":20.5},"away":{"score":6}}}
 
 
 def test_event_attribution_and_boundaries():
@@ -43,10 +44,10 @@ def test_event_attribution_and_boundaries():
     assert c["missing_states"]==c["state_score_mismatches"]==0
     scores=[e for row in c["events"] for e in row["score_events"]]
     assert len({e["id"] for e in scores})==len(scores)
-    assert c["score_totals"]=={"home":23.5,"away":6.}
-    assert {e["method"] for e in scores}=={"kp_td","dk","pk","return_td","bell","safety","pindown"}
-    assert [e["points"] for e in scores if e["method"] in ("return_td","bell")]==[9,.5]
-    assert not any(e["drive_credit"] for e in scores if e["method"] in ("return_td","bell","safety"))
+    assert c["score_totals"]=={"home":20.5,"away":6.}
+    assert {e["method"] for e in scores}=={"kp_td","dk","pk","discount","bell","safety","pindown"}
+    assert [e["points"] for e in scores if e["method"] in ("discount","bell")]==[6,.5]
+    assert not any(e["drive_credit"] for e in scores if e["method"] in ("discount","bell","safety"))
     assert c["events"][6]["marker"] and c["events"][7]["action"] is None
     assert possession_boundary(c["events"][3]["before_state"],c["events"][4]["before_state"])
     assert c["events"][-1]["after_state"] is None
@@ -126,12 +127,12 @@ def test_dtw_no_intercept_symmetry_and_heldout_ablation():
 def portal_game(i=0,week=1):
     from engine.box_score_ledger import reconcile_drive_scoring
     fr=game_fixture()
-    parts,recon=reconcile_drive_scoring(fr["play_by_play"],fr["drive_summary"],{"home":23.5,"away":6})
+    parts,recon=reconcile_drive_scoring(fr["play_by_play"],fr["drive_summary"],{"home":20.5,"away":6})
     for d,methods in zip(fr["drive_summary"],parts):d["offensive_points"]=sum(methods.values())
     fr["stats"]={s:{"scoring_reconciliation":recon[s],"viperball_metrics":{"to_margin":0}} for s in ("home","away")}
     fr["analytics_contract_version"]=1
     return {"id":f"regular:{week}:{i}","week":week,"idx":i,"kind":"regular","home":"A","away":"B",
-            "home_score":23.5,"away_score":6,"result":fr}
+            "home_score":20.5,"away_score":6,"result":fr}
 
 
 def test_analytics_portal_filters_scores_and_export_rows():
@@ -140,7 +141,7 @@ def test_analytics_portal_filters_scores_and_export_rows():
     conf={"A":"East","B":"West"}
     report=build_report(games,"scoring",{"team":"A"},conf)
     row=report["rows"][0]
-    assert row["games"]==2 and row["points"]==47 and row["bell"]==1 and row["gap"]==0
+    assert row["games"]==2 and row["points"]==41 and row["discount"]==12 and row["bell"]==1 and row["gap"]==0
     assert row["drive_points"]+row["non_drive_points"]==row["points"]
     plays=build_report(games,"plays",{"team":"A","down":"4","match":"0"},conf)
     assert plays["coverage"]["games"]==1
@@ -172,12 +173,12 @@ def test_player_comparison_qualifies_by_position_and_metric():
     import json
     from stats_site.analytics_portal import player_compare,comparison
     players=[{"team":"A","name":str(i),"position":"Viper","touches":20,"games_played":3,
-              "war":float(i),"yards_per_touch":i,"kick_att":0} for i in range(5)]
-    players.append({"team":"B","name":"Other","position":"Keeper","touches":20,"war":999})
+              "conversions":i,"yards_per_touch":i,"kick_att":0} for i in range(5)]
+    players.append({"team":"B","name":"Other","position":"Keeper","touches":20,"conversions":999})
     selected=[json.dumps(["A","4"],separators=(",",":"))]
     rows=player_compare(players,selected)
-    war=next(r for r in rows if r["metric"]=="WAR")["values"][0]
-    assert war["peers"]==5 and war["percentile"]==90
+    cnv=next(r for r in rows if r["metric"]=="Conversions")["values"][0]
+    assert cnv["peers"]==5 and cnv["percentile"]==90
     kick=next(r for r in rows if r["metric"]=="Kick accuracy")["values"][0]
     assert kick["value"] is None and kick["percentile"] is None
     teams=[{"team":"A","games":2,"turnover_margin":2},{"team":"B","games":1,"turnover_margin":2},{"team":"C","games":2,"turnover_margin":0}]

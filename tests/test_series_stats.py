@@ -120,3 +120,35 @@ def test_pages_show_series_stats_and_no_wpa(tmp_path, monkeypatch):
         assert "WPA" not in page.text and "Win probability added" not in page.text, path
     players = client.get(prefix + "/players?cat=impact&sort=conversions").text
     assert "CNV" in players and "STP" in players
+
+    # The same completed week feeds the tables, player pages, exports and agent.
+    from api import mcp_server
+    data = f"/stats/data/college/{sid}"
+    rows = client.get(data + "/players.json").json()
+    passer = max(rows, key=lambda p: p["kick_pass_yards"])
+    assert passer["kick_pass_yards"] > 0
+    assert not {"war", "owar", "bwar", "dwar", "yar", "vpr", "zbr"}.intersection(passer)
+    for stat in ("kick_pass_yards", "def_ints", "series_plays", "disruption", "all_purpose_yards"):
+        leaders = mcp_server.get_leaders(stat=stat, session_id=sid)["leaders"]
+        assert leaders[0]["value"] == max(p[stat] for p in rows), stat
+    card = client.get(prefix + "/player/" + passer["team"] + "/" + passer["name"])
+    assert card.status_code == 200 and "Yards per attempt" in card.text
+    digest = client.get(data + "/digest.md").text
+    assert "#### Kick passing" in digest and passer["name"] in digest
+    assert "#### Tackles" in digest and "#### Series plays" in digest
+    assert "WAR" not in digest
+    for cat, label in (("offense", "APY"), ("kickpass", "Y/ATT"), ("kicking", "PTS"),
+                       ("defense", "DIS/G"), ("line", "Snaps"), ("impact", "Series plays")):
+        page = client.get(prefix + "/players", params={"cat": cat})
+        assert page.status_code == 200 and label in page.text, cat
+        assert "WAR" not in page.text and "ZBR" not in page.text
+    for view in ("players", "player_compare", "glossary"):
+        page = client.get(prefix + "/analytics", params={"view": view})
+        assert page.status_code == 200 and "WAR" not in page.text and "ZBR" not in page.text
+    report = client.get(prefix + "/analytics", params={"view": "players", "export": "csv",
+                        "columns": "games_played,blocks,series_plays", "sort": "blocks"})
+    import csv
+    import io
+    exported = list(csv.DictReader(io.StringIO(report.text)))
+    assert len(exported) == len(rows)
+    assert int(exported[0]["Blocks"]) == max(p["blocks"] for p in rows)

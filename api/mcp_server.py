@@ -224,7 +224,13 @@ def get_player_game_log(player_id: str, session_id: str = "", through_week: Opti
 @mcp.tool(annotations=READ)
 def get_leaders(stat: str = "fantasy_points", session_id: str = "", position: str = "", conference: str = "",
                 per_game: bool = False, min_games: int = 1, through_week: Optional[int] = None, limit: int = 20) -> Dict:
-    """Season leaders in one stat (tds, all_purpose_yards, tackles, sacks, fantasy_points, wpa...)."""
+    """Rank one stat, optionally by position, conference or week.
+    Examples include rushing_yards, kick_pass_receiving_yards, kick_pass_yards,
+    kick_pass_yards_per_attempt, kicking_points, all_purpose_yards, tackles, sacks,
+    def_ints, conversions, stops, series_plays, disruption, blocks and fantasy_points.
+    per_game divides totals only. Rates already use their own denominators.
+    For category leaders, season_stats includes the supporting totals and rates through that week.
+    """
     _, _, season = _open(session_id)
     return {"stat": stat, "per_game": per_game,
             "leaders": ld.leaders(season, stat, position=position, conference=conference, min_games=min_games,

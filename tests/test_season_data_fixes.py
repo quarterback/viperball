@@ -1,16 +1,16 @@
 """Fixes found in an 11 a side season's exported data (December 2, 2026)."""
 
 
-def test_zeroback_war_counts_passing_not_empty_touches():
-    from engine.viperball_metrics import calculate_war
-    zb = {"touches": 420, "yards": 223, "kick_passes_thrown": 401,
-          "kick_pass_passing_yards": 4188}
-    assert calculate_war(zb, "Zeroback") > 1
-    poor = {"touches": 300, "yards": 0, "kick_passes_thrown": 300, "kick_pass_yards": 1200}
-    assert calculate_war(poor, "Zeroback") < 0
-    # A runner's WAR is unchanged by the passing term.
-    hb = {"touches": 400, "yards": 2700}
-    assert calculate_war(hb, "Halfback") == calculate_war({**hb, "kick_passes_thrown": 0}, "Halfback")
+def test_kick_pass_yards_per_attempt_uses_attempts_and_separate_yards():
+    from stats_site.player_stats import add_box, finish_totals, new_totals, player_box
+    total = new_totals()
+    add_box(total, player_box({"touches": 28, "rushing_yards": 4, "kick_passes_thrown": 25,
+                               "kick_pass_yards": 142, "kick_pass_interceptions_thrown": 1}))
+    finish_totals(total, 1)
+    assert total["kick_pass_yards_per_attempt"] == 5.7
+    assert total["all_purpose_yards"] == 4
+    assert total["kick_pass_interceptions_thrown"] == 1
+    assert total["def_ints"] == 0
 
 
 def test_trimmed_play_log_keeps_laterals_and_analytics_state():
