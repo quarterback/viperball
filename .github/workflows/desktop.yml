@@ -9,6 +9,11 @@ on:
   push:
     tags:
       - "desktop-v*"
+    branches:
+      - main
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
 
 jobs:
   build:
