@@ -979,6 +979,8 @@ Viperball's own stats come from its rules and count things that happened; none o
 
 **Players.** A *conversion* is the touch that gains the 20 yards or scores a touchdown and ends the series; it goes to the player with the ball. A *stop* is the play that ends the other team's series with the ball changing hands: the tackle on a turnover on downs, or a takeaway; it goes to the defender who made it. *Series plays* are conversions plus stops; they break ties in award voting and measure production against pay on the Finances pages.
 
+**Player leaders.** The season digest lists leaders by category. All purpose yards add rushing, receiving and return yards. Rushing already includes lateral yards. Kick passing has its own line with completions, attempts, yards, yards per attempt, touchdowns and passes intercepted. The [analytics guide](ANALYTICS.md#comparing-players) explains the totals and how to compare players at the same position.
+
 ---
 
 ## Coaching Staffs and Team Installation

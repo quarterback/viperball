@@ -1,11 +1,11 @@
-"""Defensive WAR from yards saved against an average defender (December 7, 2026)."""
+"""Yards saved against an average defender (December 7, 2026)."""
 import glob
 import json
 import random
 
 from engine import defense_credit as DC
 from engine.game_engine import Player, ViperballEngine, load_team_from_json
-from engine.viperball_metrics import _WAR_DEFENSE_SHARE, apply_war
+from engine.viperball_metrics import apply_position_yards
 
 FILES = sorted(glob.glob("data/teams/*.json"))
 
@@ -64,40 +64,15 @@ def test_average_twin_changes_skill_only():
     assert DC.average_twin(other) is other
 
 
-def _line(pos, saved, snaps, touches=0, yards=0):
-    return {"position": pos, "def_yards_saved": saved, "defensive_snaps": snaps,
-            "touches": touches, "yards": yards}
-
-
-def test_dwar_measures_against_the_position_and_shares_wins_with_offense():
-    players = [_line("Keeper", 300, 600), _line("Keeper", -100, 600),
-               _line("Defensive Line", 50, 600), _line("Defensive Line", 50, 600),
-               _line("Halfback", 0, 0, touches=150, yards=900)]
-    apply_war(players)
-    good, poor, dl1, dl2, back = players
-    # League yards saved at each position sum to zero.
-    assert good["def_yards_above_avg"] + poor["def_yards_above_avg"] == 0
-    assert dl1["def_yards_above_avg"] == 0
-    assert good["dwar"] > dl1["dwar"] > poor["dwar"]
-    for r in players:
-        assert r["war"] == round(r["owar"] + r["dwar"], 2)
-    share = sum(r["dwar"] for r in players) / sum(r["war"] for r in players)
-    assert abs(share - _WAR_DEFENSE_SHARE) < 0.02
-
-
-def test_blockers_get_owar_from_blocking_and_snaps():
-    players = [{"position": "Offensive Line", "block_yards": 120, "offensive_snaps": 600},
-               {"position": "Offensive Line", "block_yards": -40, "offensive_snaps": 600},
-               _line("Keeper", 0, 600), _line("Halfback", 0, 0, touches=150, yards=900)]
-    apply_war(players)
-    good, poor = players[0], players[1]
-    assert good["block_yards_above_avg"] == 80 and poor["block_yards_above_avg"] == -80
-    assert good["bwar"] > poor["bwar"] and good["owar"] == good["bwar"]
-    # An average lineman is worth what a defender is per snap.
-    assert abs((good["bwar"] + poor["bwar"]) / 2 - players[2]["dwar"]) <= 0.01
-
-
-def test_old_lines_without_yards_saved_still_get_war():
-    players = [{"position": "Halfback", "touches": 100, "yards": 500}]
-    apply_war(players)
-    assert players[0]["dwar"] == 0 and players[0]["war"] == players[0]["owar"]
+def test_yard_estimates_are_centered_per_snap_within_each_position():
+    players = [
+        dict(position="Keeper", def_yards_saved=300, defensive_snaps=600),
+        dict(position="Keeper", def_yards_saved=-30, defensive_snaps=300),
+        dict(position="Rover", def_yards_saved=80, defensive_snaps=600),
+        dict(position="Offensive Line", block_yards=120, offensive_snaps=600),
+        dict(position="Offensive Line", block_yards=-40, offensive_snaps=600),
+        dict(position="Halfback"),
+    ]
+    apply_position_yards(players)
+    assert [p["def_yards_above_avg"] for p in players] == [120, -120, 0, 0, 0, 0]
+    assert [p["block_yards_above_avg"] for p in players] == [0, 0, 0, 80, -80, 0]

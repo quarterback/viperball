@@ -86,18 +86,18 @@ a.vba-heat-cell:hover { text-decoration: none; outline: 2px solid var(--fg-dim);
 <div class="vba-defs">
 {% for name,desc in [
  ('Offensive points per drive','Drive-credited points divided by audited drive segments. Non-drive bells, safeties and return touchdowns are excluded.'),
- ('Scoring channels','Touchdowns 9; snap kicks 5; field goals 3; safeties 2; pindowns 1; bells 0.5. Return touchdowns are attributed separately. Unknown score events are not inferred.'),
+ ('Scoring channels','An offensive touchdown earns 9 points. A return touchdown earns 6. Snap kicks and interception free kicks earn 5, field goals 3, safeties 2, pindowns 1 and bells 0.5.'),
  ('Expected points (experimental)','Mean signed net points through the current and next possession, stopping at the half or overtime period. Fitted on the completed games of this season. Minimum 30 observations and 8 games per supported cell.'),
  ('Expected points added (EPA)','Signed immediate score plus remaining-horizon continuation value minus pre-play value. Rolling exchange EPA is not total scoreboard accounting. Legacy EPA uses a fixed lookup.'),
  ('Decision value (experimental)','Observed conditional net points among action groups in comparable states. Above continue compares with supported continue-offense observations. Regret compares with the highest supported mean. Neither is causal.'),
  ('Delta and bonus (experimental)','Sequential context contrast: neutral field without bonus, actual field without bonus, actual bonus state. Not a causal estimate of gaining an extra possession.'),
  ('Deserve to Win','Legacy descriptive 13-signal index. A 55 to 45 separation is required for an upset label. Expected wins are sums of index shares, not calibrated win probabilities. Ties count as half a win in this portal.'),
- ('WAR','Player wins above a replacement at the same position: oWAR plus dWAR, at the league\'s own points per win. It is not the decision-value estimate.'),
- ('oWAR','Wins above replacement with the ball: yards beyond a replacement, with each completed kick pass split between passer and receiver, less turnovers beyond the league rate, plus blocking: yards won against an average blocker at the position on runs, the pass rush and kick protection, and for linemen and Concierges a credit for each offensive snap a replacement would have blocked worse.'),
- ('dWAR','Wins above replacement on defense: yards saved against an average defender at the position, plus a credit for each defensive snap a replacement would have played worse.'),
+ ('All purpose yards','Rushing, receiving and return yards. Rushing already includes lateral yards. Kick passing has its own table.'),
+ ('Series plays','Conversions plus stops. The table also shows each count and the average number of series plays per game.'),
+ ('Disruption','Each sack adds 3, a tackle for loss 2, a run stopped for no gain 1, a hurry 0.75, an interception 4, a keeper bell 2, a deflection 1.5 and a tackle 0.25.'),
+ ('Kicking points','A snap kick or interception free kick earns 5 points. A place kick earns 3.'),
  ('Block yds','Yards a blocker won against an average blocker at her position, worked out the same way as yards saved: on the run front, the pass rush and kick protection, with the same roll. The league total at each position is zero.'),
  ('Yds saved','Yards a defender saved against an average defender at her position. On every tackle, coverage snap, rush, option read and return she covers, the engine works out what an average defender would have done with the same roll; the league total at each position is zero, like Outs Above Average.'),
- ('ZBR / VPR','Legacy position-specific rating composites for Zerobacks and Vipers.'),
  ('Conversions','Touches that gained the 20 yards or scored a touchdown and ended the set, counted for the player with the ball.'),
  ('Stops','Plays that ended the other team\'s set with the ball changing hands: the tackle on a turnover on downs, or a takeaway.'),
  ('Peer percentiles','Rank within the selected season peer set using midpoint ranks for ties. Lower points allowed and opponent PPD rank higher. At least three peers required.'),
@@ -122,7 +122,7 @@ a.vba-heat-cell:hover { text-decoration: none; outline: 2px solid var(--fg-dim);
  <span class="vba-muted">Whole-season player records. Peers are matched by position.</span>
  {% elif view=="players" %}
  <label>Position<select name="position"><option value="">All positions</option>{% for p in positions %}<option value="{{ p }}" {% if position==p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
- <label>Player search<input name="q" value="{{ q }}" placeholder="Name"></label><label>Min. touches<input type="number" name="min_n" min="0" value="{{ min_n }}"></label>
+ <label>Player search<input name="q" value="{{ q }}" placeholder="Name"></label><label>Min. games<input type="number" name="min_n" min="0" value="{{ min_n }}"></label>
  {% else %}
  {% if view!="compare" %}<label>Opponent<select name="opponent"><option value="">Any opponent</option>{% for t in team_names %}<option value="{{ t }}" {% if filters.opponent==t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>{% endif %}
  <label>Games<select name="scope">{% for k,v in [('all','All games'),('regular','Regular season'),('postseason','Postseason')] %}<option value="{{ k }}" {% if filters.scope==k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
@@ -152,10 +152,17 @@ a.vba-heat-cell:hover { text-decoration: none; outline: 2px solid var(--fg-dim);
 </form>
 {% endif %}
 {% if view in ("expected","decisions","delta","plays","drives") and training.reason %}<p class="vba-note">{{ training.reason }}</p>{% endif %}
-{% if view=="players" %}<p class="vba-muted">Players with at least five touches or ten plays.</p>{% endif %}
+{% if view=="players" %}
+<nav class="vba-toolbar" aria-label="Player stat categories">
+ {% for title, fields in player_groups.items() %}
+ <a class="vba-btn" href="{{ url(sort=fields[0][0], order='desc', columns='tag,games_played,' ~ (fields|map('first')|join(',')), page=1) }}">{{ title }}</a>
+ {% endfor %}
+ <a class="vba-btn" href="{{ url(columns='', page=1) }}">All stats</a>
+</nav>
+{% endif %}
 {% if view in ("compare","player_compare") %}
 <h2 class="vba-section">{{ "Player" if view=="player_compare" else "Team" }} percentile comparison</h2>
-{% if compare_rows and compare_rows[0]['values'] %}<p class="vba-muted">{% if view=="player_compare" %}Each player is compared with qualified players at the same position in the selected conference or league. Peer counts are metric-specific.{% else %}Peer set uses the selected conference, weeks and game scope.{% endif %} Higher percentile is better. Minimum three peers.</p>
+{% if compare_rows and compare_rows[0]['values'] %}<p class="vba-muted">{% if view=="player_compare" %}Each player is compared with qualified players at the same position in the selected conference or league. Rates require 10 carries, 10 kick pass attempts, 5 catches or 5 kicks, as applicable. A higher percentile means a larger value.{% else %}Peer set uses the selected conference, weeks and game scope. Higher percentile is better.{% endif %} Percentiles require at least three players or teams.</p>
 <div class="vba-table"><table><thead><tr><th>Metric</th>{% if view=="compare" %}<th>Peers</th>{% endif %}{% for v in compare_rows[0]['values'] %}<th>{{ v.team }}</th>{% endfor %}</tr></thead><tbody>
 {% for metric in compare_rows %}<tr><th>{{ metric.metric }}</th>{% if view=="compare" %}<td>{{ metric.peers }}</td>{% endif %}{% for v in metric['values'] %}<td>{% if v.value is not none %}{{ v.value }}{% else %}—{% endif %}{% if v.percentile is not none %}<div class="vba-scale" role="img" aria-label="{{ v.percentile }}th percentile"><span style="width:{{ v.percentile }}%"></span></div><small>{{ v.percentile }} pctile</small>{% endif %}{% if view=="player_compare" %}<small> · n={{ v.peers }}</small>{% endif %}</td>{% endfor %}</tr>{% endfor %}
 </tbody></table></div>{% else %}<p class="vba-muted">Choose up to four {{ "players" if view=="player_compare" else "teams" }} above to compare their measured performance.</p>{% endif %}

@@ -153,7 +153,8 @@
     {% set stat_rows = [
       ('Games', 'games', true),
       ('Touches', 'touches', true),
-      ('Total yards', 'yards', true),
+      ('All purpose yards', 'all_purpose_yards', true),
+      ('Scrimmage yards', 'yards', true),
       ('Yards/Touch', 'yards_per_touch', true),
       ('Rushing yards', 'rushing_yards', true),
       ('Rush carries', 'rush_carries', true),
@@ -166,11 +167,18 @@
       ('Kick att', 'kick_att', true),
       ('Kick made', 'kick_made', true),
       ('Kick %', 'kick_pct', true),
-      ('KP thrown', 'kick_passes_thrown', true),
+      ('KP attempts', 'kick_passes_thrown', true),
       ('KP completed', 'kick_passes_completed', true),
       ('KP %', 'kp_pct', true),
       ('KP yards', 'kick_pass_yards', true),
       ('KP TDs', 'kick_pass_tds', true),
+      ('Catches', 'kick_pass_receptions', true),
+      ('Receiving yards', 'kick_pass_receiving_yards', true),
+      ('Receiving TDs', 'kick_pass_receiving_tds', true),
+      ('Kicking points', 'kicking_points', true),
+      ('Interceptions', 'def_ints', true),
+      ('Run stuffs', 'run_stuffs', true),
+      ('Disruption', 'disruption', true),
       ('Tackles', 'tackles', true),
       ('TFL', 'tfl', true),
       ('Sacks', 'sacks', true),
@@ -180,6 +188,7 @@
       ('Total return yards', 'total_return_yards', true),
       ('Blocks', 'blocks', true),
       ('Pancakes', 'pancakes', true),
+      ('Series plays', 'series_plays', true),
       ('Conversions', 'conversions', true),
       ('Stops', 'stops', true),
     ] %}
@@ -187,7 +196,7 @@
     {% set bad_stats = [
       ('Fumbles', 'fumbles', false),
       ('Muffs', 'muffs', false),
-      ('KP INTs thrown', 'kick_pass_interceptions_thrown', false),
+      ('Kick passes intercepted', 'kick_pass_interceptions_thrown', false),
     ] %}
     {% for label, key, higher_better in stat_rows + bad_stats %}
     {% set va = sa.get(key, 0) %}

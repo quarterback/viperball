@@ -58,7 +58,7 @@ V2_ENGINE_CONFIG = {
     "prestige_decisions_enabled": True,
     # Prestige decay: per-game asymmetric adjustments
     "prestige_decay_enabled": True,
-    # Narrative generation: YAR, headlines, composure graph
+    # Narrative generation: headlines, composure graph
     "narrative_enabled": True,
     # Power ratio exponent: higher = bigger talent gap advantage
     "power_ratio_exponent": 2.2,

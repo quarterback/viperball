@@ -160,17 +160,17 @@
   <div class="pl-season">
     {{ big(st.games, 'Games') }}
     {% if st.kick_att > 0 and st.kick_att >= st.touches and st.kick_att >= st.tackles %}
-      {{ big(st.kick_made ~ ' of ' ~ st.kick_att, 'Kicks made') }}{{ big(st.kick_pct ~ '%', 'Kick rate') }}{{ big(st.yards, 'Yards') }}
+      {{ big(st.kick_made ~ ' of ' ~ st.kick_att, 'Kicks made') }}{{ big(st.kick_pct ~ '%', 'Kick rate') }}{{ big(st.kicking_points, 'Kicking points') }}
     {% elif (st.kick_return_yards + st.punt_return_yards) > st.rushing_yards and (st.kick_returns + st.punt_returns) > 0 %}
       {{ big(st.kick_return_yards + st.punt_return_yards, 'Return yards') }}{{ big(st.kick_returns + st.punt_returns, 'Returns') }}{{ big(st.kick_return_tds + st.punt_return_tds, 'Return touchdowns') }}
     {% elif st.tackles >= st.touches and st.tackles > 0 %}
-      {{ big(st.tackles, 'Tackles') }}{{ big(st.tfl, 'Tackles for loss') }}{{ big(st.sacks, 'Sacks') }}{% if st.kick_pass_ints %}{{ big(st.kick_pass_ints, 'Interceptions') }}{% endif %}
+      {{ big(st.tackles, 'Tackles') }}{{ big(st.tfl, 'Tackles for loss') }}{{ big(st.sacks, 'Sacks') }}{% if st.def_ints %}{{ big(st.def_ints, 'Interceptions') }}{% endif %}
     {% elif st.kick_passes_thrown > 0 and st.kick_passes_thrown >= st.rush_carries %}
       {{ big(st.kick_passes_completed ~ ' of ' ~ st.kick_passes_thrown, 'Kick passes completed') }}{{ big(st.kick_pass_yards, 'Kick pass yards') }}{{ big(st.kick_pass_tds, 'Kick pass touchdowns') }}
     {% elif st.kick_pass_receptions > 0 and st.kick_pass_receptions >= st.rush_carries %}
       {{ big(st.kick_pass_receptions, 'Catches') }}{{ big(st.kick_pass_receiving_yards, 'Receiving yards') }}{{ big(st.kick_pass_receiving_tds, 'Receiving touchdowns') }}
     {% else %}
-      {{ big(st.rushing_yards, 'Rushing yards') }}{{ big(st.tds, 'Touchdowns') }}{{ big(st.tackles, 'Tackles') }}{% if st.kick_pass_ints %}{{ big(st.kick_pass_ints, 'Interceptions') }}{% endif %}
+      {{ big(st.rushing_yards, 'Rushing yards') }}{{ big(st.tds, 'Touchdowns') }}{{ big(st.tackles, 'Tackles') }}{% if st.def_ints %}{{ big(st.def_ints, 'Interceptions') }}{% endif %}
     {% endif %}
   </div>
   {% else %}
@@ -197,7 +197,7 @@
   <table class="vb-table pl-log" style="min-width:900px">
     <thead><tr>
       <th scope="col">Game</th>
-      {% for label, title in [('Touches', 'Touches'), ('Carries', 'Rushing yards'), ('Yards', 'All yards'), ('TD', 'Touchdowns'), ('Fum', 'Fumbles'), ('Kicks', 'Kicks made of tried'), ('KP', 'Kick passes completed of thrown'), ('KP yds', 'Kick pass yards'), ('Catches', 'Kick pass catches'), ('Rec yds', 'Receiving yards'), ('Returns', 'Return yards'), ('Tackles', 'Tackles'), ('Sacks', 'Sacks'), ('Conv', 'Conversions: touches that gained the 20 yards or scored'), ('Stops', 'Stops: plays that ended the other team\'s set and won the ball')] %}
+      {% for label, title in [('Touches', 'Touches'), ('Carries', 'Rush attempts'), ('Rush yds', 'Rushing yards'), ('APY', 'All purpose yards'), ('TD', 'Touchdowns'), ('Fum', 'Fumbles'), ('Kicks', 'Kicks made of tried'), ('KP', 'Kick passes completed and attempted'), ('KP yds', 'Kick pass yards'), ('KP TD', 'Kick pass touchdowns'), ('KP INT', 'Kick passes intercepted'), ('Catches', 'Kick pass catches'), ('Rec yds', 'Receiving yards'), ('Returns', 'Return yards'), ('Tackles', 'Tackles'), ('Sacks', 'Sacks'), ('INT', 'Interceptions'), ('Conv', 'Conversions: touches that gained the 20 yards or scored'), ('Stops', 'Stops: plays that ended the other team\'s set and won the ball')] %}
       <th scope="col" class="num" title="{{ title }}">{{ label }}</th>
       {% endfor %}
     </tr></thead>
@@ -209,17 +209,22 @@
       <th scope="row">{% if gi is not none %}<a href="/stats/college/{{ session_id }}/game/{{ g.week }}/{{ gi }}">Week {{ g.week }} {{ 'vs' if g.is_home else 'at' }} {{ g.opponent }}</a>{% else %}Week {{ g.week }} {{ 'vs' if g.is_home else 'at' }} <a href="/stats/college/{{ session_id }}/team/{{ g.opponent }}">{{ g.opponent }}</a>{% endif %}<br><span class="vb-meta">{{ 'W' if g.won else ('T' if tied else 'L') }} {{ '%g'|format([g.team_score or 0, g.opp_score or 0]|max) }}-{{ '%g'|format([g.team_score or 0, g.opp_score or 0]|min) }}</span></th>
       <td class="num">{{ g.get('touches', 0) }}</td>
       <td class="num">{{ g.get('rush_carries', 0) }}</td>
-      <td class="num">{{ g.get('yards', 0)|round(0)|int }}</td>
+      <td class="num">{{ g.get('rushing_yards', 0)|round(0)|int }}</td>
+      <td class="num">{{ g.get('all_purpose_yards', 0)|round(0)|int }}</td>
       <td class="num">{{ g.get('tds', 0) }}</td>
       <td class="num {% if g.get('fumbles', 0) > 0 %}stat-bad{% endif %}">{{ g.get('fumbles', 0) }}</td>
       <td class="num">{% if g.get('kick_att', 0) > 0 %}{{ g.get('kick_made', 0) }} of {{ g.get('kick_att', 0) }}{% endif %}</td>
       <td class="num">{% if g.get('kick_passes_thrown', 0) > 0 %}{{ g.get('kick_passes_completed', 0) }} of {{ g.get('kick_passes_thrown', 0) }}{% endif %}</td>
       <td class="num">{% if g.get('kick_passes_thrown', 0) > 0 %}{{ g.get('kick_pass_yards', 0)|round(0)|int }}{% endif %}</td>
+      {% for key in ('kick_pass_tds', 'kick_pass_interceptions_thrown') %}
+      <td class="num">{% if g.get('kick_passes_thrown') %}{{ g.get(key, 0) }}{% endif %}</td>
+      {% endfor %}
       <td class="num">{% if g.get('kick_pass_receptions', 0) > 0 %}{{ g.get('kick_pass_receptions', 0) }}{% endif %}</td>
       <td class="num">{% if g.get('kick_pass_receptions', 0) > 0 %}{{ g.get('kick_pass_receiving_yards', 0)|round(0)|int }}{% endif %}</td>
       <td class="num">{% set ret = g.get('kick_return_yards', 0) + g.get('punt_return_yards', 0) %}{% if ret > 0 %}{{ ret|round(0)|int }}{% endif %}</td>
       <td class="num">{{ g.get('tackles', 0) }}</td>
       <td class="num">{{ g.get('sacks', 0) }}</td>
+      <td class="num">{{ g.get('def_ints', 0) }}</td>
       <td class="num">{{ g.get('conversions', 0) or 0 }}</td>
       <td class="num">{{ g.get('stops', 0) or 0 }}</td>
     </tr>
@@ -227,7 +232,7 @@
     </tbody>
   </table>
   </div>
-  <p class="vb-meta">Carries counts rushing yards. Yards counts every yard she gained.</p>
+  <p class="vb-meta">APY includes rushing, receiving and return yards. KP INT counts her kick passes that opponents intercepted. INT counts her interceptions on defense.</p>
   {% endif %}
 </section>
 </div>
@@ -282,7 +287,11 @@
 {% if st.touches > 0 %}
 <div><h3>Running</h3><table class="vb-table"><tbody>
   <tr><th scope="row">Touches</th><td class="num">{{ st.touches }}</td></tr>
+  <tr><th scope="row">All purpose yards</th><td class="num">{{ st.all_purpose_yards }}</td></tr>
   <tr><th scope="row">Carries</th><td class="num">{{ st.rush_carries }}</td></tr>
+  {% if st.rush_carries %}
+  <tr><th scope="row">Yards per carry</th><td class="num">{{ st.yards_per_carry }}</td></tr>
+  {% endif %}
   <tr><th scope="row">Rushing yards</th><td class="num">{{ st.rushing_yards }}</td></tr>
   <tr><th scope="row">Rushing touchdowns</th><td class="num">{{ st.rushing_tds }}</td></tr>
   <tr><th scope="row">Yards a touch</th><td class="num">{{ st.yards_per_touch }}</td></tr>
@@ -293,6 +302,7 @@
 {% set fk_att = st.get('free_kicks_attempted', 0) %}
 {% if st.kick_att > 0 or fk_att > 0 %}
 <div><h3>Kicking</h3><table class="vb-table"><tbody>
+  <tr><th scope="row">Kicking points</th><td class="num">{{ st.kicking_points }}</td></tr>
   {% if st.kick_att > 0 %}
   <tr><th scope="row">Kicks made</th><td class="num">{{ st.kick_made }} of {{ st.kick_att }} ({{ st.kick_pct }}%)</td></tr>
   <tr><th scope="row">Place kicks</th><td class="num">{{ st.pk_made }} of {{ st.pk_att }}</td></tr>
@@ -306,24 +316,27 @@
   {% if st.kick_passes_thrown > 0 %}
   <tr><th scope="row">Completed</th><td class="num">{{ st.kick_passes_completed }} of {{ st.kick_passes_thrown }} ({{ st.kp_pct }}%)</td></tr>
   <tr><th scope="row">Kick pass yards</th><td class="num">{{ st.kick_pass_yards }}</td></tr>
+  <tr><th scope="row">Yards per attempt</th><td class="num">{{ st.kick_pass_yards_per_attempt }}</td></tr>
   <tr><th scope="row">Kick pass touchdowns</th><td class="num">{{ st.kick_pass_tds }}</td></tr>
-  <tr><th scope="row">Interceptions thrown</th><td class="num {% if st.kick_pass_interceptions_thrown > 3 %}stat-bad{% endif %}">{{ st.kick_pass_interceptions_thrown }}</td></tr>
+  <tr><th scope="row">Kick passes intercepted</th><td class="num {% if st.kick_pass_interceptions_thrown > 3 %}stat-bad{% endif %}">{{ st.kick_pass_interceptions_thrown }}</td></tr>
   {% endif %}
   {% if st.kick_pass_receptions > 0 %}
   <tr><th scope="row">Catches</th><td class="num">{{ st.kick_pass_receptions }}</td></tr>
   <tr><th scope="row">Receiving yards</th><td class="num">{{ st.kick_pass_receiving_yards }}</td></tr>
   <tr><th scope="row">Receiving touchdowns</th><td class="num">{{ st.kick_pass_receiving_tds }}</td></tr>
-  <tr><th scope="row">Yards a catch</th><td class="num">{{ "%.1f"|format(st.kick_pass_receiving_yards / [st.kick_pass_receptions, 1]|max) }}</td></tr>
+  <tr><th scope="row">Yards a catch</th><td class="num">{{ st.yards_per_catch }}</td></tr>
   {% endif %}
 </tbody></table></div>
 {% endif %}
-{% if st.tackles > 0 or st.sacks > 0 or st.get('marks', 0) > 0 or st.get('discounts', 0) > 0 %}
+{% if st.tackles > 0 or st.sacks > 0 or st.def_ints or st.disruption or st.get('marks', 0) > 0 or st.get('discounts', 0) > 0 %}
 <div><h3>Defense</h3><table class="vb-table"><tbody>
   <tr><th scope="row">Tackles</th><td class="num">{{ st.tackles }}</td></tr>
   <tr><th scope="row">Tackles for loss</th><td class="num">{{ st.tfl }}</td></tr>
+  <tr><th scope="row">Run stuffs</th><td class="num">{{ st.run_stuffs }}</td></tr>
   <tr><th scope="row">Sacks</th><td class="num">{{ st.sacks }}</td></tr>
+  <tr><th scope="row">Disruption</th><td class="num">{{ st.disruption }}</td></tr>
   <tr><th scope="row">Hurries</th><td class="num">{{ st.hurries }}</td></tr>
-  {% if st.kick_pass_ints > 0 %}<tr><th scope="row">Interceptions</th><td class="num">{{ st.kick_pass_ints }}</td></tr>{% endif %}
+  {% if st.def_ints > 0 %}<tr><th scope="row">Interceptions</th><td class="num">{{ st.def_ints }}</td></tr>{% endif %}
   {% if st.get('discounts', 0) > 0 %}<tr><th scope="row">Discounts (DTD)</th><td class="num">{{ st.discounts }}</td></tr>{% endif %}
   {% if st.get('marks', 0) > 0 %}<tr><th scope="row">Interception marks</th><td class="num">{{ st.marks }}</td></tr>
   <tr><th scope="row">Interception free kicks made</th><td class="num">{{ st.get('free_kicks_made', 0) }} of {{ st.get('free_kicks_attempted', 0) }}</td></tr>{% endif %}
@@ -358,8 +371,9 @@
   <tr><th scope="row">Pancakes</th><td class="num">{{ st.pancakes }}</td></tr>
 </tbody></table></div>
 {% endif %}
-{% if st.plays_involved > 0 %}
+{% if st.plays_involved > 0 or st.series_plays %}
 <div><h3>Series</h3><table class="vb-table"><tbody>
+  <tr><th scope="row">Series plays</th><td class="num">{{ st.series_plays }}</td></tr>
   <tr><th scope="row">Conversions</th><td class="num">{{ st.conversions or 0 }}</td></tr>
   <tr><th scope="row">Stops</th><td class="num">{{ st.stops or 0 }}</td></tr>
   <tr><th scope="row">Plays involved</th><td class="num">{{ st.plays_involved }}</td></tr>

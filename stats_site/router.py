@@ -16,6 +16,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.templating import Jinja2Templates
 from engine.kick_pass_stats import split_kick_pass, with_split
+from engine.viperball_metrics import apply_position_yards
+from stats_site import player_stats as player_totals
 
 router = APIRouter()
 _logger = logging.getLogger(__name__)
@@ -3653,138 +3655,45 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
         side = "home" if game.home_team == team_name else "away"
         ps = game.full_result.get("player_stats", {})
         for p in ps.get(side, []):
-            p = with_split(p)
             key = p["name"]
             if key not in player_season_stats:
-                player_season_stats[key] = {
-                    "name": p["name"], "tag": p.get("tag", ""),
-                    "games_played": 0, "touches": 0, "yards": 0,
-                    "rushing_yards": 0, "lateral_yards": 0, "tds": 0,
-                    "fumbles": 0, "kick_att": 0, "kick_made": 0,
-                    "pk_att": 0, "pk_made": 0, "dk_att": 0, "dk_made": 0,
-                    "tackles": 0, "tfl": 0, "sacks": 0, "hurries": 0,
-                    "kick_pass_yards": 0, "kick_pass_tds": 0,
-                    "kick_pass_receiving_yards": 0, "kick_pass_receiving_tds": 0,
-                    "kick_passes_thrown": 0, "kick_passes_completed": 0,
-                    "keeper_bells": 0, "laterals_thrown": 0,
-                    "kick_return_yards": 0, "punt_return_yards": 0,
-                    "kick_return_tds": 0, "punt_return_tds": 0,
-                    "rush_carries": 0, "rushing_tds": 0,
-                    "lateral_receptions": 0, "lateral_assists": 0, "lateral_tds": 0,
-                    "kick_pass_interceptions": 0, "kick_pass_receptions": 0,
-                    "kick_pass_ints": 0,
-                    "kick_returns": 0, "punt_returns": 0,
-                    "muffs": 0, "st_tackles": 0,
-                    "keeper_tackles": 0, "kick_deflections": 0,
-                    "coverage_snaps": 0, "blocks": 0, "pancakes": 0,
-                    "wpa": 0.0, "plays_involved": 0, "conversions": 0, "stops": 0,
-                    "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
-                }
+                player_season_stats[key] = dict(player_totals.new_totals(), name=key, tag=p.get("tag", ""),
+                                                games_played=0)
             agg = player_season_stats[key]
             agg["games_played"] += 1
-            if not agg["tag"]:
-                agg["tag"] = p.get("tag", "")
-            for stat in [
-                "touches", "yards", "rushing_yards", "lateral_yards",
-                "tds", "fumbles", "kick_att", "kick_made",
-                "pk_att", "pk_made", "dk_att", "dk_made",
-                "tackles", "tfl", "sacks", "hurries",
-                "kick_pass_yards", "kick_pass_tds",
-                "kick_pass_receiving_yards", "kick_pass_receiving_tds",
-                "kick_passes_thrown", "kick_passes_completed",
-                "keeper_bells", "laterals_thrown",
-                "kick_return_yards", "punt_return_yards",
-                "kick_return_tds", "punt_return_tds",
-                "rush_carries", "rushing_tds",
-                "lateral_receptions", "lateral_assists", "lateral_tds",
-                "kick_pass_interceptions", "kick_pass_receptions",
-                "kick_pass_ints",
-                "kick_returns", "punt_returns",
-                "muffs", "st_tackles",
-                "keeper_tackles", "kick_deflections",
-                "coverage_snaps", "blocks", "pancakes",
-                "plays_involved",
-                "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
-            ]:
-                agg[stat] += p.get(stat, 0)
-            agg["wpa"] += p.get("wpa", 0.0)
-            agg["conversions"] += p.get("conversions", 0) or 0
-            agg["stops"] += p.get("stops", 0) or 0
+            player_totals.add_box(agg, player_totals.player_box(p))
 
     for r in player_season_stats.values():
-        r["yards"] = int(round(r.get("yards", 0)))
-        r["rushing_yards"] = int(round(r.get("rushing_yards", 0)))
-        r["lateral_yards"] = int(round(r.get("lateral_yards", 0)))
-        r["kick_pass_yards"] = int(round(r.get("kick_pass_yards", 0)))
-        r["kick_pass_receiving_yards"] = int(round(r.get("kick_pass_receiving_yards", 0)))
-        r["kick_return_yards"] = int(round(r.get("kick_return_yards", 0)))
-        r["punt_return_yards"] = int(round(r.get("punt_return_yards", 0)))
-        r["yards_per_touch"] = round(r["yards"] / max(1, r["touches"]), 1)
-        r["kick_pct"] = round(r["kick_made"] / max(1, r["kick_att"]) * 100, 1)
-        r["total_return_yards"] = r["kick_return_yards"] + r["punt_return_yards"]
-        r["kp_pct"] = round(r["kick_passes_completed"] / max(1, r["kick_passes_thrown"]) * 100, 1)
-        r["wpa"] = round(r["wpa"], 2)
+        player_totals.finish_totals(r, r["games_played"])
 
     # Build merged roster: player info + season stats, then sort
     sorted_roster = []
     _pids = {p.name: getattr(p, "player_id", "") for p in team.players}
     for p_ser in players:
-        ps = player_season_stats.get(p_ser["name"], {})
+        ps = player_season_stats.get(p_ser["name"])
+        if ps is None:
+            ps = dict(player_totals.new_totals(), games_played=0)
+            player_totals.finish_totals(ps, 0)
         entry = {**p_ser, **ps}
         _pid = _pids.get(p_ser["name"])
         entry["face_src"] = _face_url_for(_pid, team.name, team.players) if _pid else None
-        entry.setdefault("games_played", 0)
-        entry.setdefault("yards", 0)
-        entry.setdefault("touches", 0)
-        entry.setdefault("yards_per_touch", 0)
-        entry.setdefault("tds", 0)
-        entry.setdefault("rushing_tds", 0)
-        entry.setdefault("fumbles", 0)
-        entry.setdefault("laterals_thrown", 0)
-        entry.setdefault("kick_att", 0)
-        entry.setdefault("kick_made", 0)
-        entry.setdefault("kick_pct", 0)
-        entry.setdefault("kick_passes_thrown", 0)
-        entry.setdefault("kick_passes_completed", 0)
-        entry.setdefault("kick_pass_receptions", 0)
-        entry.setdefault("tackles", 0)
-        entry.setdefault("tfl", 0)
-        entry.setdefault("sacks", 0)
-        entry.setdefault("hurries", 0)
-        entry.setdefault("total_return_yards", 0)
-        entry.setdefault("keeper_bells", 0)
-        entry.setdefault("blocks", 0)
-        entry.setdefault("pancakes", 0)
-        entry.setdefault("wpa", 0)
-        entry.setdefault("conversions", 0)
-        entry.setdefault("stops", 0)
-        entry.setdefault("kick_pass_yards", 0)
-        entry.setdefault("kick_pass_tds", 0)
-        entry.setdefault("kick_pass_interceptions", 0)
-        entry.setdefault("kick_pass_ints", 0)
-        entry.setdefault("kick_return_yards", 0)
-        entry.setdefault("punt_return_yards", 0)
-        entry.setdefault("lateral_receptions", 0)
-        entry.setdefault("lateral_tds", 0)
-        entry.setdefault("rush_carries", 0)
-        entry.setdefault("st_tackles", 0)
-        entry.setdefault("kick_deflections", 0)
-        entry.setdefault("kp_pct", 0)
         sorted_roster.append(entry)
 
     roster_sorts = {
+        "series_plays": "series_plays", "disruption": "disruption", "run_stuffs": "run_stuffs",
+        "all_purpose_yards": "all_purpose_yards", "rushing_yards": "rushing_yards", "kicking_points": "kicking_points",
         "yards": "yards", "tds": "tds", "touches": "touches",
         "ypc": "yards_per_touch", "rush_carries": "rush_carries",
         "rushing_tds": "rushing_tds", "fumbles": "fumbles",
         "laterals": "laterals_thrown", "lateral_rec": "lateral_receptions",
         "lateral_tds": "lateral_tds",
         "kick_pass_yards": "kick_pass_yards", "kp_tds": "kick_pass_tds",
-        "kp_pct": "kp_pct", "kp_ints": "kick_pass_interceptions",
+        "kp_pct": "kp_pct", "kp_ints": "kick_pass_interceptions_thrown",
         "kp_rec": "kick_pass_receptions",
         "rec_yds": "kick_pass_receiving_yards", "rec_tds": "kick_pass_receiving_tds",
         "kick_pct": "kick_pct", "punting": "punting",
         "tackles": "tackles", "tfl": "tfl", "sacks": "sacks",
-        "hurries": "hurries", "def_ints": "kick_pass_ints",
+        "hurries": "hurries", "def_ints": "def_ints",
         "dtd": "discounts", "marks": "marks", "fk": "free_kicks_made",
         "kr_yds": "kick_return_yards", "pr_yds": "punt_return_yards",
         "st_tackles": "st_tackles",
@@ -4995,32 +4904,7 @@ def _team_season_tactics(season, team_name):
 
 def _aggregate_player_season_totals(season, team_name, player_name):
     """Aggregate season totals for a player from game logs (same logic as college_player)."""
-    season_totals = {
-        "games": 0, "touches": 0, "yards": 0, "rushing_yards": 0,
-        "lateral_yards": 0, "tds": 0, "fumbles": 0, "laterals_thrown": 0,
-        "kick_att": 0, "kick_made": 0, "pk_att": 0, "pk_made": 0,
-        "dk_att": 0, "dk_made": 0, "tackles": 0, "tfl": 0, "sacks": 0,
-        "hurries": 0, "kick_pass_yards": 0, "kick_pass_tds": 0,
-        "kick_pass_receiving_yards": 0, "kick_pass_receiving_tds": 0,
-        "kick_passes_thrown": 0, "kick_passes_completed": 0,
-        "kick_return_yards": 0, "punt_return_yards": 0,
-        "rush_carries": 0, "rushing_tds": 0,
-        "lateral_receptions": 0, "lateral_assists": 0, "lateral_tds": 0,
-        "kick_pass_interceptions_thrown": 0, "kick_pass_receptions": 0,
-        "kick_pass_ints": 0,
-        "kick_returns": 0, "kick_return_tds": 0,
-        "punt_returns": 0, "punt_return_tds": 0,
-        "muffs": 0, "st_tackles": 0,
-        "keeper_tackles": 0, "keeper_bells": 0,
-        "kick_deflections": 0, "coverage_snaps": 0,
-        "keeper_return_yards": 0,
-        "points_allowed_in_coverage": 0.0,
-        "completions_allowed_in_coverage": 0,
-        "blocks": 0, "pancakes": 0,
-        "offensive_snaps": 0, "defensive_snaps": 0,
-        "wpa": 0.0, "plays_involved": 0, "conversions": 0, "stops": 0,
-        "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
-    }
+    season_totals = dict(player_totals.new_totals(), games=0)
     for game in _all_college_games(season):
         if not game.completed or not getattr(game, "full_result", None):
             continue
@@ -5031,53 +4915,11 @@ def _aggregate_player_season_totals(season, team_name, player_name):
         ps = fr.get("player_stats", {}).get(side, [])
         for pg in ps:
             if pg.get("name") == player_name:
-                pg = with_split(pg)
+                pg = player_totals.player_box(pg)
                 season_totals["games"] += 1
-                for stat in [
-                    "touches", "yards", "rushing_yards", "lateral_yards",
-                    "tds", "fumbles", "laterals_thrown",
-                    "kick_att", "kick_made", "pk_att", "pk_made",
-                    "dk_att", "dk_made", "tackles", "tfl", "sacks", "hurries",
-                    "kick_pass_yards", "kick_pass_tds",
-                    "kick_pass_receiving_yards", "kick_pass_receiving_tds",
-                    "kick_passes_thrown", "kick_passes_completed",
-                    "kick_return_yards", "punt_return_yards",
-                    "rush_carries", "rushing_tds",
-                    "lateral_receptions", "lateral_assists", "lateral_tds",
-                    "kick_pass_interceptions_thrown", "kick_pass_receptions",
-                    "kick_pass_ints",
-                    "kick_returns", "kick_return_tds",
-                    "punt_returns", "punt_return_tds",
-                    "muffs", "st_tackles",
-                    "keeper_tackles", "keeper_bells",
-                    "kick_deflections", "coverage_snaps",
-                    "keeper_return_yards",
-                    "points_allowed_in_coverage",
-                    "completions_allowed_in_coverage",
-                    "blocks", "pancakes",
-                    "offensive_snaps", "defensive_snaps",
-                    "wpa", "plays_involved", "conversions", "stops",
-                    "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
-                ]:
-                    season_totals[stat] += pg.get(stat, 0)
+                player_totals.add_box(season_totals, pg)
                 break
-    # Ensure yard totals are integers
-    for _yk in ("yards", "rushing_yards", "lateral_yards", "kick_pass_yards", "kick_pass_receiving_yards",
-                "kick_return_yards", "punt_return_yards", "keeper_return_yards"):
-        season_totals[_yk] = int(round(season_totals.get(_yk, 0)))
-    # Derived season totals
-    season_totals["yards_per_touch"] = round(
-        season_totals["yards"] / max(1, season_totals["touches"]), 1
-    )
-    season_totals["kick_pct"] = round(
-        season_totals["kick_made"] / max(1, season_totals["kick_att"]) * 100, 1
-    )
-    season_totals["total_return_yards"] = (
-        season_totals["kick_return_yards"] + season_totals["punt_return_yards"]
-    )
-    season_totals["kp_pct"] = round(
-        season_totals["kick_passes_completed"] / max(1, season_totals["kick_passes_thrown"]) * 100, 1
-    )
+    player_totals.finish_totals(season_totals, season_totals["games"])
     return season_totals
 
 
@@ -5251,40 +5093,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
 
     # Build game log from completed games this season
     game_log = []
-    season_totals = {
-        "games": 0, "touches": 0, "yards": 0, "rushing_yards": 0,
-        "lateral_yards": 0, "tds": 0, "fumbles": 0, "laterals_thrown": 0,
-        "kick_att": 0, "kick_made": 0, "pk_att": 0, "pk_made": 0,
-        "dk_att": 0, "dk_made": 0, "tackles": 0, "tfl": 0, "sacks": 0,
-        "hurries": 0, "kick_pass_yards": 0, "kick_pass_tds": 0,
-        "kick_pass_receiving_yards": 0, "kick_pass_receiving_tds": 0,
-        "kick_passes_thrown": 0, "kick_passes_completed": 0,
-        "kick_return_yards": 0, "punt_return_yards": 0,
-        # Rushing detail
-        "rush_carries": 0, "rushing_tds": 0,
-        # Lateral chain
-        "lateral_receptions": 0, "lateral_assists": 0, "lateral_tds": 0,
-        # Kick pass detail
-        "kick_pass_interceptions_thrown": 0, "kick_pass_receptions": 0,
-        "kick_pass_ints": 0,
-        # Special teams
-        "kick_returns": 0, "kick_return_tds": 0,
-        "punt_returns": 0, "punt_return_tds": 0,
-        "muffs": 0, "st_tackles": 0,
-        # Keeper
-        "keeper_tackles": 0, "keeper_bells": 0,
-        "kick_deflections": 0, "coverage_snaps": 0,
-        "keeper_return_yards": 0,
-        "points_allowed_in_coverage": 0.0,
-        "completions_allowed_in_coverage": 0,
-        # Line play
-        "blocks": 0, "pancakes": 0,
-        # Snap counts
-        "offensive_snaps": 0, "defensive_snaps": 0,
-        # Impact
-        "wpa": 0.0, "plays_involved": 0, "conversions": 0, "stops": 0,
-        "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
-    }
+    season_totals = dict(player_totals.new_totals(), games=0)
     for game in _all_college_games(season):
         if not game.completed or not getattr(game, "full_result", None):
             continue
@@ -5297,7 +5106,7 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
         ps = fr.get("player_stats", {}).get(side, [])
         for pg in ps:
             if pg.get("name") == player_name:
-                pg = with_split(pg)
+                pg = player_totals.player_box(pg)
                 entry = {
                     "week": game.week,
                     "opponent": opponent,
@@ -5309,61 +5118,9 @@ def college_player(request: Request, session_id: str, team_name: str, player_nam
                 entry.update(pg)
                 game_log.append(entry)
                 season_totals["games"] += 1
-                for stat in [
-                    "touches", "yards", "rushing_yards", "lateral_yards",
-                    "tds", "fumbles", "laterals_thrown",
-                    "kick_att", "kick_made", "pk_att", "pk_made",
-                    "dk_att", "dk_made", "tackles", "tfl", "sacks", "hurries",
-                    "kick_pass_yards", "kick_pass_tds",
-                    "kick_pass_receiving_yards", "kick_pass_receiving_tds",
-                    "kick_passes_thrown", "kick_passes_completed",
-                    "kick_return_yards", "punt_return_yards",
-                    "rush_carries", "rushing_tds",
-                    "lateral_receptions", "lateral_assists", "lateral_tds",
-                    "kick_pass_interceptions_thrown", "kick_pass_receptions",
-                    "kick_pass_ints",
-                    "kick_returns", "kick_return_tds",
-                    "punt_returns", "punt_return_tds",
-                    "muffs", "st_tackles",
-                    "keeper_tackles", "keeper_bells",
-                    "kick_deflections", "coverage_snaps",
-                    "keeper_return_yards",
-                    "points_allowed_in_coverage",
-                    "completions_allowed_in_coverage",
-                    "blocks", "pancakes",
-                    "offensive_snaps", "defensive_snaps",
-                    "wpa", "plays_involved", "conversions", "stops",
-                    "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
-                ]:
-                    season_totals[stat] += pg.get(stat, 0)
+                player_totals.add_box(season_totals, pg)
                 break
-
-    # Ensure yard totals are integers
-    for _yk in ("yards", "rushing_yards", "lateral_yards", "kick_pass_yards", "kick_pass_receiving_yards",
-                "kick_return_yards", "punt_return_yards", "keeper_return_yards"):
-        season_totals[_yk] = int(round(season_totals.get(_yk, 0)))
-    # Derived season totals
-    season_totals["yards_per_touch"] = round(
-        season_totals["yards"] / max(1, season_totals["touches"]), 1
-    )
-    season_totals["kick_pct"] = round(
-        season_totals["kick_made"] / max(1, season_totals["kick_att"]) * 100, 1
-    )
-    season_totals["total_return_yards"] = (
-        season_totals["kick_return_yards"] + season_totals["punt_return_yards"]
-    )
-    season_totals["kp_pct"] = round(
-        season_totals["kick_passes_completed"] / max(1, season_totals["kick_passes_thrown"]) * 100, 1
-    )
-    season_totals["kick_return_avg"] = round(
-        season_totals["kick_return_yards"] / max(1, season_totals["kick_returns"]), 1
-    )
-    season_totals["punt_return_avg"] = round(
-        season_totals["punt_return_yards"] / max(1, season_totals["punt_returns"]), 1
-    )
-    season_totals["wpa_per_play"] = round(
-        season_totals["wpa"] / max(1, season_totals["plays_involved"]), 3
-    )
+    player_totals.finish_totals(season_totals, season_totals["games"])
     # Keeper analytics — KPR (higher=better) and PAC (lower=better)
     if season_totals["coverage_snaps"] >= 10:
         from engine.awards import _compute_kpr, _compute_keeper_pac
@@ -5563,135 +5320,34 @@ def _face_map(season):
     return fm
 
 
-def _disruption_score(p):
-    from engine.front_ratings import disruption_score
-    return disruption_score(p)
-
-
 def _cached_college_player_agg(season):
-    """Aggregate all player stats from completed games, with derived stats. Cached."""
+    """Build position baselines across the league before applying page filters."""
     cached = _cache_get(season, "college_player_agg")
     if cached is not None:
         return cached
 
     player_agg = {}
-    team_lines = []
     for game in _all_college_games(season):
         if not game.completed or not getattr(game, "full_result", None):
             continue
-        fr = game.full_result
-        ps = fr.get("player_stats", {})
-        for side, pts in (("home", game.home_score), ("away", game.away_score)):
-            ts = (fr.get("stats") or {}).get(side) or {}
-            team_lines.append({"points": pts or 0, "total_yards": ts.get("total_yards", 0) or 0,
-                               "fumbles_lost": ts.get("fumbles_lost", 0) or 0})
-        for side, t_name in [("home", game.home_team), ("away", game.away_team)]:
-            conf = season.team_conferences.get(t_name, "")
-            for p in ps.get(side, []):
-                p = with_split(p)
-                key = f"{t_name}|{p['name']}"
+        boxes = game.full_result.get("player_stats") or {}
+        for side, team in (("home", game.home_team), ("away", game.away_team)):
+            for p in boxes.get(side) or []:
+                key = (team, p.get("player_id") or p["name"])
                 if key not in player_agg:
-                    player_agg[key] = {
-                        "name": p["name"], "team": t_name, "conference": conf,
-                        "tag": p.get("tag", ""), "archetype": p.get("archetype", ""),
-                        "position": p.get("position", ""),
-                        "games_played": 0, "touches": 0, "yards": 0,
-                        "rushing_yards": 0, "lateral_yards": 0, "tds": 0,
-                        "fumbles": 0, "kick_att": 0, "kick_made": 0,
-                        "pk_att": 0, "pk_made": 0, "dk_att": 0, "dk_made": 0,
-                        "tackles": 0, "tfl": 0, "sacks": 0, "hurries": 0,
-                        "kick_pass_yards": 0, "kick_pass_tds": 0,
-                        "kick_pass_receiving_yards": 0, "kick_pass_receiving_tds": 0,
-                        "kick_passes_thrown": 0, "kick_passes_completed": 0,
-                        "keeper_bells": 0, "laterals_thrown": 0,
-                        "kick_return_yards": 0, "punt_return_yards": 0,
-                        "kick_return_tds": 0, "punt_return_tds": 0,
-                        "rush_carries": 0, "rushing_tds": 0,
-                        "lateral_receptions": 0, "lateral_assists": 0, "lateral_tds": 0,
-                        "kick_pass_interceptions": 0, "kick_pass_receptions": 0,
-                        "kick_pass_ints": 0, "kick_pass_interceptions_thrown": 0,
-                        "kick_returns": 0, "punt_returns": 0,
-                        "muffs": 0, "st_tackles": 0,
-                        "keeper_tackles": 0, "kick_deflections": 0,
-                        "coverage_snaps": 0, "blocks": 0, "pancakes": 0,
-                        "wpa": 0.0, "plays_involved": 0, "conversions": 0, "stops": 0,
-                        "discounts": 0, "marks": 0, "free_kicks_attempted": 0, "free_kicks_made": 0,
-                        "run_stuffs": 0, "disruption": 0.0, "pressures": 0,
-                        "def_yards_saved": 0.0, "defensive_snaps": 0,
-                        "block_yards": 0.0, "offensive_snaps": 0,
-                    }
+                    player_agg[key] = dict(player_totals.new_totals(), name=p["name"], team=team,
+                                           conference=season.team_conferences.get(team, ""), games_played=0)
                 agg = player_agg[key]
                 agg["games_played"] += 1
-                if not agg["tag"]:
-                    agg["tag"] = p.get("tag", "")
-                if not agg["archetype"] or agg["archetype"] == "—":
-                    agg["archetype"] = p.get("archetype", "")
-                if not agg["position"]:
-                    agg["position"] = p.get("position", "")
-                for stat in [
-                    "touches", "yards", "rushing_yards", "lateral_yards",
-                    "tds", "fumbles", "kick_att", "kick_made",
-                    "pk_att", "pk_made", "dk_att", "dk_made",
-                    "tackles", "tfl", "sacks", "hurries",
-                    "kick_pass_yards", "kick_pass_tds",
-                    "kick_pass_receiving_yards", "kick_pass_receiving_tds",
-                    "kick_passes_thrown", "kick_passes_completed",
-                    "keeper_bells", "laterals_thrown",
-                    "kick_return_yards", "punt_return_yards",
-                    "kick_return_tds", "punt_return_tds",
-                    "rush_carries", "rushing_tds",
-                    "lateral_receptions", "lateral_assists", "lateral_tds",
-                    "kick_pass_interceptions", "kick_pass_receptions",
-                    "kick_pass_ints", "kick_pass_interceptions_thrown",
-                    "kick_returns", "punt_returns",
-                    "muffs", "st_tackles",
-                    "keeper_tackles", "kick_deflections",
-                    "coverage_snaps", "blocks", "pancakes",
-                    "plays_involved",
-                    "discounts", "marks", "free_kicks_attempted", "free_kicks_made",
-                ]:
-                    agg[stat] += p.get(stat, 0)
-                agg["wpa"] += p.get("wpa", 0.0)
-                agg["conversions"] += p.get("conversions", 0) or 0
-                agg["stops"] += p.get("stops", 0) or 0
-                agg["run_stuffs"] += p.get("run_stuffs", 0) or 0
-                agg["def_yards_saved"] += p.get("def_yards_saved", 0) or 0
-                agg["defensive_snaps"] += p.get("defensive_snaps", 0) or 0
-                agg["block_yards"] += p.get("block_yards", 0) or 0
-                agg["offensive_snaps"] += p.get("offensive_snaps", 0) or 0
-                agg["pressures"] += (p.get("sacks", 0) or 0) + (p.get("hurries", 0) or 0)
-                agg["disruption"] += _disruption_score(p)
-
-    from engine.viperball_metrics import apply_war, calculate_zbr, calculate_vpr, war_league_context
+                for key_name in ("position", "tag", "archetype"):
+                    if not agg.get(key_name) or agg[key_name] == "—":
+                        agg[key_name] = p.get(key_name, "")
+                player_totals.add_box(agg, player_totals.player_box(p))
 
     players = list(player_agg.values())
-    war_league = war_league_context(players, team_lines)
     for r in players:
-        r["yards"] = int(round(r.get("yards", 0)))
-        r["rushing_yards"] = int(round(r.get("rushing_yards", 0)))
-        r["lateral_yards"] = int(round(r.get("lateral_yards", 0)))
-        r["kick_pass_yards"] = int(round(r.get("kick_pass_yards", 0)))
-        r["kick_pass_receiving_yards"] = int(round(r.get("kick_pass_receiving_yards", 0)))
-        r["kick_return_yards"] = int(round(r.get("kick_return_yards", 0)))
-        r["punt_return_yards"] = int(round(r.get("punt_return_yards", 0)))
-        r["yards_per_touch"] = round(r["yards"] / max(1, r["touches"]), 1)
-        r["kick_pct"] = round(r["kick_made"] / max(1, r["kick_att"]) * 100, 1)
-        r["total_return_yards"] = r["kick_return_yards"] + r["punt_return_yards"]
-        r["kp_pct"] = round(r["kick_passes_completed"] / max(1, r["kick_passes_thrown"]) * 100, 1)
-        r["kick_return_avg"] = round(r["kick_return_yards"] / max(1, r["kick_returns"]), 1)
-        r["punt_return_avg"] = round(r["punt_return_yards"] / max(1, r["punt_returns"]), 1)
-        r["wpa_per_play"] = round(r["wpa"] / max(1, r["plays_involved"]), 2)
-        r["wpa"] = round(r["wpa"], 2)
-        r["disruption"] = round(r["disruption"], 1)
-        r["disruption_per_game"] = round(r["disruption"] / max(1, r["games_played"]), 1)
-        # Sabermetrics
-        r["zbr"] = calculate_zbr(r)
-        r["vpr"] = calculate_vpr(r)
-        r["def_yards_saved"] = round(r["def_yards_saved"], 1)
-        r["block_yards"] = round(r["block_yards"], 1)
-    # WAR from the ball in hand and from defense (engine/defense_credit.py).
-    apply_war(players, war_league)
-
+        player_totals.finish_totals(r, r["games_played"])
+    apply_position_yards(players)
     fm = _face_map(season)
     for r in players:
         r["face_src"] = fm.get((r["team"], r["name"]))
@@ -5809,21 +5465,21 @@ def college_referee_profile(request: Request, session_id: str, referee_name: str
 
 
 _PLAYER_CATS = {
-    "offense": ("yards", ["yards", "tds", "touches", "rush_carries", "rushing_tds", "ypc", "fumbles"]),
+    "offense": ("all_purpose_yards", ["all_purpose_yards", "rushing_yards", "yards_per_carry", "yards", "tds", "touches", "rush_carries", "rushing_tds", "ypc", "fumbles"]),
     "lateral": ("laterals", ["laterals", "lateral_rec", "lateral_tds"]),
-    "kickpass": ("kick_pass_yards", ["kick_pass_yards", "kp_tds", "kp_pct", "kp_ints", "kp_rec", "rec_yds", "rec_tds"]),
-    "kicking": ("kick_pct", ["kick_pct"]),
+    "kickpass": ("kick_pass_yards", ["kick_pass_yards", "kp_tds", "kp_pct", "kp_ints", "kp_rec", "rec_yds", "rec_tds", "kick_pass_yards_per_attempt", "yards_per_catch"]),
+    "kicking": ("kicking_points", ["kicking_points", "kick_pct"]),
     "defense": ("tackles", ["tackles", "tfl", "sacks", "hurries", "def_ints", "disruption", "pressures", "run_stuffs",
                             "yds_saved", "dtd", "marks", "fk"]),
     "special": ("kr_yds", ["kr_yds", "pr_yds", "st_tackles"]),
     "keeper": ("bells", ["bells", "deflections"]),
-    "line": ("blk_yds", ["blk_yds", "bwar", "blocks", "pancakes"]),
-    "impact": ("conversions", ["conversions", "stops", "war", "owar", "dwar", "zbr", "vpr"]),
+    "line": ("blk_yds", ["blk_yds", "offensive_snaps", "blocks", "pancakes"]),
+    "impact": ("series_plays", ["series_plays", "conversions", "stops", "series_plays_per_game"]),
 }
 
 
 @router.get("/college/{session_id}/players", response_class=HTMLResponse)
-def college_players(request: Request, session_id: str, sort: str = "yards", conference: str = "",
+def college_players(request: Request, session_id: str, sort: str = "", conference: str = "",
                     cat: str = "", dir: str = "desc", q: str = ""):
     api = _get_api()
     sess = api["get_session"](session_id)
@@ -5844,14 +5500,14 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         "lateral_tds": "lateral_tds",
         # Kick Pass
         "kick_pass_yards": "kick_pass_yards", "kp_tds": "kick_pass_tds",
-        "kp_pct": "kp_pct", "kp_ints": "kick_pass_interceptions",
+        "kp_pct": "kp_pct", "kp_ints": "kick_pass_interceptions_thrown",
         "kp_rec": "kick_pass_receptions",
         "rec_yds": "kick_pass_receiving_yards", "rec_tds": "kick_pass_receiving_tds",
         # Kicking
         "kick_pct": "kick_pct",
         # Defense
         "tackles": "tackles", "tfl": "tfl", "sacks": "sacks",
-        "hurries": "hurries", "def_ints": "kick_pass_ints",
+        "hurries": "hurries", "def_ints": "def_ints",
         "dtd": "discounts", "marks": "marks", "fk": "free_kicks_made",
         "disruption": "disruption", "pressures": "pressures", "run_stuffs": "run_stuffs",
         # Special Teams
@@ -5859,16 +5515,15 @@ def college_players(request: Request, session_id: str, sort: str = "yards", conf
         "st_tackles": "st_tackles",
         # Keeper
         "bells": "keeper_bells", "deflections": "kick_deflections",
-        # Line Play: yards won against an average blocker at the
-        # position, and the wins that blocking adds to oWAR.
+        # Line play
         "blocks": "blocks", "pancakes": "pancakes",
-        "blk_yds": "block_yards_above_avg", "bwar": "bwar",
+        "blk_yds": "block_yards_above_avg",
         # Series: conversions (touches that gained the 20 yards or scored)
         # and stops (plays that ended the other team's set and won the ball).
         # Old links that asked for WPA land on conversions.
         "conversions": "conversions", "stops": "stops", "wpa": "conversions",
-        # Analytics
-        "war": "war", "owar": "owar", "dwar": "dwar", "zbr": "zbr", "vpr": "vpr",
+        "all_purpose_yards": "all_purpose_yards", "series_plays": "series_plays",
+        "kicking_points": "kicking_points",
         # Yards saved against an average defender at the position.
         "yds_saved": "def_yards_above_avg",
     }
@@ -6057,7 +5712,9 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
-    view = view or ("players" if sort in ("war","owar","dwar","def_yards_above_avg","block_yards_above_avg","zbr","vpr","conversions","stops","wpa","wpa_per_play","yards","ypc","tds") else "overview")
+    view = view or ("players" if sort in ("all_purpose_yards", "series_plays", "disruption",
+                                            "def_yards_above_avg", "block_yards_above_avg", "conversions",
+                                            "stops", "wpa", "wpa_per_play", "yards", "ypc", "tds") else "overview")
     if view not in VIEWS:
         raise HTTPException(400, "Unknown analytics view")
     if scope not in ("all","regular","postseason"):scope="all"
@@ -6080,20 +5737,17 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
     report={"rows":[],"coverage":{},"heatmap":[]}
     if view=="players":
         rows=[dict(p) for p in _cached_college_player_agg(season)
-              if (p.get("touches",0)>=5 or p.get("plays_involved",0)>=10)
-              and (not conference or p.get("conference")==conference)
+              if (not conference or p.get("conference")==conference)
               and (not team or p.get("team")==team)
               and (not position or p.get("position")==position or p.get("tag")==position)
               and (not q or q.casefold() in p.get("name","").casefold())
-              and p.get("touches",0)>=min_n]
-        # Player totals are for the whole current season; game filters apply
-        # to the separate event/team tools, not to this legacy aggregation.
-        cols=[("name","Player"),("team","Team"),("tag","Pos"),("games_played","G"),("touches","Touches"),
-              ("war","WAR"),("owar","oWAR"),("dwar","dWAR"),("def_yards_above_avg","Yds saved"),
-              ("block_yards_above_avg","Block yds"),
-              ("zbr","ZBR"),("vpr","VPR"),("conversions","Conversions"),("stops","Stops"),
-              ("yards","Yds"),("yards_per_touch","Y/T"),("tds","TD"),("tackles","Tkl"),("sacks","Sacks"),("kick_att","Kick att"),("kick_made","Kick made")]
-        sort="yards_per_touch" if sort=="ypc" else "conversions" if sort in ("wpa","wpa_per_play") else sort or "war"
+              and p.get("games_played",0)>=min_n]
+        cols = list(player_totals.PLAYER_COLUMNS.items())
+        if not columns and not sort and export != "csv":
+            columns = "tag,games_played,all_purpose_yards,rushing_yards,kick_pass_receiving_yards,total_return_yards"
+        sort = {"ypc": "yards_per_touch", "wpa": "conversions", "wpa_per_play": "conversions"}.get(sort, sort)
+        if sort not in player_totals.PLAYER_COLUMNS:
+            sort = "all_purpose_yards"
     elif view=="glossary":
         rows=[];cols=[]
     elif view=="player_compare":
@@ -6125,7 +5779,11 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
     if sort not in valid:sort=next(iter([k for k,_ in cols]),"")
     if sort:rows=sorted_rows(rows,sort,order!="asc")
     all_cols=cols
-    if columns:
+    if view == "players" and columns:
+        # Keep the selected category's stat and workload columns together.
+        keys = dict.fromkeys(["name", "team", *columns.split(",")])
+        cols = [(k, player_totals.PLAYER_COLUMNS[k]) for k in keys if k in valid]
+    elif columns:
         wanted=set(columns.split(","))
         selected=[(k,label) for k,label in cols if k in wanted or k in ("name","team","action","bucket","week","split")]
         if selected:cols=selected
@@ -6166,6 +5824,7 @@ def college_analytics(request: Request, session_id: str, view: str = "", sort: s
         if view in ("decisions","expected"):play_types={"continue","drop_kick","place_kick","punt"}
     return templates.TemplateResponse("college/analytics_portal.html", _ctx(
         request,section="college",session_id=session_id,season_name=getattr(season,"name","Season"),
+        player_groups=player_totals.GROUPS,
         views=VIEWS,view=view,rows=visible,cols=cols,all_cols=all_cols,selected_columns=columns.split(",") if columns else [],
         total=total,page=page,last=last,sort=sort,order=order,url=url,filters=filters,team_names=team_names,
         conferences=conferences,positions=positions,position=position,q=q,min_n=min_n,

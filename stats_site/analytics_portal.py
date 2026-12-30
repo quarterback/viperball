@@ -471,16 +471,40 @@ def player_compare(rows, selected):
     from json import dumps
     identities={dumps([p["team"],p["name"]],ensure_ascii=False,separators=(",",":")):p for p in rows}
     chosen=[identities[x] for x in selected if x in identities][:4]
-    metrics=[
-        ("war","WAR",lambda p:p.get("touches",0)>=5),
-        ("yards_per_touch","Yards/touch",lambda p:p.get("touches",0)>=10),
-        ("conversions","Conversions",lambda p:p.get("touches",0)>=10),
-        ("stops","Stops",lambda p:p.get("tackles",0)>=10),
-        ("zbr","Zeroback rating",lambda p:p.get("zbr",0)>0),
-        ("vpr","Viper rating",lambda p:p.get("vpr",0)>0),
-        ("tackles","Tackles",lambda p:p.get("games_played",0)>0),
-        ("sacks","Sacks",lambda p:p.get("games_played",0)>0),
-        ("kick_accuracy","Kick accuracy",lambda p:p.get("kick_att",0)>=5),
+    def at_least(field, count=1):
+        return lambda p: (p.get(field) or 0) >= count
+
+    played = at_least("games_played")
+    metrics = [
+        ("games_played", "Games", played),
+        ("all_purpose_yards", "All purpose yards", played),
+        ("series_plays", "Series plays", played),
+        ("conversions", "Conversions", played),
+        ("stops", "Stops", played),
+        ("rush_carries", "Carries", at_least("rush_carries")),
+        ("rushing_yards", "Rushing yards", at_least("rush_carries")),
+        ("rushing_tds", "Rushing touchdowns", at_least("rush_carries")),
+        ("yards_per_carry", "Yards/carry", at_least("rush_carries", 10)),
+        ("kick_pass_receptions", "Catches", at_least("kick_pass_receptions")),
+        ("kick_pass_receiving_yards", "Receiving yards", at_least("kick_pass_receptions")),
+        ("kick_pass_receiving_tds", "Receiving touchdowns", at_least("kick_pass_receptions")),
+        ("yards_per_catch", "Yards/catch", at_least("kick_pass_receptions", 5)),
+        ("kick_passes_thrown", "Kick pass attempts", at_least("kick_passes_thrown")),
+        ("kick_passes_completed", "Completions", at_least("kick_passes_thrown")),
+        ("kick_pass_yards", "Kick pass yards", at_least("kick_passes_thrown")),
+        ("kick_pass_tds", "Kick pass TD", at_least("kick_passes_thrown")),
+        ("kick_pass_interceptions_thrown", "Kick passes intercepted", at_least("kick_passes_thrown")),
+        ("kp_pct", "Completion %", at_least("kick_passes_thrown", 10)),
+        ("kick_pass_yards_per_attempt", "Yards/attempt", at_least("kick_passes_thrown", 10)),
+        ("tackles", "Tackles", played),
+        ("tfl", "Tackles for loss", played),
+        ("run_stuffs", "Run stuffs", played),
+        ("sacks", "Sacks", played),
+        ("def_ints", "Interceptions", played),
+        ("disruption", "Disruption", played),
+        ("blocks", "Blocks", played),
+        ("kicking_points", "Kicking points", played),
+        ("kick_accuracy", "Kick accuracy", at_least("kick_att", 5)),
     ]
     def value(p,key,qualifies):
         if not qualifies(p):return None
