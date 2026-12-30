@@ -17,6 +17,15 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, ".."))
 
+# The app icon: the same mark the website uses as its own icon. Windows
+# reads the .ico, Mac the .icns. Both are built by desktop/make_icons.py.
+if sys.platform == "darwin":
+    ICON = os.path.join(SPECPATH, "icon.icns")
+elif sys.platform == "win32":
+    ICON = os.path.join(SPECPATH, "icon.ico")
+else:
+    ICON = None
+
 datas = [
     (os.path.join(ROOT, "data"), "data"),
     (os.path.join(ROOT, "stats_site", "templates"), "stats_site/templates"),
@@ -60,7 +69,7 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
-    icon=None,
+    icon=ICON,
 )
 
 coll = COLLECT(
@@ -76,7 +85,7 @@ if sys.platform == "darwin":
     app = BUNDLE(
         coll,
         name="Viperball.app",
-        icon=None,
+        icon=ICON,
         bundle_identifier="com.viperball.sandbox",
         info_plist={
             "NSHighResolutionCapable": True,
