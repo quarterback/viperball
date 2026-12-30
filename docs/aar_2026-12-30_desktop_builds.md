@@ -60,7 +60,26 @@ test covers each platform's build the same way the Linux check did. The
 window should be confirmed by a person on each system once the first builds
 come out of the Actions tab.
 
-## 4. Known limits and later options
+## 4. Addendum, same day: builds on every update and a public link
+
+The first run built both zips green on the real runners, Windows and Mac,
+smoke tests included. Two changes followed, both at the owner's request:
+
+- The workflow now runs on every push to main, not only on changes to the
+  desktop files, so updating the game is what makes a new build.
+- A `publish` job keeps a rolling public release, `desktop-latest`, holding
+  the newest two zips with permanent download links that need no GitHub
+  account. A `desktop-v*` tag still publishes a frozen numbered release.
+  The release work moved out of the matrix jobs into the one publish job so
+  both zips land on the release together.
+
+A note for later agents on why the triggers look the way they do: a cloud
+session cannot dispatch a workflow, push a tag or create a release (the
+session proxy refuses all three), but it can merge a pull request, and a
+merge is a push to main. The push trigger is therefore also the only way an
+agent here can produce builds.
+
+## 5. Known limits and later options
 
 - Builds are unsigned, so each system warns once. The readme walks a player
   through it. Signing (an Apple developer account and a Windows certificate)
