@@ -1,0 +1,4 @@
+# Extra requirements for building the desktop version of Viperball.
+# The game's own requirements.txt is installed first.
+pyinstaller>=6.10
+pywebview>=5.3 ; sys_platform == "win32" or sys_platform == "darwin"

@@ -1,0 +1,83 @@
+name: Desktop builds
+
+# Builds the downloadable Windows and Mac versions of Viperball.
+# Run it by hand from the Actions tab, or push a tag like desktop-v1 to also
+# publish the zips on a GitHub release.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "desktop-v*"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: Viperball-windows
+          - os: macos-latest
+            artifact: Viperball-mac-apple-silicon
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -r desktop/requirements-desktop.txt
+
+      - name: Build
+        run: pyinstaller desktop/viperball.spec --noconfirm
+
+      - name: Smoke test the build (serve and fetch a page)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            BIN="dist/Viperball.app/Contents/MacOS/Viperball"
+          else
+            BIN="dist/Viperball/Viperball.exe"
+          fi
+          "$BIN" --no-window --port 8777 &
+          SERVER_PID=$!
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8777/stats/ -o /dev/null; then OK=1; break; fi
+            sleep 2
+          done
+          kill $SERVER_PID || true
+          test "${OK:-0}" = "1"
+
+      - name: Zip (Mac)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir stage
+          cp -R dist/Viperball.app stage/Viperball.app
+          cp desktop/README-player.txt "stage/READ ME FIRST.txt"
+          ditto -c -k --norsrc stage "${{ matrix.artifact }}.zip"
+
+      - name: Zip (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          Copy-Item desktop/README-player.txt "dist/Viperball/READ ME FIRST.txt"
+          Compress-Archive -Path dist/Viperball -DestinationPath "${{ matrix.artifact }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.zip
+
+      - name: Publish on the release
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --title "Viperball desktop ${GITHUB_REF_NAME}" --notes "Downloadable Viperball. See DESKTOP.md for how to open it." || true
+          gh release upload "${GITHUB_REF_NAME}" "${{ matrix.artifact }}.zip" --clobber
