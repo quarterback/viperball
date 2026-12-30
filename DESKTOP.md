@@ -29,6 +29,10 @@ A new player double clicks `Viperball.exe` (Windows) or opens
 `Viperball.app` (Mac, right click and Open the first time) and the game
 opens in its own window.
 
+The game carries its own icon, the same orange V the site uses. The icon
+files live in `desktop/` and are rebuilt with `python3 desktop/make_icons.py`
+if the source picture ever changes.
+
 ## Where a player's saves live
 
 - Windows: `%APPDATA%\Viperball`

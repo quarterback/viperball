@@ -89,3 +89,8 @@ agent here can produce builds.
 - The bundle is about 360 MB unzipped, mostly pandas, plotly and NiceGUI.
 - Updates are manual: a player downloads a new zip. Saves live outside the
   app folder, so replacing the app keeps every save.
+
+## 6. Later step, same session: the app icon
+
+The downloaded game now carries its own icon, the same orange V the stats
+site uses. The record for that step is `aar_2026-12-30_desktop_icons.md`.
