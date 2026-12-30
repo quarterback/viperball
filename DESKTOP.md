@@ -7,8 +7,12 @@ touches your leagues and dynasties.
 
 ## Giving it to players
 
-The "Desktop builds" workflow on the Actions tab makes two zips (pushing a
-tag like `desktop-v1` also puts them on a GitHub release):
+Every update to main rebuilds the game and refreshes the public release, so
+there is one permanent link to share and it always has the newest version:
+
+    https://github.com/quarterback/viperball/releases/tag/desktop-latest
+
+It holds two zips, downloadable by anyone, no account needed:
 
 - `Viperball-windows.zip` for Windows
 - `Viperball-mac-apple-silicon.zip` for Macs with Apple chips (2021 and later)
@@ -17,8 +21,9 @@ Each zip is self contained and made for someone seeing the game for the
 first time: it carries a `READ ME FIRST.txt` (the player instructions,
 including the one time unsigned app warnings on each system), needs no
 install, no account and no internet, and starts every new player with a
-fresh game. Send the zip any way you like. If the repository is public,
-anyone can also download it straight from the release page.
+fresh game. Pushing a tag like `desktop-v2` also publishes a frozen,
+numbered release, and the workflow can still be run by hand from the
+Actions tab.
 
 A new player double clicks `Viperball.exe` (Windows) or opens
 `Viperball.app` (Mac, right click and Open the first time) and the game

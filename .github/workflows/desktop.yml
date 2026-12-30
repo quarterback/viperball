@@ -1,19 +1,23 @@
 name: Desktop builds
 
-# Builds the downloadable Windows and Mac versions of Viperball.
-# Run it by hand from the Actions tab, or push a tag like desktop-v1 to also
-# publish the zips on a GitHub release.
+# Builds the downloadable Windows and Mac versions of Viperball on every
+# update to main, and keeps the newest zips on a public release with
+# permanent download links:
+#   https://github.com/quarterback/viperball/releases/tag/desktop-latest
+# A desktop-v* tag publishes a frozen, numbered release instead. The
+# workflow can also be run by hand from the Actions tab.
 
 on:
   workflow_dispatch:
   push:
-    tags:
-      - "desktop-v*"
     branches:
       - main
-    paths:
-      - "desktop/**"
-      - ".github/workflows/desktop.yml"
+    tags:
+      - "desktop-v*"
+
+concurrency:
+  group: desktop-builds
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -78,11 +82,37 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.artifact }}.zip
 
-      - name: Publish on the release
-        if: startsWith(github.ref, 'refs/tags/desktop-v')
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: zips
+
+      - name: Put the zips on the public release
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
+          REPO: ${{ github.repository }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" --title "Viperball desktop ${GITHUB_REF_NAME}" --notes "Downloadable Viperball. See DESKTOP.md for how to open it." || true
-          gh release upload "${GITHUB_REF_NAME}" "${{ matrix.artifact }}.zip" --clobber
+          if [[ "${GITHUB_REF}" == refs/tags/desktop-v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            TITLE="Viperball desktop ${GITHUB_REF_NAME}"
+          else
+            TAG="desktop-latest"
+            TITLE="Viperball desktop (latest)"
+          fi
+          NOTES="Downloadable Viperball for Windows and Macs with Apple chips.
+          Unzip, open the READ ME FIRST file, and play. No install, no account,
+          no internet needed. Your saves stay in your own user folder and
+          survive updates.
+
+          Built $(date -u +"%Y-%m-%d %H:%M UTC") from ${GITHUB_SHA:0:7}."
+          if ! gh release view "$TAG" -R "$REPO" > /dev/null 2>&1; then
+            gh release create "$TAG" -R "$REPO" --title "$TITLE" --notes "$NOTES" --latest
+          else
+            gh release edit "$TAG" -R "$REPO" --title "$TITLE" --notes "$NOTES" --latest
+          fi
+          gh release upload "$TAG" zips/*/*.zip --clobber -R "$REPO"
