@@ -300,7 +300,7 @@
       <li><a href="/stats/college/{{ session_id }}/players">Players</a></li>
       <li><a href="/stats/college/{{ session_id }}/injuries">Injuries</a></li>
       <li><a href="/stats/college/{{ session_id }}/awards">Awards</a></li>
-      <li><a href="/stats/college/{{ session_id }}/alumni">Alumni</a></li>
+      {% if dynasty %}<li><a href="/stats/college/{{ session_id }}/alumni">Alumni</a></li>{% endif %}
       <li><a href="/stats/college/{{ session_id }}/biscuit">Biscuit</a></li>
     </ul></div>
     <div><h3 class="vb-label">Numbers</h3><ul class="vb-links">

@@ -1429,6 +1429,55 @@ body { font-family: var(--font-ui); font-size: 16px; line-height: 1.5; }
 #main-nav a.nav-mine { color: var(--bar-mine); font-weight: 600; }
 .theme-btn { min-height: 36px; font-size: 14px; color: var(--bar-link); border-color: #3a3f48; border-radius: var(--btn-radius); }
 
+/* Back and Forward, the way back to your game, and the game bar.
+   The bar is always dark, so these use the bar's own colours. */
+.hist { display: flex; gap: 4px; flex: none; }
+.hist button { font: 600 14px var(--font-ui); padding: 6px 12px; min-height: 36px; border-radius: var(--btn-radius);
+  border: 1px solid #3a3f48; background: transparent; color: #fff; cursor: pointer; }
+.hist button:hover:not(:disabled) { border-color: var(--bar-brand); }
+.hist button:disabled { color: #6b7280; cursor: default; }
+.game-return { font: 600 14px var(--font-ui); padding: 7px 12px; border-radius: var(--btn-radius); white-space: nowrap;
+  max-width: 320px; overflow: hidden; text-overflow: ellipsis; flex: none;
+  background: var(--bar-brand); color: #16181d; text-decoration: none; }
+.game-return:hover { text-decoration: none; filter: brightness(1.1); }
+.game-return[hidden] { display: none; }
+.topbar .gamebar { display: block; border-top: 1px solid #2b2f37; }
+.topbar .gamebar .container { min-height: 0; gap: 2px; padding-block: 4px; flex-wrap: wrap; }
+.topbar .gamebar a, .gb-more summary { font: 500 15px var(--font-ui); padding: 7px 11px; border-radius: 6px;
+  color: var(--bar-link); text-decoration: none; white-space: nowrap; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.topbar .gamebar a:hover, .gb-more summary:hover { color: #fff; background: #23262d; }
+.topbar .gamebar a.on, .gb-more summary.on { color: #fff; font-weight: 600; box-shadow: inset 0 -3px 0 var(--bar-brand); border-radius: 6px 6px 0 0; }
+.topbar .gamebar a.gb-name { font-weight: 700; color: #fff; margin-right: 12px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.gb-more { position: relative; }
+.gb-more summary { list-style: none; }
+.gb-more summary::-webkit-details-marker { display: none; }
+.gb-more summary::after { content: " \25BE"; }
+.gb-menu { position: absolute; top: 100%; left: 0; z-index: 120; min-width: 210px; padding: 6px;
+  display: grid; background: #16181d; border: 1px solid #3a3f48; border-radius: 8px; box-shadow: 0 12px 30px rgba(0,0,0,.4); }
+.topbar .gamebar .gb-menu a.on { box-shadow: inset 3px 0 0 var(--bar-brand); border-radius: 6px; }
+/* Inside a game the game's own menu is the main one, so the list of every
+   mode folds behind a Menu button and the header stays two short rows. */
+.topbar.in-game > .container { min-height: 52px; padding-block: 8px; flex-wrap: wrap; }
+.topbar.in-game .nav-toggle { display: block; font: 600 14px var(--font-ui); padding: 6px 12px; min-height: 36px;
+  border-radius: var(--btn-radius); border: 1px solid #3a3f48; color: #fff; background: transparent; }
+.topbar.in-game .nav-toggle::after { content: " Menu"; }
+.topbar.in-game .theme-switcher { margin-left: auto; }
+.topbar.in-game #main-nav { display: none; order: 10; flex-basis: 100%; flex-wrap: wrap; gap: 6px 22px;
+  border-top: 1px solid #2b2f37; padding: 10px 0 4px; margin: 0; }
+.topbar.in-game #main-nav.open { display: flex; }
+.topbar.in-game #main-nav a { border: 0; padding: 6px 0; }
+.topbar.in-game #main-nav a.nav-util-first { margin-left: 0; }
+@media (max-width: 768px) {
+  .topbar .gamebar .container { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .topbar .gamebar a, .gb-more { flex: none; border: 0; }
+  .topbar .gamebar a.gb-name { max-width: 44vw; }
+  .topbar .gamebar .container::-webkit-scrollbar { display: none; }
+  .gb-more { position: static; } .gb-menu { left: 12px; right: 12px; }
+  .hist button, .topbar .gamebar a, .gb-more summary, .topbar.in-game .nav-toggle { min-height: 44px; }
+  .hist button#hist-fwd { display: none; }
+  .game-return { max-width: 46vw; }
+}
+
 /* Breadcrumb, page title, standfirst */
 .breadcrumb { font-size: 15px; padding: 32px 0 0; color: var(--fg-dim); }
 .breadcrumb a { color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; }
@@ -1647,9 +1696,20 @@ button.th-sort:hover { color: var(--fg-bright); }
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
-<header class="topbar">
+{% set gb = game_bar(request) %}
+<header class="topbar{% if gb %} in-game{% endif %}">
   <div class="container wide">
-    <a class="brand" href="/stats/" aria-label="Viperball home"><img class="brand-ball" src="/stats/static/pwa/mark.svg" alt="">VIPERBALL</a>
+    {# The desktop window has no browser buttons, so Back and Forward live
+       here on every page. Alt+Left and Alt+Right work too (Cmd+[ and Cmd+]
+       on a Mac). #}
+    <div class="hist" role="group" aria-label="Back and forward">
+      <button type="button" id="hist-back" title="Back (Alt+Left, or Cmd+[ on a Mac)">&#8592; Back</button>
+      <button type="button" id="hist-fwd" aria-label="Forward" title="Forward (Alt+Right, or Cmd+] on a Mac)">&#8594;</button>
+    </div>
+    <a class="brand" href="/stats/" aria-label="Viperball main menu" title="Main menu"><img class="brand-ball" src="/stats/static/pwa/mark.svg" alt="">VIPERBALL</a>
+    {# Outside a game (Pro, Biscuit, Tools, Search...) this is the way back to
+       the game you were last in. Filled in by the script at the foot. #}
+    <a class="game-return" id="game-return" href="#" hidden></a>
     <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Menu" aria-controls="main-nav" aria-expanded="false">&#9776;</button>
     <nav id="main-nav" aria-label="Main">
       <a title="College" href="/stats/college/" {% if section == 'college' %}class="active" aria-current="page"{% endif %}>{{ icon("ball") }}<span>College</span></a>
@@ -1688,6 +1748,24 @@ button.th-sort:hover { color: var(--fg-bright); }
       </div>
     </div>
   </div>
+  {% if gb %}
+  <nav class="gamebar" id="gamebar" aria-label="This game" data-hub="{{ gb.hub }}" data-name="{{ gb.name }}">
+    <div class="container wide">
+      <a class="gb-name" href="{{ gb.hub }}">{{ gb.name }}</a>
+      {% for it in gb['items'] %}<a href="{{ it.href }}"{% if it.on %} class="on" aria-current="page"{% endif %}>{{ it.label }}</a>
+      {% endfor %}
+      {% if gb.more %}
+      <details class="gb-more">
+        <summary{% if gb.more_on %} class="on"{% endif %}>More</summary>
+        <div class="gb-menu">
+          {% for it in gb.more %}<a href="{{ it.href }}"{% if it.on %} class="on" aria-current="page"{% endif %}>{{ it.label }}</a>
+          {% endfor %}
+        </div>
+      </details>
+      {% endif %}
+    </div>
+  </nav>
+  {% endif %}
 </header>
 
 {% set breadcrumb_html = self.breadcrumb() %}{% if breadcrumb_html|trim %}<nav aria-label="Breadcrumb">{{ breadcrumb_html }}</nav>{% endif %}
@@ -1759,6 +1837,56 @@ button.th-sort:hover { color: var(--fg-bright); }
   document.addEventListener('click', function(e){
     if (!e.target.closest('.theme-switcher') && menu.classList.contains('open')) setMenu(false);
   });
+})();
+// Back and Forward, and the way back to your game.
+(function(){
+  var back = document.getElementById('hist-back'), fwd = document.getElementById('hist-fwd');
+  var nav = window.navigation;
+  function refresh(){
+    if (!back) return;
+    if (nav && 'canGoBack' in nav) { back.disabled = !nav.canGoBack; fwd.disabled = !nav.canGoForward; }
+    else { back.disabled = history.length <= 1; }
+  }
+  if (back) {
+    back.addEventListener('click', function(){ history.back(); });
+    fwd.addEventListener('click', function(){ history.forward(); });
+    refresh(); window.addEventListener('pageshow', refresh);
+  }
+  var mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  document.addEventListener('keydown', function(e){
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable;
+    if (e.metaKey && !e.altKey && !e.ctrlKey && (e.key === '[' || e.key === ']')) {
+      e.preventDefault(); e.key === '[' ? history.back() : history.forward();
+    } else if (!mac && e.altKey && !e.ctrlKey && !e.metaKey && !typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault(); e.key === 'ArrowLeft' ? history.back() : history.forward();
+    }
+  });
+  // Remember the game you are in, and offer the way back to it elsewhere.
+  var KEY = 'vb.game', bar = document.getElementById('gamebar'), link = document.getElementById('game-return');
+  function read(){ try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function write(g){ try { localStorage.setItem(KEY, JSON.stringify(g)); } catch (e) {} }
+  var path = location.pathname, here = null;
+  if (bar) {
+    here = { href: bar.getAttribute('data-hub'), name: bar.getAttribute('data-name') };
+  } else {
+    // Pro and WVL leagues have their own menus; their hub is the game.
+    var m = path.match(/^(\/stats\/pro\/[^\/]+\/[^\/]+\/)/) || path.match(/^(\/stats\/wvl\/[^\/]+\/)/);
+    if (m) {
+      var old = read(), h1 = document.querySelector('h1');
+      here = { href: m[1], name: (path === m[1] && h1) ? h1.textContent.trim() : (old && old.href === m[1] ? old.name : 'your league') };
+    }
+  }
+  var missing = !!document.getElementById('err-h');
+  if (here && !missing) write(here);
+  var g = read();
+  if (g && missing && path.indexOf(g.href) === 0) { try { localStorage.removeItem(KEY); } catch (e) {} g = null; }
+  if (link && g && !here) { link.href = g.href; link.textContent = 'Back to ' + g.name; link.hidden = false; }
+  // The More menu closes when you click away or press Escape.
+  var more = document.querySelector('.gb-more');
+  if (more) {
+    document.addEventListener('click', function(e){ if (!more.contains(e.target)) more.removeAttribute('open'); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && more.open) { more.removeAttribute('open'); more.querySelector('summary').focus(); } });
+  }
 })();
 // Mobile nav toggle
 (function(){

@@ -99,13 +99,10 @@
 </style>
 {% endmacro %}
 
-{% macro tabs(sid, active) %}
-{% set pages = [('', 'Overview'), ('standings', 'Standings'), ('schedule', 'Schedule'), ('polls', 'Polls'), ('newspaper', 'Newspaper'), ('players', 'Players'), ('team-stats', 'Team stats'), ('kenpom', 'KenPom'), ('luck', 'Luck'), ('referees', 'Referees'), ('analytics', 'Analytics'), ('ratings', 'Ratings'), ('injuries', 'Injuries'), ('bracketology', 'Bracketology'), ('playoffs', 'Playoffs'), ('awards', 'Awards'), ('alumni', 'Alumni'), ('biscuit', 'Biscuit'), ('compare', 'Compare'), ('data', 'Export')] %}
-<div class="tabs">
-  {% for slug, label in pages %}<a href="/stats/college/{{ sid }}/{{ slug }}"{% if slug == active %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
-  {% endfor %}
-</div>
-{% endmacro %}
+{# The season's menu moved to the game bar that base.html draws under the top
+   bar on every page of the season (router._game_bar). Pages still call this,
+   and it now draws nothing, so the menu exists once. #}
+{% macro tabs(sid, active) %}{% endmacro %}
 
 {# items: list of (href, label, is_current) #}
 {% macro pills(label, items, name='') %}
