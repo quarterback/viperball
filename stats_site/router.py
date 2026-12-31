@@ -420,6 +420,9 @@ def _ref_face_url_for(referee_id: str, first_name: str = "", years: int = 0) -> 
 # Conference abbreviation mapping — auto-generates from first letters if not listed
 CONF_ABBREVS = {
     # ── Real-world conferences (ESPN-style abbreviations) ──
+    "SEC": "SEC",
+    "ACC": "ACC",
+    "Pac-16": "Pac-16",
     "Southeast Conference": "SEC",
     "Big Ten": "B1G",
     "Big 12": "B12",
@@ -6232,7 +6235,7 @@ def college_ratings_glossary(request: Request):
 
 
 _TEAM_INIT_FIELDS = {
-    "games": 0,
+    "games": 0, "wins": 0, "losses": 0, "ties": 0,
     # Scoring
     "points_for": 0.0, "points_against": 0.0,
     "q1_pf": 0.0, "q2_pf": 0.0, "q3_pf": 0.0, "q4_pf": 0.0,
@@ -6319,6 +6322,14 @@ def _cached_college_team_agg(season):
             # Scoring
             my_score = game.home_score if side == "home" else game.away_score
             opp_score = game.away_score if side == "home" else game.home_score
+            # Count results from the same games as GP, including postseason games.
+            if my_score is not None and opp_score is not None:
+                if my_score > opp_score:
+                    a["wins"] += 1
+                elif my_score < opp_score:
+                    a["losses"] += 1
+                else:
+                    a["ties"] += 1
             a["points_for"] += my_score if my_score else 0
             a["points_against"] += opp_score if opp_score else 0
 
@@ -6484,14 +6495,6 @@ def _cached_college_team_agg(season):
             t[f"down_{d}_rate"] = round(conv / max(1, att) * 100, 1) if att > 0 else 0.0
         t["kill_rate"] = round(t["delta_scores"] / max(1, t["delta_drives"]) * 100, 1) if t["delta_drives"] > 0 else None
         _pp_pk_rates(t)
-        # W-L from standings
-        rec = season.standings.get(t["team"])
-        if rec:
-            t["wins"] = rec.wins
-            t["losses"] = rec.losses
-        else:
-            t["wins"] = 0
-            t["losses"] = 0
 
     _cache_set(season, "college_team_agg", teams)
     return teams

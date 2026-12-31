@@ -342,7 +342,11 @@ The composite includes **conference rankings** in the same style as the Massey C
 ### 28. CVL Official (`cvl_official`)
 **What it measures:** The existing CVL Power Index.
 
-This is the league's official ranking formula, included as one more column in the grid for comparison. It uses: Win% (40 pts), SOS (15 pts), Quality Wins (20 pts max), Non-Conference Record (10 pts), Conference Strength (5 pts), Point Differential (10 pts), minus bad-loss penalties.
+This is the league's official ranking formula, included as one more column in the grid for comparison. It uses: Win% (40 pts), SOS (15 pts), points for quality wins (20 pts max), Non-Conference Record (10 pts), Conference Strength (5 pts), Point Differential (10 pts), minus bad-loss penalties.
+
+The national poll and playoff projections report the number of victories over top 100 opponents. The Power Index gives those wins different weights. For example, beating No. 3 and No. 30 earns 12 points and counts as two quality wins. The [league rules](../README.md#league-format) list the weights.
+
+For both wins and losses, the index uses the last poll published before the game week. Teams are unranked until a poll is available. A poll published after a game cannot change how the index values that opponent.
 
 ---
 

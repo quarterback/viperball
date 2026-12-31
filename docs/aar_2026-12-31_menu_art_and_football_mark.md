@@ -141,3 +141,11 @@ reached from Credits on the main menu and a Credits link in the footer.
 Ron took the website offline, so the deploy job no longer runs on every
 update. It can still be started by hand. The desktop builds are unchanged.
 
+
+## National quality wins and team records
+
+The national poll, rankings and playoff projections now count qualifying
+victories. The weighted points stay in the Power Index. Playable saves
+recount old polls when opened. Team Stats includes ties in the record.
+See the [quality wins AAR](aar_2026-12-31_quality_wins.md) for the timing
+rule, save behavior and regression tests.
