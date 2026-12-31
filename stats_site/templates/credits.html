@@ -1,11 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Credits · Viperball Stats{% endblock %}
 {% block content %}
+{# The credits live in about.json at the repo root. The desktop About panel
+   is built from the same file. #}
 <div class="vb-page">
   <h1>Credits</h1>
-  <section class="vb-card" aria-labelledby="cr-logo">
-    <h2 id="cr-logo" style="margin:0 0 6px;font-size:20px">Logo</h2>
-    <p class="vb-body" style="margin:0">The football is Football by Three Six Five, from the Noun Project.</p>
+  {% for block in about.credits %}
+  <section class="vb-card" aria-labelledby="cr-{{ loop.index }}">
+    <h2 id="cr-{{ loop.index }}" style="margin:0 0 6px;font-size:20px">{{ block.title }}</h2>
+    {% for line in block.lines %}<p class="vb-body" style="margin:0">{{ line }}</p>{% endfor %}
   </section>
+  {% endfor %}
+  {% if about.copyright %}<p class="vb-body">{{ about.copyright }}</p>{% endif %}
+  {% if about.build_info %}
+  <p class="vb-body">Version {{ about.build_info.version }}{% if about.build_info.build %} (build {{ about.build_info.build }}){% endif %}</p>
+  {% endif %}
 </div>
 {% endblock %}

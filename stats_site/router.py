@@ -1378,10 +1378,29 @@ async def stats_do(request: Request):
 
 # ── Saves (replaces the workbench's Saves & Experiments page) ──────────────
 
+def _about() -> dict:
+    """Credits and version. `about.json` at the repo root is the one place the
+    credits live; the desktop build reads the same file for the Mac About panel
+    and the Windows file details. A built copy also carries build-info.json.
+    A copy run from source has no version to show."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        with open(os.path.join(root, "about.json"), encoding="utf-8") as fp:
+            out = json.load(fp)
+    except (OSError, ValueError):
+        out = {"name": "Viperball", "credits": []}
+    try:
+        with open(os.path.join(root, "build-info.json"), encoding="utf-8") as fp:
+            out["build_info"] = json.load(fp)
+    except (OSError, ValueError):
+        out["build_info"] = None
+    return out
+
+
 @router.get("/credits", response_class=HTMLResponse)
 def credits_page(request: Request):
     # Credits have a page of their own. They are never put on the logo.
-    return templates.TemplateResponse("credits.html", _ctx(request, section="credits"))
+    return templates.TemplateResponse("credits.html", _ctx(request, section="credits", about=_about()))
 
 
 @router.get("/saves", response_class=HTMLResponse)
