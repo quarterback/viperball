@@ -76,11 +76,14 @@ def test_playoff_teams_never_play_a_bowl(tmp_path, monkeypatch):
     response = client.get(base + "/season/bowl-results")
     response.raise_for_status()
     assert all(not b["game"]["completed"] for b in response.json()["bowl_results"])
-    page = client.get(f"/stats/college/{sid}/playoffs")
-    page.raise_for_status()
-    assert "Playoff field (4 teams)" in page.text
-    assert "The postseason field is final" in page.text
-    assert "Scheduled" in page.text
+    # The postseason page shows one section at a time: the field, the
+    # results and the bowls each have their own view.
+    views = {v: client.get(f"/stats/college/{sid}/playoffs?view={v}") for v in ("field", "results", "bowls")}
+    for page in views.values():
+        page.raise_for_status()
+    assert "Playoff field (4 teams)" in views["field"].text
+    assert "The postseason field is final" in views["field"].text
+    assert "Scheduled" in views["results"].text + views["bowls"].text
     # The selected teams are retained even if the selector would now change.
     monkeypatch.setattr(Season, "get_playoff_teams",
                         lambda self, n=4: self.get_standings_sorted()[:n])

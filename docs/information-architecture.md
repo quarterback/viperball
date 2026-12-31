@@ -103,10 +103,16 @@ are sent to the right view.
 | Awards | National awards, All-CVL teams, Conference honors, Weekly honors (one week) | 18,884 px | about 3,900 px for a week |
 | Ratings | Composite, Each system, Most argued about, Conferences | 7,474 px | 1,334 to 3,172 px |
 | Injuries | Eight teams a page (was 25) | 11,978 px | 5,094 px |
+| Playoffs | Bracket, Field, Schedule and results, Bowl games | one long page | 933 px for the bracket |
 
 Heights are at 1440 by 900. Standings opens on the conference of the team
 you coach, or the first conference. Reading and editing are apart: Edit is
 its own view on a team and a player.
+
+The Playoffs page opens on the bracket, drawn the way a bracket is: early
+rounds on both edges, working in to the championship in the middle, with
+the champion named above the final. It fits one window. Each game opens its
+box score. Until the final is set, the rounds are listed in columns.
 
 A page that is one long table (Every team, Players, a roster) is left whole.
 It answers one question, and splitting it would break the comparison.

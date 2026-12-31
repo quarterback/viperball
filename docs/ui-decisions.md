@@ -25,3 +25,7 @@ Screens Ron approved or rejected, with the reason. Read before the next screen.
   until Ron asks.
 - **Long pages are split by section**, one on screen at a time. A single long
   table is left whole.
+- **The bracket is a screen of its own.** Ron sent a picture of a football
+  game's playoff screen: rounds on both sides, the championship in the
+  middle, all in one window. Viperball's bracket takes that form in its own
+  look. The other game's art, colours and logos were not copied.

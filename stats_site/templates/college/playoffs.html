@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
+{% import "college/_views.html" as vw %}
 {% block title %}Playoffs · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block breadcrumb %}
@@ -11,6 +12,25 @@
 {% block head %}
 {{ kit.css() }}
 <style>
+.pb-scroll { overflow-x: auto; padding: 4px 0 12px; }
+.pb-canvas { position: relative; margin: 0 auto; }
+.pb-lines { position: absolute; inset: 0; }
+.pb-lines path { fill: none; stroke: var(--fg-dim); stroke-width: 1.5; opacity: .55; }
+.pb-round { position: absolute; top: 0; font-size: 13px; font-weight: 600; color: var(--fg-dim); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-champ { position: absolute; text-align: center; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-champ b { color: var(--accent); font-weight: 700; }
+.pb-card { position: absolute; height: 56px; display: grid; grid-template-rows: 1fr 1fr; background: var(--bg-alt); border: 1px solid var(--fg-dim);
+  border-radius: 6px; overflow: hidden; color: inherit; text-decoration: none; }
+a.pb-card:hover, a.pb-card:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); text-decoration: none; }
+.pb-card.final { border-width: 2px; border-color: var(--accent); }
+.pb-team { display: grid; grid-template-columns: 20px 10px 1fr auto; align-items: center; gap: 5px; padding: 0 7px; font-size: 13px; min-width: 0; }
+.pb-team + .pb-team { border-top: 1px solid var(--border); }
+.pb-team i { width: 10px; height: 10px; border-radius: 2px; }
+.pb-seed { font-size: 12px; color: var(--fg-dim); text-align: right; font-variant-numeric: tabular-nums; }
+.pb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-team b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.pb-team.won .pb-name, .pb-team.won b { font-weight: 700; color: var(--fg-bright); }
+.pb-team.lost { color: var(--fg-dim); }
 .bracket { display: flex; gap: 28px; overflow-x: auto; padding: 4px 0 20px; -webkit-overflow-scrolling: touch; }
 .bracket-round { min-width: 250px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
 .bracket-round-label { font-size: 14px; font-weight: 600; color: var(--fg-dim); }
@@ -50,11 +70,19 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
   <div class="subtitle">{{ season_name }}</div>
 </div>
 
-{{ kit.tabs(session_id, 'playoffs') }}
+{% set tabs = [] %}
+{% if has_playoff %}{% set tabs = tabs + [('bracket', 'Bracket')] %}{% endif %}
+{% if playoff_field %}{% set tabs = tabs + [('field', 'Field')] %}{% endif %}
+{% if has_playoff %}{% set tabs = tabs + [('results', 'Schedule and results')] %}{% endif %}
+{% set tabs = tabs + [('bowls', 'Bowl games')] %}
+{% set view = request.query_params.get('view', '') %}
+{% if view not in tabs|map(attribute=0)|list %}{% set view = tabs[0][0] %}{% endif %}
+{{ vw.switch(tabs, view, 'Postseason') }}
 
 <div class="sk">
 
-{% if champion %}
+{# On the bracket the champion is named above the final, so the bracket fits the window. #}
+{% if champion and not (view == 'bracket' and tree) %}
 <div class="champion-banner vb-dark">
   <div class="label">National champion</div>
   <div class="name">{{ champion }}</div>
@@ -64,6 +92,7 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 {% if field_announced and not champion %}
 <p class="vb-meta">The postseason field is final. Games without scores have not been played.</p>
 {% endif %}
+{% if view == 'field' %}
 {% if playoff_field %}
 <h2 class="sk-first">Playoff field ({{ total_teams }} teams)</h2>
 <div class="table-scroll">
@@ -83,9 +112,30 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 </table>
 </div>
 {% endif %}
+{% endif %}{# end of view #}
 
 {% if has_playoff %}
-<h2{% if not playoff_field %} class="sk-first"{% endif %}>Playoff bracket</h2>
+{% if view == 'bracket' %}
+{% if not tree %}<h2{% if not playoff_field %} class="sk-first"{% endif %}>Playoff bracket</h2>{% endif %}
+{% if tree %}
+{# The bracket: early rounds on both edges, the championship in the middle.
+   router._playoff_tree works out where every card and line goes. #}
+<div class="pb-scroll" tabindex="0" role="group" aria-label="Playoff bracket">
+<div class="pb-canvas" style="width:{{ tree.width }}px;height:{{ tree.height }}px">
+  <svg class="pb-lines" width="{{ tree.width }}" height="{{ tree.height }}" aria-hidden="true">{% for d in tree.paths %}<path d="{{ d }}"/>{% endfor %}</svg>
+  {% for l in tree.labels %}<div class="pb-round" style="left:{{ l.x }}px;width:{{ tree.card_w }}px">{{ l.text }}</div>
+  {% endfor %}
+  {% if champion %}{% set fin = tree.cards|last %}<div class="pb-champ" style="left:{{ fin.x - 70 }}px;top:{{ fin.y - 32 }}px;width:{{ tree.card_w + 140 }}px">Champion: <b>{{ champion }}</b></div>{% endif %}
+  {% for c in tree.cards %}
+  <{% if c.href %}a href="{{ c.href }}"{% else %}div{% endif %} class="pb-card{% if c.final %} final{% endif %}" style="left:{{ c.x }}px;top:{{ c.y }}px;width:{{ tree.card_w }}px" aria-label="{{ c.label }}">
+    {% for t in c.teams %}<span class="pb-team{% if t.won %} won{% elif c.done %} lost{% endif %}" title="{{ t.name }}"><span class="pb-seed">{{ t.seed }}</span><i style="background:{{ t.color }}"></i><span class="pb-name">{{ t.name }}</span><b>{{ t.score }}</b></span>
+    {% endfor %}
+  </{{ 'a' if c.href else 'div' }}>
+  {% endfor %}
+</div>
+</div>
+<p class="vb-meta">Pick a game to open its box score.</p>
+{% else %}
 <div class="bracket">
   {% for week, games in rounds %}
   <div class="bracket-round">
@@ -117,8 +167,11 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
   </div>
   {% endfor %}
 </div>
+{% endif %}
+{% endif %}{# end of view #}
 
 {# Playoff fixtures and results #}
+{% if view == 'results' %}
 <h2>Playoff schedule and results</h2>
 <div class="table-scroll">
 <table>
@@ -160,6 +213,7 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
   </tbody>
 </table>
 </div>
+{% endif %}{# end of view #}
 
 {% elif phase in ['bowls_pending', 'playoffs_pending', 'regular', 'portal'] %}
 <div class="empty">The playoff bracket will be announced at the end of the regular season.</div>
@@ -167,6 +221,7 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 <div class="empty">No playoff data available.</div>
 {% endif %}
 
+{% if view == 'bowls' %}
 {% if has_bowls %}
 <h2>Bowl games</h2>
 {% set premier = [] %}
@@ -203,6 +258,7 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 <h2>Bowl games</h2>
 <p class="vb-meta">No bowl games scheduled this season.</p>
 {% endif %}
+{% endif %}{# end of view #}
 
 </div>
 {% endblock %}
