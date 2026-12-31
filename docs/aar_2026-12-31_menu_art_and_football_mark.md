@@ -119,3 +119,13 @@ the pool from the list of files, never from a count. The banner maker in
 `engine/banner_generator.py` was not changed; if it is run to fill missing
 numbers it may draw lettering again.
 
+## Forty one more pictures
+
+Ron sent pictures in batches and asked for them to be held until he said go.
+On go, 41 went into `stats_site/static/photos/`, with no code change.
+The pool is 71 pictures beside 224 pixel banners, so about
+one header in four is now one of Ron's pictures. The new ones include rain,
+snow, old time and 1950s crowds, and five drawn or cut paper pictures. Two
+show a readable word on a sign or end zone; Ron had said real lettering in
+the pictures does not matter to him, so they are in.
+
