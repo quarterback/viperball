@@ -1,0 +1,18 @@
+{# One section of a page on screen at a time. The switch sits in the same
+   place on every page that has one, and each view has its own address, so
+   Back returns to the view you were on. #}
+{% macro switch(items, current, label='Sections', keep=None) %}
+<nav class="vb-views" aria-label="{{ label }}">
+  {% for key, text in items %}<a href="?view={{ key }}{% if keep %}{% for k, v in keep.items() %}{% if v %}&amp;{{ k }}={{ v|urlencode }}{% endif %}{% endfor %}{% endif %}"{% if key == current %} class="on" aria-current="page"{% endif %}>{{ text }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{# Old links pointed at a section's heading on the long page. Send them to
+   the view that holds that section now. #}
+{% macro old_anchors(map) %}
+<script>
+(function(){ var m = {{ map|tojson }}, h = location.hash.slice(1);
+  if (h && m[h] && !document.getElementById(h)) location.replace(location.pathname + '?view=' + m[h] + '#' + h); })();
+</script>
+{% endmacro %}

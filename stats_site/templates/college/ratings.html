@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
 {% import "_pager.html" as pg with context %}
+{% import "college/_views.html" as vw %}
 {% block title %}Ratings · {{ season_name }} · Viperball Stats{% endblock %}
 
 {% block head %}
@@ -42,6 +43,11 @@
 
 {% if composites %}
 
+{# Drawn with no request (a test, an export), every section shows. #}
+{% set view = request.query_params.get('view', 'composite') if request else 'everything' %}
+{% if view not in ('composite', 'systems', 'argued', 'conferences', 'everything') %}{% set view = 'composite' %}{% endif %}
+{% if request %}{{ vw.switch([('composite', 'Composite'), ('systems', 'Each system'), ('argued', 'Most argued about'), ('conferences', 'Conferences')], view, 'Ratings') }}{% endif %}
+{% if view in ('composite', 'systems', 'everything') %}
 <p class="sk-note">The mean, median and σ use all {{ composites[0].method_ranks|length }} active ranking systems, shown in the grid below. Pick a column heading to sort by that system. A high σ means the systems disagree about that team.</p>
 {{ kit.pills('Show', [
   ('/stats/college/' ~ session_id ~ '/ratings' ~ qs(request, top=25, page=None), 'Top 25', top == 25),
@@ -53,8 +59,10 @@
 <div class="sk-tools">{{ pg.conf_form(conferences, conference) }}{{ kit.finder(label='Find a team on this page') }}</div>
 <p class="vb-meta sk-none" id="sk-none" hidden>No teams on this page match.</p>
 {{ pg.pager(pager, 'Teams', 'Team pages, top') }}
+{% endif %}{# end of view #}
 
 {# ── Summary table: Composite + metadata ── #}
+{% if view in ('composite', 'everything') %}
 <h2 class="sk-first">Composite rankings, top {{ top }}</h2>
 <div class="table-scroll">
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
@@ -93,6 +101,8 @@
 
 {# ── Full comparison grid: one column per ranking system ── #}
 {{ pg.pager(pager, 'Teams', 'Team pages, after composite') }}
+{% endif %}{# end of view #}
+{% if view in ('systems', 'everything') %}
 <h2>Rank in each system</h2>
 <p class="sk-note">
   Pick a system heading to sort the table by it. Colors: <span class="stat-elite">top 5</span>, <span class="stat-good">top 25</span>, <span class="stat-bad">below 50</span>.
@@ -197,6 +207,8 @@
 </div>
 
 {# ── Most controversial teams ── #}
+{% endif %}{# end of view #}
+{% if view in ('argued', 'everything') %}
 {% set controversial = all_composites|sort(attribute='std_dev', reverse=true) %}
 {% if controversial|length > 5 %}
 <h2>Most argued about teams</h2>
@@ -235,8 +247,10 @@
 </table>
 </div>
 {% endif %}
+{% endif %}{# end of view #}
 
 {# ── Conference Rankings (Massey-style) ── #}
+{% if view in ('conferences', 'everything') %}
 {% if conference_rankings and conference_rankings|length > 1 %}
 <h2>Conference rankings</h2>
 <p class="sk-note">
@@ -276,6 +290,7 @@
 </table>
 </div>
 {% endif %}
+{% endif %}{# end of view #}
 
 {% else %}
 <div class="empty">Not enough games yet for composite ratings. Play at least 4 games.</div>

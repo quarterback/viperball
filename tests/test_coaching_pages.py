@@ -24,7 +24,7 @@ def test_coaching_pages_and_career_history(tmp_path,monkeypatch):
     record_season(oc,"oc",2025,"Previous Program",8,4,
         {"games":12,"expected":6.5,"actual":8,"above_expectation":.125})
     team_url=f"/stats/college/{sid}/team/{quote('Gonzaga')}"
-    team=client.get(team_url)
+    team=client.get(team_url+"?view=staff")    # staff has its own view of the team page
     assert team.status_code==200
     assert "Coaching Staff" in team.text and "Reputation" in team.text and "Former HC" in team.text
     head=client.get(f"/stats/college/{sid}/coach/Gonzaga/head_coach")

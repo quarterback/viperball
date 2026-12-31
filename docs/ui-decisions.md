@@ -1,0 +1,27 @@
+# UI decisions
+
+Screens Ron approved or rejected, with the reason. Read before the next screen.
+
+## Getting around (December 31, 2026)
+
+- **Rejected: a website bar.** Thirteen modes listed across the top of every
+  page. None of them was the game being played, so players got lost and
+  restarted the game.
+- **Rejected: patching that bar.** A second row with the season's sections,
+  and later a Menu button that folded the modes away. Ron: it is "broken as
+  is", and the menus should come from how game menus are designed.
+- **Approved model: Tony La Russa Baseball.** One bar of a few named menus
+  that drop down, the same on every screen. Ron: "it's not complicated. we
+  can improve a model that worked".
+- **Not the model: Out of the Park.** It does not work for Ron. Its three
+  rows of menus and tabs were not copied. Its always present play button was.
+- **Football Manager** is cluttered, but hiding things behind menus makes it
+  easier to find your way. The long lists live inside menus for that reason.
+- **Words, not signs.** Back, Forward and Menu are written out. No arrows and
+  no three line menu sign. This follows Ron's Scrumptious UI guide.
+- **Scrumptious UI** is used for navigation rules and its layout checker. It
+  is not used to restyle the site.
+- **Pro and WVL are on ice.** Not tested in a long time. Do not rework them
+  until Ron asks.
+- **Long pages are split by section**, one on screen at a time. A single long
+  table is left whole.

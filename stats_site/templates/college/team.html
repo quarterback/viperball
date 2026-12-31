@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_tactics.html" import call_detail %}
+{% import "college/_views.html" as vw %}
 {% block title %}{{ team.name }} {{ team.mascot }} roster, Viperball Stats{% endblock %}
 
 {% block head %}
@@ -125,18 +126,20 @@
   {% endif %}
 </div>
 
-<nav class="tm-nav" aria-label="Team sections">
-  <a class="on" href="#roster-h">Roster</a>
-  {% if coaching_staff %}<a href="#staff-h">Staff</a>{% endif %}
-  {% if nil %}<a href="#office-h">Front office</a><a href="#pay-h">Pay</a>{% endif %}
-  <a href="#schedule-h">Schedule</a>
-  {% if record or team_stats %}<a href="#stats-h">Stats</a>{% endif %}
-  {% if season_tactics or installation %}<a href="#tactics-h">Tactics</a>{% endif %}
-  <a href="#players-h">Player stats</a>
-  <a href="#program-h">Program</a>
-</nav>
+{# One part of the team on screen at a time. #}
+{% set tabs = [('roster', 'Roster')] %}
+{% if coaching_staff or nil %}{% set tabs = tabs + [('staff', 'Staff and front office' if nil else 'Staff')] %}{% endif %}
+{% set tabs = tabs + [('schedule', 'Schedule')] %}
+{% if record or team_stats %}{% set tabs = tabs + [('stats', 'Team stats')] %}{% endif %}
+{% if season_tactics or installation or field_width %}{% set tabs = tabs + [('tactics', 'Tactics')] %}{% endif %}
+{% set tabs = tabs + [('players', 'Player stats'), ('program', 'Program'), ('edit', 'Edit')] %}
+{% set view = request.query_params.get('view') or ('players' if request.query_params.get('sort') else 'roster') %}
+{% if view not in tabs|map(attribute=0)|list %}{% set view = 'roster' %}{% endif %}
+{{ vw.switch(tabs, view, 'Team sections') }}
+{{ vw.old_anchors({'roster-h': 'roster', 'shape-h': 'roster', 'front-h': 'roster', 'staff-h': 'staff', 'office-h': 'staff', 'pay-h': 'staff', 'schedule-h': 'schedule', 'stats-h': 'stats', 'tactics-h': 'tactics', 'players-h': 'players', 'program-h': 'program', 'edit-h': 'edit'}) }}
 
 {# ── Roster shape: every overall, highest to lowest ── #}
+{% if view == 'roster' %}
 {% set by_ovr = sorted_roster|sort(attribute='overall', reverse=true) %}
 {% if by_ovr %}
 {% set n_hi = by_ovr|selectattr('overall', 'ge', 65)|list|length %}
@@ -220,8 +223,10 @@
   </table>
   </div>
 </section>
+{% endif %}{# end of view #}
 
 {# ── Staff ── #}
+{% if view == 'staff' %}
 {% if coaching_staff %}
 {% set role_names = {'head_coach': 'Head coach', 'oc': 'Offensive coordinator', 'dc': 'Defensive coordinator', 'stc': 'Special teams coordinator'} %}
 <section aria-labelledby="staff-h" class="vb-stack" style="gap:18px">
@@ -373,8 +378,10 @@
   </div>
 </section>
 {% endif %}
+{% endif %}{# end of view #}
 
 {# ── Schedule ── #}
+{% if view == 'schedule' %}
 <section aria-labelledby="schedule-h">
   <h2 id="schedule-h">Schedule</h2>
   {% if played|length >= 3 %}
@@ -410,8 +417,10 @@
   </table>
   </div>
 </section>
+{% endif %}{# end of view #}
 
 {# ── Team stats ── #}
+{% if view == 'stats' %}
 {% if record or team_stats %}
 <section aria-labelledby="stats-h" class="tm-sec">
   <h2 id="stats-h">Stats{% if team_stats %} <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ team_stats.games_played }} games</span>{% endif %}</h2>
@@ -532,8 +541,10 @@
   {% endif %}
 </section>
 {% endif %}
+{% endif %}{# end of view #}
 
 {# ── Tactics and installation ── #}
+{% if view == 'tactics' %}
 {% if (installation and (installation.offense or installation.defense)) or season_tactics %}
 <section aria-labelledby="tactics-h" class="tm-sec">
 <h2 id="tactics-h">Tactics</h2>
@@ -630,11 +641,13 @@
 {% include "_field_width.html" %}
 </section>
 {% endif %}
+{% endif %}{# end of view #}
 
 {# ── Player season stats, sortable ── #}
+{% if view == 'players' %}
 <section aria-labelledby="players-h" class="tm-sec">
 <h2 id="players-h">Player stats</h2>
-{% macro sortlink(key, label) %}<a href="/stats/college/{{ session_id }}/team/{{ team_name }}?sort={{ key }}#players-h" {% if sort == key %}class="on" aria-current="true"{% endif %}>{{ label }}</a>{% endmacro %}
+{% macro sortlink(key, label) %}<a href="/stats/college/{{ session_id }}/team/{{ team_name }}?view=players&amp;sort={{ key }}" {% if sort == key %}class="on" aria-current="true"{% endif %}>{{ label }}</a>{% endmacro %}
 <div class="tm-sorts" role="group" aria-label="Sort player stats">
   <div><strong>Offense</strong>{% for key, label in [('all_purpose_yards', 'All purpose yards'), ('rushing_yards', 'Rushing yards'), ('yards', 'Yards'), ('tds', 'Touchdowns'), ('touches', 'Touches'), ('rush_carries', 'Carries'), ('rushing_tds', 'Rushing TD'), ('ypc', 'Yards a touch'), ('fumbles', 'Fumbles')] %}{{ sortlink(key, label) }}{% endfor %}</div>
   <div><strong>Laterals</strong>{% for key, label in [('laterals', 'Thrown'), ('lateral_rec', 'Caught'), ('lateral_tds', 'Touchdowns')] %}{{ sortlink(key, label) }}{% endfor %}
@@ -702,8 +715,10 @@
 </table>
 </div>
 </section>
+{% endif %}{# end of view #}
 
 {# ── Program: chemistry, academics, postseason, history, awards ── #}
+{% if view == 'program' %}
 <section aria-labelledby="program-h" class="tm-sec">
 <h2 id="program-h">Program</h2>
 
@@ -826,8 +841,10 @@
 </div>
 {% endif %}
 </section>
+{% endif %}{# end of view #}
 
 {# Edit controls #}
+{% if view == 'edit' %}
 <section aria-labelledby="edit-h" class="tm-edit">
 <h2 id="edit-h">Edit team</h2>
 <div class="control-panel">
@@ -877,5 +894,6 @@
   </details>
 </div>
 </section>
+{% endif %}{# end of view #}
 </div>
 {% endblock %}

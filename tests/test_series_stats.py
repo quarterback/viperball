@@ -131,7 +131,7 @@ def test_pages_show_series_stats_and_no_wpa(tmp_path, monkeypatch):
     for stat in ("kick_pass_yards", "def_ints", "series_plays", "disruption", "all_purpose_yards"):
         leaders = mcp_server.get_leaders(stat=stat, session_id=sid)["leaders"]
         assert leaders[0]["value"] == max(p[stat] for p in rows), stat
-    card = client.get(prefix + "/player/" + passer["team"] + "/" + passer["name"])
+    card = client.get(prefix + "/player/" + passer["team"] + "/" + passer["name"] + "?view=detail")
     assert card.status_code == 200 and "Yards per attempt" in card.text
     digest = client.get(data + "/digest.md").text
     assert "#### Kick passing" in digest and passer["name"] in digest

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "college/_views.html" as vw %}
 {% block title %}{{ player.name }}, {{ team_name }}, Viperball Stats{% endblock %}
 
 {% block head %}
@@ -119,6 +120,17 @@
 </nav>
 {% endif %}
 
+{% set tabs = [('overview', 'Overview')] %}
+{% if tape %}{% set tabs = tabs + [('tape', 'Tape')] %}{% endif %}
+{% if season_totals.games > 0 %}{% set tabs = tabs + [('detail', 'Season detail')] %}{% endif %}
+{% if player.get('chemistry') %}{% set tabs = tabs + [('chemistry', 'Chemistry')] %}{% endif %}
+{% if awards or player_awards or (card and card.get('career_seasons')) or intl_data %}{% set tabs = tabs + [('career', 'Awards and career')] %}{% endif %}
+{% set tabs = tabs + [('edit', 'Edit')] %}
+{% set view = request.query_params.get('view', 'overview') %}
+{% if view not in tabs|map(attribute=0)|list %}{% set view = 'overview' %}{% endif %}
+{{ vw.switch(tabs, view, 'Player sections', {'ratings': request.query_params.get('ratings', '')}) }}
+{{ vw.old_anchors({'tape-h': 'tape', 'detail-h': 'detail', 'chem-h': 'chemistry', 'awards-h': 'career', 'career-h': 'career', 'intl-h': 'career', 'edit-h': 'edit'}) }}
+{% if view == 'overview' %}
 {% if can_scout %}{% include "_ratings_toggle.html" %}{% endif %}
 <div class="pl-cols">
 {% if fog %}
@@ -237,6 +249,8 @@
 </section>
 </div>
 
+{% endif %}{# end of view #}
+{% if view == 'tape' %}
 {# ── Her tape: plays from every game's play by play or compact tape ── #}
 {% if tape %}
 {% set kind_names = {'carries': 'Carries', 'kick_passes': 'Kick passes', 'laterals': 'Laterals', 'kicks': 'Kicks', 'defense': 'Defense', 'scores': 'Scores', 'other': 'Other'} %}
@@ -277,8 +291,10 @@
   </script>
 </section>
 {% endif %}
+{% endif %}{# end of view #}
 
 {# ── Season detail by part of the game ── #}
+{% if view == 'detail' %}
 {% if season_totals.games > 0 %}
 {% set st = season_totals %}
 <section aria-labelledby="detail-h">
@@ -384,8 +400,10 @@
 </div>
 </section>
 {% endif %}
+{% endif %}{# end of view #}
 
 {# ── Team chemistry ── #}
+{% if view == 'chemistry' %}
 {% set chem = player.get('chemistry', {}) %}
 {% if chem %}
 {% set trend = {'rising': 'Rising', 'stable': 'Steady', 'declining': 'Falling'} %}
@@ -438,8 +456,10 @@
 </details>
 </section>
 {% endif %}
+{% endif %}{# end of view #}
 
 {% set awards = player.get('career_awards', []) %}
+{% if view == 'career' %}
 {% if awards or player_awards %}
 <section aria-labelledby="awards-h">
 <h2 id="awards-h">Awards</h2>
@@ -518,8 +538,10 @@
 {% endif %}
 </section>
 {% endif %}
+{% endif %}{# end of view #}
 
 {% set po = player_obj %}
+{% if view == 'edit' %}
 <section aria-labelledby="edit-h">
 <h2 id="edit-h">Edit player</h2>
 <div class="control-panel">
@@ -564,5 +586,6 @@
   </details>
 </div>
 </section>
+{% endif %}{# end of view #}
 </div>
 {% endblock %}

@@ -135,7 +135,7 @@ def test_setup_pick_reaches_the_games_and_the_pages(tmp_path, monkeypatch):
     book = season.team_installations[mine]["delta_schemes"]
     assert book["pkd"] == "pkd_funnel" and book["chosen_by"]["pkd"] == "program"
 
-    page = client.get(f"/stats/college/{sid}/team/{mine}").text
+    page = client.get(f"/stats/college/{sid}/team/{mine}?view=staff").text
     assert "Delta units" in page and "Funnel" in page and "program&#39;s pick" in page
     assert "Power play " in page and "Penalty kill " in page
     stats = client.get(f"/stats/college/{sid}/team-stats?cat=delta").text

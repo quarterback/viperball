@@ -76,3 +76,59 @@ Tools, Archives and Credits. No page scrolled sideways.
 Found along the way and left alone: My Team opens the first season in
 memory, which may not be the one you are playing when two are loaded.
 
+
+
+## The menu bar, and the long pages
+
+Ron's answer to the short bar: stop patching. Go back to how game menus are
+designed. Tony La Russa Baseball is the model, Out of the Park is not, and
+Football Manager is right to hide things. Split the long pages now. Pro and
+WVL go on ice. Scrumptious UI may help, but not for everything and without
+breaking things.
+
+What was read first: the pictures of Tony La Russa Baseball 2, 3 and 4, High
+Heat 2004 and Out of the Park kept from the earlier study, Out of the Park's
+manual pages for its League, Team, Manager and Play menus, Football
+Manager's own note on its navigation, and the Scrumptious UI guides for
+navigation and layout. Baseball Mogul's help pages could not be reached.
+
+What changed.
+
+1. One menu bar on every page (`router._menu_bar`, drawn by `base.html`):
+   Back, Forward, the football, the menus Game, Season, Stats, My team,
+   Dynasty, Biscuit and Tools, the game's name, the play button and Theme.
+   The second row is gone. The bar is 54 px tall everywhere.
+2. The menus stay the same on pages outside the game. The page remembers the
+   game you were last in.
+3. The play button is on every page and names the next step.
+4. Standings, team, player, awards and ratings pages show one section at a
+   time (`college/_views.html`). Injuries shows eight teams a page.
+5. `docs/information-architecture.md` is rewritten. `docs/ui-decisions.md`
+   is new and records what Ron approved and rejected.
+6. `tests/test_menu_bar.py` replaces the game bar test. Six older tests that
+   read a section from a page's first view now ask for that section's view.
+
+How it was checked.
+
+- Every view of the five split pages was opened: 40 views, all loaded, none
+  scrolled sideways.
+- The bar was walked by hand in a browser: open a menu, move along the bar,
+  Escape, the arrow keys, Stats then Players, a team, its Schedule, Back,
+  Biscuit, Search, the game's name, My team, and the play button, which
+  started week 12 and came back reading Simulate week 13.
+- 260 pages were walked from the main menu: no errors, and the bar on all
+  but one, which was not identified.
+- The Scrumptious UI checker ran on four pages at 19 widths. The bar has no
+  arrows, no low contrast text and no sideways scroll.
+- Windows 1280, 1100, 1000 and 390 wide were looked at.
+
+What the checker found in the pages themselves, left alone: faint edges on
+two form fields, small link targets in the path at the top of a page, more
+than eight text sizes, arrows in the season overview's text, and a 3 px
+sideways scroll on the season overview on a phone.
+
+Not checked: the desktop window itself, a dynasty played in a browser, and
+the national awards views, which are empty until a season ends.
+
+Three tests fail with and without this work and were left alone:
+`test_sc_lines_and_careers` (two) and `test_sc_pay_and_hiring` (one).

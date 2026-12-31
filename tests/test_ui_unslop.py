@@ -66,7 +66,7 @@ def test_polished_pages_render(tmp_path, monkeypatch):
     week=season.get_last_completed_week()
     human_url=prefix+"/game/"+str(hg.week)+"/"+str([g for g in season.schedule if g.week==hg.week].index(hg))
     pages={"/stats/":"home-leagues",prefix+"/":"UI verification season",
-        prefix+"/team/"+quote(names[0],safe=""):"Coaching Staff",
+        prefix+"/team/"+quote(names[0],safe="")+"?view=staff":"Coaching Staff",
         human_url:"pbp-row",
         prefix+"/luck":"Actual wins minus expected wins",
         prefix+"/schedule":"matchup-list",

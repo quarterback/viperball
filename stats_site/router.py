@@ -859,20 +859,30 @@ templates.env.globals["qs"] = _qs
 # team, player, game or coach page had no way back to Standings or the
 # Schedule. base.html draws it from this; nothing else needs to pass it.
 
-_GAME_PAGES = [("", "Overview"), ("standings", "Standings"), ("schedule", "Schedule"),
-               ("polls", "Polls"), ("players", "Players"), ("team-stats", "Team stats"),
-               ("playoffs", "Playoffs")]
-_GAME_MORE = [("newspaper", "Newspaper"), ("awards", "Awards"), ("injuries", "Injuries"),
-              ("bracketology", "Bracketology"), ("ratings", "Ratings"), ("kenpom", "KenPom"),
-              ("luck", "Luck"), ("analytics", "Analytics"), ("referees", "Referees"),
-              ("biscuit", "Biscuit"), ("compare", "Compare"), ("data", "Export")]
+# ── The menu bar ──
+# One bar on every page, the way Tony La Russa Baseball and the other desktop
+# sports games do it: a few named menus that drop down, the game you are in,
+# and the button that plays the next step. Ron asked for this on December 31,
+# 2026, after two rounds of patching a website-style bar. What each menu
+# holds is in docs/information-architecture.md.
+
+_SEASON_MENU = [("", "Overview"), ("schedule", "Schedule"), ("standings", "Standings"),
+                ("polls", "Polls"), ("playoffs", "Playoffs"), ("bracketology", "Bracketology"),
+                ("awards", "Awards"), ("injuries", "Injuries"), ("newspaper", "Newspaper")]
+_STATS_MENU = [("players", "Players"), ("team-stats", "Team stats"), ("ratings", "Ratings"),
+               ("kenpom", "KenPom"), ("luck", "Luck"), ("analytics", "Analytics"),
+               ("referees", "Referees"), ("compare", "Compare"), ("data", "Export data")]
+# A page reached from a list lights up the list it came from.
 _GAME_ALIASES = {"scores": "schedule", "week": "schedule", "game": "schedule",
                  "preview": "schedule", "live": "schedule", "referee": "referees",
                  "alumni-profile": "alumni"}
+_PLAY_STEPS = {"portal": ("skip_portal", "Start the season"),
+               "bowls_pending": ("bowls", "Play bowls"),
+               "playoffs_pending": ("playoffs", "Play playoffs")}
 
 
 def _my_team_sid():
-    """The game My Team works on, or None when no team is coached."""
+    """The game My Team works on, or None when there is none."""
     try:
         from api.main import _get_my_team_session
         return _get_my_team_session()[1]
@@ -880,63 +890,123 @@ def _my_team_sid():
         return None
 
 
-def _game_bar(request):
-    """The loaded game's own menu, or None on a page outside a game."""
+def _current_game(request):
+    """The game this page belongs to. Failing that, the game last played in
+    this window (the page sets a cookie), and failing that the newest one.
+    Returns (session id, session, inside), where inside says the page itself
+    is part of the game."""
     parts = [x for x in request.url.path.split("/") if x]
-    if len(parts) < 2 or parts[0] != "stats":
-        return None
-    mine = _my_team_sid()
-    if parts[1] == "my-team":
-        # My Team works on one game without naming it in the address.
-        if not mine:
-            return None
-        mode, sid = "my-team", mine
-        parts = parts[:2] + [sid]
-    elif len(parts) >= 3 and parts[1] in ("college", "dynasty", "nil"):
-        mode, sid = parts[1], parts[2]
-    else:
-        return None
-    if len(sid) != 36 or sid.count("-") != 4:        # /college/new and the like
-        return None
     try:
-        sess = _get_api()["sessions"].get(sid)
+        sessions = _get_api()["sessions"]
     except Exception:
-        sess = None
-    if not sess:
+        return None, None, False
+
+    def ok(sid):
+        sess = sessions.get(sid) if sid else None
+        if sess and (sess.get("season") is not None or sess.get("dynasty") is not None):
+            return sess
         return None
-    season, dynasty = sess.get("season"), sess.get("dynasty")
-    if dynasty is not None:
-        name = f"{dynasty.dynasty_name}, year {dynasty.current_year}"
-        hub = f"/stats/dynasty/{sid}/"
-    elif season is not None:
-        name, hub = getattr(season, "name", "Season"), f"/stats/college/{sid}/"
-    else:
-        return None
-    here = parts[3] if len(parts) > 3 else ""
+
+    sid, inside = None, False
+    if len(parts) >= 3 and parts[0] == "stats" and parts[1] in ("college", "dynasty", "nil") and ok(parts[2]):
+        sid, inside = parts[2], True
+    elif len(parts) >= 2 and parts[0] == "stats" and parts[1] == "my-team":
+        sid = _my_team_sid()
+        inside = ok(sid) is not None
+    if not ok(sid):
+        sid = request.cookies.get("vb_game", "")
+    if not ok(sid):
+        sid = next((k for k in reversed(list(sessions)) if ok(k)), None)
+    return sid, ok(sid), inside
+
+
+def _menu_bar(request):
+    """What the menu bar shows on this page: the menus, the game and the
+    button that plays the next step."""
+    path = request.url.path
+    parts = [x for x in path.split("/") if x]
+    mode = parts[1] if len(parts) > 1 else ""
+    sid, sess, inside = _current_game(request)
+    in_college = inside and mode == "college"
+    here = parts[3] if in_college and len(parts) > 3 else ""
     here = _GAME_ALIASES.get(here, here)
-    base = f"/stats/college/{sid}/"
+    sep = {"sep": True}
 
-    def row(pages, on_mode="college"):
-        return [{"href": base + slug, "label": label,
-                 "on": mode == on_mode and slug == here} for slug, label in pages]
+    def item(href, label, on=False):
+        return {"href": href, "label": label, "on": bool(on)}
 
-    items, more = [], []
-    if season is not None:
-        items = row(_GAME_PAGES)
-        more = row(_GAME_MORE)
+    menus = [{"label": "Game", "items": [
+        item("/stats/", "Main menu", path.rstrip("/") == "/stats"),
+        item("/stats/saves", "Saves", mode == "saves"), sep,
+        item("/stats/college/", "College seasons", mode == "college" and not inside),
+        item("/stats/dynasty/", "Dynasties", mode == "dynasty" and not inside),
+        item("/stats/pro/", "Pro", mode == "pro"),
+        item("/stats/wvl/", "WVL", mode == "wvl"),
+        item("/stats/high-school/", "High School", mode == "high-school"),
+        item("/stats/international/", "International", mode == "international"), sep,
+        item("/stats/archives/", "Archives", mode == "archives"),
+        item("/stats/credits", "Credits", mode == "credits")]}]
+    game = play = None
+    if sess:
+        season, dynasty = sess.get("season"), sess.get("dynasty")
+        base = f"/stats/college/{sid}/"
         if dynasty is not None:
-            more.insert(1, {"href": base + "alumni", "label": "Alumni",
-                            "on": mode == "college" and here == "alumni"})
-    if sid == mine:
-        items.insert(1, {"href": "/stats/my-team/", "label": "My team", "on": mode == "my-team"})
-    if dynasty is not None:
-        items.insert(0, {"href": hub, "label": "Dynasty", "on": mode == "dynasty"})
-        more.append({"href": f"/stats/nil/{sid}/", "label": "Finances", "on": mode == "nil"})
-    return {"name": name, "hub": hub, "items": items, "more": more,
-            "more_on": any(m["on"] for m in more)}
+            game = {"name": f"{dynasty.dynasty_name}, year {dynasty.current_year}",
+                    "hub": f"/stats/dynasty/{sid}/", "sid": sid, "inside": inside}
+        else:
+            game = {"name": getattr(season, "name", "Season"), "hub": base, "sid": sid, "inside": inside}
+
+        def rows(pages):
+            return [item(base + slug, label, in_college and slug == here) for slug, label in pages]
+
+        if season is not None:
+            menus.append({"label": "Season", "items": rows(_SEASON_MENU)})
+            menus.append({"label": "Stats", "items": rows(_STATS_MENU)})
+        if season is not None and _my_team_sid() == sid:
+            sub = parts[2] if mode == "my-team" and len(parts) > 2 else ""
+            menus.append({"label": "My team", "items": [
+                item("/stats/my-team/", "Team home", mode == "my-team" and sub == ""),
+                item("/stats/my-team/retention", "Retention", sub == "retention"),
+                item("/stats/my-team/portal", "Transfer portal", sub == "portal"),
+                item("/stats/my-team/finalize", "Finalize and play", sub == "finalize")]})
+        if dynasty is not None:
+            menus.append({"label": "Dynasty", "items": [
+                item(game["hub"], "Dynasty home", inside and mode == "dynasty"),
+                item(base + "alumni", "Alumni", in_college and here == "alumni"),
+                item(f"/stats/nil/{sid}/", "Finances and NIL", inside and mode == "nil")]})
+        menus.append({"label": "Biscuit", "items": [
+            item("/stats/biscuit", "Biscuit", mode == "biscuit"),
+            item(base + "biscuit", "Bets on this season", in_college and here == "biscuit")]})
+        try:
+            if season is not None:
+                from api import sim_jobs
+                job = sim_jobs.get(sid)
+                phase = sess.get("phase")
+                if job is not None and job.running:
+                    play = {"running": True, "href": base}
+                elif phase == "regular":
+                    play = {"what": "week", "label": f"Simulate week {season.get_last_completed_week() + 1}"}
+                elif phase in _PLAY_STEPS:
+                    play = dict(zip(("what", "label"), _PLAY_STEPS[phase]))
+                if play is not None:
+                    play["action"] = base + "advance"
+        except Exception:
+            play = None
+    else:
+        menus.append({"label": "Biscuit", "items": [item("/stats/biscuit", "Biscuit", mode == "biscuit")]})
+    menus.append({"label": "Tools", "items": [
+        item("/stats/search", "Search", mode == "search"),
+        item("/stats/game-sim", "Quick game", mode == "game-sim"),
+        item("/stats/charts", "Charts", mode == "charts"),
+        item("/stats/compare", "Compare", mode == "compare"),
+        item("/stats/export", "Export", mode == "export"),
+        item("/stats/editor/", "Editor", mode == "editor")]})
+    for m in menus:
+        m["on"] = any(i.get("on") for i in m["items"])
+    return {"menus": menus, "game": game, "play": play}
 
 
-templates.env.globals["game_bar"] = _game_bar
+templates.env.globals["menu_bar"] = _menu_bar
 
 
 def _paginate(rows, request, per_page: int = LIST_PAGE, param: str = "page", anchor: str = ""):
@@ -3312,20 +3382,30 @@ def college_week(request: Request, session_id: str, week: int):
 
 
 @router.get("/college/{session_id}/standings", response_class=HTMLResponse)
-def college_standings(request: Request, session_id: str):
+def college_standings(request: Request, session_id: str, view: str = "",
+                      conference: str = "", conf: str = ""):
+    """One conference at a time, or every team in one table. The page used to
+    draw every conference and both league tables at once (about 48,000
+    pixels tall with 31 conferences)."""
     api = _get_api()
     sess = api["get_session"](session_id)
     season = api["require_season"](sess)
     standings = api["serialize_standings"](season)
+    view = view if view in ("all", "efficiency") else "conference"
+    names = sorted(season.conferences)
+    pick = conference or conf
+    if pick not in season.conferences:
+        humans = set(season.human_teams or [])
+        pick = next((c for c in names if humans & set(season.conferences[c])), names[0] if names else "")
     conferences = {}
-    for conf_name, conf_teams in season.conferences.items():
-        conf_standings = season.get_conference_standings(conf_name)
-        conferences[conf_name] = [api["serialize_team_record"](r) for r in conf_standings]
+    if view == "conference" and pick:
+        conferences[pick] = [api["serialize_team_record"](r) for r in season.get_conference_standings(pick)]
 
     extra = _standings_extra(season)
     return templates.TemplateResponse("college/standings.html", _ctx(
         request, section="college", session_id=session_id,
         standings=standings, conferences=conferences, extra=extra,
+        view=view, conference=pick, conference_names=names,
         human_teams=set(season.human_teams or []),
         season_name=getattr(season, "name", "Season"),
         nil_session=sess.get("dynasty") is not None,
@@ -6748,7 +6828,8 @@ def college_injuries(request: Request, session_id: str, conference: str = "", sh
         team_rows = [r for r in team_rows if r["injuries"]]
     if q.strip():
         team_rows = [r for r in team_rows if q.strip().lower() in r["team"].lower()]
-    page_rows, pager = _paginate(team_rows, request, per_page=25)
+    # Eight teams a page. Twenty-five made the report about thirteen screens tall.
+    page_rows, pager = _paginate(team_rows, request, per_page=8)
 
     return templates.TemplateResponse("college/injuries.html", _ctx(
         request, section="college", session_id=session_id,
