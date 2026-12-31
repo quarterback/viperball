@@ -129,3 +129,9 @@ snow, old time and 1950s crowds, and five drawn or cut paper pictures. Two
 show a readable word on a sign or end zone; Ron had said real lettering in
 the pictures does not matter to him, so they are in.
 
+
+## Credits get their own page
+
+Ron asked for credits to have their own place in each game, not a line on
+every page. The credit moved from the footer sentence to `/stats/credits`,
+reached from Credits on the main menu and a Credits link in the footer.
