@@ -97,3 +97,25 @@ one has been made. With 250 banners and 30 photos, about one header in nine
 is a photo, and that share grows as photos are added. The main menu and the
 wait screens still show photos only.
 
+## Garbled banners removed
+
+Ron asked for the pixel banners with garbled lettering to go. All 250 were
+laid out on numbered sheets and looked at. Five designs carry readable
+gibberish on a sign, scoreboard or ribbon board, and each exists in several
+recoloured or mirrored copies, 26 files in all:
+
+- The stadium with a lettered sign and scoreboard: 000, 002, 056, 100, 102,
+  156, 200, 202.
+- The scoreboard reading two made up words: 006, 012, 106, 112, 206, 212.
+- The purple floodlit stadium with a lettered sign: 010, 020, 110, 120, 210,
+  220.
+- The stand with four lettered boards: 018, 118, 218.
+- The red stand with lettered ribbon boards: 037, 137, 237.
+
+Those files were deleted. Kept: the banner whose screen says LIVE, which is
+a real word, and the locker room, whose nameplates are too small to read.
+The numbering now has gaps, so `_banner_url_for` and the sprites page take
+the pool from the list of files, never from a count. The banner maker in
+`engine/banner_generator.py` was not changed; if it is run to fill missing
+numbers it may draw lettering again.
+

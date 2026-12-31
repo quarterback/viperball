@@ -76,7 +76,7 @@
     </dl>
     {% if banner_pool > 0 %}
     <div class="sp-thumbs">
-      {% for i in range([banner_pool, 4]|min) %}<img class="wide" src="/stats/static/banners/banner_{{ '%03d'|format(i) }}.png" alt="Banner {{ i }}">{% endfor %}
+      {% for f in banner_samples %}<img class="wide" src="/stats/static/banners/{{ f }}" alt="Banner {{ f[7:10] }}">{% endfor %}
     </div>
     {% endif %}
     {{ generator('banner', 'Generate banners', 100, 10, 200) }}

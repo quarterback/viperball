@@ -357,6 +357,24 @@ def _photo_url_for(team_id: str) -> str | None:
     h = int(hashlib.blake2s(str(team_id).encode("utf-8"), digest_size=4).hexdigest(), 16)
     return f"/stats/static/photos/{names[h % len(names)]}"
 
+_banner_names: list[str] | None = None
+
+def _get_banner_names() -> list[str]:
+    """The pixel banners that exist, by file name. The numbers have gaps
+    (banners with garbled lettering were removed), so the pool is the list
+    of files and never a count. Read again whenever the pool size is reset,
+    which api/main.py does after it makes new banners."""
+    global _banner_names
+    if _banner_names is None or _banner_pool_size is None:
+        import re as _re
+        try:
+            _banner_names = sorted(
+                f for f in os.listdir(_BANNERS_DIR) if _re.match(r"banner_\d{3}\.png$", f))
+        except OSError:
+            _banner_names = []
+        _get_banner_pool_size()
+    return _banner_names
+
 def _banner_url_for(team_id: str) -> str | None:
     # One pool for page headers: the pixel banners and the stadium photos
     # together. A school's own banner still wins when one has been made, and
@@ -365,22 +383,17 @@ def _banner_url_for(team_id: str) -> str | None:
     own = team_banner_path(team_id, _BANNERS_DIR)
     if own.is_file():
         return f"/stats/static/banners/{own.name}"
-    n = _get_banner_pool_size()
+    banners = _get_banner_names()
     photos = _get_photo_names()
-    total = n + len(photos)
+    total = len(banners) + len(photos)
     if total == 0:
         return None
     import hashlib
     h = int(hashlib.blake2s(str(team_id).encode("utf-8"), digest_size=4).hexdigest(), 16)
     i = h % total
-    if i < n:
-        name = f"banner_{i:03d}.png"
-        if os.path.isfile(os.path.join(_BANNERS_DIR, name)):
-            return f"/stats/static/banners/{name}"
-        i = n + (h % len(photos)) if photos else None
-        if i is None:
-            return None
-    return f"/stats/static/photos/{photos[i - n]}"
+    if i < len(banners):
+        return f"/stats/static/banners/{banners[i]}"
+    return f"/stats/static/photos/{photos[i - len(banners)]}"
 
 # Old PixelLab pool folders. Only the /sprites admin page still counts them;
 # no page shows these files any more.
@@ -9891,6 +9904,7 @@ def sprite_pools_page(request: Request):
         face_pool=face_count(_FACES_DIR),
         stadium_pool=stadium_count(_STADIUMS_DIR),
         banner_pool=banner_count(_BANNERS_DIR),
+        banner_samples=_get_banner_names()[:4],
         school_banners=sorted(p.name for p in __import__("pathlib").Path(_BANNERS_DIR).glob("team_*.png")),
         banner_prompt_sample=__import__("engine.banner_generator", fromlist=["x"]).build_banner_prompt(7),
         coach_face_pool_m=coach_sizes.get("m", 0),
