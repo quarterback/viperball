@@ -78,9 +78,7 @@
 {% set can_scout = scout and not scout.exact %}
 {% set fog = scout if can_scout and scout_on else none %}
 <div class="vb-page">
-<p class="pl-crumb"><a href="/stats/college/{{ session_id }}/">Season</a> / <a href="/stats/college/{{ session_id }}/team/{{ team_name }}">{{ team.name }} {{ team.mascot }}</a> / <a href="/stats/college/{{ session_id }}/team/{{ team_name }}#roster-h">Roster</a></p>
-
-<div class="pl-head" style="margin-top:-28px">
+<div class="pl-head" style="margin-top:28px">
   <div class="pl-id">
     {% if face_src %}<img class="pl-face" src="{{ face_src }}" alt="Portrait of {{ player.name }}" width="160" height="160">{% endif %}
     <div class="vb-stack" style="gap:10px;min-width:0">

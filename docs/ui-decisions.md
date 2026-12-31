@@ -29,3 +29,11 @@ Screens Ron approved or rejected, with the reason. Read before the next screen.
   game's playoff screen: rounds on both sides, the championship in the
   middle, all in one window. Viperball's bracket takes that form in its own
   look. The other game's art, colours and logos were not copied.
+- **Approved: no path line.** Ron removed Home / College / season from the
+  top of every page. The bar and Back do its job, and tables start higher.
+- **One ad a page, at the foot.** The top ad pushed every table down. Ron
+  asked for tables to start higher; the top slot was the cost. Easy to put
+  back in `base.html` if he wants it.
+- **Winners by weight, not by an arrow.** The scoreboard on the season
+  overview dims the loser and sets the winner's score in bold.
+

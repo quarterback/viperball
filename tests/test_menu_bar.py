@@ -25,7 +25,7 @@ def _with_session(monkeypatch, dynasty=None, phase="regular", mine=True):
     season = SimpleNamespace(name="Test Season", get_last_completed_week=lambda: 6)
     sessions = {SID: {"season": season, "dynasty": dynasty, "phase": phase}}
     monkeypatch.setattr(site, "_get_api", lambda: {"sessions": sessions})
-    monkeypatch.setattr(site, "_my_team_sid", lambda: SID if mine else None)
+    monkeypatch.setattr(site, "_my_team_sid", lambda request=None: SID if mine else None)
 
 
 def _menus(bar):
