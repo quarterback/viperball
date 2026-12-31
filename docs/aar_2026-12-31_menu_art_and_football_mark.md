@@ -87,3 +87,13 @@ list reads that folder. The pool is thirty pictures. One of them shows a
 real soft drink logo on a sideline board, small but readable; it was kept
 and Ron was told.
 
+## Correction: the pixel banners stay
+
+Replacing the pixel banners in page headers was wrong. Ron wants them kept:
+the photos are more pictures for the same pool, so there is more variety, and
+they are not a replacement. `_banner_url_for` now draws from one pool, the
+pixel banners and the photos together. A school's own banner still wins when
+one has been made. With 250 banners and 30 photos, about one header in nine
+is a photo, and that share grows as photos are added. The main menu and the
+wait screens still show photos only.
+
