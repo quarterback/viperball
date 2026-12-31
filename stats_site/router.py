@@ -852,6 +852,72 @@ def _qs(request, _extra=None, **changes) -> str:
 templates.env.globals["qs"] = _qs
 
 
+# ── The game bar ──
+# One row under the top bar on every page of a college season or dynasty:
+# the game's name (a link to its hub) and that game's own sections, always in
+# the same place. It replaced a row of tabs that only some pages drew, so a
+# team, player, game or coach page had no way back to Standings or the
+# Schedule. base.html draws it from this; nothing else needs to pass it.
+
+_GAME_PAGES = [("", "Overview"), ("standings", "Standings"), ("schedule", "Schedule"),
+               ("polls", "Polls"), ("players", "Players"), ("team-stats", "Team stats"),
+               ("playoffs", "Playoffs")]
+_GAME_MORE = [("newspaper", "Newspaper"), ("awards", "Awards"), ("injuries", "Injuries"),
+              ("bracketology", "Bracketology"), ("ratings", "Ratings"), ("kenpom", "KenPom"),
+              ("luck", "Luck"), ("analytics", "Analytics"), ("referees", "Referees"),
+              ("biscuit", "Biscuit"), ("compare", "Compare"), ("data", "Export")]
+_GAME_ALIASES = {"scores": "schedule", "week": "schedule", "game": "schedule",
+                 "preview": "schedule", "live": "schedule", "referee": "referees",
+                 "alumni-profile": "alumni"}
+
+
+def _game_bar(request):
+    """The loaded game's own menu, or None on a page outside a game."""
+    parts = [x for x in request.url.path.split("/") if x]
+    if len(parts) < 3 or parts[0] != "stats" or parts[1] not in ("college", "dynasty", "nil"):
+        return None
+    mode, sid = parts[1], parts[2]
+    if len(sid) != 36 or sid.count("-") != 4:        # /college/new and the like
+        return None
+    try:
+        sess = _get_api()["sessions"].get(sid)
+    except Exception:
+        sess = None
+    if not sess:
+        return None
+    season, dynasty = sess.get("season"), sess.get("dynasty")
+    if dynasty is not None:
+        name = f"{dynasty.dynasty_name}, year {dynasty.current_year}"
+        hub = f"/stats/dynasty/{sid}/"
+    elif season is not None:
+        name, hub = getattr(season, "name", "Season"), f"/stats/college/{sid}/"
+    else:
+        return None
+    here = parts[3] if len(parts) > 3 else ""
+    here = _GAME_ALIASES.get(here, here)
+    base = f"/stats/college/{sid}/"
+
+    def row(pages, on_mode="college"):
+        return [{"href": base + slug, "label": label,
+                 "on": mode == on_mode and slug == here} for slug, label in pages]
+
+    items, more = [], []
+    if season is not None:
+        items = row(_GAME_PAGES)
+        more = row(_GAME_MORE)
+        if dynasty is not None:
+            more.insert(1, {"href": base + "alumni", "label": "Alumni",
+                            "on": mode == "college" and here == "alumni"})
+    if dynasty is not None:
+        items.insert(0, {"href": hub, "label": "Dynasty", "on": mode == "dynasty"})
+        more.append({"href": f"/stats/nil/{sid}/", "label": "Finances", "on": mode == "nil"})
+    return {"name": name, "hub": hub, "items": items, "more": more,
+            "more_on": any(m["on"] for m in more)}
+
+
+templates.env.globals["game_bar"] = _game_bar
+
+
 def _paginate(rows, request, per_page: int = LIST_PAGE, param: str = "page", anchor: str = ""):
     """Cut one page out of an already sorted list.
 
