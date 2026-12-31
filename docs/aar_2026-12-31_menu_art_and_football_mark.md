@@ -78,3 +78,12 @@ Nothing under `nicegui_app/` or `ui/` changed. No game code changed.
   at the end of a season to reach. Both were read through and the pages that
   include them load without script errors.
 - The photo headers were viewed on one season page and one team page.
+
+## Later the same day
+
+Ron sent twenty more football pictures. They went into
+`stats_site/static/photos/` and nothing else changed, because every picture
+list reads that folder. The pool is thirty pictures. One of them shows a
+real soft drink logo on a sideline board, small but readable; it was kept
+and Ron was told.
+
