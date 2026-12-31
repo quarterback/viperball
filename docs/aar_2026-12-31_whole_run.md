@@ -128,7 +128,7 @@ them could. It should have been checked before it was written down.
   engine pairs a top seed with the lowest winner, so each game's feeders
   are now found by following its teams back a round.
 - Tests that read a section from a page's first view failed once pages had
-  views. Seven were pointed at the right view.
+  views. Six were pointed at the right view.
 - A full test run was started late in the work and Ron stopped it. He tests
   by playing.
 
