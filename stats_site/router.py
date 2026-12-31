@@ -327,7 +327,43 @@ def _get_banner_pool_size() -> int:
         _banner_pool_size = get_pool_size(_BANNERS_DIR)
     return _banner_pool_size
 
+# ── Stadium photos ──
+# The page header pictures. Every picture file in static/photos is used, so
+# adding one to the folder is all it takes. A team always gets the same one.
+_PHOTOS_DIR = os.path.join(os.path.dirname(__file__), "static", "photos")
+_photo_names: list[str] | None = None
+
+def _get_photo_names() -> list[str]:
+    global _photo_names
+    if _photo_names is None:
+        try:
+            _photo_names = sorted(
+                f for f in os.listdir(_PHOTOS_DIR)
+                if f.lower().endswith((".webp", ".jpg", ".jpeg", ".png")))
+        except OSError:
+            _photo_names = []
+    return _photo_names
+
+# Every page can list the photos (the main menu and the wait screens pick
+# from them), so a new file in the folder shows up everywhere.
+templates.env.globals["photo_names"] = lambda: list(_get_photo_names())
+
+
+def _photo_url_for(team_id: str) -> str | None:
+    names = _get_photo_names()
+    if not names:
+        return None
+    import hashlib
+    h = int(hashlib.blake2s(str(team_id).encode("utf-8"), digest_size=4).hexdigest(), 16)
+    return f"/stats/static/photos/{names[h % len(names)]}"
+
 def _banner_url_for(team_id: str) -> str | None:
+    # Headers show the stadium photos. The pixel banners had unreadable
+    # lettering on some of them; they stay on disk as the fallback for an
+    # install with no photos.
+    photo = _photo_url_for(team_id)
+    if photo:
+        return photo
     n = _get_banner_pool_size()
     if n == 0:
         return None

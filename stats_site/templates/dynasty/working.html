@@ -2,9 +2,17 @@
 {% block title %}{{ job.label }} · Viperball Stats{% endblock %}
 {% block head %}
 <style>
-.wk { min-height: 60vh; display: grid; place-items: center; text-align: center; padding: 32px 16px; }
-.wk-card { max-width: 460px; width: 100%; }
-.wk h1 { font-size: 24px; margin: 0 0 8px; }
+/* The waiting page is one of the stadium pictures with the work written over
+   it, so a long offseason step is not a blank wait. */
+.wk { position: relative; min-height: 72vh; display: grid; place-items: center; text-align: center; padding: 32px 16px;
+  border-radius: var(--card-radius); overflow: hidden; background: #0c0d10; margin-top: 16px; }
+.wk-card { max-width: 460px; width: 100%; padding: 24px 26px; border-radius: 14px; background: rgba(13,15,19,.78);
+  border: 1px solid rgba(255,255,255,.16); color: #e9ebef; }
+.wk h1 { font-size: 24px; margin: 0 0 8px; color: #fff; }
+.wk .wk-step { color: #fff; }
+.wk .wk-list, .wk .wk-time, .wk .wk-note { color: #c9ced6; }
+.wk .wk-bar { background: rgba(255,255,255,.2); }
+.wk .wk-bar span { background: var(--bar-brand, #ff7a2e); }
 .wk-bar { position: relative; height: 6px; border-radius: 999px; background: var(--chip); overflow: hidden; margin: 18px 0; }
 .wk-bar span { position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: inherit; background: var(--accent, #6d28d9); animation: wk-slide 1.4s ease-in-out infinite; }
 @keyframes wk-slide { 0% { left: -35%; } 100% { left: 100%; } }
@@ -28,8 +36,9 @@
 } %}
 {% set my = steps.get(job.what, []) %}
 {% block content %}
-<div class="vb-page wk">
-  <div class="wk-card sim-job" role="status" aria-live="polite" id="sim-job" data-session="{{ session_id }}">
+{% include "_sim_art.html" %}
+<div class="vb-page wk" id="wk-art">
+  <div class="wk-card sim-job art-over" role="status" aria-live="polite" id="sim-job" data-session="{{ session_id }}">
     <h1>{{ job.label }}</h1>
     <div class="wk-bar" aria-hidden="true"><span></span></div>
     <p class="wk-step" id="wk-step">{{ job.progress }}</p>
@@ -44,6 +53,7 @@
   var box = document.getElementById('sim-job');
   var url = '/stats/college/' + box.dataset.session + '/job.json';
   var stepEl = document.getElementById('wk-step'), timeEl = document.getElementById('wk-time');
+  var nextPicture = window.vbArt ? window.vbArt(document.getElementById('wk-art')) : function () {};
   var started = Date.now() - {{ (job.elapsed or 0) * 1000 }};
   function tick() {
     var s = Math.max(0, Math.round((Date.now() - started) / 1000));
@@ -55,6 +65,7 @@
   function check() {
     fetch(url, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
       if (!job.running) { window.location.replace(job.next || '/stats/dynasty/' + box.dataset.session + '/'); return; }
+      if ((job.progress || '') !== stepEl.textContent) nextPicture();
       stepEl.textContent = job.progress || '';
       later(1500);
     }).catch(function () { later(4000); });

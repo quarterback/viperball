@@ -1,32 +1,70 @@
-{# A full screen "working" layer the moment a slow form is sent, so a tap
-   never looks like nothing happened. Any POST form inside an element with
-   data-wait-scope, or a form with data-wait="message", shows it. The
-   message is the form's data-wait or its button's label. #}
+{# The wait screen. The moment a slow form is sent the whole window becomes
+   one of the stadium pictures with a line saying what is happening, so a
+   tap never looks like nothing happened, and a long sim is not a blank
+   wait. The picture changes every few seconds. It shows for a POST form
+   that simulates (its address ends in /advance or /step), for any POST form
+   inside an element with data-wait-scope, and for a form with
+   data-wait="message". The message is the form's data-wait or its button's
+   label. base.html includes this once for every page. #}
 <div class="wo" id="wo" hidden role="status" aria-live="assertive">
-  <div class="wo-card"><div class="wo-spin" aria-hidden="true"></div><p class="wo-msg" id="wo-msg">Working</p><p class="wo-sub">This can take a few seconds.</p></div>
+  <div class="wo-pic" id="wo-a"></div>
+  <div class="wo-pic" id="wo-b"></div>
+  <div class="wo-shade"></div>
+  <div class="wo-text"><p class="wo-msg" id="wo-msg">Working</p><p class="wo-sub"><span class="wo-spin" aria-hidden="true"></span>This can take a few seconds.</p></div>
 </div>
 <style>
-.wo { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: color-mix(in srgb, var(--bg, #fff) 82%, transparent); }
+.wo { position: fixed; inset: 0; z-index: 9999; background: #0c0d10; color: #fff; }
 .wo[hidden] { display: none; }
-.wo-card { text-align: center; padding: 24px 28px; border-radius: 14px; background: var(--bg, #fff); border: 1px solid var(--line, var(--border, #d1d5db)); max-width: 320px; }
-.wo-spin { width: 36px; height: 36px; margin: 0 auto 12px; border-radius: 50%; border: 4px solid var(--chip, #e5e7eb); border-top-color: var(--accent, #6d28d9); animation: wo-r .8s linear infinite; }
+.wo-pic { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity .9s ease; }
+.wo-pic.on { opacity: 1; }
+.wo-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(10,11,14,.92), rgba(10,11,14,.25) 55%, rgba(10,11,14,.15)); }
+.wo-text { position: absolute; left: clamp(20px, 5vw, 64px); right: clamp(20px, 5vw, 64px); bottom: clamp(28px, 7vh, 64px); }
+.wo-msg { margin: 0; font-family: var(--font-pixel); font-weight: 400; font-size: clamp(28px, 5vw, 56px); line-height: 1.1; color: var(--bar-brand, #ff7a2e); text-shadow: 4px 4px 0 #7a2900; }
+.wo-sub { margin: 14px 0 0; font-size: 17px; color: #d4d8de; display: flex; align-items: center; gap: 10px; }
+.wo-spin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid rgba(255,255,255,.3); border-top-color: var(--bar-brand, #ff7a2e); animation: wo-r .8s linear infinite; flex: none; }
 @keyframes wo-r { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .wo-spin { animation-duration: 3s; } }
-.wo-msg { margin: 0; font-weight: 700; font-size: 17px; color: var(--fg-bright); }
-.wo-sub { margin: 4px 0 0; font-size: 13px; color: var(--fg-mid); }
+@media (prefers-reduced-motion: reduce) { .wo-spin { animation-duration: 3s; } .wo-pic { transition: none; } }
 </style>
 <script>
 (function () {
   var wo = document.getElementById('wo'), msg = document.getElementById('wo-msg');
+  var layers = [document.getElementById('wo-a'), document.getElementById('wo-b')];
+  var art = {{ photo_names()|tojson }}
+    .sort(function () { return Math.random() - 0.5; });
+  var at = 0, front = 0, timer = null;
+  function url(i) { return '/stats/static/photos/' + art[i % art.length]; }
+  function waits(f) {
+    if ((f.method || '').toLowerCase() !== 'post') return false;
+    if (f.hasAttribute('data-wait') || f.closest('[data-wait-scope]')) return true;
+    var path = (f.getAttribute('action') || '').split('?')[0];
+    return /\/(advance|step)$/.test(path);
+  }
+  function next() {
+    if (!art.length) return;
+    var u = url(at++), img = new Image();
+    img.onload = function () {
+      front = 1 - front;
+      layers[front].style.backgroundImage = 'url("' + u + '")';
+      layers[front].classList.add('on');
+      layers[1 - front].classList.remove('on');
+      new Image().src = url(at);
+    };
+    img.src = u;
+  }
+  // Fetch the first picture ahead of time, but only on a page that can wait.
+  var forms = document.querySelectorAll('form');
+  for (var i = 0; i < forms.length; i++) { if (art.length && waits(forms[i])) { new Image().src = url(0); break; } }
   document.addEventListener('submit', function (ev) {
     var f = ev.target;
-    if (ev.defaultPrevented || (f.method || '').toLowerCase() !== 'post') return;
-    if (!f.hasAttribute('data-wait') && !f.closest('[data-wait-scope]')) return;
+    if (ev.defaultPrevented || !waits(f)) return;
     var b = ev.submitter || f.querySelector('button[type=submit], button:not([type])');
     msg.textContent = f.getAttribute('data-wait') || (b ? b.textContent.trim() : 'Working');
     wo.hidden = false;
+    next();
+    clearInterval(timer);
+    timer = setInterval(next, 6000);
   });
   // Coming back with the Back button shows the page as it was: hide the layer.
-  window.addEventListener('pageshow', function () { wo.hidden = true; });
+  window.addEventListener('pageshow', function () { wo.hidden = true; clearInterval(timer); });
 })();
 </script>

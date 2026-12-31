@@ -24,7 +24,6 @@
 </style>
 {% endblock %}
 {% block content %}
-{% include "_wait_overlay.html" %}
 <div class="vb-page pr">
   <p class="pr-crumb"><a href="{{ here }}?view=command#portal">Transfer portal</a></p>
   {% if reports|length == 1 %}<h1>Round {{ reports[0].round }} results</h1>{% elif reports %}<h1>Rounds {{ reports[0].round }} to {{ reports[-1].round }} results</h1>{% else %}<h1>No rounds played yet</h1>{% endif %}

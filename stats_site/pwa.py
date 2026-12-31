@@ -102,11 +102,18 @@ def render_png(width, height, social=False):
             chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
+def _icon_png(size):
+    # The icon is the football mark, kept as files beside the other PWA
+    # assets. The drawn V is the fallback if a file is missing.
+    f = ASSETS / f"icon-{size}.png"
+    return f.read_bytes() if f.is_file() else render_png(size, size)
+
+
 @router.get("/pwa/icon-{size}.png", include_in_schema=False)
 def icon(size: int):
     if size not in (32, 180, 192, 512):
         raise HTTPException(404)
-    return Response(render_png(size, size), media_type="image/png",
+    return Response(_icon_png(size), media_type="image/png",
                     headers={"Cache-Control": "public, max-age=86400"})
 
 
@@ -122,7 +129,7 @@ def social_card():
 
 @router.get("/pwa/favicon.ico", include_in_schema=False)
 def favicon():
-    png = render_png(32, 32)
+    png = _icon_png(32)
     header = struct.pack("<HHH", 0, 1, 1)
     entry = struct.pack("<BBBBHHII", 32, 32, 0, 0, 1, 32, len(png), 22)
     return Response(header + entry + png, media_type="image/x-icon",

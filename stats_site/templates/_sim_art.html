@@ -1,0 +1,40 @@
+{# Stadium pictures behind a waiting display. Include once, then call
+   vbArt(element): the element gets a picture that changes every few
+   seconds, or straight away when the returned function is called (for
+   example each time a week finishes). The element needs position: relative
+   and its content should sit in a child with class art-over. #}
+<style>
+.art-pic { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity .9s ease; }
+.art-pic.on { opacity: 1; }
+.art-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(10,11,14,.90), rgba(10,11,14,.35) 60%, rgba(10,11,14,.25)); }
+.art-over { position: relative; }
+@media (prefers-reduced-motion: reduce) { .art-pic { transition: none; } }
+</style>
+<script>
+window.vbArt = function (el) {
+  var art = {{ photo_names()|tojson }}
+    .sort(function () { return Math.random() - 0.5; });
+  var layers = [document.createElement('div'), document.createElement('div')];
+  var shade = document.createElement('div');
+  layers[0].className = layers[1].className = 'art-pic'; shade.className = 'art-shade';
+  [shade, layers[1], layers[0]].forEach(function (n) { n.setAttribute('aria-hidden', 'true'); el.insertBefore(n, el.firstChild); });
+  var at = 0, front = 0, last = 0;
+  function url(i) { return '/stats/static/photos/' + art[i % art.length]; }
+  function next() {
+    if (!art.length) return;
+    var u = url(at++), img = new Image();
+    last = Date.now();
+    img.onload = function () {
+      front = 1 - front;
+      layers[front].style.backgroundImage = 'url("' + u + '")';
+      layers[front].classList.add('on');
+      layers[1 - front].classList.remove('on');
+      new Image().src = url(at);
+    };
+    img.src = u;
+  }
+  next();
+  setInterval(function () { if (Date.now() - last > 7000) next(); }, 1000);
+  return next;
+};
+</script>

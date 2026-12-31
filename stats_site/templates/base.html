@@ -414,7 +414,10 @@ a:hover { text-decoration: underline; color: var(--fg-bright); }
   image-rendering: pixelated;
 }
 
-/* Team banner: the team's pixel scene as a full color hero strip */
+/* A stadium photo is drawn smooth wherever a pixel picture used to sit. */
+img[src*="/static/photos/"] { image-rendering: auto !important; }
+
+/* Team banner: the team's stadium picture as a full color hero strip */
 .team-banner {
   width: 100%;
   height: clamp(120px, 20vw, 260px);
@@ -835,6 +838,7 @@ html { overscroll-behavior-y: contain; }
 /* Safe area padding for notched devices */
 .topbar { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.footer .credits { font-size: 12px; margin: 0; }
 
 /* Theme switcher */
 .theme-switcher {
@@ -1414,7 +1418,8 @@ body { font-family: var(--font-ui); font-size: 16px; line-height: 1.5; }
 /* Top bar */
 .topbar { background: var(--bar-bg, #16181d); padding: 0; }
 .topbar .container { min-height: 64px; gap: 28px; padding-block: 10px; }
-.topbar .brand { font-size: 26px; letter-spacing: 1px; color: var(--bar-brand); }
+.topbar .brand { font-size: 26px; letter-spacing: 1px; color: var(--bar-brand); display: inline-flex; align-items: center; gap: 10px; }
+.topbar .brand-ball { width: 34px; height: auto; display: block; }
 #main-nav { flex: 1 1 auto; gap: 22px; align-items: center; }
 #main-nav a { font-size: 16px; padding: 4px 0; min-height: 0; color: var(--bar-link); gap: 0; }
 #main-nav a .px-icon { display: none; }
@@ -1644,7 +1649,7 @@ button.th-sort:hover { color: var(--fg-bright); }
 <a class="skip-link" href="#main">Skip to main content</a>
 <header class="topbar">
   <div class="container wide">
-    <a class="brand" href="/stats/" aria-label="Viperball home">VIPERBALL</a>
+    <a class="brand" href="/stats/" aria-label="Viperball home"><img class="brand-ball" src="/stats/static/pwa/mark.svg" alt="">VIPERBALL</a>
     <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Menu" aria-controls="main-nav" aria-expanded="false">&#9776;</button>
     <nav id="main-nav" aria-label="Main">
       <a title="College" href="/stats/college/" {% if section == 'college' %}class="active" aria-current="page"{% endif %}>{{ icon("ball") }}<span>College</span></a>
@@ -1703,12 +1708,14 @@ button.th-sort:hover { color: var(--fg-bright); }
 {% if ads.on %}{{ vbads.slot(ads, 'bottom') }}{% endif %}
 </main>
 
+{% include "_wait_overlay.html" %}
 <footer class="container">
   <div class="footer">
     <div style="margin-bottom:10px">
       <button type="button" class="theme-btn" id="pwa-install" hidden>Install Viperball</button>
       <p id="pwa-install-help" hidden>On iPhone or iPad, open the browser's Share menu and choose Add to Home Screen.</p>
     </div>
+    <p class="credits">Credits: the football in the logo is Football by Three Six Five, from the Noun Project.</p>
   </div>
 </footer>
 <script>
