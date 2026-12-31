@@ -242,8 +242,10 @@
   {% if delta_now %}
   <div>
     <h3 style="margin:0 0 6px">Delta units</h3>
-    <table class="sk-kv no-sort"><tbody>
-      {% for d in delta_now %}<tr><th scope="row">{{ d.unit }}</th><td>{{ d.scheme }}{% if d.by %} <span class="vb-meta">{{ d.by }}</span>{% endif %}</td><td class="num">{{ d.known }} known</td></tr>{% endfor %}
+    <table class="sk-kv no-sort"><thead>
+      <tr><th scope="col">Unit</th><th scope="col">Scheme</th><th scope="col" class="num">Known</th><th scope="col" class="num" title="What the coordinator's rating predicts, in points per drive against an even coordinator">Rating predicts</th><th scope="col" class="num" title="This season, in points per drive better than the league, pulled toward the league average">Season</th><th scope="col" class="num">Drives</th></tr>
+    </thead><tbody>
+      {% for d in delta_now %}<tr><th scope="row">{{ d.unit }}</th><td>{{ d.scheme }}{% if d.by %} <span class="vb-meta">{{ d.by }}</span>{% endif %}</td><td class="num">{{ d.known }}</td><td class="num">{{ '%+.2f'|format(d.predicted) if d.predicted is not none else '' }}</td><td class="num">{{ '%+.2f'|format(d.est) if d.est is not none else '' }}</td><td class="num">{{ d.n }}</td></tr>{% endfor %}
     </tbody></table>
   </div>
   {% endif %}

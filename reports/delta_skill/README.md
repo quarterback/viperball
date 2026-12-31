@@ -53,3 +53,13 @@ The game knows each coordinator's ratings, so the rating gives a better starting
 ## Limits
 
 Staffs were generated at prestige 50. Their ratings averaged 68 with a standard deviation of 13.7. A save with a wider spread of coordinators has more real difference between teams, and K falls with the square of that spread. The head coach's scheme choices were not varied apart from the coordinator. Run the two scripts again after any change to the Delta schemes or restart rules.
+
+## On the site
+
+[stats_site/delta_skill.py](../../stats_site/delta_skill.py) applies the formula with the league average as the starting point. It builds the start spot curve and the league figure for each unit from the season's own drives and takes only K from [baseline.json](baseline.json). Defense units are flipped so a positive number is good on both sides of the ball.
+
+The estimates show up in three places:
+
+1. The team stats Delta system tab, college and pro, as PP OFF EST, PP DEF EST, PK OFF EST and PK DEF EST. The college columns sort.
+2. The college team page's Delta units card, which shows what the coordinator's rating predicts against an even coordinator, the season estimate and the unit's drive count.
+3. The analytics portal's Delta view, as Season est and Unit drives on each team's power play and penalty kill rows. These use every completed game, whatever the filters.
