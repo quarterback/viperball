@@ -135,3 +135,9 @@ the pictures does not matter to him, so they are in.
 Ron asked for credits to have their own place in each game, not a line on
 every page. The credit moved from the footer sentence to `/stats/credits`,
 reached from Credits on the main menu and a Credits link in the footer.
+
+## Website deploy switched off
+
+Ron took the website offline, so the deploy job no longer runs on every
+update. It can still be started by hand. The desktop builds are unchanged.
+
