@@ -6841,6 +6841,108 @@ def college_injuries(request: Request, session_id: str, conference: str = "", sh
     ))
 
 
+def _playoff_tree(sorted_rounds, seed_map, round_labels, session_id):
+    """The bracket the way a bracket is drawn: early rounds on both edges,
+    working in to the championship in the middle. Cards and the lines
+    between them share one set of coordinates, worked out here.
+
+    The engine does not pair winners in a fixed order (a bye seed meets the
+    lowest winner), so each game's feeders are found by following its two
+    teams back a round. That needs the final to be set. Before then this
+    returns None and the page lists the rounds in columns."""
+    rounds = [list(games) for _, games in (sorted_rounds or [])]
+    weeks = [wk for wk, _ in (sorted_rounds or [])]
+    if len(rounds) < 2 or len(rounds[-1]) != 1:
+        return None
+    final = rounds[-1][0]
+    if not final.get("home_team") or not final.get("away_team"):
+        return None
+    depth = len(rounds) - 1                      # rounds before the final
+
+    def feeder(team, r):
+        if r < 0:
+            return None
+        return next((g for g in rounds[r] if team in (g.get("home_team"), g.get("away_team"))), None)
+
+    placed, joins = [], []
+
+    def place(game, r, pos, side):
+        placed.append((game, r, pos, side))
+        for k, team in enumerate((game.get("home_team"), game.get("away_team"))):
+            child = feeder(team, r - 1)
+            if child is not None:                # none means the team had a bye
+                joins.append(((r - 1, pos * 2 + k, side), (r, pos, side)))
+                place(child, r - 1, pos * 2 + k, side)
+
+    for side, team in (("L", final["home_team"]), ("R", final["away_team"])):
+        semi = feeder(team, depth - 1)
+        if semi is None:
+            return None
+        place(semi, depth - 1, 0, side)
+
+    cols, gut, card_h, unit = 2 * depth + 1, 20, 56, 68
+    top = 40 if depth > 1 else 76               # a two round bracket still needs room to name the champion
+    card_w = max(118, min(196, (1296 - (cols - 1) * gut) // cols))
+    leaves = 2 ** (depth - 1)
+    height = top + leaves * unit
+    mid_y = top + leaves * unit / 2
+
+    def spot(r, pos, side):
+        col = r if side == "L" else cols - 1 - r
+        return col * (card_w + gut), top + (pos + 0.5) * (2 ** r) * unit
+
+    def num(v):
+        return "" if v is None else "%g" % v
+
+    def card(game, x, y, label, is_final=False):
+        done = bool(game.get("completed"))
+        hs, aw = game.get("home_score"), game.get("away_score")
+        teams = []
+        for name, mine, theirs in ((game.get("home_team"), hs, aw), (game.get("away_team"), aw, hs)):
+            try:
+                color = (_team_colors(name) or ["#8a8f98"])[0]
+            except Exception:
+                color = "#8a8f98"
+            teams.append({"name": name, "seed": seed_map.get(name, ""), "color": color,
+                          "score": num(mine) if done else "",
+                          "won": done and mine is not None and theirs is not None and mine > theirs})
+        said = f"{label}: " + (", ".join(f"{t['name']} {t['score']}" for t in teams) if done
+                               else " against ".join(t["name"] for t in teams))
+        return {"x": round(x), "y": round(y - card_h / 2), "teams": teams, "done": done, "final": is_final,
+                "label": said,
+                "href": (f"/stats/college/{session_id}/game/{game.get('week')}/{game.get('week_game_idx', 0)}"
+                         if done else "")}
+
+    cards = []
+    for game, r, pos, side in placed:
+        x, y = spot(r, pos, side)
+        cards.append(card(game, x, y, round_labels.get(weeks[r], "Round")))
+    fx = depth * (card_w + gut)
+    cards.append(card(final, fx, mid_y, round_labels.get(weeks[-1], "Championship"), True))
+
+    paths = []
+    for child, parent in joins:
+        (x1, y1), (x2, y2) = spot(*child), spot(*parent)
+        if child[2] == "L":
+            x1 += card_w
+        else:
+            x2 += card_w
+        paths.append(f"M{x1:.0f} {y1:.0f}H{(x1 + x2) / 2:.0f}V{y2:.0f}H{x2:.0f}")
+    for side in ("L", "R"):
+        x, y = spot(depth - 1, 0, side)
+        a, b = (x + card_w, fx) if side == "L" else (x, fx + card_w)
+        paths.append(f"M{a:.0f} {y:.0f}H{b:.0f}")
+
+    labels = []
+    for r in range(depth):
+        text = round_labels.get(weeks[r], "Round")
+        labels.append({"x": spot(r, 0, "L")[0], "text": text})
+        labels.append({"x": spot(r, 0, "R")[0], "text": text})
+    labels.append({"x": fx, "text": round_labels.get(weeks[-1], "Championship")})
+    return {"cards": cards, "paths": paths, "labels": labels, "card_w": card_w,
+            "width": cols * card_w + (cols - 1) * gut, "height": round(height)}
+
+
 @router.get("/college/{session_id}/playoffs", response_class=HTMLResponse)
 def college_playoffs(request: Request, session_id: str):
     api = _get_api()
@@ -6931,12 +7033,13 @@ def college_playoffs(request: Request, session_id: str):
             "game": sg,
         })
 
+    tree = _playoff_tree(sorted_rounds, seed_map, round_labels, session_id)
     return templates.TemplateResponse("college/playoffs.html", _ctx(
         request, section="college", session_id=session_id,
         rounds=sorted_rounds, round_labels=round_labels,
         seed_map=seed_map, champion=season.champion,
         bowls=bowls, total_teams=total_teams,
-        has_playoff=bool(sorted_rounds),
+        has_playoff=bool(sorted_rounds), tree=tree,
         playoff_field=field,
         field_announced=bool(getattr(season, "_postseason_announced", False)),
         has_bowls=bool(season.bowl_games),

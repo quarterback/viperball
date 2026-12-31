@@ -132,3 +132,23 @@ the national awards views, which are empty until a season ends.
 
 Three tests fail with and without this work and were left alone:
 `test_sc_lines_and_careers` (two) and `test_sc_pay_and_hiring` (one).
+
+## The playoff bracket
+
+Ron sent a picture of a football game's playoff screen with no words. It was
+read as the form the bracket should take: rounds on both edges, the
+championship in the middle, the whole thing in one window.
+
+- `router._playoff_tree` works out where each game and each line goes. The
+  engine does not pair winners in a fixed order, so each game's feeders are
+  found by following its two teams back a round.
+- The Playoffs page has four views: Bracket, Field, Schedule and results,
+  Bowl games. The champion is named above the final.
+- Checked on a real eight team playoff played to the end, and on a made up
+  twelve team one with byes. The bracket ends 661 px down a 900 px window.
+  The final opens its box score and Back returns to the bracket. On a phone
+  the bracket scrolls inside its own box.
+- Not seen: a 16, 24 or 32 team bracket with real games.
+- Ron asked for no more full test runs. Only the tests for the pages touched
+  were run after that.
+
