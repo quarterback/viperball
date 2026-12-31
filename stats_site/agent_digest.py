@@ -2,7 +2,7 @@
 
 One Markdown page, usually 20 to 50 KB, that gives the shape of a sim run
 without screenshots or a large download: league numbers, standings, the
-analytics portal's views (team efficiency, expected points, decision value,
+analytics portal's views (team efficiency, expected points,
 Delta and bonus, Deserve to Win, player leaders), the head coach's game
 management decisions, the thirteen a side roles, outliers, and the addresses
 of the full tables for anything deeper.
@@ -145,26 +145,6 @@ def _analytics(games, filters, conferences, training, player_agg) -> str:
             parts += ["### Expected points added per play: best and worst", "",
                       _table(cols, ([r.get(c) for c in cols] for r in _top(expected, "epa", 5, min_key="epa_n", min_value=30))),
                       _table(cols, ([r.get(c) for c in cols] for r in _top(expected, "epa", 5, reverse=False, min_key="epa_n", min_value=30)))]
-        decisions = build_report(games, "decisions", filters, conferences, training)["rows"]
-        if decisions:
-            agg = defaultdict(lambda: Counter())
-            for r in decisions:
-                a = agg[r.get("action")]
-                a["n"] += _num(r.get("n")) or 0
-                sup = _num(r.get("supported")) or 0
-                a["supported"] += sup
-                for k, w in (("value", sup), ("regret", sup), ("above", _num(r.get("above_n")) or 0)):
-                    v = _num(r.get(k))
-                    if v is not None and w:
-                        a[k] += v * w
-                        a[k + "_n"] += w
-            parts += ["### Decision value (all eligible downs, league weighted by decisions)", "",
-                      "Value is the observed conditional net points over the current and next possession; above continue and regret are observational comparisons, not causal estimates. Only supported alternatives at a shared context level get values; n/a means insufficient comparison support.", "",
-                      _table(["action", "decisions", "compared", "value", "above continue", "regret"],
-                             ((act, int(c["n"]), int(c["supported"]), c["value"] / c["value_n"] if c["value_n"] else None,
-                               c["above"] / c["above_n"] if c["above_n"] else None,
-                               c["regret"] / c["regret_n"] if c["regret_n"] else None)
-                              for act, c in sorted(agg.items(), key=lambda kv: -kv[1]["n"])))]
         delta = build_report(games, "delta", filters, conferences, training)["rows"]
         if delta:
             agg = defaultdict(Counter)
@@ -183,7 +163,7 @@ def _analytics(games, filters, conferences, training, player_agg) -> str:
                       _table(cols, ([r.get(c) for c in cols] for r in _top(dtw, "luck", 5, min_key="games", min_value=3))),
                       _table(cols, ([r.get(c) for c in cols] for r in _top(dtw, "luck", 5, reverse=False, min_key="games", min_value=3)))]
     else:
-        parts += ["_Expected points, decision value, Delta and Deserve to Win need a few completed weeks to fit; they appear once the season has enough games._", ""]
+        parts += ["_Expected points, Delta and Deserve to Win need a few completed weeks to fit; they appear once the season has enough games._", ""]
 
     parts.extend(_player_leaders(player_agg))
     return "\n".join(parts) + "\n"
