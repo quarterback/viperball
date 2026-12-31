@@ -36,7 +36,7 @@ COLS = {
                  ("coverage","Support %"),("value","Obs. value"),("above","Above continue"),("above_n","Ref n"),("regret","Regret")],
     "delta":[("team","Team"),("bucket","Context"),("drives","Drives"),("points","Drive pts"),
              ("ppd","PPD"),("score_pct","TD/kick %"),("delta_n","Delta n"),("delta_eligible","Delta eligible"),("bonus_n","Bonus n"),("bonus_eligible","Bonus eligible"),
-             ("delta_value","Delta value"),("bonus_value","Bonus context")],
+             ("delta_value","Delta value"),("bonus_value","Bonus context"),("season_est","Season est"),("unit_drives","Unit drives")],
     "dtw":[("team","Team"),("games","G"),("wins","Wins"),("xwins","DTW xW"),("luck","W−xW"),
            ("upsets","Upsets won"),("raw","Raw edge"),("delta_edge","Delta edge"),("bonus_edge","Bonus edge"),
            ("candidate","Research xW"),("candidate_n","Research G"),("matched_legacy","Matched DTW xW")],
@@ -274,6 +274,7 @@ def drive_rows(g,contract,training,filters,conferences):
 
 def build_report(games,view,filters,conferences,training=None):
     """Filter first; aggregate counts and denominators from actual records."""
+    games=list(games)
     training=training or {"model":None,"cutoff":None,"train_games":0,"reason":"No model requested."}
     groups=defaultdict(Counter);rows=[];heat=defaultdict(Counter);coverage=Counter()
     group=filters.get("group","raw")
@@ -286,6 +287,11 @@ def build_report(games,view,filters,conferences,training=None):
         for field in ("yards","points","expected","epa"):
             v=safe_number(row.get(field))
             if v is not None:b[field]+=v;b[field+"_n"]+=1
+    delta_est={}
+    if view=="delta":
+        # Season estimates use every completed game, whatever the filters.
+        from stats_site.delta_skill import estimates
+        delta_est=estimates((g["home"],g["away"],g["result"]) for g in games if g["result"])
     for g in matching_games(games,filters):
         fr=g["result"]
         coverage["games"]+=1
@@ -406,7 +412,9 @@ def build_report(games,view,filters,conferences,training=None):
             rows.append({"team":team,"action":key[1],"n":b["n"],"supported":b["supported"],"coverage":ratio(b["supported"],b["n"],100),
                          "value":ratio(b["value"],b["supported"]),"above":ratio(b["above"],b["above_n"]),"above_n":b["above_n"],"regret":ratio(b["regret"],b["supported"])})
         elif view=="delta":
-            rows.append({"team":team,"bucket":key[1],"drives":b["drives"],"points":b["points"] if b["audited"] else None,
+            unit={"power_play":"ppo","penalty_kill":"pko"}.get(key[1])
+            est=(delta_est.get(team) or {}).get(unit) or {}
+            rows.append({"season_est":est.get("est"),"unit_drives":est.get("n") if unit else None,"team":team,"bucket":key[1],"drives":b["drives"],"points":b["points"] if b["audited"] else None,
                          "ppd":ratio(b["points"],b["audited"]),"score_pct":ratio(b["scores"],b["incidence_n"],100),
                          "delta_eligible":b["delta_eligible"],"delta_n":b["delta_n"],
                          "bonus_eligible":b["bonus_eligible"],"bonus_n":b["bonus_n"],

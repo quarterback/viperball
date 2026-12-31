@@ -45,7 +45,7 @@
   'turnover_margin': 'turnovers', 'takeaways': 'turnovers', 'turnovers_lost': 'turnovers',
   'penalties': 'penalties', 'penalty_yards': 'penalties', 'opp_penalties': 'penalties',
   'epa': 'efficiency', 'avg_epa': 'efficiency', 'avg_team_rating': 'efficiency', 'avg_viper_eff': 'efficiency',
-  'delta_yards': 'delta', 'pp_pct': 'delta', 'pk_pct': 'delta', 'bonus_possessions': 'bonus',
+  'delta_yards': 'delta', 'pp_pct': 'delta', 'pk_pct': 'delta', 'est_ppo': 'delta', 'est_ppd': 'delta', 'est_pko': 'delta', 'est_pkd': 'delta', 'bonus_possessions': 'bonus',
 } %}
 {% set active_cat = cat or cat_map.get(sort, 'scoring_off') %}
 
@@ -586,7 +586,7 @@
 <table{% if pager.pages > 1 %} data-paged{% endif %}>
   <thead><tr>
     <th class="num">#</th>{{ pg.th('Team', 'team', sort, dir, num=False, first='asc', cls='sk-team', keep={'cat': active_cat}) }}{{ pg.th('Conf', 'conference', sort, dir, num=False, first='asc', keep={'cat': active_cat}) }}{{ pg.th('Record', 'wins', sort, dir, num=False, keep={'cat': active_cat}) }}{{ pg.th('GP', 'games', sort, dir, keep={'cat': active_cat}) }}
-    {{ pg.th('Δ YDS', 'delta_yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PP', 'pp_drives', sort, dir, keep={'cat': active_cat}, tip='Power play drives') }}{{ pg.th('PP%', 'pp_pct', sort, dir, keep={'cat': active_cat}, tip='Power play drives that scored') }}{{ pg.th('PK', 'opp_pp_drives', sort, dir, keep={'cat': active_cat}, tip='Opponent power play drives faced') }}{{ pg.th('PK%', 'pk_pct', sort, dir, keep={'cat': active_cat}, tip='Opponent power play drives held scoreless') }}{{ pg.th('PK OFF', 'delta_drives', sort, dir, keep={'cat': active_cat}, tip='Own penalty kill drives') }}{{ pg.th('PK OFF%', 'kill_rate', sort, dir, keep={'cat': active_cat}, tip='Own penalty kill drives that scored') }}
+    {{ pg.th('Δ YDS', 'delta_yards', sort, dir, keep={'cat': active_cat}) }}{{ pg.th('PP', 'pp_drives', sort, dir, keep={'cat': active_cat}, tip='Power play drives') }}{{ pg.th('PP%', 'pp_pct', sort, dir, keep={'cat': active_cat}, tip='Power play drives that scored') }}{{ pg.th('PK', 'opp_pp_drives', sort, dir, keep={'cat': active_cat}, tip='Opponent power play drives faced') }}{{ pg.th('PK%', 'pk_pct', sort, dir, keep={'cat': active_cat}, tip='Opponent power play drives held scoreless') }}{{ pg.th('PK OFF', 'delta_drives', sort, dir, keep={'cat': active_cat}, tip='Own penalty kill drives') }}{{ pg.th('PK OFF%', 'kill_rate', sort, dir, keep={'cat': active_cat}, tip='Own penalty kill drives that scored') }}{{ pg.th('PP OFF EST', 'est_ppo', sort, dir, keep={'cat': active_cat}, tip='Power play offense: points per drive better than the league, with one season pulled toward the league average') }}{{ pg.th('PP DEF EST', 'est_ppd', sort, dir, keep={'cat': active_cat}, tip='Power play defense: points per drive better than the league, with one season pulled toward the league average') }}{{ pg.th('PK OFF EST', 'est_pko', sort, dir, keep={'cat': active_cat}, tip='Penalty kill offense: points per drive better than the league, with one season pulled toward the league average') }}{{ pg.th('PK DEF EST', 'est_pkd', sort, dir, keep={'cat': active_cat}, tip='Penalty kill defense: points per drive better than the league, with one season pulled toward the league average') }}
   </tr></thead>
   <tbody>
   {% for t in teams %}
@@ -599,6 +599,10 @@
     <td class="num">{{ '%.1f%%'|format(t.pk_pct) if t.pk_pct is not none else '—' }}</td>
     <td class="num">{{ t.delta_drives }}</td>
     <td class="num">{{ t.kill_rate if t.kill_rate is not none else '—' }}{% if t.kill_rate is not none %}%{% endif %}</td>
+    <td class="num">{{ '%+.2f'|format(t.est_ppo) if t.est_ppo is not none else '—' }}</td>
+    <td class="num">{{ '%+.2f'|format(t.est_ppd) if t.est_ppd is not none else '—' }}</td>
+    <td class="num">{{ '%+.2f'|format(t.est_pko) if t.est_pko is not none else '—' }}</td>
+    <td class="num">{{ '%+.2f'|format(t.est_pkd) if t.est_pkd is not none else '—' }}</td>
   </tr>
   {% endfor %}
   </tbody>

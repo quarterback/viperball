@@ -4065,11 +4065,16 @@ def college_team(request: Request, session_id: str, team_name: str, sort: str = 
     if _book:
         from engine import delta_schemes as _ds
         _by = {"stc": "coordinator's pick", "head_coach": "head coach's pick", "program": "program's pick"}
+        from stats_site import delta_skill as _dsk
+        _pred = _dsk.predicted(_book)
+        _row = next((r for r in _cached_college_team_agg(season) if r.get("team") == team_name), {})
         for _f in _ds.FAMILIES:
             _sc = _ds.scheme_for(_book, _f)
             delta_now.append({"unit": _ds.UNIT_LABELS[_f], "scheme": _sc.label,
                               "by": _by.get((_book.get("chosen_by") or {}).get(_f), ""),
-                              "known": int(round(_ds.proficiency(_book, _f)))})
+                              "known": int(round(_ds.proficiency(_book, _f))),
+                              "predicted": _pred.get(_f),
+                              "est": _row.get("est_" + _f), "n": _row.get("n_" + _f, 0)})
     return templates.TemplateResponse("college/team.html", _ctx(
         request, section="college", session_id=session_id, delta_now=delta_now,
         team=team, team_name=team_name, players=players,
@@ -6496,6 +6501,11 @@ def _cached_college_team_agg(season):
         t["kill_rate"] = round(t["delta_scores"] / max(1, t["delta_drives"]) * 100, 1) if t["delta_drives"] > 0 else None
         _pp_pk_rates(t)
 
+    from stats_site import delta_skill
+    delta_skill.attach(teams, delta_skill.estimates(
+        (g.home_team, g.away_team, g.full_result) for g in _all_college_games(season)
+        if g.completed and getattr(g, "full_result", None)))
+
     _cache_set(season, "college_team_agg", teams)
     return teams
 
@@ -6550,6 +6560,7 @@ def college_team_stats(request: Request, session_id: str, sort: str = "total_yar
         "epa": "epa", "avg_epa": "avg_epa",
         "avg_team_rating": "avg_team_rating", "avg_viper_eff": "avg_viper_eff",
         "delta_yards": "delta_yards",
+        "est_ppo": "est_ppo", "est_ppd": "est_ppd", "est_pko": "est_pko", "est_pkd": "est_pkd",
         "bonus_possessions": "bonus_possessions",
     }
     # Any column header can sort the whole list; lower is better columns
@@ -9050,6 +9061,11 @@ def pro_team_stats(request: Request, league: str, session_id: str, sort: str = "
             t["wins"] = 0
             t["losses"] = 0
 
+    from stats_site import delta_skill
+    delta_skill.attach(teams, delta_skill.estimates(
+        (g.get("home_key", ""), g.get("away_key", ""), g.get("result"))
+        for wk in season.results.values() for g in wk.values()), key="team_key")
+
     # Some defensive categories are "lower is better"
     _LOWER_IS_BETTER = {
         "opp_ppg", "opp_total_yards", "opp_avg_yards", "opp_yards_per_play",
@@ -9066,6 +9082,7 @@ def pro_team_stats(request: Request, league: str, session_id: str, sort: str = "
         "epa": "epa", "avg_epa": "avg_epa",
         "avg_team_rating": "avg_team_rating", "avg_viper_eff": "avg_viper_eff",
         "delta_yards": "delta_yards", "fumbles": "fumbles",
+        "est_ppo": "est_ppo", "est_ppd": "est_ppd", "est_pko": "est_pko", "est_pkd": "est_pkd",
         "penalties": "penalties", "yards_per_play": "yards_per_play",
         "bonus_possessions": "bonus_possessions",
         "ppg": "ppg", "scoring_margin": "scoring_margin",
