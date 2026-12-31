@@ -31,7 +31,10 @@ better looking Credits page.
   dark panel, the pixel typeface, coloured headings and dotted rows.
 - Only things found in the repo are listed. The flags row names OpenMoji and
   its licence, which asks for credit.
-- No AI tool is credited, as the standing rule says.
+- At first no AI tool was credited, as the standing rule said. Ron then
+  changed the rule: the art tools are a big part of the game's character, so
+  PixelLab is credited for the pixel art and Midjourney for the pictures.
+  `CLAUDE.md` now says so. Coding tools and agents are still not credited.
 
 ## Not done
 
