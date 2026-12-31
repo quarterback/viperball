@@ -178,3 +178,26 @@ start up check.
 Left: the 3 px sideways slide on the season overview on a phone (cause not
 found), and the number of text sizes.
 
+## The text sizes
+
+Ron asked for the last open item to be fixed: the site used more than eight
+text sizes.
+
+- Counted first: 182 templates held 1,247 size settings in 33 different
+  pixel sizes, from 8 to 96.
+- A scale of nine named sizes now sits at the top of `base.html`. A script
+  moved 1,057 settings in 102 files onto the nearest name. Sizes are in rem,
+  so text grows with the browser's setting, and the three largest shrink on
+  a narrow window.
+- The same 54 pages were measured before and after, at 1440 and 390 wide.
+  Pages showing more than eight sizes went from 50 to 3. The most on one
+  page went from 15 to 9, leaving Biscuit aside. No page gained a sideways
+  scroll, and no page grew more than 2 percent taller.
+- The three left over are the title screen, Biscuit, and the game page,
+  where the one extra size is a sponsor's logo set in type.
+- Text of 8 to 11 px is now 12. Text of 13 and 15 is now 14, and 17 is 16.
+- Pictures of the game, season, players and standings pages were looked at.
+
+No test suite was run, as Ron asked. Not looked at one by one: the other
+fifty pages, which were measured but not viewed.
+

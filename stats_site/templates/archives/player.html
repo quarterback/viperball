@@ -52,7 +52,7 @@
 </div>
 
 <section class="ck-sec" aria-labelledby="log-h">
-  <h2 id="log-h">Game log{% if games %} <span class="vb-meta" style="display:inline;font-size:18px">{{ games | length }} game{{ "" if games | length == 1 else "s" }}</span>{% endif %}</h2>
+  <h2 id="log-h">Game log{% if games %} <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ games | length }} game{{ "" if games | length == 1 else "s" }}</span>{% endif %}</h2>
   {% if games %}
   {% set t = totals %}
   <div class="table-scroll"><table class="vb-table ar-log">

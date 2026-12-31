@@ -52,7 +52,7 @@
 
 {% if team_matches %}
 <section aria-labelledby="games-h">
-  <h2 id="games-h">Games <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ team_matches|length }}</span></h2>
+  <h2 id="games-h">Games <span class="vb-meta" style="display:inline;font-size:var(--fs-body);font-weight:400">{{ team_matches|length }}</span></h2>
   <div class="table-scroll">
   <table class="vb-table">
     <thead><tr><th>Opponent</th><th>Result</th><th>Competition</th></tr></thead>
@@ -79,7 +79,7 @@
 {% if roster %}
 {% set by_pos = {} %}{% for p in roster if p is mapping %}{% set _ = by_pos.setdefault(p.get('player', p).get('position', 'Other'), []).append(p) %}{% endfor %}
 <section aria-labelledby="roster-h">
-  <h2 id="roster-h">Roster <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ roster|length }} players</span></h2>
+  <h2 id="roster-h">Roster <span class="vb-meta" style="display:inline;font-size:var(--fs-body);font-weight:400">{{ roster|length }} players</span></h2>
   <div class="table-scroll">
   <table class="vb-table it-roster">
     <thead><tr>

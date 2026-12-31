@@ -9,10 +9,10 @@
 {% block head %}
 <style>
   .chart-grid { border-collapse:separate; border-spacing:2px; width:100%; max-width:760px; }
-  .chart-grid th { font-size:12px; font-weight:600; padding:4px 6px; text-align:center; white-space:nowrap; }
+  .chart-grid th { font-size:var(--fs-micro); font-weight:600; padding:4px 6px; text-align:center; white-space:nowrap; }
   .chart-grid th.row { text-align:left; }
-  .chart-grid td { text-align:center; padding:7px 4px; font-size:12px; font-weight:700; line-height:1.15; border-radius:3px; color:#111; }
-  .chart-grid td small { display:block; font-weight:500; font-size:10px; opacity:.8; }
+  .chart-grid td { text-align:center; padding:7px 4px; font-size:var(--fs-micro); font-weight:700; line-height:1.15; border-radius:3px; color:#111; }
+  .chart-grid td small { display:block; font-weight:500; font-size:var(--fs-micro); opacity:.8; }
   .c-go, .c-elect { background:#7fd08a; }
   .c-snap { background:#8fb8f5; }
   .c-fg { background:#f3c969; }
@@ -20,7 +20,7 @@
   .c-call { background:#f3c969; }
   .c-close { background-image:repeating-linear-gradient(135deg, rgba(255,255,255,.55) 0 4px, transparent 4px 8px); }
   .c-none { background:transparent; }
-  .chart-key { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; margin:8px 0 12px; padding:0; list-style:none; }
+  .chart-key { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:var(--fs-micro); margin:8px 0 12px; padding:0; list-style:none; }
   .chart-key span { display:inline-block; width:14px; height:14px; border-radius:3px; vertical-align:-2px; margin-right:5px; }
 </style>
 {% endblock %}

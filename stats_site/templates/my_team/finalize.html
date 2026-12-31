@@ -6,8 +6,8 @@
 <style>
 .mf-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 40px 28px; }
 .mf-done p { margin: 0; }
-.mf-champ { font-family: var(--font-pixel); font-size: 22px; letter-spacing: .1em; color: var(--bar-brand); }
-.mf-record { font-family: var(--font-pixel); font-size: 72px; line-height: 1; color: #fff; text-shadow: 4px 4px 0 #7a2900; }
+.mf-champ { font-family: var(--font-pixel); font-size: var(--fs-h3); letter-spacing: .1em; color: var(--bar-brand); }
+.mf-record { font-family: var(--font-pixel); font-size: var(--fs-jumbo); line-height: 1; color: #fff; text-shadow: 4px 4px 0 #7a2900; }
 .mf-done .ck-actions { justify-content: center; margin-top: 10px; }
 .mf-done .vb-btn:not(.vb-btn-brand) { background: transparent; color: #e9ebef; border-color: #4a4f58; }
 .mf-sim { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: center; }
@@ -18,7 +18,7 @@
 .mf-sim .ck-actions form { display: inline-flex; }
 .mf-sim .vb-btn:not(.vb-btn-brand) { background: transparent; color: #e9ebef; border-color: #4a4f58; }
 .mf-roster { min-width: 980px; }
-@media (max-width: 768px) { .mf-record { font-size: 52px; } .mf-sim .ck-actions { justify-content: stretch; } }
+@media (max-width: 768px) { .mf-record { font-size: var(--fs-display); } .mf-sim .ck-actions { justify-content: stretch; } }
 </style>
 {% endblock %}
 {% block breadcrumb %}
@@ -95,7 +95,7 @@
   {% endif %}
 
   <section class="ck-sec" aria-labelledby="roster-h">
-    <h2 id="roster-h">Roster <span class="vb-meta" style="display:inline;font-size:18px">{{ roster_size }} players</span></h2>
+    <h2 id="roster-h">Roster <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ roster_size }} players</span></h2>
     <div class="table-scroll"><table class="vb-table mf-roster">
       <thead>
         <tr>

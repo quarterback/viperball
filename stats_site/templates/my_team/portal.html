@@ -10,7 +10,7 @@
 .mp-rounds { display: flex; flex-direction: column; gap: 10px; }
 .mp-round p { margin: 0; }
 .mp-round ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.mp-round li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 16px; }
+.mp-round li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: var(--fs-body); }
 .mp-round li.mine .vb-name, .mp-round li.mine .mp-dest { color: var(--green); }
 .mp-dest { font-weight: 600; color: var(--fg-mid); }
 .mp-avail { min-width: 1240px; }
@@ -44,7 +44,7 @@
         <button class="vb-btn vb-btn-brand" type="submit">{% if portal_round == 0 %}Start round 1{% else %}Advance to round {{ portal_round + 1 }}{% endif %}</button>
       </form>
       {% else %}
-      <span class="vb-meta" style="font-size:16px">Portal closed</span>
+      <span class="vb-meta" style="font-size:var(--fs-body)">Portal closed</span>
       {% endif %}
     </div>
   </section>
@@ -80,7 +80,7 @@
 
   {% if committed %}
   <section class="ck-sec" aria-labelledby="mine-h">
-    <h2 id="mine-h">My transfers <span class="vb-meta" style="display:inline;font-size:18px">{{ committed|length }}</span></h2>
+    <h2 id="mine-h">My transfers <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ committed|length }}</span></h2>
     <div class="table-scroll"><table class="vb-table">
       <thead><tr><th>Player</th><th>Pos</th><th class="num">OVR</th><th>Year</th><th>From</th></tr></thead>
       <tbody>
@@ -101,7 +101,7 @@
   {% if available and portal_round < portal_max_rounds %}
   <section class="ck-sec" aria-labelledby="av-h">
     <header>
-      <h2 id="av-h">Available players <span class="vb-meta" style="display:inline;font-size:18px">{{ available|length }}</span></h2>
+      <h2 id="av-h">Available players <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ available|length }}</span></h2>
       <p class="vb-meta">Place your bids, then advance to settle the round. Computer teams bid too.</p>
       {% include "_ratings_toggle.html" %}
       {% if available and available[0].estimated %}<p class="vb-meta">Scout ratings: every rating here is your staff's estimate and potential is a scouted range. The VS column is the ViperScout overall.</p>{% endif %}

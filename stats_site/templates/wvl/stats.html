@@ -25,7 +25,7 @@
 </div>
 
 {# Tier selector #}
-<div style="margin-bottom:12px;font-size:11px;">
+<div style="margin-bottom:12px;font-size:var(--fs-micro);">
   <strong>Tier:</strong>
   {% if selected_tier == 0 %}
   <span style="color:var(--accent);font-weight:bold">All Tiers</span>
@@ -133,7 +133,7 @@
   {% endif %}
   {% endfor %}
 {% else %}
-  <pre style="color:var(--fg-dim);font-size:11px;">{{ leaders | tojson(indent=2) }}</pre>
+  <pre style="color:var(--fg-dim);font-size:var(--fs-micro);">{{ leaders | tojson(indent=2) }}</pre>
 {% endif %}
 {% endfor %}
 

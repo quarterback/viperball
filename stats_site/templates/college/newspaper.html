@@ -13,15 +13,15 @@
 <style>
 .np-form { margin: 0; }
 .np-lead { display: flex; flex-direction: column; gap: 10px; padding: 28px 32px; }
-.np-lead h2 { margin: 0; font-size: 34px; line-height: 1.15; color: #fff; }
+.np-lead h2 { margin: 0; font-size: var(--fs-h2); line-height: 1.15; color: #fff; }
 .np-lead .vb-label { color: #9aa1ab; }
-.np-lead p { margin: 0; font-size: 18px; color: #d4d8de; }
+.np-lead p { margin: 0; font-size: var(--fs-lede); color: #d4d8de; }
 .np-desk { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 40px; }
 .np-desk li { padding: 16px 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
-.np-desk h3 { margin: 0; font-size: 20px; line-height: 1.3; }
-.np-desk p { margin: 0; font-size: 17px; color: var(--fg-mid); }
+.np-desk h3 { margin: 0; font-size: var(--fs-lede); line-height: 1.3; }
+.np-desk p { margin: 0; font-size: var(--fs-body); color: var(--fg-mid); }
 .np-desk .vb-num { color: var(--fg-bright); }
-@media (max-width: 768px) { .np-lead { padding: 20px; } .np-lead h2 { font-size: 26px; } .np-desk { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) { .np-lead { padding: 20px; } .np-lead h2 { font-size: var(--fs-h2); } .np-desk { grid-template-columns: minmax(0, 1fr); } }
 </style>
 {% endblock %}
 

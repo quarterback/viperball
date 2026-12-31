@@ -10,14 +10,14 @@
 .tm-top { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; }
 .tm-top.tm-over { margin-top: -48px; position: relative; }
 .tm-id { display: flex; flex-direction: column; gap: 8px; background: var(--bg); padding: 20px 28px 0 0; border-top-right-radius: var(--card-radius); min-width: 0; }
-.tm-id h1 { font-family: var(--font-pixel); font-weight: 400; font-size: 56px; line-height: 1.05; color: var(--fg-bright); margin: 0; }
-.tm-id .tm-crumb { font-size: 15px; color: var(--fg-dim); margin: 0; }
+.tm-id h1 { font-family: var(--font-pixel); font-weight: 400; font-size: var(--fs-display); line-height: 1.05; color: var(--fg-bright); margin: 0; }
+.tm-id .tm-crumb { font-size: var(--fs-small); color: var(--fg-dim); margin: 0; }
 .tm-id .tm-crumb a { color: var(--fg-dim); }
-.tm-id .tm-line { font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--fg-mid); margin: 0; }
+.tm-id .tm-line { font-size: var(--fs-body); font-weight: 600; line-height: 1.4; color: var(--fg-mid); margin: 0; }
 .tm-top .tm-last { margin-left: auto; }
 .tm-banners { display: flex; flex-wrap: wrap; gap: 6px; }
 .tm-nav { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: -16px; }
-.tm-nav a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 2px; font-size: 17px; text-decoration: none; color: var(--fg-mid); border-bottom: 3px solid transparent; }
+.tm-nav a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 2px; font-size: var(--fs-body); text-decoration: none; color: var(--fg-mid); border-bottom: 3px solid transparent; }
 .tm-nav a:hover { color: var(--fg-bright); border-bottom-color: var(--accent); }
 .tm-nav a.on { color: var(--fg-bright); font-weight: 600; border-bottom-color: var(--accent); }
 .tm-shape { display: flex; flex-wrap: wrap; gap: 40px; align-items: stretch; }
@@ -25,8 +25,8 @@
 .tm-front-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 14px; }
 .tm-front-card { background: var(--bg-alt); border-radius: var(--card-radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .tm-front-card p { margin: 0; }
-.tm-front-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 17px; font-weight: 600; color: var(--fg-bright); }
-.tm-front-top b { font-size: 28px; color: var(--accent); }
+.tm-front-top { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--fs-body); font-weight: 600; color: var(--fg-bright); }
+.tm-front-top b { font-size: var(--fs-h2); color: var(--accent); }
 .tm-front-track { height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; }
 .tm-front-track i { display: block; height: 100%; background: var(--accent); }
 .tm-shape > div:first-child { flex: 1 1 340px; display: flex; flex-direction: column; gap: 10px; }
@@ -45,36 +45,36 @@
 .tm-face { width: 44px; height: 44px; image-rendering: pixelated; display: block; border-radius: 6px; background: var(--chip); }
 .tm-roster td.tm-no { width: 40px; color: var(--fg-dim); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 .tm-roster td.tm-ovr { width: 230px; }
-.tm-roster td.tm-dim { font-size: 15px; color: var(--fg-mid); }
+.tm-roster td.tm-dim { font-size: var(--fs-small); color: var(--fg-mid); }
 .tm-roster th.vb-group .vb-meta { display: inline; font-weight: 400; }
 .tm-roster a.vb-name { display: inline-block; min-height: 24px; }
 .tm-staff { display: flex; flex-wrap: wrap; gap: 28px; }
 .tm-gm-ratings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 20px; margin: 0; }
 .tm-gm-ratings div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding: 4px 0; }
-.tm-gm-ratings dt { color: var(--fg-dim); font-size: 14px; }
+.tm-gm-ratings dt { color: var(--fg-dim); font-size: var(--fs-small); }
 .tm-gm-ratings dd { margin: 0; font-weight: 600; color: var(--fg-bright); }
 .tm-coach { flex: 1 1 280px; display: flex; gap: 16px; align-items: center; min-width: 0; }
 .tm-coach img, .tm-coach .tm-noface { width: 80px; height: 80px; border-radius: 10px; background: var(--chip); image-rendering: pixelated; flex-shrink: 0; }
 .tm-coach p { margin: 0; }
-.tm-coach a { color: var(--fg-bright); text-decoration: none; font-size: 19px; font-weight: 600; line-height: 1.35; }
+.tm-coach a { color: var(--fg-bright); text-decoration: none; font-size: var(--fs-lede); font-weight: 600; line-height: 1.35; }
 .tm-coach a:hover { text-decoration: underline; }
 .tm-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px 28px; margin: 0 0 24px; }
 .tm-stats div { display: flex; flex-direction: column; gap: 4px; }
 .tm-stats dd { order: -1; }
-.tm-stats dt { font-size: 15px; color: var(--fg-dim); }
-.tm-stats dd { margin: 0; font-family: var(--font-pixel); font-size: 30px; line-height: 1; color: var(--fg-bright); }
+.tm-stats dt { font-size: var(--fs-small); color: var(--fg-dim); }
+.tm-stats dd { margin: 0; font-family: var(--font-pixel); font-size: var(--fs-h2); line-height: 1; color: var(--fg-bright); }
 .tm-stats dd.stat-good { color: var(--green); } .tm-stats dd.stat-bad { color: var(--red); } .tm-stats dd.stat-elite { color: var(--accent); }
 .tm-sec > h3 { margin: 28px 0 12px; }
 .tm-sec table { margin-bottom: 16px; }
 .inst-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 28px; }
-.inst-bar, .tac-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 140px) 44px; gap: 10px; align-items: center; font-size: 15px; margin: 6px 0; }
+.inst-bar, .tac-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 140px) 44px; gap: 10px; align-items: center; font-size: var(--fs-small); margin: 6px 0; }
 .inst-track, .tac-track { height: 10px; background: var(--chip); border-radius: 3px; overflow: hidden; }
 .inst-track span, .tac-track span { display: block; height: 100%; background: var(--meter); }
 .inst-pct, .tac-n { text-align: right; color: var(--fg-dim); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
-.inst-note, .tac-who { font-size: 15px; color: var(--fg-dim); margin: 8px 0 12px; }
+.inst-note, .tac-who { font-size: var(--fs-small); color: var(--fg-dim); margin: 8px 0 12px; }
 .tac-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 32px; }
 .tac-grid h3 { margin: 4px 0 8px; }
-.tm-sorts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 15px; }
+.tm-sorts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: var(--fs-small); }
 .tm-sorts div { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .tm-sorts strong { color: var(--fg-dim); font-weight: 600; }
 .tm-sorts a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
@@ -88,7 +88,7 @@
   .tm-top .tm-last { margin-left: 0; }
   .tm-nav { gap: 0 18px; margin-top: -8px; }
   .tm-bars { height: 120px; padding: 10px 8px 0; gap: 2px; }
-  .tm-stats dd { font-size: 24px; }
+  .tm-stats dd { font-size: var(--fs-h3); }
 }
 </style>
 {% endblock %}
@@ -189,7 +189,7 @@
 ] %}
 {% set known = [] %}{% for g in groups %}{% for pos in g[1] %}{% set _ = known.append(pos) %}{% endfor %}{% endfor %}
 <section aria-labelledby="roster-h">
-  <h2 id="roster-h">Roster <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ players|length }} players</span></h2>
+  <h2 id="roster-h">Roster <span class="vb-meta" style="display:inline;font-size:var(--fs-body);font-weight:400">{{ players|length }} players</span></h2>
   <div class="table-scroll">
   <table class="vb-table tm-roster">
     <thead><tr>
@@ -423,7 +423,7 @@
 {% if view == 'stats' %}
 {% if record or team_stats %}
 <section aria-labelledby="stats-h" class="tm-sec">
-  <h2 id="stats-h">Stats{% if team_stats %} <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ team_stats.games_played }} games</span>{% endif %}</h2>
+  <h2 id="stats-h">Stats{% if team_stats %} <span class="vb-meta" style="display:inline;font-size:var(--fs-body);font-weight:400">{{ team_stats.games_played }} games</span>{% endif %}</h2>
   {% if record %}
   <dl class="tm-stats">
     <div><dt>Points for</dt><dd>{{ record.points_for }}</dd></div>
@@ -761,7 +761,7 @@
 </div>
 <details>
   <summary class="vb-summary">How to read this</summary>
-  <ul class="vb-body" style="font-size:15px">
+  <ul class="vb-body" style="font-size:var(--fs-small)">
     <li><strong>Tone</strong> measures how crowded the room is with strong voices. One or two is best. Three or more crowd each other unless the room has a lot of glue or big stage veterans.</li>
     <li><strong>Fabric</strong> is how tightly the room holds together: high glue and high pull. Franchise players count 1.3 times for pull.</li>
     <li><strong>Drag</strong> is the drama load. A players' coach holds it down across the board. A disciplinarian only does when the talent is there.</li>
@@ -777,7 +777,7 @@
 <dl class="tm-stats">
   <div><dt>Median GPA</dt><dd>{{ "%.2f"|format(academics.median_gpa) }}</dd></div>
   <div><dt>Median VAT</dt><dd>{{ academics.median_vat }}</dd></div>
-  <div><dt>Academic tier</dt><dd style="font-size:22px">{{ (academics.academic_tier|replace('_', ' '))|capitalize if academics.academic_tier else 'Not set' }}</dd></div>
+  <div><dt>Academic tier</dt><dd style="font-size:var(--fs-h3)">{{ (academics.academic_tier|replace('_', ' '))|capitalize if academics.academic_tier else 'Not set' }}</dd></div>
 </dl>
 <p class="vb-meta">Academics shape recruiting. Schools in higher tiers can't offer recruits below their academic floor. VAT is the Viperball Aptitude Test, the game's SAT.</p>
 {% endif %}
@@ -855,7 +855,7 @@
       <input type="hidden" name="_method" value="PATCH">
       <input type="hidden" name="_back" value="/stats/college/{{ session_id }}/team/{{ team_name|urlencode }}">
       <input type="hidden" name="_next" value="/stats/college/{{ session_id }}/team/{new_name}">
-      <label for="new_name" style="display:block;font-size:14px;font-weight:600;margin-bottom:4px">Name</label>
+      <label for="new_name" style="display:block;font-size:var(--fs-small);font-weight:600;margin-bottom:4px">Name</label>
       <input type="text" id="new_name" name="new_name" value="{{ team_name }}">
       <button class="vb-btn vb-btn-sm" type="submit">Rename</button>
     </form>

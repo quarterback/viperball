@@ -4,18 +4,18 @@
 <style>
 .bracket { display: flex; gap: 28px; overflow-x: auto; padding-bottom: 12px; }
 .bracket-round { min-width: 240px; flex: 0 1 340px; display: flex; flex-direction: column; gap: 12px; }
-.bracket-round h2 { font-size: 19px; margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--fg-bright); }
+.bracket-round h2 { font-size: var(--fs-lede); margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--fg-bright); }
 .matchup { background: var(--bg-alt); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .matchup-team { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 48px; }
 .matchup-team + .matchup-team { border-top: 1px solid var(--border); }
-.matchup-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 600; }
+.matchup-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-body); font-weight: 600; }
 .matchup-name a { color: var(--fg-mid); text-decoration: none; }
 .matchup-name a:hover { text-decoration: underline; }
-.matchup-score { font-family: var(--font-pixel); font-size: 22px; color: var(--fg-dim); flex-shrink: 0; text-align: right; }
+.matchup-score { font-family: var(--font-pixel); font-size: var(--fs-h3); color: var(--fg-dim); flex-shrink: 0; text-align: right; }
 .matchup-winner .matchup-name a { color: var(--fg-bright); font-weight: 700; }
 .matchup-winner .matchup-score { color: var(--fg-bright); }
 .matchup-bye { color: var(--fg-dim); font-style: italic; }
-.bye-list { font-size: 15px; color: var(--fg-dim); margin: 0; }
+.bye-list { font-size: var(--fs-small); color: var(--fg-dim); margin: 0; }
 </style>
 {% endblock %}
 

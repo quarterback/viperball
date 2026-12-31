@@ -29,20 +29,20 @@
 <style>
 /* New season as a game setup screen: dark, pixel headings, the team picker. */
 .ns-form.ns-game { max-width: none; background: #0b0d12; color: #e9ebef; border-radius: var(--card-radius); padding: 28px 32px 0; margin-top: 24px; position: relative; overflow: hidden; }
-.ns-game .page-header h1 { color: #fff; font-size: 44px; letter-spacing: .06em; text-shadow: 3px 3px 0 #7a2900; }
-.ns-game h2 { font-family: var(--font-pixel); font-weight: 400; font-size: 20px !important; letter-spacing: .14em; color: var(--bar-brand); text-transform: uppercase; }
+.ns-game .page-header h1 { color: #fff; font-size: var(--fs-h1); letter-spacing: .06em; text-shadow: 3px 3px 0 #7a2900; }
+.ns-game h2 { font-family: var(--font-pixel); font-weight: 400; font-size: var(--fs-lede) !important; letter-spacing: .14em; color: var(--bar-brand); text-transform: uppercase; }
 .ns-game .vb-meta, .ns-game .vb-check span span { color: #9aa1ab; }
 .ns-game .vb-check strong, .ns-game .vb-field, .ns-game legend, .ns-game .vb-summary { color: #e9ebef; }
 .ns-game .vb-card { background: #16181d; border: 2px solid #2a2f38; }
 .ns-game .ns-team-head .vb-state { color: #fff; }
 .ns-game select, .ns-game input[type=text], .ns-game input[type=number] { background: #121419 !important; color: #fff !important; border: 2px solid #3a3f48 !important; }
-.ns-game .vb-segment span { background: #121419; color: #e9ebef; border: 2px solid #3a3f48; min-height: 56px; min-width: 72px; font-family: var(--font-pixel); font-size: 20px; font-weight: 400; }
+.ns-game .vb-segment span { background: #121419; color: #e9ebef; border: 2px solid #3a3f48; min-height: 56px; min-width: 72px; font-family: var(--font-pixel); font-size: var(--fs-lede); font-weight: 400; }
 .ns-game .vb-segment input:checked + span { background: var(--bar-brand); color: #16181d; border-color: var(--bar-brand); }
 .ns-game .vb-btn-dashed { color: #e9ebef; border-color: #4a4f58; }
 .ns-game .vb-btn-sm { background: #121419; color: #e9ebef; border-color: #3a3f48; }
 .ns-game a { color: var(--bar-brand); }
 .ns-game .ns-bar { margin: 0 -32px; border-radius: 0; background: #16181d; border-top: 2px solid #2a2f38; }
-.ns-game .ns-bar .vb-btn { font: 400 24px var(--font-pixel); letter-spacing: .1em; min-height: 60px; box-shadow: 0 5px 0 #7a2900; }
+.ns-game .ns-bar .vb-btn { font: 400 var(--fs-h3) var(--font-pixel); letter-spacing: .1em; min-height: 60px; box-shadow: 0 5px 0 #7a2900; }
 .ns-team-head .vb-state b { color: var(--bar-brand); font-weight: 600; }
 .ns-game input[type=color] { background: #121419; border: 2px solid #3a3f48; }
 .ns-program { display: flex; flex-direction: column; gap: 14px; }
@@ -53,23 +53,23 @@
 .np-arch label { position: relative; display: block; cursor: pointer; }
 .np-arch input { position: absolute; opacity: 0; inset: 0; margin: 0; }
 .np-arch span { display: flex; flex-direction: column; gap: 6px; height: 100%; box-sizing: border-box; padding: 14px 16px; border: 2px solid #3a3f48; border-radius: 10px; background: #121419; }
-.np-arch strong { font-family: var(--font-pixel); font-weight: 400; font-size: 17px; color: #fff; line-height: 1.15; }
-.np-arch small { font-size: 14px; line-height: 1.45; color: #b9bec7; }
-.np-arch .np-prestige { font-family: var(--font-num); font-size: 13px; color: #ffa36b; }
+.np-arch strong { font-family: var(--font-pixel); font-weight: 400; font-size: var(--fs-body); color: #fff; line-height: 1.15; }
+.np-arch small { font-size: var(--fs-small); line-height: 1.45; color: #b9bec7; }
+.np-arch .np-prestige { font-family: var(--font-num); font-size: var(--fs-small); color: #ffa36b; }
 .np-arch input:checked + span { border-color: var(--bar-brand); background: rgba(255,122,46,.12); }
 .np-arch input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
-@media (max-width: 768px) { .ns-form.ns-game { padding: 18px 14px 0; } .ns-game .ns-bar { margin: 0 -14px; } .ns-game .page-header h1 { font-size: 32px; } }
+@media (max-width: 768px) { .ns-form.ns-game { padding: 18px 14px 0; } .ns-game .ns-bar { margin: 0 -14px; } .ns-game .page-header h1 { font-size: var(--fs-h2); } }
 /* New season form (design canvas "New season"). */
 .ns-form { max-width: 1040px; display: flex; flex-direction: column; gap: 56px; padding-bottom: 32px; }
 .ns-form section { display: flex; flex-direction: column; gap: 22px; }
-.ns-form h2 { margin: 0; font-size: 24px; }
+.ns-form h2 { margin: 0; font-size: var(--fs-h3); }
 .ns-intro { display: flex; flex-direction: column; gap: 6px; }
 .ns-name { max-width: 520px; margin-top: 18px; }
-.ns-name input[type=text] { font-size: 18px; }
+.ns-name input[type=text] { font-size: var(--fs-lede); }
 .ns-team { display: flex; flex-direction: column; gap: 14px; }
 .ns-team[hidden] { display: none; }
 .ns-team-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.ns-team-head .vb-state { font-size: 18px; color: var(--accent); }
+.ns-team-head .vb-state { font-size: var(--fs-lede); color: var(--accent); }
 .ns-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
 .ns-books { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 12px; }
 .ns-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -78,13 +78,13 @@
 .ns-more { display: flex; flex-direction: column; gap: 22px; margin-top: 14px; }
 .ns-more > .vb-field { max-width: 320px; }
 /* The shared conference editor, restyled to fit the form. */
-.ns-more label:not(.vb-field) { font-size: 14px; font-weight: 600; color: var(--fg-mid); text-transform: none; letter-spacing: 0; }
-.ns-more details summary { min-height: 36px; display: flex; align-items: center; gap: 8px; font-size: 16px !important; }
+.ns-more label:not(.vb-field) { font-size: var(--fs-small); font-weight: 600; color: var(--fg-mid); text-transform: none; letter-spacing: 0; }
+.ns-more details summary { min-height: 36px; display: flex; align-items: center; gap: 8px; font-size: var(--fs-body) !important; }
 .ns-more details select { min-height: 40px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); padding: 0 8px; }
 .ns-bar { position: sticky; bottom: 0; z-index: 5; background: var(--bar-bg, #16181d); color: var(--bar-fg, #e9ebef); border-radius: var(--card-radius) var(--card-radius) 0 0; }
 .ns-bar > div { padding: 16px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
-.ns-bar span { font-size: 16px; color: #d4d8de; }
-.ns-bar .vb-btn { min-height: 50px; padding: 0 28px; font-size: 18px; }
+.ns-bar span { font-size: var(--fs-body); color: #d4d8de; }
+.ns-bar .vb-btn { min-height: 50px; padding: 0 28px; font-size: var(--fs-lede); }
 @media (max-width: 768px) {
   .ns-form { gap: 40px; }
   .ns-bar > div { padding: 14px 16px; }
@@ -119,7 +119,7 @@
   <section aria-labelledby="teams-h">
     <div class="ns-intro">
       <h2 id="teams-h">1 · Your schools</h2>
-      <p class="vb-meta" style="font-size:15px">Up to four. Tap a school to fill the highlighted slot, or tap a slot to change its school. Leave every slot open and the computer runs every team.</p>
+      <p class="vb-meta" style="font-size:var(--fs-small)">Up to four. Tap a school to fill the highlighted slot, or tap a slot to change its school. Leave every slot open and the computer runs every team.</p>
     </div>
     {% set slots = [] %}
     {% for i in range(4) %}{% set _ = slots.append({'name': 'human_' ~ i, 'label': 'School ' ~ (i + 1), 'short': (i + 1)|string, 'value': ''}) %}{% endfor %}
@@ -136,17 +136,17 @@
         {{ style_pick('st', styles.st_schemes, p ~ 'st_scheme', 'Special teams', 'aces') }}
       </div>
       <details>
-        <summary class="vb-summary" style="font-size:15px">Delta units</summary>
-        <p class="vb-meta" style="font-size:15px;margin:10px 0">Power play and penalty kill schemes. Leave a unit on Staff's choice and the head coach picks, leaning on the special teams coordinator.</p>
+        <summary class="vb-summary" style="font-size:var(--fs-small)">Delta units</summary>
+        <p class="vb-meta" style="font-size:var(--fs-small);margin:10px 0">Power play and penalty kill schemes. Leave a unit on Staff's choice and the head coach picks, leaning on the special teams coordinator.</p>
         {{ delta_pick(p ~ 'delta_') }}
       </details>
       <details>
-        <summary class="vb-summary" style="font-size:15px">Playbooks</summary>
+        <summary class="vb-summary" style="font-size:var(--fs-small)">Playbooks</summary>
         <div class="ns-books">
           {{ book_select(playbooks, p, 'offense', 'Offense book') }}
           {{ book_select(playbooks, p, 'defense', 'Defense book') }}
         </div>
-        <p class="vb-meta" style="font-size:15px;margin-top:10px">A custom book sets the base school for its side. <a href="/stats/playbooks">Create or import a playbook</a>.</p>
+        <p class="vb-meta" style="font-size:var(--fs-small);margin-top:10px">A custom book sets the base school for its side. <a href="/stats/playbooks">Create or import a playbook</a>.</p>
       </details>
     </div>
     {% endfor %}
@@ -215,7 +215,7 @@
     </details>
     <details id="ns-programs">
       <summary class="vb-summary">New programs</summary>
-      <p class="vb-meta" style="font-size:15px;margin-top:10px">Add a school that isn't in the league. It gets a coaching staff and a full roster at its starting level, and recruits from around its home state. Leave the name empty to skip a slot.</p>
+      <p class="vb-meta" style="font-size:var(--fs-small);margin-top:10px">Add a school that isn't in the league. It gets a coaching staff and a full roster at its starting level, and recruits from around its home state. Leave the name empty to skip a slot.</p>
       {% for i in range(new_program_slots) %}
       <div class="vb-card vb-card-tight ns-program" data-program="{{ i }}">
         <div class="ns-team-head">

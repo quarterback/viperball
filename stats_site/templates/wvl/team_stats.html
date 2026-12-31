@@ -25,7 +25,7 @@
 </div>
 
 {# Tier selector #}
-<div style="margin-bottom:12px;font-size:11px;">
+<div style="margin-bottom:12px;font-size:var(--fs-micro);">
   <strong>Tier:</strong>
   {% for t in tier_list %}
   {% if t == selected_tier %}
@@ -60,7 +60,7 @@
 {% set active_cat = cat_map.get(sort, 'scoring_off') %}
 
 {# ── Category tabs ── #}
-<div style="margin-bottom:4px;font-size:10px;color:var(--fg-dim);text-transform:uppercase;letter-spacing:0.5px;">Team Stats</div>
+<div style="margin-bottom:4px;font-size:var(--fs-micro);color:var(--fg-dim);text-transform:uppercase;letter-spacing:0.5px;">Team Stats</div>
 <div class="tabs" style="margin-bottom:4px;">
   {% for label, cat, default_sort in [
     ('Scoring Offense', 'scoring_off', 'ppg'),
@@ -85,7 +85,7 @@
   <a href="{{ sort_url(default_sort) }}" {% if active_cat == cat %}class="active"{% endif %}>{{ label }}</a>
   {% endfor %}
 </div>
-<div style="margin-bottom:4px;font-size:10px;color:var(--fg-dim);text-transform:uppercase;letter-spacing:0.5px;">Viperball Analytics</div>
+<div style="margin-bottom:4px;font-size:var(--fs-micro);color:var(--fg-dim);text-transform:uppercase;letter-spacing:0.5px;">Viperball Analytics</div>
 <div class="tabs" style="margin-bottom:16px;">
   {% for label, cat, default_sort in [
     ('Efficiency', 'efficiency', 'epa'),
@@ -108,7 +108,7 @@
 
 {# ═══════════════ SCORING OFFENSE ═══════════════ #}
 {% if active_cat == 'scoring_off' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('Points/G', 'ppg'), ('Margin', 'scoring_margin')] %}
   {% if not loop.first %}&middot; {% endif %}
@@ -143,7 +143,7 @@
 
 {# ═══════════════ TOTAL OFFENSE ═══════════════ #}
 {% if active_cat == 'total_off' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('Total Yards', 'total_yards'), ('Avg Yards', 'avg_yards'), ('YPP', 'yards_per_play'), ('TDs', 'touchdowns')] %}
   {% if not loop.first %}&middot; {% endif %}
@@ -209,7 +209,7 @@
 
 {# ═══════════════ KICK-PASS OFFENSE ═══════════════ #}
 {% if active_cat == 'kp_off' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('KP Yards', 'kp_yards'), ('Lateral Yards', 'lateral_yards')] %}
   {% if not loop.first %}&middot; {% endif %}
@@ -247,7 +247,7 @@
 
 {# ═══════════════ SPECIAL TEAMS OFFENSE ═══════════════ #}
 {% if active_cat == 'st_off' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('Return Yards', 'st_return_yards'), ('KR Avg', 'kr_avg'), ('PR Avg', 'pr_avg')] %}
   {% if not loop.first %}&middot; {% endif %}
@@ -312,7 +312,7 @@
 
 {# ═══════════════ TOTAL DEFENSE ═══════════════ #}
 {% if active_cat == 'total_def' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('Total Yards', 'opp_total_yards'), ('Avg Yards', 'opp_avg_yards'), ('YPP', 'opp_yards_per_play'), ('TDs Allowed', 'opp_touchdowns')] %}
   {% if not loop.first %}&middot; {% endif %}
@@ -347,7 +347,7 @@
 
 {# ═══════════════ RUSHING DEFENSE ═══════════════ #}
 {% if active_cat == 'rushing_def' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('Rush Yards Allowed', 'opp_rushing_yards'), ('Rush Y/G', 'opp_avg_rushing')] %}
   {% if not loop.first %}&middot; {% endif %}
@@ -382,7 +382,7 @@
 
 {# ═══════════════ KICK-PASS DEFENSE ═══════════════ #}
 {% if active_cat == 'kp_def' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('KP Yards Allowed', 'opp_kp_yards'), ('KP Y/G', 'opp_kp_ypg'), ('OPP KP%', 'opp_kp_comp_pct')] %}
   {% if not loop.first %}&middot; {% endif %}
@@ -418,7 +418,7 @@
 
 {# ═══════════════ SPECIAL TEAMS DEFENSE ═══════════════ #}
 {% if active_cat == 'st_def' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('Opp Return Yds', 'opp_st_return_yards'), ('Opp KR Avg', 'opp_kr_avg')] %}
   {% if not loop.first %}&middot; {% endif %}
@@ -456,7 +456,7 @@
 
 {# ═══════════════ TURNOVERS ═══════════════ #}
 {% if active_cat == 'turnovers' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('Margin', 'turnover_margin'), ('Takeaways', 'takeaways'), ('Turnovers Lost', 'turnovers_lost'), ('Fumbles', 'fumbles')] %}
   {% if not loop.first %}&middot; {% endif %}
@@ -493,7 +493,7 @@
 
 {# ═══════════════ PENALTIES ═══════════════ #}
 {% if active_cat == 'penalties' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('Penalties', 'penalties'), ('Penalty Yards', 'penalty_yards'), ('Opp Penalties', 'opp_penalties')] %}
   {% if not loop.first %}&middot; {% endif %}
@@ -528,7 +528,7 @@
 
 {# ═══════════════ EFFICIENCY ═══════════════ #}
 {% if active_cat == 'efficiency' %}
-<div style="margin-bottom:8px; font-size:11px;">
+<div style="margin-bottom:8px; font-size:var(--fs-micro);">
   <strong>Sort:</strong>
   {% for label, key in [('EPA', 'epa'), ('EPA/G', 'avg_epa'), ('Rating', 'avg_team_rating'), ('Viper Eff', 'avg_viper_eff')] %}
   {% if not loop.first %}&middot; {% endif %}

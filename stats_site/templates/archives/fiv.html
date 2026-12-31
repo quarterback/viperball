@@ -15,7 +15,7 @@
 {% if fiv and fiv.get('world_cup') and fiv.world_cup.get('champion') %}
 <section class="vb-dark vb-stack" aria-labelledby="wc-h" style="max-width:640px">
   <h2 id="wc-h" class="vb-label" style="margin:0">World Cup champion</h2>
-  <p class="vb-state" style="font-size:32px;margin:0">{{ fiv.world_cup.champion }}</p>
+  <p class="vb-state" style="font-size:var(--fs-h2);margin:0">{{ fiv.world_cup.champion }}</p>
 </section>
 {% endif %}
 

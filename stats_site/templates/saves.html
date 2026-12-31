@@ -7,14 +7,14 @@
 <style>
 .sv-open { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .sv-open p { margin: 0; flex: 1 1 100%; }
-.sv-open input[type=file] { font: 400 16px var(--font-ui); color: var(--fg); max-width: 100%; min-width: 0; }
+.sv-open input[type=file] { font: 400 var(--fs-body) var(--font-ui); color: var(--fg); max-width: 100%; min-width: 0; }
 .sv-name summary { cursor: pointer; font-weight: 600; color: var(--fg-bright); padding: 4px 0; }
 .sv-edit { display: grid; gap: 8px; margin: 10px 0; max-width: 440px; }
-.sv-edit input[type=text] { min-height: 40px; padding: 0 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); }
-.sv-edit textarea { width: 100%; padding: 8px 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); }
+.sv-edit input[type=text] { min-height: 40px; padding: 0 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 var(--fs-small) var(--font-ui); }
+.sv-edit textarea { width: 100%; padding: 8px 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 var(--fs-small) var(--font-ui); }
 .sv-table { min-width: 1080px; }
 .sv-low { color: var(--danger, #c0392b); font-weight: 600; }
-.sv-table .ck-row-actions a.vb-btn { min-height: 40px; padding: 0 14px; font-size: 15px; }
+.sv-table .ck-row-actions a.vb-btn { min-height: 40px; padding: 0 14px; font-size: var(--fs-small); }
 </style>
 {% endblock %}
 {% block breadcrumb %}

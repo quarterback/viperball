@@ -37,3 +37,16 @@ Screens Ron approved or rejected, with the reason. Read before the next screen.
 - **Winners by weight, not by an arrow.** The scoreboard on the season
   overview dims the loser and sets the winner's score in bold.
 
+## Type (December 31, 2026)
+
+- **One scale of nine named sizes**, set at the top of `base.html`: micro
+  12, small 14, body 16, lede 18, h3 22, h2 28, h1 up to 40, display up to
+  56, jumbo up to 72. Every text size on the site is one of these names.
+  Do not write a size in pixels.
+- **12 is the floor.** Ron's Scrumptious UI guide asks for 14. Table
+  headings, tags and text inside small fixed boxes stay at 12 so dense
+  tables keep their columns. Raising them is a separate choice.
+- **Left on their own sizes:** Biscuit (a brand of its own inside the game,
+  with its own scale and style page), the title screen (one composed
+  screen), and logos set in type.
+

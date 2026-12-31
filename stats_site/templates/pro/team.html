@@ -4,7 +4,7 @@
 {% block head %}{% include "_league_style.html" %}
 <style>
 .pro-nav { display: flex; flex-wrap: wrap; gap: 4px 28px; }
-.pro-nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: 17px; text-decoration: none; color: var(--fg-mid); border-bottom: 3px solid transparent; }
+.pro-nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-body); text-decoration: none; color: var(--fg-mid); border-bottom: 3px solid transparent; }
 .pro-nav a:hover { color: var(--fg-bright); border-bottom-color: var(--accent); }
 .pro-roster { min-width: 860px; }
 .pro-roster td.pro-no { width: 40px; color: var(--fg-dim); font-family: var(--font-num); }
@@ -93,7 +93,7 @@
 ] %}
 {% set known = [] %}{% for g in groups %}{% for pos in g[1] %}{% set _ = known.append(pos) %}{% endfor %}{% endfor %}
 <section aria-labelledby="roster-h">
-  <h2 id="roster-h">Roster <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ roster|length }} players</span></h2>
+  <h2 id="roster-h">Roster <span class="vb-meta" style="display:inline;font-size:var(--fs-body);font-weight:400">{{ roster|length }} players</span></h2>
   <div class="table-scroll">
   <table class="vb-table pro-roster">
     <thead><tr>

@@ -7,8 +7,8 @@
 .cm-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 14px; align-items: end; }
 .cm-form .vb-btn { min-height: 46px; }
 #recruit-board th.sortable { cursor: pointer; user-select: none; }
-#recruit-board th.sort-asc::after { content: " \25B2"; font-size: 11px; }
-#recruit-board th.sort-desc::after { content: " \25BC"; font-size: 11px; }
+#recruit-board th.sort-asc::after { content: " \25B2"; font-size: var(--fs-micro); }
+#recruit-board th.sort-desc::after { content: " \25BC"; font-size: var(--fs-micro); }
 @media (max-width: 768px) { .cm-form { grid-template-columns: minmax(0, 1fr); } }
 </style>
 {% endblock %}

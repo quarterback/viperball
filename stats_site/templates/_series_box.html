@@ -6,7 +6,7 @@
 {% if an or hn %}
 {% macro both(key, fmt='%s', suffix='') %}<td class="num">{% if an.get(key) is not none %}{{ fmt|format(an.get(key)) }}{{ suffix }}{% endif %}</td>{{ caller() }}<td class="num">{% if hn.get(key) is not none %}{{ fmt|format(hn.get(key)) }}{{ suffix }}{% endif %}</td>{% endmacro %}
 {% macro ma(n, made, att) %}{% set s = n.get('sixth_down') or {} %}{{ s.get(made, 0) }}-{{ s.get(att, 0) }}{% endmacro %}
-<tr style="border-top:2px solid var(--border)"><td colspan="3" style="color:var(--accent);font-weight:bold;font-size:12px;letter-spacing:0;padding-top:8px">SERIES</td></tr>
+<tr style="border-top:2px solid var(--border)"><td colspan="3" style="color:var(--accent);font-weight:bold;font-size:var(--fs-micro);letter-spacing:0;padding-top:8px">SERIES</td></tr>
 <tr><td class="num">{{ an.get('series_converted', 0) }}-{{ an.get('series', 0) }}</td><td><abbr title="Sets of six downs that gained the 20 yards or scored a touchdown, of all sets">Series efficiency</abbr></td><td class="num">{{ hn.get('series_converted', 0) }}-{{ hn.get('series', 0) }}</td></tr>
 <tr>{% call both('downs_per_conversion', '%.2f') %}<td><abbr title="The average down a converted set was gained on. Fewer means the offense moves faster.">Downs per conversion</abbr></td>{% endcall %}</tr>
 <tr><td class="num">{{ ma(an, 'converted', 'went_for_it') }}</td><td><abbr title="Went for it on 6th down: made, of tries">6th down efficiency</abbr></td><td class="num">{{ ma(hn, 'converted', 'went_for_it') }}</td></tr>

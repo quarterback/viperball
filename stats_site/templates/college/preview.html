@@ -6,37 +6,37 @@
 .gd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .gd-choices { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; }
 .gd-choice { flex: 1 1 220px; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 92px; padding: 16px 20px; text-align: left; cursor: pointer; font: inherit; }
-.gd-choice b { font-size: 18px; }
-.gd-choice span { font-size: 14px; font-weight: 400; opacity: .85; }
+.gd-choice b { font-size: var(--fs-lede); }
+.gd-choice span { font-size: var(--fs-small); font-weight: 400; opacity: .85; }
 .gd-tape { display: flex; flex-direction: column; gap: 6px; }
 .gd-tape-row { display: grid; grid-template-columns: 48px 1fr 120px 1fr 48px; gap: 14px; align-items: center; min-height: 40px; }
-.gd-tape-row .vb-num { font-size: 17px; color: var(--fg-bright); }
+.gd-tape-row .vb-num { font-size: var(--fs-body); color: var(--fg-bright); }
 .gd-tape-row .h { text-align: right; }
-.gd-tape-row .lab { font-size: 15px; font-weight: 600; text-align: center; color: var(--fg-mid); }
+.gd-tape-row .lab { font-size: var(--fs-small); font-weight: 600; text-align: center; color: var(--fg-mid); }
 .gd-bar { display: flex; height: 14px; background: var(--chip); border-radius: 3px; }
 .gd-bar.h { justify-content: flex-end; }
 .gd-bar i { display: block; border-radius: 3px; }
 .gd-bar.h i { background: var(--accent); }
 .gd-bar.a i { background: var(--fg-mid); }
-.gd-dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; font-size: 17px; }
+.gd-dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; font-size: var(--fs-body); }
 .gd-dl dt { padding-top: 3px; }
 .gd-dl dd { margin: 0; }
 .gd-coaches, .gd-watch { display: flex; flex-wrap: wrap; gap: 40px; }
 .gd-coach { flex: 1 1 340px; display: flex; gap: 18px; align-items: flex-start; }
 .gd-coach img, .gd-coach .gd-noface { width: 96px; height: 96px; flex-shrink: 0; background: var(--chip); border-radius: 10px; image-rendering: pixelated; }
-.gd-coach h3 { margin: 0; font-size: 19px; font-weight: 600; }
+.gd-coach h3 { margin: 0; font-size: var(--fs-lede); font-weight: 600; }
 .gd-watch > div { flex: 1 1 400px; min-width: 0; }
 .gd-watch h3 { margin: 0 0 6px; }
 .gd-players { list-style: none; margin: 0; padding: 0; }
 .gd-players li { display: flex; gap: 14px; align-items: center; padding: 10px 0; }
 .gd-players img, .gd-players .gd-noface { width: 48px; height: 48px; flex-shrink: 0; image-rendering: pixelated; border-radius: 6px; background: var(--chip); }
 .gd-players .away img { transform: scaleX(-1); }
-.gd-players a.vb-name { font-size: 19px; }
-.gd-players .vb-num { font-size: 15px; font-weight: 500; color: var(--fg-dim); margin-left: 4px; }
+.gd-players a.vb-name { font-size: var(--fs-lede); }
+.gd-players .vb-num { font-size: var(--fs-small); font-weight: 500; color: var(--fg-dim); margin-left: 4px; }
 .gd-wait { display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 768px) {
   .gd-tape-row { grid-template-columns: 34px 1fr 78px 1fr 34px; gap: 8px; }
-  .gd-tape-row .lab { font-size: 14px; }
+  .gd-tape-row .lab { font-size: var(--fs-small); }
   .gd-coaches, .gd-watch { gap: 24px; }
   .gd-coach img, .gd-coach .gd-noface { width: 72px; height: 72px; }
 }
@@ -160,7 +160,7 @@
         <div class="vb-stack" style="gap:6px">
           <h3><a class="vb-name" href="/stats/college/{{ session_id }}/coach/{{ c.team|urlencode }}/head_coach">{{ c.name }}</a></h3>
           <p class="vb-meta">Head coach, {{ c.team }}</p>
-          {% if c.philosophy %}<p class="vb-body" style="font-size:16px">{{ c.philosophy }}.</p>{% endif %}
+          {% if c.philosophy %}<p class="vb-body" style="font-size:var(--fs-body)">{{ c.philosophy }}.</p>{% endif %}
           <p class="vb-meta">{% if c.background %}{{ c.background }} &middot; {% endif %}{{ c.years }} season{{ '' if c.years == 1 else 's' }} &middot; {{ c.record }} career</p>
         </div>
       </div>

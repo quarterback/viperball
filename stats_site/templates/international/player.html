@@ -8,12 +8,12 @@
 .pl-cols { display: flex; flex-wrap: wrap; gap: 56px; align-items: flex-start; }
 .pl-cols > section { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
 .pl-cols h2 { margin: 0; }
-.pl-kicker { font-size: 16px; font-weight: 600; color: var(--fg-mid); margin: 0 0 6px; }
+.pl-kicker { font-size: var(--fs-body); font-weight: 600; color: var(--fg-mid); margin: 0 0 6px; }
 .pl-kicker a { color: inherit; }
 .pl-also { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .pl-kv { width: 100%; border-collapse: collapse; }
-.pl-kv th { text-align: left; font-weight: 400; color: var(--fg-mid); padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 16px; }
-.pl-kv td { text-align: right; padding: 7px 0; border-bottom: 1px solid var(--border); font-family: var(--font-num); font-size: 16px; color: var(--fg-bright); }
+.pl-kv th { text-align: left; font-weight: 400; color: var(--fg-mid); padding: 7px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-body); }
+.pl-kv td { text-align: right; padding: 7px 0; border-bottom: 1px solid var(--border); font-family: var(--font-num); font-size: var(--fs-body); color: var(--fg-bright); }
 </style>
 {% endblock %}
 
@@ -100,7 +100,7 @@
 
 {% if game_log %}
 <section aria-labelledby="log-h">
-  <h2 id="log-h">Game by game <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ game_log|length }} games</span></h2>
+  <h2 id="log-h">Game by game <span class="vb-meta" style="display:inline;font-size:var(--fs-body);font-weight:400">{{ game_log|length }} games</span></h2>
   <div class="table-scroll">
   <table class="lg-table">
     <thead><tr>
