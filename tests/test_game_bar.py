@@ -65,3 +65,16 @@ def test_back_and_forward_are_on_every_page():
         page = client.get(path).text
         assert 'id="hist-back"' in page and 'id="hist-fwd"' in page, path
         assert 'id="game-return"' in page, path
+
+
+def test_the_bar_is_short_and_the_modes_are_behind_menu():
+    # Ron's choice: Back, the football, Menu and your game on every page.
+    app = FastAPI()
+    app.include_router(site.router, prefix="/stats")
+    page = TestClient(app).get("/stats/saves").text
+    assert '<header class="topbar short' in page
+    head = page.split('<header class="topbar short', 1)[1].split("</header>", 1)[0]
+    for group in ("Play", "Your program", "Betting", "Library"):
+        assert f'<span class="mg-h">{group}</span>' in head
+    assert head.count('<a title="') == 13            # every mode is still reachable
+    assert 'id="nav-toggle"' in head

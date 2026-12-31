@@ -871,12 +871,31 @@ _GAME_ALIASES = {"scores": "schedule", "week": "schedule", "game": "schedule",
                  "alumni-profile": "alumni"}
 
 
+def _my_team_sid():
+    """The game My Team works on, or None when no team is coached."""
+    try:
+        from api.main import _get_my_team_session
+        return _get_my_team_session()[1]
+    except Exception:
+        return None
+
+
 def _game_bar(request):
     """The loaded game's own menu, or None on a page outside a game."""
     parts = [x for x in request.url.path.split("/") if x]
-    if len(parts) < 3 or parts[0] != "stats" or parts[1] not in ("college", "dynasty", "nil"):
+    if len(parts) < 2 or parts[0] != "stats":
         return None
-    mode, sid = parts[1], parts[2]
+    mine = _my_team_sid()
+    if parts[1] == "my-team":
+        # My Team works on one game without naming it in the address.
+        if not mine:
+            return None
+        mode, sid = "my-team", mine
+        parts = parts[:2] + [sid]
+    elif len(parts) >= 3 and parts[1] in ("college", "dynasty", "nil"):
+        mode, sid = parts[1], parts[2]
+    else:
+        return None
     if len(sid) != 36 or sid.count("-") != 4:        # /college/new and the like
         return None
     try:
@@ -908,6 +927,8 @@ def _game_bar(request):
         if dynasty is not None:
             more.insert(1, {"href": base + "alumni", "label": "Alumni",
                             "on": mode == "college" and here == "alumni"})
+    if sid == mine:
+        items.insert(1, {"href": "/stats/my-team/", "label": "My team", "on": mode == "my-team"})
     if dynasty is not None:
         items.insert(0, {"href": hub, "label": "Dynasty", "on": mode == "dynasty"})
         more.append({"href": f"/stats/nil/{sid}/", "label": "Finances", "on": mode == "nil"})
