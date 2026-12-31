@@ -358,17 +358,29 @@ def _photo_url_for(team_id: str) -> str | None:
     return f"/stats/static/photos/{names[h % len(names)]}"
 
 def _banner_url_for(team_id: str) -> str | None:
-    # Headers show the stadium photos. The pixel banners had unreadable
-    # lettering on some of them; they stay on disk as the fallback for an
-    # install with no photos.
-    photo = _photo_url_for(team_id)
-    if photo:
-        return photo
+    # One pool for page headers: the pixel banners and the stadium photos
+    # together. A school's own banner still wins when one has been made, and
+    # a team always gets the same picture.
+    from engine.banner_generator import team_banner_path
+    own = team_banner_path(team_id, _BANNERS_DIR)
+    if own.is_file():
+        return f"/stats/static/banners/{own.name}"
     n = _get_banner_pool_size()
-    if n == 0:
+    photos = _get_photo_names()
+    total = n + len(photos)
+    if total == 0:
         return None
-    from engine.banner_generator import get_banner_url
-    return get_banner_url(team_id, pool_size=n, banners_dir=_BANNERS_DIR)
+    import hashlib
+    h = int(hashlib.blake2s(str(team_id).encode("utf-8"), digest_size=4).hexdigest(), 16)
+    i = h % total
+    if i < n:
+        name = f"banner_{i:03d}.png"
+        if os.path.isfile(os.path.join(_BANNERS_DIR, name)):
+            return f"/stats/static/banners/{name}"
+        i = n + (h % len(photos)) if photos else None
+        if i is None:
+            return None
+    return f"/stats/static/photos/{photos[i - n]}"
 
 # Old PixelLab pool folders. Only the /sprites admin page still counts them;
 # no page shows these files any more.
