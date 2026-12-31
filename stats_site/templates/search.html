@@ -28,12 +28,12 @@
 {% if total == 0 %}
 <p class="ck-note">No results for "{{ query }}".</p>
 {% else %}
-<p class="vb-meta" style="font-size:16px">{{ total }} result{{ 's' if total != 1 }} for "{{ query }}"</p>
+<p class="vb-meta" style="font-size:var(--fs-body)">{{ total }} result{{ 's' if total != 1 }} for "{{ query }}"</p>
 {% endif %}
 
 {# ── College Teams ── #}
 {% if results.college_teams %}
-<h2 id="sr-ct" style="margin:24px 0 0">College teams <span class="vb-meta" style="display:inline;font-size:18px">{{ pagers.college_teams.total }}</span></h2>
+<h2 id="sr-ct" style="margin:24px 0 0">College teams <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ pagers.college_teams.total }}</span></h2>
 {{ pg.pager(pagers.college_teams, 'Teams', 'College teams pages') }}
 <div class="table-scroll"><table class="vb-table"{% if pagers.college_teams.pages > 1 %} data-paged{% endif %}>
   <thead><tr><th>Team</th><th>Mascot</th><th>Conference</th><th>Record</th><th>Season</th></tr></thead>
@@ -53,7 +53,7 @@
 
 {# ── College Players ── #}
 {% if results.college_players %}
-<h2 id="sr-cp" style="margin:24px 0 0">College players <span class="vb-meta" style="display:inline;font-size:18px">{{ pagers.college_players.total }}</span></h2>
+<h2 id="sr-cp" style="margin:24px 0 0">College players <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ pagers.college_players.total }}</span></h2>
 {{ pg.pager(pagers.college_players, 'Players', 'College players pages') }}
 <div class="table-scroll"><table class="vb-table"{% if pagers.college_players.pages > 1 %} data-paged{% endif %}>
   <thead><tr><th class="num">#</th><th>Name</th><th>Team</th><th>Pos</th><th>Year</th><th class="num">OVR</th><th>Season</th></tr></thead>
@@ -75,7 +75,7 @@
 
 {# ── Pro Teams ── #}
 {% if results.pro_teams %}
-<h2 style="margin:24px 0 0">Pro teams <span class="vb-meta" style="display:inline;font-size:18px">{{ results.pro_teams|length }}</span></h2>
+<h2 style="margin:24px 0 0">Pro teams <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ results.pro_teams|length }}</span></h2>
 <div class="table-scroll"><table class="vb-table">
   <thead><tr><th>Team</th><th>League</th><th>Division</th><th>Record</th></tr></thead>
   <tbody>
@@ -93,7 +93,7 @@
 
 {# ── Nations ── #}
 {% if results.nations %}
-<h2 style="margin:24px 0 0">Nations <span class="vb-meta" style="display:inline;font-size:18px">{{ results.nations|length }}</span></h2>
+<h2 style="margin:24px 0 0">Nations <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ results.nations|length }}</span></h2>
 <div class="table-scroll"><table class="vb-table">
   <thead><tr><th>Code</th><th>Name</th><th>Confederation</th><th>Tier</th></tr></thead>
   <tbody>
@@ -111,7 +111,7 @@
 
 {# ── WVL Teams ── #}
 {% if results.wvl_teams %}
-<h2 style="margin:24px 0 0">WVL teams <span class="vb-meta" style="display:inline;font-size:18px">{{ results.wvl_teams|length }}</span></h2>
+<h2 style="margin:24px 0 0">WVL teams <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ results.wvl_teams|length }}</span></h2>
 <div class="table-scroll"><table class="vb-table">
   <thead><tr><th>Team</th><th>Tier</th><th>Record</th><th>Season</th></tr></thead>
   <tbody>
@@ -129,7 +129,7 @@
 
 {# ── WVL Players ── #}
 {% if results.wvl_players %}
-<h2 id="sr-wp" style="margin:24px 0 0">WVL players <span class="vb-meta" style="display:inline;font-size:18px">{{ pagers.wvl_players.total }}</span></h2>
+<h2 id="sr-wp" style="margin:24px 0 0">WVL players <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ pagers.wvl_players.total }}</span></h2>
 {{ pg.pager(pagers.wvl_players, 'Players', 'WVL players pages') }}
 <div class="table-scroll"><table class="vb-table"{% if pagers.wvl_players.pages > 1 %} data-paged{% endif %}>
   <thead><tr><th>Name</th><th>Team</th><th>Pos</th><th class="num">OVR</th><th>Tier</th><th>Season</th></tr></thead>

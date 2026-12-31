@@ -10,13 +10,13 @@
 .mt-pools { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .mt-pool { display: flex; flex-direction: column; gap: 8px; }
 .mt-pool p { margin: 0; }
-.mt-pool .vb-state { font-size: 28px; }
+.mt-pool .vb-state { font-size: var(--fs-h2); }
 .mt-pool .vb-meter > i { min-width: 0; }
 .mt-needs { display: flex; flex-wrap: wrap; gap: 8px; }
-.mt-needs span { display: inline-flex; gap: 8px; align-items: baseline; padding: 8px 14px; border-radius: 999px; background: var(--bg-alt); border: 1px solid var(--border); font-size: 15px; }
+.mt-needs span { display: inline-flex; gap: 8px; align-items: baseline; padding: 8px 14px; border-radius: 999px; background: var(--bg-alt); border: 1px solid var(--border); font-size: var(--fs-small); }
 .mt-needs b { color: var(--red); }
 .mt-roster { min-width: 1100px; }
-.mt-roster td.mt-awards { font-size: 14px; color: var(--accent); font-weight: 500; }
+.mt-roster td.mt-awards { font-size: var(--fs-small); color: var(--accent); font-weight: 500; }
 </style>
 {% endblock %}
 {% block breadcrumb %}
@@ -49,16 +49,16 @@
     <section class="vb-card" aria-labelledby="mt-next">
       <p class="vb-label" id="mt-next" style="margin:0">Next step</p>
       {% if retention_count > 0 %}
-      <p class="vb-state" style="font-size:24px">{{ retention_count }} players at risk</p>
-      <p class="vb-meta" style="font-size:16px">Offer NIL deals before they enter the portal.</p>
+      <p class="vb-state" style="font-size:var(--fs-h3)">{{ retention_count }} players at risk</p>
+      <p class="vb-meta" style="font-size:var(--fs-body)">Offer NIL deals before they enter the portal.</p>
       <a class="vb-btn vb-btn-primary" href="/stats/my-team/retention" style="align-self:flex-start">Go to retention</a>
       {% elif portal_round < portal_max_rounds %}
-      <p class="vb-state" style="font-size:24px">Portal round {{ portal_round }} of {{ portal_max_rounds }}</p>
-      <p class="vb-meta" style="font-size:16px">{{ transfer_cap }} transfer slots this year.</p>
+      <p class="vb-state" style="font-size:var(--fs-h3)">Portal round {{ portal_round }} of {{ portal_max_rounds }}</p>
+      <p class="vb-meta" style="font-size:var(--fs-body)">{{ transfer_cap }} transfer slots this year.</p>
       <a class="vb-btn vb-btn-primary" href="/stats/my-team/portal" style="align-self:flex-start">Go to the portal</a>
       {% else %}
-      <p class="vb-state" style="font-size:24px">Ready to play</p>
-      <p class="vb-meta" style="font-size:16px">Finalize the roster and simulate the season.</p>
+      <p class="vb-state" style="font-size:var(--fs-h3)">Ready to play</p>
+      <p class="vb-meta" style="font-size:var(--fs-body)">Finalize the roster and simulate the season.</p>
       <a class="vb-btn vb-btn-primary" href="/stats/my-team/finalize" style="align-self:flex-start">Finalize and play</a>
       {% endif %}
     </section>
@@ -114,7 +114,7 @@
   {% endif %}
 
   <section class="ck-sec" aria-labelledby="roster-h">
-    <h2 id="roster-h">Current roster <span class="vb-meta" style="display:inline;font-size:18px">{{ roster_size }} players</span></h2>
+    <h2 id="roster-h">Current roster <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ roster_size }} players</span></h2>
     <div class="table-scroll"><table class="vb-table mt-roster">
       <thead>
         <tr>

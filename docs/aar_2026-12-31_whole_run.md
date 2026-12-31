@@ -55,6 +55,7 @@ with what is worth passing on.
 - Long pages split into views. Standings went from 48,626 px to 1,590 px.
 - A playoff bracket drawn as a bracket, on one screen.
 - No path line and one ad at the foot, so tables start higher.
+- One scale of nine text sizes in place of 33.
 
 ## What is worth passing on
 
@@ -88,6 +89,11 @@ held every conference and two league tables. A team page held a roster, a
 staff, a schedule, stats, tactics and an edit form. Those became views with
 their own addresses, so Back returns to the view you were on. A page that
 is one long table was left whole, because it answers one question.
+
+**A scale nobody uses is not a scale.** Viperball's pages set text in 33
+different pixel sizes. Nine named sizes replaced them in one pass, and the
+same 54 pages were measured before and after to show nothing broke: 50 pages
+over the limit became 3, and no page gained a sideways scroll.
 
 **A subject has its own form.** A bracket has early rounds on both edges
 and the final in the middle. The page had the data and listed it in
@@ -144,7 +150,6 @@ them could. It should have been checked before it was written down.
 ## Still open
 
 - Viperball's season overview is 3 px too wide on a phone.
-- Viperball uses more than eight text sizes.
 - Pro and WVL in Viperball are on ice until Ron asks.
 - Tennis still keeps one world in each save file. The plan for save slots
   is written and not built.

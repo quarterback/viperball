@@ -78,10 +78,10 @@
   margin: 16px 0 24px; padding: 16px 24px; border-radius: 14px; overflow: hidden; font-family: "Geist", system-ui, sans-serif; line-height: 1.35; }
 .vb-ad.bottom { margin: 40px 0 8px; }
 .vb-ad p { margin: 0; }
-.vb-ad-tag { position: absolute; top: 8px; right: 12px; font-size: 11px; font-weight: 600; letter-spacing: .02em; opacity: .7; }
-.vb-ad-head { font-family: "Big Shoulders Display", Impact, sans-serif; font-weight: 900; font-size: 34px; line-height: 1; letter-spacing: .005em; }
-.vb-ad-sub { margin-top: 6px !important; font-size: 15px; font-weight: 500; }
-.vb-ad-fine { margin-top: 6px !important; font-size: 11px; opacity: .72; }
+.vb-ad-tag { position: absolute; top: 8px; right: 12px; font-size: var(--fs-micro); font-weight: 600; letter-spacing: .02em; opacity: .7; }
+.vb-ad-head { font-family: "Big Shoulders Display", Impact, sans-serif; font-weight: 900; font-size: var(--fs-h2); line-height: 1; letter-spacing: .005em; }
+.vb-ad-sub { margin-top: 6px !important; font-size: var(--fs-small); font-weight: 500; }
+.vb-ad-fine { margin-top: 6px !important; font-size: var(--fs-micro); opacity: .72; }
 .vb-ad-biscuit { background: #0b1b2e; color: #fff; }
 .vb-ad-biscuit .vb-ad-head { color: #f5bc1c; }
 .vb-ad-biscuit .vb-ad-sub { color: #dfe7f1; }
@@ -89,25 +89,25 @@
 .vb-ad-mascot { width: 96px; height: 96px; margin: -8px 0; border-radius: 12px; object-fit: cover; }
 .vb-ad-biscuit .vb-ad-logo { height: 40px; width: auto; }
 .vb-ad-jelly { background: #3d0f6e; color: #fff; }
-.vb-ad-jelly .vb-ad-head { font-family: "Baloo 2", system-ui, sans-serif; font-weight: 800; font-size: 36px; line-height: 1; letter-spacing: -.02em; color: #c6f432; }
+.vb-ad-jelly .vb-ad-head { font-family: "Baloo 2", system-ui, sans-serif; font-weight: 800; font-size: var(--fs-h1); line-height: 1; letter-spacing: -.02em; color: #c6f432; }
 .vb-ad-jelly .vb-ad-sub { color: #f1e9fb; }
 .vb-ad-jelly .vb-ad-tag, .vb-ad-jelly .vb-ad-fine { color: #dccbf2; }
 .vb-ad-cubes .bm-sym { margin: -12px -6px; }
 .vb-ad-jelly .vb-ad-logo { display: grid; justify-items: end; gap: 4px; }
-.vb-ad-jelly .vb-ad-logo small { font-size: 11px; color: #dccbf2; }
+.vb-ad-jelly .vb-ad-logo small { font-size: var(--fs-micro); color: #dccbf2; }
 .vb-ad-odds { grid-template-columns: auto minmax(0, 1fr); background: #0b1b2e; color: #fff; padding: 14px 20px; }
-.vb-ad-oddsh { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #b7c5d6; white-space: nowrap; }
+.vb-ad-oddsh { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); font-weight: 600; color: #b7c5d6; white-space: nowrap; }
 .vb-ad-oddsh img { height: 24px; width: auto; }
 .vb-ad-lines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 18px; margin: 0; }
 .vb-ad-lines > div { display: grid; gap: 4px; }
-.vb-ad-lines dt { font-size: 12px; color: #b7c5d6; }
-.vb-ad-lines dd { margin: 0; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: #dfe7f1; }
+.vb-ad-lines dt { font-size: var(--fs-micro); color: #b7c5d6; }
+.vb-ad-lines dd { margin: 0; display: flex; justify-content: space-between; gap: 10px; font-size: var(--fs-small); color: #dfe7f1; }
 .vb-ad-lines dd b { color: #f5bc1c; font-variant-numeric: tabular-nums; }
 .vb-ad-odds .vb-ad-fine { grid-column: 1 / -1; color: #b7c5d6; }
 @media (max-width: 760px) {
   .vb-ad { grid-template-columns: minmax(0, 1fr) auto; padding: 16px 18px 14px; gap: 10px 14px; }
   .vb-ad-mascot, .vb-ad-cubes { display: none; }
-  .vb-ad-head { font-size: 28px; }
+  .vb-ad-head { font-size: var(--fs-h2); }
   .vb-ad-copy { grid-column: 1 / -1; grid-row: 2; }
   .vb-ad-logo { grid-row: 1; grid-column: 1; justify-self: start; }
   .vb-ad-biscuit .vb-ad-logo { height: 30px; }

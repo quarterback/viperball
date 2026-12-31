@@ -16,10 +16,10 @@
 .week-yours { display: flex; flex-wrap: wrap; gap: 32px; align-items: center; padding: 28px 32px; }
 .week-yours > div:first-child { display: flex; flex-direction: column; gap: 8px; flex: 1 1 260px; }
 .week-yours h2 { margin: 0; }
-.week-yours .vb-state { margin: 0; font-size: 40px; }
+.week-yours .vb-state { margin: 0; font-size: var(--fs-h1); }
 .week-yours .vb-state.lost { color: var(--fg-dim); }
-.week-yours .week-recap { flex: 2 1 380px; margin: 0; font-size: 19px; line-height: 1.5; color: #d4d8de; }
-.week-yours .week-recap .vb-meta { display: block; margin-top: 6px; font-size: 15px; }
+.week-yours .week-recap { flex: 2 1 380px; margin: 0; font-size: var(--fs-lede); line-height: 1.5; color: #d4d8de; }
+.week-yours .week-recap .vb-meta { display: block; margin-top: 6px; font-size: var(--fs-small); }
 .week-yours .week-go { display: flex; flex-direction: column; gap: 10px; flex: 1 1 200px; }
 .week-yours .week-go .vb-btn-ghost { background: transparent; color: #fff; border-color: #4a4f58; }
 .week-yours .week-go .vb-btn-ghost:hover { color: #fff; border-color: #9aa1ab; }
@@ -28,33 +28,33 @@
 .sb-head { display: flex; flex-direction: column; gap: 12px; }
 .sb-head h2 { margin: 0; }
 .sb-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: end; }
-.sb-tools .vb-field span { font-size: 14px; }
+.sb-tools .vb-field span { font-size: var(--fs-small); }
 .sb-group { display: flex; flex-direction: column; gap: 12px; }
 .sb-group[hidden], .sb-card[hidden] { display: none; }
-.sb-group-h { margin: 12px 0 0; font-size: 19px; font-weight: 600; padding-bottom: 8px; border-bottom: 2px solid var(--fg-bright); }
+.sb-group-h { margin: 12px 0 0; font-size: var(--fs-lede); font-weight: 600; padding-bottom: 8px; border-bottom: 2px solid var(--fg-bright); }
 .sb-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); column-gap: 40px; }
 .sb-card { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 16px; padding: 14px 0; border-bottom: 1px dotted var(--control-border); min-width: 0; }
 .sb-card.mine { background: linear-gradient(90deg, rgba(199,68,0,.07), transparent 70%); box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; }
 .sb-teams { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .sb-team { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto 64px 14px; gap: 8px; align-items: center; min-height: 36px; }
-.sb-rank { font-family: var(--font-num); font-size: 13px; color: var(--fg-dim); min-width: 0; }
-.sb-name { font-size: 19px; font-weight: 700; color: var(--fg-bright); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-rank { font-family: var(--font-num); font-size: var(--fs-small); color: var(--fg-dim); min-width: 0; }
+.sb-name { font-size: var(--fs-lede); font-weight: 700; color: var(--fg-bright); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-name:hover { text-decoration: underline; color: var(--fg-bright); }
-.sb-rec { font-size: 13px; color: var(--fg-dim); }
+.sb-rec { font-size: var(--fs-small); color: var(--fg-dim); }
 .sb-weekrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; align-items: center; }
-.sb-arrow { display: inline-flex; align-items: center; justify-content: center; height: 46px; font-size: 26px; text-decoration: none; color: var(--fg-bright); border: 1px solid var(--control-border); border-radius: var(--btn-radius); background: var(--bg-alt); }
+.sb-arrow { display: inline-flex; align-items: center; justify-content: center; height: 46px; font-size: var(--fs-h2); text-decoration: none; color: var(--fg-bright); border: 1px solid var(--control-border); border-radius: var(--btn-radius); background: var(--bg-alt); }
 .sb-arrow.off { color: var(--border); }
-.sb-weekpick label { font-size: 14px; }
-.sb-score { font-size: 24px; text-align: right; color: var(--fg-bright); }
-.sb-mark { font-size: 12px; color: var(--fg-bright); }
+.sb-weekpick label { font-size: var(--fs-small); }
+.sb-score { font-size: var(--fs-h3); text-align: right; color: var(--fg-bright); }
+.sb-mark { font-size: var(--fs-micro); color: var(--fg-bright); }
 .sb-team.lost .sb-name, .sb-team.lost .sb-score { color: var(--fg-dim); }
 .sb-side { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding-left: 16px; border-left: 1px solid var(--border); }
-.sb-final { font-size: 15px; font-weight: 700; color: var(--fg-bright); }
-.sb-note { font-size: 13px; font-weight: 600; color: var(--accent); }
-.sb-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 18px; border: 2px solid var(--blue); border-radius: 999px; font-size: 15px; font-weight: 700; color: var(--blue); text-decoration: none; }
+.sb-final { font-size: var(--fs-small); font-weight: 700; color: var(--fg-bright); }
+.sb-note { font-size: var(--fs-small); font-weight: 600; color: var(--accent); }
+.sb-pill { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 18px; border: 2px solid var(--blue); border-radius: 999px; font-size: var(--fs-small); font-weight: 700; color: var(--blue); text-decoration: none; }
 .sb-pill:hover { background: var(--blue); color: #fff; text-decoration: none; }
-.sb-box { font-size: 14px; font-weight: 600; min-height: 28px; display: inline-flex; align-items: center; }
-.sb-leaders { margin: 6px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.sb-box { font-size: var(--fs-small); font-weight: 600; min-height: 28px; display: inline-flex; align-items: center; }
+.sb-leaders { margin: 6px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-small); }
 .sb-leaders div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px; }
 .sb-leaders dt { color: var(--fg-dim); }
 .sb-leaders dd { margin: 0; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -67,37 +67,37 @@
   .sb-card { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 0; }
   .sb-leaders, .sb-rec { display: none; }
   .sb-team { grid-template-columns: 16px auto minmax(0, 1fr) auto 12px; min-height: 32px; }
-  .sb-name { font-size: 18px; white-space: normal; overflow: visible; line-height: 1.2; display: inline-flex; align-items: center; min-height: 44px; }
-  .sb-score { font-size: 22px; }
+  .sb-name { font-size: var(--fs-lede); white-space: normal; overflow: visible; line-height: 1.2; display: inline-flex; align-items: center; min-height: 44px; }
+  .sb-score { font-size: var(--fs-h3); }
   .sb-side { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 6px 0 0; border-left: 0; }
-  .sb-final { font-size: 14px; }
+  .sb-final { font-size: var(--fs-small); }
   .sb-side { flex-wrap: nowrap; }
-  .sb-note { font-size: 13px; flex: 1 1 auto; min-width: 0; }
-  .sb-box { font-size: 14px; white-space: nowrap; margin-left: auto; order: 3; min-height: 44px; }
-  .sb-pill { min-height: 44px; padding: 0 16px; font-size: 14px; order: 4; }
+  .sb-note { font-size: var(--fs-small); flex: 1 1 auto; min-width: 0; }
+  .sb-box { font-size: var(--fs-small); white-space: nowrap; margin-left: auto; order: 3; min-height: 44px; }
+  .sb-pill { min-height: 44px; padding: 0 16px; font-size: var(--fs-small); order: 4; }
 }
 @media (max-width: 480px) { .sb-tools { gap: 10px; } .sb-tools .sb-search { grid-column: 1 / -1; } .sb-tools .sb-weekpick { grid-column: 1 / -1; } }
 .week-games { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); column-gap: 48px; }
 .week-game { display: grid; grid-template-columns: 1fr 200px; gap: 28px; align-items: center; padding: 16px 0; border-top: 1px solid var(--border); }
 .week-line { display: flex; align-items: center; gap: 12px; min-height: 36px; }
-.week-line .team { font-size: 18px; color: var(--fg-mid); text-decoration: none; }
+.week-line .team { font-size: var(--fs-lede); color: var(--fg-mid); text-decoration: none; }
 .week-line .team:hover { text-decoration: underline; }
 .week-line.won .team { font-weight: 700; color: var(--fg-bright); }
-.week-line .score { margin-left: auto; font-size: 24px; color: var(--fg-dim); }
+.week-line .score { margin-left: auto; font-size: var(--fs-h3); color: var(--fg-dim); }
 .week-line.won .score { color: var(--fg-bright); }
 .week-chip { width: 18px; height: 18px; border-radius: 4px; border: 3px solid var(--control-border); box-sizing: border-box; flex-shrink: 0; background: var(--chip); }
 .week-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.week-side .note { font-size: 14px; font-weight: 600; color: var(--accent); }
-.week-side a { font-size: 15px; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center; }
+.week-side .note { font-size: var(--fs-small); font-weight: 600; color: var(--accent); }
+.week-side a { font-size: var(--fs-small); font-weight: 600; min-height: 32px; display: inline-flex; align-items: center; }
 .week-notes { display: flex; flex-direction: column; gap: 22px; }
-.week-notes h2 { margin: 0; font-size: 24px; }
+.week-notes h2 { margin: 0; font-size: var(--fs-h3); }
 .week-notes h3 { margin: 0; }
-.week-notes .vb-body { font-size: 16px; }
+.week-notes .vb-body { font-size: var(--fs-body); }
 .week-other { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
 @media (max-width: 768px) {
   .week-yours { padding: 20px; gap: 20px; }
-  .week-yours .vb-state { font-size: 30px; }
+  .week-yours .vb-state { font-size: var(--fs-h2); }
   .week-games { grid-template-columns: 1fr; }
   .week-game { grid-template-columns: 1fr; gap: 8px; }
   .week-side { flex-direction: row; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
@@ -120,9 +120,9 @@
   <div class="week-head">
     <div class="week-title">
       <h1>{{ report.label }}</h1>
-      {% if report.when_text %}<p class="vb-meta" style="font-size:17px;margin:0">{{ report.when_text }}</p>{% endif %}
+      {% if report.when_text %}<p class="vb-meta" style="font-size:var(--fs-body);margin:0">{{ report.when_text }}</p>{% endif %}
       {% set from_wk = request.query_params.get('from') if request else None %}
-      {% if from_wk and from_wk|int < report.week %}<p class="vb-meta" style="font-size:16px;margin:0">Weeks {{ from_wk }} to {{ report.week }} are done. These are the last week's scores; <a href="/stats/college/{{ session_id }}/standings">standings</a> and <a href="/stats/college/{{ session_id }}/polls">the poll</a> are up to date.</p>{% endif %}
+      {% if from_wk and from_wk|int < report.week %}<p class="vb-meta" style="font-size:var(--fs-body);margin:0">Weeks {{ from_wk }} to {{ report.week }} are done. These are the last week's scores; <a href="/stats/college/{{ session_id }}/standings">standings</a> and <a href="/stats/college/{{ session_id }}/polls">the poll</a> are up to date.</p>{% endif %}
       {% if report.headline %}<p class="vb-standfirst">{{ report.headline }}</p>
       {% elif not report.played %}<p class="vb-standfirst">Not played yet.</p>{% endif %}
     </div>

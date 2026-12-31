@@ -12,22 +12,22 @@
 <style>
   .book-layout { display:grid; align-items:start; gap:40px; grid-template-columns:minmax(300px, .9fr) minmax(330px, 1.3fr) }
   .book-library { display:flex; flex-wrap:wrap; gap:6px; }
-  .book-library a { display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border-radius:999px; border:1px solid var(--border); background:var(--bg-alt); color:var(--fg-mid); font-size:15px; text-decoration:none }
+  .book-library a { display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border-radius:999px; border:1px solid var(--border); background:var(--bg-alt); color:var(--fg-mid); font-size:var(--fs-small); text-decoration:none }
   .book-library a:hover { color:var(--fg-bright); border-color:var(--fg-dim) }
   .book-library a[aria-current] { background:var(--fg-bright); border-color:var(--fg-bright); color:var(--bg-alt); font-weight:600 }
   .book-library a.book-new { border-style:dashed }
   #book-form { display:flex; flex-direction:column; gap:22px }
-  #book-form input[type=text], #book-form select, .book-import select { width:100%; min-height:46px; padding:0 12px; border-radius:var(--btn-radius); border:1px solid var(--control-border); background:var(--bg-alt); color:var(--fg-bright); font:400 16px var(--font-ui) }
+  #book-form input[type=text], #book-form select, .book-import select { width:100%; min-height:46px; padding:0 12px; border-radius:var(--btn-radius); border:1px solid var(--control-border); background:var(--bg-alt); color:var(--fg-bright); font:400 var(--fs-body) var(--font-ui) }
   .book-form-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px }
-  .book-form .hint, .book-preview .hint, .book-import .hint { font-size:15px; color:var(--fg-dim); margin:4px 0 0 }
+  .book-form .hint, .book-preview .hint, .book-import .hint { font-size:var(--fs-small); color:var(--fg-dim); margin:4px 0 0 }
   .book-fieldset { border:0; margin:0; padding:0; display:flex; flex-direction:column; gap:8px }
   .book-fieldset legend { padding:0; margin-bottom:4px }
-  .book-package { display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); font-size:16px }
+  .book-package { display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); font-size:var(--fs-body) }
   .book-package input[type=checkbox] { width:20px; height:20px; accent-color:var(--accent) }
-  .book-package button { justify-self:end; min-height:36px; padding:0 12px; border-radius:var(--btn-radius); border:1px solid var(--control-border); background:var(--bg-alt); color:var(--fg-bright); font:600 14px var(--font-ui) !important; cursor:pointer }
+  .book-package button { justify-self:end; min-height:36px; padding:0 12px; border-radius:var(--btn-radius); border:1px solid var(--control-border); background:var(--bg-alt); color:var(--fg-bright); font:600 var(--fs-small) var(--font-ui) !important; cursor:pointer }
   .book-package button[aria-expanded="true"] { background:var(--fg-bright); color:var(--bg-alt); border-color:var(--fg-bright) }
-  .book-package-summary { grid-column:2 / -1; margin:0; color:var(--fg-dim); font-size:15px; line-height:1.45 }
-  .book-practice summary { cursor:pointer; font-size:16px; font-weight:600; color:var(--fg-mid); min-height:40px; display:flex; align-items:center }
+  .book-package-summary { grid-column:2 / -1; margin:0; color:var(--fg-dim); font-size:var(--fs-small); line-height:1.45 }
+  .book-practice summary { cursor:pointer; font-size:var(--fs-body); font-weight:600; color:var(--fg-mid); min-height:40px; display:flex; align-items:center }
   .book-practice[open] summary { margin-bottom:10px }
   .book-practice label { display:block; margin:8px 0 }
   #book-pairs label { display:block; margin:6px 0 }
@@ -38,14 +38,14 @@
   .book-preview { min-width:0; display:flex; flex-direction:column; gap:10px; position:sticky; top:16px }
   .book-preview h2 { margin:0 }
   .book-preview p { margin:0 }
-  #book-package-name { font-size:20px }
-  .book-key { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:14px; color:var(--fg-mid) }
+  #book-package-name { font-size:var(--fs-lede) }
+  .book-key { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:var(--fs-small); color:var(--fg-mid) }
   .book-key span::before { content:""; display:inline-block; width:.8em; height:.8em; margin-right:.4em; border-radius:2px; background:var(--mark); border:1px solid #39705d; vertical-align:-1px }
   .book-error { color:var(--red); font-weight:600 }
-  .book-group { margin:18px 0 2px; font-size:14px; font-weight:600; color:var(--fg-dim) }
-  .book-import summary { cursor:pointer; font-size:17px; font-weight:600; color:var(--fg-bright); min-height:44px; display:flex; align-items:center }
+  .book-group { margin:18px 0 2px; font-size:var(--fs-small); font-weight:600; color:var(--fg-dim) }
+  .book-import summary { cursor:pointer; font-size:var(--fs-body); font-weight:600; color:var(--fg-bright); min-height:44px; display:flex; align-items:center }
   .book-import form { display:flex; flex-direction:column; gap:10px; max-width:720px; margin-top:8px }
-  .book-import textarea { width:100%; padding:10px 12px; border-radius:var(--btn-radius); border:1px solid var(--control-border); background:var(--bg-alt); color:var(--fg-bright); font:400 14px var(--font-num) }
+  .book-import textarea { width:100%; padding:10px 12px; border-radius:var(--btn-radius); border:1px solid var(--control-border); background:var(--bg-alt); color:var(--fg-bright); font:400 var(--fs-small) var(--font-num) }
   @media(max-width:900px) { .book-layout { grid-template-columns:minmax(0, 1fr); gap:28px } .book-preview { position:static } }
 </style>
 {% endblock %}
@@ -151,8 +151,8 @@
 <style>
 .st-books { margin: 48px 0 0; }
 .st-unit { border-top: 1px solid var(--border); padding: 10px 0; }
-.st-unit summary { cursor: pointer; font-weight: 600; font-size: 16px; color: var(--fg-bright); }
-.st-unit summary span { font-weight: 400; font-size: 14px; color: var(--fg-dim); margin-left: 8px; }
+.st-unit summary { cursor: pointer; font-weight: 600; font-size: var(--fs-body); color: var(--fg-bright); }
+.st-unit summary span { font-weight: 400; font-size: var(--fs-small); color: var(--fg-dim); margin-left: 8px; }
 .st-unit dl { margin: 10px 0 0; display: grid; grid-template-columns: minmax(120px, 180px) 1fr; gap: 8px 16px; }
 .st-unit dt { font-weight: 600; color: var(--fg-bright); }
 .st-unit dd { margin: 0; color: var(--fg-mid); line-height: 1.45; }

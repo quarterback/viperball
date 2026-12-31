@@ -28,10 +28,10 @@
   <section class="vb-card vb-card-tight mt-budget" aria-label="Retention budget">
     <div>
       <p class="vb-label">Retention budget left</p>
-      <p class="vb-state" style="font-size:30px">${{ "{:,.0f}".format(nil.retention_remaining) }} <span class="vb-meta" style="font-family:var(--font-ui);display:inline">of ${{ "{:,.0f}".format(nil.retention_pool) }}</span></p>
+      <p class="vb-state" style="font-size:var(--fs-h2)">${{ "{:,.0f}".format(nil.retention_remaining) }} <span class="vb-meta" style="font-family:var(--font-ui);display:inline">of ${{ "{:,.0f}".format(nil.retention_pool) }}</span></p>
     </div>
     <div class="vb-meter"><i><i style="width:{{ used }}%"></i></i></div>
-    <p class="vb-meta" style="font-size:16px">{{ retained_count }} retained</p>
+    <p class="vb-meta" style="font-size:var(--fs-body)">{{ retained_count }} retained</p>
   </section>
   {% endif %}
 

@@ -7,14 +7,14 @@
 {{ kit.css() }}
 <style>
 .dq-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 8px; }
-.dq-bar .dq-bank { font-family: var(--font-pixel); font-size: 30px; color: var(--fg-bright); margin-right: 8px; }
+.dq-bar .dq-bank { font-family: var(--font-pixel); font-size: var(--fs-h2); color: var(--fg-bright); margin-right: 8px; }
 .dq-bar .inline-form { display: inline-flex; }
 .dq-slip { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 8px 0 12px; }
 .dq-slip .vb-field { width: 160px; }
-.sk select.dq-bet { width: 100%; min-width: 220px; min-height: 40px; padding: 0 8px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); }
-.sk .inline-form select { min-height: 36px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); padding: 0 6px; }
+.sk select.dq-bet { width: 100%; min-width: 220px; min-height: 40px; padding: 0 8px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 var(--fs-small) var(--font-ui); }
+.sk .inline-form select { min-height: 36px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 var(--fs-small) var(--font-ui); padding: 0 6px; }
 .dq-figs { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
-.dq-figs dd { font-size: 28px; }
+.dq-figs dd { font-size: var(--fs-h2); }
 .positive { color: var(--green); }
 .negative { color: var(--red); }
 .sk-figs dd.positive { color: var(--green); }

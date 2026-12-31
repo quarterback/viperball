@@ -34,7 +34,7 @@
 
   {% if players %}
   <section class="ck-sec" aria-labelledby="cls-h">
-    <h2 id="cls-h">{{ active_class }} class <span class="vb-meta" style="display:inline;font-size:18px">{{ players|length }} players</span></h2>
+    <h2 id="cls-h">{{ active_class }} class <span class="vb-meta" style="display:inline;font-size:var(--fs-lede)">{{ players|length }} players</span></h2>
     <div class="table-scroll"><table class="vb-table dc-table">
       <thead>
         <tr>
@@ -77,7 +77,7 @@
   <p class="ck-note">No draft classes yet. Finish a CVL dynasty season to make one.</p>
   {% endif %}
 
-  <ul class="vb-body vb-meta" style="font-size:15px">
+  <ul class="vb-body vb-meta" style="font-size:var(--fs-small)">
     <li>A draft class is not tied to a year. It can go into any WVL dynasty year.</li>
     <li>Seniors can sign as WVL free agents as soon as the class is exported.</li>
   </ul>

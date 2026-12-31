@@ -5,7 +5,7 @@
 <div class="breadcrumb"><div class="container wide"><a href="/stats/">Home</a><span class="sep">/</span><a href="/stats/nil/{{ session_id }}/">Finances &amp; NIL</a><span class="sep">/</span>Offseason moves</div></div>
 {% endblock %}
 {% block head %}<link rel="stylesheet" href="/stats/static/finance.css">
-<style>.fin-body { font-size: 14px; line-height: 1.5; margin: 0; } .fin ul.vb-stack { gap: 3px !important; }</style>{% endblock %}
+<style>.fin-body { font-size: var(--fs-small); line-height: 1.5; margin: 0; } .fin ul.vb-stack { gap: 3px !important; }</style>{% endblock %}
 {% block content %}
 {% set page_h = 'Offseason moves' %}{% set ybit = ('?year=' ~ year) if year else '' %}
 {% macro gml(name) %}{% if gm_ids.get(name) %}<a href="/stats/nil/{{ session_id }}/gm/{{ gm_ids[name] }}">{{ name }}</a>{% else %}{{ name }}{% endif %}{% endmacro %}

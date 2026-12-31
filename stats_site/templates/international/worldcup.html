@@ -86,7 +86,7 @@
 {% set wc_results = wc.get('all_results', []) %}
 {% if wc_results %}
 <section class="lg-sec lg-sb" aria-labelledby="res-h">
-  <h2 id="res-h">Every result <span class="vb-meta" style="display:inline;font-size:17px;font-weight:400">{{ wc_results|length }} matches</span></h2>
+  <h2 id="res-h">Every result <span class="vb-meta" style="display:inline;font-size:var(--fs-body);font-weight:400">{{ wc_results|length }} matches</span></h2>
   {% set matches = wc_results %}{% set show_stage = true %}
   {% include "international/_matches.html" %}
 </section>

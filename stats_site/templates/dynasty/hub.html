@@ -23,40 +23,40 @@
 .dh-top { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; margin-bottom: 40px; }
 .dh-program { flex: 999 1 560px; display: flex; flex-direction: column; gap: 22px; }
 .dh-program .vb-label { margin: 0; }
-.dh-team { margin: 0; font-family: var(--font-pixel); font-size: 48px; line-height: 1.05; color: #fff; text-shadow: 3px 3px 0 #7a2900; }
-.dh-coach { margin: 6px 0 0; font-size: 18px; color: #d4d8de; }
+.dh-team { margin: 0; font-family: var(--font-pixel); font-size: var(--fs-display); line-height: 1.05; color: #fff; text-shadow: 3px 3px 0 #7a2900; }
+.dh-coach { margin: 6px 0 0; font-size: var(--fs-lede); color: #d4d8de; }
 .dh-next { flex: 1 1 320px; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
 .dh-next p { margin: 0; }
-.dh-next .vb-state { font-size: 26px; line-height: 1.15; }
+.dh-next .vb-state { font-size: var(--fs-h2); line-height: 1.15; }
 .dh-next .ck-actions { margin-top: 8px; }
 .dh-program .ck-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.dh-go { min-height: 52px; padding: 0 26px; font-size: 18px; }
+.dh-go { min-height: 52px; padding: 0 26px; font-size: var(--fs-lede); }
 .dh-pools { max-width: 900px; }
 .dh-start fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .dh-start legend { padding: 0; margin-bottom: 8px; }
 .dh-recruit-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; max-width: 800px; }
-.dh-recruit-form input, .dh-recruit-form select { min-height: 40px; padding: 0 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 15px var(--font-ui); width: 100%; }
+.dh-recruit-form input, .dh-recruit-form select { min-height: 40px; padding: 0 10px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 var(--fs-small) var(--font-ui); width: 100%; }
 .dh-recruit summary { cursor: pointer; font-weight: 600; color: var(--fg-bright); padding: 6px 0; }
-td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; padding: 0 14px; border-radius: var(--btn-radius); font-size: 15px !important; font-weight: 600; background: var(--bg-alt); border: 1px solid var(--control-border); color: var(--fg-bright); }
-.ck-actions .btn-run { min-height: 50px; padding: 0 24px; border-radius: var(--btn-radius); font-size: 17px; }
+td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; padding: 0 14px; border-radius: var(--btn-radius); font-size: var(--fs-small) !important; font-weight: 600; background: var(--bg-alt); border: 1px solid var(--control-border); color: var(--fg-bright); }
+.ck-actions .btn-run { min-height: 50px; padding: 0 24px; border-radius: var(--btn-radius); font-size: var(--fs-body); }
 @media (max-width: 768px) {
-  .dh-team { font-size: 32px; }
+  .dh-team { font-size: var(--fs-h2); }
   .dh-program .ck-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dh-top { margin-bottom: 28px; gap: 16px; }
 }
 /* Transfer portal: a search screen like a management sim's scouting list.
    Short rows, colored ratings, the full profile one tap away. */
 .pp-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line, var(--border)); }
-.pp-stars { color: #d97706; letter-spacing: -1px; font-size: 15px; white-space: nowrap; }
+.pp-stars { color: #d97706; letter-spacing: -1px; font-size: var(--fs-small); white-space: nowrap; }
 .pp-stars .off { color: var(--line, #d4d4d8); }
-.pp-sum { margin: 0; font-size: 14px; color: var(--fg-mid); }
+.pp-sum { margin: 0; font-size: var(--fs-small); color: var(--fg-mid); }
 .pp-sum strong { color: var(--fg-bright); font-family: var(--font-num); }
 .pp-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 12px 0 4px; }
-.pp-f { display: grid; gap: 2px; font-size: 12px; color: var(--fg-mid); }
-.pp-f input, .pp-f select { min-height: 36px; padding: 0 8px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 14px var(--font-ui); }
+.pp-f { display: grid; gap: 2px; font-size: var(--fs-micro); color: var(--fg-mid); }
+.pp-f input, .pp-f select { min-height: 36px; padding: 0 8px; border-radius: var(--btn-radius); border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-bright); font: 400 var(--fs-small) var(--font-ui); }
 .pp-q { flex: 1 1 180px; }
-.pp-count { margin: 6px 0 8px; font-size: 13px; }
-.pp-t { font-size: 13px; }
+.pp-count { margin: 6px 0 8px; font-size: var(--fs-small); }
+.pp-t { font-size: var(--fs-small); }
 .pp-t th, .pp-t td { padding: 5px 6px; vertical-align: top; }
 .pp-t td.num { font-family: var(--font-num); }
 .pp-t tr.pp-on { background: color-mix(in srgb, var(--accent, #6d28d9) 7%, transparent); }
@@ -65,7 +65,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
 .pp-d summary::-webkit-details-marker { display: none; }
 .pp-d summary .vb-name { text-decoration: underline dotted; text-underline-offset: 3px; }
 .pp-d[open] summary .vb-name { text-decoration: none; }
-.pp-prof { margin: 6px 0 4px; padding: 10px; border-radius: 8px; background: var(--bg-alt); font-size: 13px; white-space: normal; max-width: 520px; }
+.pp-prof { margin: 6px 0 4px; padding: 10px; border-radius: 8px; background: var(--bg-alt); font-size: var(--fs-small); white-space: normal; max-width: 520px; }
 .pp-prof p { margin: 0 0 6px; }
 .pp-attrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 2px 12px; margin: 6px 0 0; }
 .pp-attrs div { display: flex; justify-content: space-between; gap: 6px; }
@@ -76,33 +76,33 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
 .pp-a.a2 { color: #14532d; background: #bbf7d0; }
 .pp-a.a3 { color: var(--fg-bright); }
 .pp-a.a4 { color: #b91c1c; }
-.pp-tag { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.5; padding: 0 6px; border-radius: 999px; background: var(--chip); color: var(--fg-mid); white-space: nowrap; }
+.pp-tag { display: inline-block; font-size: var(--fs-micro); font-weight: 600; line-height: 1.5; padding: 0 6px; border-radius: 999px; background: var(--chip); color: var(--fg-mid); white-space: nowrap; }
 .pp-tag.ok { background: #dcfce7; color: #166534; }
 .pp-tag.on { background: #ede9fe; color: #5b21b6; }
 .pp-tag.money { background: #fef3c7; color: #92400e; }
 .pp-round { display: grid; gap: 4px; }
 .pp-rounds { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
-.pp-rounds li { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--fg-mid); }
+.pp-rounds li { font-size: var(--fs-micro); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--fg-mid); }
 .pp-rounds li.done { background: transparent; text-decoration: line-through; }
 .pp-rounds li.on { background: var(--fg-bright); color: var(--bg); }
 .pp-go { display: flex; gap: 8px; flex-wrap: wrap; }
-.pp-how { margin: 8px 0; font-size: 13px; }
-.pp-report { border: 1px solid var(--line, var(--border)); border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
-.pp-report h3 { margin: 0 0 4px; font-size: 15px; }
+.pp-how { margin: 8px 0; font-size: var(--fs-small); }
+.pp-report { border: 1px solid var(--line, var(--border)); border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: var(--fs-small); }
+.pp-report h3 { margin: 0 0 4px; font-size: var(--fs-small); }
 .pp-report p { margin: 2px 0; }
 .pp-report .ok b { color: #15803d; }
 .pp-report .bad b { color: #b91c1c; }
 .pp-brief { border: 1px solid var(--line, var(--border)); border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
-.pp-brief summary { cursor: pointer; font-weight: 600; font-size: 14px; }
-.pp-brief-f { display: grid; gap: 10px; margin-top: 10px; font-size: 14px; }
+.pp-brief summary { cursor: pointer; font-weight: 600; font-size: var(--fs-small); }
+.pp-brief-f { display: grid; gap: 10px; margin-top: 10px; font-size: var(--fs-small); }
 .pp-brief-f fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
-.pp-brief-f legend { font-weight: 600; font-size: 13px; margin-bottom: 4px; padding: 0; }
+.pp-brief-f legend { font-weight: 600; font-size: var(--fs-small); margin-bottom: 4px; padding: 0; }
 .pp-who { flex-direction: column; }
 .pp-brief-f small { color: var(--fg-mid); }
 .pp-brief-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; }
-.pp-chk { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+.pp-chk { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-small); }
 .pp-mins { flex-basis: 100%; }
-.pp-mins summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.pp-mins summary { cursor: pointer; font-size: var(--fs-small); font-weight: 600; }
 .pp-mins-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; margin-top: 6px; }
 .pp-mins-g input { width: 100%; }
 .pp-tag.now { background: #fee2e2; color: #991b1b; }
@@ -115,14 +115,14 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
   .pp-scroll { overflow: visible; }
   .pp-t thead .pp-x, .pp-t td.pp-x { display: none; }
   .pp-name { min-width: 0; width: 100%; }
-  .pp-m { display: block; font-size: 12px; color: var(--fg-mid); margin-top: 2px; }
+  .pp-m { display: block; font-size: var(--fs-micro); color: var(--fg-mid); margin-top: 2px; }
   .pp-t td.pp-act { display: block; }
   .pp-t tbody tr { display: grid; grid-template-columns: 1fr auto auto auto; column-gap: 4px; border-bottom: 1px solid var(--line, var(--border)); padding: 4px 0; }
   .pp-t thead tr { display: grid; grid-template-columns: 1fr auto auto auto; column-gap: 4px; }
   .pp-t thead th.pp-act { display: none; }
   .pp-t tbody td { border: 0; }
   .pp-t tbody td.pp-act { grid-column: 1 / -1; padding-top: 2px; }
-  .pp-act .vb-btn { min-height: 30px; padding: 0 12px; font-size: 13px; }
+  .pp-act .vb-btn { min-height: 30px; padding: 0 12px; font-size: var(--fs-small); }
   .pp-act form:first-child { margin-left: 0; }
   .pp-t tbody td.pp-name { grid-column: 1; }
 }
@@ -161,12 +161,12 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
       {% set ph = offseason.phase %}
       <p class="vb-label" id="next-h">{{ status.current_year }} offseason</p>
       {% for key, label in steps if key == ph %}<p class="vb-state">{{ label }}</p>{% endfor %}
-      <p class="vb-meta" style="font-size:16px">Step {% for key, label in steps %}{% if key == ph %}{{ loop.index }}{% endif %}{% endfor %} of {{ steps|length }}. Work through each step, then finalize to set up the next season.</p>
+      <p class="vb-meta" style="font-size:var(--fs-body)">Step {% for key, label in steps %}{% if key == ph %}{{ loop.index }}{% endif %}{% endfor %} of {{ steps|length }}. Work through each step, then finalize to set up the next season.</p>
       <div class="ck-actions"><a class="vb-btn vb-btn-primary" href="{{ here }}?view=command#offseason">Go to the offseason</a></div>
     {% elif season %}
       <p class="vb-label" id="next-h">This season</p>
       <p class="vb-state">{{ season.name }}</p>
-      <p class="vb-meta" style="font-size:16px">{% if season.champion %}Finished. {{ season.champion }} won the title.{% else %}{{ season.games_played }} of {{ season.total_games }} games played.{% endif %}</p>
+      <p class="vb-meta" style="font-size:var(--fs-body)">{% if season.champion %}Finished. {{ season.champion }} won the title.{% else %}{{ season.games_played }} of {{ season.total_games }} games played.{% endif %}</p>
       <div class="ck-actions">
         <a class="vb-btn vb-btn-primary" href="/stats/college/{{ session_id }}/">Play the season</a>
         {% if season.champion %}<form class="inline-form" method="post" action="{{ here }}step" data-wait="Moving to the offseason"><button class="vb-btn vb-btn-ink" name="what" value="advance">Advance to offseason</button></form>{% endif %}
@@ -174,7 +174,7 @@ td .inline-form .btn-small, .ck-row-actions .btn-small { min-height: 40px; paddi
     {% else %}
       <p class="vb-label" id="next-h">Next up</p>
       <p class="vb-state">The {{ status.current_year }} season</p>
-      <p class="vb-meta" style="font-size:16px">Set your styles and playbooks, then start the season.</p>
+      <p class="vb-meta" style="font-size:var(--fs-body)">Set your styles and playbooks, then start the season.</p>
       <div class="ck-actions"><a class="vb-btn vb-btn-primary" href="{{ here }}?view=command#start">Set up the season</a></div>
     {% endif %}
   </section>

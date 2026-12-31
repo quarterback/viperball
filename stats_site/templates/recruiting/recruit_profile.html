@@ -7,29 +7,29 @@
 .rp-top { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
 .rp-id { flex: 1 1 280px; display: flex; gap: 20px; align-items: center; }
 .rp-id .player-card-frame { margin: 0; flex-shrink: 0; }
-.rp-id h1 { margin: 0; color: #fff; font-size: 40px; }
+.rp-id h1 { margin: 0; color: #fff; font-size: var(--fs-h1); }
 .rp-id p { margin: 0; }
 .rp-info { flex: 1 1 300px; }
-.rp-facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 0; font-size: 16px; }
+.rp-facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 0; font-size: var(--fs-body); }
 .rp-facts dt { color: var(--fg-dim); }
 .rp-facts dd { margin: 0; font-weight: 600; color: var(--fg-bright); }
 .rp-facts dd.stat-good { color: var(--green); } .rp-facts dd.stat-bad { color: var(--red); } .rp-facts dd.stat-warn { color: var(--yellow); }
 .rp-rating { flex: 1 1 260px; display: flex; flex-direction: column; gap: 16px; }
-.rp-rating .ck-stars { font-size: 22px; }
+.rp-rating .ck-stars { font-size: var(--fs-h3); }
 .rp-cb { flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; }
 .rp-cb p { margin: 0; }
 .rp-dream { display: flex; flex-wrap: wrap; gap: 8px; }
-.rp-dream span { display: inline-flex; gap: 8px; align-items: baseline; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-alt); font-size: 15px; }
+.rp-dream span { display: inline-flex; gap: 8px; align-items: baseline; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-alt); font-size: var(--fs-small); }
 .rp-dream span.offered { border-color: var(--green); }
 .rp-dream span.top { border-color: var(--accent); }
-.rp-dream small { font-size: 13px; color: var(--fg-dim); }
+.rp-dream small { font-size: var(--fs-small); color: var(--fg-dim); }
 .rp-dream .offered b { color: var(--green); }
 .rp-dream .top b { color: var(--accent); }
 .rp-timeline { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
-.rp-timeline li { position: relative; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; padding: 10px 14px; background: var(--bg-alt); border-radius: 10px; font-size: 16px; }
+.rp-timeline li { position: relative; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; padding: 10px 14px; background: var(--bg-alt); border-radius: 10px; font-size: var(--fs-body); }
 .rp-timeline li::before { content: ""; position: absolute; left: -30px; top: 16px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
 .rp-mine { background: color-mix(in srgb, var(--green) 8%, transparent); }
-@media (max-width: 768px) { .rp-id h1 { font-size: 30px; } }
+@media (max-width: 768px) { .rp-id h1 { font-size: var(--fs-h2); } }
 </style>
 {% endblock %}
 {% block breadcrumb %}
@@ -86,7 +86,7 @@
       <h2 id="rate-h" class="vb-h4" style="margin:0">Player rating</h2>
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
         {{ stars(recruit.stars) }}
-        {% if recruit.overall_estimate %}<span class="vb-state" style="font-size:34px">{{ recruit.overall_estimate }}</span>{% endif %}
+        {% if recruit.overall_estimate %}<span class="vb-state" style="font-size:var(--fs-h2)">{{ recruit.overall_estimate }}</span>{% endif %}
       </div>
       {% if recruit.national_rank %}
       <dl class="ck-tiles" style="grid-template-columns:repeat(3,minmax(0,1fr))">
@@ -102,8 +102,8 @@
     <section class="vb-dark rp-cb" aria-labelledby="cb-h">
       <h2 id="cb-h" class="vb-label" style="margin:0">StrikePrediction</h2>
       {% if top_cb %}
-      <p class="vb-state" style="font-size:24px">{{ top_cb[0][0] }}</p>
-      <p class="vb-state" style="font-size:40px;color:var(--bar-brand)">{{ "%.0f"|format(top_cb[0][1]) }}%</p>
+      <p class="vb-state" style="font-size:var(--fs-h3)">{{ top_cb[0][0] }}</p>
+      <p class="vb-state" style="font-size:var(--fs-h1);color:var(--bar-brand)">{{ "%.0f"|format(top_cb[0][1]) }}%</p>
       {% endif %}
       <p class="vb-meta">{{ recruit.crystal_ball | length }} prediction{{ 's' if recruit.crystal_ball | length != 1 }}</p>
     </section>

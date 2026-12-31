@@ -164,7 +164,5 @@ you were last in.
 
 - **The season overview is 3 px too wide on a phone.** No single box on the
   page is too wide, so the cause was not found.
-- **More than eight text sizes** are in use across the site. That is a job
-  for a type system, not for this work.
 - **The ratings glossary and Biscuit's style page** are long reading pages
   and were left alone.

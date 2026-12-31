@@ -4,9 +4,9 @@
 <style>
 .pro-st-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; max-width: 760px; }
 .pro-div[hidden], .pro-div tr[hidden] { display: none; }
-.pro-div h2 { margin: 0 0 6px; font-size: 26px; }
+.pro-div h2 { margin: 0 0 6px; font-size: var(--fs-h2); }
 .lg-st-streak.w { color: var(--green); } .lg-st-streak.l { color: var(--red); }
-@media (max-width: 640px) { .pro-st-tools { grid-template-columns: minmax(0, 1fr); } .pro-div h2 { font-size: 22px; } }
+@media (max-width: 640px) { .pro-st-tools { grid-template-columns: minmax(0, 1fr); } .pro-div h2 { font-size: var(--fs-h3); } }
 </style>
 {% endblock %}
 

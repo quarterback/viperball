@@ -26,7 +26,7 @@
 
 <!-- Bourse Exchange Rate -->
 <h2 style="margin-top:20px;">&#x20AF; Bourse Exchange Rate</h2>
-<div style="margin-bottom:8px;font-size:12px;color:#888;">
+<div style="margin-bottom:8px;font-size:var(--fs-micro);color:#888;">
   The Bourse (&#x20AF;) is the currency of Viperball. It floats against a synthetic SDR basket.
   Rate &gt; 1.000 = &#x20AF; is strong (international revenue up). Rate &lt; 1.000 = &#x20AF; is weak.
 </div>
@@ -48,7 +48,7 @@
   </div>
   <div class="stat-card" style="min-width:240px;">
     <div class="stat-label">Status</div>
-    <div class="stat-value" style="font-size:12px;">{{ last.label }}</div>
+    <div class="stat-value" style="font-size:var(--fs-micro);">{{ last.label }}</div>
   </div>
   {% endif %}
 </div>
@@ -73,7 +73,7 @@
       <td class="num {% if rec.delta_pct >= 0 %}positive{% else %}negative{% endif %}">
         {{ '+' if rec.delta_pct >= 0 else '' }}{{ '%.2f'|format(rec.delta_pct) }}%
       </td>
-      <td style="font-size:11px;color:#888;">{{ rec.label }}</td>
+      <td style="font-size:var(--fs-micro);color:#888;">{{ rec.label }}</td>
     </tr>
     {% endfor %}
   </tbody>
@@ -83,7 +83,7 @@
 
 <!-- Club Financials Table -->
 <h2>Club Financials</h2>
-<div style="margin-bottom:8px;font-size:12px;color:#888;">
+<div style="margin-bottom:8px;font-size:var(--fs-micro);color:#888;">
   All values in Bourses (&#x20AF;).
 </div>
 
@@ -106,7 +106,7 @@
     <tr {% if row.is_owner %}style="font-weight:700;background:#e8eeff;"{% endif %}>
       <td>{{ row.team }}{% if row.is_owner %} &#x2605;{% endif %}</td>
       <td class="num">{{ row.tier }}</td>
-      <td style="font-size:11px;">{{ row.owner }}</td>
+      <td style="font-size:var(--fs-micro);">{{ row.owner }}</td>
       <td class="num">&#x20AF;{{ '%.1f'|format(row.payroll) }}M</td>
       <td class="num">&#x20AF;{{ '%.1f'|format(row.revenue) }}M</td>
       <td class="num">&#x20AF;{{ '%.1f'|format(row.expenses) }}M</td>
@@ -126,7 +126,7 @@
 </table>
 </div>
 
-<div style="margin-top:8px;font-size:11px;color:#aaa;">
+<div style="margin-top:8px;font-size:var(--fs-micro);color:#aaa;">
   &#x2605; = Your club &nbsp;|&nbsp;
   DQ$ game tokens are quoted at &#x20AF;10 per DQ$ (cosmetic conversion only).
 </div>
@@ -161,7 +161,7 @@
 <!-- Infrastructure Levels -->
 {% if infrastructure %}
 <h2 style="margin-top:24px;">Club Infrastructure</h2>
-<div style="margin-bottom:8px;font-size:12px;color:#888;">
+<div style="margin-bottom:8px;font-size:var(--fs-micro);color:#888;">
   Investment levels (0&ndash;10). Higher levels improve club performance in each area.
 </div>
 <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
@@ -183,7 +183,7 @@
 <!-- Financial History -->
 {% if financial_years and financial_years | length > 0 %}
 <h2 style="margin-top:24px;">Financial History</h2>
-<div style="margin-bottom:8px;font-size:12px;color:#888;">
+<div style="margin-bottom:8px;font-size:var(--fs-micro);color:#888;">
   Year-by-year revenue, expenses, and net income for your club.
 </div>
 
@@ -235,13 +235,13 @@
     <tr>
       <td>{{ yr.year }}</td>
       <td class="num">&#x20AF;{{ '%.1f'|format(yr.total_revenue) }}M</td>
-      <td class="num" style="font-size:11px;">{{ '%.1f'|format(yr.ticket_revenue) }}</td>
-      <td class="num" style="font-size:11px;">{{ '%.1f'|format(yr.broadcast_revenue) }}</td>
-      <td class="num" style="font-size:11px;">{{ '%.1f'|format(yr.sponsorship_revenue) }}</td>
-      <td class="num" style="font-size:11px;">{{ '%.1f'|format(yr.merchandise_revenue) }}</td>
-      <td class="num" style="font-size:11px;">{{ '%.1f'|format(yr.prize_money) }}</td>
+      <td class="num" style="font-size:var(--fs-micro);">{{ '%.1f'|format(yr.ticket_revenue) }}</td>
+      <td class="num" style="font-size:var(--fs-micro);">{{ '%.1f'|format(yr.broadcast_revenue) }}</td>
+      <td class="num" style="font-size:var(--fs-micro);">{{ '%.1f'|format(yr.sponsorship_revenue) }}</td>
+      <td class="num" style="font-size:var(--fs-micro);">{{ '%.1f'|format(yr.merchandise_revenue) }}</td>
+      <td class="num" style="font-size:var(--fs-micro);">{{ '%.1f'|format(yr.prize_money) }}</td>
       <td class="num">&#x20AF;{{ '%.1f'|format(yr.total_expenses) }}M</td>
-      <td class="num" style="font-size:11px;">{{ '%.1f'|format(yr.roster_cost) }}</td>
+      <td class="num" style="font-size:var(--fs-micro);">{{ '%.1f'|format(yr.roster_cost) }}</td>
       <td class="num {% if yr.net_income >= 0 %}positive{% else %}negative{% endif %}">
         {{ '+' if yr.net_income >= 0 else '' }}&#x20AF;{{ '%.1f'|format(yr.net_income) }}M
       </td>

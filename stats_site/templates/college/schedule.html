@@ -14,22 +14,22 @@
 {{ kit.css() }}
 <style>
 .sc-week { flex: 0 1 380px; min-width: 0; display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; gap: 6px; align-items: end; }
-.sc-arrow { display: inline-flex; align-items: center; justify-content: center; height: 46px; font-size: 24px; text-decoration: none; color: var(--fg-bright); border: 1px solid var(--control-border); border-radius: var(--btn-radius); background: var(--bg-alt); }
+.sc-arrow { display: inline-flex; align-items: center; justify-content: center; height: 46px; font-size: var(--fs-h3); text-decoration: none; color: var(--fg-bright); border: 1px solid var(--control-border); border-radius: var(--btn-radius); background: var(--bg-alt); }
 .sc-arrow:hover { text-decoration: none; border-color: var(--fg-dim); color: var(--fg-bright); }
 .sc-arrow.off { color: var(--border); pointer-events: none; }
-.sk .matchups thead th { font-size: 13px; }
-.sk .matchups td { font-size: 17px; }
-.sk .matchups td.num { font-size: 20px; }
+.sk .matchups thead th { font-size: var(--fs-small); }
+.sk .matchups td { font-size: var(--fs-body); }
+.sk .matchups td.num { font-size: var(--fs-lede); }
 .sk .matchups .score-loss { color: var(--fg-dim); font-weight: 400; }
 .sk .matchups .score-win { color: var(--fg-bright); font-weight: 700; }
-.sk .matchup-week { font-size: 14px; color: var(--fg-mid); font-weight: 600; }
-.sk .matchup-date { display: block; font-size: 15px; color: var(--fg-bright); font-weight: 600; white-space: nowrap; }
-.sk .matchup-box a { font-size: 15px; font-weight: 600; text-decoration: underline; }
-.sk .matchup-pending { font-size: 14px; }
+.sk .matchup-week { font-size: var(--fs-small); color: var(--fg-mid); font-weight: 600; }
+.sk .matchup-date { display: block; font-size: var(--fs-small); color: var(--fg-bright); font-weight: 600; white-space: nowrap; }
+.sk .matchup-box a { font-size: var(--fs-small); font-weight: 600; text-decoration: underline; }
+.sk .matchup-pending { font-size: var(--fs-small); }
 @media (max-width: 768px) {
   .sk-tools .sc-week { flex: 1 1 100%; }
-  .sk .matchups tbody td { font-size: 16px; border-bottom: 0; padding: 0; }
-  .sk .matchups td.num { font-size: 19px; }
+  .sk .matchups tbody td { font-size: var(--fs-body); border-bottom: 0; padding: 0; }
+  .sk .matchups td.num { font-size: var(--fs-lede); }
 }
 </style>
 {% endblock %}

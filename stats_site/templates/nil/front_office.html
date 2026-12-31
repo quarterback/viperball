@@ -7,12 +7,12 @@
 {% block head %}<link rel="stylesheet" href="/stats/static/finance.css">
 <style>
 .nt-card { display: flex; flex-direction: column; gap: 8px; }
-.fin-who h3 { margin: 0; font-size: 17px; }
-.nt-ratings { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 18px; font-size: 13px; }
+.fin-who h3 { margin: 0; font-size: var(--fs-body); }
+.nt-ratings { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 18px; font-size: var(--fs-small); }
 .nt-ratings div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--line); }
 .nt-ratings dt { color: var(--fg-dim); }
 .nt-ratings dd { margin: 0; font-family: var(--font-num); color: var(--fg-bright); }
-.fin .vb-body { font-size: 14px; line-height: 1.5; }
+.fin .vb-body { font-size: var(--fs-small); line-height: 1.5; }
 </style>{% endblock %}
 {% block content %}
 {% set page_h = team_name %}{% set ybit = ('?year=' ~ year) if year else '' %}

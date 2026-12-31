@@ -39,15 +39,15 @@
 {{ kit.css() }}
 <style>
 .award-subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-.award-subtabs button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-mid); font: 600 16px var(--font-ui); cursor: pointer; }
+.award-subtabs button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--control-border); background: var(--bg-alt); color: var(--fg-mid); font: 600 var(--fs-body) var(--font-ui); cursor: pointer; }
 .award-subtabs button:hover { color: var(--fg-bright); border-color: var(--fg-dim); }
 .award-subtabs button.active { background: var(--fg-bright); border-color: var(--fg-bright); color: var(--bg-alt); }
 .award-panel { display: none; }
 .award-panel.active { display: block; }
 .aw-name { font-weight: 700; color: var(--fg-bright); }
 .aw-media { font-weight: 700; color: var(--green); }
-.stat-badge { display: inline-block; background: var(--chip); border-radius: 6px; padding: 2px 8px; margin: 2px 2px; font-family: var(--font-num); font-size: 13px; color: var(--fg-mid); white-space: nowrap; }
-.sk td.aw-why { white-space: normal; min-width: 220px; font-size: 14px; color: var(--fg-dim); }
+.stat-badge { display: inline-block; background: var(--chip); border-radius: 6px; padding: 2px 8px; margin: 2px 2px; font-family: var(--font-num); font-size: var(--fs-small); color: var(--fg-mid); white-space: nowrap; }
+.sk td.aw-why { white-space: normal; min-width: 220px; font-size: var(--fs-small); color: var(--fg-dim); }
 </style>
 {% endblock %}
 

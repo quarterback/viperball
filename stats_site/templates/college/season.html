@@ -13,15 +13,15 @@
 .ss-link { position: absolute; inset: 0; border-radius: 10px; z-index: 1; }
 .ss-team { display: grid; grid-template-columns: 12px auto minmax(0, 1fr) auto 12px; gap: 6px; align-items: center; min-height: 30px; }
 .ss-team i { width: 12px; height: 12px; border-radius: 3px; }
-.ss-team small { font-family: var(--font-num); font-size: 12px; color: var(--fg-dim); }
-.ss-team span { font-size: 16px; font-weight: 700; color: var(--fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ss-team b { font-size: 20px; font-weight: 400; color: var(--fg-bright); }
-.ss-team em { font-style: normal; font-size: 10px; color: var(--fg-bright); }
+.ss-team small { font-family: var(--font-num); font-size: var(--fs-micro); color: var(--fg-dim); }
+.ss-team span { font-size: var(--fs-body); font-weight: 700; color: var(--fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-team b { font-size: var(--fs-lede); font-weight: 400; color: var(--fg-bright); }
+.ss-team em { font-style: normal; font-size: var(--fs-micro); color: var(--fg-bright); }
 /* The winner is shown by weight, the loser is dimmed. No arrow. */
 .ss-team.lost span, .ss-team.lost b { color: var(--fg-dim); font-weight: 400; }
 .ss-team.won b { font-weight: 700; }
 .ss-team.lost span, .ss-team.lost b { color: var(--fg-dim); }
-.ss-note { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--fg-dim); }
+.ss-note { margin: 4px 0 0; font-size: var(--fs-small); font-weight: 600; color: var(--fg-dim); }
 .season-hero { position: relative; height: 220px; overflow: hidden; background: #1d2a33; }
 .season-hero img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 40%; image-rendering: pixelated; }
 .page-header { margin-bottom: 0; padding-top: 0; }
@@ -29,7 +29,7 @@
 .season-head.over-hero { padding-top: 0; }
 .season-title { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 520px; }
 .over-hero .season-title { margin-top: 0; position: relative; align-self: flex-start; flex: 0 1 auto; max-width: 100%; padding: 20px 0 0; }
-.season-crumb { margin: 0; font-size: 15px; color: var(--fg-dim); }
+.season-crumb { margin: 0; font-size: var(--fs-small); color: var(--fg-dim); }
 .season-crumb a { color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; }
 .season-title h1 { margin: 0; }
 .season-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -39,11 +39,11 @@
 .season-team { display: flex; gap: 28px; align-items: center; }
 .season-export { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; justify-content: space-between; }
 .season-team-img { width: 128px; height: 128px; flex-shrink: 0; image-rendering: pixelated; border-radius: 6px; }
-.season-team h2 { margin: 0; font-size: 34px; }
-.season-team .vb-body { font-size: 18px; line-height: 1.5; }
+.season-team h2 { margin: 0; font-size: var(--fs-h2); }
+.season-team .vb-body { font-size: var(--fs-lede); line-height: 1.5; }
 .season-next { display: flex; flex-direction: column; justify-content: center; gap: 10px; }
 .season-next p { margin: 0; }
-.season-matchup { font-size: 30px; line-height: 1.15; }
+.season-matchup { font-size: var(--fs-h2); line-height: 1.15; }
 .season-next .vb-btn { align-self: flex-start; margin-top: 6px; }
 .season-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
 
@@ -55,26 +55,26 @@
 .season-dir .tabs-wrapper::before, .season-dir .tabs-wrapper::after, .season-dir .mobile-section-nav { display: none !important; }
 .season-dir .tabs, .season-dir .tabs-wrapper.has-mobile-sections > .tabs { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; overflow: visible; border: 0; margin: 0; }
 .season-dir h3 { margin: 0 0 10px; }
-.season-dir .tabs .vb-links a { display: block; padding: 8px 0; font-size: 18px; font-weight: 500; color: var(--fg-bright); border: 0; white-space: normal; letter-spacing: 0; }
+.season-dir .tabs .vb-links a { display: block; padding: 8px 0; font-size: var(--fs-lede); font-weight: 500; color: var(--fg-bright); border: 0; white-space: normal; letter-spacing: 0; }
 .season-dir .tabs .vb-links a:hover { color: var(--accent); text-decoration: underline; }
 
 .season-conf-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.season-conf-head h2, .season-polls h2 { margin: 0; font-size: 26px; }
+.season-conf-head h2, .season-polls h2 { margin: 0; font-size: var(--fs-h2); }
 .season-conf-head > a { display: inline-flex; align-items: center; min-height: 44px; }
 .season-conf { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px; }
-.season-conf li a { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 10px 12px; border-radius: 8px; font-size: 16px; color: var(--fg); text-decoration: none; }
+.season-conf li a { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 10px 12px; border-radius: 8px; font-size: var(--fs-body); color: var(--fg); text-decoration: none; }
 .season-conf li a:hover { background: var(--row-hover); }
 .season-conf li.vb-pick a { color: inherit; }
-.season-conf .vb-num { font-size: 14px; color: var(--fg-dim); white-space: nowrap; }
+.season-conf .vb-num { font-size: var(--fs-small); color: var(--fg-dim); white-space: nowrap; }
 .season-conf li.vb-pick .vb-num { color: inherit; }
 .season-poll { list-style: none; margin: 0; padding: 0; }
-.season-poll li { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; font-size: 16px; }
+.season-poll li { display: flex; align-items: baseline; gap: 12px; padding: 6px 0; font-size: var(--fs-body); }
 .season-poll .vb-num { width: 2ch; text-align: right; color: var(--fg-dim); }
 .season-poll .rec { margin-left: auto; color: var(--fg-dim); white-space: nowrap; flex-shrink: 0; }
 .season-poll li a { min-width: 0; }
 .season-poll li.mine a { color: var(--accent); font-weight: 700; }
 .season-pbp { margin-top: 18px; }
-.season-pbp .vb-check strong { font-size: 16px; }
+.season-pbp .vb-check strong { font-size: var(--fs-body); }
 
 @media (max-width: 768px) {
   .season-hero { height: 180px; }
@@ -83,8 +83,8 @@
   .season-actions .vb-btn { flex: 1 1 auto; }
   .season-team { flex-direction: column; align-items: flex-start; gap: 18px; }
   .season-team-img { width: 96px; height: 96px; }
-  .season-team h2 { font-size: 28px; }
-  .season-matchup { font-size: 24px; }
+  .season-team h2 { font-size: var(--fs-h2); }
+  .season-matchup { font-size: var(--fs-h3); }
   .season-conf, .season-dir .tabs, .season-dir .tabs-wrapper.has-mobile-sections > .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 20px 16px; }
   .season-conf { gap: 4px; }
 }
@@ -182,7 +182,7 @@
 
 <section class="vb-card season-export" aria-labelledby="export-h">
   <div class="vb-stack" style="gap:8px">
-    <h2 id="export-h" style="margin:0;font-size:20px">Share this season with an agent</h2>
+    <h2 id="export-h" style="margin:0;font-size:var(--fs-lede)">Share this season with an agent</h2>
     <p class="vb-body" style="margin:0">One short summary page with the league numbers, standings, analytics and coaching decisions, plus links to every table. Copy the link or download it; no screenshots.</p>
   </div>
   <div class="vb-row" style="gap:8px;flex-wrap:wrap">
@@ -218,7 +218,7 @@
   <div class="vb-dark vb-side season-next">
     <p class="vb-label">{{ h.next.label }}</p>
     <p class="vb-state season-matchup">{{ h.team }} {{ 'at' if not h.next.home and not h.next.neutral else 'vs' }} {{ h.next.opp }}</p>
-    <p class="vb-meta" style="font-size:16px">{% if h.next.neutral %}At a neutral site, {{ h.next.neutral }}.{% elif h.next.home %}At home.{% else %}On the road.{% endif %}{% if h.next.rivalry %} A rivalry game.{% elif h.next.conference %} A conference game.{% endif %}</p>
+    <p class="vb-meta" style="font-size:var(--fs-body)">{% if h.next.neutral %}At a neutral site, {{ h.next.neutral }}.{% elif h.next.home %}At home.{% else %}On the road.{% endif %}{% if h.next.rivalry %} A rivalry game.{% elif h.next.conference %} A conference game.{% endif %}</p>
     {% if h.next.idx is defined and h.next.idx is not none %}
     <div class="season-buttons">
     <a class="vb-btn vb-btn-brand vb-btn-sm" href="/stats/college/{{ session_id }}/preview/{{ h.next.week }}/{{ h.next.idx }}">Go to the game</a>
@@ -230,7 +230,7 @@
   <div class="vb-dark vb-side season-next">
     <p class="vb-label">Last game</p>
     <p class="vb-state season-matchup">{{ h.team }} {{ h.last.score }}, {{ h.last.opp }} {{ h.last.opp_score }}</p>
-    <p class="vb-meta" style="font-size:16px">{{ h.team }} has no games left on the schedule.</p>
+    <p class="vb-meta" style="font-size:var(--fs-body)">{{ h.team }} has no games left on the schedule.</p>
   </div>
   {% endif %}
 </section>
@@ -262,7 +262,7 @@
 {% if latest_report and latest_report.played %}
 <section class="vb-stack ss" aria-labelledby="week-h">
   <div class="ss-head">
-    <h2 id="week-h" style="margin:0;font-size:26px">{{ latest_report.label }} scores</h2>
+    <h2 id="week-h" style="margin:0;font-size:var(--fs-h2)">{{ latest_report.label }} scores</h2>
     <a class="vb-btn vb-btn-ink vb-btn-sm" href="/stats/college/{{ session_id }}/week/{{ latest_report.week }}">All {{ latest_report.rows|length }} games</a>
   </div>
   {% if latest_report.headline %}<p class="vb-body">{{ latest_report.headline }}</p>{% endif %}
@@ -288,7 +288,7 @@
 {% endif %}
 
 <section class="season-dir vb-stack" style="gap:20px" aria-labelledby="dir-h">
-  <h2 id="dir-h" style="margin:0;font-size:26px">Everything in this season</h2>
+  <h2 id="dir-h" style="margin:0;font-size:var(--fs-h2)">Everything in this season</h2>
   <div class="tabs">
     <div><h3 class="vb-label">The season</h3><ul class="vb-links">
       <li><a href="/stats/college/{{ session_id }}/standings">Standings</a></li>
@@ -325,7 +325,7 @@
   <div class="vb-grow vb-stack">
     <div class="season-conf-head">
       <h2>{{ conference.name }}</h2>
-      <a href="/stats/college/{{ session_id }}/standings" style="font-size:16px">All conferences</a>
+      <a href="/stats/college/{{ session_id }}/standings" style="font-size:var(--fs-body)">All conferences</a>
     </div>
     {% set mine = homes|map(attribute='team')|list %}
     <ul class="season-conf">
@@ -345,7 +345,7 @@
       <li{% if r.team_name in mine %} class="mine"{% endif %}><span class="vb-num">{{ r.rank }}</span><a href="/stats/college/{{ session_id }}/team/{{ r.team_name|urlencode }}">{{ r.team_name }}</a><span class="rec vb-num">{{ r.record }}</span></li>
       {% endfor %}
     </ol>
-    <a href="/stats/college/{{ session_id }}/polls" style="font-size:16px">Full poll</a>
+    <a href="/stats/college/{{ session_id }}/polls" style="font-size:var(--fs-body)">Full poll</a>
     {% else %}
     <p class="vb-body">No poll yet.</p>
     {% endif %}

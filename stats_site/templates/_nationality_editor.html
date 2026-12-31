@@ -51,7 +51,7 @@
 </form>
 <style>
 .ne{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start}
-.ne-grp{margin:18px 0 8px;font-size:15px}
+.ne-grp{margin:18px 0 8px;font-size:var(--fs-small)}
 .ne-list>.ne-grp:first-child{margin-top:0}
 .ne-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}
 .ne-row{display:grid;grid-template-columns:18px 28px minmax(0,1fr) 84px;gap:10px;align-items:center;padding:6px 10px;border:1px solid var(--border);border-radius:var(--control-radius,4px);cursor:pointer}
@@ -59,7 +59,7 @@
 .ne-row:not(.on) .ne-flag,.ne-row:not(.on) .ne-name{opacity:.5}
 .ne-flag{width:28px;height:28px;display:block}
 .ne-name{color:var(--fg-bright);line-height:1.25;min-width:0}
-.ne-count{display:block;color:var(--fg-dim);font-size:12px}
+.ne-count{display:block;color:var(--fg-dim);font-size:var(--fs-micro)}
 .ne-pct{width:84px;text-align:right;font-family:var(--font-num,inherit)}
 .ne-side{position:sticky;top:12px;border:1px solid var(--border);padding:14px;border-radius:var(--control-radius,4px)}
 .ne-sum{margin:0 0 10px;display:grid;gap:8px}

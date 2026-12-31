@@ -32,7 +32,7 @@ html.ts-on .ts-start { position: absolute; bottom: 14vh; margin: 0; }
   font-family: var(--font-pixel); font-size: clamp(20px, 3.4vw, 34px); letter-spacing: .12em; min-height: 56px; padding: 0 12px; }
 .ts-start .blink { animation: ts-blink 1.1s steps(1) infinite; }
 @keyframes ts-blink { 50% { opacity: 0; } }
-.ts-foot { position: absolute; bottom: 28px; left: 0; right: 0; margin: 0; font-family: var(--font-pixel); font-size: 15px; color: #6b727d; letter-spacing: .14em; }
+.ts-foot { position: absolute; bottom: 28px; left: 0; right: 0; margin: 0; font-family: var(--font-pixel); font-size: var(--fs-small); color: #6b727d; letter-spacing: .14em; }
 .ts.out { animation: ts-out .35s steps(4) forwards; }
 @keyframes ts-out { to { opacity: 0; visibility: hidden; } }
 
@@ -44,23 +44,23 @@ html.ts-on .ts-start { position: absolute; bottom: 14vh; margin: 0; }
 .mm-title { display: flex; flex-direction: column; gap: 14px; align-self: center; }
 .mm-ball { width: clamp(96px, 12vw, 168px); height: auto; display: block; filter: drop-shadow(4px 4px 0 #7a2900); }
 .mm-title h1 { margin: 0; font-family: var(--font-pixel); font-weight: 400; color: var(--bar-brand); font-size: clamp(44px, 7vw, 96px); line-height: 1; text-shadow: 4px 4px 0 #7a2900; }
-.mm-title p { margin: 0; font-size: 19px; line-height: 1.5; color: #d4d8de; max-width: 40ch; }
+.mm-title p { margin: 0; font-size: var(--fs-lede); line-height: 1.5; color: #d4d8de; max-width: 40ch; }
 .mm-cont { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; padding: 18px 20px; border: 2px solid var(--bar-brand); border-radius: 10px;
   background: rgba(22,24,29,.85); color: #fff; text-decoration: none; max-width: 460px; }
 .mm-cont:hover { color: #fff; text-decoration: none; background: rgba(255,122,46,.15); }
-.mm-cont small { font-family: var(--font-pixel); font-size: 14px; color: var(--bar-brand); letter-spacing: .1em; }
-.mm-cont b { font-size: 22px; }
-.mm-cont span { font-size: 15px; color: #b9bec7; }
-.mm-head { margin: 0 0 10px; font-family: var(--font-pixel); font-weight: 400; font-size: 20px; letter-spacing: .14em; color: #fff;
+.mm-cont small { font-family: var(--font-pixel); font-size: var(--fs-small); color: var(--bar-brand); letter-spacing: .1em; }
+.mm-cont b { font-size: var(--fs-h3); }
+.mm-cont span { font-size: var(--fs-small); color: #b9bec7; }
+.mm-head { margin: 0 0 10px; font-family: var(--font-pixel); font-weight: 400; font-size: var(--fs-lede); letter-spacing: .14em; color: #fff;
   background: #c74400; padding: 8px 14px; border-radius: 6px 6px 0 0; }
 .mm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .mm-list a, .mm-list button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 8px 14px;
   border: 2px solid #3a3f48; border-radius: 8px; background: rgba(22,24,29,.88); color: #fff; text-decoration: none; text-align: left;
-  font: 600 17px/1.2 var(--font-ui); cursor: pointer; }
+  font: 600 var(--fs-body)/1.2 var(--font-ui); cursor: pointer; }
 .mm-list a:hover, .mm-list button:hover, .mm-list a:focus-visible, .mm-list button:focus-visible { border-color: var(--bar-brand); color: #fff; text-decoration: none; background: rgba(40,30,24,.95); }
 .mm-list .px-icon { width: 28px; height: 28px; color: var(--bar-brand); }
-.mm-list small { display: block; font-weight: 400; font-size: 14px; color: #9aa1ab; margin-top: 2px; }
-.mm-list a::after, .mm-list button::after { content: "\25B6"; margin-left: auto; font-size: 12px; color: #6b727d; }
+.mm-list small { display: block; font-weight: 400; font-size: var(--fs-small); color: #9aa1ab; margin-top: 2px; }
+.mm-list a::after, .mm-list button::after { content: "\25B6"; margin-left: auto; font-size: var(--fs-micro); color: #6b727d; }
 .mm-list a:hover::after, .mm-list button:hover::after { color: var(--bar-brand); }
 @media (max-width: 860px) {
   .mm-in { grid-template-columns: minmax(0, 1fr); padding: 24px 18px; gap: 24px; }
@@ -296,7 +296,7 @@ if (document.documentElement.classList.contains('ts-on')) {
 {% if all_saved %}
 <div id="saved-data-section">
 <h2 style="margin-top: 24px;">Saved Data</h2>
-<p style="font-size: 11px; color: var(--fg-dim); margin-bottom: 8px;">All saved leagues, dynasties, and seasons in the database. Delete ones you no longer need.</p>
+<p style="font-size: var(--fs-micro); color: var(--fg-dim); margin-bottom: 8px;">All saved leagues, dynasties, and seasons in the database. Delete ones you no longer need.</p>
 <div class="table-scroll"><table>
   <thead>
     <tr><th>Name</th><th>Type</th><th>Saved</th><th>Size</th><th><span class="sr-only">Actions</span></th></tr>
@@ -339,7 +339,7 @@ if (document.documentElement.classList.contains('ts-on')) {
   border: 1px solid var(--red);
   color: var(--red);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-family: inherit;
   padding: 1px 6px;
   line-height: 1;

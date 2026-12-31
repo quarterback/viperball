@@ -5,7 +5,7 @@
 {{ kit_css() }}
 <style>
 .pp-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pp-flow li { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
+.pp-flow li { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-body); }
 .pp-flow li span { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-alt); }
 .pp-flow li + li::before { content: "\2192"; color: var(--fg-dim); }
 .pp-flow li.hs12 span { border-color: var(--yellow); }
@@ -47,7 +47,7 @@
     {% set five_star = prospects|selectattr('stars', 'ge', 5)|list %}
     {% set four_star = prospects|selectattr('stars', 'equalto', 4)|list %}
     <div class="ck-sec">
-      <h3 style="margin:16px 0 0">{{ label|replace("_", " ")|capitalize }} <span class="vb-meta" style="display:inline;font-size:16px">{{ prospects|length }} prospects, {{ five_star|length }} five star, {{ four_star|length }} four star</span></h3>
+      <h3 style="margin:16px 0 0">{{ label|replace("_", " ")|capitalize }} <span class="vb-meta" style="display:inline;font-size:var(--fs-body)">{{ prospects|length }} prospects, {{ five_star|length }} five star, {{ four_star|length }} four star</span></h3>
       <div class="table-scroll"><table class="vb-table">
         <thead>
           <tr><th class="num">Rank</th><th>Name</th><th>Pos</th><th>Stars</th><th>Hometown</th><th>High school</th><th>Region</th><th class="num">OVR</th><th class="num">POT</th><th>Dev</th></tr>

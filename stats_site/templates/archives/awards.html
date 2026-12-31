@@ -14,7 +14,7 @@
 {% if awards.get('coach_of_year') %}
 <section class="vb-dark vb-stack" aria-labelledby="coy-h" style="max-width:640px">
   <h2 id="coy-h" class="vb-label" style="margin:0">Coach of the year</h2>
-  <p class="vb-state" style="font-size:28px;margin:0">{{ awards.coach_of_year.coach_name if awards.coach_of_year is mapping else awards.coach_of_year }}</p>
+  <p class="vb-state" style="font-size:var(--fs-h2);margin:0">{{ awards.coach_of_year.coach_name if awards.coach_of_year is mapping else awards.coach_of_year }}</p>
   {% if awards.coach_of_year is mapping and awards.coach_of_year.team_name %}<p class="vb-meta">{{ awards.coach_of_year.team_name }}</p>{% endif %}
 </section>
 {% endif %}

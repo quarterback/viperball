@@ -20,7 +20,7 @@
 .wo-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(10,11,14,.92), rgba(10,11,14,.25) 55%, rgba(10,11,14,.15)); }
 .wo-text { position: absolute; left: clamp(20px, 5vw, 64px); right: clamp(20px, 5vw, 64px); bottom: clamp(28px, 7vh, 64px); }
 .wo-msg { margin: 0; font-family: var(--font-pixel); font-weight: 400; font-size: clamp(28px, 5vw, 56px); line-height: 1.1; color: var(--bar-brand, #ff7a2e); text-shadow: 4px 4px 0 #7a2900; }
-.wo-sub { margin: 14px 0 0; font-size: 17px; color: #d4d8de; display: flex; align-items: center; gap: 10px; }
+.wo-sub { margin: 14px 0 0; font-size: var(--fs-body); color: #d4d8de; display: flex; align-items: center; gap: 10px; }
 .wo-spin { width: 18px; height: 18px; border-radius: 50%; border: 3px solid rgba(255,255,255,.3); border-top-color: var(--bar-brand, #ff7a2e); animation: wo-r .8s linear infinite; flex: none; }
 @keyframes wo-r { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .wo-spin { animation-duration: 3s; } .wo-pic { transition: none; } }
