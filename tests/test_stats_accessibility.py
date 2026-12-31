@@ -16,7 +16,7 @@ def _client(tmp_path, monkeypatch):
 def test_page_frame_has_landmarks_and_skip_link(tmp_path, monkeypatch):
     html = _client(tmp_path, monkeypatch).get("/stats/dynasty/").text
     assert '<a class="skip-link" href="#main">Skip to main content</a>' in html
-    assert html.index("skip-link") < html.index('<header class="topbar">')
+    assert html.index("skip-link") < html.index('<header class="topbar')
     assert '<main id="main"' in html and "</main>" in html
     assert '<footer class="container">' in html
     assert 'class="active" aria-current="page"' in html

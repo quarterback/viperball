@@ -24,6 +24,7 @@ season, in a 1280 by 800 window, before any change.
 | Pages with a Back button | 0 | every page |
 | Season pages carrying the season's own menu | 19 of 72 kinds | all of them |
 | Height of the fixed header inside a game | 123 px | 97 px |
+| Height of the fixed header outside a game | 123 px | 55 px |
 | Ways from a player page to Standings | none direct | one click |
 | Ways from Pro, Biscuit or Search back to your game | none | one click |
 | Dead links in the season menu | 1 (Alumni) | 0 |
@@ -70,11 +71,17 @@ desktop game.
    (a link to its hub), then Overview, Standings, Schedule, Polls, Players,
    Team stats and Playoffs, then More for the rest. It is in the same place
    on every page of that game, including team, player, game and coach pages.
-3. **Inside a game the list of every mode folds behind Menu.** You are
-   playing one game; the other modes are one click further away.
-4. **Outside a game the bar shows "Back to" and your game's name.** It is
+3. **The bar is short on every page**: Back, Forward, the football, Menu
+   and your game. Ron chose this on December 31, 2026.
+4. **Menu holds every part of the game, in four groups.** Play (College,
+   Dynasty, Pro, WVL, High School, International), Your program (Finances
+   and NIL, My Team), Betting (Biscuit) and Library (Archives, Search,
+   Saves, Tools). The main menu lists the same modes.
+5. **Outside a game the bar shows "Back to" and your game's name.** It is
    the game you were last in, whichever mode it was.
-5. The football and the word VIPERBALL open the main menu.
+6. **My team is in the game's menu** of the season it works on, and its
+   pages carry that menu.
+7. The football and the word VIPERBALL open the main menu.
 
 ## What each state shows
 
@@ -97,15 +104,10 @@ CVL Season" in the bar returns you to the season.
 
 - **Pro and WVL leagues** still draw their own menus. They get Back and the
   "Back to" link, but not the fixed game menu.
-- **My Team and Finances** sit in the list of modes, not in the game's menu.
+- **My Team picks the first season in memory**, not the one you are in.
+  With two seasons loaded it can show the other one. The game menu only
+  offers My team on the season it will open.
 - **Pages reached by a button that posts** (a sim, a save) can ask to send
   the form again when you go Back to them.
 - **Long pages.** Standings is about 48,000 px tall and a team page about
   10,000 px. Each holds several pages' worth and needs splitting.
-- **Outside a game the bar still lists all thirteen modes.**
-
-## Open question for Ron
-
-Should the bar be the same short bar everywhere (Back, the football, Menu,
-your game), with the thirteen modes only on the main menu and behind Menu?
-Inside a game it already is. Outside a game it still lists everything.

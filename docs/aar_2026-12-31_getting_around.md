@@ -57,3 +57,22 @@ hand in a browser: sim a week, open a game, a team, a player, go back.
 
 Listed under "Not done yet" in `docs/information-architecture.md`, with one
 question for Ron about the bar outside a game.
+
+## The short bar everywhere
+
+Ron answered the open question: the short bar goes on every page.
+
+- The thirteen modes left the bar. They are behind Menu, in four groups, and
+  on the main menu. Escape or a click elsewhere closes the menu.
+- The fixed header outside a game went from 123 px to 55 px.
+- My team joined the game's menu, and its pages now carry that menu.
+- One accessibility test named the old header tag exactly and was updated to
+  the new one.
+
+Checked by hand at 1280, 1000 and 390 wide: the main menu, a season, My
+team, Menu opened and closed, Menu to Biscuit, "Back to", Pro, Search, Saves,
+Tools, Archives and Credits. No page scrolled sideways.
+
+Found along the way and left alone: My Team opens the first season in
+memory, which may not be the one you are playing when two are loaded.
+
