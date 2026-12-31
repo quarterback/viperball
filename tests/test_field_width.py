@@ -94,7 +94,7 @@ def test_stats_site_shows_field_width(tmp_path, monkeypatch):
     game = client.get(f"/stats/college/{sid}/game/{games[0]['week']}/0")
     assert game.status_code == 200
     assert "Field width" in game.text and "Wide side" in game.text and "Left hash" in game.text
-    team = client.get(f"/stats/college/{sid}/team/{quote(games[0]['home'])}")
+    team = client.get(f"/stats/college/{sid}/team/{quote(games[0]['home'])}?view=tactics")
     assert team.status_code == 200
     assert "Defense, by where opponents attacked" in team.text
 

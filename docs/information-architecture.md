@@ -1,113 +1,158 @@
 # Where things are, and how you get around
 
 This is the map of the game's screens. Screen design starts from here.
-Written December 31, 2026, after Ron reported that players get lost in the
-desktop game and restart it to find their season again.
+First written December 31, 2026, after Ron reported that players get lost in
+the desktop game and restart it to find their season. Rewritten the same day
+when Ron asked for the menus to be designed from how desktop sports games
+do it, in place of patches to a website bar.
 
 ## Who plays, and what they come for
 
-One person, playing a game they have loaded: a college season, a dynasty,
-a pro league or a WVL career. Most visits are one of these.
+One person, playing a game they have loaded: a college season or a dynasty.
+Most visits are one of these.
 
 1. Play the next week and see what happened.
 2. Look at one team, then one player, then come back.
 3. Check a table (standings, polls, stats) and go on to another.
 4. Leave the game for something else (Biscuit, Search, Saves) and return.
 
-## What was measured
+## What the other games do
 
-A walk of every page reachable from the main menu and one fresh college
-season, in a 1280 by 800 window, before any change.
+Ron pointed at Tony La Russa Baseball as the model that worked, said Out of
+the Park does not work for him, and that Football Manager is cluttered but
+right to hide things. Pictures and manuals for each were read again.
 
-| Measure | Before | After |
+| Game | What its screen keeps in place | What we took |
 | --- | --- | --- |
-| Pages with a Back button | 0 | every page |
-| Season pages carrying the season's own menu | 19 of 72 kinds | all of them |
-| Height of the fixed header inside a game | 123 px | 97 px |
-| Height of the fixed header outside a game | 123 px | 55 px |
-| Ways from a player page to Standings | none direct | one click |
-| Ways from Pro, Biscuit or Search back to your game | none | one click |
-| Dead links in the season menu | 1 (Alumni) | 0 |
+| Tony La Russa Baseball 2, 3 and 4 | One menu bar: a ball, then Main, League, Season, Manager, Utilities, Help, Options. Each drops down. | The whole model. A few named menus, the same on every screen. |
+| Out of the Park | File, Game, Manager, League, Team, Play menus, a second row of tabs, a third row of sub tabs, an icon rail and a Continue button. | The play button that is always there. Not the three rows. |
+| Football Manager | Top bars whose items drop down, so most screens stay out of sight until asked for. | Hide the long lists inside menus. |
+| High Heat 2004 | A season menu with four choices: Schedule, Manage, Information, Settings. | Few top choices, named for what you do. |
 
-The pages were well linked as a website. Three things made it fail as a
-desktop game.
+## The menu bar
 
-1. **No Back.** The desktop window has no browser buttons, so there was no
-   way to return to the page you came from.
-2. **The bar did not know your game.** Its thirteen entries are every mode
-   the game has. College opened the list of all seasons, not yours. The only
-   link to your game was Continue on the main menu.
-3. **The season's menu came and went.** Team, player, game and coach pages
-   did not draw it, so the deeper you went the fewer ways out you had.
+One row, on every page, in this order.
+
+1. **Back** and **Forward**. Alt+Left and Alt+Right work too, and Cmd+[ and
+   Cmd+] on a Mac. Back returns to the page you came from.
+2. **The football.** Opens the main menu.
+3. **The menus.** Each drops down. One is open at a time. Once one is open,
+   moving the pointer along the bar opens the next. The arrow keys move
+   through them and Escape closes.
+4. **The game you are in.** Its name, as a link to its hub.
+5. **The play button.** It names the next step: Simulate week 7, Start the
+   season, Play bowls, Play playoffs. While a sim runs it reads Simulating.
+6. **Theme.**
+
+| Menu | What is in it |
+| --- | --- |
+| Game | Main menu, Saves, College seasons, Dynasties, Pro, WVL, High School, International, Archives, Credits |
+| Season | Overview, Schedule, Standings, Polls, Playoffs, Bracketology, Awards, Injuries, Newspaper |
+| Stats | Players, Team stats, Ratings, KenPom, Luck, Analytics, Referees, Compare, Export data |
+| My team | Team home, Retention, Transfer portal, Finalize and play |
+| Dynasty (in a dynasty) | Dynasty home, Alumni, Finances and NIL |
+| Biscuit | Biscuit, Bets on this season |
+| Tools | Search, Quick game, Charts, Compare, Export, Editor |
+
+Rules.
+
+- The menus are the same on every page once a game is loaded, including
+  Biscuit, Search, Saves and Tools. The game is the one the page belongs to,
+  or else the one you were last in.
+- With no game loaded the bar has Game, Biscuit and Tools, and no play button.
+- The menu and the entry for the page you are on are marked.
+- The bar uses words. No arrows, no three line menu sign.
+- In a window under 1,100 pixels wide the menus fold behind one Menu button.
 
 ## Screens and the question each one answers
 
 | Screen | You come here to | Kind |
 | --- | --- | --- |
-| Main menu (`/stats/`) | Continue, start or load a game | Transaction |
-| Game hub (season overview, dynasty hub) | Play the next step and see where things stand | Dashboard |
-| Standings, Polls, Ratings, KenPom, Luck | Compare every team on one measure | Explorer |
+| Main menu | Continue, start or load a game | Transaction |
+| Season overview, dynasty home | See where things stand and play the next step | Dashboard |
+| Standings | Follow one conference race, or rank every team | Explorer |
 | Schedule, a week, a game | Find a game and read what happened | Explorer |
+| Polls, Ratings, KenPom, Luck | Compare every team on one measure | Explorer |
 | Players, Team stats, Analytics | Compare players or teams on numbers | Explorer |
-| A team | Know one program: roster, staff, schedule, tactics | Explorer |
+| A team | Know one program | Explorer |
 | A player, a coach | Know one person | Explorer |
 | Playoffs, Bracketology, Awards | Follow the title race and the honors | Dashboard |
+| Injuries | See who is hurt | Explorer |
 | Newspaper | Read the week | Publication |
-| My Team (portal, retention, play the season) | Run the program you coach | Transaction |
+| My team | Run the program you coach | Transaction |
 | Finances and NIL | Run the money side of a dynasty | Explorer |
 | Biscuit | Bet on the games | Transaction |
 | Saves | Open, rename, delete or back up a game | Transaction |
 | Search | Find a team or person by name | Explorer |
-| Tools (quick game, playbooks, charts, compare, export, editor) | Work outside a game | Instrument |
+| Tools | Work outside a game | Instrument |
 | Archives | Look back at finished seasons | Explorer |
 | Credits | See who made it | Publication |
 
-## How you move
+## Pages that show one section at a time
 
-1. **Back and Forward are on every page**, at the left of the bar. Alt+Left
-   and Alt+Right work too, and Cmd+[ and Cmd+] on a Mac. Back returns to the
-   page you came from with its filters and its place on the page.
-2. **Inside a game the game's menu is fixed under the bar**: the game's name
-   (a link to its hub), then Overview, Standings, Schedule, Polls, Players,
-   Team stats and Playoffs, then More for the rest. It is in the same place
-   on every page of that game, including team, player, game and coach pages.
-3. **The bar is short on every page**: Back, Forward, the football, Menu
-   and your game. Ron chose this on December 31, 2026.
-4. **Menu holds every part of the game, in four groups.** Play (College,
-   Dynasty, Pro, WVL, High School, International), Your program (Finances
-   and NIL, My Team), Betting (Biscuit) and Library (Archives, Search,
-   Saves, Tools). The main menu lists the same modes.
-5. **Outside a game the bar shows "Back to" and your game's name.** It is
-   the game you were last in, whichever mode it was.
-6. **My team is in the game's menu** of the season it works on, and its
-   pages carry that menu.
-7. The football and the word VIPERBALL open the main menu.
+Five pages held several pages' worth. Each now shows one section, with a
+switch at the top in the same place on each. Every view has its own address,
+so Back returns to the view you were on. Old links to a section's heading
+are sent to the right view.
+
+| Page | Views | Height before | Height now |
+| --- | --- | --- | --- |
+| Standings | By conference, Every team, Efficiency | 48,626 px | 1,590 px for a conference |
+| A team | Roster, Staff, Schedule, Team stats, Tactics, Player stats, Program, Edit | 13,432 px | 1,181 to 5,239 px |
+| A player | Overview, Tape, Season detail, Chemistry, Awards and career, Edit | 8,385 px | 2,247 px for the overview |
+| Awards | National awards, All-CVL teams, Conference honors, Weekly honors (one week) | 18,884 px | about 3,900 px for a week |
+| Ratings | Composite, Each system, Most argued about, Conferences | 7,474 px | 1,334 to 3,172 px |
+| Injuries | Eight teams a page (was 25) | 11,978 px | 5,094 px |
+
+Heights are at 1440 by 900. Standings opens on the conference of the team
+you coach, or the first conference. Reading and editing are apart: Edit is
+its own view on a team and a player.
+
+A page that is one long table (Every team, Players, a roster) is left whole.
+It answers one question, and splitting it would break the comparison.
 
 ## What each state shows
 
 | State | What you see |
 | --- | --- |
-| No game yet | Main menu with New and Load. No "Back to" link. |
-| A game is loaded and you are in it | The game's menu under the bar. |
-| A game is loaded and you are elsewhere | "Back to" and its name in the bar. |
-| The remembered game was deleted | Its page says Nothing here and the link is forgotten. |
-| A plain season | No Alumni entry. That page needs a dynasty. |
+| No game yet | Game, Biscuit and Tools. No game name, no play button. |
+| A game is loaded | Every menu, the game's name and the play button, on every page. |
+| A sim is running | The play button reads Simulating and opens the season, which follows it. |
+| The season is over | No play button. |
+| A plain season | No Dynasty menu, so no Alumni. |
+| A view that does not apply (a player with no tape) | The switch leaves it out. |
 
 ## A worked example
 
-You are on Standings. You click Virginia, then a player. Back returns to
-Virginia, Back again returns to Standings where you left it. You open More,
-then Awards. You click Menu, then Biscuit, and place a bet. "Back to 2026
-CVL Season" in the bar returns you to the season.
+You are on Standings, on the ACC. You pick the Big 12 from the list. You
+click Baylor, then Schedule, then a player. Back returns to Baylor's
+schedule, then Baylor's roster, then the Big 12. You open Stats, then
+Players. You open Biscuit and place a bet. The bar still shows your season,
+so Season, then Standings takes you back. Simulate week 13 is in the corner
+the whole time.
+
+## On ice
+
+Pro and WVL have not been tested in a long time (Ron, December 31, 2026).
+They are reachable from the Game menu and get the bar, Back and Forward.
+Their own screens are not reworked.
 
 ## Not done yet
 
-- **Pro and WVL leagues** still draw their own menus. They get Back and the
-  "Back to" link, but not the fixed game menu.
-- **My Team picks the first season in memory**, not the one you are in.
-  With two seasons loaded it can show the other one. The game menu only
-  offers My team on the season it will open.
-- **Pages reached by a button that posts** (a sim, a save) can ask to send
-  the form again when you go Back to them.
-- **Long pages.** Standings is about 48,000 px tall and a team page about
-  10,000 px. Each holds several pages' worth and needs splitting.
+- **The top of a page is tall.** On Standings the first row of the table
+  starts 640 px down a 900 px window: a path, an ad, a large title and the
+  season's name again come first. This is the same on most pages.
+- **My team opens the first season in memory**, which may not be the one
+  you are playing when two are loaded. The bar only offers My team on the
+  season it will open.
+- **Going Back to a page reached by a button** (a sim, a save) can ask to
+  send the form again.
+- **The ratings glossary and Biscuit's style page** are long reading pages
+  and were left alone.
+- **A team or player page marks no menu.** They are reached from many lists.
+
+## Open questions for Ron
+
+1. Should the path at the top of each page (Home / College / season) go,
+   now that the bar and Back do its job? It would move every table up.
+2. Should the ad sit lower on table pages, or stay at the top?

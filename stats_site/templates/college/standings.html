@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "college/_views.html" as vw %}
 {% block title %}Standings · {{ season_name }} · Viperball{% endblock %}
 
 {% block breadcrumb %}
@@ -9,6 +10,11 @@
 
 {% block head %}
 <style>
+.st-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; border-bottom: 1px solid var(--border); margin: -12px 0 20px; }
+.st-head .vb-views { border-bottom: 0; margin: 0; }
+.st-head .st-tools { margin: 0; padding: 6px 0; }
+.st-head .vb-field { flex-direction: row; align-items: center; gap: 10px; margin: 0; }
+.st-head .vb-field select, .st-head .vb-field input { min-width: 220px; }
 .st-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; max-width: 760px; margin-bottom: 8px; }
 .st-conf { margin-top: 36px; }
 .st-conf[hidden], .st-conf tr[hidden], .st-adv tr[hidden] { display: none; }
@@ -41,19 +47,26 @@
   <div class="subtitle">{{ season_name }}</div>
 </div>
 
-{# The season menu is the game bar under the top bar (router._game_bar). #}
-
-<form class="st-tools" role="search" onsubmit="return false">
+{# The switch and the conference picker share one row, so the table starts higher. #}
+<div class="st-head">
+{{ vw.switch([('conference', 'By conference'), ('all', 'Every team'), ('efficiency', 'Efficiency')], view, 'Standings') }}
+{% if view == 'conference' %}
+<form class="st-tools" method="get">
   <label class="vb-field"><span>Conference</span>
-    <select id="st-conf">
-      <option value="">All conferences</option>
-      {% for conf_name in conferences.keys()|sort %}<option value="{{ conf_name }}">{{ conf_name }}</option>{% endfor %}
+    <select id="st-conf" name="conference" onchange="this.form.submit()">
+      {% for conf_name in conference_names %}<option value="{{ conf_name }}"{% if conf_name == conference %} selected{% endif %}>{{ conf_name }}</option>{% endfor %}
     </select>
   </label>
+  <noscript><button class="vb-btn vb-btn-sm" type="submit">Show</button></noscript>
+</form>
+{% else %}
+<form class="st-tools" role="search" onsubmit="return false">
   <label class="vb-field"><span>Find a team</span>
     <input type="search" id="st-q" placeholder="School name" autocomplete="off">
   </label>
 </form>
+{% endif %}
+</div>
 <p class="vb-meta" id="st-none" hidden>No teams match.</p>
 
 {% for conf_name, rows in conferences.items()|sort %}
@@ -98,11 +111,11 @@
 </section>
 {% endfor %}
 
+{% if view != 'conference' %}
 <section class="st-advanced" aria-labelledby="adv-h">
-<h2 id="adv-h">Advanced numbers</h2>
-<p class="vb-meta">Follows the conference and team picked above. Pick a column heading to sort.</p>
-{# ── Overall Standings ── #}
-<h3>Every team</h3>
+{% if view == 'all' %}
+<h2 id="adv-h">Every team</h2>
+<p class="vb-meta">Pick a column heading to sort.</p>
 <div class="table-scroll">
 <table class="st-adv">
   <thead>
@@ -153,8 +166,9 @@
 </table>
 </div>
 
-{# ── KenPom Efficiency Metrics ── #}
-<h3>Efficiency</h3>
+{% else %}
+<h2 id="adv-h">Efficiency</h2>
+<p class="vb-meta">Pick a column heading to sort.</p>
 <div class="table-scroll">
 <table class="st-adv">
   <thead>
@@ -194,34 +208,22 @@
 </table>
 </div>
 
+{% endif %}
 </section>
+{% endif %}
 
 <script>
 (function () {
-  var sel = document.getElementById('st-conf'), q = document.getElementById('st-q'), none = document.getElementById('st-none');
-  var p = new URLSearchParams(location.search);
-  if (p.get('conf')) sel.value = p.get('conf');
-  if (p.get('q')) q.value = p.get('q');
+  var q = document.getElementById('st-q'), none = document.getElementById('st-none');
+  if (!q) return;
   function apply() {
-    var c = sel.value, t = q.value.trim().toLowerCase(), any = false;
-    document.querySelectorAll('.st-conf').forEach(function (sec) {
-      var shown = 0;
-      sec.querySelectorAll('tbody tr').forEach(function (r) { var k = !t || r.dataset.team.indexOf(t) >= 0; r.hidden = !k; if (k) shown++; });
-      sec.hidden = (c && sec.dataset.conf !== c) || !shown;
-      if (!sec.hidden) any = true;
-    });
+    var t = q.value.trim().toLowerCase(), any = false;
     document.querySelectorAll('.st-adv tbody tr').forEach(function (r) {
-      r.hidden = (c && r.dataset.conf !== c) || (t && r.dataset.team.indexOf(t) < 0);
+      var k = !t || (r.dataset.team || '').indexOf(t) >= 0; r.hidden = !k; if (k) any = true;
     });
     none.hidden = any;
-    var u = new URLSearchParams();
-    if (c) u.set('conf', c);
-    if (t) u.set('q', q.value.trim());
-    history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : ''));
   }
-  sel.addEventListener('change', apply);
   q.addEventListener('input', apply);
-  apply();
 })();
 </script>
 {% endblock %}

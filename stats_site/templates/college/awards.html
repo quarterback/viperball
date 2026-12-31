@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "college/_season_kit.html" as kit %}
 {% import "_pager.html" as pg with context %}
+{% import "college/_views.html" as vw %}
 {% macro stat_badges(ss) -%}
 {% set b = 'stat-badge' %}
 {% if ss.get('games') %}<span class="{{ b }}">{{ ss.games }} GP</span>{% endif %}
@@ -67,17 +68,18 @@
 <div class="sk">
 
 
-<div class="award-subtabs">
-  <button type="button"{% if awards %} class="active"{% endif %} aria-pressed="{{ 'true' if awards else 'false' }}" onclick="showAwardTab('season', this)">Season awards</button>
-  <button type="button"{% if not awards %} class="active"{% endif %} aria-pressed="{{ 'false' if awards else 'true' }}" onclick="showAwardTab('weekly', this)">Weekly honors{% if weekly_awards %} ({{ weekly_awards|length }}){% endif %}</button>
-</div>
+{% set view = request.query_params.get('view') or ('national' if awards else 'weekly') %}
+{% if view not in ('national', 'teams', 'conference', 'weekly') %}{% set view = 'national' %}{% endif %}
+{{ vw.switch([('national', 'National awards'), ('teams', 'All-CVL teams'), ('conference', 'Conference honors'), ('weekly', 'Weekly honors')], view, 'Awards') }}
 
 {# Season awards panel #}
-<div id="panel-season" class="award-panel{% if awards %} active{% endif %}">
+{% if view != 'weekly' %}
+<div id="panel-season" class="award-panel active">
 
 {% if awards %}
 
 {# ── National Individual Awards ── #}
+{% if view == 'national' %}
 {% if awards.get('individual_awards') %}
 <h2>National awards</h2>
 <div class="table-scroll">
@@ -149,8 +151,10 @@
 {% endif %}
 </dl>
 {% endif %}
+{% endif %}{# end of view #}
 
 {# ── All-CVL Teams ── #}
+{% if view == 'teams' %}
 {% for tier_key, tier_label in [('all_american_first', 'All-CVL first team'), ('all_american_second', 'All-CVL second team'), ('all_american_third', 'All-CVL third team'), ('honorable_mention', 'Honorable mention'), ('all_freshman', 'All-freshman team')] %}
 {% if awards.get(tier_key) %}
 <h2>{{ tier_label }}</h2>
@@ -172,13 +176,16 @@
 </div>
 {% endif %}
 {% endfor %}
+{% endif %}{# end of view #}
 
 {# ── Conference Awards ── #}
+{% if view == 'conference' %}
 {% set conf_pick = request.query_params.get('conference', '') %}
 {% set conf_list = ((awards.get('conference_awards') or {}).keys()|list + (awards.get('all_conference_teams') or {}).keys()|list)|unique|sort %}
+{% if not conf_pick and conf_list %}{% set conf_pick = conf_list|first %}{% endif %}
 {% if conf_list %}
 <h2 id="conf-honors">Conference honors</h2>
-<div class="sk-tools">{{ pg.conf_form(conf_list, conf_pick, action='#conf-honors') }}</div>
+<div class="sk-tools">{{ pg.select_form('conference', 'Conference', conf_list[1:], conf_pick, conf_list|first) }}</div>
 {% endif %}
 {% if awards.get('conference_awards') %}
 {% for conf_name, conf_awards in awards.conference_awards.items() %}
@@ -247,15 +254,18 @@
 {% endfor %}
 {% endfor %}
 {% endif %}
+{% endif %}{# end of view #}
 
 {% else %}
 <div class="empty">Season awards are announced after the national championship.</div>
 {% endif %}
 
 </div>{# end panel-season #}
+{% endif %}{# end of view #}
 
 {# Weekly honors panel #}
-<div id="panel-weekly" class="award-panel{% if not awards %} active{% endif %}">
+{% if view == 'weekly' %}
+<div id="panel-weekly" class="award-panel active">
 
 {% if weekly_awards %}
 
@@ -267,7 +277,14 @@
   {% endif %}
 {% endfor %}
 
-{% for wk in ns.weeks|sort(reverse=true) %}
+{% set wks = ns.weeks|sort(reverse=true) %}
+{% set wk_show = request.query_params.get('week', '')|int(wks[0]) %}
+{% if wk_show not in wks %}{% set wk_show = wks[0] %}{% endif %}
+<nav class="vb-views" aria-label="Week">
+  {% for w in wks|sort %}<a href="?view=weekly&amp;week={{ w }}"{% if w == wk_show %} class="on" aria-current="page"{% endif %}>Week {{ w }}</a>
+  {% endfor %}
+</nav>
+{% for wk in wks if wk == wk_show %}
 <h2>Week {{ wk }}</h2>
 <div class="table-scroll">
 <table>
@@ -297,6 +314,7 @@
 <div class="empty">No weekly honors yet. Awards are given after each week's games.</div>
 {% endif %}
 
+{% endif %}{# end of view #}
 </div>{# end panel-weekly #}
 </div>
 
