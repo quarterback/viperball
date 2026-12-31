@@ -50,6 +50,8 @@ dynasty_save.json
 
 # Database files (user-specific state)
 *.db
+# Betting lines saved beside each save (engine/dq_lines.py). Save data, like the databases.
+data/closing_lines/
 *.db-wal
 *.db-shm
 
