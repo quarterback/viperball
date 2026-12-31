@@ -1375,6 +1375,12 @@ async def stats_do(request: Request):
 
 # ── Saves (replaces the workbench's Saves & Experiments page) ──────────────
 
+@router.get("/credits", response_class=HTMLResponse)
+def credits_page(request: Request):
+    # Credits have a page of their own. They are never put on the logo.
+    return templates.TemplateResponse("credits.html", _ctx(request, section="credits"))
+
+
 @router.get("/saves", response_class=HTMLResponse)
 def saves_page(request: Request):
     from api.saves_api import list_all_saves
