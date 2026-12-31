@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Generate referee faces one at a time."""
 import os, sys, time
-os.environ.setdefault("PIXELLAB_API_KEY", "48efcb82-00c3-4066-b50f-390bdeca2143")
+# The key comes from the environment. It was once written here, in a public
+# repo, and was taken out. Never put a key in a file.
+if not os.environ.get("PIXELLAB_API_KEY"):
+    sys.exit("Set PIXELLAB_API_KEY in your environment before running this.")
 
 from engine.referee_generator import generate_pool_ref, pool_ref_path
 
