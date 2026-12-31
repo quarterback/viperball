@@ -20,10 +20,20 @@ named him. He asked for both to be fixed and offered to supply the wording.
   page shows it in a built copy.
 - The build check now fails if a built copy cannot show its version.
 
-## Not done
+## Ron's credit and the colophon
 
-Ron's own credit is not in yet. There was no wording for it anywhere in the
-repo and it is his to write. It goes in `about.json`.
+Ron gave the credit, "A Game by Ron Bronson", and asked for the colophon on a
+better looking Credits page.
+
+- `about.json` now leads with his credit and holds sections of rows, each a
+  thing and who made it: art, typefaces, built with.
+- The Credits page is a credits screen in the manner of an old pixel game: a
+  dark panel, the pixel typeface, coloured headings and dotted rows.
+- Only things found in the repo are listed. The flags row names OpenMoji and
+  its licence, which asks for credit.
+- No AI tool is credited, as the standing rule says.
+
+## Not done
 
 Nobody has looked at the About panel on a real Mac or the details tab on
 Windows. The files they read are produced and checked by the build.
