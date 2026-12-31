@@ -1,11 +1,70 @@
 {
   "name": "Viperball",
-  "company": "",
-  "copyright": "",
+  "by": {
+    "label": "A Game by",
+    "name": "Ron Bronson"
+  },
+  "company": "Ron Bronson",
+  "copyright": "A Game by Ron Bronson",
   "credits": [
     {
-      "title": "Logo",
-      "lines": ["The football is Football by Three Six Five, from the Noun Project."]
+      "title": "Art",
+      "rows": [
+        [
+          "Stadium pictures",
+          "Ron Bronson"
+        ],
+        [
+          "Football in the logo",
+          "Football by Three Six Five, Noun Project"
+        ],
+        [
+          "Flags",
+          "OpenMoji 17.0, CC BY-SA 4.0"
+        ]
+      ]
+    },
+    {
+      "title": "Typefaces",
+      "rows": [
+        [
+          "Titles",
+          "Departure Mono, Helena Zhang and Tobias Fried"
+        ],
+        [
+          "Text",
+          "Geist and Geist Mono, Vercel"
+        ],
+        [
+          "Scoreboards",
+          "Big Shoulders Display"
+        ],
+        [
+          "Partner marks",
+          "Baloo 2, Syne and Unbounded"
+        ]
+      ]
+    },
+    {
+      "title": "Built with",
+      "rows": [
+        [
+          "Game",
+          "Python and FastAPI"
+        ],
+        [
+          "Playbook field",
+          "Phaser, Phaser Studio"
+        ],
+        [
+          "Title stadium",
+          "three.js"
+        ],
+        [
+          "Desktop app",
+          "pywebview and PyInstaller"
+        ]
+      ]
     }
   ]
 }

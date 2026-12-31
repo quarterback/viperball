@@ -1,19 +1,48 @@
 {% extends "base.html" %}
 {% block title %}Credits · Viperball Stats{% endblock %}
+{% block head %}
+{# A credits screen in the manner of an old pixel game: a dark panel, the
+   pixel face, coloured headings and "what ..... who" rows. Every word comes
+   from about.json at the top of the repo, and the desktop About panel is
+   built from the same file. The panel keeps its own dark colours in every
+   theme, as a game's credits screen does. #}
+<style>
+.cr-screen { background: #0b0d12; color: #f4f4f0; border: 4px double #3a4150; border-radius: 4px;
+  padding: 40px clamp(18px, 5vw, 64px) 48px; max-width: 900px; margin: 0 auto;
+  font-family: var(--font-pixel); text-transform: uppercase; letter-spacing: .04em; }
+.cr-screen h1 { font: 400 20px/1.2 var(--font-pixel); letter-spacing: .3em; text-align: center; color: #9aa3b2; margin: 0 0 28px; }
+.cr-by { text-align: center; margin: 0 0 36px; }
+.cr-by span { display: block; font-size: 18px; color: #f6c945; }
+.cr-by b { display: block; font: 400 clamp(34px, 7vw, 60px)/1.05 var(--font-pixel); color: #fff; margin-top: 6px; }
+.cr-screen h2 { font: 400 22px/1.2 var(--font-pixel); margin: 30px 0 10px; }
+.cr-screen section:nth-of-type(3n+1) h2 { color: #ff8a3d; }
+.cr-screen section:nth-of-type(3n+2) h2 { color: #5fd3c4; }
+.cr-screen section:nth-of-type(3n) h2 { color: #f6c945; }
+.cr-screen dl { margin: 0; }
+.cr-row { display: flex; align-items: baseline; gap: 10px; font-size: 16px; line-height: 28px; }
+.cr-row dt { flex: none; color: #c9d0db; }
+.cr-row i { flex: 1 1 24px; min-width: 24px; border-bottom: 3px dotted #4b5362; transform: translateY(-6px); }
+.cr-row dd { margin: 0; text-align: right; max-width: 62%; color: #fff; }
+.cr-ver { text-align: center; margin: 36px 0 0; font-size: 14px; color: #9aa3b2; }
+@media (max-width: 640px) {
+  .cr-row { flex-wrap: wrap; line-height: 24px; margin-bottom: 8px; }
+  .cr-row i { display: none; } .cr-row dt { flex: 1 0 100%; } .cr-row dd { max-width: none; text-align: left; }
+}
+</style>
+{% endblock %}
 {% block content %}
-{# The credits live in about.json at the repo root. The desktop About panel
-   is built from the same file. #}
-<div class="vb-page">
+<div class="cr-screen">
   <h1>Credits</h1>
+  {% if about.by %}<p class="cr-by"><span>{{ about.by.label }}</span><b>{{ about.by.name }}</b></p>{% endif %}
   {% for block in about.credits %}
-  <section class="vb-card" aria-labelledby="cr-{{ loop.index }}">
-    <h2 id="cr-{{ loop.index }}" style="margin:0 0 6px;font-size:20px">{{ block.title }}</h2>
-    {% for line in block.lines %}<p class="vb-body" style="margin:0">{{ line }}</p>{% endfor %}
+  <section aria-labelledby="cr-{{ loop.index }}">
+    <h2 id="cr-{{ loop.index }}">{{ block.title }}</h2>
+    <dl>
+      {% for row in block.rows %}<div class="cr-row"><dt>{{ row[0] }}</dt><i aria-hidden="true"></i><dd>{{ row[1] }}</dd></div>
+      {% endfor %}
+    </dl>
   </section>
   {% endfor %}
-  {% if about.copyright %}<p class="vb-body">{{ about.copyright }}</p>{% endif %}
-  {% if about.build_info %}
-  <p class="vb-body">Version {{ about.build_info.version }}{% if about.build_info.build %} (build {{ about.build_info.build }}){% endif %}</p>
-  {% endif %}
+  {% if about.build_info %}<p class="cr-ver">Version {{ about.build_info.version }}{% if about.build_info.build %} (build {{ about.build_info.build }}){% endif %}</p>{% endif %}
 </div>
 {% endblock %}
