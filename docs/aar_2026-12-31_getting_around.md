@@ -152,3 +152,29 @@ championship in the middle, the whole thing in one window.
 - Ron asked for no more full test runs. Only the tests for the pages touched
   were run after that.
 
+## The open items
+
+Ron: fix what was still open, and run no more test suites.
+
+- The path line is gone from every page. A team page keeps its conference,
+  now a link to that conference's standings.
+- One ad a page, at the foot. The page title is 40 px, down from 56.
+- On Standings the first row of the table is 407 px down, from 640, and
+  eleven rows show on the first screen, from five.
+- My team opens the game you were last in, not the first one loaded.
+- A team, player or coach page marks the Season menu.
+- The edge of a form field is darker (3 to 1 against the page).
+- The arrow beside a winner on the season overview is gone.
+- The worry that going Back could ask to send a form again was checked and
+  was wrong: all 37 form routes send the browser on to a page, none draws
+  one itself.
+- The bracket was laid out with made up fields of 4, 8, 12, 16, 24 and 32
+  teams. Every game is drawn and no two cards overlap.
+
+Checked by opening eleven pages in a browser and measuring them. No test
+suite was run for this part, as Ron asked. The desktop build runs its own
+start up check.
+
+Left: the 3 px sideways slide on the season overview on a phone (cause not
+found), and the number of text sizes.
+

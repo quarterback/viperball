@@ -110,7 +110,7 @@
 <div class="vb-page">
 <div class="tm-top{% if hero %} tm-over{% endif %}">
   <div class="tm-id">
-    <p class="tm-crumb"><a href="/stats/">Home</a> / <a href="/stats/college/{{ session_id }}/">Season</a>{% if record and record.conference %} / {{ record.conference }}{% endif %}</p>
+    {% if record and record.conference %}<p class="tm-crumb"><a href="/stats/college/{{ session_id }}/standings?conference={{ record.conference|urlencode }}">{{ record.conference }}</a></p>{% endif %}
     <h1>{{ team.name }} {{ team.mascot }}</h1>
     <p class="tm-line">{% if record %}{{ record.wins }}-{{ record.losses }}{% if record.ties %}-{{ record.ties }}{% endif %}{% endif %}{% if team.city and team.state %}{% if record %} · {% endif %}{{ team.city }}, {{ team.state }}{% endif %}{% if hc %} · Head coach {{ hc.name }}{% endif %}{% if prestige %} · Prestige {{ prestige }}{% endif %}</p>
     {% if banners %}

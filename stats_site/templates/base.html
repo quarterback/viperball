@@ -1398,7 +1398,7 @@ button, .action-link, summary.btn-run, summary.btn-small { transition:color 150m
 :root {
   --font-ui: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --fg-mid: #3d434c;
-  --control-border: #cfd3da;
+  --control-border: #858b96;      /* 3 to 1 against the page, so a field's edge can be seen */
   --chip: #eceef1;
   --card-radius: 14px;
   --btn-radius: 8px;
@@ -1491,9 +1491,9 @@ body { font-family: var(--font-ui); font-size: 16px; line-height: 1.5; }
 /* Breadcrumb, page title, standfirst */
 .breadcrumb { font-size: 15px; padding: 32px 0 0; color: var(--fg-dim); }
 .breadcrumb a { color: var(--fg-dim); text-decoration: underline; text-underline-offset: 3px; }
-.page-header { padding: 12px 0 0; margin-bottom: 36px; }
-.page-header h1, h1.vb-h1 { font-family: var(--font-pixel); font-weight: 400; font-size: 56px; line-height: 1.05; color: var(--fg-bright); letter-spacing: 0; }
-.page-header .subtitle { font-size: 20px; line-height: 1.45; color: var(--fg-mid); margin-top: 12px; max-width: 60ch; }
+.page-header { padding: 28px 0 0; margin-bottom: 24px; }
+.page-header h1, h1.vb-h1 { font-family: var(--font-pixel); font-weight: 400; font-size: 40px; line-height: 1.05; color: var(--fg-bright); letter-spacing: 0; }
+.page-header .subtitle { font-size: 17px; line-height: 1.45; color: var(--fg-mid); margin-top: 6px; max-width: 60ch; }
 
 /* Headings H2 to H6 */
 h2, .vb-h2 { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; color: var(--fg-bright); margin: 48px 0 16px; }
@@ -1760,7 +1760,10 @@ button.th-sort:hover { color: var(--fg-bright); }
   </div>
 </header>
 
-{% set breadcrumb_html = self.breadcrumb() %}{% if breadcrumb_html|trim %}<nav aria-label="Breadcrumb">{{ breadcrumb_html }}</nav>{% endif %}
+{# No path line (Home / College / season). The menu bar shows the game and
+   where you are, and Back returns to where you came from. Ron removed it on
+   December 31, 2026 so tables start higher. Templates still define the
+   block; it is not drawn. #}
 
 <main id="main" class="container wide" tabindex="-1">
 {% if save_error and session_id %}
@@ -1773,7 +1776,7 @@ button.th-sort:hover { color: var(--fg-bright); }
 {% endif %}
 {% if request and request.query_params.get('err') and not save_error and not own_flash %}<div class="flash flash-err" role="alert">{{ request.query_params.get('err') }}</div>{% endif %}
 {% if request and request.query_params.get('ok') and not own_flash %}<div class="flash flash-ok" role="status">{{ request.query_params.get('ok') }}</div>{% endif %}
-{% if ads.on %}{{ vbads.slot(ads, 'top') }}{% endif %}
+{# One ad a page, at the foot, so the page opens on its own content. #}
 {% block content %}{% endblock %}
 {% if ads.on %}{{ vbads.slot(ads, 'bottom') }}{% endif %}
 </main>

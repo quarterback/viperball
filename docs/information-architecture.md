@@ -143,22 +143,28 @@ Pro and WVL have not been tested in a long time (Ron, December 31, 2026).
 They are reachable from the Game menu and get the bar, Back and Forward.
 Their own screens are not reworked.
 
+## The top of a page
+
+Ron chose to remove the path line (Home / College / season) on December 31,
+2026. The bar names the game and marks the menu you are in, and Back returns
+to where you came from. With it went the ad at the top (one ad a page now,
+at the foot), and the page title came down from 56 px to 40 px.
+
+| Page, at 1440 by 900 | First table row before | Now | Rows on the first screen |
+| --- | --- | --- | --- |
+| Standings | 640 px | 407 px | 5, now 11 |
+| Polls | not measured | 399 px | 11 |
+| Schedule | not measured | 406 px | 7 |
+| Players | not measured | 427 px | 8 |
+
+A team, player or coach page marks the Season menu. My team opens the game
+you were last in.
+
 ## Not done yet
 
-- **The top of a page is tall.** On Standings the first row of the table
-  starts 640 px down a 900 px window: a path, an ad, a large title and the
-  season's name again come first. This is the same on most pages.
-- **My team opens the first season in memory**, which may not be the one
-  you are playing when two are loaded. The bar only offers My team on the
-  season it will open.
-- **Going Back to a page reached by a button** (a sim, a save) can ask to
-  send the form again.
+- **The season overview is 3 px too wide on a phone.** No single box on the
+  page is too wide, so the cause was not found.
+- **More than eight text sizes** are in use across the site. That is a job
+  for a type system, not for this work.
 - **The ratings glossary and Biscuit's style page** are long reading pages
   and were left alone.
-- **A team or player page marks no menu.** They are reached from many lists.
-
-## Open questions for Ron
-
-1. Should the path at the top of each page (Home / College / season) go,
-   now that the bar and Back do its job? It would move every table up.
-2. Should the ad sit lower on table pages, or stay at the top?

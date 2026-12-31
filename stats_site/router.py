@@ -881,10 +881,14 @@ _PLAY_STEPS = {"portal": ("skip_portal", "Start the season"),
                "playoffs_pending": ("playoffs", "Play playoffs")}
 
 
-def _my_team_sid():
-    """The game My Team works on, or None when there is none."""
+def _my_team_sid(request=None):
+    """The game My Team works on: the one you were last in, when the page
+    knows it, and otherwise the first one loaded. None when there is none."""
     try:
-        from api.main import _get_my_team_session
+        from api.main import _get_my_team_session, sessions
+        last = request.cookies.get("vb_game", "") if request is not None else ""
+        if last in sessions and sessions[last].get("season") is not None:
+            return last
         return _get_my_team_session()[1]
     except Exception:
         return None
@@ -911,7 +915,7 @@ def _current_game(request):
     if len(parts) >= 3 and parts[0] == "stats" and parts[1] in ("college", "dynasty", "nil") and ok(parts[2]):
         sid, inside = parts[2], True
     elif len(parts) >= 2 and parts[0] == "stats" and parts[1] == "my-team":
-        sid = _my_team_sid()
+        sid = _my_team_sid(request)
         inside = ok(sid) is not None
     if not ok(sid):
         sid = request.cookies.get("vb_game", "")
@@ -962,7 +966,7 @@ def _menu_bar(request):
         if season is not None:
             menus.append({"label": "Season", "items": rows(_SEASON_MENU)})
             menus.append({"label": "Stats", "items": rows(_STATS_MENU)})
-        if season is not None and _my_team_sid() == sid:
+        if season is not None:
             sub = parts[2] if mode == "my-team" and len(parts) > 2 else ""
             menus.append({"label": "My team", "items": [
                 item("/stats/my-team/", "Team home", mode == "my-team" and sub == ""),
@@ -1003,6 +1007,11 @@ def _menu_bar(request):
         item("/stats/editor/", "Editor", mode == "editor")]})
     for m in menus:
         m["on"] = any(i.get("on") for i in m["items"])
+    # A team, player or coach page is reached from many lists. It marks the
+    # Season menu, so the bar still says which part of the game you are in.
+    if in_college and not any(m["on"] for m in menus):
+        for m in menus:
+            m["on"] = m["label"] == "Season"
     return {"menus": menus, "game": game, "play": play}
 
 
@@ -11618,7 +11627,8 @@ def _my_team_context(request):
             sessions, _get_my_team_session, _ensure_roster_builder,
             _serialize_portal_entry, POSITION_TAGS,
         )
-        sess, sid, team_name, season = _get_my_team_session()
+        # The game you were last in, not the first one loaded.
+        sess, sid, team_name, season = _get_my_team_session(_my_team_sid(request) or "")
         builder = _ensure_roster_builder(sess, sid, team_name, season)
         return sess, sid, team_name, season, builder
     except Exception:

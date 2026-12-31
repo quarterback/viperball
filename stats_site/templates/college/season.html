@@ -17,6 +17,9 @@
 .ss-team span { font-size: 16px; font-weight: 700; color: var(--fg-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-team b { font-size: 20px; font-weight: 400; color: var(--fg-bright); }
 .ss-team em { font-style: normal; font-size: 10px; color: var(--fg-bright); }
+/* The winner is shown by weight, the loser is dimmed. No arrow. */
+.ss-team.lost span, .ss-team.lost b { color: var(--fg-dim); font-weight: 400; }
+.ss-team.won b { font-weight: 700; }
 .ss-team.lost span, .ss-team.lost b { color: var(--fg-dim); }
 .ss-note { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--fg-dim); }
 .season-hero { position: relative; height: 220px; overflow: hidden; background: #1d2a33; }
@@ -96,7 +99,6 @@
 <div class="page-header">
 <div class="season-head{% if banner_url %} over-hero{% endif %}">
   <div class="season-title">
-    <p class="season-crumb"><a href="/stats/college/">College</a> / {{ season.name if season else 'Season' }}</p>
     <h1>{{ season.name if season else 'Season' }}</h1>
     {% if standfirst %}<p class="vb-standfirst">{{ standfirst }}</p>
     {% elif phase %}<p class="vb-standfirst">{{ phase|replace('_', ' ')|capitalize }}.</p>{% endif %}
@@ -275,7 +277,7 @@
         <small>{{ g[side ~ '_rank'] or '' }}</small>
         <span>{{ team }}</span>
         <b class="vb-state">{% if g.completed %}{{ g[side ~ '_score']|stat }}{% endif %}</b>
-        <em aria-hidden="true">{% if g.winner == team %}&#9664;{% endif %}</em>
+        <em aria-hidden="true"></em>
       </div>
       {% endfor %}
       <p class="ss-note">{% if g.completed %}Final{% else %}Not played yet{% endif %}{% if g.bowl_name %} · {{ g.bowl_name }}{% elif g.note %} · {{ g.note }}{% endif %}</p>
