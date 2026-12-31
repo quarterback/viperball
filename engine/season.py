@@ -968,7 +968,7 @@ class PollRanking:
     poll_score: float
     prev_rank: Optional[int] = None
     power_index: float = 0.0
-    quality_wins: float = 0.0
+    quality_wins: int = 0
     sos_rank: int = 0
     bid_type: str = ""
 
@@ -2565,81 +2565,53 @@ class Season:
         return {name: i + 1 for i, (name, _) in enumerate(ranked)}
 
     def _get_rankings_at_week(self, week: int) -> Dict[str, int]:
-        """Get team rankings from the most recent poll on or before the given week.
+        """Polls close after play. Only an earlier poll can rate this opponent."""
+        for poll in reversed(self.weekly_polls):
+            if poll.week < week:
+                return poll.full_ranking_map or {r.team_name: r.rank for r in poll.rankings}
+        # Before the first poll, no opponent has a published rank.
+        return {}
 
-        Uses the poll closest to (but not after) the game week so that quality
-        wins reflect opponent strength at the time of the matchup, not
-        retroactively.
-        """
-        best_poll = None
+    def _quality_win_totals(self, team_name: str, through_week: Optional[int] = None) -> Tuple[int, int]:
+        """Return the number of top 100 wins and their uncapped Power Index points."""
+        wins = points = 0
+        for game in self.schedule:
+            if not game.completed or (through_week is not None and game.week > through_week):
+                continue
+            if game.home_score is None or game.away_score is None:
+                continue
+            if game.home_team == team_name and game.home_score > game.away_score:
+                opp = game.away_team
+            elif game.away_team == team_name and game.away_score > game.home_score:
+                opp = game.home_team
+            else:
+                continue
+            rank = self._get_rankings_at_week(game.week).get(opp)
+            if rank is None or not 1 <= rank <= 100:
+                continue
+            wins += 1
+            if rank <= 5:
+                points += 10
+            elif rank <= 10:
+                points += 5
+            elif rank <= 25:
+                points += 3
+            elif rank <= 50:
+                points += 2
+            else:
+                points += 1
+        return wins, points
+
+    def __setstate__(self, state):
+        """Repair polls in playable saves without changing published scores or ranks."""
+        self.__dict__.update(state)
         for poll in self.weekly_polls:
-            if poll.week <= week:
-                best_poll = poll
-            else:
-                break
-        if best_poll is not None:
-            if best_poll.full_ranking_map:
-                return best_poll.full_ranking_map
-            return {r.team_name: r.rank for r in best_poll.rankings}
-        return self._rankings_by_record()
+            for row in poll.rankings:
+                # Earlier builds stored weighted points as floats, including 0.0.
+                if isinstance(row.quality_wins, float):
+                    row.quality_wins, _ = self._quality_win_totals(row.team_name, poll.week)
 
-    def _count_quality_wins(self, team_name: str, rankings: Dict[str, int]) -> int:
-        """Count wins against teams ranked in top 100 at time of the game."""
-        quality = 0
-        for game in self.schedule:
-            if not game.completed:
-                continue
-            if game.home_team == team_name and (game.home_score or 0) > (game.away_score or 0):
-                opp = game.away_team
-            elif game.away_team == team_name and (game.away_score or 0) > (game.home_score or 0):
-                opp = game.home_team
-            else:
-                continue
-            week_rankings = self._get_rankings_at_week(game.week)
-            if opp in week_rankings and week_rankings[opp] <= 100:
-                quality += 1
-        return quality
-
-    def _quality_win_score(self, team_name: str, rankings: Dict[str, int]) -> float:
-        """Score for wins against ranked teams, weighted by opponent rank tier at time of game.
-
-        Uses the poll from the week the game was played (not retroactive rankings)
-        so teams are rewarded for beating opponents who were strong when they
-        actually played them.
-
-        Tiers (expanded to top-100):
-          Top 5:   10 pts   — elite wins rewarded heavily
-          Top 10:   5 pts   — marquee wins
-          Top 25:   3 pts   — strong wins
-          Top 50:   2 pts   — solid wins
-          Top 100:  1 pt    — respectable wins
-        """
-        score = 0.0
-        for game in self.schedule:
-            if not game.completed:
-                continue
-            if game.home_team == team_name and (game.home_score or 0) > (game.away_score or 0):
-                opp = game.away_team
-            elif game.away_team == team_name and (game.away_score or 0) > (game.home_score or 0):
-                opp = game.home_team
-            else:
-                continue
-            week_rankings = self._get_rankings_at_week(game.week)
-            if opp in week_rankings and week_rankings[opp] <= 100:
-                rank = week_rankings[opp]
-                if rank <= 5:
-                    score += 10.0
-                elif rank <= 10:
-                    score += 5.0
-                elif rank <= 25:
-                    score += 3.0
-                elif rank <= 50:
-                    score += 2.0
-                else:
-                    score += 1.0
-        return score
-
-    def _loss_quality_score(self, team_name: str, rankings: Dict[str, int]) -> float:
+    def _loss_quality_score(self, team_name: str) -> float:
         """Losses to top-10 teams penalized less; losses to unranked/weak teams penalized heavily.
 
         Uses rankings at time of game, not retroactive.
@@ -2711,7 +2683,11 @@ class Season:
         return total_nc_wins / total_nc_games if total_nc_games > 0 else 0.5
 
     def calculate_power_index(self, team_name: str) -> float:
-        """Calculate comprehensive Power Index for a team.
+        """Calculate the Power Index for a team."""
+        return self._power_ranking(team_name)[0]
+
+    def _power_ranking(self, team_name: str) -> Tuple[float, int]:
+        """Return the Power Index and quality win count for a team.
 
         Components (100-point scale):
         - Win percentage:       40 pts  (primary driver — winning matters most)
@@ -2724,19 +2700,17 @@ class Season:
         """
         record = self.standings.get(team_name)
         if not record or record.games_played == 0:
-            return 0.0
-
-        rankings = self._get_current_rankings()
+            return 0.0, 0
 
         win_component = record.win_percentage * 40.0
 
         sos = self._calculate_sos(team_name)
         sos_component = sos * 15.0
 
-        qw_score = self._quality_win_score(team_name, rankings)
+        quality_wins, qw_score = self._quality_win_totals(team_name)
         qw_component = min(20.0, qw_score)
 
-        loss_penalty = self._loss_quality_score(team_name, rankings)
+        loss_penalty = self._loss_quality_score(team_name)
 
         nc_w, nc_l, nc_t = self._non_conference_record(team_name)
         nc_total = nc_w + nc_l + nc_t
@@ -2753,17 +2727,15 @@ class Season:
 
         power = (win_component + sos_component + qw_component + nc_component +
                  conf_component + diff_component - loss_penalty)
-        return max(0.0, round(power, 2))
+        return max(0.0, round(power, 2)), quality_wins
 
-    def get_all_power_rankings(self) -> List[Tuple[str, float, float]]:
-        """Get all teams sorted by power index. Returns [(team_name, power_index, quality_win_score)]"""
-        rankings = self._get_current_rankings()
+    def get_all_power_rankings(self) -> List[Tuple[str, float, int]]:
+        """Return (team name, Power Index, quality win count) in descending order."""
         results = []
         for team_name, record in self.standings.items():
             if record.games_played > 0:
-                pi = self.calculate_power_index(team_name)
-                qw = self._quality_win_score(team_name, rankings)
-                results.append((team_name, pi, qw))
+                pi, quality_wins = self._power_ranking(team_name)
+                results.append((team_name, pi, quality_wins))
         results.sort(key=lambda x: x[1], reverse=True)
         return results
 
@@ -2791,7 +2763,6 @@ class Season:
                 prev_ranks[r.team_name] = r.rank
 
         power_rankings = self.get_all_power_rankings()
-        current_rankings = self._get_current_rankings()
 
         sos_list = []
         for team_name, record in self.standings.items():
@@ -2948,18 +2919,21 @@ class Season:
         sos_list.sort(key=lambda x: x[1], reverse=True)
         sos_rank_map = {name: i + 1 for i, (name, _) in enumerate(sos_list)}
 
-        # Build field list
+        # Use the same ranking results for the field and both sides of the bubble.
+        power_ranked = self.get_all_power_rankings()
+        by_team = {name: (pi, wins) for name, pi, wins in power_ranked}
         field = []
         for i, team_name in enumerate(seeds):
             rec = self.standings[team_name]
+            pi, quality_wins = by_team.get(team_name, (0.0, 0))
             field.append({
                 "seed": i + 1,
                 "team_name": team_name,
                 "record": rec.record_str,
                 "conference": self.team_conferences.get(team_name, ""),
                 "bid_type": self.get_playoff_bid_type(team_name),
-                "power_index": round(self.calculate_power_index(team_name), 2),
-                "quality_wins": self._count_quality_wins(team_name, self._get_current_rankings()),
+                "power_index": round(pi, 2),
+                "quality_wins": quality_wins,
                 "sos_rank": sos_rank_map.get(team_name, 0),
             })
 
@@ -2967,7 +2941,6 @@ class Season:
         bracket = self._build_bracket_matchups(seeds, effective)
 
         # Bubble teams
-        power_ranked = self.get_all_power_rankings()
         field_set = set(seeds)
         bubble_in = field[-4:] if len(field) >= 4 else field[:]
         bubble_out = []
