@@ -1,0 +1,114 @@
+{
+ "drives": 102993,
+ "games": 5000,
+ "power_play": {
+  "n": 29794,
+  "ppd": 2.35,
+  "above_spot": -0.262,
+  "off_slope": 0.547,
+  "off_se": 0.074,
+  "def_slope": -1.002,
+  "def_se": 0.074,
+  "resid_sd": 3.39,
+  "edge_sd": 0.266,
+  "true_sd": 0.146,
+  "K": 541.164,
+  "season_drives": 30,
+  "season_reliability": 0.053
+ },
+ "penalty_kill": {
+  "n": 14039,
+  "ppd": 1.944,
+  "above_spot": -0.042,
+  "off_slope": 0.464,
+  "off_se": 0.106,
+  "def_slope": -0.781,
+  "def_se": 0.105,
+  "resid_sd": 3.303,
+  "edge_sd": 0.262,
+  "true_sd": 0.122,
+  "K": 735.168,
+  "season_drives": 16,
+  "season_reliability": 0.021
+ },
+ "neutral": {
+  "n": 59160,
+  "ppd": 3.094,
+  "above_spot": 0.142,
+  "off_slope": -0.006,
+  "off_se": 0.056,
+  "def_slope": -0.047,
+  "def_se": 0.056,
+  "resid_sd": 3.613,
+  "edge_sd": 0.263
+ },
+ "rating_mean": 68.075,
+ "rating_sd": 13.684,
+ "late_power_play": {
+  "n": 2243,
+  "slope": 0.596,
+  "se": 0.289
+ },
+ "late_penalty_kill": {
+  "n": 1576,
+  "slope": -0.208,
+  "se": 0.24
+ },
+ "estimation": {
+  "edge_sd": 0.264,
+  "per_team_game_drives": {
+   "ppo": 2.979,
+   "pko": 1.404,
+   "pkd": 2.979,
+   "ppd": 1.404
+  },
+  "units": {
+   "ppo": {
+    "slope_per_edge": 0.547,
+    "noise_sd": 3.39,
+    "true_sd": 0.145,
+    "K_drives": 549,
+    "drives_12_games": 35.753,
+    "reliability_12_games": 0.061
+   },
+   "ppd": {
+    "slope_per_edge": 0.781,
+    "noise_sd": 3.303,
+    "true_sd": 0.206,
+    "K_drives": 257,
+    "drives_12_games": 16.847,
+    "reliability_12_games": 0.062
+   },
+   "pko": {
+    "slope_per_edge": 0.464,
+    "noise_sd": 3.303,
+    "true_sd": 0.123,
+    "K_drives": 725,
+    "drives_12_games": 16.847,
+    "reliability_12_games": 0.023
+   },
+   "pkd": {
+    "slope_per_edge": 1.002,
+    "noise_sd": 3.39,
+    "true_sd": 0.265,
+    "K_drives": 164,
+    "drives_12_games": 35.753,
+    "reliability_12_games": 0.179
+   }
+  },
+  "ratings": {
+   "power_play": {
+    "season_points_best_vs_worst": 32.724,
+    "season_points_per_sd": 8.647,
+    "reliability_12_games": 0.116,
+    "seasons_for_half": 7.646
+   },
+   "penalty_kill": {
+    "season_points_best_vs_worst": 43.647,
+    "season_points_per_sd": 11.533,
+    "reliability_12_games": 0.194,
+    "seasons_for_half": 4.143
+   }
+  }
+ }
+}

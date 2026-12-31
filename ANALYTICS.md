@@ -75,6 +75,8 @@ After a score, the receiving side starts at clamp(20 − its score lead, 1, 80),
 
 Report the bucket's drive count, points, PPD, touchdown and made-kick incidence. Mess Rate is the difference between power-play and penalty-kill scoring percentages where supported, not the number of turnovers. Keep actual scoring separate from conditional model values.
 
+One season of power play or penalty kill drives is mostly noise. The [Delta skill baseline](reports/delta_skill/README.md) gives the K drives for each unit and the formula for estimating one team from one season.
+
 ## Expected points and decisions
 
 The legacy EPA in engine/epa.py uses a fixed field/down lookup and partial score/possession handling. It is not a complete accounting of returns, bonuses and Delta value. Negative legacy EPA can coexist with a win.
