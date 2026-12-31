@@ -42,3 +42,8 @@ sees the same mark in the tab.
 
 To change the icon, replace `desktop/icon-source.png` with a new 1024 pixel
 square and run `python3 desktop/make_icons.py`.
+
+## Later
+
+The orange V was replaced by a football the next day. See
+`aar_2026-12-31_menu_art_and_football_mark.md`.

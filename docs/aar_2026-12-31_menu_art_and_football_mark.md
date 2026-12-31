@@ -1,0 +1,80 @@
+# AAR: stadium pictures behind the main menu, and a football for the logo
+
+Date: 2026-12-31
+
+## What was asked
+
+Ron sent ten stadium pictures and a football icon, after the baseball game
+got a start screen built around art and its own logo. He sent no words with
+them. This run reads them the same way: the pictures go behind the main menu
+and the football becomes the game's mark.
+
+Viperball already had a title screen, a main menu with Continue and Load a
+save, and a Saves page with rename, copy and delete. None of that was
+rebuilt.
+
+## What changed
+
+- The main menu on the home page shows one of the pictures at random,
+  full strength, in place of the blocky stadium image. The pictures live in
+  `stats_site/static/photos/`. The shade over the picture is lighter in the
+  middle so the field shows.
+- The football sits above the wordmark on the main menu and beside it in the
+  top bar. The file is `stats_site/static/pwa/mark.svg`.
+- The app icons are the football in orange on the dark tile. They are real
+  files now, `stats_site/static/pwa/icon-32.png`, `icon-180.png`,
+  `icon-192.png` and `icon-512.png`. `stats_site/pwa.py` serves the file and
+  falls back to the drawn V only if a file is missing. The browser tab icon
+  comes from the same 32 pixel file.
+- The desktop app icons, `desktop/icon.ico` and `desktop/icon.icns`, were
+  rebuilt from the football with `desktop/make_icons.py`.
+- The page footer credits the artist: Football by Three Six Five, from the
+  Noun Project. The credit is in the footer and not on the logo.
+
+- Page headers show the photos. Team, season and nation pages used a pool of
+  pixel banners, and some of those had unreadable lettering in them. The
+  header now comes from `_photo_url_for` in `stats_site/router.py`, which
+  gives a team the same photo every time. Any picture file added to
+  `stats_site/static/photos/` joins the pool with no code change. The pixel
+  banners stay on disk and are used only if the photos folder is empty.
+- Waiting shows the photos too. Ron asked for the pictures to be used while
+  the game sims, so more of them get seen. The wait screen
+  (`_wait_overlay.html`) is now a full window picture with the message over
+  it, changes picture every six seconds, is included once by `base.html`, and
+  also shows for any simulate button (a form sent to an address ending in
+  `/advance` or `/step`). The offseason waiting page
+  (`dynasty/working.html`) has a picture behind its card that changes when
+  the progress line changes. The shared piece is `_sim_art.html`.
+
+Nothing under `nicegui_app/` or `ui/` changed. No game code changed.
+
+## What was left alone
+
+- The title screen keeps its 3D stadium and the pixel wordmark.
+- The share picture, `social.png`, still shows the old title screen.
+- One picture Ron sent shows a real college team's letter and name on the
+  field and stands. It was left out so the game does not carry another
+  team's marks.
+
+## What was checked
+
+- The home page was opened in a real browser at 1440 by 900 several times.
+  Each picture loaded, the wordmark and Continue stayed readable over it, and
+  the menu rows kept their contrast.
+- `tests/test_stats_pwa.py`, `tests/test_nicegui_frozen.py` and
+  `tests/test_root_opens_stats.py` pass. The icon test reads each icon file
+  and checks its size.
+- The football was looked at by eye at 256, 48, 32 and 16 pixels. It stays
+  readable at 16.
+
+## What was not checked
+
+- Nobody has looked at the new icon on a real Windows or Mac desktop. The
+  builds run after merge and the icon is read back out of the finished zip.
+- The four pictures added last were not each viewed behind the menu.
+- The new wait screen and the offseason waiting page were not seen in a
+  browser. A college season sim hands off to a background job at once, so
+  the wait screen only flashes there, and the offseason page needs a dynasty
+  at the end of a season to reach. Both were read through and the pages that
+  include them load without script errors.
+- The photo headers were viewed on one season page and one team page.
