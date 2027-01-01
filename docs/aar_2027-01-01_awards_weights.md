@@ -116,10 +116,23 @@ from 128 lost to 380 gained for a lineman.
   kicker and the five thirteen a side roles. Freshmen and sophomores hold 3
   of the 14 first team places.
 
-**Found and put to Ron**
+## Every position gets a place on an All-CVL team
 
-- No All-CVL team has a place for a defensive lineman or an offensive
-  lineman. The code says that is on purpose (skill positions and kicker).
-- Each All-CVL team has a Safety place that nobody ever fills, because no
-  player has that position.
+Two things were found in that look and put to Ron: no All-CVL team had a
+place for a lineman, and each team had a Safety place nobody could fill.
+His answer went further than the question: every position gets someone, and
+the old idea of skill positions only was wrong.
+
+Each All-CVL team is now sixteen places: a Zeroback, three Vipers, a
+Halfback, a Wingback, a Slotback, a Keeper, a kicker, a Split End, an
+Upback, a Concierge, a Rover, a Wide Monitor, a defensive lineman and an
+offensive lineman. The Halfback, Wingback and Slotback used to share three
+places, so a team could go without one of them; in the test season the
+first team had two Halfbacks and no Wingback. The Safety place is gone.
+Conference teams and the freshman team use the same sixteen.
+Worked out again on the test season: the first, second and third teams, the
+honorable mentions and the freshman team each have somebody at every one of
+the thirteen positions. The conference teams use the same list and were not
+looked at one by one. A test that read the old list's shape had been failing
+and was fixed.
 

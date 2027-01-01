@@ -70,7 +70,7 @@ def test_awards_have_slots_and_groups_for_new_roles():
     assert groups == {"concierge", "upback", "split_end", "rover", "wide_monitor"}
     assert awards._pos_group("Slotback") == "back"
     assert awards._pos_group("Deep End") == "keeper_def"
-    slot_groups = {g for g, _, _ in awards._AA_SLOTS}
+    slot_groups = {g for g, *_ in awards._AA_SLOTS}
     assert groups <= slot_groups
     assert {"rover", "wide_monitor"} <= set(awards.DEFENSIVE_GROUPS)
     se = {"games": 10, "kick_pass_receiving_yards": 600, "kick_pass_receptions": 40, "tds": 5}
