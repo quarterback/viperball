@@ -6887,6 +6887,70 @@ def _bracket_name(name, max_chars, abbr=""):
     return abbr or out
 
 
+def _selection_view(season, field):
+    """What the Playoffs page shows about how the field is picked: the rules
+    in force, and every part of the score for the teams in and just out."""
+    from engine.season import SELECTION_PARTS, SELECTION_DEFAULTS
+    rules = season.selection_rules()
+    in_field = {}
+    for i, row in enumerate(field or []):
+        name = row.get("team_name") or row.get("team") or row.get("name")
+        if name:
+            in_field[name] = {"seed": row.get("seed") or i + 1, "bid": row.get("bid_type") or ""}
+    size = len(in_field) or int(getattr(season, "_playoff_size", 0) or 0) or 24
+    rows = []
+    for rank, (name, _pi, _qw) in enumerate(season.get_all_power_rankings()[:size + 10], 1):
+        parts = season.power_breakdown(name)
+        rec = season.standings.get(name)
+        if not parts or not rec:
+            continue
+        ties = getattr(rec, "ties", 0) or 0
+        rows.append({"rank": rank, "team": name,
+                     "record": f"{rec.wins}-{rec.losses}" + (f"-{ties}" if ties else ""),
+                     "conference": season.team_conferences.get(name, ""),
+                     "parts": parts, "placed": in_field.get(name)})
+    return {"rules": rules, "parts": SELECTION_PARTS, "defaults": SELECTION_DEFAULTS, "rows": rows,
+            "changed": any(rules[k] != SELECTION_DEFAULTS[k] for k in SELECTION_DEFAULTS),
+            "final": bool(getattr(season, "_postseason_announced", False)),
+            "conferences": len(getattr(season, "conferences", {}) or {}), "size": size,
+            "total": sum(rules[k] for k, _, _ in SELECTION_PARTS)}
+
+
+@router.post("/college/{session_id}/playoffs/selection")
+async def college_selection_rules(request: Request, session_id: str):
+    """Change how this season ranks teams and fills its playoff. Refused once
+    the field has been announced: a field that is set stays set."""
+    from starlette.responses import RedirectResponse
+    from engine.season import SELECTION_PARTS
+    api = _get_api()
+    sess = api["get_session"](session_id)
+    season = api["require_season"](sess)
+    back = f"/stats/college/{session_id}/playoffs?view=picked"
+    if getattr(season, "_postseason_announced", False):
+        return RedirectResponse(back + "&note=final", status_code=303)
+    form = await request.form()
+    if form.get("reset"):
+        season.selection = {}
+    else:
+        chosen = {}
+        for key, _label, _what in SELECTION_PARTS:
+            try:
+                chosen[key] = max(0.0, min(100.0, float(form.get(key) or 0)))
+            except ValueError:
+                return RedirectResponse(back + "&note=number", status_code=303)
+        raw = str(form.get("auto_bids") or "").strip()
+        try:
+            chosen["auto_bids"] = None if raw == "" else max(0, min(64, int(raw)))
+        except ValueError:
+            return RedirectResponse(back + "&note=number", status_code=303)
+        season.selection = chosen
+    # A field worked out ahead of time under the old rules is dropped, so
+    # the next look picks it under the new ones.
+    season._playoff_field = []
+    _save_session(session_id)
+    return RedirectResponse(back + "&note=saved", status_code=303)
+
+
 def _playoff_tree(sorted_rounds, seed_map, round_labels, session_id, abbrs=None):
     """The bracket the way a bracket is drawn: early rounds on both edges,
     working in to the two semifinals side by side, with the championship
@@ -7104,6 +7168,7 @@ def college_playoffs(request: Request, session_id: str):
             "game": sg,
         })
 
+    picked = _selection_view(season, field)
     abbrs = {n: (_team_chip(n, season) or {}).get("abbr", "") for n in seed_map}
     tree = _playoff_tree(sorted_rounds, seed_map, round_labels, session_id, abbrs)
     return templates.TemplateResponse("college/playoffs.html", _ctx(
@@ -7111,7 +7176,7 @@ def college_playoffs(request: Request, session_id: str):
         rounds=sorted_rounds, round_labels=round_labels,
         seed_map=seed_map, champion=season.champion,
         bowls=bowls, total_teams=total_teams,
-        has_playoff=bool(sorted_rounds), tree=tree,
+        has_playoff=bool(sorted_rounds), tree=tree, picked=picked,
         playoff_field=field,
         field_announced=bool(getattr(season, "_postseason_announced", False)),
         has_bowls=bool(season.bowl_games),

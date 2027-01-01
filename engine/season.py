@@ -1293,6 +1293,26 @@ class BowlGame:
     team_2_record: str = ""
 
 
+# How a season ranks its teams (the Power Index) and fills its playoff. These
+# are the rules the game has always used. A season can change them in the
+# game, on the Playoffs page, and the change is kept with the save.
+#   win, sos, quality, nonconf, conf, margin: the most points each part can
+#     be worth. They were fixed at 40, 15, 20, 10, 5 and 10.
+#   auto_bids: how many conference champions get an automatic place. None
+#     keeps the old rule: all of them when the field has room for every
+#     champion, and none when it does not.
+SELECTION_DEFAULTS = {"win": 40.0, "sos": 15.0, "quality": 20.0, "nonconf": 10.0,
+                      "conf": 5.0, "margin": 10.0, "auto_bids": None}
+SELECTION_PARTS = [
+    ("win", "Winning", "Share of games won."),
+    ("sos", "Strength of schedule", "How good the opponents were."),
+    ("quality", "Quality wins", "Wins over ranked teams, worth more the higher the rank."),
+    ("nonconf", "Games outside the conference", "Share of those games won."),
+    ("conf", "Conference strength", "How strong the team's conference is."),
+    ("margin", "Scoring margin", "Points a game better than the opposition, up to 20."),
+]
+
+
 @dataclass
 class Season:
     """Complete season simulation"""
@@ -2702,32 +2722,60 @@ class Season:
         if not record or record.games_played == 0:
             return 0.0, 0
 
-        win_component = record.win_percentage * 40.0
+        parts = self._power_parts(team_name, record)
+        return max(0.0, round(parts["total"], 2)), parts["quality_wins"]
+
+    def selection_rules(self) -> dict:
+        """How this season ranks teams and hands out playoff places: the
+        default rules with any changes made in the game laid over them."""
+        rules = dict(SELECTION_DEFAULTS)
+        for key, value in (getattr(self, "selection", None) or {}).items():
+            if key in rules:
+                rules[key] = value
+        return rules
+
+    def power_breakdown(self, team_name: str) -> Optional[dict]:
+        """Every part of a team's Power Index, for showing how it was ranked."""
+        record = self.standings.get(team_name)
+        if not record or record.games_played == 0:
+            return None
+        return self._power_parts(team_name, record)
+
+    def _power_parts(self, team_name: str, record) -> dict:
+        w = self.selection_rules()
+        win_component = record.win_percentage * w["win"]
 
         sos = self._calculate_sos(team_name)
-        sos_component = sos * 15.0
+        sos_component = sos * w["sos"]
 
+        # Quality win points are earned on a 20 point scale. The weight
+        # stretches or shrinks that scale and caps it.
         quality_wins, qw_score = self._quality_win_totals(team_name)
-        qw_component = min(20.0, qw_score)
+        qw_component = min(w["quality"], qw_score * w["quality"] / 20.0)
 
         loss_penalty = self._loss_quality_score(team_name)
 
         nc_w, nc_l, nc_t = self._non_conference_record(team_name)
         nc_total = nc_w + nc_l + nc_t
-        nc_component = (nc_w / nc_total * 10.0) if nc_total > 0 else 5.0
+        nc_component = (nc_w / nc_total * w["nonconf"]) if nc_total > 0 else w["nonconf"] / 2.0
 
         conf = self.team_conferences.get(team_name, "")
         conf_str = self._conference_strength(conf) if conf else 0.5
-        conf_component = conf_str * 5.0
+        conf_component = conf_str * w["conf"]
 
         ppg = record.points_for / max(1, record.games_played)
         ppg_against = record.points_against / max(1, record.games_played)
         diff = ppg - ppg_against
-        diff_component = min(10.0, max(0.0, (diff + 20) * 0.25))
+        # Full marks at 20 points a game better than the opposition, none at
+        # 20 worse. A bigger margin than that earns no more.
+        diff_component = w["margin"] * min(1.0, max(0.0, (diff + 20) / 40.0))
 
         power = (win_component + sos_component + qw_component + nc_component +
                  conf_component + diff_component - loss_penalty)
-        return max(0.0, round(power, 2)), quality_wins
+        return {"win": win_component, "sos": sos_component, "quality": qw_component,
+                "nonconf": nc_component, "conf": conf_component, "margin": diff_component,
+                "loss": loss_penalty, "total": power, "quality_wins": quality_wins,
+                "net": diff}
 
     def get_all_power_rankings(self) -> List[Tuple[str, float, int]]:
         """Return (team name, Power Index, quality win count) in descending order."""
@@ -2858,13 +2906,24 @@ class Season:
         auto_bid_teams = set()
         self._playoff_bid_types = {}
 
-        if num_conferences > 0 and num_teams >= num_conferences:
+        # Automatic bids. With no number set, every qualified champion gets
+        # one when the field has room for them all, and nobody does when it
+        # does not (a 24 team field and 31 conferences). A number set in the
+        # game gives that many to the best ranked champions.
+        auto_limit = self.selection_rules()["auto_bids"]
+        if num_conferences > 0 and (auto_limit is not None or num_teams >= num_conferences):
+            qualified = []
             for conf, champ in champions.items():
                 rec = self.standings.get(champ)
                 if rec and rec.win_percentage >= 0.5:
-                    auto_bid_teams.add(champ)
-                    self._playoff_bid_types[champ] = "auto"
+                    qualified.append(champ)
                 # else: sub-.500 champion forfeits auto-bid → slot becomes at-large
+            if auto_limit is not None:
+                qualified.sort(key=lambda n: self.calculate_power_index(n), reverse=True)
+                qualified = qualified[:max(0, min(int(auto_limit), num_teams))]
+            for champ in qualified:
+                auto_bid_teams.add(champ)
+                self._playoff_bid_types[champ] = "auto"
 
             at_large_spots = num_teams - len(auto_bid_teams)
 
