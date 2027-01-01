@@ -6850,15 +6850,54 @@ def college_injuries(request: Request, session_id: str, conference: str = "", sh
     ))
 
 
-def _playoff_tree(sorted_rounds, seed_map, round_labels, session_id):
+# How a bracket shortens a name that will not fit its box, in the order a
+# printed tournament bracket does it: "Mississippi State" becomes "Miss. St.",
+# "West Virginia" becomes "W. Virginia". One change at a time, stopping as
+# soon as the name fits. A name that still does not fit uses the school's
+# abbreviation. The full name stays in the tooltip and for screen readers.
+_BRACKET_SHORT = [
+    ("State", "St."), ("Northwest", "NW"), ("Northeast", "NE"), ("Southwest", "SW"), ("Southeast", "SE"),
+    ("Northern", "N."), ("Southern", "S."), ("Western", "W."), ("Eastern", "E."),
+    ("North", "N."), ("South", "S."), ("West", "W."), ("East", "E."), ("Coastal", "C."),
+    ("Mississippi", "Miss."), ("Tennessee", "Tenn."), ("Oklahoma", "Okla."), ("Michigan", "Mich."),
+    ("Washington", "Wash."), ("Wisconsin", "Wis."), ("Louisiana", "La."), ("Kentucky", "Ky."),
+    ("Illinois", "Ill."), ("Colorado", "Colo."), ("Florida", "Fla."), ("Virginia", "Va."),
+    ("Carolina", "Caro."), ("Central", "Cent."), ("Valley", "Val."), ("International", "Intl."),
+    ("University", "U."), ("College", "Coll."),
+]
+
+
+def _bracket_name(name, max_chars, abbr=""):
+    name = str(name or "")
+    if len(name) <= max_chars:
+        return name
+    words = name.replace("-", " - ").split()
+    for long, short in _BRACKET_SHORT:
+        for i, w in enumerate(words):
+            # A compass word is only shortened in front of another word:
+            # "West Virginia", never a school called "Northwest".
+            if w == long and (len(words) > 1) and not (short.endswith(".") and len(short) == 2 and i == len(words) - 1):
+                words[i] = short
+                out = " ".join(words).replace(" - ", "-")
+                if len(out) <= max_chars:
+                    return out
+    out = " ".join(words).replace(" - ", "-")
+    if len(out) <= max_chars:
+        return out
+    return abbr or out
+
+
+def _playoff_tree(sorted_rounds, seed_map, round_labels, session_id, abbrs=None):
     """The bracket the way a bracket is drawn: early rounds on both edges,
-    working in to the championship in the middle. Cards and the lines
-    between them share one set of coordinates, worked out here.
+    working in to the two semifinals side by side, with the championship
+    above them in the middle. Cards and the lines between them share one
+    set of coordinates, worked out here.
 
     The engine does not pair winners in a fixed order (a bye seed meets the
     lowest winner), so each game's feeders are found by following its two
     teams back a round. That needs the final to be set. Before then this
     returns None and the page lists the rounds in columns."""
+    abbrs = abbrs or {}
     rounds = [list(games) for _, games in (sorted_rounds or [])]
     weeks = [wk for wk, _ in (sorted_rounds or [])]
     if len(rounds) < 2 or len(rounds[-1]) != 1:
@@ -6889,12 +6928,17 @@ def _playoff_tree(sorted_rounds, seed_map, round_labels, session_id):
             return None
         place(semi, depth - 1, 0, side)
 
-    cols, gut, card_h, unit = 2 * depth + 1, 20, 56, 68
-    top = 40 if depth > 1 else 76               # a two round bracket still needs room to name the champion
-    card_w = max(118, min(196, (1296 - (cols - 1) * gut) // cols))
+    # The final sits above the two semifinals, not in a column of its own,
+    # so a 24 or 32 team bracket is eight columns wide and not nine. That
+    # width goes to the names.
+    cols, gut, card_h, unit = 2 * depth, 14, 56, 68
+    card_w = max(136, min(210, (1296 - (cols - 1) * gut) // cols))
+    tight = card_w < 160                         # smaller type in a big bracket
     leaves = 2 ** (depth - 1)
-    height = top + leaves * unit
+    top = max(44, 196 - leaves * unit // 2)      # room above the semifinals for the final
     mid_y = top + leaves * unit / 2
+    final_y = mid_y - 100
+    height = max(top + leaves * unit, mid_y + 64)
 
     def spot(r, pos, side):
         col = r if side == "L" else cols - 1 - r
@@ -6902,6 +6946,16 @@ def _playoff_tree(sorted_rounds, seed_map, round_labels, session_id):
 
     def num(v):
         return "" if v is None else "%g" % v
+
+    every = [g for g, *_ in placed] + [final]
+    score_chars = max([len(num(g.get(k))) for g in every for k in ("home_score", "away_score")] + [2])
+    # Measured in a browser: a letter of a long name averages 6.7 px at the
+    # small size and 7.8 at the larger, a figure 6.6 and 7.7.
+    letter, digit = (6.7, 6.6) if tight else (7.8, 7.7)
+    # The box, less its border, the color edge, the seed, the two gaps, the
+    # padding and the score.
+    name_px = card_w - 2 - 4 - 18 - 12 - 5 - score_chars * digit
+    max_chars = max(6, int(name_px / letter))
 
     def card(game, x, y, label, is_final=False):
         done = bool(game.get("completed"))
@@ -6912,7 +6966,8 @@ def _playoff_tree(sorted_rounds, seed_map, round_labels, session_id):
                 color = (_team_colors(name) or ["#8a8f98"])[0]
             except Exception:
                 color = "#8a8f98"
-            teams.append({"name": name, "seed": seed_map.get(name, ""), "color": color,
+            teams.append({"name": name, "short": _bracket_name(name, max_chars, abbrs.get(name, "")),
+                          "seed": seed_map.get(name, ""), "color": color,
                           "score": num(mine) if done else "",
                           "won": done and mine is not None and theirs is not None and mine > theirs})
         said = f"{label}: " + (", ".join(f"{t['name']} {t['score']}" for t in teams) if done
@@ -6922,12 +6977,16 @@ def _playoff_tree(sorted_rounds, seed_map, round_labels, session_id):
                 "href": (f"/stats/college/{session_id}/game/{game.get('week')}/{game.get('week_game_idx', 0)}"
                          if done else "")}
 
+    def short_label(wk):
+        return str(round_labels.get(wk, "Round")).replace("National ", "")
+
     cards = []
     for game, r, pos, side in placed:
         x, y = spot(r, pos, side)
         cards.append(card(game, x, y, round_labels.get(weeks[r], "Round")))
-    fx = depth * (card_w + gut)
-    cards.append(card(final, fx, mid_y, round_labels.get(weeks[-1], "Championship"), True))
+    left_semi_x, right_semi_x = spot(depth - 1, 0, "L")[0], spot(depth - 1, 0, "R")[0]
+    fx = (left_semi_x + card_w + right_semi_x) / 2 - card_w / 2
+    cards.append(card(final, fx, final_y, round_labels.get(weeks[-1], "Championship"), True))
 
     paths = []
     for child, parent in joins:
@@ -6937,18 +6996,21 @@ def _playoff_tree(sorted_rounds, seed_map, round_labels, session_id):
         else:
             x2 += card_w
         paths.append(f"M{x1:.0f} {y1:.0f}H{(x1 + x2) / 2:.0f}V{y2:.0f}H{x2:.0f}")
-    for side in ("L", "R"):
-        x, y = spot(depth - 1, 0, side)
-        a, b = (x + card_w, fx) if side == "L" else (x, fx + card_w)
-        paths.append(f"M{a:.0f} {y:.0f}H{b:.0f}")
+    # Each semifinal rises to the final above it.
+    paths.append(f"M{left_semi_x + card_w / 2:.0f} {mid_y - card_h / 2:.0f}V{final_y:.0f}H{fx:.0f}")
+    paths.append(f"M{right_semi_x + card_w / 2:.0f} {mid_y - card_h / 2:.0f}V{final_y:.0f}H{fx + card_w:.0f}")
 
     labels = []
-    for r in range(depth):
-        text = round_labels.get(weeks[r], "Round")
-        labels.append({"x": spot(r, 0, "L")[0], "text": text})
-        labels.append({"x": spot(r, 0, "R")[0], "text": text})
-    labels.append({"x": fx, "text": round_labels.get(weeks[-1], "Championship")})
-    return {"cards": cards, "paths": paths, "labels": labels, "card_w": card_w,
+    for r in range(depth - 1):
+        text = short_label(weeks[r])
+        labels.append({"x": spot(r, 0, "L")[0], "y": 0, "w": card_w, "text": text})
+        labels.append({"x": spot(r, 0, "R")[0], "y": 0, "w": card_w, "text": text})
+    mid_w = right_semi_x + card_w - left_semi_x
+    labels.append({"x": left_semi_x, "y": 0, "w": mid_w, "text": round_labels.get(weeks[-1], "Championship")})
+    labels.append({"x": left_semi_x, "y": round(mid_y + card_h / 2 + 10), "w": mid_w,
+                   "text": round_labels.get(weeks[depth - 1], "Semifinals")})
+    return {"cards": cards, "paths": paths, "labels": labels, "card_w": card_w, "tight": tight,
+            "champ": {"x": left_semi_x, "y": round(final_y - card_h / 2 - 30), "w": mid_w},
             "width": cols * card_w + (cols - 1) * gut, "height": round(height)}
 
 
@@ -7042,7 +7104,8 @@ def college_playoffs(request: Request, session_id: str):
             "game": sg,
         })
 
-    tree = _playoff_tree(sorted_rounds, seed_map, round_labels, session_id)
+    abbrs = {n: (_team_chip(n, season) or {}).get("abbr", "") for n in seed_map}
+    tree = _playoff_tree(sorted_rounds, seed_map, round_labels, session_id, abbrs)
     return templates.TemplateResponse("college/playoffs.html", _ctx(
         request, section="college", session_id=session_id,
         rounds=sorted_rounds, round_labels=round_labels,

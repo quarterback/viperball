@@ -23,14 +23,14 @@
   border-radius: 6px; overflow: hidden; color: inherit; text-decoration: none; }
 a.pb-card:hover, a.pb-card:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); text-decoration: none; }
 .pb-card.final { border-width: 2px; border-color: var(--accent); }
-.pb-team { display: grid; grid-template-columns: 20px 10px 1fr auto; align-items: center; gap: 5px; padding: 0 7px; font-size: var(--fs-small); min-width: 0; }
+.pb-team { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 6px; padding: 0 5px 0 0; font-size: var(--fs-small); min-width: 0; border-left: 4px solid var(--team, #8a8f98); }
 .pb-team + .pb-team { border-top: 1px solid var(--border); }
-.pb-team i { width: 10px; height: 10px; border-radius: 2px; }
 .pb-seed { font-size: var(--fs-micro); color: var(--fg-dim); text-align: right; font-variant-numeric: tabular-nums; }
 .pb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-team b { font-variant-numeric: tabular-nums; font-weight: 600; }
 .pb-team.won .pb-name, .pb-team.won b { font-weight: 700; color: var(--fg-bright); }
 .pb-team.lost { color: var(--fg-dim); }
+.pb-canvas.tight .pb-team, .pb-canvas.tight .pb-seed { font-size: var(--fs-micro); }
 .bracket { display: flex; gap: 28px; overflow-x: auto; padding: 4px 0 20px; -webkit-overflow-scrolling: touch; }
 .bracket-round { min-width: 250px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
 .bracket-round-label { font-size: var(--fs-small); font-weight: 600; color: var(--fg-dim); }
@@ -121,14 +121,14 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 {# The bracket: early rounds on both edges, the championship in the middle.
    router._playoff_tree works out where every card and line goes. #}
 <div class="pb-scroll" tabindex="0" role="group" aria-label="Playoff bracket">
-<div class="pb-canvas" style="width:{{ tree.width }}px;height:{{ tree.height }}px">
+<div class="pb-canvas{% if tree.tight %} tight{% endif %}" style="width:{{ tree.width }}px;height:{{ tree.height }}px">
   <svg class="pb-lines" width="{{ tree.width }}" height="{{ tree.height }}" aria-hidden="true">{% for d in tree.paths %}<path d="{{ d }}"/>{% endfor %}</svg>
-  {% for l in tree.labels %}<div class="pb-round" style="left:{{ l.x }}px;width:{{ tree.card_w }}px">{{ l.text }}</div>
+  {% for l in tree.labels %}<div class="pb-round" style="left:{{ l.x }}px;top:{{ l.y }}px;width:{{ l.w }}px">{{ l.text }}</div>
   {% endfor %}
-  {% if champion %}{% set fin = tree.cards|last %}<div class="pb-champ" style="left:{{ fin.x - 70 }}px;top:{{ fin.y - 32 }}px;width:{{ tree.card_w + 140 }}px">Champion: <b>{{ champion }}</b></div>{% endif %}
+  {% if champion %}<div class="pb-champ" style="left:{{ tree.champ.x }}px;top:{{ tree.champ.y }}px;width:{{ tree.champ.w }}px">Champion: <b>{{ champion }}</b></div>{% endif %}
   {% for c in tree.cards %}
   <{% if c.href %}a href="{{ c.href }}"{% else %}div{% endif %} class="pb-card{% if c.final %} final{% endif %}" style="left:{{ c.x }}px;top:{{ c.y }}px;width:{{ tree.card_w }}px" aria-label="{{ c.label }}">
-    {% for t in c.teams %}<span class="pb-team{% if t.won %} won{% elif c.done %} lost{% endif %}" title="{{ t.name }}"><span class="pb-seed">{{ t.seed }}</span><i style="background:{{ t.color }}"></i><span class="pb-name">{{ t.name }}</span><b>{{ t.score }}</b></span>
+    {% for t in c.teams %}<span class="pb-team{% if t.won %} won{% elif c.done %} lost{% endif %}" title="{{ t.name }}" style="--team:{{ t.color }}"><span class="pb-seed">{{ t.seed }}</span><span class="pb-name">{{ t.short }}</span><b>{{ t.score }}</b></span>
     {% endfor %}
   </{{ 'a' if c.href else 'div' }}>
   {% endfor %}

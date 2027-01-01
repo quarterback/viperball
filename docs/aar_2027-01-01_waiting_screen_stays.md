@@ -49,3 +49,38 @@ In a browser, with a new season:
 - A sim that ends in an error.
 - Pro and WVL, which are on ice and have their own sims.
 - The desktop window itself.
+
+## The bracket's names did not fit
+
+Ron played a 24 team playoff and sent the bracket: "Va...", "Tex...",
+"Flo...". The bracket was only ever seen with eight real teams, where the
+boxes are wide. At 24 the boxes were 126 px and left about 33 px for a name.
+
+What changed, in `router._playoff_tree`:
+
+- **The championship sits above the two semifinals**, as in the picture Ron
+  sent first, and no longer has a column of its own. A 24 or 32 team
+  bracket is eight columns and not nine.
+- **A color edge replaces the color dot**, which gives the name its width.
+- **A big bracket uses the smaller text size.**
+- **A name that will not fit is shortened the way a printed bracket does
+  it**: Miss. St., W. Virginia, Cent. Mich., C. Carolina. If that is still
+  too long the school's abbreviation is used (UNCG). The full name is in
+  the tooltip and is what a screen reader says.
+- The fit is worked out from letter widths measured in a browser, not
+  guessed.
+
+Checked by drawing brackets of 4, 12, 16, 24 and 32 teams from the schools
+in Ron's field, in the real page: no name cut off, no heading cut off, no
+boxes overlapping, no sideways scroll. The 24 and 32 team brackets end 841
+px down a 900 px window. The games in those were made up. The real eight
+team bracket was checked as well.
+
+## A question Ron asked: why is every team "At large"?
+
+It is a rule in the engine, not a fault in the table. Conference champions
+get automatic bids only when the field has room for every champion. The
+league has more conferences than a 24 team field has places, so nobody gets
+one and the field is the top 24 by power index. The README does not state
+this rule. It was left as it is and put to Ron.
+
