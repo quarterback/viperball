@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
+from engine import award_rules as _rules
 from typing import Dict, List, Optional, Tuple
 
 from engine.season import Season
@@ -451,7 +452,7 @@ def _stat_score_for_group(stats: dict, group: str, team_perf_mult: float = 1.0) 
                + stats.get("marks", 0) * 8 + stats.get("kick_deflections", 0) * 4) / games
     else:
         raw = stats.get("yards", 0) / games
-    return round(raw * team_perf_mult, 2)
+    return round(raw * team_perf_mult * _rules.class_factor(stats), 2)
 
 
 def _format_stat_line(stats: dict, group: str) -> str:
@@ -878,10 +879,10 @@ def _stat_score_any_offense(stats: dict, team_perf_mult: float = 1.0) -> float:
     kp_yds = stats.get("kick_pass_yards", 0)
     kp_tds = stats.get("kick_pass_tds", 0)
     fumbles = stats.get("fumbles", 0)
-    raw = (yds * 0.4 + kp_yds * 0.35
-           + tds * 18 + kp_tds * 14 - fumbles * 8
+    raw = (yds * 0.4 + kp_yds * _rules.kp_yard("persephone")
+           + tds * 18 + kp_tds * _rules.kp_td("persephone") - fumbles * 8
            - stats.get("kick_pass_interceptions_thrown", 0) * 15) / games
-    return round(raw * team_perf_mult, 2)
+    return round(_rules.open_award(raw, stats, "persephone") * team_perf_mult, 2)
 
 
 def _stat_score_zeroback(stats: dict, team_perf_mult: float = 1.0) -> float:
@@ -899,7 +900,7 @@ def _stat_score_zeroback(stats: dict, team_perf_mult: float = 1.0) -> float:
     raw = (kp_yds * 0.45 + rush_yds * 0.35
            + tds * 15 + kp_tds * 12 + kp_pct * 20 - fumbles * 8
            - stats.get("kick_pass_interceptions_thrown", 0) * 15) / games
-    return round(raw * team_perf_mult, 2)
+    return round(raw * team_perf_mult * _rules.class_factor(stats), 2)
 
 
 def _stat_score_viper(stats: dict, team_perf_mult: float = 1.0) -> float:
@@ -913,7 +914,7 @@ def _stat_score_viper(stats: dict, team_perf_mult: float = 1.0) -> float:
     pr_yds = stats.get("punt_return_yards", 0)
     all_purpose = yds + kr_yds + pr_yds
     raw = (all_purpose * 0.5 + tds * 20 - fumbles * 8) / games
-    return round(raw * team_perf_mult, 2)
+    return round(raw * team_perf_mult * _rules.class_factor(stats), 2)
 
 
 def _stat_score_kicker(stats: dict, team_perf_mult: float = 1.0) -> float:
@@ -924,7 +925,7 @@ def _stat_score_kicker(stats: dict, team_perf_mult: float = 1.0) -> float:
     kick_att = max(1, stats.get("kick_att", 1))
     pct = kick_made / kick_att
     raw = (kick_made * 8 + pct * 30) / games
-    return round(raw * team_perf_mult, 2)
+    return round(raw * team_perf_mult * _rules.class_factor(stats), 2)
 
 
 def _stat_score_defense(stats: dict, team_perf_mult: float = 1.0) -> float:
@@ -943,7 +944,7 @@ def _stat_score_defense(stats: dict, team_perf_mult: float = 1.0) -> float:
            # Monitor's work as much as anyone's.
            + stats.get("def_ints", 0) * 15 + stats.get("run_stuffs", 0) * 3
            + stats.get("marks", 0) * 6) / games
-    return round(raw * team_perf_mult, 2)
+    return round(_rules.open_award(raw, stats, "persephone", defensive=True) * team_perf_mult, 2)
 
 
 def _select_individual_awards(
@@ -1586,6 +1587,8 @@ def compute_season_awards(
 
     # ── Aggregate player season stats for stats-based All-League selection ──
     player_stats_agg = _aggregate_player_season_stats(season)
+    # A score reads the class year off the stats (engine/award_rules.py).
+    _rules.stamp_class_years(getattr(season, "teams", {}) or {}, player_stats_agg)
 
     # ── Named individual trophies ──────────────────────────────────────────
     honors.individual_awards = _select_individual_awards(teams, standings,

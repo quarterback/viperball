@@ -44,6 +44,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
+from engine import award_rules as _rules
 
 from engine.season import Season
 
@@ -237,8 +238,8 @@ def _ap_score(stats: dict, group: str, team_wp: float) -> float:
         rush_yds = stats.get("rushing_yards", 0)
         tds = stats.get("tds", 0)
         kp_pct = kp_comp / kp_att
-        raw = (kp_yds * 0.45 + rush_yds * 0.25 + tds * 20 + kp_tds * 15
-               + kp_pct * 25) / games
+        raw = (kp_yds * _rules.kp_yard("ap") + rush_yds * 0.25 + tds * 20
+               + kp_tds * _rules.kp_td("ap") + kp_pct * 25) / games
         # Position bias: Zerobacks get AP love
         raw *= 1.10
     elif group == "viper":
@@ -270,6 +271,7 @@ def _ap_score(stats: dict, group: str, team_wp: float) -> float:
     team_mult = 0.5 + team_wp * 0.6
     team_mult = min(1.15, max(0.50, team_mult))
 
+    raw = _rules.open_award(raw, stats, "ap", defensive=not _is_offensive(group))
     return round(raw * team_mult, 2)
 
 
@@ -286,7 +288,8 @@ def _upi_player_score(stats: dict, group: str, team_wp: float) -> float:
         kp_tds = stats.get("kick_pass_tds", 0)
         rush_yds = stats.get("rushing_yards", 0)
         tds = stats.get("tds", 0)
-        raw = (kp_yds * 0.35 + rush_yds * 0.25 + tds * 18 + kp_tds * 14) / games
+        raw = (kp_yds * _rules.kp_yard("upi") + rush_yds * 0.25 + tds * 18
+               + kp_tds * _rules.kp_td("upi")) / games
     elif group == "viper":
         yds = stats.get("yards", 0)
         tds = stats.get("tds", 0)
@@ -312,6 +315,7 @@ def _upi_player_score(stats: dict, group: str, team_wp: float) -> float:
     team_mult = 0.65 + team_wp * 0.40
     team_mult = min(1.10, max(0.60, team_mult))
 
+    raw = _rules.open_award(raw, stats, "upi", defensive=not _is_offensive(group))
     return round(raw * team_mult, 2)
 
 
@@ -330,6 +334,7 @@ def _upi_defense_score(stats: dict, team_wp: float) -> float:
 
     # UPI DPOY has minimal team record weight
     team_mult = 0.75 + team_wp * 0.30
+    raw = _rules.open_award(raw, stats, "upi", defensive=True)
     return round(raw * min(1.10, max(0.70, team_mult)), 2)
 
 
@@ -393,7 +398,8 @@ def _tsn_player_score(stats: dict, group: str,
         kp_tds = stats.get("kick_pass_tds", 0)
         rush_yds = stats.get("rushing_yards", 0)
         tds = stats.get("tds", 0)
-        raw = (kp_yds * 0.35 + rush_yds * 0.25 + tds * 18 + kp_tds * 14) / games
+        raw = (kp_yds * _rules.kp_yard("tsn") + rush_yds * 0.25 + tds * 18
+               + kp_tds * _rules.kp_td("tsn")) / games
     elif group == "viper":
         yds = stats.get("yards", 0)
         tds = stats.get("tds", 0)
@@ -408,13 +414,15 @@ def _tsn_player_score(stats: dict, group: str,
         sacks = stats.get("sacks", 0)
         tfl = stats.get("tfl", 0)
         raw = (tackles * 2.5 + sacks * 13 + tfl * 7) / games
-        raw *= 0.85  # TSN also biased toward offense for this award
+        # TSN weighs a defender level with an offensive player (it was 0.85).
+        # It is the ballot a dominant defender can win: one more way the
+        # awards disagree.
 
     # Postseason bonus — 2x weight on postseason production
     if postseason_stats and postseason_stats.get("games", 0) > 0:
         ps_games = postseason_stats["games"]
         if group == "zeroback":
-            ps_raw = (postseason_stats.get("kick_pass_yards", 0) * 0.35
+            ps_raw = (postseason_stats.get("kick_pass_yards", 0) * _rules.kp_yard("tsn")
                       + postseason_stats.get("tds", 0) * 18) / ps_games
         elif group == "viper":
             ps_raw = (postseason_stats.get("yards", 0) * 0.35
@@ -430,7 +438,7 @@ def _tsn_player_score(stats: dict, group: str,
         raw = (raw * (games - ps_games) + ps_raw * 2 * ps_games) / total_games
 
     # The caller enforces playoff OR conference-title eligibility.
-    return round(raw, 2)
+    return round(_rules.open_award(raw, stats, "tsn", defensive=not _is_offensive(group)), 2)
 
 
 def _tsn_defense_score(stats: dict, vs_winning_stats: Optional[dict],
@@ -564,6 +572,8 @@ def compute_media_awards(
 
     # Aggregate stats with regular+postseason and opponent-quality splits
     full_agg, vs_winning_agg, postseason_agg = _aggregate_stats(season, include_postseason=True)
+    # A score reads the class year off the stats (engine/award_rules.py).
+    _rules.stamp_class_years(teams, full_agg)
 
     # Also need regular-season-only agg for games-played floor
     reg_agg, _, _ = _aggregate_stats(season, include_postseason=False)
