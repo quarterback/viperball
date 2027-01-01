@@ -6,11 +6,16 @@
    inside an element with data-wait-scope, and for a form with
    data-wait="message". The message is the form's data-wait or its button's
    label. base.html includes this once for every page. #}
-<div class="wo" id="wo" hidden role="status" aria-live="assertive">
+{# While a sim is running the screen stays up on every page, and follows the
+   sim until it ends. It used to go away on the next page, which left the
+   game looking idle while it worked: you could click around a season that
+   was still being played. Ron asked for it to stay (January 1, 2027). #}
+{% set sim_running = bar is defined and bar and bar.play and bar.play.running and bar.game %}
+<div class="wo" id="wo"{% if not sim_running %} hidden{% endif %} role="status" aria-live="assertive"{% if sim_running %} data-job="/stats/college/{{ bar.game.sid }}/job.json" data-hub="{{ bar.play.href }}"{% endif %}>
   <div class="wo-pic" id="wo-a"></div>
   <div class="wo-pic" id="wo-b"></div>
   <div class="wo-shade"></div>
-  <div class="wo-text"><p class="wo-msg" id="wo-msg">Working</p><p class="wo-sub"><span class="wo-spin" aria-hidden="true"></span>This can take a few seconds.</p></div>
+  <div class="wo-text"><p class="wo-msg" id="wo-msg">Working</p><p class="wo-sub"><span class="wo-spin" aria-hidden="true"></span><span id="wo-sub">This can take a few seconds.</span></p></div>
 </div>
 <style>
 .wo { position: fixed; inset: 0; z-index: 9999; background: #0c0d10; color: #fff; }
@@ -64,7 +69,29 @@
     clearInterval(timer);
     timer = setInterval(next, 6000);
   });
+  // A sim is running: stay up, say how far it has got, and go to its
+  // results when it ends.
+  var jobUrl = wo.getAttribute('data-job');
+  if (jobUrl) {
+    var sub = document.getElementById('wo-sub'), fails = 0;
+    msg.textContent = 'Simulating';
+    next();
+    timer = setInterval(next, 6000);
+    (function poll() {
+      fetch(jobUrl, {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (job) {
+        fails = 0;
+        if (!job.running) { window.location.replace(job.next || wo.getAttribute('data-hub')); return; }
+        msg.textContent = job.label || 'Simulating';
+        sub.textContent = job.progress || 'This can take a while.';
+        setTimeout(poll, 1500);
+      }).catch(function () {
+        // The game stopped answering. Do not hold the window forever.
+        if (++fails > 8) { wo.hidden = true; clearInterval(timer); return; }
+        setTimeout(poll, 2500);
+      });
+    })();
+  }
   // Coming back with the Back button shows the page as it was: hide the layer.
-  window.addEventListener('pageshow', function () { wo.hidden = true; clearInterval(timer); });
+  window.addEventListener('pageshow', function () { if (jobUrl) return; wo.hidden = true; clearInterval(timer); });
 })();
 </script>
