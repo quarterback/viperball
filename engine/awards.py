@@ -38,7 +38,7 @@ TEAM-LEVEL HONOURS
 COLLECTIVE TEAMS
 ─────────────────────────────────────────────────────────────────────────────
 
-  All-CVL (1st, 2nd, 3rd Team)     – Fifteen position slots each (see _AA_SLOTS)
+  All-CVL (1st, 2nd, 3rd Team)     – Sixteen places each, one or more for every position (see _AA_SLOTS)
   All-CVL Honorable Mention         – Next ~18 players across the same slots
   All-Freshman Team                 – Best first-year players (Freshman only)
   All-Conference (1st & 2nd Team)   – Per conference, two full nine-slot teams
@@ -780,6 +780,7 @@ def _best_in_position(
     freshman_only: bool = False,
     player_stats_agg: Optional[Dict] = None,
     min_win_pct: float = 0.0,
+    position: Optional[str] = None,
 ) -> Optional[Tuple[Player, str]]:
     best_score = -1.0
     best_wpa = -999.0
@@ -795,6 +796,8 @@ def _best_in_position(
                 continue
             if group_filter != "kicker" and _pos_group(player.position) != group_filter:
                 continue
+            if position and player.position != position:
+                continue
             if freshman_only and getattr(player, "year", "") != "Freshman":
                 continue
             pstats = team_stats.get(player.name)
@@ -809,16 +812,19 @@ def _best_in_position(
     return best_pair
 
 
-# Canonical All-CVL position slots (skill positions + kicker only)
+# Canonical All-CVL position slots. Every position in the game has a place on
+# every team (Ron, January 1, 2027: "every position gets someone"). It was
+# skill positions and a kicker, with three places shared by the Halfback,
+# Wingback and Slotback, so a team could have no Wingback, and no lineman
+# could make one at all. A third item names the one position a place is for.
 _AA_SLOTS = [
     ("zeroback", "Zeroback"),
     ("viper",    "Viper (1)"),
     ("viper",    "Viper (2)"),
     ("viper",    "Viper (3)"),
-    ("back",     "Halfback/Wingback (1)"),
-    ("back",     "Halfback/Wingback (2)"),
-    ("back",     "Halfback/Wingback (3)"),
-    ("safety",   "Safety"),
+    ("back",     "Halfback", "Halfback"),
+    ("back",     "Wingback", "Wingback"),
+    ("back",     "Slotback", "Slotback"),
     ("keeper_def", "Keeper"),
     ("kicker",   "Kicker"),
     # Thirteen a side roles
@@ -827,6 +833,9 @@ _AA_SLOTS = [
     ("concierge",    "Concierge"),
     ("rover",        "Rover"),
     ("wide_monitor", "Wide Monitor"),
+    # The lines
+    ("lineman",      "Defensive Line"),
+    ("off_line",     "Offensive Line"),
 ]
 
 
@@ -841,9 +850,10 @@ def _select_slots(
     player_stats_agg: Optional[Dict] = None,
 ) -> List[AwardWinner]:
     winners = []
-    for group, label in slot_spec:
+    for group, label, *only in slot_spec:
         pair = _best_in_position(teams, standings, group, exclude, freshman_only,
-                                  player_stats_agg=player_stats_agg)
+                                  player_stats_agg=player_stats_agg,
+                                  position=only[0] if only else None)
         if pair:
             player, team_name = pair
             uid = f"{team_name}::{player.name}"
