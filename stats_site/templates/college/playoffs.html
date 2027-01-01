@@ -12,6 +12,12 @@
 {% block head %}
 {{ kit.css() }}
 <style>
+.pk-how { max-width: 78ch; }
+.pk-rules input { width: 84px; min-height: 40px; padding: 0 8px; text-align: right; font: inherit; border: 1px solid var(--control-border); border-radius: var(--btn-radius); background: var(--bg-alt); color: inherit; }
+.pk-rules th[scope=row] { white-space: nowrap; }
+.pk-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 6px; }
+.pk-teams tr.in th[scope=row] a { font-weight: 700; }
+.pk-teams td, .pk-teams th { white-space: nowrap; }
 .pb-scroll { overflow-x: auto; padding: 4px 0 12px; }
 .pb-canvas { position: relative; margin: 0 auto; }
 .pb-lines { position: absolute; inset: 0; }
@@ -75,6 +81,7 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 {% if playoff_field %}{% set tabs = tabs + [('field', 'Field')] %}{% endif %}
 {% if has_playoff %}{% set tabs = tabs + [('results', 'Schedule and results')] %}{% endif %}
 {% set tabs = tabs + [('bowls', 'Bowl games')] %}
+{% set tabs = tabs + [('picked', 'How the field is picked')] %}
 {% set view = request.query_params.get('view', '') %}
 {% if view not in tabs|map(attribute=0)|list %}{% set view = tabs[0][0] %}{% endif %}
 {{ vw.switch(tabs, view, 'Postseason') }}
@@ -221,6 +228,65 @@ a.bk-link:hover .bowl-card { border-color: var(--fg-dim); }
 <div class="empty">No playoff data available.</div>
 {% endif %}
 
+{% if view == 'picked' %}
+{# How teams are ranked and the field is filled, with the numbers for every
+   team in and just out, and the rules open to change. Ron asked to be able
+   to see how the field is made and to change it in the game. #}
+{% set note = request.query_params.get('note', '') %}
+{% if note == 'saved' %}<div class="flash" role="status">Saved. The rankings below use these rules.</div>
+{% elif note == 'final' %}<div class="flash flash-err" role="alert">This season's field is already set, so its rules can't change now.</div>
+{% elif note == 'number' %}<div class="flash flash-err" role="alert">Each box needs a number. Nothing was changed.</div>{% endif %}
+<h2 class="sk-first">How the field is picked</h2>
+<div class="pk-how">
+  <p>Every team has a Power Index, a score built from the six parts below, less a penalty for bad losses. The playoff takes its automatic bids first, then the best teams left by Power Index. A team with three or more losses to opponents outside the top 50 can't take an at-large place.</p>
+  <p>{% if picked.rules.auto_bids is none %}{% if picked.size >= picked.conferences %}Every conference champion with a winning record gets an automatic bid, because a {{ picked.size }} team field has room for all {{ picked.conferences }} champions.{% else %}No champion gets an automatic bid this season. There are {{ picked.conferences }} conferences and {{ picked.size }} places, and the rule gives automatic bids only when every champion fits. That is why every team reads "At large". Put a number in the last box below to give that many to the best champions.{% endif %}{% else %}The {{ picked.rules.auto_bids }} best ranked conference champions with a winning record get automatic bids.{% endif %}</p>
+</div>
+<form method="post" action="/stats/college/{{ session_id }}/playoffs/selection" class="pk-form">
+<div class="table-scroll">
+<table class="pk-rules">
+  <thead><tr><th scope="col">Part</th><th scope="col">What it measures</th><th scope="col" class="num">Most points</th><th scope="col" class="num">Usual</th></tr></thead>
+  <tbody>
+  {% for key, label, what in picked.parts %}
+  <tr><th scope="row"><label for="pk-{{ key }}">{{ label }}</label></th><td>{{ what }}</td>
+      <td class="num"><input id="pk-{{ key }}" name="{{ key }}" type="number" min="0" max="100" step="1" value="{{ '%g'|format(picked.rules[key]) }}"{% if picked.final %} disabled{% endif %}></td>
+      <td class="num">{{ '%g'|format(picked.defaults[key]) }}</td></tr>
+  {% endfor %}
+  <tr><th scope="row">Total</th><td>The most a team could score before bad losses.</td><td class="num">{{ '%g'|format(picked.total) }}</td><td class="num">100</td></tr>
+  <tr><th scope="row"><label for="pk-auto">Automatic bids</label></th><td>How many conference champions get a place without being ranked in. Leave empty for the usual rule: all of them when every champion fits, otherwise none.</td>
+      <td class="num"><input id="pk-auto" name="auto_bids" type="number" min="0" max="64" step="1" value="{{ '' if picked.rules.auto_bids is none else picked.rules.auto_bids }}"{% if picked.final %} disabled{% endif %}></td><td class="num">empty</td></tr>
+  </tbody>
+</table>
+</div>
+{% if picked.final %}
+<p class="vb-meta">This season's field is set. These are the rules it was picked under.</p>
+{% else %}
+<p class="pk-actions"><button class="vb-btn vb-btn-primary" type="submit">Save these rules</button>
+{% if picked.changed %}<button class="vb-btn" type="submit" name="reset" value="1">Go back to the usual rules</button>{% endif %}</p>
+<p class="vb-meta">A change re-ranks every team from now on and is kept with this season. Polls already published stay as they were.</p>
+{% endif %}
+</form>
+
+<h2>How each team scored</h2>
+<p class="vb-meta">The {{ picked.rows|length }} best teams by Power Index. Net is points a game better than the opposition.</p>
+<div class="table-scroll">
+<table class="pk-teams">
+  <thead><tr><th scope="col" class="num">Rank</th><th scope="col">Team</th><th scope="col">Record</th><th scope="col" class="num">Net</th>
+    {% for key, label, what in picked.parts %}<th scope="col" class="num" title="{{ what }}">{{ {'win': 'Winning', 'sos': 'Schedule', 'quality': 'Quality wins', 'nonconf': 'Outside conf.', 'conf': 'Conference', 'margin': 'Margin'}[key] }}</th>{% endfor %}
+    <th scope="col" class="num">Bad losses</th><th scope="col" class="num">Power Index</th><th scope="col">Playoff</th></tr></thead>
+  <tbody>
+  {% for r in picked.rows %}
+  <tr{% if r.placed %} class="in"{% endif %}><td class="num">{{ r.rank }}</td>
+    <th scope="row"><a href="/stats/college/{{ session_id }}/team/{{ r.team|urlencode }}">{{ r.team }}</a><span class="vb-meta"> {{ conf_abbrev(r.conference) if r.conference else '' }}</span></th>
+    <td>{{ r.record }}</td><td class="num">{{ '%+.1f'|format(r.parts.net) }}</td>
+    {% for key, label, what in picked.parts %}<td class="num">{{ '%.1f'|format(r.parts[key]) }}</td>{% endfor %}
+    <td class="num">{% if r.parts.loss %}{{ '%.1f'|format(-r.parts.loss) }}{% else %}0{% endif %}</td>
+    <td class="num"><b>{{ '%.1f'|format(r.parts.total) }}</b></td>
+    <td>{% if r.placed %}Seed {{ r.placed.seed }}{% if r.placed.bid == 'auto' %}, automatic{% elif r.placed.bid %}, at large{% endif %}{% elif picked.final %}Out{% else %}{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}{# end of view #}
 {% if view == 'bowls' %}
 {% if has_bowls %}
 <h2>Bowl games</h2>
