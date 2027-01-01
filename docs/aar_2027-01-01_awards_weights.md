@@ -75,3 +75,51 @@ this season, because one player was that far ahead.
 - Scoring a player by her share of her team's offense was suggested and not
   done.
 - The conference awards use the Persephone weights.
+
+## A look across the positions
+
+Ron asked for the awards to be looked at position by position. An analyst's
+brief suggested where to look. The outlets were left to disagree, as Ron
+wants. Everything below is the same finished test season, worked out again.
+
+**Overall (Persephone Award), top 25 candidates**
+
+| | By position | Freshmen and sophomores | Top five |
+| --- | --- | --- | --- |
+| Before | 23 Zerobacks, 1 Halfback, 1 Slotback | 11 | five Zerobacks |
+| After | 7 Slotbacks, 5 Zerobacks, 4 Halfbacks, 3 Rovers, 3 Wingbacks, 2 Vipers, 1 defensive lineman | 4 | Halfback, Zeroback, Slotback, Halfback, Rover |
+
+**Defense (Minerva Award)**
+
+The brief expected defensive linemen to be sweeping it. They were not: the
+top 25 was 13 linemen and 10 Rovers, with a Rover first. What was wrong was
+the Wide Monitor. The best one in the league had 21 interceptions and ranked
+147th among defenders, because an interception counted 15, a little more
+than a sack. It now counts 32 (28 for UPI; TSN is left to favor sacks). Her
+rank went from 147th to 7th. The best Keeper went from 27th to 21st. Keepers
+have their own award.
+
+**Blockers**
+
+Offensive linemen and Concierges were scored on blocks and pancakes only.
+The yards a blocker moved the line were recorded in every game and never
+used, so a blocker who threw many blocks and was driven back could outrank
+one who dominated. Those yards now count 0.4 each. In this season they run
+from 128 lost to 380 gained for a lineman.
+
+**Checked and left alone**
+
+- The Upback already gets credit for blocks and pancakes as well as yards.
+- The Split End has her own place on each All-CVL team and her own score, so
+  she is not crowded out by Slotbacks and Wingbacks.
+- All-CVL teams are a Zeroback, three Vipers, three backs, a Keeper, a
+  kicker and the five thirteen a side roles. Freshmen and sophomores hold 3
+  of the 14 first team places.
+
+**Found and put to Ron**
+
+- No All-CVL team has a place for a defensive lineman or an offensive
+  lineman. The code says that is on purpose (skill positions and kicker).
+- Each All-CVL team has a Safety place that nobody ever fills, because no
+  player has that position.
+

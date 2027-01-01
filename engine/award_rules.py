@@ -45,6 +45,9 @@ VOTERS = {
 TWO_WAY_TACKLES = 25      # an offensive player with this many tackles (12 was three in ten of them)
 TWO_WAY_YARDS = 150       # a defender with this many yards gained
 
+# A yard a blocker moved the line, for the offensive line and the Concierge.
+BLOCK_YARD = 0.4
+
 # Every voter: a freshman needs to be about an eighth better than a junior.
 CLASS_FACTOR = {"Freshman": 0.88, "Sophomore": 0.95}
 

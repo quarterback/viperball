@@ -329,7 +329,7 @@ def _upi_defense_score(stats: dict, team_wp: float) -> float:
     bells = stats.get("keeper_bells", 0)
     deflections = stats.get("kick_deflections", 0)
     raw = (tackles * 2.5 + sacks * 14 + tfl * 7 + hurries * 4
-           + bells * 5 + deflections * 6 + stats.get("def_ints", 0) * 15
+           + bells * 5 + deflections * 6 + stats.get("def_ints", 0) * 28
            + stats.get("run_stuffs", 0) * 3 + stats.get("marks", 0) * 5) / games
 
     # UPI DPOY has minimal team record weight
