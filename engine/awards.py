@@ -351,7 +351,7 @@ _AGG_COUNTING_STATS = [
     "keeper_tackles", "coverage_snaps", "muffs",
     "points_allowed_in_coverage", "completions_allowed_in_coverage",
     "kick_return_yards", "punt_return_yards",
-    "blocks", "pancakes",
+    "blocks", "pancakes", "block_yards",
     "offensive_snaps", "defensive_snaps",
     "plays_involved",
     # Thirteen a side roles
@@ -416,8 +416,11 @@ def _stat_score_for_group(stats: dict, group: str, team_perf_mult: float = 1.0) 
                + stats.get("tfl", 0) * 6 + stats.get("hurries", 0) * 3
                + stats.get("run_stuffs", 0) * 2) / games
     elif group == "off_line":
-        # Offensive line: blocks and pancakes per game.
-        raw = (stats.get("blocks", 0) * 2 + stats.get("pancakes", 0) * 6) / games
+        # Offensive line: blocks and pancakes per game, and the yards her
+        # blocks moved the line. A blocker who is driven back a lot loses
+        # ground here however many blocks she throws.
+        raw = (stats.get("blocks", 0) * 2 + stats.get("pancakes", 0) * 6
+               + stats.get("block_yards", 0) * _rules.BLOCK_YARD) / games
     elif group == "keeper_def":
         # KPR (0-10) and inverted PAC (0-10). Keepers carry no WPA, the way
         # FIP leaves out what a pitcher does not control.
@@ -443,7 +446,8 @@ def _stat_score_for_group(stats: dict, group: str, team_perf_mult: float = 1.0) 
                + stats.get("tds", 0) * 15 + stats.get("blocks", 0) * 3
                + stats.get("pancakes", 0) * 8) / games
     elif group == "concierge":
-        raw = (stats.get("blocks", 0) * 2 + stats.get("pancakes", 0) * 6) / games
+        raw = (stats.get("blocks", 0) * 2 + stats.get("pancakes", 0) * 6
+               + stats.get("block_yards", 0) * _rules.BLOCK_YARD) / games
     elif group == "rover":
         raw = (stats.get("tackles", 0) * 2.5 + stats.get("sacks", 0) * 10 + stats.get("tfl", 0) * 5
                + stats.get("run_stuffs", 0) * 3 + stats.get("def_ints", 0) * 15) / games
@@ -942,7 +946,11 @@ def _stat_score_defense(stats: dict, team_perf_mult: float = 1.0) -> float:
            + bells * 4 + deflections * 5
            # Interceptions, run stuffs and marks: the Rover's and Wide
            # Monitor's work as much as anyone's.
-           + stats.get("def_ints", 0) * 15 + stats.get("run_stuffs", 0) * 3
+           # An interception ends the series and hands over the ball. At 15
+           # (a little more than a sack) a Wide Monitor with 21 of them
+           # ranked 147th among defenders; her job is coverage, and it has
+           # to be able to win this.
+           + stats.get("def_ints", 0) * 32 + stats.get("run_stuffs", 0) * 3
            + stats.get("marks", 0) * 6) / games
     return round(_rules.open_award(raw, stats, "persephone", defensive=True) * team_perf_mult, 2)
 
